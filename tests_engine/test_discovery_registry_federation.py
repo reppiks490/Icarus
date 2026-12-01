@@ -207,6 +207,7 @@ def test_service_federation_is_idempotent_and_preserves_qualification(tmp_path):
     assert service.snapshot()["provider_links"] == 1
     assert first["execution_authorized"] is False
     assert first["readiness"]["providers"]["twelve"]["ready"] is True
+    assert first["readiness"]["providers"]["twelve"]["recorded_stance"]["production_data_stance"] == "NOT_AUTHORIZED"
     assert first["readiness"]["execution_authorized"] is False
     service.close()
 

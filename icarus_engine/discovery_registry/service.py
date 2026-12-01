@@ -37,6 +37,7 @@ class ImportSummary:
 
 class DiscoveryRegistryService:
     def __init__(self, base_dir: Path):
+        self.base_dir = Path(base_dir)
         self.store = RegistryStore(base_dir)
 
     def import_snapshot(self, snapshot: CatalogSnapshot, text: str, *, importer_name: str) -> ImportSummary:
@@ -130,6 +131,7 @@ class DiscoveryRegistryService:
 
     def federate_existing_providers(self, endpoint_catalog_path: Path, latest_dir: Path) -> dict[str, object]:
         from .federation import ProviderFederator
+        ledger_path = self.base_dir / "config" / "provider_licensing.json"
         federator = ProviderFederator(endpoint_catalog_path, latest_dir)
         links = federator.links_for(self.store.candidates())
         # Keep the first link time on a replay lacking a receipt timestamp.
@@ -147,7 +149,7 @@ class DiscoveryRegistryService:
                     events += 1
         return {"provider_links": len(links), "links_recorded": inserted, "events_recorded": events,
                 "status_counts": dict(sorted(Counter(link.status for link in links).items())),
-                "readiness": federator.readiness(),
+                "readiness": federator.readiness(ledger_path if ledger_path.is_file() else None),
                 "execution_authorized": False, "production_decision_authorized": False}
 
     def close(self) -> None:

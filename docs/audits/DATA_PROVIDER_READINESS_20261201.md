@@ -136,6 +136,9 @@ keys, oversized input and unsupported authority flags, and its `snapshot()`
 keeps `execution_authorized` and `production_decision_authorized` false even for
 a cited entry. Coverage is bound to the collector and endpoint-catalog provider
 sets, so adding a provider without a licensing entry fails the suite.
+Databento is deliberately outside this ledger: it has no collector lane, and its
+entitlement question is the private-intake control recorded above, not a
+collector stance.
 
 External blockers that stay explicit and unresolved here:
 
@@ -186,12 +189,13 @@ External blockers that stay explicit and unresolved here:
    blocker count, preferred repository, `collection_fresh` and `ready`, plus
    grouped totals and `catalog_available`. `collection_fresh` requires a fresh,
    substantive, page-bearing collection; `ready` additionally requires at least
-   one verified operation that still exists in the current catalog as a GET
-   linkable route (resolved query bindings) and carries no recorded blocker.
+   one verified operation that still exists in the current catalog as a
+   linkable GET route (resolved query bindings) and carries no recorded blocker.
    Credential presence, authentication failure, owner standby and staleness never
    satisfy either, and a candidate still needs its own matching link. Each provider also carries its recorded
-   licensing stance as `production_data_stance`/`redistribution_stance` plus
-   review and cited evidence, never as a bare capability name. The document
+   stance under `recorded_stance` (`license_class`, `production_data_stance`,
+   `redistribution_stance`, review, cited evidence), never as a bare capability
+   name. The document
    reports `licensing_status` (`AVAILABLE`, `INCOMPLETE` or `UNAVAILABLE`),
    `licensing_missing`, `licensing_unexpected` and `licensing_reviewed`, so a
    coverage hole is visible rather than silently absent. When the ledger is
@@ -236,8 +240,8 @@ External blockers that stay explicit and unresolved here:
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
 `tests_engine/test_discovery_registry_contracts.py`; the whole
-`test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
-plus `tests_engine/test_provider_readiness.py`,
+`test_discovery_registry_*.py` group plus
+`tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
 `tests/test_catalog_registry_ingest.py` pass on this branch (`234 passed`).
 Reproducing the live snapshot after the repair returns

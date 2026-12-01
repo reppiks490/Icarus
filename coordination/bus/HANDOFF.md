@@ -19,12 +19,13 @@ no credential, no execution authority and no merge happened.
 - **RELIABILITY (monitoring contract):** `federate_existing_providers` now returns
   `readiness` (`icarus-provider-readiness-v1`): per-provider status, receipt
   status, freshness, receipt SHA-256, completion clock, blocker codes,
-  `collection_fresh`, `ready`, `advanceable_operations` and the recorded
-  licensing stance (`production_data_stance`, `redistribution_stance`, review
-  and cited evidence), plus grouped totals, `catalog_available` and
+  `collection_fresh`, `ready`, `advanceable_operations` and `recorded_stance`
+  (licence class, `production_data_stance`, `redistribution_stance`, review and
+  cited evidence), plus grouped totals, `catalog_available` and
   `licensing_status` with missing/unexpected provider lists. `ready` needs a
-  fresh, substantive, page-bearing receipt with at least one verified GET
-  operation still present in the catalog and unblocked. The live projection is
+  fresh, substantive, page-bearing receipt with at least one linkable verified
+  GET operation (resolved query bindings) still present in the catalog and
+  unblocked. The live projection is
   11 providers, 0 ready, 10 blocked and stale, 1 owner-standby (`bybit`).
 - **INTEGRATION (registry consumers):** link metadata grew additively
   (`candidate_identity_url`, `operation_query_values`, `receipt_status`,

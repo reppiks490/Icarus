@@ -177,7 +177,7 @@ def test_readiness_attaches_recorded_licensing_without_granting_authority(tmp_pa
         "twelve", pages=2, verified=["twelve:get:/time_series"])})
     assert result["licensing_status"] == "AVAILABLE"
     assert result["licensing_reviewed"] == 0
-    stance = result["providers"]["twelve"]["licensing"]
+    stance = result["providers"]["twelve"]["recorded_stance"]
     assert stance["production_data_stance"] == "NOT_AUTHORIZED"
     assert stance["review"] == "OUTSTANDING"
     assert stance["review_evidence"] is None
@@ -200,7 +200,7 @@ def test_readiness_without_a_licensing_ledger_stays_access_only(tmp_path):
     assert result["licensing_status"] == "UNAVAILABLE"
     assert result["licensing_missing"] == []
     assert result["licensing_unexpected"] == []
-    assert result["providers"]["twelve"]["licensing"] is None
+    assert result["providers"]["twelve"]["recorded_stance"] is None
     assert result["providers"]["twelve"]["ready"] is True
     assert result["production_decision_authorized"] is False
 
@@ -260,7 +260,7 @@ def test_readiness_reports_an_incomplete_licensing_ledger(tmp_path):
     assert result["licensing_status"] == "INCOMPLETE"
     assert result["licensing_missing"] == ["twelve"]
     assert result["licensing_unexpected"] == ["ghost"]
-    assert result["providers"]["twelve"]["licensing"] is None
+    assert result["providers"]["twelve"]["recorded_stance"] is None
     assert result["licensing_reviewed"] == 0
 
 

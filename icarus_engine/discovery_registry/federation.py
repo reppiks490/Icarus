@@ -417,7 +417,7 @@ class ProviderFederator:
                 "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
                 "collection_fresh": collection_fresh,
                 "ready": collection_fresh and bool(advanceable),
-                "licensing": None if provider not in stances else {
+                "recorded_stance": None if provider not in stances else {
                     "license_class": stances[provider]["license_class"],
                     "redistribution_stance": stances[provider]["redistribution"],
                     "production_data_stance": stances[provider]["production_data"],
