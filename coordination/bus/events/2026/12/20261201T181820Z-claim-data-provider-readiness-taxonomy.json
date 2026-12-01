@@ -1,0 +1,32 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T181820Z-claim-data-provider-readiness-taxonomy",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:18:20Z",
+  "type": "CLAIM",
+  "phase": "data-audit-and-offline-repair",
+  "summary": "DATA lane claim: audit provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps. Verified pins for provider-corpus.json (sha256 58325d59..., blob 6451722b...) and the three corpus-consumption artifacts. Found one live readiness defect: latest/bybit.json is a schema 'icarus-provider-owner-standby-v1' STANDBY_PREFERRED_OWNER record (collector commit c9bf2c4e), and discovery-registry federation labels it MALFORMED_PROVIDER_EVIDENCE while preserving no preferred-owner provenance; receipts older than six hours also discard the underlying blocked/auth reason behind STALE_PROVIDER_EVIDENCE. Also found an incomplete adapter taxonomy (SourceClass.LICENSED_FEED/OFFICIAL_PUBLIC_API are never emitted) and a licensed-data invariant hole (PolicyState.ALLOWED_PRODUCTION_DATA needs no recorded license/ToS state). Repair scope is limited to offline discovery-registry data classification plus tests and an audit record; no provider calls, no credentials, no live arming, no merges.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_contracts.py"},
+    {"repo": "reppiks490/Icarus", "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"},
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "automation_intelligence/provider_collection_v1/latest/bybit.json schema icarus-provider-owner-standby-v1 status STANDBY_PREFERRED_OWNER preferred_repository reppiks490/Icarus-engine committed by c9bf2c4e",
+    "ProviderFederator._receipt(bybit) returned MALFORMED_PROVIDER_EVIDENCE on the unchanged repository head before repair",
+    "provider-corpus.json sha256 matches provider_corpus.SOURCE_SHA256 and git blob matches SOURCE_BLOB_SHA",
+    "corpus-consumption.json artifact receipt_sha256 values match their embedded receipt_json bytes",
+    "ProviderFederator._receipt(provider) returned STALE_PROVIDER_EVIDENCE for ten providers whose stored status is BLOCKED_MISSING_CREDENTIAL or BLOCKED_AUTHENTICATION"
+  ],
+  "next_action": "Publish this claim, then implement the bounded offline repairs with tests and record HANDOFF checkpoints for SCIENCE, RELIABILITY and INTEGRATION.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion"]
+}

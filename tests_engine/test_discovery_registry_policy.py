@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from icarus_engine.discovery_registry.contracts import CatalogEntry, PolicyState, SourceClass
 from icarus_engine.discovery_registry.policy import PolicyTriage
 
@@ -80,3 +82,53 @@ def test_opaque_directional_predictions_default_to_challenger_only():
     defaults = PolicyTriage().candidate_defaults(item, catalog_id="api-mega-list")
     assert defaults["challenger_only"] is True
     assert defaults["policy_state"] is PolicyState.REVIEW_REQUIRED
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.massive.com/v3/aggs/ticker/AAPL/range/1/day",
+    "https://financialmodelingprep.com/stable/quote",
+    "https://api-v2.intrinio.com/securities",
+    "https://data.alpaca.markets/v2/stocks/bars",
+    "https://api.tiingo.com/tiingo/daily/AAPL/prices",
+])
+def test_commercial_vendor_hosts_are_classified_as_licensed_feed_adapters(url):
+    item = entry(url=url)
+    assert PolicyTriage().classify_source(item) is SourceClass.LICENSED_FEED
+    # The class is descriptive: recognising a vendor is not a licence or access.
+    assert PolicyTriage().evaluate(item).policy_state is PolicyState.REVIEW_REQUIRED
+    defaults = PolicyTriage().candidate_defaults(item, catalog_id="api-mega-list")
+    assert defaults["source_class"] is SourceClass.LICENSED_FEED
+    assert defaults["capability_only"] is False
+    assert defaults["challenger_only"] is False
+    assert defaults["policy_state"] is PolicyState.REVIEW_REQUIRED
+
+
+@pytest.mark.parametrize("url", [
+    "https://publicreporting.cftc.gov/resource/gpe5-46if.json",
+    "https://api.stlouisfed.org/fred/series",
+    "https://api.exchange.coinbase.com/products/BTC-USD/trades",
+    "https://api.bybit.com/v5/market/kline",
+    "https://data.sec.gov/submissions/CIK0000320193.json",
+])
+def test_official_public_endpoints_are_classified_without_licence_claims(url):
+    item = entry(url=url)
+    assert PolicyTriage().classify_source(item) is SourceClass.OFFICIAL_PUBLIC_API
+    assert PolicyTriage().evaluate(item).policy_state is PolicyState.REVIEW_REQUIRED
+
+
+@pytest.mark.parametrize("url", [
+    "https://bybit.com/v5/market/kline",
+    "https://api.massive.com.evil.example/v3/aggs",
+    "https://not-twelve.example/api.twelvedata.com",
+])
+def test_marketing_and_lookalike_hosts_stay_unknown(url):
+    assert PolicyTriage().classify_source(entry(url=url)) is SourceClass.UNKNOWN
+
+
+def test_ai_tool_catalog_keeps_capability_precedence_over_host_taxonomy():
+    mcp = entry(url="https://github.com/acme/market-mcp", catalog_id="ai-agent-tools",
+                description="MCP server exposing market data tools")
+    assert PolicyTriage().classify_source(mcp) is SourceClass.MCP_CAPABILITY
+    tool = entry(url="https://api.twelvedata.com/time_series", catalog_id="ai-agent-tools",
+                 description="Coding assistant")
+    assert PolicyTriage().classify_source(tool) is SourceClass.AI_TOOL

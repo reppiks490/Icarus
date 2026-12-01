@@ -337,3 +337,84 @@ def test_api_origin_binding_preserves_effective_https_origin(tmp_path, suffix):
     assert len(events) == (1 if suffix in {"", ":443"} else 0)
     if events:
         assert events[0].metadata["api_origin"] == "https://api.twelvedata.com"
+
+
+def standby_receipt(**overrides):
+    """Exact shape written by tools/provider_exhaustive_collection.py:main."""
+    record = {
+        "schema_version": "icarus-provider-owner-standby-v1",
+        "run_id": "providers-46630530939-1-twelve",
+        "provider": "twelve",
+        "credential_present": True,
+        "preferred_repository": "reppiks490/Icarus-engine",
+        "status": "STANDBY_PREFERRED_OWNER",
+        "execution_authorized": False,
+        "chatgpt_tokens_used": 0,
+        "paid_model_calls": 0,
+        "databento_excluded": True,
+    }
+    record.update(overrides)
+    return record
+
+
+def standby_files(tmp_path, **overrides):
+    catalog, latest = files(tmp_path)
+    (latest / "twelve.json").write_text(json.dumps(standby_receipt(**overrides)))
+    return catalog, latest
+
+
+def test_owner_standby_receipt_is_readiness_state_not_malformed(tmp_path):
+    catalog, latest = standby_files(tmp_path)
+    f = federator((catalog, latest))
+    links = f.links_for([candidate()])
+    raw = (latest / "twelve.json").read_bytes()
+    assert links
+    assert all(link.status == "STANDBY_PREFERRED_OWNER" for link in links)
+    assert all(link.metadata["receipt_status"] == "STANDBY_PREFERRED_OWNER" for link in links)
+    assert all(link.metadata["receipt_sha256"] == hashlib.sha256(raw).hexdigest() for link in links)
+    assert all(link.metadata["preferred_repository"] == "reppiks490/Icarus-engine" for link in links)
+    assert all(link.metadata["credential_present"] is True for link in links)
+    assert all(link.metadata["completed_at_utc"] is None for link in links)
+    # Ownership deferral never proves an operation reached the provider.
+    assert f.evidence_events(links) == ()
+
+
+@pytest.mark.parametrize("overrides", [
+    {"provider": "fred"},
+    {"schema_version": "icarus-provider-owner-standby-v2"},
+    {"status": "COLLECTED_PARTIAL"},
+    {"preferred_repository": "evil/example"},
+    {"preferred_repository": "reppiks490/Icarus "},
+    {"execution_authorized": True},
+    {"chatgpt_tokens_used": 1},
+    {"paid_model_calls": True},
+    {"databento_excluded": False},
+    {"credential_present": "yes"},
+    {"run_id": "../escape"},
+    {"unexpected": "field"},
+])
+def test_invalid_owner_standby_receipt_stays_malformed_and_never_qualifies(tmp_path, overrides):
+    catalog, latest = standby_files(tmp_path, **overrides)
+    f = federator((catalog, latest))
+    links = f.links_for([candidate()])
+    assert all(link.status == "MALFORMED_PROVIDER_EVIDENCE" for link in links)
+    assert f.evidence_events(links) == ()
+
+
+def test_stale_receipt_keeps_the_underlying_blocker_status(tmp_path):
+    f = federator(files(tmp_path, status="BLOCKED_MISSING_CREDENTIAL", pages=0, age=timedelta(hours=7)))
+    links = f.links_for([candidate()])
+    assert links
+    assert all(link.status == "STALE_PROVIDER_EVIDENCE" for link in links)
+    assert all(link.metadata["receipt_status"] == "BLOCKED_MISSING_CREDENTIAL" for link in links)
+    assert all(link.metadata["receipt_fresh"] is False for link in links)
+    assert f.evidence_events(links) == ()
+
+
+def test_fresh_authentication_blocker_is_reported_with_freshness(tmp_path):
+    f = federator(files(tmp_path, status="BLOCKED_AUTHENTICATION", pages=0))
+    links = f.links_for([candidate()])
+    assert links
+    assert all(link.status == "BLOCKED_AUTHENTICATION" for link in links)
+    assert all(link.metadata["receipt_fresh"] is True for link in links)
+    assert f.evidence_events(links) == ()

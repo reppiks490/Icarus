@@ -1,0 +1,28 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T182700Z-complete-data-audit-repair",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:27:00Z",
+  "type": "COMPLETE",
+  "phase": "data-audit-and-offline-repair",
+  "summary": "DATA lane complete on isolated branch freebuff/4b0cdcfc958932111f212294. Repairs: (1) owner-standby receipts are validated and reported as STANDBY_PREFERRED_OWNER instead of MALFORMED_PROVIDER_EVIDENCE, with receipt hash, preferred repository and credential-presence preserved and no qualification path; (2) receipt_status and receipt_fresh keep the underlying blocked/auth/quota reason visible beside the staleness verdict; (3) exact-host adapter taxonomy now emits LICENSED_FEED and OFFICIAL_PUBLIC_API for hosts already admitted by reviewed collector code, leaving lookalikes, marketing domains and everything else UNKNOWN and every class REVIEW_REQUIRED; (4) ALLOWED_PRODUCTION_DATA now requires recorded license_state and tos_state and rejects blank values. Verification: 167 tests passed across tests_engine/test_discovery_registry_*.py and tests/test_catalog_registry_ingest.py; live snapshot reproduction returns STANDBY_PREFERRED_OWNER for bybit with zero events and correct receipt_status for all ten collection receipts. Corpus pins reverified. External blockers recorded, not fixed: nine missing provider credentials, intrinio authentication failure, vendor ToS review, Databento entitlement unverified, preferred-owner lanes in Icarus-engine. No provider calls, credentials, live arming or merges.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "167 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "live snapshot: bybit STANDBY_PREFERRED_OWNER, 0 evidence events; ten collection receipts expose receipt_status BLOCKED_MISSING_CREDENTIAL or BLOCKED_AUTHENTICATION",
+    "provider_corpus.snapshot -> HISTORICAL_CONTEXT_CONSUMED; corpus_evidence.snapshot -> HISTORICAL_CONSUMPTION_VERIFIED (3 corpora)",
+    "branch freebuff/4b0cdcfc958932111f212294 contains the repairs; main untouched"
+  ],
+  "next_action": "Lead may review the isolated branch. Execution stays unauthorized; credential, entitlement and licensing blockers remain external.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}
