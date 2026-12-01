@@ -97,19 +97,25 @@ def create_handler(*, engine_port: int, gateway_port: int,
             return host in {"127.0.0.1", "localhost", "::1"}
 
         def _respond(self, status: int, payload: bytes, content_type: str = "text/plain; charset=utf-8") -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store")
-            origin = self.headers.get("Origin")
-            if origin == _PHONE_ORIGIN:
-                self.send_header("Access-Control-Allow-Origin", _PHONE_ORIGIN)
-                self.send_header("Access-Control-Expose-Headers", _CORS_EXPOSE_HEADERS)
-                self.send_header("Vary", "Origin")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            if self.command != "HEAD":
-                self.wfile.write(payload)
+            # A tunnel client can navigate away between request and answer, and
+            # the 502 path can run after the upstream error. Neither may escape
+            # as a server traceback; the engine and gateway senders agree.
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", "no-store")
+                origin = self.headers.get("Origin")
+                if origin == _PHONE_ORIGIN:
+                    self.send_header("Access-Control-Allow-Origin", _PHONE_ORIGIN)
+                    self.send_header("Access-Control-Expose-Headers", _CORS_EXPOSE_HEADERS)
+                    self.send_header("Vary", "Origin")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                if getattr(self, "command", None) != "HEAD":
+                    self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
 
         def _preflight(self) -> None:
             if not self._host_is_loopback():
@@ -130,16 +136,19 @@ def create_handler(*, engine_port: int, gateway_port: int,
             if not requested_headers.issubset(_CORS_HEADERS):
                 self._respond(400, b"preflight headers rejected")
                 return
-            self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", _PHONE_ORIGIN)
-            self.send_header("Access-Control-Allow-Methods", _CORS_METHODS)
-            self.send_header("Access-Control-Allow-Headers", ", ".join(sorted(_CORS_HEADERS)))
-            self.send_header("Access-Control-Max-Age", "600")
-            self.send_header("Vary", "Origin")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", "0")
-            self.send_header("Connection", "close")
-            self.end_headers()
+            try:
+                self.send_response(204)
+                self.send_header("Access-Control-Allow-Origin", _PHONE_ORIGIN)
+                self.send_header("Access-Control-Allow-Methods", _CORS_METHODS)
+                self.send_header("Access-Control-Allow-Headers", ", ".join(sorted(_CORS_HEADERS)))
+                self.send_header("Access-Control-Max-Age", "600")
+                self.send_header("Vary", "Origin")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.send_header("Connection", "close")
+                self.end_headers()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
 
         def _proxy(self) -> None:
             if not self._host_is_loopback():

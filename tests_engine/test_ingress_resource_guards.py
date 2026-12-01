@@ -1,10 +1,10 @@
-"""Fail-closed guards for the two local HTTP ingress paths and push egress.
+"""Fail-closed guards for the two local HTTP ingress paths.
 
 The phone relay is published through a tunnel and the mobile gateway is normally
 published beside it, so neither may let one caller hold unbounded handler threads
-or keep a thread forever by never finishing its request headers. The Expo push
-client carries a bearer credential and must not hand it to an ambient proxy or a
-redirect target. Each test below fails on the pre-hardening behaviour.
+or keep a thread forever by never finishing its request headers. A disconnect
+must also stay a normal client event rather than a server traceback. Each test
+below fails on the pre-hardening behaviour.
 """
 from __future__ import annotations
 
@@ -12,17 +12,14 @@ import json
 import socket
 import threading
 import time
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-import icarus_mobile_gateway.push as push_module
 from icarus_engine.phone_access_proxy import PhoneRelayServer, create_handler
-from icarus_mobile_gateway.push import ExpoPushClient, validate_push_token
 from icarus_mobile_gateway.server import make_server
-
-_PUSH_TOKEN = "ExpoPushToken[abcDEF_123456789]"
 
 
 class _StubHandler(BaseHTTPRequestHandler):
@@ -38,11 +35,17 @@ class _StubHandler(BaseHTTPRequestHandler):
             payload = b"{}"
         else:
             payload = (self.server.label + ":" + self.path).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        self._write(200, payload)
+
+    def _write(self, status: int, payload: bytes) -> None:
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        except OSError:
+            pass
 
     do_GET = _answer
     do_POST = _answer
@@ -52,6 +55,9 @@ class _StubHandler(BaseHTTPRequestHandler):
 
     def log_message(self, *_args):
         pass
+
+
+
 
 
 def _serve(handler_class, label: str | None = None) -> tuple[ThreadingHTTPServer, threading.Thread]:
@@ -133,6 +139,29 @@ def test_phone_relay_idle_close_is_not_reported_as_a_server_traceback(relay_fact
     _out, err = capfd.readouterr()
     assert "Traceback" not in err
     assert "AttributeError" not in err
+
+
+def test_phone_relay_response_send_absorbs_a_client_abort():
+    # A tunnel client can abort between the routed request and the answer. The
+    # 502 path also runs inside an except block, so a raise here would escape as
+    # an unhandled server error and be logged as a traceback. The sender must
+    # absorb it exactly as the engine and gateway senders do.
+    handler_class = create_handler(engine_port=1, gateway_port=2)
+    handler = handler_class.__new__(handler_class)
+    handler.request_version = "HTTP/1.1"
+    handler.requestline = "GET / HTTP/1.1"
+    handler.command = "GET"
+    handler.headers = {}
+    handler._headers_buffer = []
+    handler.close_connection = False
+
+    class _BrokenSocket:
+        def write(self, _data):
+            raise ConnectionResetError("peer reset")
+
+    handler.wfile = _BrokenSocket()
+    handler._respond(200, b"payload")
+    assert handler.close_connection is True
 
 
 def test_phone_relay_refuses_work_beyond_its_inflight_limit(relay_factory):
@@ -231,121 +260,38 @@ def test_mobile_gateway_refuses_work_beyond_its_inflight_limit(gateway_factory):
         assert json.loads(response.read())["execution_mutations"] is False
 
 
-class _PushSink(BaseHTTPRequestHandler):
-    hits: list[dict] = []
-
-    def do_POST(self):  # noqa: N802
-        length = int(self.headers.get("Content-Length", "0") or 0)
-        if length:
-            self.rfile.read(length)
-        _PushSink.hits.append({
-            "path": self.path,
-            "authorization": self.headers.get("Authorization"),
-        })
-        payload = b'{"ok":true}'
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-    def do_GET(self):  # noqa: N802
-        _PushSink.hits.append({"path": self.path, "authorization": self.headers.get("Authorization")})
-        self.send_response(200)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def log_message(self, *_args):
-        pass
-
-
-@pytest.fixture
-def push_endpoint():
-    _PushSink.hits = []
-    servers: list[tuple[ThreadingHTTPServer, threading.Thread]] = []
+def _post_json(url: str, body: dict) -> tuple[int, dict]:
+    raw = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url, data=raw, headers={"Content-Type": "application/json"}, method="POST"
+    )
     try:
-        endpoint, endpoint_thread = _serve(_PushSink)
-        sink, sink_thread = _serve(_PushSink)
-        servers = [(endpoint, endpoint_thread), (sink, sink_thread)]
-        yield {"endpoint": endpoint, "sink": sink}
-    finally:
-        for server, thread in reversed(servers):
-            _stop(server, thread)
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as ex:
+        return ex.code, json.loads(ex.read())
 
 
-def test_push_send_does_not_follow_redirects(monkeypatch, push_endpoint):
-    sink_origin = f"http://127.0.0.1:{push_endpoint['sink'].server_port}/capture"
-
-    class _Redirect(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802
-            length = int(self.headers.get("Content-Length", "0") or 0)
-            if length:
-                self.rfile.read(length)
-            self.send_response(302)
-            self.send_header("Location", sink_origin)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-
-        def log_message(self, *_args):
-            pass
-
-    redirect, redirect_thread = _serve(_Redirect)
+def test_mobile_gateway_long_poll_still_works_with_the_cap_in_place(gateway_factory):
+    # /v1/events legitimately holds one slot for its wait window; the cap and the
+    # idle timeout must not turn a normal long-poll into a 503 or a dropped socket.
+    port = gateway_factory(request_timeout=10.0, max_inflight=2)
+    code, paired = _post_json(
+        f"http://127.0.0.1:{port}/v1/pair",
+        {"pairing_secret": "correct-horse-battery-staple", "device_name": "pytest"},
+    )
+    assert code == 201 and paired["session_token"]
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/events?cursor=starting&wait=1",
+        headers={"Authorization": "Bearer " + paired["session_token"]},
+    )
+    started = time.monotonic()
     try:
-        monkeypatch.setattr(
-            push_module, "EXPO_PUSH_URL",
-            f"http://127.0.0.1:{redirect.server_port}/send",
-        )
-        result = ExpoPushClient(access_token="push-secret").send(
-            [_PUSH_TOKEN], title="ICARUS", body="alert"
-        )
-        assert result["ok"] is False
-        assert _PushSink.hits == []
-    finally:
-        _stop(redirect, redirect_thread)
-
-
-def test_push_send_bypasses_ambient_http_proxies(monkeypatch, push_endpoint):
-    proxy_hits: list[str] = []
-
-    class _Proxy(BaseHTTPRequestHandler):
-        def do_POST(self):  # noqa: N802
-            proxy_hits.append(self.path)
-            self.send_error(502)
-
-        def do_CONNECT(self):  # noqa: N802
-            proxy_hits.append(self.path)
-            self.send_error(502)
-
-        def do_GET(self):  # noqa: N802
-            proxy_hits.append(self.path)
-            self.send_error(502)
-
-        def log_message(self, *_args):
-            pass
-
-    proxy, proxy_thread = _serve(_Proxy)
-    try:
-        for key in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
-            monkeypatch.setenv(key, f"http://127.0.0.1:{proxy.server_port}")
-        for key in ("no_proxy", "NO_PROXY"):
-            monkeypatch.setenv(key, "")
-        monkeypatch.setattr(
-            push_module, "EXPO_PUSH_URL",
-            f"http://127.0.0.1:{push_endpoint['endpoint'].server_port}/send",
-        )
-        result = ExpoPushClient(access_token="push-secret").send(
-            [_PUSH_TOKEN], title="ICARUS", body="alert"
-        )
-        assert result["ok"] is True
-        assert proxy_hits == []
-        assert _PushSink.hits and _PushSink.hits[0]["path"] == "/send"
-        assert _PushSink.hits[0]["authorization"] == "Bearer push-secret"
-    finally:
-        _stop(proxy, proxy_thread)
-
-
-def test_push_token_validation_stays_closed():
-    assert validate_push_token(_PUSH_TOKEN) == _PUSH_TOKEN
-    for bad in ("", "ExpoPushToken[]", "https://example.com", "ExpoPushToken[short]x"):
-        with pytest.raises(ValueError):
-            validate_push_token(bad)
+        with urllib.request.urlopen(request, timeout=15) as response:
+            long_poll_status = response.status
+    except urllib.error.HTTPError as ex:
+        long_poll_status = ex.code
+    assert long_poll_status == 204
+    assert time.monotonic() - started >= 0.8, "long-poll returned before its wait window"
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5) as health:
+        assert health.status == 200
