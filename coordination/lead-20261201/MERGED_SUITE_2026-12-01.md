@@ -12,7 +12,7 @@ lanes after the 10-path DATA resolution and the final G3 test patch.
 
 Collection: **4,588 tests**. Seven `*browser*.py` harnesses account for **124
 tests**; they require Chromium/Playwright and were excluded. The remaining
-**4,464 tests** were split into six balanced file groups and run sequentially
+**4,464 tests** were split into six bounded file groups and run sequentially
 with:
 
 ```bash
@@ -23,8 +23,10 @@ TZ=UTC PYTHONPATH=/tmp/icarus-rehearsal \
 ```
 
 The original four-group split hit the five-minute command wrapper on the last
-group at 64% with no failures; it was rerun as two smaller groups. No test
-failed or hung.
+group at 64% with no failure reported before the cutoff. That group was rerun
+as two smaller groups (4b1 and 4b2), both of which completed with no failures.
+The combined run was cut off, not proven slow, and the split reruns are the
+evidence for 4b's files.
 
 ## Results
 
@@ -56,7 +58,8 @@ tests_engine/test_workspace_power_browser.py
 
 The merged engine tree has no non-browser test regressions relative to its own
 suite: 4,437 pass and 27 skip. This is stronger evidence than the focused
-DATA/RELIABILITY/INTEGRATION commands alone.
+DATA/RELIABILITY/INTEGRATION commands alone. `MERGED_SUITE.json` carries each
+group's exact file list so the partition is reproducible.
 
 It does **not** prove hosted CI, the excluded browser tests, Windows, provider
 access, phone pairing, or a live restart. Those remain owner/CI gates. The

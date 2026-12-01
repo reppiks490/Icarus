@@ -31,10 +31,10 @@ records.
 ## Counts
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
-The four-lane relay stage (workers plus this packet's one session and nine
+The four-lane relay stage (workers plus this packet's one session and ten
 events: the initial four, the ownership correction, the merged-rehearsal update,
-the full-relay update, the bearer correction, and the merged-suite update)
-validates as `30 events, 4 sessions, 2 summaries`; compile reports
+the full-relay update, the bearer correction, the merged-suite update, and its
+correction) validates as `31 events, 4 sessions, 2 summaries`; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. Re-run the validator on the
 actual relay tree and use its counts in the relay PR.
 
@@ -58,5 +58,8 @@ actual relay tree and use its counts in the relay PR.
 - `UPDATE` (appended) — non-browser merged engine suite: 4,437 passed,
   27 skipped, 0 failed; 124 browser tests excluded; receipt in
   `../MERGED_SUITE.json`.
+- `UPDATE` (appended) — correction: combined 4b was wrapper-cut at 64%, split
+  reruns passed; groups are bounded, not balanced; receipt now has the 268-file
+  group manifest.
 
 No record grants execution, production-data, merge or restart authority.

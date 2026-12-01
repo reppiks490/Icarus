@@ -5,7 +5,7 @@ Status: **LEAD ACTIVE; 3/4 lanes terminal; SCIENCE absent; no merge authorized.*
 Branch: `freebuff/fefde241e0f154e517d815bf`
 Source head: `3db4db34a46c8e89b750326742b2a5fdb1422690` (86 files / 71 status entries)
 Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c`; latest correction event:
-`20261201T223500Z-update-merged-suite`; branch published on `origin`
+`20261201T225000Z-update-suite-correction`; branch published on `origin`
 Ownership holds: `.github/workflows/test.yml` and top-level `README.md` are under
 active canonical reservations; see `OWNERSHIP_HANDOFF.md`.
 Packet: this directory; bus records under `bus/`
@@ -39,7 +39,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 - Three-lane mirror: **21 events, 3 sessions, 2 summaries**, both the integration
   auditor and the canonical `coordination_fabric` validator return valid with
   zero live or lifetime conflicts.
-- Four-lane relay stage (workers + this packet): **30 events, 4 sessions, 2
+- Four-lane relay stage (workers + this packet): **31 events, 4 sessions, 2
   summaries**, valid; compile reports `active 2, terminal 2, stale 1, collisions
   0`.
 - Scratch merged tree (INTEGRATION → RELIABILITY → DATA): INTEGRATION and
@@ -56,7 +56,8 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
   machine-readable copy.
 - Full non-browser merged engine suite on the scratch tree: **4,437 passed, 27
   skipped, 0 failed** of 4,464 selected; 124 browser tests excluded. Six bounded
-  groups, 111 subtests, 580.47s. See `MERGED_SUITE_2026-12-01.md`.
+  groups, 111 subtests, 580.47s. The combined 4b run was wrapper-cut at 64%;
+  split 4b1/4b2 reruns completed. See `MERGED_SUITE_2026-12-01.md`.
 - The lead's 86 files (71 status entries) have **zero intersection** with the
   three published worker branches; the lead's new claim is only
   `coordination/lead-20261201/**`.
@@ -79,6 +80,6 @@ RELIABILITY H1–H5 and the phone-ingress bounds remain decisions.
 ## Relay
 
 See `OWNER_ACTIONS.md` §A1 and `bus/README.md`. The worker lanes stage as
-21/3/2; the measured four-lane total is **30 events / 4 sessions / 2
+21/3/2; the measured four-lane total is **31 events / 4 sessions / 2
 summaries**. Validate and compile on the staged root, then open a PR on the
 canonical bus. Do not validate at a repository root.

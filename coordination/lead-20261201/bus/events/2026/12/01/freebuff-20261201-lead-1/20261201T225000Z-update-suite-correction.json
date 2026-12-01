@@ -1,0 +1,44 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T225000Z-update-suite-correction",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T22:50:00Z",
+  "type": "UPDATE",
+  "phase": "merged-engine-suite",
+  "summary": "Correction to event 20261201T223500Z-update-merged-suite: the combined group 4b run was terminated by the command wrapper at 64% after 295s with no failure reported, not shown to be merely slow; split groups 4b1 and 4b2 then completed with 503 passed/5 skipped and 267 passed/2 skipped. The six groups are bounded, not balanced. MERGED_SUITE.json now records the exact 268-file group manifest. Totals are unchanged: 4,464 selected, 4,437 passed, 27 skipped, 0 failed, 124 browser tests excluded. This remains local non-browser evidence, not hosted CI, browser/Windows verification, a merge or an authority change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/MERGED_SUITE_2026-12-01.md",
+    "coordination/lead-20261201/MERGED_SUITE.json"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "combined group4b wrapper cutoff at 64% after 295s; split reruns both completed without failure",
+    "group4b1: 503 passed, 5 skipped; group4b2: 267 passed, 2 skipped",
+    "six bounded groups; exact 268-file manifest in MERGED_SUITE.json",
+    "unchanged totals: 4,464 selected, 4,437 passed, 27 skipped, 0 failed, 124 browser excluded"
+  ],
+  "next_action": "Owner: use the corrected receipt and manifest; hosted exact-head CI, browser and Windows remain required. Lead: hold merges and authority.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}
