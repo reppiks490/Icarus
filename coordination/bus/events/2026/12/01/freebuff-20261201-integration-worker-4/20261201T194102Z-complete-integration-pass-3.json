@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T194102Z-complete-integration-pass-3",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:41:02Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-3",
+  "summary": "INTEGRATION pass 3 terminal. 35 tests pass. A summary-complete lane reopens on a later CLAIM/PLAN; the conflicts command emits live and lifetime status and exits nonzero on either; numberless reproduction rows are unverifiable; repo comparison is case-insensitive; paths-without-targets records produce warnings. Union: 3 sessions, 21 events, 2 summaries, valid, no live or lifetime overlap, DATA/RELIABILITY/INTEGRATION terminal, SCIENCE absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "35 passed: tests_engine/test_integration_audit.py",
+    "RELIABILITY 20 passed reproduced at 05b5a4fd",
+    "conflicts CLI exit code test covers live-clear/lifetime-overlap",
+    "reproduction rows without counts return verdict=unverifiable and fail the packet",
+    "staged union revalidates after the added records"
+  ],
+  "next_action": "Lead relays to the canonical bus; owner decides merges, index regeneration and closure.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

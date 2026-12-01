@@ -22,7 +22,7 @@ cp <reliability-worktree>/coordination/outbox/reliability-ultra-3-20261201/event
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured result for exactly this staging: `{"events": 17, "sessions": 3, "summaries": 2, "valid": true}` and `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs, not unfinished work.
+Measured result for exactly this staging: `{"events": 21, "sessions": 3, "summaries": 2, "valid": true}` and `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs, not unfinished work. The staging above is 21 events once this lane's pass-2 and pass-3 records are included.
 
 **Do not run `validate` at a repository root** — it returns `0 events / 0 sessions / valid: true` and proves nothing (plan §3.1).
 

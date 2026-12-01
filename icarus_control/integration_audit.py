@@ -127,40 +127,33 @@ def _record_sort_key(item: Mapping[str, Any]) -> tuple[datetime, str]:
     return (moment, str(doc.get("event_id") or ""))
 
 
+def _load_records(
+    directory: Path, parse_errors: list[dict[str, str]]
+) -> dict[str, dict[str, Any]]:
+    """Load ``<dir>/<session_id>.json`` records, recording filename/id drift."""
+    records: dict[str, dict[str, Any]] = {}
+    for path in sorted(directory.glob("*.json")) if directory.exists() else []:
+        try:
+            doc = load_json(path)
+        except (OSError, CanonicalizationError) as exc:
+            parse_errors.append({"path": str(path), "error": str(exc)})
+            continue
+        key = str(doc.get("session_id") or path.stem)
+        if isinstance(doc.get("session_id"), str) and doc["session_id"] != path.stem:
+            parse_errors.append({
+                "path": str(path),
+                "error": f"filename/id mismatch: {path.stem} != {doc['session_id']}",
+            })
+        records[key] = doc
+    return records
+
+
 def _load_one(base: Path) -> dict[str, Any]:
     """Load one ``coordination/bus`` mirror without trusting any record."""
-    sessions: dict[str, dict[str, Any]] = {}
-    summaries: dict[str, dict[str, Any]] = {}
     events: list[dict[str, Any]] = []
     parse_errors: list[dict[str, str]] = []
-
-    for path in sorted((base / "sessions").glob("*.json")) if (base / "sessions").exists() else []:
-        try:
-            doc = load_json(path)
-        except (OSError, CanonicalizationError) as exc:
-            parse_errors.append({"path": str(path), "error": str(exc)})
-            continue
-        key = str(doc.get("session_id") or path.stem)
-        if isinstance(doc.get("session_id"), str) and doc["session_id"] != path.stem:
-            parse_errors.append({
-                "path": str(path),
-                "error": f"filename/id mismatch: {path.stem} != {doc['session_id']}",
-            })
-        sessions[key] = doc
-
-    for path in sorted((base / "summaries").glob("*.json")) if (base / "summaries").exists() else []:
-        try:
-            doc = load_json(path)
-        except (OSError, CanonicalizationError) as exc:
-            parse_errors.append({"path": str(path), "error": str(exc)})
-            continue
-        key = str(doc.get("session_id") or path.stem)
-        if isinstance(doc.get("session_id"), str) and doc["session_id"] != path.stem:
-            parse_errors.append({
-                "path": str(path),
-                "error": f"filename/id mismatch: {path.stem} != {doc['session_id']}",
-            })
-        summaries[key] = doc
+    sessions = _load_records(base / "sessions", parse_errors)
+    summaries = _load_records(base / "summaries", parse_errors)
 
     for path in sorted((base / "events").glob("**/*.json")) if (base / "events").exists() else []:
         try:
@@ -407,6 +400,9 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
         )
 
         reserved: list[dict[str, str]] = []
+        # Every target the session ever declared, which terminal events must not
+        # clear: this is the lifetime view used when the live view is empty.
+        declared: dict[tuple[str, str], dict[str, str]] = {}
         mode = "independent"
         cooperates: list[str] = []
         for item in events:
@@ -419,6 +415,8 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
                     for target in event["targets"]
                     if isinstance(target, Mapping) and "repo" in target and "path" in target
                 ]
+                for target in reserved:
+                    declared[(target["repo"].lower(), target["path"])] = target
             if isinstance(event.get("coordination_mode"), str):
                 mode = event["coordination_mode"]
             if isinstance(event.get("cooperates_with"), list):
@@ -448,15 +446,23 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
             "reclaimable": stale and not terminal,
             "coordination_mode": mode,
             "cooperates_with": cooperates,
-            "declared_targets": deduped,
+            "declared_targets": list(declared.values()),
             "reserved_targets": active,
         })
     return rows
 
 
-def find_conflicts(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Report overlapping live reservations, exempting mutual cooperation."""
-    live = [row for row in rows if not row.get("stale") and row.get("reserved_targets")]
+def find_conflicts(
+    rows: Iterable[Mapping[str, Any]], *, include_terminal: bool = False
+) -> list[dict[str, Any]]:
+    """Report overlapping reservations, exempting mutual cooperation.
+
+    ``include_terminal`` keeps stale and completed rows, which is what a
+    lifetime scan needs; the default is the live view.
+    """
+    live = [row for row in rows if row.get("reserved_targets")]
+    if not include_terminal:
+        live = [row for row in live if not row.get("stale")]
     collisions: list[dict[str, Any]] = []
     for index, left in enumerate(live):
         for right in live[index + 1:]:
@@ -465,7 +471,9 @@ def find_conflicts(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             by_repo: dict[str, set[tuple[str, str]]] = {}
             for left_target in left["reserved_targets"]:
                 for right_target in right["reserved_targets"]:
-                    if left_target["repo"] != right_target["repo"]:
+                    # GitHub repository names are case-insensitive; comparing them
+                    # verbatim lets the same repo escape overlap detection.
+                    if left_target["repo"].lower() != right_target["repo"].lower():
                         continue
                     if _overlap(left_target["path"], right_target["path"]):
                         by_repo.setdefault(left_target["repo"], set()).add(
@@ -517,6 +525,8 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
                 "status": "ABSENT",
                 "session_id": None,
                 "evidence": [],
+                "handoffs": [],
+                "superseded_sessions": [],
                 "detail": "no session record names this role in the local mirror",
             }
             continue
@@ -542,9 +552,25 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
             doc.get("type") in {"CLAIM", "PLAN"} for doc in session_events[terminal_at + 1:]
         )
         terminal_by_event = terminal_at >= 0 and not reopened
-        # A durable summary is itself the terminal record for lanes whose event
-        # stream stops at CLAIM/HANDOFF.
+        # A durable summary is terminal only if nothing re-claimed the lane after
+        # it; otherwise a stale summary would hide active work.
         terminal_by_summary = (summary or {}).get("result") in SUMMARY_RESULTS
+        if terminal_by_summary:
+            try:
+                completed_at = _stamp((summary or {}).get("completed_at_utc"), "completed_at_utc")
+            except ValueError:
+                completed_at = None
+            if completed_at is not None:
+                for doc in session_events:
+                    if doc.get("type") not in {"CLAIM", "PLAN"}:
+                        continue
+                    try:
+                        reopened_later = _stamp(doc.get("at_utc"), "at_utc") > completed_at
+                    except ValueError:
+                        reopened_later = True
+                    if reopened_later:
+                        terminal_by_summary = False
+                        break
         terminal = terminal_by_event or terminal_by_summary
         handoffs = [
             {
@@ -565,6 +591,7 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
             "event_count": len(session_events),
             "evidence": evidence,
             "handoffs": handoffs,
+            "superseded_sessions": [sid for _, sid in sorted(candidates)[:-1]],
             "detail": (
                 "receipt published with evidence"
                 if evidence
@@ -574,53 +601,47 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
     return by_role
 
 
-def declared_reservations(mirror: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Union of every target a session ever claimed, ignoring terminal clearing.
-
-    After both lanes report COMPLETE the live view is necessarily empty, so
-    ``find_conflicts`` on live reservations cannot prove non-overlap. A lifetime
-    scan of declared targets is the check that can still fail.
-    """
-    by_session: dict[str, dict[tuple[str, str], dict[str, str]]] = {
-        sid: {} for sid in (mirror.get("sessions") or {})
-    }
+def mirror_warnings(mirror: Mapping[str, Any]) -> list[str]:
+    """Record shapes that are legal but weaker than they look."""
+    warnings: list[str] = []
     for item in mirror.get("events") or []:
         doc = item.get("doc") or {}
-        sid = doc.get("session_id")
-        if not isinstance(sid, str) or sid not in by_session:
-            continue
-        for target in doc.get("targets") or []:
-            if isinstance(target, Mapping) and "repo" in target and "path" in target:
-                by_session[sid][(target["repo"], target["path"])] = {
-                    "repo": target["repo"],
-                    "path": target["path"],
-                }
-    return [
-        {
-            "session_id": sid,
-            "stale": False,
-            "coordination_mode": "independent",
-            "cooperates_with": [],
-            "reserved_targets": list(targets.values()),
-        }
-        for sid, targets in sorted(by_session.items())
-        if targets
-    ]
+        if (doc.get("paths") or []) and not (doc.get("targets") or []):
+            warnings.append(
+                f"{doc.get('event_id')}: paths declared without targets; "
+                "reservations and lifetime overlap read targets only"
+            )
+    return warnings
+
+
+def _is_count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _reproduction_matches(item: Mapping[str, Any]) -> bool:
-    """Derive the verdict from the numbers instead of trusting a self-report."""
+    """Derive the verdict from the numbers; an evidence-free row is unverified."""
     if item.get("matches") is False:
         return False
     if item.get("exit_code") not in (0, None):
         return False
-    failed = item.get("failed")
-    if isinstance(failed, int) and not isinstance(failed, bool) and failed > 0:
+    numbers = [item.get(key) for key in ("passed", "expected_passed", "failed")]
+    if not any(_is_count(value) for value in numbers):
+        return False
+    if _is_count(item.get("failed")) and item["failed"] > 0:
         return False
     passed, expected = item.get("passed"), item.get("expected_passed")
-    if isinstance(passed, int) and isinstance(expected, int) and passed != expected:
+    if _is_count(passed) and _is_count(expected) and passed != expected:
         return False
     return True
+
+
+def _reproduction_verdict(item: Mapping[str, Any], matched: bool) -> str:
+    if matched:
+        return "verified"
+    counted = any(
+        _is_count(item.get(key)) for key in ("passed", "expected_passed", "failed")
+    )
+    return "mismatch" if counted else "unverifiable"
 
 
 def audit(
@@ -636,13 +657,20 @@ def audit(
     errors = validate_mirror(loaded)
     rows = compile_reservations(loaded, moment)
     conflicts = find_conflicts(rows)
-    lifetime = find_conflicts(declared_reservations(loaded))
+    # The live view is necessarily empty once every lane is terminal, so the
+    # lifetime scan repeats the check over every target a session ever declared.
+    lifetime = find_conflicts(
+        [{**row, "reserved_targets": row["declared_targets"]} for row in rows],
+        include_terminal=True,
+    )
+    warnings = mirror_warnings(loaded)
     role_view = role_receipts(loaded, roles)
     assurance = [entry for entry in role_view.values() if entry["status"] == "ABSENT"]
     reproduction_rows = []
     for item in reproduction:
         row = dict(item)
         row["derived_matches"] = _reproduction_matches(item)
+        row["verdict"] = _reproduction_verdict(item, row["derived_matches"])
         reproduction_rows.append(row)
     mismatched = [item for item in reproduction_rows if not item["derived_matches"]]
 
@@ -669,6 +697,7 @@ def audit(
         "compatibility": {
             "status": compatibility,
             "errors": errors,
+            "warnings": warnings,
             "checked": [
                 "session/event/summary schema identifiers",
                 "timezone-bearing timestamps",
@@ -769,6 +798,8 @@ def _print_packet(packet: Mapping[str, Any], fmt: str) -> None:
     print(f"compatible  {packet['compatibility']['status']}")
     for error in packet["compatibility"]["errors"]:
         print(f"  - {error}")
+    for warning in packet["compatibility"].get("warnings") or []:
+        print(f"  ! {warning}")
     conflicts = packet["conflicts"]
     print(f"conflicts   live={conflicts['status']} lifetime={conflicts['lifetime_status']}")
     for item in conflicts["items"] + conflicts["lifetime_items"]:
@@ -781,7 +812,8 @@ def _print_packet(packet: Mapping[str, Any], fmt: str) -> None:
         print("reproduction")
         for item in packet["reproduction"]:
             print(f"  - {item.get('claim')}: passed={item.get('passed')} "
-                  f"expected={item.get('expected_passed')} matches={item.get('matches')}")
+                  f"expected={item.get('expected_passed')} verdict={item.get('verdict')} "
+                  f"(claimed matches={item.get('matches')})")
     print(f"execution_authorized={packet['execution_authorized']}")
 
 
@@ -806,6 +838,7 @@ def cmd_validate(args: argparse.Namespace) -> int:
         "counts": counts,
         "record_digest": loaded["record_digest"],
         "errors": errors,
+        "warnings": mirror_warnings(loaded),
     }, sort_keys=True, indent=2))
     return 0 if valid else 1
 
@@ -821,9 +854,19 @@ def cmd_conflicts(args: argparse.Namespace) -> int:
     loaded = load_mirror(_mirrors(args))
     rows = compile_reservations(loaded, parse_now(args.now))
     conflicts = find_conflicts(rows)
-    print(json.dumps({"status": "OPEN" if conflicts else "CLEAR", "items": conflicts},
-                     sort_keys=True, indent=2))
-    return 1 if conflicts else 0
+    lifetime = find_conflicts(
+        [{**row, "reserved_targets": row["declared_targets"]} for row in rows],
+        include_terminal=True,
+    )
+    print(json.dumps({
+        "status": "OPEN" if conflicts else "CLEAR",
+        "items": conflicts,
+        "lifetime_status": "OVERLAP" if lifetime else "CLEAR",
+        "lifetime_items": lifetime,
+    }, sort_keys=True, indent=2))
+    # The live view is empty once every lane is terminal; the exit code must
+    # still fail on a lifetime overlap or CI would pass over real overlap.
+    return 1 if (conflicts or lifetime) else 0
 
 
 def cmd_index(args: argparse.Namespace) -> int:

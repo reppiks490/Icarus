@@ -7,12 +7,13 @@
   "publication_channel": "LOCAL_MIRROR_ONLY",
   "goal_result": "Integration audit delivered with the full campaign in view: DATA's current 234-test claim reproduced exactly, RELIABILITY's outbox lane and its three handoffs ingested, main's baseline clean over 4359 executed ids, lifetime conflicts CLEAR, and three measured merge incompatibilities given a verified remediation. SCIENCE never published, so the campaign is incomplete rather than green.",
   "evidence": [
-    "29 passed: tests_engine/test_integration_audit.py",
+    "35 passed: tests_engine/test_integration_audit.py",
     "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
+    "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (workflow hardening, supervisor recovery, ingress guards)",
     "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids",
     "RELIABILITY lane read from coordination/outbox with 5 events and 3 handoffs",
-    "staged union: 3 sessions, 17 events, 2 summaries, valid, collisions 0",
-    "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json regenerated over all three lanes"
+    "staged union: 3 sessions, 21 events, 2 summaries, valid, collisions 0",
+    "conflicts CLI and report agree on lifetime overlap and exit nonzero; reproduction rows without counts are unverifiable"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",

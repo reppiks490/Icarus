@@ -10,7 +10,8 @@
       "terminal-only orphan events"
     ],
     "errors": [],
-    "status": "VALID"
+    "status": "VALID",
+    "warnings": []
   },
   "conflicts": {
     "items": [],
@@ -20,15 +21,15 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-01T20:05:00Z",
+  "generated_at_utc": "2026-12-01T20:35:00Z",
   "mirror": {
     "counts": {
-      "events": 19,
+      "events": 21,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:b305a28513db9fc74aa43bcf4f21b44ee102f5a24d8d3b6c4dc0ee12bf2daa2d",
+    "record_digest": "sha256:ba28eaa68d97d73f6385f916cc60cd03cf6550669cc8ec20b631449ef320a819",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -37,7 +38,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:ac49f4c18e15f13fc8a98650809b6f087f3d134be6578662e31d1a07bc4c3377",
+  "packet_digest": "sha256:c099344bbdb2e0b4511a9aa7ee03c8a314090f551688e446f51a63f5d93f99af",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -52,7 +53,8 @@
       "note": "Reproduced on a detached worktree of the lane branch before its final pass.",
       "passed": 178,
       "revision": "freebuff/4b0cdcfc958932111f212294@d1f56d0e2255b09421321ca7d168a5d70de062b7",
-      "skipped": 0
+      "skipped": 0,
+      "verdict": "verified"
     },
     {
       "claim": "DATA pass 2: 213 passed across discovery registry, provider readiness, bus records and catalog ingest",
@@ -67,7 +69,8 @@
       "note": "Exact final-head claim; the summary's own evidence line names the same four targets.",
       "passed": 213,
       "revision": "freebuff/4b0cdcfc958932111f212294@41737dbfd840ca99e71f3f51d64592c5f9e47c8c",
-      "skipped": 0
+      "skipped": 0,
+      "verdict": "verified"
     },
     {
       "claim": "DATA pass 3: 234 passed across discovery registry, provider readiness, bus records and catalog ingest",
@@ -82,7 +85,8 @@
       "note": "Current head. The same command returned 213 at 41737dbf and 178 at d1f56d0e; every count matched the head it ran on, which is why evidence lines must name a revision.",
       "passed": 234,
       "revision": "freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
-      "skipped": 0
+      "skipped": 0,
+      "verdict": "verified"
     },
     {
       "claim": "Same discovery scope on main, where the repair is reverted",
@@ -97,7 +101,8 @@
       "note": "Lower count is expected: main reverted the repair, so its added cases are absent.",
       "passed": 136,
       "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
-      "skipped": 0
+      "skipped": 0,
+      "verdict": "verified"
     },
     {
       "claim": "Full engine suite on main, chunked to respect the command cap",
@@ -119,7 +124,24 @@
       "passed": 4298,
       "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
       "skipped": 61,
-      "subtests_passed": 111
+      "subtests_passed": 111,
+      "verdict": "verified"
+    },
+    {
+      "claim": "RELIABILITY regression set: workflow hardening, supervisor recovery and ingress guards",
+      "command": "pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py",
+      "derived_matches": true,
+      "exit_code": 0,
+      "expected_passed": 20,
+      "failed": 0,
+      "kind": "external_claim",
+      "lane": "RELIABILITY",
+      "matches": true,
+      "note": "Run in a worktree of the reliability branch with the same venv; 20 passed in 7.88s.",
+      "passed": 20,
+      "revision": "freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
+      "skipped": 0,
+      "verdict": "verified"
     }
   ],
   "reproduction_failures": [],
@@ -187,19 +209,21 @@
       "result": "complete",
       "role": "DATA",
       "session_id": "freebuff-20261201-data-worker-1",
-      "status": "TERMINAL"
+      "status": "TERMINAL",
+      "superseded_sessions": []
     },
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 5,
+      "event_count": 7,
       "evidence": [
-        "29 passed: tests_engine/test_integration_audit.py",
+        "35 passed: tests_engine/test_integration_audit.py",
         "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
+        "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (workflow hardening, supervisor recovery, ingress guards)",
         "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids",
         "RELIABILITY lane read from coordination/outbox with 5 events and 3 handoffs",
-        "staged union: 3 sessions, 17 events, 2 summaries, valid, collisions 0",
-        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json regenerated over all three lanes",
+        "staged union: 3 sessions, 21 events, 2 summaries, valid, collisions 0",
+        "conflicts CLI and report agree on lifetime overlap and exit nonzero; reproduction rows without counts are unverifiable",
         "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -218,18 +242,26 @@
         "RELIABILITY branch freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd read: session, five events, three handoffs",
         "DATA head moved to 7509fbe; 234 passed reproduced with the same four-target command",
         "first-pass receipt reported RELIABILITY ABSENT; corrected role detection and outbox layout support now read it",
+        "29 passed: tests_engine/test_integration_audit.py",
         "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe (178 at d1f56d0e, 213 at 41737dbf)",
         "RELIABILITY outbox read: 5 events, 3 handoffs, terminal by COMPLETE-then-handoff rule",
         "staged canonical union: 17 events, 3 sessions, 2 summaries, valid; active 1 terminal 2 collisions 0",
         "lifetime conflict scan CLEAR across DATA, RELIABILITY and INTEGRATION",
-        "merge incompatibilities: 3 failed/3 passed before; 6 passed after v2 index, union assertion, session keys and realistic bearer length"
+        "merge incompatibilities: 3 failed/3 passed before; 6 passed after v2 index, union assertion, session keys and realistic bearer length",
+        "RELIABILITY regression set reproduced: 20 passed at 05b5a4fd",
+        "six new tests named the exact green-over-unfinished probes",
+        "RELIABILITY 20 passed reproduced at 05b5a4fd",
+        "conflicts CLI exit code test covers live-clear/lifetime-overlap",
+        "reproduction rows without counts return verdict=unverifiable and fail the packet",
+        "staged union revalidates after the added records"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
       "result": "complete",
       "role": "INTEGRATION",
       "session_id": "freebuff-20261201-integration-worker-4",
-      "status": "TERMINAL"
+      "status": "TERMINAL",
+      "superseded_sessions": []
     },
     "RELIABILITY": {
       "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
@@ -298,14 +330,17 @@
       "result": "handoff",
       "role": "RELIABILITY",
       "session_id": "freebuff-20261201-reliability-ultra3",
-      "status": "TERMINAL"
+      "status": "TERMINAL",
+      "superseded_sessions": []
     },
     "SCIENCE": {
       "detail": "no session record names this role in the local mirror",
       "evidence": [],
+      "handoffs": [],
       "role": "SCIENCE",
       "session_id": null,
-      "status": "ABSENT"
+      "status": "ABSENT",
+      "superseded_sessions": []
     }
   },
   "schema_version": "icarus-integration-audit-v1",
@@ -319,7 +354,72 @@
         "role:INTEGRATION"
       ],
       "coordination_mode": "independent",
-      "declared_targets": [],
+      "declared_targets": [
+        {
+          "path": "icarus_engine/discovery_registry/federation.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_engine/discovery_registry/policy.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_engine/discovery_registry/contracts.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_discovery_registry_federation.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_discovery_registry_policy.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_discovery_registry_contracts.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_engine/discovery_registry/licensing.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "config/provider_licensing.json",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/INDEX.json",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_discovery_registry_licensing.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_provider_readiness.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_coordination_bus_records.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_engine/discovery_registry/service.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/HANDOFF.md",
+          "repo": "reppiks490/Icarus"
+        }
+      ],
       "last_event_at_utc": "2026-12-01T19:05:00Z",
       "latest_type": "COMPLETE",
       "reclaimable": false,
@@ -337,8 +437,37 @@
         "role:RELIABILITY"
       ],
       "coordination_mode": "independent",
-      "declared_targets": [],
-      "last_event_at_utc": "2026-12-01T19:35:59Z",
+      "declared_targets": [
+        {
+          "path": "icarus_control/integration_audit.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_integration_audit.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "docs/integration/ULTRA_INTEGRATION_20261201/",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "coordination/bus/README.md",
+          "repo": "reppiks490/Icarus"
+        }
+      ],
+      "last_event_at_utc": "2026-12-01T19:41:02Z",
       "latest_type": "COMPLETE",
       "reclaimable": false,
       "reserved_targets": [],
@@ -365,6 +494,70 @@
         },
         {
           "path": "tests_engine/test_ingress_resource_guards.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_workflow_hardening.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/ascendancy-foundry-evaluator-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/ascendancy-mechanism-contribution-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/atlas-diagnostic-pytest.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/config-job-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/engine-federation-consumer-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/icarus-full-export.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/intelligence-feed-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/live-engine-federation-gate.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/live-engine-historical-context-gate.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/source-data-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/windows-background-contract.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/provider-exhaustive-collection.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/catalog-registry-refresh.yml",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": ".github/workflows/deep-learning-contract.yml",
           "repo": "reppiks490/Icarus"
         }
       ],

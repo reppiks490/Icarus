@@ -1,0 +1,54 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T194100Z-claim-integration-pass-3",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:41:00Z",
+  "type": "CLAIM",
+  "phase": "integration-pass-3-false-green",
+  "summary": "Third pass from an audit of the auditor: close the paths where the tool could report green over unfinished or overlapping work. A summary no longer masks a later re-claim, the conflicts command reports and fails on lifetime overlap, reproduction rows without counts are unverifiable, repository comparison is case-insensitive, and paths without targets are warned. Read-only throughout.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit.py",
+    "tests_engine/test_integration_audit.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "RELIABILITY regression set reproduced: 20 passed at 05b5a4fd",
+    "six new tests named the exact green-over-unfinished probes"
+  ],
+  "next_action": "Add the regression tests, regenerate the packet, and republish.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

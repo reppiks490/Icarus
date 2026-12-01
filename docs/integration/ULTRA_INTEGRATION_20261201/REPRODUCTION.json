@@ -75,5 +75,19 @@
     "expected_passed": 4298,
     "matches": true,
     "note": "Environment: python 3.12.3, pytest 9.2.0, xgboost 3.4.1, databento 0.91.0; no torch, no Playwright/Chromium. Five earlier failures were missing-SDK only and pass after install. The dashboard browser file needs Chromium and stalls a capped run; it is not counted as pass."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "RELIABILITY regression set: workflow hardening, supervisor recovery and ingress guards",
+    "lane": "RELIABILITY",
+    "revision": "freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
+    "command": "pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py",
+    "exit_code": 0,
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 20,
+    "matches": true,
+    "note": "Run in a worktree of the reliability branch with the same venv; 20 passed in 7.88s."
   }
 ]

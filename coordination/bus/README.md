@@ -37,7 +37,7 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured for the three-lane union: `{"events": 17, "sessions": 3, "summaries": 2, "valid": true}`,
+Measured for the three-lane union: `{"events": 21, "sessions": 3, "summaries": 2, "valid": true}`,
 `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs.
 
 Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are
@@ -45,9 +45,13 @@ Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records w
 
 ```bash
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
-python -m icarus_control.integration_audit conflicts --mirror coordination/bus
+python -m icarus_control.integration_audit conflicts --mirror coordination/bus   # nonzero on live OR lifetime overlap
 python -m icarus_control.integration_audit report    --mirror coordination/bus
 ```
+
+A completed lane whose `COMPLETE` is followed only by handoffs is terminal for role receipts; it still
+compiles as `active` in the canonical fabric. A summary does not make a lane terminal if a later
+`CLAIM`/`PLAN` reopened it. Reproduction rows with no counts are `unverifiable`, never verified.
 
 ## Measured merge incompatibilities
 

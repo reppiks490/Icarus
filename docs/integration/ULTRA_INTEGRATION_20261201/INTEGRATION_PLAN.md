@@ -26,6 +26,7 @@ No SCIENCE branch exists on `origin`; only three `freebuff/*` branches do (DATA,
 | DATA pass 2: `213 passed` | `41737dbf` | `pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py` | `213 passed` | **matched that head** |
 | DATA pass 3: `234 passed` | `7509fbe` | same four-target command as pass 2 | `234 passed` | **matches current head** |
 | Same discovery scope on `main` | `368ca57f` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `136 passed` | expected: the repair is reverted on `main` |
+| RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matches** |
 | Full engine suite, `main` | `368ca57f` | `pytest tests_engine` in six file chunks plus slow files individually | **4,298 passed, 61 skipped, 0 failed, 111 subtests** over 4,359 of 4,447 collected ids | see §2.1 |
 
 The DATA count moved `178 → 213 → 234` within the hour, each time with a matching branch head. Each number was correct **at the revision it was run on**; no lane published a false count. The lesson is structural, not accusatory: an evidence line that names a target file set but not a revision drifts silently. `REPRODUCTION.json` keeps all three heads so the drift itself is auditable.
@@ -77,7 +78,7 @@ Two non-path conflicts remain, owned elsewhere:
 - **G3 — reconcile the mirror before or with the merge.** Regenerate the index and apply the three test widenings in §6. Without that, a merged tree is red.
 - **G4 — relay to the canonical bus (owner only).** Convert each lane's shape into `<tmp>/coordination/{sessions,events,summaries}` — including RELIABILITY's outbox — then `validate` and `compile` before opening the canonical PR.
 - **G5 — full-suite CI on the merged head.** The workflow installs `ml`, `bridge` and `databento`, so the five dependency failures do not appear there, and its browser-capable jobs cover the 88 ids this sandbox could not run.
-- **G6 — close only with all four receipts.** SCIENCE is absent; the campaign is *incomplete*, not green.
+- **G6 — close only with all four receipts, or with the owner's explicit recorded decision to close without SCIENCE.** SCIENCE is absent; until that decision the campaign is *incomplete*, not green. (OWNER_ACTIONS A9 carries the same rule.)
 
 ## 6. Measured merge incompatibility and its verified remediation
 
@@ -122,7 +123,7 @@ No merge, no force-push, no `main` write, no restart, no phone pairing, no broke
 ```bash
 python -m pytest tests_engine/test_integration_audit.py -q
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
-python -m icarus_control.integration_audit conflicts --mirror coordination/bus
+python -m icarus_control.integration_audit conflicts --mirror coordination/bus   # exits nonzero on live OR lifetime overlap
 python -m icarus_control.integration_audit report \
     --mirror coordination/bus \
     --mirror <data-worktree>/coordination/bus \

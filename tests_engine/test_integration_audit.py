@@ -571,3 +571,89 @@ def test_cli_index_writes_coordination_paths(tmp_path: Path) -> None:
     index = json.loads(out.read_text(encoding="utf-8"))
     assert str(tmp_path / "sessions") in index["sessions"][0]["session_record"]
     assert len(index["events"]) == 1
+
+
+def test_summary_completion_is_reopened_by_a_later_claim(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T102900Z-complete", "COMPLETE", "2026-12-01T10:29:00Z")
+    _summary(tmp_path, sid, completed="2026-12-01T10:30:00Z")
+    _event(tmp_path, sid, "20261201T120000Z-claim", "CLAIM", "2026-12-01T12:00:00Z",
+           targets=[_target("docs/integration/")])
+
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["INTEGRATION"]["status"] == "OPEN"
+    assert roles["INTEGRATION"]["latest_type"] == "CLAIM"
+
+
+def test_conflicts_cli_fails_on_lifetime_overlap(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, left)
+    _session(tmp_path, right, goal="DATA worker 1 of 4")
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/")])
+    _event(tmp_path, right, "20261201T180600Z-claim", "CLAIM", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/audits/")])
+    _event(tmp_path, left, "20261201T180900Z-complete", "COMPLETE", "2026-12-01T18:09:00Z")
+    _event(tmp_path, right, "20261201T180910Z-complete", "COMPLETE", "2026-12-01T18:09:10Z")
+
+    assert main(["conflicts", "--mirror", str(tmp_path)]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "CLEAR"
+    assert payload["lifetime_status"] == "OVERLAP"
+    assert len(payload["lifetime_items"]) == 1
+
+
+def test_numberless_reproduction_row_is_unverifiable(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    packet = audit(tmp_path, now=NOW, reproduction=[{
+        "claim": "tests pass",
+        "command": "pytest",
+        "matches": True,
+    }])
+    row = packet["reproduction"][0]
+    assert row["verdict"] == "unverifiable"
+    assert row["derived_matches"] is False
+    assert len(packet["reproduction_failures"]) == 1
+
+
+def test_repo_comparison_is_case_insensitive(tmp_path: Path) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, left)
+    _session(tmp_path, right, goal="DATA worker 1 of 4")
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/shared.md")])
+    _event(tmp_path, right, "20261201T180600Z-claim", "CLAIM", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/shared.md", repo="REPPIKS490/icarus")])
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["conflicts"]["status"] == "OPEN"
+    assert len(packet["conflicts"]["items"]) == 1
+
+
+def test_paths_without_targets_are_warned_not_silent(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           paths=["docs/unreserved.md"])
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "VALID"
+    assert any("without targets" in warning for warning in packet["compatibility"]["warnings"])
+
+
+def test_retried_lane_lists_superseded_sessions(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-1", started="2026-12-01T10:00:00Z")
+    _event(tmp_path, "freebuff-20261201-integration-worker-1", "20261201T100500Z-claim", "CLAIM",
+           "2026-12-01T10:05:00Z", targets=[_target("docs/old/")])
+    _session(tmp_path, "freebuff-20261201-integration-worker-4", started="2026-12-01T18:00:00Z")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/new/")])
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T183000Z-complete", "COMPLETE",
+           "2026-12-01T18:30:00Z")
+
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["INTEGRATION"]["session_id"] == "freebuff-20261201-integration-worker-4"
+    assert roles["INTEGRATION"]["superseded_sessions"] == ["freebuff-20261201-integration-worker-1"]
