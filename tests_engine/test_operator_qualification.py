@@ -1,4 +1,6 @@
 """CA: operator thresholds are evaluated only on complete supplied metrics."""
+import pytest
+
 from icarus_engine.qualification.assess import assess_trade_metrics
 from icarus_engine.qualification.operator_goal import GOAL
 
@@ -68,3 +70,40 @@ def test_nonfinite_metric_or_unknown_timeframe_cannot_pass():
                                 tf_minutes=20, chart_family=FAMILY)["status"] == "insufficient_evidence"
     assert assess_trade_metrics(_hold(), tune, tf_minutes=20,
                                 chart_family="range")["status"] == "insufficient_evidence"
+
+
+_RUNNER_TUNE = {"win_rate": 85.0, "expectancy": 300.0,
+                "runner_win_rate": 95.0, "tp_gap_pp": 0.0}
+
+
+@pytest.mark.parametrize("hold_changes,tune", [
+    # A win rate is a percentage. 8200 is not a better 82.
+    ({"win_rate": 8200.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    ({"positive_block_rate": 175.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    # Rates cannot be negative; GOAL only tests the upper bounds it names.
+    ({"same_bar_rate": -5.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    ({"overnight_rate": -1.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    # TP2 only exists on a runner leg, and runner legs are a subset of trades.
+    ({"tp2_rate": 90.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    ({"runner_legs": 250, "runner_win_rate": 95.0, "tp1_rate": 95.0,
+      "tp2_rate": 95.0, "tp_gap_pp": 0.0}, _RUNNER_TUNE),
+    # 200 positions cannot contain 40 runner legs at a 45% TP2 fill rate.
+    ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 45.0,
+      "tp2_rate": 45.0, "tp_gap_pp": 0.0}, _RUNNER_TUNE),
+    ({"mean_hold": -8.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    ({"consistency": -0.5}, {"win_rate": 85.0, "expectancy": 300.0}),
+])
+def test_incoherent_declared_metrics_fail_closed(hold_changes, tune):
+    report = assess_trade_metrics(_hold(**hold_changes), tune,
+                                  tf_minutes=20, chart_family=FAMILY)
+    assert report["status"] == "insufficient_evidence"
+    assert report["candidate_qualified"] is False
+    assert report["execution_authorized"] is False
+    assert report["missing"]
+
+
+def test_incoherent_tune_percentage_fails_closed():
+    report = assess_trade_metrics(_hold(), {"win_rate": 8500.0, "expectancy": 300.0},
+                                  tf_minutes=20, chart_family=FAMILY)
+    assert report["status"] == "insufficient_evidence"
+    assert any("tune.win_rate" in item for item in report["missing"])

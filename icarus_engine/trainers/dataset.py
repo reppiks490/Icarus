@@ -102,15 +102,34 @@ def walk_slices(n: int, train_frac=None, valid_frac=None):
         raise ValueError("walk-forward slices too small")
     return (0, a - EMBARGO), (a, b - EMBARGO), (b, n)
 
+def _resolved_before(row, boundary):
+    """True only when a pooled row's decision and the close its label reads both precede ``boundary``.
+
+    ``label_ts`` is the label bar's open, not when its close is known. Rows carry
+    ``label_available_ts`` (the next bar's open) when a caller can prove closure;
+    an unknown or missing availability is not evidence, so it fails closed.
+    Legacy rows without the field keep the original decision-time purge.
+    """
+    if row["ts"] >= boundary or row["label_ts"] >= boundary:
+        return False
+    if "label_available_ts" in row:
+        available = row["label_available_ts"]
+        if isinstance(available, bool) or not isinstance(available, (int, float)):
+            return False
+        return available < boundary
+    return True
+
+
 def purged_slices(rows):
     """walk_slices for rows that may share timestamps (pooled candidates). A row stays in train or valid only if
-    both its decision and the bar its label reads come before the next slice's first decision."""
+    its decision, its label bar's open and the label's proven availability all precede the next slice's first
+    decision."""
     (a0, a1), (b0, b1), (c0, c1) = walk_slices(len(rows))
     hold = rows[c0:c1]
-    valid = [r for r in rows[b0:b1] if r["ts"] < hold[0]["ts"] and r["label_ts"] < hold[0]["ts"]]
+    valid = [r for r in rows[b0:b1] if _resolved_before(r, hold[0]["ts"])]
     if not valid:
         raise ValueError("validation slice empty after purging")
-    train = [r for r in rows[a0:a1] if r["ts"] < valid[0]["ts"] and r["label_ts"] < valid[0]["ts"]]
+    train = [r for r in rows[a0:a1] if _resolved_before(r, valid[0]["ts"])]
     if len(train) < 20 or len(valid) < 10:
         raise ValueError("walk-forward slices too small after purging")
     return train, valid, hold

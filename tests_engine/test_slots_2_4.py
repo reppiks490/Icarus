@@ -91,6 +91,32 @@ def test_pooled_rows_are_time_ordered_and_purged_at_slice_edges():
     assert max(r["label_ts"] for r in train) < valid[0]["ts"]
     assert max(r["label_ts"] for r in valid) < hold[0]["ts"]
     assert max(r["ts"] for r in train) < valid[0]["ts"] and max(r["ts"] for r in valid) < hold[0]["ts"]
+    # The label's true availability, not just its decision timestamp, must clear the
+    # next slice. Otherwise the last pre-boundary row trains on a bar that closes
+    # inside the validation/holdout slice (TIM-03).
+    assert max(r["label_available_ts"] for r in train) < valid[0]["ts"]
+    assert max(r["label_available_ts"] for r in valid) < hold[0]["ts"]
+
+
+def test_ranker_significance_respects_overlapping_input_windows(tmp_path):
+    from icarus_engine.trainers.rank_slot import WINDOW, rank_rows
+    ex, cands = _rated_market(n=3000, rates=(0.75, 0.25))
+    rows = rank_rows(ex, cands, EMPTY, floored=False)
+    report, _ = _train(tmp_path, rows)
+    assert report["significance"]["minimum_lag"] == WINDOW - 1
+    assert report["significance"]["vs_naive"]["lag"] >= WINDOW - 1
+    assert report["significance"]["vs_null"]["lag"] >= WINDOW - 1
+
+
+def test_newey_west_minimum_lag_widens_dependent_standard_error():
+    from icarus_engine.trainers.metrics import paired_test
+    # Persistent 25-row regimes create positive autocovariance in the per-row
+    # loss differences; an iid standard error is too small.
+    d = ([-0.04] * 25 + [0.02] * 25) * 8
+    naive = paired_test(d)
+    dependent = paired_test(d, minimum_lag=19)
+    assert dependent["lag"] == 19
+    assert dependent["se"] > naive["se"]
 
 
 # ---- slot 2: training, ledger, replay ---------------------------------------------------------------

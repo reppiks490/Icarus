@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T182230Z-claim-science-qualification",
+  "session_id": "science-20261201-qualification-audit",
+  "at_utc": "2026-12-01T18:22:30Z",
+  "type": "CLAIM",
+  "phase": "science-qualification-audit",
+  "summary": "SCIENCE worker 2/4 claims the causal/leakage/statistical/replay qualification kernel. Reviewed canonical bus (ACTIVE, collisions, owner_status, directives): no live reservations overlap these files. Planned additive regression tests plus fail-closed fixes in audit/lead.py, trainers/dataset.py, trainers/rank_slot.py, qualification/assess.py and a new audit report; no Pulse, execution, provider, workflow, UI or main-branch change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/audit/lead.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/dataset.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/rank_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/assess.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-qualification-audit.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "canonical bus HEAD aacf4b4f4af3ea170932febc7d95e33c80e22d50; collisions=[]",
+    "baseline focused suites pass: 69 tests (temporal_integrity, causal_events, qualification_tape, operator_qualification, slots_2_4, candidate_qualification)"
+  ],
+  "next_action": "Write failing regression tests for each finding before the corresponding minimal fix.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

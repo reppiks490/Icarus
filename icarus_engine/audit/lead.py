@@ -45,8 +45,9 @@ def decision_times(exec_bars, family):
 
 def pairs(exec_bars, cand_bars, events, future="", family="clock_minutes", floored=True):
     """Time-sorted bars in. One dict per scored pair: decision ts, label_ts (the execution bar whose close the
-    outcome reads), candidate sign x, execution sign y, candidate tide sign, macro flag (events released by the
-    decision). Pairs with a flat move are consumed but not returned.
+    outcome reads, stamped at that bar's open), label_available_ts (the next bar's open, the first moment that
+    close is provably known), candidate sign x, execution sign y, candidate tide sign, macro flag (events
+    released by the decision). Pairs with a flat move are consumed but not returned.
     floored: a candidate's stamps are treated as minute floors unless the caller declares a clock series
     (floored=False). Stamps cannot prove a series is a clock series: one range bar per minute looks exactly like a
     1-minute candle. Stamps that do look floored override a clock declaration."""
@@ -63,7 +64,12 @@ def pairs(exec_bars, cand_bars, events, future="", family="clock_minutes", floor
         if x == 0 or y == 0:
             continue
         ev = event_features_asof(dec[i], events, future)
-        out.append({"ts": dec[i], "label_ts": b["ts"], "x": x, "y": y,
+        # The outcome is b's close. A bar's close is proved by the next bar's open;
+        # for a contiguous series that is the same instant, after a gap it is later.
+        # None means the final bar's close has no witness and cannot be purged on.
+        label_available_ts = exec_bars[i + 1]["ts"] if i + 1 < len(exec_bars) else None
+        out.append({"ts": dec[i], "label_ts": b["ts"], "label_available_ts": label_available_ts,
+                    "x": x, "y": y,
                     "tide": _sign((c.get("tide_long") or 0) - (c.get("tide_short") or 0)),
                     "macro": bool(ev["any_macro"] or ev["earnings"])})
     return out

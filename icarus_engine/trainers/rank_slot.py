@@ -37,15 +37,17 @@ def rank_rows(exec_bars, candidates, events, family="clock_minutes", future="", 
                  "tide_agree": _rate(sum(q["tide"] == q["y"] for q in tide), len(tide)),
                  "macro_agree": _rate(sum(q["x"] == q["y"] for q in macro), len(macro)),
                  "overlap": len(recent) / window}
-            rows.append({"ts": p["ts"], "label_ts": p["label_ts"], "candidate": name,
+            rows.append({"ts": p["ts"], "label_ts": p["label_ts"],
+                         "label_available_ts": p["label_available_ts"], "candidate": name,
                          "y": 1 if p["x"] == p["y"] else -1, "x": x})
             hist.append(p)
     rows.sort(key=lambda r: (r["ts"], r["candidate"]))
     return rows
 
 def rows_sha256(rows) -> str:
-    return sha(canon([[r["ts"], r["label_ts"], r["candidate"], r["y"], [r["x"][k] for k in RANK_KEYS]]
-                      for r in rows]))
+    # Availability decides the purged split, so it is part of the row identity.
+    return sha(canon([[r["ts"], r["label_ts"], r.get("label_available_ts"), r["candidate"], r["y"],
+                       [r["x"][k] for k in RANK_KEYS]] for r in rows]))
 
 def study_sha256() -> str:
     return sha(canon({"schema": SCHEMA, "features": list(RANK_KEYS), "window": WINDOW, "fit": FIT,
@@ -68,7 +70,9 @@ def evaluate(rows):
                                      [r["y"] for r in valid_rows]),
             "baseline": {"null_p": base_rate, "null_logloss": null_ll, "naive_logloss": naive_ll},
             "incremental_value_status": incremental_status(ll, naive_ll, null_ll),
-            "significance": significance(ps, naive, base_rate, ys, "naive"),
+            # Adjacent predictions share nineteen of their twenty trailing pairs,
+            # so the paired-loss test needs at least that much serial dependence.
+            "significance": significance(ps, naive, base_rate, ys, "naive", minimum_lag=WINDOW - 1),
             "model": {"w": model["w"], "mu": model["mu"], "sd": model["sd"]}}
 
 def train(rows, symbol, family, out_path, ledger_path=None, extra=None):

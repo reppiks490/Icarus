@@ -115,6 +115,20 @@ def test_tampered_or_censored_tape_fails_closed(mutate):
         metrics_from_replay(result)
 
 
+@pytest.mark.parametrize("mutate", [
+    lambda r: r["summary"]["net_profit"].update(all=r["summary"]["net_profit"]["all"] + 1.0),
+    lambda r: r["summary"]["total_trades"].update(all=1),
+    lambda r: r["trades"].append(dict(r["trades"][0])),
+    lambda r: r["trades"][1].update(entry_qty=3),
+    lambda r: r["trades"][1].update(exit_bar=r["trades"][1]["exit_bar"] + 1),
+])
+def test_summary_and_leg_accounting_must_reconcile(mutate):
+    result = _result()
+    mutate(result)
+    with pytest.raises(ValueError):
+        metrics_from_replay(result)
+
+
 def test_pair_rejects_overlap_and_different_source():
     tune = _result()
     hold = _result(start=tune["config"]["window_end"] + 86400)

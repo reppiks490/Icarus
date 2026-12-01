@@ -133,6 +133,46 @@ def test_independent_verification_requires_two_distinct_independent_reviewers(tm
     assert ledger.snapshot(candidate())["qualified_shadow_ready"] is True
 
 
+def test_revoked_independent_review_does_not_count_after_a_later_pass(tmp_path):
+    ledger = QualificationLedger(tmp_path)
+    fill_all(ledger)
+    assert ledger.snapshot(candidate())["qualified_shadow_ready"] is True
+
+    # daedalus-1's most recent verdict is now a failure, not the earlier pass.
+    ledger.record(receipt(
+        "independent_verification",
+        passed=False,
+        reviewer_role="daedalus",
+        reviewer_id="daedalus-1",
+        independent=True,
+        evidence_hash="c" * 64,
+    ))
+    # aegis-1 re-approves: the gate is passing again, but only one live reviewer remains.
+    ledger.record(receipt(
+        "independent_verification",
+        reviewer_role="aegis",
+        reviewer_id="aegis-1",
+        independent=True,
+        evidence_hash="d" * 64,
+    ))
+    snap = ledger.snapshot(candidate())
+    assert snap["independent_reviewers"] == ["aegis-1"]
+    assert snap["qualified_shadow_ready"] is False
+    assert "independent_verification" in snap["blockers"]
+
+    # A fresh pass from daedalus-1 restores a second live independent approval.
+    ledger.record(receipt(
+        "independent_verification",
+        reviewer_role="daedalus",
+        reviewer_id="daedalus-1",
+        independent=True,
+        evidence_hash="e" * 64,
+    ))
+    snap = ledger.snapshot(candidate())
+    assert snap["independent_reviewers"] == ["aegis-1", "daedalus-1"]
+    assert snap["qualified_shadow_ready"] is True
+
+
 def test_independent_gate_rejects_non_independent_or_untrusted_role(tmp_path):
     ledger = QualificationLedger(tmp_path)
     with pytest.raises(ValueError, match="independent"):

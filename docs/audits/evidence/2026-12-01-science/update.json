@@ -1,0 +1,71 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190500Z-update-science-findings",
+  "session_id": "science-20261201-qualification-audit",
+  "at_utc": "2026-12-01T19:05:00Z",
+  "type": "UPDATE",
+  "phase": "science-qualification-audit",
+  "summary": "SCIENCE fixes and evidence: (SCI-L1) pooled split now purges by label_available_ts, not decision time, closing the remaining TIM-03 boundary for gapped/irregular bars; (SCI-S1) declared qualification metrics reject out-of-range percentages and incoherent runner/TP accounting; (SCI-S2) Slot-2 significance uses Newey-West lag 19 for its overlapping 20-pair inputs; (SCI-S3) only each independent reviewer's latest verdict counts. Open and reported: CAN-02 nested candidate selection, cross-run multiple-testing control, and declared-versus-engine replay authenticity. Focused/adjacent suites: 165 passed, 8 optional-torch skips. No execution, provider, workflow, UI, main or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-qualification-audit.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/audit/lead.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/assess.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/dataset.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/rank_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "docs/audits/2026-12-01-science-qualification-audit.md",
+    "baseline 69 focused tests passed; final 165 passed, 8 skipped (optional torch)",
+    "new regressions failed before fixes: label availability purge, metric coherence, ranker lag, revoked reviewer",
+    "coordination records cannot be pushed: no GitHub write credential for reppiks490/icarus-owner-actions"
+  ],
+  "next_action": "DATA: report parser/chart-identity and quote-schema status. RELIABILITY: require label_available_ts and significance.minimum_lag, and do not reissue old-study ranker artifacts. INTEGRATION: surface both fields and keep replay_structure_checked distinct from engine replay and exchange parity.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

@@ -49,6 +49,38 @@ def test_validation_label_crossing_holdout_start_is_purged():
     assert max(r["label_ts"] for r in rows[va[0]:va[1]]) < rows[ho[0]]["ts"]
 
 
+def test_pooled_slices_purge_a_label_that_resolves_at_the_next_slice():
+    from icarus_engine.trainers.dataset import purged_slices
+    # Row i's label reads the close of the bar that opens at i+1. With a normal
+    # 1m cadence that close is i+1; the last pre-boundary row must not be used
+    # for training when its label resolves at or after the next slice starts.
+    rows = [
+        {"ts": float(i), "label_ts": float(i), "label_available_ts": float(i + 1)}
+        for i in range(100)
+    ]
+    train, valid, hold = purged_slices(rows)
+    assert max(r["label_available_ts"] for r in train) < valid[0]["ts"]
+    assert max(r["label_available_ts"] for r in valid) < hold[0]["ts"]
+    assert max(r["ts"] for r in train) < valid[0]["ts"]
+    assert max(r["ts"] for r in valid) < hold[0]["ts"]
+
+
+def test_strict_lead_records_when_the_execution_outcome_is_known():
+    from icarus_engine.audit.lead import pairs
+    ex = _bars([100.0 + i for i in range(30)])
+    cand = _bars([100.0 + (i % 2) for i in range(30)])
+    scored = pairs(ex, cand, [], family="clock_minutes", floored=False)
+    assert scored
+    by_ts = {b["ts"]: i for i, b in enumerate(ex)}
+    for q in scored:
+        # The decision timestamp is the bar open; the outcome is that bar's
+        # close, which contiguous 1m data only makes available at the next open.
+        assert q["label_ts"] == q["ts"]
+        i = by_ts[q["label_ts"]]
+        expected = ex[i + 1]["ts"] if i + 1 < len(ex) else None
+        assert q["label_available_ts"] == expected
+
+
 def test_features_never_read_a_later_bar():
     bars = _walk(120)
     k = 70

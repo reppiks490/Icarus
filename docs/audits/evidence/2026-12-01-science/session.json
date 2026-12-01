@@ -1,0 +1,18 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "science-20261201-qualification-audit",
+  "actor": "Freebuff / SCIENCE",
+  "model_family": "other",
+  "goal": "Audit ICARUS causality, leakage, statistical qualification and replay integrity; add focused regression tests and nonoverlapping fixes only; evidence/blockers to DATA, RELIABILITY, INTEGRATION via the bus; no live changes or merges.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/3d307ed6556545d2db7dec70",
+  "pr": null,
+  "started_at_utc": "2026-12-01T18:22:30Z",
+  "stale_after_minutes": 240,
+  "capabilities": [],
+  "initial_dependencies": [
+    "coordination:reppiks490/icarus-owner-actions:coordination/ACTIVE.md",
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ]
+}

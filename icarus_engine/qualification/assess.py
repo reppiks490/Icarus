@@ -19,6 +19,42 @@ TUNE_FIELDS = frozenset({"win_rate", "expectancy"})
 RUNNER_HOLD_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate"})
 RUNNER_TUNE_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp"})
 
+# Percentages the operator rules compare against. A value outside 0..100 is not
+# a better number, it is a metric that cannot describe a trade tape.
+_PERCENT_FIELDS = ("win_rate", "positive_block_rate", "runner_win_rate",
+                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate")
+_NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
+                       "streak_vs_random", "streak_ratio", "mean_run_ratio",
+                       "hold_asymmetry", "hold_drift")
+
+
+def _incoherent_metrics(hold, tune):
+    """Impossible percentages and runner counts the threshold comparisons cannot catch."""
+    problems = []
+    for prefix, report in (("hold", hold), ("tune", tune)):
+        for field in _PERCENT_FIELDS:
+            if field in report:
+                value = report[field]
+                if (isinstance(value, Real) and not isinstance(value, bool)
+                        and math.isfinite(value) and not 0.0 <= value <= 100.0):
+                    problems.append(f"{prefix}.{field} must be within 0..100")
+        for field in _NONNEGATIVE_FIELDS:
+            if field in report:
+                value = report[field]
+                if (isinstance(value, Real) and not isinstance(value, bool)
+                        and math.isfinite(value) and value < 0.0):
+                    problems.append(f"{prefix}.{field} cannot be negative")
+    legs, trades = hold["runner_legs"], hold["trades"]
+    if legs > trades:
+        problems.append("hold.runner_legs exceeds hold.trades")
+    tp2 = hold.get("tp2_rate")
+    if isinstance(tp2, Real) and not isinstance(tp2, bool) and math.isfinite(tp2):
+        if legs == 0 and tp2 > 0.0:
+            problems.append("hold.tp2_rate requires a runner leg")
+        elif trades > 0 and tp2 > 100.0 * legs / trades + 1e-9:
+            problems.append("hold.tp2_rate exceeds the runner-position share")
+    return problems
+
 
 def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):
     """Test complete supplied metrics; never assert that a trade tape is genuine."""
@@ -50,6 +86,9 @@ def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):
             or hold["runner_legs"] < 0 or int(hold["runner_legs"]) != hold["runner_legs"]):
         return {**base, "status": "insufficient_evidence",
                 "missing": ["nonnegative integer trade and runner counts required"]}
+    incoherent = _incoherent_metrics(hold, tune)
+    if incoherent:
+        return {**base, "status": "insufficient_evidence", "missing": incoherent}
     if not GOAL.clears(hold, tune, tf_minutes=float(tf_minutes)):
         gaps = GOAL.shortfall(hold, tf_minutes=float(tf_minutes))
         if tune["win_rate"] < GOAL.min_win_rate:

@@ -259,14 +259,22 @@ class QualificationLedger:
         evidence_by_gate: dict[str, list[str]] = {gate: [] for gate in REQUIRED_GATES}
         reviewer_sets: dict[str, set[str]] = {gate: set() for gate in REQUIRED_GATES}
 
+        independent_latest: dict[str, bool] = {}
         for row in matching:
             gate = str(row.get("gate") or "")
             if gate not in gate_state:
                 continue
             gate_state[gate] = bool(row.get("passed"))
             evidence_by_gate[gate].append(str(row.get("record_hash") or ""))
-            if row.get("independent") is True and row.get("passed") is True:
-                reviewer_sets[gate].add(str(row.get("reviewer_id") or ""))
+            if gate == "independent_verification":
+                # Only a reviewer's latest verdict counts. An earlier pass that the
+                # same reviewer later revoked cannot stand in for a live approval.
+                independent_latest[str(row.get("reviewer_id") or "")] = (
+                    row.get("independent") is True and row.get("passed") is True
+                )
+        reviewer_sets["independent_verification"] = {
+            reviewer for reviewer, current_pass in independent_latest.items() if current_pass
+        }
 
         independent_count = len(reviewer_sets["independent_verification"])
         if gate_state["independent_verification"] is True and independent_count < min_independent_reviewers:
