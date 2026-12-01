@@ -88,7 +88,7 @@ def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):
                 "missing": ["nonnegative integer trade and runner counts required"]}
     incoherent = _incoherent_metrics(hold, tune)
     if incoherent:
-        return {**base, "status": "insufficient_evidence", "missing": incoherent}
+        return {**base, "status": "insufficient_evidence", "missing": [], "invalid": incoherent}
     if not GOAL.clears(hold, tune, tf_minutes=float(tf_minutes)):
         gaps = GOAL.shortfall(hold, tf_minutes=float(tf_minutes))
         if tune["win_rate"] < GOAL.min_win_rate:

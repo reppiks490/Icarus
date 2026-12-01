@@ -40,14 +40,48 @@ def paired_test(d, lag=None, minimum_lag=0):
         z, p = None, (0.0 if mean < 0 else 1.0 if mean > 0 else 0.5)
     return {"n": n, "mean": mean, "se": se, "lag": lag, "z": z, "p": p}
 
-def significance(ps, base_ps, null_p, ys, baseline, *, minimum_lag=0):
-    """Paired tests of the model's per-row holdout loss against a baseline's and the constant null's."""
+def _cluster_means(values, clusters, name):
+    """Collapse rows that share a decision into one contribution, preserving chronological order."""
+    if len(clusters) != len(values):
+        raise ValueError(f"{name} must have one entry per row")
+    order, sums, counts = [], {}, {}
+    for value, key in zip(values, clusters):
+        try:
+            hash(key)
+        except TypeError as exc:
+            raise ValueError(f"{name} entries must be hashable") from exc
+        if key not in sums:
+            order.append(key)
+            sums[key] = 0.0
+            counts[key] = 0
+        sums[key] += value
+        counts[key] += 1
+    return [sums[key] / counts[key] for key in order], len(order)
+
+
+def significance(ps, base_ps, null_p, ys, baseline, *, minimum_lag=0, clusters=None):
+    """Paired tests of the model's per-row holdout loss against a baseline's and the constant null's.
+
+    ``clusters`` names the decision each row belongs to (for the pooled ranker, the
+    decision timestamp). Same-decision rows are averaged first, so the test sees one
+    contribution per decision instead of pretending duplicated or correlated candidate
+    rows are independent observations. The Newey-West lag then runs over that ordered
+    cluster series.
+    """
     model = [row_loss(p, y) for p, y in zip(ps, ys)]
-    vs_base = paired_test([m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys)],
-                          minimum_lag=minimum_lag)
-    vs_null = paired_test([m - row_loss(null_p, y) for m, y in zip(model, ys)],
-                          minimum_lag=minimum_lag)
-    return {"method": "paired per-row log loss, one-sided, Newey-West", "alpha": ALPHA,
-            "minimum_lag": minimum_lag,
-            f"vs_{baseline}": vs_base, "vs_null": vs_null,
-            "significant": vs_base["p"] < ALPHA and vs_null["p"] < ALPHA}
+    vs_base_d = [m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys)]
+    vs_null_d = [m - row_loss(null_p, y) for m, y in zip(model, ys)]
+    cluster_count = None
+    if clusters is not None:
+        vs_base_d, cluster_count = _cluster_means(vs_base_d, clusters, "clusters")
+        vs_null_d, _ = _cluster_means(vs_null_d, clusters, "clusters")
+    vs_base = paired_test(vs_base_d, minimum_lag=minimum_lag)
+    vs_null = paired_test(vs_null_d, minimum_lag=minimum_lag)
+    report = {"method": "paired per-row log loss, one-sided, Newey-West", "alpha": ALPHA,
+              "minimum_lag": minimum_lag, "rows": len(ps),
+              f"vs_{baseline}": vs_base, "vs_null": vs_null,
+              "significant": vs_base["p"] < ALPHA and vs_null["p"] < ALPHA}
+    if cluster_count is not None:
+        report["clusters"] = cluster_count
+        report["cluster_key"] = "decision_ts"
+    return report

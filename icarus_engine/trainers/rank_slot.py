@@ -70,9 +70,12 @@ def evaluate(rows):
                                      [r["y"] for r in valid_rows]),
             "baseline": {"null_p": base_rate, "null_logloss": null_ll, "naive_logloss": naive_ll},
             "incremental_value_status": incremental_status(ll, naive_ll, null_ll),
-            # Adjacent predictions share nineteen of their twenty trailing pairs,
-            # so the paired-loss test needs at least that much serial dependence.
-            "significance": significance(ps, naive, base_rate, ys, "naive", minimum_lag=WINDOW - 1),
+            # A decision timestamp can own one row per candidate, and each candidate's
+            # adjacent decision shares nineteen of its twenty trailing pairs. Collapse
+            # same-decision rows first, then allow that much serial dependence.
+            "significance": significance(ps, naive, base_rate, ys, "naive",
+                                          minimum_lag=WINDOW - 1,
+                                          clusters=[r["ts"] for r in hold]),
             "model": {"w": model["w"], "mu": model["mu"], "sd": model["sd"]}}
 
 def train(rows, symbol, family, out_path, ledger_path=None, extra=None):

@@ -65,6 +65,19 @@ def test_pooled_slices_purge_a_label_that_resolves_at_the_next_slice():
     assert max(r["ts"] for r in valid) < hold[0]["ts"]
 
 
+def test_pooled_purge_fails_closed_without_label_availability():
+    from icarus_engine.trainers.dataset import purged_slices
+    # A caller that only supplies the decision timestamp cannot prove when the
+    # label closed; the split must refuse it rather than fall back to the leak.
+    rows = [{"ts": float(i), "label_ts": float(i)} for i in range(100)]
+    try:
+        purged_slices(rows)
+    except ValueError as exc:
+        assert "validation slice empty" in str(exc)
+    else:
+        raise AssertionError("rows without label_available_ts were not rejected")
+
+
 def test_strict_lead_records_when_the_execution_outcome_is_known():
     from icarus_engine.audit.lead import pairs
     ex = _bars([100.0 + i for i in range(30)])

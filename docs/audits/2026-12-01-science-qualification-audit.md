@@ -30,7 +30,7 @@ SOURCE_DATA_TIME, MODEL_ECONOMICS_ROBUSTNESS), and the canonical bus
 | SCI-L1 | Leakage | High | **Fixed** | Pooled purging used the decision timestamp as if it were label availability; a pre-boundary row could keep a label that closed inside the next slice. |
 | SCI-L2 | Leakage | — | Verified | Trainer features read prior bars only, events are as-of, and the single-series 60/20/20 walk keeps a one-row embargo at each edge. |
 | SCI-S1 | Statistical qualification | High | **Fixed** | Declared metrics accepted impossible percentages and incoherent runner/TP accounting (e.g. `win_rate=8200`, negative rates, `runner_legs>trades`). |
-| SCI-S2 | Statistical qualification | High | **Fixed** | Slot-2 significance ignored that adjacent predictions share 19 of 20 trailing input pairs; Newey-West lag is now 19. |
+| SCI-S2 | Statistical qualification | High | **Fixed** | Slot-2 significance ignored that adjacent predictions share 19 of 20 trailing input pairs, and pooled candidate rows at one decision were treated as independent; the test now collapses by decision timestamp and uses Newey-West lag 19. |
 | SCI-S3 | Statistical qualification | Medium | **Fixed** | A reviewer's earlier pass still counted after the same reviewer's later failure; only each reviewer's latest verdict now counts. |
 | SCI-S4 | Statistical qualification | High | **Open** | No trial-count/alpha-spending control spans multiple operator-search runs; the holdout ledger prevents interval reuse but not repeated testing. |
 | SCI-R1 | Replay integrity | — | Verified | Replay structure, chart-bar sequence, fill/PnL arithmetic and summary reconciliation are enforced; tamper regressions added. |
@@ -53,17 +53,20 @@ unresolved part of TIM-03 (`docs/empirical_qualification/BLOCKER_MATRIX.md`).
   `label_available_ts = exec_bars[i+1]["ts"]`, or `None` for a final bar whose close has no
   witness.
 - `icarus_engine/trainers/dataset.py`: `_resolved_before` requires decision, label bar open
-  and proven availability to all be strictly before the next slice. A present-but-unknown
-  availability fails closed; legacy rows without the field keep the former decision-time
-  purge.
+  and proven availability to all be strictly before the next slice. A row with missing or
+  unknown availability fails closed, so a caller that omits the field cannot silently fall
+  back to the leaky decision-time purge.
 - `icarus_engine/trainers/rank_slot.py`: the field is propagated to ranker rows and included
   in `rows_sha256`, so a change to split selection changes row identity.
 
 **Evidence.** New `test_pooled_slices_purge_a_label_that_resolves_at_the_next_slice` fails
 on the old code (last train availability equals the validation start) and passes now. New
 `test_strict_lead_records_when_the_execution_outcome_is_known` pins the availability
-semantics. The pre-existing pooled-rank test now also asserts availability, not just the
-decision timestamp.
+semantics, and `test_pooled_purge_fails_closed_without_label_availability` shows that rows
+lacking the field are rejected rather than purged by decision time. The pre-existing
+pooled-rank test now also asserts availability, not just the decision timestamp.
+Availability is the next observed open, a conservative upper bound on the true close: after
+a gap it can drop a legitimately closed row, which is the fail-safe direction.
 
 ### SCI-S1 — coherent declared metrics (fixed)
 
@@ -85,8 +88,9 @@ tune win 8500        thresholds_met_on_supplied_metrics
 fields must lie in 0..100 (hold and tune), duration/ratio fields cannot be negative,
 `runner_legs <= trades`, TP2 requires a runner leg, and `tp2_rate` cannot exceed the
 runner-position share `100 * runner_legs / trades`. Any violation is
-`insufficient_evidence` with the offending fields listed. Threshold semantics are unchanged;
-authority stays false.
+`insufficient_evidence` with the offending fields listed under a distinct `invalid` key
+(`missing` stays empty), so supplied-but-impossible evidence is not conflated with absent
+evidence. Threshold semantics are unchanged; authority stays false.
 
 **Evidence.** Nine new parametrized hold cases plus one tune case in
 `tests_engine/test_operator_qualification.py`; all failed before and pass after. The existing
@@ -95,22 +99,28 @@ valid runner fixture (40 runner legs of 200, TP2 18 %) remains admissible.
 ### SCI-S2 — Slot-2 significance dependence (fixed)
 
 **Defect.** `rank_slot.rank_rows` feeds each prediction from the previous 20 pairs, so
-adjacent rows share 19 input pairs. `rank_slot.evaluate` called `significance(..., "naive")`
-with the default Newey-West lag 0, understating the standard error and overstating
-significance. The deep-learning challenger already declares `minimum_lag=sequence_length-1`
-for exactly this reason; the ranker did not.
+adjacent observations for one candidate share 19 input pairs. `rank_slot.evaluate` called
+`significance(..., "naive")` with the default Newey-West lag 0, understating the standard
+error and overstating significance. The deep-learning challenger already declares
+`minimum_lag=sequence_length-1` for exactly this reason; the ranker did not. Pooling makes
+this worse: rows are sorted `(ts, candidate)`, so with 25 candidates the same candidate's
+consecutive decisions are 25 rows apart and a fixed lag of 19 never reaches their overlap.
 
-**Change.** `icarus_engine/trainers/rank_slot.py` passes
-`minimum_lag=WINDOW - 1 = 19`; the report/artifact now records
-`significance.minimum_lag` and the effective lag. Because `code_sha256` feeds the study
-identity, this is a new study for the holdout ledger, not a silent reinterpretation of an old
-claim.
+**Change.** `trainers.metrics.significance` accepts optional `clusters`; when supplied it
+averages the paired loss differences within each cluster before the Newey-West test, so one
+decision contributes one observation rather than one per candidate. `rank_slot.evaluate`
+clusters by decision timestamp and keeps `minimum_lag=WINDOW - 1 = 19` over the ordered
+decision series. The artifact records `significance.rows`, `significance.clusters` and
+`cluster_key`. Because `code_sha256` feeds the study identity, this is a new study for the
+holdout ledger, not a silent reinterpretation of an old claim.
 
-**Evidence.** New `test_ranker_significance_respects_overlapping_input_windows` failed on
-the old report (`minimum_lag == 0`) and passes. New
-`test_newey_west_minimum_lag_widens_dependent_standard_error` proves the mechanism on
-persistent per-row loss blocks. The replayed-artifact and point-estimate-only tests still
-behave as before.
+**Evidence.** `test_pooled_significance_collapses_rows_from_the_same_decision` builds 25
+candidates over 200 decisions with a persistent alternating edge: the per-row test reports
+significance and the decision-level test does not. New
+`test_ranker_significance_respects_overlapping_input_windows` also asserts the ranker's
+row and cluster counts, so duplicate same-decision rows cannot inflate the sample size, and
+`test_newey_west_minimum_lag_widens_dependent_standard_error` pins the lag mechanism. The
+replayed-artifact and point-estimate-only tests still behave as before.
 
 ### SCI-S3 — revoked independent review (fixed)
 
@@ -178,9 +188,11 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **165 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
+Result: **167 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
 XGB tests ran, not skipped). The new regression tests were observed failing before the
-corresponding fixes and passing after.
+corresponding fixes and passing after. The first audit pass then found that pooled
+same-decision rows were still treated as independent; the decision-cluster test and the
+fail-closed missing-availability test account for the two additional cases.
 
 ## Coordination
 

@@ -105,19 +105,16 @@ def walk_slices(n: int, train_frac=None, valid_frac=None):
 def _resolved_before(row, boundary):
     """True only when a pooled row's decision and the close its label reads both precede ``boundary``.
 
-    ``label_ts`` is the label bar's open, not when its close is known. Rows carry
-    ``label_available_ts`` (the next bar's open) when a caller can prove closure;
-    an unknown or missing availability is not evidence, so it fails closed.
-    Legacy rows without the field keep the original decision-time purge.
+    ``label_ts`` is the label bar's open, not when its close is known. Rows must
+    carry ``label_available_ts`` (the next bar's open), the first time closure is
+    provable; a row without that evidence cannot be shown safe, so it fails closed.
     """
     if row["ts"] >= boundary or row["label_ts"] >= boundary:
         return False
-    if "label_available_ts" in row:
-        available = row["label_available_ts"]
-        if isinstance(available, bool) or not isinstance(available, (int, float)):
-            return False
-        return available < boundary
-    return True
+    available = row.get("label_available_ts")
+    if isinstance(available, bool) or not isinstance(available, (int, float)):
+        return False
+    return available < boundary
 
 
 def purged_slices(rows):

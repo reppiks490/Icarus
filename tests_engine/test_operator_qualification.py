@@ -99,11 +99,12 @@ def test_incoherent_declared_metrics_fail_closed(hold_changes, tune):
     assert report["status"] == "insufficient_evidence"
     assert report["candidate_qualified"] is False
     assert report["execution_authorized"] is False
-    assert report["missing"]
+    assert report["missing"] == []
+    assert report["invalid"]
 
 
 def test_incoherent_tune_percentage_fails_closed():
     report = assess_trade_metrics(_hold(), {"win_rate": 8500.0, "expectancy": 300.0},
                                   tf_minutes=20, chart_family=FAMILY)
     assert report["status"] == "insufficient_evidence"
-    assert any("tune.win_rate" in item for item in report["missing"])
+    assert any("tune.win_rate" in item for item in report["invalid"])

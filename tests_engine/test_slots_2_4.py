@@ -103,9 +103,16 @@ def test_ranker_significance_respects_overlapping_input_windows(tmp_path):
     ex, cands = _rated_market(n=3000, rates=(0.75, 0.25))
     rows = rank_rows(ex, cands, EMPTY, floored=False)
     report, _ = _train(tmp_path, rows)
-    assert report["significance"]["minimum_lag"] == WINDOW - 1
-    assert report["significance"]["vs_naive"]["lag"] >= WINDOW - 1
-    assert report["significance"]["vs_null"]["lag"] >= WINDOW - 1
+    sig = report["significance"]
+    assert sig["minimum_lag"] == WINDOW - 1
+    assert sig["vs_naive"]["lag"] >= WINDOW - 1
+    assert sig["vs_null"]["lag"] >= WINDOW - 1
+    # Two candidates share each decision timestamp: the test must see decisions,
+    # not rows, so duplicate same-decision rows cannot masquerade as sample size.
+    from icarus_engine.trainers.dataset import purged_slices
+    hold = purged_slices(rows)[2]
+    assert sig["rows"] == report["n_hold"]
+    assert sig["clusters"] == len({r["ts"] for r in hold}) < sig["rows"]
 
 
 def test_newey_west_minimum_lag_widens_dependent_standard_error():
@@ -117,6 +124,28 @@ def test_newey_west_minimum_lag_widens_dependent_standard_error():
     dependent = paired_test(d, minimum_lag=19)
     assert dependent["lag"] == 19
     assert dependent["se"] > naive["se"]
+
+
+def test_pooled_significance_collapses_rows_from_the_same_decision():
+    import math
+    from icarus_engine.trainers.metrics import significance
+
+    # 25 candidates at each of 200 decisions. Every row inside a decision is the
+    # same observation, and the edge alternates in 20-decision blocks. A per-row
+    # test sees 5000 independent rows and calls this significant; a decision-level
+    # test sees 200 persistent blocks and does not.
+    decisions = [t for t in range(200) for _ in range(25)]
+    ys = [1] * len(decisions)
+    ps = [math.exp(-(math.log(2.0) + (-0.03 if (t // 20) % 2 == 0 else 0.02)))
+          for t in decisions]
+    base = [0.5] * len(ps)
+    naive = significance(ps, base, 0.5, ys, "base", minimum_lag=19)
+    clustered = significance(ps, base, 0.5, ys, "base", minimum_lag=19,
+                             clusters=decisions)
+    assert naive["significant"] is True
+    assert clustered["significant"] is False
+    assert clustered["rows"] == 5000 and clustered["clusters"] == 200
+    assert clustered["vs_base"]["n"] == 200
 
 
 # ---- slot 2: training, ledger, replay ---------------------------------------------------------------
