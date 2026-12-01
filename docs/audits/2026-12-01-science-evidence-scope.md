@@ -2,7 +2,7 @@
 
 Scope: causal event features, the pinned operator gate's direct-call surface,
 and XGB/ranker replay identity. No execution, provider, workflow, UI, `main`
-or merge change. Code head `0775ad6e92dcef2de9cd725467c195380f3aac51`.
+or merge change. Code head `95f014b81ea91eaec091546c07debed729d84221`.
 
 ## Findings and fixes
 
@@ -25,7 +25,12 @@ therefore counted as a macro agreement for an NQ candidate and fed the ranker's
   → `metal`, `rates` → `rates`, `fx`/`dollar` → `fx`, `crypto` →
   `crypto_spot`/`crypto_futures`, `commodities` → metal/energy);
 - an unknown asset matches only an exact symbol token, never a category;
-- an unrelated symbol (`AAPL` for `NQ`) is excluded.
+- an unrelated symbol (`AAPL` for `NQ`) is excluded;
+- symbol aliases resolve first, so `scope=NQ` matches `NQ1!`.
+
+A present optional metric is evidence too: `tp1_rate`, `tp2_rate`,
+`runner_win_rate` or any other coherence field supplied as `NaN`/`inf` is
+invalid even when no runner exists, rather than being skipped.
 
 `event_features`, `event_features_asof` and both window helpers pass the asset
 through. `attach_label_range`/`attach_labels` accept `asset`; the audit,
@@ -90,9 +95,9 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **191 passed, 8 skipped** (the skips are optional PyTorch deep-learning
+Result: **193 passed, 8 skipped** (the skips are optional PyTorch deep-learning
 cases; XGB ran). `tests_engine/test_events.py` was also run separately:
-**5 passed**. Combined: **196 passed, 8 skipped**.
+**5 passed**. Combined: **198 passed, 8 skipped**.
 
 ## Limits and open items
 
@@ -102,10 +107,13 @@ cases; XGB ran). `tests_engine/test_events.py` was also run separately:
   remains a data-labeling problem.
 - External callers that invoke `event_features_asof` without an asset still get
   every released event. That remains a feature-discovery default; every
-  in-repo labelled/ranker caller now passes a symbol.
+  in-repo labelled/ranker caller now passes a symbol. An unregistered alias that
+  is not in `ALIASES` can match only its exact scope token.
 - This slice does not add a cross-study holdout-outcome overlap rule to the
   ledger. Claims still describe decision intervals; `purged_slices` handles
-  label availability inside one study.
+  label availability inside one study. The audit demonstrated a later study can
+  still train on rows whose labels were part of an earlier study's holdout; this
+  remains the largest open qualification gap.
 - Still open from earlier slices: SCI-S4 cross-run multiple-testing control,
   CAN-02 nested candidate selection, and SCI-R2 declared-versus-engine replay
   authenticity.
