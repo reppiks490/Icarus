@@ -190,9 +190,13 @@ External blockers that stay explicit and unresolved here:
    route and carries no recorded blocker. Credential presence, authentication
    failure, owner standby and staleness never satisfy either, and a candidate
    still needs its own matching link. Each provider also carries its recorded
-   licensing stance, and the document reports `licensing_status` and
-   `licensing_reviewed`. `federate_existing_providers` returns the projection as
-   `readiness`, so the RELIABILITY handoff has an actual consumer.
+   licensing stance as `production_data_stance`/`redistribution_stance` plus
+   review and cited evidence, never as a bare capability name. The document
+   reports `licensing_status` (`AVAILABLE`, `INCOMPLETE` or `UNAVAILABLE`),
+   `licensing_missing`, `licensing_unexpected` and `licensing_reviewed`, so a
+   coverage hole is visible rather than silently absent.
+   `federate_existing_providers` returns the projection as `readiness`, so the
+   RELIABILITY handoff has an actual consumer.
 9. `config/provider_licensing.json` records the licensing stance for exactly the
    eleven collector providers. The loader rejects an uncited `REVIEWED` entry, a
    production-data grant without a completed review and evidence, unknown stance
@@ -221,9 +225,10 @@ External blockers that stay explicit and unresolved here:
 13. `readiness()` attaches the recorded licensing stance and reports
     `licensing_status`/`licensing_reviewed`, giving the ledger its runtime
     consumer without letting a stance affect `ready` or either authority flag.
-    An end-to-end test federates 185 Twelve Data retrieval operations from the
-    real catalog through the store and service: it asserts complete operation
-    link coverage, two access events, replay idempotence and a ready provider.
+    An end-to-end test federates the 181 literal Twelve Data retrieval
+    operations from the real catalog through the store and service: it asserts
+    complete operation link coverage, the 2 verified / 179 unverified split, two
+    access events, replay idempotence and a ready provider.
     `coordination/bus/HANDOFF.md` is indexed as the relay digest for the lead.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
@@ -232,7 +237,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
 plus `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`231 passed`).
+`tests/test_catalog_registry_ingest.py` pass on this branch (`232 passed`).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.

@@ -57,7 +57,7 @@ no credential, no execution authority and no merge happened.
 
 - `docs/audits/DATA_PROVIDER_READINESS_20261201.md` — full audit record,
   including the branch incident disclosure.
-- `231 passed` across the data suite, including licensing-aware readiness, a
+- `232 passed` across the data suite, including licensing-aware readiness, a
   real-catalog service round trip, marketing-domain taxonomy and this digest.
 - `coordination/bus/` — session, summary, the event records and `INDEX.json`.
 

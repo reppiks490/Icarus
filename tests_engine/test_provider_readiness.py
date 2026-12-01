@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
+from icarus_engine.discovery_registry import licensing
 from icarus_engine.discovery_registry.federation import (
     PROVIDER_DOMAINS,
     READINESS_SCHEMA,
@@ -177,9 +178,12 @@ def test_readiness_attaches_recorded_licensing_without_granting_authority(tmp_pa
     assert result["licensing_status"] == "AVAILABLE"
     assert result["licensing_reviewed"] == 0
     stance = result["providers"]["twelve"]["licensing"]
-    assert stance["production_data"] == "NOT_AUTHORIZED"
+    assert stance["production_data_stance"] == "NOT_AUTHORIZED"
     assert stance["review"] == "OUTSTANDING"
-    assert stance["redistribution"] in {"UNKNOWN", "PROHIBITED"}
+    assert stance["review_evidence"] is None
+    assert stance["redistribution_stance"] in {"UNKNOWN", "PROHIBITED"}
+    assert result["licensing_missing"] == []
+    assert result["licensing_unexpected"] == []
     assert result["execution_authorized"] is False
     assert result["production_decision_authorized"] is False
 
@@ -197,6 +201,26 @@ def test_readiness_without_a_licensing_ledger_stays_access_only(tmp_path):
     assert result["providers"]["twelve"]["licensing"] is None
     assert result["providers"]["twelve"]["ready"] is True
     assert result["production_decision_authorized"] is False
+
+
+def test_readiness_reports_an_incomplete_licensing_ledger(tmp_path):
+    payload = json.loads(licensing.DEFAULT_PATH.read_text())
+    payload["providers"].pop("twelve")
+    payload["providers"]["ghost"] = dict(next(iter(payload["providers"].values())))
+    ledger_path = tmp_path / "ledger.json"
+    ledger_path.write_text(json.dumps(payload))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / "twelve.json").write_text(json.dumps(
+        collection("twelve", pages=2, verified=["twelve:get:/time_series"])))
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": OPERATIONS}))
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness(ledger_path)
+    assert result["licensing_status"] == "INCOMPLETE"
+    assert result["licensing_missing"] == ["twelve"]
+    assert result["licensing_unexpected"] == ["ghost"]
+    assert result["providers"]["twelve"]["licensing"] is None
+    assert result["licensing_reviewed"] == 0
 
 
 def test_real_committed_receipts_project_consistently():

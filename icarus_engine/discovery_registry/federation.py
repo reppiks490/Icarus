@@ -10,6 +10,7 @@ from typing import Callable, Iterable
 from urllib.parse import parse_qs, urlsplit
 
 from .contracts import Candidate, ProviderLink, QualificationEvent, QualificationState, utc_iso
+from .licensing import snapshot as licensing_snapshot
 from .normalize import normalize_name, normalize_url
 
 
@@ -146,6 +147,7 @@ class ProviderFederator:
         self.endpoint_catalog_path = Path(endpoint_catalog_path)
         self.latest_dir = Path(latest_dir)
         self._now = now or (lambda: datetime.now(timezone.utc))
+        self._operations_cache = None
 
     def _receipt(self, provider: str) -> dict:
         path = self.latest_dir / (provider + ".json")
@@ -223,6 +225,8 @@ class ProviderFederator:
         return result
 
     def _operations(self) -> dict[str, tuple[dict, ...]]:
+        if self._operations_cache is not None:
+            return self._operations_cache
         with self.endpoint_catalog_path.open("rb") as handle:
             raw = handle.read(20_000_001)
         if len(raw) > 20_000_000:
@@ -272,10 +276,11 @@ class ProviderFederator:
                 for oid in siblings:
                     if bindings.count(entries[oid]["query_bindings"]) != 1:
                         entries[oid]["query_bindings"] = None
-        return {provider: tuple(
+        self._operations_cache = {provider: tuple(
             {"id": operation_id, **details}
             for operation_id, details in sorted(entries.items())
         ) for provider, entries in result.items()}
+        return self._operations_cache
 
     def links_for(self, candidates: Iterable[Candidate]) -> tuple[ProviderLink, ...]:
         operations = self._operations()
@@ -351,9 +356,10 @@ class ProviderFederator:
         return tuple(links)
 
     def readiness(self, licensing_path=None) -> dict:
-        """Offline projection of the committed provider receipts, nothing more.
+        """Offline projection of the committed receipts, catalog and licensing ledger.
 
-        ``collection_fresh`` describes the receipt: a fresh, substantive,
+        It reports what the recorded evidence and stances would allow, never what
+        is authorized. ``collection_fresh`` describes the receipt: a fresh, substantive,
         page-bearing collection. ``ready`` additionally requires at least one
         verified operation that still exists in the current catalog as a GET
         route and carries no recorded blocker, i.e. some candidate could reach
@@ -369,9 +375,17 @@ class ProviderFederator:
             catalog_available = False
         retrievable = {operation["id"] for entries in operations.values()
                        for operation in entries if operation["method"] in _READ_METHODS}
-        from .licensing import snapshot as licensing_snapshot
         ledger = licensing_snapshot(licensing_path)
         stances = ledger["providers"]
+        known = set(PROVIDER_DOMAINS)
+        missing = sorted(known - set(stances))
+        unexpected = sorted(set(stances) - known)
+        if ledger["status"] != "AVAILABLE":
+            licensing_status = "UNAVAILABLE"
+        elif missing or unexpected:
+            licensing_status = "INCOMPLETE"
+        else:
+            licensing_status = "AVAILABLE"
         providers = {}
         for provider in sorted(PROVIDER_DOMAINS):
             receipt = self._receipt(provider)
@@ -401,16 +415,19 @@ class ProviderFederator:
                 "ready": collection_fresh and bool(advanceable),
                 "licensing": None if provider not in stances else {
                     "license_class": stances[provider]["license_class"],
-                    "redistribution": stances[provider]["redistribution"],
-                    "production_data": stances[provider]["production_data"],
-                    "review": stances[provider]["review"]},
+                    "redistribution_stance": stances[provider]["redistribution"],
+                    "production_data_stance": stances[provider]["production_data"],
+                    "review": stances[provider]["review"],
+                    "review_evidence": stances[provider].get("review_evidence")},
             }
         return {
             "schema_version": READINESS_SCHEMA,
             "catalog_available": catalog_available,
-            "licensing_status": ledger["status"],
-            "licensing_reviewed": sum(stance["review"] == "REVIEWED"
-                                      for stance in stances.values()),
+            "licensing_status": licensing_status,
+            "licensing_missing": missing,
+            "licensing_unexpected": unexpected,
+            "licensing_reviewed": sum(stances[provider]["review"] == "REVIEWED"
+                                      for provider in known if provider in stances),
             "providers": providers,
             "summary": {
                 "providers_total": len(providers),

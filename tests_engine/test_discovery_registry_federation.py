@@ -603,7 +603,7 @@ def test_real_catalog_round_trip_through_service_and_store(tmp_path):
                  and operation["method"] == "GET" and "{" not in operation["path"]]
     urls = sorted({module._PROVIDER_API_ORIGINS["twelve"] + operation["path"]
                    for operation in retrieval})
-    assert len(urls) > 100
+    assert len(urls) == len(retrieval) == 181
     latest = tmp_path / "latest"
     latest.mkdir()
     receipt = {"completed_at_utc": datetime.now(timezone.utc).isoformat(), "providers": {
@@ -617,6 +617,8 @@ def test_real_catalog_round_trip_through_service_and_store(tmp_path):
     assert {link.operation_id for link in links} == {operation["id"] for operation in retrieval}
     assert all(link.provider_id == "twelve" for link in links)
     assert all(link.metadata["operation_method"] == "GET" for link in links)
+    assert all(link.status == "COLLECTED_PARTIAL" for link in links)
+    assert sum(link.metadata["operation_verified"] for link in links) == 2
     service = DiscoveryRegistryService(tmp_path)
     service.store.upsert_candidates(candidates)
     first = service.federate_existing_providers(catalog_path, latest)
