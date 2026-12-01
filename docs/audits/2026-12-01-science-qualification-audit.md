@@ -107,18 +107,23 @@ this worse: rows are sorted `(ts, candidate)`, so with 25 candidates the same ca
 consecutive decisions are 25 rows apart and a fixed lag of 19 never reaches their overlap.
 
 **Change.** `trainers.metrics.significance` accepts optional `clusters`; when supplied it
-averages the paired loss differences within each cluster before the Newey-West test, so one
-decision contributes one observation rather than one per candidate. `rank_slot.evaluate`
-clusters by decision timestamp and keeps `minimum_lag=WINDOW - 1 = 19` over the ordered
-decision series. The artifact records `significance.rows`, `significance.clusters` and
-`cluster_key`. Because `code_sha256` feeds the study identity, this is a new study for the
-holdout ledger, not a silent reinterpretation of an old claim.
+sums the paired loss differences within each cluster and rescales by decisions/rows, so one
+decision contributes one observation to the variance while the series mean remains the
+row-weighted difference the artifact reports. `rank_slot.evaluate` clusters by decision
+timestamp and keeps `minimum_lag=WINDOW - 1 = 19` over the ordered decision series. A test
+with fewer than two observations reports `p=1` instead of zero-variance certainty. The
+artifact records `significance.rows`, `significance.clusters` and `cluster_key`. Because
+`code_sha256` feeds the study identity, this is a new study for the holdout ledger, not a
+silent reinterpretation of an old claim.
 
 **Evidence.** `test_pooled_significance_collapses_rows_from_the_same_decision` builds 25
 candidates over 200 decisions with a persistent alternating edge: the per-row test reports
-significance and the decision-level test does not. New
-`test_ranker_significance_respects_overlapping_input_windows` also asserts the ranker's
-row and cluster counts, so duplicate same-decision rows cannot inflate the sample size, and
+significance and the decision-level test does not.
+`test_pooled_significance_preserves_the_row_weighted_mean_with_unequal_decisions` mixes
+one-row and 25-row decisions and pins the test mean to the reported row mean, the case that
+broke a cluster-mean estimator. `test_a_single_decision_cannot_be_significant` closes the
+one-observation hole. `test_ranker_significance_respects_overlapping_input_windows` also
+asserts the ranker's row and cluster counts, and
 `test_newey_west_minimum_lag_widens_dependent_standard_error` pins the lag mechanism. The
 replayed-artifact and point-estimate-only tests still behave as before.
 
@@ -188,11 +193,13 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **167 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
+Result: **169 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
 XGB tests ran, not skipped). The new regression tests were observed failing before the
-corresponding fixes and passing after. The first audit pass then found that pooled
-same-decision rows were still treated as independent; the decision-cluster test and the
-fail-closed missing-availability test account for the two additional cases.
+corresponding fixes and passing after. Audit 1 found that pooled same-decision rows were
+still independent observations and that missing availability could fall back; audit 2 found
+that cluster means described a different quantity from the reported row mean and that one
+decision could be significant. The four audit-driven regressions account for the additional
+cases.
 
 ## Coordination
 
@@ -207,12 +214,19 @@ fail-closed missing-availability test account for the two additional cases.
   `18:42:48Z`.
 - Full-tree `python -m coordination_fabric validate` currently stops on a pre-existing
   invalid 2026-10-25 licensing event (`unqualified paths require exactly one repo`), not on
-  the SCIENCE records; the session and all four science events validate individually.
+  the SCIENCE records; the session and all three science events (CLAIM, UPDATE, COMPLETE)
+  validate individually.
+- Disclosure: `trainers/metrics.py` was edited during the audit before its scope expansion
+  was filed in the local UPDATE. The collision list was empty and the expansion is now
+  recorded, but the ownership note did not precede that edit by wall clock.
 - Requests to peers (also recorded in the packet):
   - **DATA**: report timestamp/chart-identity and quote-schema status against the same
     baseline; the schema checks in `trainers/integrity.py` were not modified here.
-  - **RELIABILITY**: treat `label_available_ts` and `significance.minimum_lag` as required
-    evidence fields; do not re-issue a ranker artifact under the old study identity.
+  - **RELIABILITY**: treat `label_available_ts` and `significance.clusters` as required
+    evidence fields; do not re-issue a ranker artifact under the old study identity. Because
+    `dataset.py` and `metrics.py` are in the XGB and deep-challenger `CODE_FILES`, their
+    study digests also moved: existing artifacts of those slots will fail replay and need
+    retraining before qualification, even though their logic did not change.
   - **INTEGRATION**: surface the two new fields in reporting and keep
     `replay_structure_checked` distinct from engine replay and exchange parity.
 

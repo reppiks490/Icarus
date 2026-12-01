@@ -21,11 +21,14 @@ def incremental_status(model_ll, baseline_ll, null_ll):
 def paired_test(d, lag=None, minimum_lag=0):
     """One-sided test that mean(d) < 0 for per-row loss differences (model minus baseline). Rows next to each other
     share features, so the variance of the mean uses Newey-West with at least the usual lag floor(4 (n/100)^(2/9)).
-    ``minimum_lag`` supports additional known serial dependence, such as overlapping input windows."""
+    ``minimum_lag`` supports additional known serial dependence, such as overlapping input windows. A single
+    observation cannot establish a sign, so it reports p=1 rather than a zero-variance certainty."""
     n = len(d)
-    mean = sum(d) / n
+    mean = sum(d) / n if n else 0.0
     if isinstance(minimum_lag, bool) or not isinstance(minimum_lag, int) or minimum_lag < 0:
         raise ValueError("minimum_lag must be a non-negative integer")
+    if n < 2:
+        return {"n": n, "mean": mean, "se": 0.0, "lag": 0, "z": None, "p": 1.0}
     lag = int(4 * (n / 100) ** (2 / 9)) if lag is None else lag
     lag = max(lag, minimum_lag)
     dev = [x - mean for x in d]
@@ -40,11 +43,11 @@ def paired_test(d, lag=None, minimum_lag=0):
         z, p = None, (0.0 if mean < 0 else 1.0 if mean > 0 else 0.5)
     return {"n": n, "mean": mean, "se": se, "lag": lag, "z": z, "p": p}
 
-def _cluster_means(values, clusters, name):
-    """Collapse rows that share a decision into one contribution, preserving chronological order."""
+def _cluster_totals(values, clusters, name):
+    """Sum rows that share a decision into one contribution, preserving chronological order."""
     if len(clusters) != len(values):
         raise ValueError(f"{name} must have one entry per row")
-    order, sums, counts = [], {}, {}
+    order, sums = [], {}
     for value, key in zip(values, clusters):
         try:
             hash(key)
@@ -53,28 +56,31 @@ def _cluster_means(values, clusters, name):
         if key not in sums:
             order.append(key)
             sums[key] = 0.0
-            counts[key] = 0
         sums[key] += value
-        counts[key] += 1
-    return [sums[key] / counts[key] for key in order], len(order)
+    return [sums[key] for key in order], len(order)
 
 
 def significance(ps, base_ps, null_p, ys, baseline, *, minimum_lag=0, clusters=None):
     """Paired tests of the model's per-row holdout loss against a baseline's and the constant null's.
 
     ``clusters`` names the decision each row belongs to (for the pooled ranker, the
-    decision timestamp). Same-decision rows are averaged first, so the test sees one
-    contribution per decision instead of pretending duplicated or correlated candidate
-    rows are independent observations. The Newey-West lag then runs over that ordered
-    cluster series.
+    decision timestamp). Same-decision rows are summed and rescaled by decisions/rows, so
+    the series mean remains the reported row-weighted mean loss difference while one
+    decision contributes one observation to the variance. The Newey-West lag then runs
+    over that ordered decision series.
     """
     model = [row_loss(p, y) for p, y in zip(ps, ys)]
     vs_base_d = [m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys)]
     vs_null_d = [m - row_loss(null_p, y) for m, y in zip(model, ys)]
     cluster_count = None
     if clusters is not None:
-        vs_base_d, cluster_count = _cluster_means(vs_base_d, clusters, "clusters")
-        vs_null_d, _ = _cluster_means(vs_null_d, clusters, "clusters")
+        base_totals, cluster_count = _cluster_totals(vs_base_d, clusters, "clusters")
+        null_totals, _ = _cluster_totals(vs_null_d, clusters, "clusters")
+        # One decision is one observation; scaling by decisions/rows keeps the mean
+        # equal to the row-weighted loss difference the artifact reports.
+        scale = cluster_count / len(ps)
+        vs_base_d = [total * scale for total in base_totals]
+        vs_null_d = [total * scale for total in null_totals]
     vs_base = paired_test(vs_base_d, minimum_lag=minimum_lag)
     vs_null = paired_test(vs_null_d, minimum_lag=minimum_lag)
     report = {"method": "paired per-row log loss, one-sided, Newey-West", "alpha": ALPHA,

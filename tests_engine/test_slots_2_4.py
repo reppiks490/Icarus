@@ -148,6 +148,37 @@ def test_pooled_significance_collapses_rows_from_the_same_decision():
     assert clustered["vs_base"]["n"] == 200
 
 
+def test_pooled_significance_preserves_the_row_weighted_mean_with_unequal_decisions():
+    import math
+    from icarus_engine.trainers.metrics import significance
+
+    # Decisions alternate one row and 25 rows. The singleton edge is +0.03 and the
+    # crowded edge is -0.01, so the row-weighted mean is negative while the mean of
+    # decision means is positive. Significance must describe the reported row mean.
+    decisions, diffs = [], []
+    for t in range(100):
+        size = 1 if t % 2 == 0 else 25
+        for j in range(size):
+            decisions.append(t)
+            diffs.append((0.03 if size == 1 else -0.01) + (0.0001 * j if size > 1 else 0.0))
+    ys = [1] * len(diffs)
+    ps = [math.exp(-(math.log(2.0) + d)) for d in diffs]
+    base = [0.5] * len(ps)
+    row_mean = sum(diffs) / len(diffs)
+    clustered = significance(ps, base, 0.5, ys, "base", minimum_lag=19, clusters=decisions)
+    assert clustered["rows"] == len(diffs) and clustered["clusters"] == 100
+    assert abs(clustered["vs_base"]["mean"] - row_mean) < 1e-12
+    assert clustered["vs_base"]["n"] == 100
+
+
+def test_a_single_decision_cannot_be_significant():
+    from icarus_engine.trainers.metrics import significance
+    report = significance([0.9], [0.5], 0.5, [1], "base", clusters=[7])
+    assert report["clusters"] == 1
+    assert report["significant"] is False
+    assert report["vs_base"]["p"] == 1.0
+
+
 # ---- slot 2: training, ledger, replay ---------------------------------------------------------------
 
 def _train(tmp_path, rows):
