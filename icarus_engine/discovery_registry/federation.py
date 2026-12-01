@@ -10,6 +10,7 @@ from typing import Callable, Iterable
 from urllib.parse import parse_qs, urlsplit
 
 from .contracts import Candidate, ProviderLink, QualificationEvent, QualificationState, utc_iso
+from .licensing import coverage as licensing_coverage
 from .licensing import snapshot as licensing_snapshot
 from .normalize import normalize_name, normalize_url
 
@@ -225,6 +226,8 @@ class ProviderFederator:
         return result
 
     def _operations(self) -> dict[str, tuple[dict, ...]]:
+        # The catalog is read once per federator instance. Construct a new
+        # federator to observe a changed catalog.
         if self._operations_cache is not None:
             return self._operations_cache
         with self.endpoint_catalog_path.open("rb") as handle:
@@ -359,11 +362,11 @@ class ProviderFederator:
         """Offline projection of the committed receipts, catalog and licensing ledger.
 
         It reports what the recorded evidence and stances would allow, never what
-        is authorized. ``collection_fresh`` describes the receipt: a fresh, substantive,
-        page-bearing collection. ``ready`` additionally requires at least one
-        verified operation that still exists in the current catalog as a GET
-        route and carries no recorded blocker, i.e. some candidate could reach
-        the access gate at all. Neither is entitlement, authentication,
+        is authorized. ``collection_fresh`` describes the receipt: a fresh,
+        substantive, page-bearing collection. ``ready`` additionally requires at
+        least one verified operation that still exists in the current catalog as
+        a linkable GET route (resolved query bindings included) and carries no
+        recorded blocker, i.e. some candidate could reach the access gate at all. Neither is entitlement, authentication,
         present-day liveness or permission to collect; a credential-presence
         flag proves none of those. A candidate still needs its own matching link.
         """
@@ -373,19 +376,20 @@ class ProviderFederator:
         except (OSError, ValueError, TypeError, KeyError):
             operations = {}
             catalog_available = False
-        retrievable = {operation["id"] for entries in operations.values()
-                       for operation in entries if operation["method"] in _READ_METHODS}
+        linkable = {operation["id"] for entries in operations.values()
+                    for operation in entries
+                    if operation["method"] in _READ_METHODS
+                    and operation["query_bindings"] is not None}
         ledger = licensing_snapshot(licensing_path)
         stances = ledger["providers"]
         known = set(PROVIDER_DOMAINS)
-        missing = sorted(known - set(stances))
-        unexpected = sorted(set(stances) - known)
         if ledger["status"] != "AVAILABLE":
-            licensing_status = "UNAVAILABLE"
-        elif missing or unexpected:
-            licensing_status = "INCOMPLETE"
+            # Coverage was never assessed, so an empty list is not a pass.
+            licensing_status, missing, unexpected = "UNAVAILABLE", [], []
         else:
-            licensing_status = "AVAILABLE"
+            difference = licensing_coverage(ledger, known)
+            missing, unexpected = difference["missing"], difference["extra"]
+            licensing_status = "INCOMPLETE" if missing or unexpected else "AVAILABLE"
         providers = {}
         for provider in sorted(PROVIDER_DOMAINS):
             receipt = self._receipt(provider)
@@ -394,7 +398,7 @@ class ProviderFederator:
                                 and receipt["substantive_work_performed"] is True
                                 and receipt["collected_pages"] >= 1)
             advanceable = [operation for operation in receipt["verified_operations"]
-                           if operation in retrievable
+                           if operation in linkable
                            and not receipt["operation_blockers"].get(operation)]
             providers[provider] = {
                 "status": receipt["status"],

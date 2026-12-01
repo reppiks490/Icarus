@@ -5,7 +5,7 @@
   "at_utc": "2026-12-01T19:05:00Z",
   "type": "COMPLETE",
   "phase": "data-final-terminal-pass-3",
-  "summary": "Third DATA pass complete and terminal. The licensing ledger now has a runtime consumer: the readiness projection reports each provider's recorded stance plus licensing_status and licensing_reviewed, without letting a stance change ready or either authority flag (an absent ledger degrades to UNAVAILABLE with ready unchanged). A new end-to-end test federates the 181 literal Twelve Data retrieval operations from the real 1,105-operation catalog through the store and service, asserting complete operation link coverage, the 2 verified / 179 unverified split, two access events, replay idempotence and a ready provider. The per-provider marketing-domain taxonomy is pinned (only the API origin and FRED's data host classify as feeds; reuse of the Massive/Polygon alias is deliberate). A relay digest at coordination/bus/HANDOFF.md is indexed so the lead can hand the checkpoint to SCIENCE, RELIABILITY and INTEGRATION. Verification: 232 tests pass. No provider call, credential, live authority, canonical-bus write or merge.",
+  "summary": "Third DATA pass complete and terminal. The licensing ledger now has a runtime consumer: the readiness projection reports each provider's recorded stance plus licensing_status and licensing_reviewed, without letting a stance change ready or either authority flag (an absent ledger degrades to UNAVAILABLE with ready unchanged). A new end-to-end test federates the 181 literal Twelve Data retrieval operations from the real 1,105-operation catalog through the store and service, asserting complete operation link coverage, the 2 verified / 179 unverified split, two access events, replay idempotence and a ready provider. The per-provider marketing-domain taxonomy is pinned (only the API origin and FRED's data host classify as feeds; reuse of the Massive/Polygon alias is deliberate). A relay digest at coordination/bus/HANDOFF.md is indexed so the lead can hand the checkpoint to SCIENCE, RELIABILITY and INTEGRATION. Verification: 234 tests pass. No provider call, credential, live authority, canonical-bus write or merge.",
   "repos": ["reppiks490/Icarus"],
   "paths": [],
   "targets": [
@@ -20,7 +20,7 @@
   ],
   "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
   "evidence": [
-    "232 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "234 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
     "readiness carries licensing stance; licensing_status AVAILABLE, 0 reviewed, production_data NOT_AUTHORIZED for all 11 providers",
     "real-catalog round trip: 181 operations linked, 2 verified, 2 events, replay adds 0 events, provider ready",
     "marketing domains stay UNKNOWN per provider; every admitted API origin classifies as a feed",

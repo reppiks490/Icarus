@@ -113,8 +113,8 @@ freshness, receipt SHA-256, completion clock, blocker codes and count, preferred
 repository, `collection_fresh`, `ready` and grouped totals. `collection_fresh`
 requires a fresh, substantive, page-bearing collection; `ready` additionally
 requires at least one verified operation that still exists in the catalog as a
-GET route and carries no recorded blocker, and `catalog_available` records
-whether that check could run. Credential presence, authentication failure, owner
+linkable GET route (resolved query bindings) and carries no recorded blocker, and
+`catalog_available` records whether that check could run. Credential presence, authentication failure, owner
 standby and staleness never satisfy either, and a candidate still needs its own
 matching link. Each provider also carries its recorded licensing stance, with
 `licensing_status`/`licensing_reviewed` at the document level; a stance never

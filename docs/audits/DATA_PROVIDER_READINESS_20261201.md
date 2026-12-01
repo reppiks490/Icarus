@@ -187,14 +187,16 @@ External blockers that stay explicit and unresolved here:
    grouped totals and `catalog_available`. `collection_fresh` requires a fresh,
    substantive, page-bearing collection; `ready` additionally requires at least
    one verified operation that still exists in the current catalog as a GET
-   route and carries no recorded blocker. Credential presence, authentication
-   failure, owner standby and staleness never satisfy either, and a candidate
-   still needs its own matching link. Each provider also carries its recorded
+   linkable route (resolved query bindings) and carries no recorded blocker.
+   Credential presence, authentication failure, owner standby and staleness never
+   satisfy either, and a candidate still needs its own matching link. Each provider also carries its recorded
    licensing stance as `production_data_stance`/`redistribution_stance` plus
    review and cited evidence, never as a bare capability name. The document
    reports `licensing_status` (`AVAILABLE`, `INCOMPLETE` or `UNAVAILABLE`),
    `licensing_missing`, `licensing_unexpected` and `licensing_reviewed`, so a
-   coverage hole is visible rather than silently absent.
+   coverage hole is visible rather than silently absent. When the ledger is
+   unavailable, coverage was never assessed, so both lists are empty rather than
+   listing every provider.
    `federate_existing_providers` returns the projection as `readiness`, so the
    RELIABILITY handoff has an actual consumer.
 9. `config/provider_licensing.json` records the licensing stance for exactly the
@@ -237,7 +239,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
 plus `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`232 passed`).
+`tests/test_catalog_registry_ingest.py` pass on this branch (`234 passed`).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.

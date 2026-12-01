@@ -198,9 +198,50 @@ def test_readiness_without_a_licensing_ledger_stays_access_only(tmp_path):
     result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness(
         tmp_path / "absent.json")
     assert result["licensing_status"] == "UNAVAILABLE"
+    assert result["licensing_missing"] == []
+    assert result["licensing_unexpected"] == []
     assert result["providers"]["twelve"]["licensing"] is None
     assert result["providers"]["twelve"]["ready"] is True
     assert result["production_decision_authorized"] is False
+
+
+def test_receipt_verifying_only_an_ambiguous_variant_is_not_ready(tmp_path):
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / "twelve.json").write_text(json.dumps(collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"])))
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "twelve", "id": "twelve:get:/time_series", "method": "GET", "path": "/time_series"},
+        {"provider": "twelve", "id": "twelve:get:/time_series:alt", "method": "GET", "path": "/time_series"},
+    ]}))
+    entry = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()["providers"]["twelve"]
+    assert entry["collection_fresh"] is True
+    assert entry["verified_operations"] == 1
+    assert entry["advanceable_operations"] == 0
+    assert entry["ready"] is False
+
+
+def test_real_catalog_unlinkable_variants_never_make_a_provider_ready(tmp_path):
+    f = ProviderFederator(
+        ROOT / "config" / "provider_endpoint_catalog.json",
+        ROOT / "automation_intelligence" / "provider_collection_v1" / "latest")
+    unlinkable = sorted({operation["id"] for entries in f._operations().values()
+                         for operation in entries
+                         if operation["method"] == "GET" and operation["query_bindings"] is None})
+    assert unlinkable
+    provider = unlinkable[0].split(":", 1)[0]
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / f"{provider}.json").write_text(json.dumps(
+        collection(provider, pages=2, verified=[unlinkable[0]])))
+    entry = ProviderFederator(
+        ROOT / "config" / "provider_endpoint_catalog.json", latest,
+        now=lambda: NOW).readiness()["providers"][provider]
+    assert entry["collection_fresh"] is True
+    assert entry["verified_operations"] == 1
+    assert entry["advanceable_operations"] == 0
+    assert entry["ready"] is False
 
 
 def test_readiness_reports_an_incomplete_licensing_ledger(tmp_path):

@@ -20,7 +20,9 @@ no credential, no execution authority and no merge happened.
   `readiness` (`icarus-provider-readiness-v1`): per-provider status, receipt
   status, freshness, receipt SHA-256, completion clock, blocker codes,
   `collection_fresh`, `ready`, `advanceable_operations` and the recorded
-  licensing stance, plus grouped totals and `catalog_available`. `ready` needs a
+  licensing stance (`production_data_stance`, `redistribution_stance`, review
+  and cited evidence), plus grouped totals, `catalog_available` and
+  `licensing_status` with missing/unexpected provider lists. `ready` needs a
   fresh, substantive, page-bearing receipt with at least one verified GET
   operation still present in the catalog and unblocked. The live projection is
   11 providers, 0 ready, 10 blocked and stale, 1 owner-standby (`bybit`).
@@ -52,12 +54,15 @@ no credential, no execution authority and no merge happened.
    cited review and still grants no runtime authority.
 9. Persisted links are re-resolved against the catalog and their recorded
    candidate URL before any evidence event.
+10. Readiness reports the licensing stance without granting rights, and a
+    provider only counts as advanceable when its verified operation is a
+    linkable GET route with resolved query bindings.
 
 ## Evidence
 
 - `docs/audits/DATA_PROVIDER_READINESS_20261201.md` — full audit record,
   including the branch incident disclosure.
-- `232 passed` across the data suite, including licensing-aware readiness, a
+- `234 passed` across the data suite, including licensing-aware readiness, a
   real-catalog service round trip, marketing-domain taxonomy and this digest.
 - `coordination/bus/` — session, summary, the event records and `INDEX.json`.
 
