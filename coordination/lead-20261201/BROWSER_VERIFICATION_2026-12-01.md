@@ -48,8 +48,19 @@ done
 for d in *.deb; do dpkg-deb -x "$d" ../root; done
 ```
 
-`/tmp/icarus-browser/fonts.conf` is a minimal fontconfig file pointing at
-`/tmp/icarus-browser/root/usr/share/fonts` and a local cache directory. Then:
+`/tmp/icarus-browser/fonts.conf` is exactly:
+
+```xml
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <dir>/tmp/icarus-browser/root/usr/share/fonts</dir>
+  <cachedir>/tmp/icarus-browser/fontcache</cachedir>
+  <config></config>
+</fontconfig>
+```
+
+Then:
 
 ```bash
 python -m playwright install chromium

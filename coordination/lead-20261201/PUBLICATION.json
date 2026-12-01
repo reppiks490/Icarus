@@ -20,19 +20,19 @@
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
   "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 and 4d660564 were earlier audit corrections; 8511e444 carried the full-relay proof. The final G3 patch is generated from 236f09f2..7add9c8e, not the earlier 5e657c67 or 0fd5f946 commits.",
   "correction_record_commit": "ccf7fb81",
-  "remote_head_verified": "1b2430dc",
-  "remote_head_verified_at_utc": "2026-12-01T23:45:00Z",
-  "remote_head_verified_note": "1b2430dc carried the browser verification; a metadata-only correction follows. Use git ls-remote for the live tip.",
-  "latest_correction_record_commit": "79523a65c9b67db6678771760116168674a5c2a2",
-  "last_audited_commit": "1b2430dc",
-  "latest_correction_record_note": "79523a65 is the merged-suite correction; later metadata-only commits may follow.",
+  "remote_head_verified": "52872385",
+  "remote_head_verified_at_utc": "2026-12-01T23:55:00Z",
+  "remote_head_verified_note": "52872385 carried the correction; a metadata-only follow-up may postdate this field. Use git ls-remote for the live tip.",
+  "latest_correction_record_commit": "52872385939c11ea368fb3522481374fd53dfa72",
+  "last_audited_commit": "52872385",
+  "latest_correction_record_note": "52872385 is the browser-metadata correction; a later metadata-only commit may postdate it.",
   "latest_evidence_commit": "1b2430dcdcebd39fe68497f7d2cb67bb38423eb1",
-  "latest_evidence_commit_note": "d9052f03 carried the merged-suite receipt; 79523a65 corrected it; the browser receipt is in the follow-up commit.",
+  "latest_evidence_commit_note": "Browser receipt is at 1b2430dc; metadata correction is 52872385. The earlier suite receipt is d9052f03.",
   "merged_suite_commit": "d9052f035eed40bf242a01898923f66fe70c5d89",
-  "last_audited_commit_note": "First browser audit found the live-main advance and the start-test classification correction; this commit fixes them.",
-  "latest_correction_commit": "79523a65c9b67db6678771760116168674a5c2a2",
-  "latest_correction_commit_at_utc": "2026-12-01T23:00:00Z",
-  "latest_correction_commit_note": "79523a65 added the 268-file group manifest and cutoff correction; dd597218 fixed browser scope and publication metadata. A later metadata-only follow-up may postdate this field.",
+  "last_audited_commit_note": "Second browser audit confirmed counts, main diff, cross-file direction and validator; this commit reconciles metadata/bootstrap.",
+  "latest_correction_commit": "52872385939c11ea368fb3522481374fd53dfa72",
+  "latest_correction_commit_at_utc": "2026-12-01T23:55:00Z",
+  "latest_correction_commit_note": "52872385 corrected live main and browser attribution; 79523a65 and dd597218 are earlier suite/metadata corrections.",
   "third_audit": {
     "commit": "dd597218",
     "result": "PASS with no material verification gap",
@@ -44,5 +44,11 @@
   "main_advance_note": "main advanced receipt-only after the test run; one catalog receipt added; code baseline unchanged.",
   "suite_evidence_commit": "d9052f035eed40bf242a01898923f66fe70c5d89",
   "latest_browser_commit": "1b2430dcdcebd39fe68497f7d2cb67bb38423eb1",
-  "latest_correction_event": "20261201T235000Z-update-browser-metadata-correction"
+  "latest_correction_event": "20261201T235000Z-update-browser-metadata-correction",
+  "latest_metadata_commit": "52872385939c11ea368fb3522481374fd53dfa72",
+  "browser_audit": {
+    "first": "1b2430dc audited; live-main and classification corrections requested",
+    "second": "52872385 audited; metadata/bootstrap reconciliation requested",
+    "result": "no source or test rerun requested"
+  }
 }

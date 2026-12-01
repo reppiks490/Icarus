@@ -19,7 +19,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 | `TEAM_CHARTER.md` | Non-overlapping ownership, SCIENCE's new-only scope, boundaries |
 | `REVIEW_2026-12-01.md` | Independent evidence review of DATA, RELIABILITY and INTEGRATION |
 | `BRANCH_STATUS.json` | Canonical heads, counts, holds, path-collision result, bus blocker, authority flags |
-| `PUBLICATION.json` | Branch push, packet commit and unchanged `main` head |
+| `PUBLICATION.json` | Branch/evidence commits, audit state and live `main` head |
 | `OWNERSHIP_HANDOFF.md` | Active reservations on `test.yml` and top-level `README.md` |
 | `HANDOFF_MATRIX.md` | Every worker handoff with an explicit disposition |
 | `OWNER_ACTIONS.md` | Relay, merge, G3, CI, phone-bound and SCIENCE decisions |
