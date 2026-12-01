@@ -1,11 +1,11 @@
 {
   "schema_version": "icarus-coordination-event-v2",
-  "event_id": "20261201T191259Z-update-science-model-replay",
+  "event_id": "20261201T191612Z-update-science-model-replay",
   "session_id": "science-20261201-model-replay-audit",
-  "at_utc": "2026-12-01T19:12:59Z",
+  "at_utc": "2026-12-01T19:16:12Z",
   "type": "UPDATE",
   "phase": "science-model-replay",
-  "summary": "SCIENCE model/replay fixes and evidence after audits 1-2. (M1) top_decile_share above 100 is a valid concentrated result and fails the 65% threshold, while negative is invalid; (M2) the pinned gate fails closed on missing/non-numeric or negative top-decile/streak metrics and on any supplied negative TP gap; (M3) zero-win runners no longer score as perfect and negative gaps no longer add score; (M4) XGB replay requires scores to cover the holdout exactly; (M5) ranker window, XGB split policy and significance provenance are replayed, not trusted from artifact text; (M6) a TP gap outside 0..100 is impossible regardless of runner presence, and single-target shortfall no longer invents TP1/TP2 failures. Causal sequence and split boundaries were re-read and verified. Focused/adjacent suites: 184 passed, 8 optional-torch skips. No execution, provider, workflow, UI, main or merge change.",
+  "summary": "SCIENCE model/replay fixes and evidence after three audit passes. (M1) top_decile_share above 100 is a valid concentrated result and fails the 65% threshold, while negative is invalid; (M2) the pinned gate requires the complete hold report and the tune report, failing closed on absent/non-numeric or negative top-decile/streak metrics and any supplied negative TP gap; (M3) zero-win runners no longer score as perfect and negative gaps no longer add score; (M4) XGB replay requires scores to cover the holdout exactly; (M5) ranker window, XGB split policy and significance provenance are replayed, not trusted from artifact text; (M6) a TP gap outside 0..100 is impossible regardless of runner presence, and single-target shortfall no longer invents TP1/TP2 failures. Causal sequence and split boundaries were re-read and verified. Focused/adjacent suites: 185 passed, 8 optional-torch skips. No execution, provider, workflow, UI, main or merge change.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -41,12 +41,12 @@
   ],
   "evidence": [
     "docs/audits/2026-12-01-science-model-replay.md",
-    "reppiks490/Icarus b0f983270a5f46ee045e296f7e9614230dc5cac3 (code head)",
-    "184 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
-    "regressions red before fixes: top-decile classification, direct negative gate inputs, zero-win runner score, XGB score shape; provenance and no-runner checks verified on tampered/current inputs",
+    "reppiks490/Icarus 74b0bb90a1ad3f97f3e4a0cfca1633902133f200 (code head)",
+    "185 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
+    "regressions red before fixes: top-decile classification, direct negative gate inputs, zero-win runner score, XGB score shape; completeness, provenance and no-runner checks verified on absent/tampered/current inputs",
     "coordination records cannot be pushed: no GitHub write credential for reppiks490/icarus-owner-actions"
   ],
-  "next_action": "Third independent audit of this slice. Peers: RELIABILITY must retrain/replay artifacts because the code digest moved; INTEGRATION must not treat a >100% top-decile share as malformed data.",
+  "next_action": "Lead files this packet when a writer is available. Peers: RELIABILITY must retrain/replay artifacts because the code digest moved; INTEGRATION must not treat a >100% top-decile share as malformed data.",
   "coordination_mode": "independent",
   "cooperates_with": []
 }

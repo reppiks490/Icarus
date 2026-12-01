@@ -54,10 +54,11 @@ still incoherent; 150 returns `thresholds_failed` with the top-decile shortfall.
 
 `Goal.clears` is the operator's copied rule and can be called without the assess wrapper.
 Its truthy guards (`if share and share > max`) skipped negative values, and a negative
-`tp_gap_pp` compared below the ceiling. It now rejects missing/non-numeric or negative
-top-decile share and streak-vs-random, and any supplied negative TP gap even without a
+`tp_gap_pp` compared below the ceiling. It now requires the complete hold report, requires
+the tune report when `require_tune_too` is set, and rejects missing/non-numeric or negative
+top-decile share and streak-vs-random, plus any supplied negative TP gap even without a
 runner; a runner's gap must also stay under the ceiling, for both hold and tune. `shortfall`
-reports the reason instead of raising or omitting it.
+reports missing fields instead of defaulting them to favorable zeros.
 
 ### SCI-M3 — score rewarded a zero-win runner
 
@@ -100,11 +101,11 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **184 passed, 8 skipped** (the skips are optional PyTorch deep-learning cases; XGB
+Result: **185 passed, 8 skipped** (the skips are optional PyTorch deep-learning cases; XGB
 ran). The top-decile, direct-negative gate, zero-win runner and XGB score-shape regressions
 were observed red before their fixes. The tampered alpha, split-policy and ranker-window
 checks were written with their fixes and verified by tampering current artifacts; they were
-not rerun in a separate pre-fix checkout. Code head `b0f98327`, after the audit-1 and audit-2
+not rerun in a separate pre-fix checkout. Code head `74b0bb90`, after the audit-1, audit-2 and audit-3
 direct-gate hardening.
 
 ## Open items
