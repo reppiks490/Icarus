@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T22:10:00Z",
+  "generated_at_utc": "2026-12-01T22:20:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
@@ -137,10 +137,9 @@
       "integration": "37931ec3",
       "reliability": "e39ef7cd",
       "data_after_conflict_resolution": "236f09f2",
-      "g3_reconciliation": "5e657c67",
       "g3_initial_union": "13730904",
       "g3_order_preserving": "5e657c67",
-      "g3_full_relay_widenings": "7add9c8e"
+      "g3_final_patch": "7add9c8e"
     },
     "conflict_paths": 10,
     "conflict_resolution": "scratch-only: took DATA's side for all 10 paths; deliberate re-apply of reverted 6c377c33; no real merge",
@@ -156,7 +155,7 @@
       "cross_lane_smoke": "96 passed, 1 skipped",
       "merged_bus_validate": "valid: 2 sessions, 13 events, 2 summaries"
     },
-    "g3_code_merge": "INDEX v2 plus the order-preserving index-test union; exact diff generated from 236f09f2..7add9c8e in G3_TEST_WIDENING.patch",
+    "g3_code_merge": "Code-merge evidence: 234 passed. See relay_stage and the final G3_TEST_WIDENING.patch generated from 236f09f2..7add9c8e.",
     "event_g3_note": "The 214500 event records the initial union; 215500 records the 27-event relay proof; 220500 records the 12+ bearer correction and final 28-event mirror. The shipped patch is generated from 236f09f2..7add9c8e.",
     "relay_stage": {
       "mirror": "4 sessions, 27 events before the 215500 event; 28 after",
@@ -175,11 +174,11 @@
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
   "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 and 4d660564 were earlier audit corrections; 8511e444 carried the full-relay proof. The final G3 patch is generated from 236f09f2..7add9c8e, not the earlier 5e657c67 or 0fd5f946 commits.",
   "correction_record_commit": "ccf7fb81",
-  "remote_head_verified": "8511e444",
-  "remote_head_verified_at_utc": "2026-12-01T22:15:00Z",
+  "remote_head_verified": "1e5780f5",
+  "remote_head_verified_at_utc": "2026-12-01T22:20:00Z",
   "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip.",
   "generated_at_note": "Last-audited snapshot; later documentation commits may follow; verify with git ls-remote.",
-  "latest_correction_record_commit": "8511e444",
-  "last_audited_commit": "8511e444",
-  "latest_correction_record_note": "8511e444 was the evidence commit audited in this pass; later corrections may follow, so use git ls-remote for the live tip."
+  "latest_correction_record_commit": "1e5780f5",
+  "last_audited_commit": "1e5780f5",
+  "latest_correction_record_note": "1e5780f5 was the last commit audited in this pass; the branch may advance with later documentation fixes, so use git ls-remote for the live tip."
 }

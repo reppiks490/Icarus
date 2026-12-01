@@ -24,7 +24,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 | `HANDOFF_MATRIX.md` | Every worker handoff with an explicit disposition |
 | `OWNER_ACTIONS.md` | Relay, merge, G3, CI, phone-bound and SCIENCE decisions |
 | `INTEGRATION_REHEARSAL.md` | Scratch merge rehearsal: 10 DATA conflicts, G3 result and limits |
-| `G3_TEST_WIDENING.patch` | Exact index-test union used in the scratch rehearsal |
+| `G3_TEST_WIDENING.patch` | Final v2 compatibility patch: index, event enum, session extras, 12+ bearer |
 | `bus/` | Relayable v2 session + PLAN/UPDATE/WAITING/HANDOFF records |
 
 ## What was verified here
