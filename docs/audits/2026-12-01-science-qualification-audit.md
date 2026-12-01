@@ -72,8 +72,9 @@ a gap it can drop a legitimately closed row, which is the fail-safe direction.
 
 **Defect.** `qualification.assess.assess_trade_metrics` checked finiteness, presence and
 integer counts, then compared raw numbers against the operator thresholds. A report could
-claim `win_rate=8200` ("better" than 82), a negative `same_bar_rate`, `runner_legs=250` of
-200 trades, or `tp2_rate=90` with no runner leg, and be returned as
+claim `win_rate=8200` ("better" than 82), a negative `same_bar_rate` or
+`top_decile_share=-10`, `runner_legs=250` of 200 trades, `tp2_rate=90` with no runner leg,
+or a negative `tp_gap_pp=-50` that bypassed the 6 pp ceiling, and be returned as
 `thresholds_met_on_supplied_metrics`. A measured reproduction before the fix:
 
 ```
@@ -85,16 +86,18 @@ tune win 8500        thresholds_met_on_supplied_metrics
 ```
 
 **Change.** `icarus_engine/qualification/assess.py` adds `_incoherent_metrics`: percent
-fields must lie in 0..100 (hold and tune), duration/ratio fields cannot be negative,
-`runner_legs <= trades`, TP2 requires a runner leg, and `tp2_rate` cannot exceed the
+fields, including `top_decile_share`, must lie in 0..100 (hold and tune); duration, ratio
+and distance fields, including `tp_gap_pp`, cannot be negative;
+`runner_legs <= trades`; TP2 requires a runner leg; and `tp2_rate` cannot exceed the
 runner-position share `100 * runner_legs / trades`. Any violation is
 `insufficient_evidence` with the offending fields listed under a distinct `invalid` key
 (`missing` stays empty), so supplied-but-impossible evidence is not conflated with absent
 evidence. Threshold semantics are unchanged; authority stays false.
 
-**Evidence.** Nine new parametrized hold cases plus one tune case in
-`tests_engine/test_operator_qualification.py`; all failed before and pass after. The existing
-valid runner fixture (40 runner legs of 200, TP2 18 %) remains admissible.
+**Evidence.** Twelve parametrized hold cases, including negative top-decile share and
+negative hold/tune TP gaps, plus one tune win-rate case in
+`tests_engine/test_operator_qualification.py`; all fail closed. The existing valid runner
+fixture (40 runner legs of 200, TP2 18 %) remains admissible.
 
 ### SCI-S2 — Slot-2 significance dependence (fixed)
 
@@ -122,7 +125,9 @@ significance and the decision-level test does not.
 `test_pooled_significance_preserves_the_row_weighted_mean_with_unequal_decisions` mixes
 one-row and 25-row decisions and pins the test mean to the reported row mean, the case that
 broke a cluster-mean estimator. `test_a_single_decision_cannot_be_significant` closes the
-one-observation hole. `test_ranker_significance_respects_overlapping_input_windows` also
+one-observation hole, and `test_constant_loss_differences_are_not_certainty` shows that ten
+identical negative differences report `se=0, p=1` rather than certainty.
+`test_ranker_significance_respects_overlapping_input_windows` also
 asserts the ranker's row and cluster counts, and
 `test_newey_west_minimum_lag_widens_dependent_standard_error` pins the lag mechanism. The
 replayed-artifact and point-estimate-only tests still behave as before.
@@ -134,13 +139,15 @@ passing independent receipt into `reviewer_sets`. Sequence pass(A) -> fail(A) ->
 left the gate passing with two "independent reviewers" even though A's latest verdict was a
 failure. That lets a revoked approval keep counting.
 
-**Change.** The snapshot now keeps each reviewer's **latest** independent verdict and counts
-only currently-passing reviewers. Gate state ordering (latest receipt wins) and all receipt
-validation are unchanged.
+**Change.** The snapshot orders matching receipts by `observed_at` (append order only as a
+tiebreaker), keeps each reviewer's **latest** independent verdict, and counts only
+currently-passing reviewers. This applies to every gate, so a stale receipt appended after a
+later observation cannot restore any revoked gate. All receipt validation is unchanged.
 
-**Evidence.** New `test_revoked_independent_review_does_not_count_after_a_later_pass` fails on
-the old code (reports two reviewers, ready) and passes now; a fresh pass from A restores
-readiness.
+**Evidence.** `test_revoked_independent_review_does_not_count_after_a_later_pass` covers the
+append-order revocation, and `test_out_of_order_receipt_cannot_restore_a_revoked_reviewer`
+appends an older approval after a newer failure and still reports only the live reviewer. A
+fresh pass from A restores readiness.
 
 ### SCI-R1 — replay/tape integrity (verified, regressions added)
 
@@ -193,13 +200,13 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **169 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
-XGB tests ran, not skipped). The new regression tests were observed failing before the
-corresponding fixes and passing after. Audit 1 found that pooled same-decision rows were
-still independent observations and that missing availability could fall back; audit 2 found
-that cluster means described a different quantity from the reported row mean and that one
-decision could be significant. The four audit-driven regressions account for the additional
-cases.
+Result: **174 passed, 8 skipped** (skips are the optional PyTorch deep-learning cases; the
+XGB tests ran, not skipped). The first-pass regressions were observed failing before their
+fixes. Later audit-driven regressions were written with their fixes and verified by
+reverting or directly probing the prior behavior: audit 1 found pooled same-decision rows
+and fallback availability; audit 2 found cluster means that changed the row-weighted
+estimand and a one-decision significance hole; audit 3 found negative TP-gap/top-decile
+values, zero-variance certainty, and append-order gate receipts. All are now closed.
 
 ## Coordination
 

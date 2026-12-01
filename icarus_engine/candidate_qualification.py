@@ -251,6 +251,10 @@ class QualificationLedger:
             and row.get("source_repo") == repo
             and row.get("source_commit") == commit
         ]
+        # Receipts are immutable but may be appended after a later observation.
+        # Authority follows observed_at, with append order only as a tiebreaker, so
+        # an older pass filed late cannot restore a revoked gate.
+        matching.sort(key=lambda row: str(row.get("observed_at") or ""))
 
         candidate_validation = candidate.get("validation") if isinstance(candidate.get("validation"), Mapping) else {}
         # Candidate-declared validation is informational only. Qualification

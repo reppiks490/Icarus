@@ -22,10 +22,11 @@ RUNNER_TUNE_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp"})
 # Percentages the operator rules compare against. A value outside 0..100 is not
 # a better number, it is a metric that cannot describe a trade tape.
 _PERCENT_FIELDS = ("win_rate", "positive_block_rate", "runner_win_rate",
-                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate")
+                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate",
+                   "top_decile_share")
 _NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
                        "streak_vs_random", "streak_ratio", "mean_run_ratio",
-                       "hold_asymmetry", "hold_drift")
+                       "hold_asymmetry", "hold_drift", "tp_gap_pp")
 
 
 def _incoherent_metrics(hold, tune):

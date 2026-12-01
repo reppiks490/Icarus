@@ -39,8 +39,10 @@ def paired_test(d, lag=None, minimum_lag=0):
     if se > 0:
         z = mean / se
         p = 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
-    else:                       # every difference equal: the sign of the mean decides
-        z, p = None, (0.0 if mean < 0 else 1.0 if mean > 0 else 0.5)
+    else:
+        # Identical differences estimate no variance; that is insufficient evidence,
+        # not infinite certainty in the sign of the mean.
+        z, p = None, 1.0
     return {"n": n, "mean": mean, "se": se, "lag": lag, "z": z, "p": p}
 
 def _cluster_totals(values, clusters, name):

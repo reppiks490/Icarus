@@ -24,7 +24,7 @@ def candidate():
     }
 
 
-def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None, independent=False, evidence_hash=None):
+def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None, independent=False, evidence_hash=None, observed_at=None):
     return {
         "candidate_id": "NQ:fixture",
         "source_repo": "reppiks490/Icarus",
@@ -34,7 +34,7 @@ def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None, in
         "reviewer_role": reviewer_role,
         "reviewer_id": reviewer_id or f"{reviewer_role}-reviewer",
         "independent": independent,
-        "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "observed_at": observed_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "evidence_hash": evidence_hash or ("b" * 64),
         "evidence": [f"{gate} deterministic fixture evidence"],
     }
@@ -105,6 +105,30 @@ def test_later_repair_receipt_can_restore_revoked_gate(tmp_path):
     ledger.record(receipt("ood_drift", passed=False, evidence_hash="e" * 64))
     ledger.record(receipt("ood_drift", passed=True, evidence_hash="d" * 64))
     assert ledger.snapshot(candidate())["qualified_shadow_ready"] is True
+
+
+def test_out_of_order_receipt_cannot_restore_a_revoked_reviewer(tmp_path):
+    ledger = QualificationLedger(tmp_path)
+    for gate in REQUIRED_GATES:
+        if gate != "independent_verification":
+            ledger.record(receipt(gate, evidence_hash=("%064x" % (len(gate) + 300))[-64:]))
+    ledger.record(receipt("independent_verification", reviewer_role="daedalus",
+                          reviewer_id="A", independent=True, evidence_hash="1" * 64,
+                          observed_at="2026-12-01T01:00:00Z"))
+    ledger.record(receipt("independent_verification", reviewer_role="aegis",
+                          reviewer_id="B", independent=True, evidence_hash="2" * 64,
+                          observed_at="2026-12-01T01:00:00Z"))
+    # A revokes at 02:00; an older pass at 00:00 is appended afterwards. File order
+    # would read the stale pass as latest; observed_at must keep A revoked.
+    ledger.record(receipt("independent_verification", passed=False, reviewer_role="daedalus",
+                          reviewer_id="A", independent=True, evidence_hash="3" * 64,
+                          observed_at="2026-12-01T02:00:00Z"))
+    ledger.record(receipt("independent_verification", reviewer_role="daedalus",
+                          reviewer_id="A", independent=True, evidence_hash="4" * 64,
+                          observed_at="2026-12-01T00:00:00Z"))
+    snap = ledger.snapshot(candidate())
+    assert snap["independent_reviewers"] == ["B"]
+    assert snap["qualified_shadow_ready"] is False
 
 
 def test_independent_verification_requires_two_distinct_independent_reviewers(tmp_path):

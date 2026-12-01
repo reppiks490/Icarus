@@ -92,6 +92,14 @@ _RUNNER_TUNE = {"win_rate": 85.0, "expectancy": 300.0,
       "tp2_rate": 45.0, "tp_gap_pp": 0.0}, _RUNNER_TUNE),
     ({"mean_hold": -8.0}, {"win_rate": 85.0, "expectancy": 300.0}),
     ({"consistency": -0.5}, {"win_rate": 85.0, "expectancy": 300.0}),
+    # A top-decile share is a percentage, and a TP gap is an absolute distance.
+    ({"top_decile_share": -10.0}, {"win_rate": 85.0, "expectancy": 300.0}),
+    ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
+      "tp2_rate": 18.0, "tp_gap_pp": -50.0}, _RUNNER_TUNE),
+    ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
+      "tp2_rate": 18.0, "tp_gap_pp": 2.0},
+     {"win_rate": 85.0, "expectancy": 300.0, "runner_win_rate": 95.0,
+      "tp_gap_pp": -50.0}),
 ])
 def test_incoherent_declared_metrics_fail_closed(hold_changes, tune):
     report = assess_trade_metrics(_hold(**hold_changes), tune,

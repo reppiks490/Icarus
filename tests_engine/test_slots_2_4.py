@@ -179,6 +179,18 @@ def test_a_single_decision_cannot_be_significant():
     assert report["vs_base"]["p"] == 1.0
 
 
+def test_constant_loss_differences_are_not_certainty():
+    import math
+    from icarus_engine.trainers.metrics import paired_test, significance
+    assert paired_test([-0.1] * 10)["p"] == 1.0
+    ps = [math.exp(-(math.log(2.0) - 0.02))] * 10
+    report = significance(ps, [0.5] * 10, 0.5, [1] * 10, "base",
+                          clusters=list(range(10)))
+    assert report["rows"] == 10 and report["clusters"] == 10
+    assert report["vs_base"]["se"] == 0.0
+    assert report["significant"] is False and report["vs_base"]["p"] == 1.0
+
+
 # ---- slot 2: training, ledger, replay ---------------------------------------------------------------
 
 def _train(tmp_path, rows):
