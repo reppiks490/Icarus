@@ -205,13 +205,13 @@ cases.
 
 - Canonical bus read before edits; no live reservation overlapped the claimed paths.
 - SCIENCE session `science-20261201-qualification-audit` and CLAIM were committed locally in
-  `icarus-owner-actions` at `01dd3bb`, and the UPDATE plus COMPLETE at `702cf21`, on branch
+  `icarus-owner-actions` at `01dd3bb`, and the UPDATE plus COMPLETE at `59d2acb7`, on branch
   `science/20261201-qualification-audit`. **Remote publication is blocked**: this workspace
   has no GitHub write credential for `reppiks490/icarus-owner-actions` (`git push` fails with
   `could not read Username`). The exact records are carried under
   `docs/audits/evidence/2026-12-01-science/` for the lead to file. A pre-push draft with
   prospective timestamps was replaced; these records carry the actual filing time
-  `18:42:48Z`.
+  `18:50:59Z`.
 - Full-tree `python -m coordination_fabric validate` currently stops on a pre-existing
   invalid 2026-10-25 licensing event (`unqualified paths require exactly one repo`), not on
   the SCIENCE records; the session and all three science events (CLAIM, UPDATE, COMPLETE)

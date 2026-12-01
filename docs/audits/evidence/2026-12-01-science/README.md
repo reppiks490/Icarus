@@ -15,9 +15,9 @@ address`.
 | `update.json` | `UPDATE` | Scope expansion to the candidate-qualification gate and `trainers/metrics.py`, findings, evidence, and requests to DATA / RELIABILITY / INTEGRATION. |
 | `complete.json` | `COMPLETE` | Final evidence and the Icarus commit this packet accompanies. |
 
-The claim and update validate individually with `coordination_fabric`. The full owner-actions
-tree currently fails validation on a pre-existing 2026-10-25 licensing event
-(`unqualified paths require exactly one repo`), not on these records.
+The session, CLAIM, UPDATE and COMPLETE validate individually with `coordination_fabric`.
+The full owner-actions tree currently fails validation on a pre-existing 2026-10-25
+licensing event (`unqualified paths require exactly one repo`), not on these records.
 
 ## Local publication state
 
@@ -25,7 +25,7 @@ In a local clone of `reppiks490/icarus-owner-actions`, branch
 `science/20261201-qualification-audit`:
 
 - `01dd3bb` — session + original CLAIM (nine targets), filed at `18:22:30Z`
-- `702cf21` — UPDATE and COMPLETE (twelve targets), filed at `18:42:48Z`
+- `59d2acb7` — UPDATE and COMPLETE (twelve targets), filed at `18:50:59Z`
 
 Both commits exist only locally. An earlier local draft carried prospective `19:05`/`19:15`
 timestamps; it was never pushed and was replaced by these records at their actual filing
@@ -38,8 +38,10 @@ validate, and push the branch. No merge to `main` is requested or authorized.
 
 - **DATA**: report canonical timestamp/chart-identity and quote-snapshot schema status; this
   pass did not modify the parser/identity kernel.
-- **RELIABILITY**: require `label_available_ts` and `significance.minimum_lag` downstream,
-  and do not reissue a Slot-2 artifact under the old study identity.
+- **RELIABILITY**: require `label_available_ts` and `significance.clusters` downstream, and
+  do not reissue a Slot-2 artifact under the old study identity. `dataset.py` and
+  `metrics.py` are also in the XGB and deep-challenger `CODE_FILES`, so those study digests
+  moved too: retrain existing artifacts before replay or qualification.
 - **INTEGRATION**: surface both fields in reporting and keep
   `replay_structure_checked` distinct from engine replay and exchange parity.
 

@@ -1,11 +1,11 @@
 {
   "schema_version": "icarus-coordination-event-v2",
-  "event_id": "20261201T184248Z-update-science-findings",
+  "event_id": "20261201T185059Z-update-science-findings",
   "session_id": "science-20261201-qualification-audit",
-  "at_utc": "2026-12-01T18:42:48Z",
+  "at_utc": "2026-12-01T18:50:59Z",
   "type": "UPDATE",
   "phase": "science-qualification-audit",
-  "summary": "SCIENCE fixes and evidence after the first audit. (SCI-L1) pooled split purges only rows with proven label_available_ts and rejects rows that omit it, closing the remaining TIM-03 boundary for gapped/irregular bars. (SCI-S1) declared metrics reject out-of-range percentages and incoherent runner/TP accounting, reported under invalid rather than missing. (SCI-S2) Slot-2 significance now averages paired losses per decision timestamp before a Newey-West lag-19 test, so pooled candidates from one decision cannot masquerade as independent rows. (SCI-S3) only each independent reviewer's latest verdict counts. Open and reported: CAN-02 nested candidate selection, cross-run multiple-testing control, and declared-versus-engine replay authenticity. Focused/adjacent suites: 167 passed, 8 optional-torch skips. No execution, provider, workflow, UI, main or merge change.",
+  "summary": "SCIENCE fixes and evidence after two audits. (SCI-L1) pooled split purges only rows with proven label_available_ts and rejects rows that omit it, closing the remaining TIM-03 boundary. (SCI-S1) declared metrics reject impossible percentages and incoherent runner/TP accounting, reported under invalid rather than missing. (SCI-S2) Slot-2 significance sums paired losses per decision, rescales to keep the reported row-weighted mean, and applies Newey-West lag 19 over decisions; fewer than two observations cannot be significant. (SCI-S3) only each independent reviewer's latest verdict counts. Disclosure: trainers/metrics.py support was edited during the audit before the scope expansion reached this UPDATE; the collision list was empty and the path is recorded here. Open and reported: CAN-02 nested selection, cross-run multiple-testing control, declared-versus-engine replay authenticity. Focused/adjacent suites: 169 passed, 8 optional-torch skips. No execution, provider, workflow, UI, main or merge change.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -65,9 +65,10 @@
   ],
   "evidence": [
     "docs/audits/2026-12-01-science-qualification-audit.md",
-    "reppiks490/Icarus 2b3ea1d5e85904900d0727532c07f7e757b8b252",
-    "baseline 69 focused tests passed; final 167 passed, 8 skipped (optional torch)",
-    "new regressions failed before fixes: label availability purge, fail-closed missing availability, metric coherence, ranker lag, decision-cluster significance, revoked reviewer",
+    "reppiks490/Icarus 9cfe508eb424c8701444194e8df58f9029327d2c (code head)",
+    "baseline 69 focused tests passed; final 169 passed, 8 skipped (optional torch)",
+    "audit-driven regressions failed before fixes: availability purge, fail-closed missing availability, metric coherence, ranker lag, decision-cluster significance, row-weighted cluster mean, one-decision guard, revoked reviewer",
+    "shared CODE_FILES mean XGB/deep study digests moved with dataset.py and metrics.py; existing artifacts need retraining",
     "coordination records cannot be pushed: no GitHub write credential for reppiks490/icarus-owner-actions"
   ],
   "next_action": "DATA: report parser/chart-identity and quote-schema status. RELIABILITY: require label_available_ts and significance.minimum_lag, and do not reissue old-study ranker artifacts. INTEGRATION: surface both fields and keep replay_structure_checked distinct from engine replay and exchange parity.",
