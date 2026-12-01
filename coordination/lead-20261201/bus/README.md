@@ -31,9 +31,9 @@ records.
 ## Counts
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
-The four-lane relay stage (workers plus this packet's one session and six
-events: the initial four, the appended ownership correction, and the appended
-merged-rehearsal update) validates as `27 events, 4 sessions, 2 summaries`;
+The four-lane relay stage (workers plus this packet's one session and seven
+events: the initial four, the ownership correction, the merged-rehearsal update,
+and the full-relay update) validates as `28 events, 4 sessions, 2 summaries`;
 compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. Re-run the validator on the
 actual relay tree and use its counts in the relay PR.
@@ -50,5 +50,8 @@ actual relay tree and use its counts in the relay PR.
 - `UPDATE` (appended) — scratch merged-rehearsal result: 10 DATA conflict paths,
   G3 code-merge reconciliation, 234/22/42 and 96/1 smoke, merged bus 2/13/2.
   No merge, push or authority change.
+- `UPDATE` (appended) — full four-lane relay mirror: 4 sessions/27 events,
+  3 failed/3 passed → 6 passed after the widened v2 compatibility test; exact
+  patch from `236f09f2..0fd5f946`.
 
 No record grants execution, production-data, merge or restart authority.

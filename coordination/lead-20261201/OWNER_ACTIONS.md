@@ -42,11 +42,12 @@ The module lives in the bus checkout, so run it from there with `--root`, or set
 `PYTHONPATH=<bus-checkout>`; `cd` into the stage alone gives
 `No module named coordination_fabric`.
 
-Measured on the four-lane relay stage after the appended merged-rehearsal
-event: **27 events, 4 sessions, 2 summaries, valid**; compile reports
+Measured on the four-lane relay stage after both appended updates:
+**28 events, 4 sessions, 2 summaries, valid**; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. The three worker lanes alone
-measure 21/3/2; this lead packet contributes six events (the initial four, the
-appended ownership correction, and the appended merged-rehearsal update). The
+measure 21/3/2; this lead packet contributes seven events (the initial four,
+the appended ownership correction, the merged-rehearsal update, and the
+full-relay update). The
 `stale: 1` is RELIABILITY's pre-terminal session clock, not unfinished work. Do
 **not** run `validate` at a repository root: it reports `0 events / 0 sessions /
 valid: true` and proves nothing.
@@ -69,20 +70,23 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
   reproduced; three-lane mirror validates. The combined scratch merge is not
   clean: it has the same 10 DATA conflict paths; the G3 code patch is ready (A3
   and `INTEGRATION_REHEARSAL.md`). Merge only after owner review of that conflict
-  resolution, exact-head CI, and the relay-stage G3 checks.
+  resolution, exact-head CI, and the widened test patch.
 
 No automatic merge, no force push, no write to `main` from this chat. The lead
 claims only `coordination/lead-20261201/**`; the pre-existing `test.yml` and
 `README.md` edits are not part of that claim.
 
-## A3. Reconcile the mirror before a combined merge — code merge proven, relay open
+## A3. Reconcile the mirror before a combined merge — code and full relay-stage proven
 
 Handoff dispositions are in `HANDOFF_MATRIX.md`. The current DATA `INDEX.json`
 is single-session and its test asserts `listed == actual`; adding another lane
 fails the index assertion. The scratch merged tree measured **233 passed / 1
 failed** before G3; the only failure was
 `test_index_lists_every_mirrored_record`. After the v2 index and index-test
-union it measured **234 passed**. The exact diff is `G3_TEST_WIDENING.patch`.
+union it measured **234 passed**. The full four-lane mirror (4 sessions, 27
+events) measured **3 failed / 3 passed** before the relay widenings and **6
+passed** after. The exact diff is `G3_TEST_WIDENING.patch`, generated from
+`236f09f2..0fd5f946` (SHA-256 `d4cb4216…`).
 
 1. Regenerate the index as v2:
    `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`
@@ -90,11 +94,12 @@ union it measured **234 passed**. The exact diff is `G3_TEST_WIDENING.patch`.
 2. Widen the index assertion to union `sessions[].session_record`,
    `sessions[].summary_record` and `events[]`, and compare events in the index's
    timestamp order; this preserves order rather than weakening it to a set.
-3. At relay time, still check RELIABILITY's session against the required extras
-   (or widen the session-extras assertion) and use a realistic bearer-token
-   length in the secret regex. The code rehearsal did **not** exercise these
-   two relay-stage checks because RELIABILITY's records live in
-   `coordination/outbox/`, not `coordination/bus/`.
+3. The full mirror found the remaining relay-only gaps: RELIABILITY's session
+   omits the optional `publication_channel`/`canonical_bus` extras, the enum
+   omits valid `PLAN`/`WAITING`, and `Bearer push-secret` is prose rather than a
+   credential. The patch accepts optional session extras, includes both types,
+   and uses a 20+ character bearer threshold; the full mirror then passes 6/6.
+   Apply the patch with the merge and rerun the suite on the relay tree.
 
 The DATA lane owns `tests_engine/test_coordination_bus_records.py`; this lead did
 not edit another lane's branch. Land the reconciliation with the merge PR and

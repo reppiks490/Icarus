@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T22:10:00Z",
+  "generated_at_utc": "2026-12-01T22:05:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
-  "latest_packet_event": "20261201T214500Z-update-merged-rehearsal-g3",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214500Z-update-merged-rehearsal-g3.json",
+  "latest_packet_event": "20261201T215500Z-update-full-relay-g3",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T215500Z-update-full-relay-g3.json",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
@@ -50,7 +50,7 @@
       "head": "17c29054c697974cc14e611064ee9998bef048ed",
       "status": "TERMINAL",
       "evidence": "42 passed; three-lane union 21 events, 3 sessions, 2 summaries valid with zero conflicts",
-      "merge": "HOLD: G3 index/test reconciliation before a combined merge; code-merge G3 proven in scratch (v2 index + index-test union, 234 passed), relay-stage widenings remain."
+      "merge": "HOLD: owner PR plus exact-head CI. G3 code merge and full relay-stage mirror are proven in scratch (234 passed; 4 sessions/27 events, 6 passed); apply the widened test patch with the merge."
     }
   },
   "contested_paths": [
@@ -97,21 +97,21 @@
     "worker_events": 21,
     "worker_sessions": 3,
     "worker_summaries": 2,
-    "lead_packet_events": 6,
+    "lead_packet_events": 7,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
-      "events": 27,
+      "events": 28,
       "sessions": 4,
       "summaries": 2
     },
-    "canonical_validator": "PASS on the four-lane relay stage after the appended merged-rehearsal event (27 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+    "canonical_validator": "PASS on the four-lane relay stage after both appended updates (28 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
   },
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",
     "SCIENCE has published no branch or receipt",
     "test.yml and top-level README.md are under active canonical reservations; lead claims neither and edits neither",
     "DATA merge re-applies reverted 6c377c33, produces 10 conflict paths, and needs an owner-authorized PR plus exact-head CI",
-    "G3 code-merge is reconciled in scratch (v2 INDEX + index-test union, 234 passed); relay-stage session-extras/secret-regex widenings remain owner checks",
+    "G3 code and full relay-stage checks are proven in scratch (234 passed; 4 sessions/27 events, 6 passed); the owner must apply the widened test patch with the merge",
     "RELIABILITY H1 is blocked by the active test.yml reservation; H2-H5 need owner intent",
     "hosted CI, including 88 dashboard-browser ids, cannot run in this sandbox",
     "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
@@ -138,7 +138,9 @@
       "reliability": "e39ef7cd",
       "data_after_conflict_resolution": "236f09f2",
       "g3_reconciliation": "5e657c67",
-      "g3_initial_union": "13730904"
+      "g3_initial_union": "13730904",
+      "g3_order_preserving": "5e657c67",
+      "g3_full_relay_widenings": "0fd5f946"
     },
     "conflict_paths": 10,
     "conflict_resolution": "scratch-only: took DATA's side for all 10 paths; deliberate re-apply of reverted 6c377c33; no real merge",
@@ -152,11 +154,24 @@
       "reliability": "22 passed",
       "integration": "42 passed",
       "cross_lane_smoke": "96 passed, 1 skipped",
-      "merged_bus_validate": "valid: 2 sessions, 13 events, 2 summaries"
+      "merged_bus_validate": "valid: 2 sessions, 13 events, 2 summaries",
+      "full_relay_mirror": "6 passed (4 sessions, 27 events, 2 summaries)"
     },
-    "g3_code_merge": "INDEX v2 (2 sessions, 13 events) plus the order-preserving index-test union; exact diff generated from 236f09f2..5e657c67 in G3_TEST_WIDENING.patch",
-    "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks",
-    "event_g3_note": "The 214500 event records the initial union at 13730904; the shipped patch is the later order-preserving commit 5e657c67."
+    "g3_code_merge": "INDEX v2 plus the order-preserving index-test union; exact diff generated from 236f09f2..0fd5f946 in G3_TEST_WIDENING.patch",
+    "g3_relay_stage": "PASS in scratch: full 4-session/27-event mirror measured 3 failed/3 passed before the widenings and 6 passed after; patch adds optional session extras, PLAN/WAITING, and a 20+ character bearer threshold",
+    "event_g3_note": "The 214500 event records the initial union at 13730904; the 215500 event records the full relay-stage proof. The shipped patch is generated from 236f09f2..0fd5f946.",
+    "relay_stage": {
+      "mirror": "4 sessions, 27 events, 2 summaries",
+      "before": "3 failed / 3 passed",
+      "failures": [
+        "RELIABILITY session omits optional publication_channel/canonical_bus extras",
+        "event enum omits valid PLAN and WAITING types",
+        "bearer regex flags the literal 'Authorization: Bearer push-secret' prose"
+      ],
+      "after": "6 passed",
+      "patch": "G3_TEST_WIDENING.patch generated from 236f09f2..0fd5f946",
+      "patch_sha256": "d4cb4216e196eb232e9609daf31b0f386509a81f72015e5083d90df7bf315ac1"
+    }
   },
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
   "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 was the first audit correction; 4d660564 was the last audited correction. The G3 patch is generated from 236f09f2..5e657c67, not the earlier 13730904 initial union.",

@@ -1,0 +1,49 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T215500Z-update-full-relay-g3",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:55:00Z",
+  "type": "UPDATE",
+  "phase": "full-relay-stage-g3-widenings",
+  "summary": "Built the full four-lane mirror (4 sessions, 27 events, 2 summaries) from DATA, RELIABILITY, INTEGRATION and this lead packet in a scratch tree. The DATA compatibility suite measured 3 failed / 3 passed: RELIABILITY's session omits the optional publication_channel/canonical_bus extras; PLAN and WAITING are valid canonical event types but absent from the test enum; and the bearer regex flagged the literal prose 'Authorization: Bearer push-secret' as a credential. Widened the test to accept optional session extras, include PLAN/WAITING, and require a 20+ character bearer token; the full mirror then measured 6 passed, while the code-merge DATA command remained 234 passed. The shipped patch is generated from 236f09f2..0fd5f946. A four-lane relay including this event validates as 28 events, 4 sessions, 2 summaries. No worker branch, main, or authority was changed.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/INTEGRATION_REHEARSAL.md",
+    "coordination/lead-20261201/G3_TEST_WIDENING.patch",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/OWNER_ACTIONS.md",
+    "coordination/lead-20261201/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "full scratch mirror: 4 sessions, 27 events, 2 summaries; INDEX v2 regenerated",
+    "before widenings: 3 failed / 3 passed in tests_engine/test_coordination_bus_records.py",
+    "after widenings: 6 passed; code-merge DATA command 234 passed",
+    "exact patch generated from 236f09f2..0fd5f946; SHA256 d4cb4216e196eb232e9609daf31b0f386509a81f72015e5083d90df7bf315ac1",
+    "four-lane relay including this event: 28 events, 4 sessions, 2 summaries, valid",
+    "no merge, main write, worker branch modification, restart or authority change"
+  ],
+  "next_action": "Owner: apply the widened test patch with the merge and run the same compatibility suite on the relay tree. Lead: hold all merges; no live authority.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}
