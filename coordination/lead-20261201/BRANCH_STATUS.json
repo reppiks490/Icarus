@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T22:25:00Z",
+  "generated_at_utc": "2026-12-01T22:40:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
-  "latest_packet_event": "20261201T220500Z-update-g3-bearer-correction",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T220500Z-update-g3-bearer-correction.json",
+  "latest_packet_event": "20261201T223500Z-update-merged-suite",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T223500Z-update-merged-suite.json",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
@@ -97,14 +97,14 @@
     "worker_events": 21,
     "worker_sessions": 3,
     "worker_summaries": 2,
-    "lead_packet_events": 8,
+    "lead_packet_events": 9,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
-      "events": 29,
+      "events": 30,
       "sessions": 4,
       "summaries": 2
     },
-    "canonical_validator": "PASS on the four-lane relay stage after all appended updates (29 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+    "canonical_validator": "PASS on the four-lane relay stage after all appended updates (30 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
   },
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",
@@ -112,8 +112,8 @@
     "test.yml and top-level README.md are under active canonical reservations; lead claims neither and edits neither",
     "DATA merge re-applies reverted 6c377c33, produces 10 conflict paths, and needs an owner-authorized PR plus exact-head CI",
     "G3 code and full relay-stage checks are proven in scratch (234 passed; 4 sessions/28 events, 6 passed); the owner must apply the final 12+ patch with the merge",
+    "the merged engine suite is locally green (4,437 passed/27 skipped/124 browser excluded), but hosted CI, browser and Windows remain owner/CI gates",
     "RELIABILITY H1 is blocked by the active test.yml reservation; H2-H5 need owner intent",
-    "hosted CI, including 88 dashboard-browser ids, cannot run in this sandbox",
     "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
     "phone pairing and physical-device verification remain deferred; no live restart is authorized"
   ],
@@ -180,5 +180,18 @@
   "generated_at_note": "Last-audited snapshot; later documentation commits may follow; verify with git ls-remote.",
   "latest_correction_record_commit": "52cc7fa9",
   "last_audited_commit": "52cc7fa9",
-  "latest_correction_record_note": "52cc7fa9 was the last commit audited in this pass; later metadata corrections may follow, so use git ls-remote for the live tip."
+  "latest_correction_record_note": "52cc7fa9 was the last commit audited in this pass; later metadata corrections may follow, so use git ls-remote for the live tip.",
+  "merged_suite": {
+    "status": "PASS_NON_BROWSER",
+    "tree": "7add9c8e",
+    "tests_selected": 4464,
+    "passed": 4437,
+    "skipped": 27,
+    "failed": 0,
+    "browser_excluded": 124,
+    "subtests_passed": 111,
+    "seconds": 580.47,
+    "receipt": "coordination/lead-20261201/MERGED_SUITE.json",
+    "note": "Six bounded groups on the scratch merged tree; not hosted CI, browser, Windows or provider verification."
+  }
 }

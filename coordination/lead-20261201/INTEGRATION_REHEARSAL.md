@@ -101,6 +101,10 @@ The final patch is `236f09f2..7add9c8e`, SHA-256
 `755663fb73ecbf063073caf8c44aaa1f371c9575c59413e4ef4e8c32dadbb107`; it covers
 both the code-merge index change and these relay-stage checks.
 
+The same merged tree then ran the full non-browser engine suite: **4,437
+passed, 27 skipped, 0 failed** of 4,464 selected; 124 browser tests excluded.
+See `MERGED_SUITE_2026-12-01.md` and `MERGED_SUITE.json`.
+
 ## What this proves, and what it does not
 
 **Proves:** the three published code lanes can be merged in this order without

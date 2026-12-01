@@ -62,8 +62,8 @@ decision. Absence is never recorded as a pass.
 | G1 | Lead source review of each lane, not only its tests | **PASS for evidence; merge held** — see `REVIEW_2026-12-01.md` |
 | G2 | Any DATA or RELIABILITY merge is an owner-authorized PR with exact-head CI; no automatic merge, no force push | **OPEN** — DATA merge deliberately re-applies the reverted repair; RELIABILITY has H1–H5 decisions |
 | G3 | Reconcile the v2 index, event enum and optional session extras before a combined merge, including the relay-stage mirror | **PASS IN SCRATCH** — code merge 233/1 → 234; full relay mirror 27 events before/28 after, 3 failed/3 passed → 6 passed; final patch `G3_TEST_WIDENING.patch` (12+ bearer) |
-| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (8 events / 1 session, total 29/4/2) to the canonical bus, then validate and compile | **BLOCKED** — no push credential; 29/4/2 validates locally |
-| G5 | Hosted exact-head CI, including the 88 dashboard-browser ids that cannot run in this sandbox | **OPEN** — owner/CI |
+| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (9 events / 1 session, total 30/4/2) to the canonical bus, then validate and compile | **BLOCKED** — no push credential; 30/4/2 validates locally |
+| G5 | Hosted exact-head CI, including the 88 dashboard-browser ids that cannot run in this sandbox | **PARTIAL** — non-browser merged suite 4,437/27/0 locally; hosted/browser/Windows open |
 | G6 | Four role receipts, or an explicit owner decision to close without SCIENCE | **OPEN** — 3/4 present |
 
 ## 4. Boundaries

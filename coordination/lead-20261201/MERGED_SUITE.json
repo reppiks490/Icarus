@@ -1,0 +1,53 @@
+{
+  "schema_version": "icarus-merged-engine-suite-v1",
+  "generated_at_utc": "2026-12-01T22:35:00Z",
+  "tree": {
+    "path": "/tmp/icarus-rehearsal",
+    "head": "7add9c8e",
+    "base": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "note": "scratch merged tree; not a published branch"
+  },
+  "collection": {
+    "total": 4588,
+    "browser_excluded": 124,
+    "selected": 4464,
+    "browser_files": [
+      "tests_engine/test_connections_layout_browser.py",
+      "tests_engine/test_paper_pnl_browser.py",
+      "tests_engine/test_runtime_layout_browser.py",
+      "tests_engine/test_subsystem_connections_browser.py",
+      "tests_engine/test_workspace_dashboard_browser.py",
+      "tests_engine/test_workspace_performance_browser.py",
+      "tests_engine/test_workspace_power_browser.py"
+    ]
+  },
+  "groups": [
+    {"id": "1", "files": 90, "tests": 1104, "passed": 1100, "skipped": 4, "failed": 0, "seconds": 117.20},
+    {"id": "2", "files": 56, "tests": 1094, "passed": 1086, "skipped": 8, "failed": 0, "seconds": 52.35},
+    {"id": "3", "files": 62, "tests": 1097, "passed": 1095, "skipped": 2, "failed": 0, "seconds": 110.26},
+    {"id": "4a", "files": 30, "tests": 392, "passed": 386, "skipped": 6, "failed": 0, "seconds": 50.20},
+    {"id": "4b1", "files": 15, "tests": 508, "passed": 503, "skipped": 5, "failed": 0, "seconds": 188.25},
+    {"id": "4b2", "files": 15, "tests": 269, "passed": 267, "skipped": 2, "failed": 0, "seconds": 62.21}
+  ],
+  "totals": {
+    "tests": 4464,
+    "passed": 4437,
+    "skipped": 27,
+    "failed": 0,
+    "seconds": 580.47,
+    "subtests_passed": 111
+  },
+  "limits": [
+    "browser tests excluded (124)",
+    "not hosted CI",
+    "not Windows",
+    "not provider access or phone pairing",
+    "scratch tree not a published branch"
+  ],
+  "authority": {
+    "execution_authorized": false,
+    "production_decision_authorized": false,
+    "merge_authorized": false,
+    "restart_authorized": false
+  }
+}

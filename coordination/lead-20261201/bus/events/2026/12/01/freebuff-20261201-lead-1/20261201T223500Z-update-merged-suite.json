@@ -1,0 +1,47 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T223500Z-update-merged-suite",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T22:35:00Z",
+  "type": "UPDATE",
+  "phase": "merged-engine-suite",
+  "summary": "Full non-browser merged engine suite on scratch tree 7add9c8e: 4,588 collected, 124 browser tests excluded, 4,464 selected in six groups; 4,437 passed, 27 skipped, 0 failed, 111 subtests, 580.47s. No test failed or hung. This is not hosted CI, Windows, browser verification, provider access or a merge; details are in MERGED_SUITE_2026-12-01.md and MERGED_SUITE.json.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/MERGED_SUITE_2026-12-01.md",
+    "coordination/lead-20261201/MERGED_SUITE.json",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "collection: 4,588 tests; seven browser files (124 tests) excluded; 4,464 selected",
+    "six balanced groups: 4,437 passed, 27 skipped, 0 failed, 111 subtests",
+    "total runtime 580.47s; no test failed or hung",
+    "scratch tree 7add9c8e; not a published branch and not hosted CI",
+    "no merge, push to main, worker branch modification, restart or authority change"
+  ],
+  "next_action": "Owner: use this as local merged-tree evidence; hosted exact-head CI, browser runs and Windows remain required. Lead: hold merges and authority.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

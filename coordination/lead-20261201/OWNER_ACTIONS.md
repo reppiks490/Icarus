@@ -43,11 +43,11 @@ The module lives in the bus checkout, so run it from there with `--root`, or set
 `No module named coordination_fabric`.
 
 Measured on the four-lane relay stage after the appended updates:
-**29 events, 4 sessions, 2 summaries, valid**; compile reports
+**30 events, 4 sessions, 2 summaries, valid**; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. The three worker lanes alone
-measure 21/3/2; this lead packet contributes eight events (the initial four,
+measure 21/3/2; this lead packet contributes nine events (the initial four,
 the ownership correction, the merged-rehearsal update, the full-relay update,
-and the bearer correction). The
+the bearer correction, and the merged-suite update). The
 `stale: 1` is RELIABILITY's pre-terminal session clock, not unfinished work. Do
 **not** run `validate` at a repository root: it reports `0 events / 0 sessions /
 valid: true` and proves nothing.
@@ -108,11 +108,12 @@ keep the scratch conflict resolution out of any automatic merge.
 
 ## A4. Run the hosted exact-head CI — required for closure
 
-This sandbox executed DATA/RELIABILITY/INTEGRATION focused suites and the
-scratch merged-tree rehearsal, but not the 88 dashboard-browser ids in
-`tests_engine/test_workspace_dashboard_browser.py` (Chromium/Playwright
-unavailable). The GitHub `tests` workflow with the browser job is the closure
-authority. A local skip is not a substitute.
+This sandbox executed DATA/RELIABILITY/INTEGRATION focused suites, the scratch
+merged-tree rehearsal, and the non-browser merged engine suite (4,437 passed,
+27 skipped, 0 failed; 124 browser tests excluded). It did not run the 88
+dashboard-browser ids in `tests_engine/test_workspace_dashboard_browser.py`
+(Chromium/Playwright unavailable). The GitHub `tests` workflow with the browser
+job is the closure authority. A local skip is not a substitute.
 
 ## A5. Decide H1 and the phone-ingress bounds — owner/lead
 
