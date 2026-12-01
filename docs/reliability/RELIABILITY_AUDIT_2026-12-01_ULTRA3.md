@@ -38,7 +38,7 @@ owner-scoped path; **BLOCKED** = external, not an ICARUS-owned defect.
 | R6 | CI token boundary | `deep-learning-contract.yml` and `icarus-full-export.yml` had no top-level `permissions:` block and inherited the repository default token. | FIXED |
 | R7 | CI contract | Nothing prevented a new workflow from reintroducing R5/R6, `pull_request_target`, a floating action ref, or an unserialized main-push job. The contract test now enforces per-job exemptions, a write-scope invariant (a write token only where `main` is pushed) and self-destructing exemptions. | FIXED (new contract test) |
 | R8 | Runtime recovery | `Plant.reap_and_restart` (the only automatic engine respawn path) had no regression coverage: backoff growth, 30 s ceiling, stop handling and "do not launch a never-started service" were untested. | FIXED (tests only) |
-| R9 | Security boundary | The relay's response sender (`_respond`) did not absorb a client abort, and the 502 path is itself reached from an `except` block. A client that aborts before the loopback answer is written produced an unhandled `ConnectionResetError` traceback (reproduced: "Exception occurred during processing of request" with a full stack). | FIXED |
+| R9 | Security boundary | The relay's response sender (`_respond`) did not absorb a client abort, and the 502 path is itself reached from an `except` block. A client that aborts before the loopback answer is written produced an unhandled `ConnectionResetError` traceback (reproduced: "Exception occurred during processing of request" with a full stack). Separately, any `OSError` while writing the relayed answer was reported as "upstream unavailable", so a normal client navigation read as an engine outage. | FIXED |
 | H1 | CI (reserved) | `.github/workflows/test.yml` has no workflow-level `permissions:` and its `engine` / `engine-windows` jobs have no timeout. Its Windows job also runs a hand-maintained test-file list, so new tests silently do not run on Windows — including all four added here: `test_ingress_resource_guards.py`, `test_push_egress.py`, `test_plant_supervisor_recovery.py`, `test_workflow_hardening.py`. | HANDOFF |
 | H2 | Runtime recovery | `icarus_plant/supervisor.py` restarts a permanently failing service forever (capped 30 s backoff, `restarts` unbounded). Availability-friendly for a paper engine but it is an infinite crash-loop by design; a bounded "give up + status=CRASH_LOOP" policy needs owner intent. | HANDOFF |
 | H3 | CI reliability | `live-engine-federation-gate.yml` persists to `main` under a workflow-level `concurrency` group with `cancel-in-progress: true`; a newer run can cancel an in-flight acceptance persist. Push is atomic and retried, so no corruption, but the receipt may not land. | HANDOFF |
@@ -127,14 +127,15 @@ $ TZ=UTC .venv/bin/python -m pytest \
     tests_engine/test_ingress_resource_guards.py tests_engine/test_push_egress.py \
     tests_engine/test_plant_supervisor_recovery.py \
     tests_engine/test_workflow_hardening.py -q
-....................                                                     [100%]
+......................                                                   [100%]
 ```
 
-New regressions (20 tests):
+New regressions (22 tests):
 
-* `test_ingress_resource_guards.py` (7) — idle close for relay and gateway, no log traceback on
-  idle close, response send absorbs a client abort, 503 at the in-flight limit with a healthy
-  probe afterwards, long-poll still served under the cap.
+* `test_ingress_resource_guards.py` (9) — idle close for relay and gateway, no log traceback on
+  idle close, response send and preflight absorb a client abort, 503 at the in-flight limit with a
+  healthy probe afterwards, 503 (not an empty connection) when no worker thread can start,
+  long-poll still served under the cap.
 * `test_push_egress.py` (2) — redirect refusal and ambient-proxy bypass for the Expo client.
 * `test_plant_supervisor_recovery.py` (4) — backoff 2→4→8→16→30 s, 30 s ceiling, no respawn
   before deadline, respawn at deadline, no respawn while stopping, no first-launch by the reaper.

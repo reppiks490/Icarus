@@ -1,7 +1,8 @@
 """Loopback-only HTTP router for the private ICARUS phone Site tunnel.
 
-This is not an Internet-facing server. Cloudflare Tunnel connects to this
-loopback listener; it routes the trading dashboard to port 8791 and the
+This is not an Internet-facing server. A tunnel (the old viewer-token flow is
+retired in docs/PHONE_ACCESS.md, but the relay remains startable) connects to
+this loopback listener; it routes the trading dashboard to port 8791 and the
 semantic command console to the gateway on port 8792 while restoring the
 loopback Host header expected by both services.
 """
@@ -18,11 +19,10 @@ from .bounded_http import BoundedThreadingHTTPServer, DEFAULT_MAX_INFLIGHT
 LOG = logging.getLogger("icarus.phone_access_proxy")
 _MAX_REQUEST_BYTES = 8 * 1024 * 1024
 _MAX_RESPONSE_BYTES = 32 * 1024 * 1024
-# The tunnel forwards arbitrary Internet clients here, so one client must not be
-# able to hold an unlimited number of handler threads (connection flood) or keep
-# a thread forever by never finishing its request headers (slowloris).
+# A tunnel (when one is attached) forwards arbitrary clients here, so one client
+# must not be able to hold an unlimited number of handler threads (connection
+# flood) or keep a thread forever by never finishing its headers (slowloris).
 _IDLE_TIMEOUT_SECONDS = 30.0
-_MAX_INFLIGHT_REQUESTS = DEFAULT_MAX_INFLIGHT
 _PHONE_ORIGIN = "https://icarus-command-center-mobile.cloudyrook1.chatgpt.site"
 _CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
 _CORS_HEADERS = {
@@ -206,11 +206,22 @@ def create_handler(*, engine_port: int, gateway_port: int,
                 conn.request(self.command, self.path, body=body, headers=headers)
                 upstream = conn.getresponse()
                 payload = upstream.read(_MAX_RESPONSE_BYTES + 1)
-                if len(payload) > _MAX_RESPONSE_BYTES:
-                    self._respond(502, b"upstream response too large")
-                    return
-                self.send_response(upstream.status)
-                for key, value in upstream.getheaders():
+                status = upstream.status
+                upstream_headers = upstream.getheaders()
+            except (OSError, http.client.HTTPException) as exc:
+                # Only a failure of the loopback call belongs here; the client may
+                # already be gone, which is not an engine fault.
+                LOG.warning("upstream unavailable (%s)", type(exc).__name__)
+                self._respond(502, b"ICARUS local service unavailable")
+                return
+            finally:
+                conn.close()
+            if len(payload) > _MAX_RESPONSE_BYTES:
+                self._respond(502, b"upstream response too large")
+                return
+            try:
+                self.send_response(status)
+                for key, value in upstream_headers:
                     low = key.lower()
                     if (low not in _HOP_HEADERS | {"set-cookie", "server", "content-length"}
                             and not low.startswith("access-control-")):
@@ -225,11 +236,13 @@ def create_handler(*, engine_port: int, gateway_port: int,
                 self.end_headers()
                 if self.command != "HEAD":
                     self.wfile.write(payload)
-            except (OSError, http.client.HTTPException) as exc:
-                LOG.warning("upstream unavailable (%s)", type(exc).__name__)
-                self._respond(502, b"ICARUS local service unavailable")
-            finally:
-                conn.close()
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                # A tunnel client that navigated away mid-answer; nothing to report.
+                LOG.debug("client aborted the relayed response")
+                self.close_connection = True
+            except OSError as exc:
+                LOG.warning("client write failed (%s)", type(exc).__name__)
+                self.close_connection = True
 
         do_GET = _proxy
         do_HEAD = _proxy
@@ -244,10 +257,6 @@ def create_handler(*, engine_port: int, gateway_port: int,
 
 class PhoneRelayServer(BoundedThreadingHTTPServer):
     """Loopback relay with a bounded worker pool and explicit overflow answer."""
-
-    def __init__(self, server_address, handler_class, *,
-                 max_inflight: int = _MAX_INFLIGHT_REQUESTS):
-        super().__init__(server_address, handler_class, max_inflight=max_inflight)
 
 
 def main(argv: list[str] | None = None) -> int:

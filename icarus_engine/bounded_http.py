@@ -1,8 +1,9 @@
 """A ThreadingHTTPServer with an explicit, bounded worker pool.
 
-ICARUS exposes two loopback HTTP surfaces that are normally published through a
-tunnel: the phone relay (``phone_access_proxy``) and the mobile gateway
-(``icarus_mobile_gateway``). ``http.server.ThreadingHTTPServer`` spawns one
+ICARUS exposes two loopback HTTP surfaces a tunnel can expose: the phone relay
+(``phone_access_proxy``) and the mobile gateway (``icarus_mobile_gateway``).
+The old tunnel flow is retired in ``docs/PHONE_ACCESS.md``, but both listeners
+remain startable and reachable by any local process. ``ThreadingHTTPServer`` spawns one
 thread per accepted connection with no ceiling, so a single caller can hold
 unlimited threads (connection flood) or keep one forever by never finishing its
 request headers (slowloris). This server refuses work beyond a fixed in-flight
@@ -43,20 +44,29 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
 
     def process_request(self, request, client_address) -> None:
         if not self._inflight.acquire(blocking=False):
-            # Answer before a thread or handler exists; the caller gets a real
-            # HTTP response instead of a silently dropped connection.
-            try:
-                request.sendall(_OVERFLOW_RESPONSE)
-            except OSError:
-                pass
-            self.shutdown_request(request)
+            self._refuse(request)
             return
         try:
-            super().process_request(request, client_address)
-        except BaseException:
-            # Thread creation failed: the worker will never run, so release here.
+            worker = threading.Thread(
+                target=self.process_request_thread,
+                args=(request, client_address),
+                daemon=self.daemon_threads,
+            )
+            worker.start()
+        except (RuntimeError, OSError):
+            # No worker was created (thread exhaustion): release the slot and
+            # still answer with 503, so the caller sees backpressure rather than
+            # an empty connection and the accept loop survives.
             self._inflight.release()
-            raise
+            self._refuse(request)
+
+    def _refuse(self, request) -> None:
+        """Answer 503 before a handler exists, then close the socket."""
+        try:
+            request.sendall(_OVERFLOW_RESPONSE)
+        except OSError:
+            pass
+        self.shutdown_request(request)
 
     def process_request_thread(self, request, client_address) -> None:
         try:

@@ -1,10 +1,11 @@
 """Fail-closed guards for the two local HTTP ingress paths.
 
-The phone relay is published through a tunnel and the mobile gateway is normally
-published beside it, so neither may let one caller hold unbounded handler threads
-or keep a thread forever by never finishing its request headers. A disconnect
-must also stay a normal client event rather than a server traceback. Each test
-below fails on the pre-hardening behaviour.
+The phone relay and the mobile gateway are loopback listeners a tunnel can
+expose, so neither may let one caller hold unbounded handler threads or keep a
+thread forever by never finishing its request headers. A disconnect must stay a
+normal client event rather than a server traceback. The idle, flood and abort
+tests fail on the pre-hardening behaviour; the long-poll test only proves the cap
+still serves a legitimate wait.
 """
 from __future__ import annotations
 
@@ -178,6 +179,46 @@ def test_phone_relay_preflight_send_absorbs_a_client_abort():
     handler.command = "OPTIONS"
     handler._preflight()
     assert handler.close_connection is True
+
+
+def test_phone_relay_answers_503_when_no_worker_thread_can_start(monkeypatch):
+    # Thread exhaustion must still produce an explicit answer for the caller
+    # instead of an empty connection, and must not kill the accept loop.
+    server = PhoneRelayServer(("127.0.0.1", 0), create_handler(engine_port=1, gateway_port=2), max_inflight=2)
+    try:
+        import types
+
+        import icarus_engine.bounded_http as bounded
+
+        def _exhausted(*_args, **_kwargs):
+            raise RuntimeError("can't start new thread")
+
+        # Patch only the module reference, never the global threading module.
+        monkeypatch.setattr(bounded, "threading", types.SimpleNamespace(Thread=_exhausted))
+        request = _AcceptedSocket()
+        server.process_request(request, ("127.0.0.1", 1))
+        assert request.sent.startswith(b"HTTP/1.1 503")
+        assert request.closed is True
+        # The slot was released, so a normal request still gets through.
+        assert server._inflight.acquire(blocking=False) is True
+        server._inflight.release()
+    finally:
+        server.server_close()
+
+
+class _AcceptedSocket:
+    def __init__(self) -> None:
+        self.sent = b""
+        self.closed = False
+
+    def sendall(self, data: bytes) -> None:
+        self.sent += data
+
+    def shutdown(self, _how) -> None:
+        pass
+
+    def close(self) -> None:
+        self.closed = True
 
 
 def test_phone_relay_refuses_work_beyond_its_inflight_limit(relay_factory):

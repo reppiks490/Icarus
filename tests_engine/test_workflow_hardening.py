@@ -1,7 +1,8 @@
 """Fail-closed CI contract for every GitHub Actions workflow in this repository.
 
 A green run means:
-  * no workflow inherits the repository's default token permissions,
+  * every non-exempt workflow declares its own token permissions (test.yml is
+    the documented reserved exemption),
   * no job can occupy a runner for GitHub's six-hour default when a test, a pip
     install or an external service hangs,
   * no workflow or job can obtain a write-scoped token unless it pushes to main,
