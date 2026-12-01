@@ -60,7 +60,8 @@ G3 was then applied **in scratch only**:
    → `2 sessions, 13 events`; `integration_audit validate` → valid, 2
    sessions / 13 events / 2 summaries.
 2. Widened the index assertion to union `sessions[].session_record`,
-   `sessions[].summary_record` and `events[]`; the exact diff is
+   `sessions[].summary_record` and `events[]`, and compared events in the
+   index's timestamp order (not an unordered set); the exact diff is
    `G3_TEST_WIDENING.patch`.
 
 After G3:

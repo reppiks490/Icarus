@@ -18,6 +18,9 @@
   "bus_publication": "LOCAL_MIRROR_ONLY_BLOCKED_NO_CREDENTIAL",
   "note": "The initial packet is packet_commit; later corrections are append-only. The latest correction is latest_packet_event. Do not treat packet_commit as the current export; use the branch tip and the event stream. The live remote tip is verified with git ls-remote. Merged-rehearsal evidence is scratch-only and does not authorize a merge.",
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "latest_packet_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "rehearsal_record_note": "This names the commit that first carried the merged-rehearsal evidence. The historical packet/publication fields above are intentionally unchanged; later documentation corrections may follow on the branch."
+  "rehearsal_record_note": "dbaca087 is the commit that first carried the merged-rehearsal evidence; ccf7fb81 is the audit correction commit. These fields are historical, not a mutable current-tip claim.",
+  "correction_record_commit": "ccf7fb81",
+  "remote_head_verified": "ccf7fb81",
+  "remote_head_verified_at_utc": "2026-12-01T22:00:00Z",
+  "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip."
 }

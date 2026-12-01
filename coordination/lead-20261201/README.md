@@ -45,7 +45,9 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
   `6c377c33`; resolved DATA-side only in scratch. Before G3: **233 passed / 1
   failed** (DATA), **22** (RELIABILITY), **42** (INTEGRATION). After the v2 index
   and index-test union: **234 passed**; merged bus valid `2/13/2`; cross-lane
-  smoke **96 passed, 1 skipped**. See `INTEGRATION_REHEARSAL.md`.
+  smoke **96 passed, 1 skipped**. The canonical detailed record is
+  `INTEGRATION_REHEARSAL.md`; `BRANCH_STATUS.integration_rehearsal` is the
+  machine-readable copy.
 - The lead's 86 files (71 status entries) have **zero intersection** with the
   three published worker branches; the lead's new claim is only
   `coordination/lead-20261201/**`.

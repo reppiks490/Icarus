@@ -1,8 +1,8 @@
 diff --git a/tests_engine/test_coordination_bus_records.py b/tests_engine/test_coordination_bus_records.py
-index 8925cf16..d0c820df 100644
+index 8925cf16..81710077 100644
 --- a/tests_engine/test_coordination_bus_records.py
 +++ b/tests_engine/test_coordination_bus_records.py
-@@ -138,15 +138,20 @@ def test_summary_records_are_valid():
+@@ -138,15 +138,21 @@ def test_summary_records_are_valid():
  
  def test_index_lists_every_mirrored_record():
      index = load(BUS / "INDEX.json")
@@ -23,7 +23,8 @@ index 8925cf16..d0c820df 100644
      actual |= {str(path.relative_to(BUS.parents[1])) for path in records("summaries")}
      assert listed == actual
 -    assert [path.name for path in records("events")] == [Path(p).name for p in index["events"]]
-+    assert {Path(p).name for p in index["events"]} == {p.name for p in records("events")}
++    actual_events = sorted(records("events"), key=lambda path: load(path)["at_utc"])
++    assert [str(path.relative_to(BUS.parents[1])) for path in actual_events] == index["events"]
  
  
  def test_mirrored_records_carry_no_credential_material():

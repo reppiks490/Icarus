@@ -71,13 +71,6 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
   measured at 233/1 → 234. Merge only after owner review of that conflict
   resolution, exact-head CI, and the relay-stage G3 checks.
 
-The scratch rehearsal in `INTEGRATION_REHEARSAL.md` merged INTEGRATION then
-RELIABILITY cleanly, then DATA with **10 conflict paths** caused by the reverted
-`6c377c33`. It resolved them DATA-side only in `/tmp`, measured 233/1 before G3
-and 234 passed after the v2 index plus index-test union, and validated the merged
-bus at 2 sessions/13 events/2 summaries. This is evidence for an owner PR, not a
-merge authorization.
-
 No automatic merge, no force push, no write to `main` from this chat. The lead
 claims only `coordination/lead-20261201/**`; the pre-existing `test.yml` and
 `README.md` edits are not part of that claim.
@@ -95,7 +88,8 @@ union it measured **234 passed**. The exact diff is `G3_TEST_WIDENING.patch`.
    `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`
    (scratch: 2 sessions, 13 events).
 2. Widen the index assertion to union `sessions[].session_record`,
-   `sessions[].summary_record` and `events[]`; keep an event-name set comparison.
+   `sessions[].summary_record` and `events[]`, and compare events in the index's
+   timestamp order; this preserves order rather than weakening it to a set.
 3. At relay time, still check RELIABILITY's session against the required extras
    (or widen the session-extras assertion) and use a realistic bearer-token
    length in the secret regex. The code rehearsal did **not** exercise these

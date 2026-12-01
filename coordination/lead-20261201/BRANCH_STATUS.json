@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T21:47:00Z",
+  "generated_at_utc": "2026-12-01T22:00:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
@@ -157,6 +157,10 @@
     "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks"
   },
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "latest_packet_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "rehearsal_record_note": "This names the commit that first carried the merged-rehearsal evidence. The historical packet/publication fields above are intentionally unchanged; later documentation corrections may follow on the branch."
+  "rehearsal_record_note": "dbaca087 is the commit that first carried the merged-rehearsal evidence; ccf7fb81 is the audit correction commit. These fields are historical, not a mutable current-tip claim.",
+  "correction_record_commit": "ccf7fb81",
+  "remote_head_verified": "ccf7fb81",
+  "remote_head_verified_at_utc": "2026-12-01T22:00:00Z",
+  "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip.",
+  "generated_at_note": "Rehearsal/audit snapshot; the branch may advance, verify with git ls-remote."
 }
