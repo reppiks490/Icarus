@@ -7,12 +7,7 @@ engine plus a bounded public-GitHub intake CLI, not a source downloader or strat
 **DISCOVERED does not mean qualified.** Catalog copy, sponsored placement and
 passing software tests are not market evidence, source quality, point-in-time
 coverage or alpha. Unknown license/ToS stays unknown; ordinary entries require
-review. Source class is descriptive adapter taxonomy only: exact hosts already
-admitted by reviewed collector code classify as `licensed_feed` (commercial
-vendor API) or `official_public_api` (allowlisted official endpoint); every
-other host, including marketing domains and lookalikes, stays `unknown`. No
-class asserts a licence, entitlement, access or policy approval, and both stay
-`REVIEW_REQUIRED`. Explicit circumvention, credential-theft and malware claims are rejected
+review. Explicit circumvention, credential-theft and malware claims are rejected
 but remain auditable. AI-tools are capability-only; opaque predictions remain
 challenger-only, never observed facts or trade instructions.
 
@@ -88,15 +83,6 @@ non-admitted `www` variants cannot qualify. The origin allowlist in
 `federation.py` matches the origins of
 `tools/provider_exhaustive_collection.py:PROVIDERS`; a collector origin change
 requires a reviewed update to this mapping.
-
-A `latest/<provider>.json` owner-deferral record (`icarus-provider-owner-standby-v1`,
-`STANDBY_PREFERRED_OWNER`) is a readiness state, never malformed evidence and
-never collection: it retains its preferred repository, credential-presence flag
-and receipt SHA-256, has no completion clock and cannot advance qualification.
-Stale collector receipts keep their underlying status (`receipt_status`) beside
-the staleness verdict (`receipt_fresh`), so a credential/authentication blocker
-is not hidden by age alone.
-
 Operation-specific blockers retain allowlisted reason codes without collector
 messages, credentials or raw payloads. A provider-level positive receipt cannot erase
 an operation's denial or establish its entitlement. Bytes are revalidated before an

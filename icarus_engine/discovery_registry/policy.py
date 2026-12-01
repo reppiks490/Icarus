@@ -23,32 +23,6 @@ _OPAQUE_PREDICTION = re.compile(
 )
 
 
-# Descriptive adapter taxonomy for hosts already admitted by reviewed collector
-# code. A class describes transport style only: recognising a commercial vendor
-# host is not evidence of a licence, entitlement or access. Unknown licence/ToS
-# stays unknown and every class still requires explicit policy review.
-# Sources: icarus_engine/discovery_registry/federation.py PROVIDER_DOMAINS
-# (commercial K1 APIs) and icarus_engine/market_sources.py plus the FRED/Bybit
-# collector entries (official public endpoints). Exact hosts only, matched
-# case-insensitively by the URL parser; no suffix or fuzzy matching.
-_LICENSED_FEED_HOSTS = frozenset((
-    "api.massive.com", "massive.com", "polygon.io",
-    "api.twelvedata.com", "twelvedata.com",
-    "financialmodelingprep.com",
-    "eodhd.com",
-    "api.tiingo.com", "tiingo.com",
-    "api-v2.intrinio.com", "intrinio.com",
-    "api.quiverquant.com", "quiverquant.com",
-    "api.tick-stream.xyz", "tick-stream.xyz",
-    "data.alpaca.markets", "alpaca.markets",
-))
-_OFFICIAL_PUBLIC_API_HOSTS = frozenset((
-    "publicreporting.cftc.gov", "api.bls.gov", "data.sec.gov",
-    "api.exchange.coinbase.com", "api.stlouisfed.org", "fred.stlouisfed.org",
-    "api.bybit.com",
-))
-
-
 class PolicyTriage:
     def __init__(self, decided_at: str | Callable[[], str] | None = None):
         self._decided_at = decided_at
@@ -85,12 +59,6 @@ class PolicyTriage:
 
         if host == "github.com" and self._is_mcp(entry):
             return SourceClass.MCP_CAPABILITY
-
-        if host in _LICENSED_FEED_HOSTS:
-            return SourceClass.LICENSED_FEED
-
-        if host in _OFFICIAL_PUBLIC_API_HOSTS:
-            return SourceClass.OFFICIAL_PUBLIC_API
 
         return SourceClass.UNKNOWN
 

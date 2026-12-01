@@ -311,15 +311,6 @@ class Candidate(_Serializable):
         for tuple_field in ("data_class", "asset_classes", "protocols", "upstream_catalog_refs", "upstream_entry_hashes"):
             object.__setattr__(self, tuple_field, tuple(getattr(self, tuple_field)))
         object.__setattr__(self, "metadata", _freeze_mapping(self.metadata))
-        for field_name in ("license_state", "tos_state"):
-            current = getattr(self, field_name)
-            if current is not None and (not isinstance(current, str) or not current.strip()):
-                raise ValueError(f"{field_name} must be a non-empty string or null")
-        # Licensed data may only reach production-data policy with a recorded
-        # licence and ToS disposition; unknown rights cannot gain authority.
-        if self.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA and not (
-                self.license_state and self.tos_state):
-            raise ValueError("production data authority requires recorded license and ToS state")
 
     @classmethod
     def minimum(

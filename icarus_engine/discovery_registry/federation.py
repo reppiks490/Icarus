@@ -50,16 +50,6 @@ _BLOCKER_CODES = {"401", "402", "403", "429", "REDIRECT_BLOCKED", "PAYLOAD_LIMIT
     "PAGINATION_DID_NOT_ADVANCE", "HTTPError", "URLError", "TimeoutError", "ConnectionError",
     "JSONDecodeError", "ValueError", "OSError", "SSLError", "IncompleteRead"}
 FEDERATION_REVISION = "registry-federation-v4"
-_OWNER_STANDBY_SCHEMA = "icarus-provider-owner-standby-v1"
-_OWNER_STANDBY_STATUS = "STANDBY_PREFERRED_OWNER"
-_PREFERRED_OWNERS = frozenset(("reppiks490/Icarus", "reppiks490/Icarus-engine"))
-_OWNER_STANDBY_KEYS = frozenset((
-    "schema_version", "run_id", "provider", "credential_present", "preferred_repository",
-    "status", "execution_authorized", "chatgpt_tokens_used", "paid_model_calls",
-    "databento_excluded"))
-_NON_ADVANCING = _BLOCKERS | {_OWNER_STANDBY_STATUS}
-_MAX_EVIDENCE_AGE_SECONDS = 6 * 60 * 60
-_RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,160}\Z")
 
 
 def _normalized_path(path: str) -> str:
@@ -99,35 +89,6 @@ def _strict_json(raw: bytes):
     return json.loads(raw, object_pairs_hook=pairs, parse_constant=nonfinite)
 
 
-def _owner_standby(receipt, provider: str) -> dict:
-    """Validate the collector's owner-deferral record: ownership, never access.
-
-    A secondary repository writes this record instead of duplicating another
-    repository's preferred provider lane. It carries no completion clock, page
-    count or verified operation, so it can only describe readiness. It must stay
-    distinguishable both from corrupt evidence and from successful collection.
-    """
-    if not isinstance(receipt, dict) or set(receipt) != _OWNER_STANDBY_KEYS:
-        raise ValueError("malformed owner standby receipt")
-    if (receipt["schema_version"] != _OWNER_STANDBY_SCHEMA
-            or receipt["provider"] != provider
-            or receipt["status"] != _OWNER_STANDBY_STATUS):
-        raise ValueError("owner standby receipt identity mismatch")
-    if receipt["preferred_repository"] not in _PREFERRED_OWNERS:
-        raise ValueError("owner standby preferred repository is outside the ICARUS federation")
-    if (type(receipt["credential_present"]) is not bool
-            or receipt["execution_authorized"] is not False
-            or type(receipt["chatgpt_tokens_used"]) is not int
-            or receipt["chatgpt_tokens_used"] != 0
-            or type(receipt["paid_model_calls"]) is not int
-            or receipt["paid_model_calls"] != 0
-            or receipt["databento_excluded"] is not True):
-        raise ValueError("owner standby receipt carries unsupported authority or cost state")
-    if not isinstance(receipt["run_id"], str) or not _RUN_ID.fullmatch(receipt["run_id"]):
-        raise ValueError("malformed owner standby run id")
-    return receipt
-
-
 class ProviderFederator:
     def __init__(self, endpoint_catalog_path: Path, latest_dir: Path,
                  *, now: Callable[[], datetime] | None = None):
@@ -138,9 +99,7 @@ class ProviderFederator:
     def _receipt(self, provider: str) -> dict:
         path = self.latest_dir / (provider + ".json")
         result = {"receipt_path": str(path), "receipt_sha256": None,
-                  "status": "MISSING_PROVIDER_EVIDENCE", "receipt_status": None,
-                  "receipt_fresh": None, "preferred_repository": None,
-                  "credential_present": None, "completed_at_utc": None,
+                  "status": "MISSING_PROVIDER_EVIDENCE", "completed_at_utc": None,
                   "collected_pages": 0, "substantive_work_performed": False,
                   "verified_operations": (), "operation_blockers": {}}
         try:
@@ -150,12 +109,6 @@ class ProviderFederator:
             if len(raw) > 1_000_000:
                 raise ValueError("provider receipt limit")
             receipt = _strict_json(raw)
-            if isinstance(receipt, dict) and receipt.get("schema_version") == _OWNER_STANDBY_SCHEMA:
-                standby = _owner_standby(receipt, provider)
-                result.update(status=_OWNER_STANDBY_STATUS, receipt_status=_OWNER_STANDBY_STATUS,
-                              preferred_repository=standby["preferred_repository"],
-                              credential_present=standby["credential_present"])
-                return result
             entry = receipt["providers"][provider]
             if not isinstance(entry, dict):
                 raise ValueError("malformed provider entry")
@@ -166,9 +119,6 @@ class ProviderFederator:
                 raise ValueError("malformed pages")
             if not isinstance(substantive, bool):
                 raise ValueError("malformed substantive flag")
-            credential = entry.get("credential_present")
-            if credential is not None and not isinstance(credential, bool):
-                raise ValueError("malformed credential flag")
             verified = entry.get("verified_operations", [])
             if not isinstance(verified, list) or len(verified) > 10_000:
                 raise ValueError("malformed verified operations")
@@ -199,11 +149,9 @@ class ProviderFederator:
                 raise ValueError("future receipt")
             result.update(completed_at_utc=completed, collected_pages=pages,
                           substantive_work_performed=substantive,
-                          credential_present=credential,
                           verified_operations=tuple(sorted(verified_operations)),
                           operation_blockers={operation: sorted(codes) for operation, codes in operation_blockers.items()},
-                          receipt_status=status, receipt_fresh=age <= _MAX_EVIDENCE_AGE_SECONDS,
-                          status="STALE_PROVIDER_EVIDENCE" if age > _MAX_EVIDENCE_AGE_SECONDS else status)
+                          status="STALE_PROVIDER_EVIDENCE" if age > 21600 else status)
         except FileNotFoundError:
             pass
         except (OSError, ValueError, TypeError, KeyError):
@@ -334,7 +282,7 @@ class ProviderFederator:
             receipt = receipts[link.provider_id]
             if (receipt["receipt_sha256"] != link.metadata.get("receipt_sha256")
                 or receipt["receipt_path"] != link.evidence_ref
-                or receipt["status"] in _NON_ADVANCING
+                or receipt["status"] in _BLOCKERS
                 or receipt["collected_pages"] < 1
                 or receipt["substantive_work_performed"] is not True
                 or receipt["status"] != "COLLECTED_PARTIAL"):

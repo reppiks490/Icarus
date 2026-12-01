@@ -5,7 +5,6 @@ import pytest
 from icarus_engine.discovery_registry.contracts import (
     Candidate,
     CatalogSnapshot,
-    PolicyState,
     QualificationState,
     assert_transition,
 )
@@ -48,22 +47,3 @@ def test_numeric_quality_rejects_bool_nan_and_inf():
                 endpoint_or_tool_url="https://example.com/x",
                 source_quality=value,
             )
-
-
-def test_production_data_policy_requires_recorded_license_and_tos_state():
-    base = dict(candidate_id="c" * 64, canonical_name="Licensed vendor",
-                endpoint_or_tool_url="https://api.massive.com/v3/aggs")
-    for rights in ({}, {"license_state": "REVIEWED"}, {"tos_state": "REVIEWED"}):
-        with pytest.raises(ValueError):
-            Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA, **rights)
-    allowed = Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
-                               license_state="VENDOR-LICENSE-REF", tos_state="APPROVED-2026-12")
-    assert allowed.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA
-    assert allowed.execution_authorized is False
-
-
-def test_blank_rights_state_is_rejected():
-    for rights in ({"license_state": "   "}, {"tos_state": ""}):
-        with pytest.raises(ValueError):
-            Candidate.minimum(candidate_id="d" * 64, canonical_name="Blank rights",
-                              endpoint_or_tool_url="https://example.com/x", **rights)
