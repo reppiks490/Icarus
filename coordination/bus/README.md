@@ -1,38 +1,47 @@
 # Local coordination-bus mirror
 
 Workers in this workspace cannot write to `reppiks490/icarus-owner-actions`, so each lane mirrors its
-canonical coordination records here and declares `publication_channel: LOCAL_MIRROR_ONLY` in its session
-record. The canonical repository stays the source of truth for compilation; this directory is evidence a
-lead can read, validate and relay.
+canonical coordination records in this repository and declares `publication_channel: LOCAL_MIRROR_ONLY`.
+The canonical repository remains the compilation authority; these records are evidence a lead can read,
+validate and relay.
 
-## Layout
+## Layouts seen in this campaign
 
 ```text
-coordination/bus/
-  sessions/<session_id>.json          # one stable identity per workstream
-  events/YYYY/MM/DD/<session_id>/…    # immutable notes (older lanes used events/YYYY/MM/)
-  summaries/<session_id>.json         # durable terminal summary
-  INDEX.json                          # generated view — see "Known incompatibility"
+coordination/bus/                                  # DATA + INTEGRATION lanes
+  sessions/<session_id>.json
+  events/YYYY/MM/DD/<session_id>/…                 # older DATA events used events/YYYY/MM/
+  summaries/<session_id>.json
+  INDEX.json                                       # generated view, DATA-owned
+  HANDOFF.md                                       # DATA relay digest
+
+coordination/outbox/<lane-label>/                  # RELIABILITY lane
+  session.json
+  events/*.json
+  README.md
 ```
 
-Schemas are the canonical v2 records: `icarus-coordination-session-v2`, `icarus-coordination-event-v2`,
-`icarus-coordination-summary-v2`. Extra keys (`publication_channel`, `canonical_bus`, `goal_result`,
-`residual_blockers`, `execution_authorized`) are additive and are not read by the canonical validator.
+All three shapes carry the same v2 records. `icarus_control.integration_audit` reads all of them; anything
+that reads only one shape reports a present lane as absent — which is how a first draft of the integration
+packet missed the RELIABILITY receipt.
 
 ## Validate before relaying
 
-The canonical fabric only reads `<root>/coordination/{sessions,events,summaries}`. Pointing it at a
-repository root therefore reports `0 events / 0 sessions / valid: true` — a vacuous pass that looks green
-and proves nothing. Stage the mirror instead:
+The canonical fabric reads only `<root>/coordination/{sessions,events,summaries}`. Pointed at a repository
+root it returns `0 events / 0 sessions / valid: true` — a vacuous pass that looks green and proves nothing.
+Stage the records instead:
 
 ```bash
-mkdir -p /tmp/bus-stage/coordination
-cp -r coordination/bus/sessions coordination/bus/events coordination/bus/summaries /tmp/bus-stage/coordination/
+mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
+# copy every lane into that shape (see docs/integration/ULTRA_INTEGRATION_20261201/OWNER_ACTIONS.md A1)
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Repo-local equivalent (stdlib only, non-vacuous by construction — an empty record set is reported `EMPTY`,
-never `VALID`):
+Measured for the three-lane union: `{"events": 17, "sessions": 3, "summaries": 2, "valid": true}`,
+`active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs.
+
+Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are
+`UNREADABLE`, never `VALID`):
 
 ```bash
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
@@ -40,19 +49,28 @@ python -m icarus_control.integration_audit conflicts --mirror coordination/bus
 python -m icarus_control.integration_audit report    --mirror coordination/bus
 ```
 
-## Known incompatibility
+## Measured merge incompatibilities
 
-`INDEX.json` (`icarus-coordination-index-v1`) is single-session: it carries one `session_id`, one
-`session_record` and one `summary_record`, and `tests_engine/test_coordination_bus_records.py` asserts that
-the listed paths equal **every** record in the mirror. A second lane adding records therefore breaks that
-test even though the records are valid. Regenerate at merge time:
+A merged tree with all three lanes fails three assertions in the DATA lane's own
+`tests_engine/test_coordination_bus_records.py` even though every record validates (`3 failed, 3 passed`):
+
+1. **Index shape.** `INDEX.json` is `icarus-coordination-index-v1`, single-session, and
+   `test_index_lists_every_mirrored_record` asserts `listed == actual` over every record.
+2. **Session extras.** `test_session_records_are_valid` requires `publication_channel` and `canonical_bus`,
+   which the canonical session schema does not define; RELIABILITY's `session.json` omits them.
+3. **Secret regex false positive.** `test_mirrored_records_carry_no_credential_material` matches the prose
+   `Authorization: Bearer push-secret` in RELIABILITY's evidence — a description of a redaction test, not a
+   credential. The pattern accepts 8+ characters; a realistic token is far longer.
+
+Regenerate the index (v2, multi-session, carries `handoff_digest` and `documents`):
 
 ```bash
 python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json
 ```
 
-and widen the assertion to a union over `sessions[]`, `events[]` and each `summary_record`. Details in
-`docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md` §3.2 and §6.
+With the v2 index, a union assertion, the two session keys and a 24-character bearer threshold, the same
+test file passes `6 passed`. The widenings are in
+`docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md` §6; that test file is the DATA lane's.
 
 ## Boundaries
 

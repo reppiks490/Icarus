@@ -406,6 +406,137 @@ def test_index_covers_every_session_and_record(tmp_path: Path) -> None:
     assert listed == actual
 
 
+def test_outbox_layout_lane_is_read_and_terminal_without_a_summary(tmp_path: Path) -> None:
+    lane = tmp_path / "outbox" / "reliability-ultra-3"
+    _write(lane, "session.json", {
+        "schema_version": "icarus-coordination-session-v2",
+        "session_id": "freebuff-20261201-reliability-ultra3",
+        "actor": "Buffy (Codebuff)",
+        "model_family": "codebuff",
+        "goal": "RELIABILITY worker 3 of 4: ingress bounds and push egress",
+        "home_repo": REPO,
+        "branch": "freebuff/reliability",
+        "started_at_utc": "2026-12-01T18:20:00Z",
+        "stale_after_minutes": 120,
+        "capabilities": ["github"],
+        "initial_dependencies": [],
+    })
+    _write(lane, "events/20261201T190500Z-complete.json", {
+        "schema_version": "icarus-coordination-event-v2",
+        "event_id": "20261201T190500Z-complete",
+        "session_id": "freebuff-20261201-reliability-ultra3",
+        "at_utc": "2026-12-01T19:05:00Z",
+        "type": "COMPLETE",
+        "phase": "reliability-audit",
+        "summary": "nine gaps repaired with fail-closed regressions",
+        "repos": [REPO],
+        "paths": [],
+        "targets": [_target("icarus_engine/bounded_http.py")],
+        "dependencies": [],
+        "evidence": ["22 new tests pass"],
+        "next_action": "lead relays",
+        "coordination_mode": "independent",
+        "cooperates_with": [],
+    })
+
+    loaded = load_mirror(tmp_path / "outbox")
+    assert loaded["counts"] == {"sessions": 1, "events": 1, "summaries": 0, "parse_errors": 0}
+    assert validate_mirror(loaded) == []
+    roles = role_receipts(loaded)
+    assert roles["RELIABILITY"]["status"] == "TERMINAL"
+    assert roles["RELIABILITY"]["result"] == "complete"
+    assert roles["RELIABILITY"]["handoffs"] == []
+    assert audit(tmp_path / "outbox", now=NOW)["compatibility"]["status"] == "VALID"
+
+
+def test_completion_followed_by_handoffs_still_ends_the_lane(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-reliability-ultra3"
+    _session(tmp_path, sid, goal="RELIABILITY worker 3 of 4: ingress bounds")
+    _event(tmp_path, sid, "20261201T190500Z-complete", "COMPLETE", "2026-12-01T19:05:00Z",
+           targets=[_target("icarus_engine/bounded_http.py")])
+    _event(tmp_path, sid, "20261201T190800Z-handoff", "HANDOFF", "2026-12-01T19:08:00Z",
+           targets=[_target("icarus_engine/phone_access_proxy.py")])
+
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["RELIABILITY"]["status"] == "TERMINAL"
+    assert len(roles["RELIABILITY"]["handoffs"]) == 1
+
+    _event(tmp_path, sid, "20261201T191000Z-reclaim", "CLAIM", "2026-12-01T19:10:00Z",
+           targets=[_target("icarus_engine/bounded_http.py")])
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["RELIABILITY"]["status"] == "OPEN"
+
+
+def test_subsecond_timestamps_order_chronologically(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/older/")])
+    _event(tmp_path, sid, "20261201T180500Z-update", "UPDATE", "2026-12-01T18:05:00.500Z",
+           targets=[_target("docs/newer/")])
+
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["latest_type"] == "UPDATE"
+    assert rows[0]["reserved_targets"] == [_target("docs/newer/")]
+
+
+def test_reproduction_verdict_is_derived_from_counts(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    packet = audit(tmp_path, now=NOW, reproduction=[{
+        "claim": "self-attested claim",
+        "command": "pytest",
+        "exit_code": 0,
+        "passed": 136,
+        "expected_passed": 178,
+        "matches": True,
+    }])
+    assert packet["reproduction"][0]["derived_matches"] is False
+    assert len(packet["reproduction_failures"]) == 1
+
+
+def test_events_without_a_session_are_unreadable_not_valid(tmp_path: Path) -> None:
+    _event(tmp_path, "freebuff-20261201-pruned-worker", "20261201T180000Z-complete", "COMPLETE",
+           "2026-12-01T18:00:00Z")
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "UNREADABLE"
+    assert main(["validate", "--mirror", str(tmp_path)]) == 1
+
+
+def test_lifetime_overlap_survives_terminal_completion(tmp_path: Path) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, left)
+    _session(tmp_path, right, goal="DATA worker 1 of 4")
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/")])
+    _event(tmp_path, right, "20261201T180600Z-claim", "CLAIM", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/audits/")])
+    _event(tmp_path, left, "20261201T180900Z-complete", "COMPLETE", "2026-12-01T18:09:00Z")
+    _event(tmp_path, right, "20261201T180910Z-complete", "COMPLETE", "2026-12-01T18:09:10Z")
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["conflicts"]["status"] == "CLEAR"
+    assert packet["conflicts"]["lifetime_status"] == "OVERLAP"
+    assert len(packet["conflicts"]["lifetime_items"]) == 1
+
+
+def test_index_carries_handoff_digest_and_refuses_unreadable_records(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    (tmp_path / "HANDOFF.md").write_text("# relay\nexecution_authorized=false\n", encoding="utf-8")
+    _write(tmp_path, "INDEX.json", {"documents": ["docs/existing.md"]})
+
+    index = build_index(tmp_path)
+    assert index["handoff_digest"] == (tmp_path / "HANDOFF.md").as_posix()
+    assert index["documents"] == ["docs/existing.md"]
+
+    (tmp_path / "events/2026/12/01/broken.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(ValueError, match="unreadable records"):
+        build_index(tmp_path)
+
+
 def test_multiple_mirrors_merge_into_one_campaign_view(tmp_path: Path) -> None:
     left = tmp_path / "left"
     right = tmp_path / "right"

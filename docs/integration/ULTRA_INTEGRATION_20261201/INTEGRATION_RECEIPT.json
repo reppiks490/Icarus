@@ -14,26 +14,35 @@
   },
   "conflicts": {
     "items": [],
+    "lifetime_items": [],
+    "lifetime_status": "CLEAR",
+    "note": "status covers live reservations; once every lane is terminal it is necessarily CLEAR, so lifetime_items is the non-overlap check that can still fail.",
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-01T19:35:00Z",
+  "generated_at_utc": "2026-12-01T20:05:00Z",
   "mirror": {
     "counts": {
-      "events": 11,
+      "events": 19,
       "parse_errors": 0,
-      "sessions": 2,
+      "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:ccbc0dbea75e926402ea5df7da8730da1f8cd584561932f93d97f88b85da461a",
-    "root": "coordination/bus"
+    "record_digest": "sha256:b305a28513db9fc74aa43bcf4f21b44ee102f5a24d8d3b6c4dc0ee12bf2daa2d",
+    "root": "coordination/bus",
+    "roots": [
+      "coordination/bus",
+      "/tmp/wt-data/coordination/bus",
+      "/tmp/wt-rel/coordination/outbox"
+    ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:a02280c870e00be590761c6a1badd719f306cdadd8e66fb8d70d1e837748e6f7",
+  "packet_digest": "sha256:ac49f4c18e15f13fc8a98650809b6f087f3d134be6578662e31d1a07bc4c3377",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
       "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+      "derived_matches": true,
       "exit_code": 0,
       "expected_passed": 178,
       "failed": 0,
@@ -48,6 +57,7 @@
     {
       "claim": "DATA pass 2: 213 passed across discovery registry, provider readiness, bus records and catalog ingest",
       "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+      "derived_matches": true,
       "exit_code": 0,
       "expected_passed": 213,
       "failed": 0,
@@ -60,8 +70,24 @@
       "skipped": 0
     },
     {
+      "claim": "DATA pass 3: 234 passed across discovery registry, provider readiness, bus records and catalog ingest",
+      "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+      "derived_matches": true,
+      "exit_code": 0,
+      "expected_passed": 234,
+      "failed": 0,
+      "kind": "external_claim",
+      "lane": "DATA",
+      "matches": true,
+      "note": "Current head. The same command returned 213 at 41737dbf and 178 at d1f56d0e; every count matched the head it ran on, which is why evidence lines must name a revision.",
+      "passed": 234,
+      "revision": "freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+      "skipped": 0
+    },
+    {
       "claim": "Same discovery scope on main, where the repair is reverted",
       "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+      "derived_matches": true,
       "exit_code": 0,
       "expected_passed": 136,
       "failed": 0,
@@ -77,6 +103,7 @@
       "claim": "Full engine suite on main, chunked to respect the command cap",
       "collected": 4447,
       "command": "pytest tests_engine (six file chunks, slow files individually)",
+      "derived_matches": true,
       "executed": 4359,
       "exit_code": 0,
       "expected_passed": 4298,
@@ -97,20 +124,19 @@
   ],
   "reproduction_failures": [],
   "role_gaps": [
-    "SCIENCE",
-    "RELIABILITY"
+    "SCIENCE"
   ],
   "roles": {
     "DATA": {
       "branch": "freebuff/4b0cdcfc958932111f212294",
       "detail": "receipt published with evidence",
-      "event_count": 8,
+      "event_count": 9,
       "evidence": [
-        "213 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+        "234 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
         "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
         "config/provider_licensing.json",
         "coordination/bus/INDEX.json",
-        "coordination/bus/events/2026/12/20261201T192000Z-complete-data-final-pass2.json",
+        "coordination/bus/events/2026/12/20261201T190500Z-complete-data-final-pass3.json",
         "automation_intelligence/provider_collection_v1/latest/bybit.json schema icarus-provider-owner-standby-v1 status STANDBY_PREFERRED_OWNER preferred_repository reppiks490/Icarus-engine committed by c9bf2c4e",
         "ProviderFederator._receipt(bybit) returned MALFORMED_PROVIDER_EVIDENCE on the unchanged repository head before repair",
         "provider-corpus.json sha256 matches provider_corpus.SOURCE_SHA256 and git blob matches SOURCE_BLOB_SHA",
@@ -131,19 +157,31 @@
         "git rev-parse c9bf2c4e^{tree} == 368ca57f^{tree} == f0c7b951e59c27f865ead01f4a99f92871a7225b",
         "173 passed after the ownership-map, lifecycle-gate, taxonomy-normalisation and doc corrections",
         "coordination_fabric validate on the local mirror: sessions, events and summaries valid, 0 collisions",
-        "178 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
-        "store rejects ALLOWED_PRODUCTION_DATA without a persisted LICENSE_TOS_CHECKED event; a cited transition unlocks it",
-        "evidence-free SCHEMA_PROFILED -> LICENSE_TOS_CHECKED rejected; production PolicyDecision without rights details rejected",
-        "owner inversion, out-of-catalog standby and non-federation repositories are MALFORMED_PROVIDER_EVIDENCE",
         "ProviderFederator.links_for on https://api.tick-stream.xyz/exec/order returned tickstream:post:/exec/order",
         "ProviderFederator.links_for on https://api.twelvedata.com/batch returned twelve:post:/batch",
         "ProviderFederator.links_for on https://api-v2.intrinio.com/securities/screen returned both intrinio:get:/securities/{identifier} and intrinio:post:/securities/screen",
         "config/provider_endpoint_catalog.json holds 1105 operations across 11 providers, including six non-GET operations",
+        "226 passed at this checkpoint: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
         "all six committed non-GET operations are unlinked for their own provider origin and path",
         "exact literal route dominates a matching template; POST-only /securities/screen yields no link",
         "readiness projection: ready requires fresh substantive page-bearing collection; standby/blocked/stale never ready",
         "licensing ledger: 11 collector providers covered, production_data NOT_AUTHORIZED, unknown stances rejected",
-        "coordination mirror: index complete, records structurally valid, no credential material"
+        "coordination mirror: index complete, records structurally valid, no credential material",
+        "licensing.load/snapshot have no importer outside tests_engine",
+        "ProviderFederator.readiness() is returned by federate_existing_providers but carries no rights stance",
+        "config/provider_endpoint_catalog.json holds 1,105 operations; federation has never been exercised end to end over that catalog",
+        "every admitted provider API origin classifies as a feed; marketing domains stay unknown",
+        "readiness carries licensing stance; licensing_status AVAILABLE, 0 reviewed, production_data NOT_AUTHORIZED for all 11 providers",
+        "real-catalog round trip: 181 operations linked, 2 verified, 2 events, replay adds 0 events, provider ready",
+        "marketing domains stay UNKNOWN per provider; every admitted API origin classifies as a feed",
+        "coordination_fabric validate: 9 events, 1 session, 1 summary, valid; 0 collisions"
+      ],
+      "handoffs": [
+        {
+          "event_id": "20261201T182500Z-handoff-data-checkpoint-1",
+          "paths": [],
+          "summary": "DATA checkpoint 1 for SCIENCE, RELIABILITY, INTEGRATION and the lead. Observed provider readiness from the committed 2026-12-01 collection snapshot: nine lanes BLOCKED_MISSING_CREDENTIAL, intrinio BLOCKED_AUTHENTICATION with a credential present, bybit STANDBY_PREFERRED_OWNER deferring to reppiks490/Icarus-engine; zero pages and zero verified operations anywhere, so no candidate may advance. Corpus provenance verified end to end: provider-corpus.json sha256/blob pins and the three corpus-consumption artifact receipt hashes all match and both consumers return their historical statuses. Repaired a live discovery-registry defect where the collector's icarus-provider-owner-standby-v1 record was labelled MALFORMED_PROVIDER_EVIDENCE, added receipt_status/receipt_fresh so staleness no longer hides an authentication or credential blocker, completed the SourceClass taxonomy with exact admitted hosts, and closed an ALLOWED_PRODUCTION_DATA invariant that allowed production policy with unknown licence/ToS. Science must keep treating standby/blocked lanes as unavailable evidence, not zero observations. Reliability should assert the readiness labels and the six-hour freshness boundary. Integration should consume receipt_status instead of inferring the blocker from the top-level status. No provider calls, no credential access, no live changes, no merge."
+        }
       ],
       "latest_type": "COMPLETE",
       "result": "complete",
@@ -154,15 +192,14 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 3,
+      "event_count": 5,
       "evidence": [
-        "22 passed: tests_engine/test_integration_audit.py",
-        "213 passed reproduced at freebuff/4b0cdcfc958932111f212294@41737dbf",
-        "178 passed reproduced at @d1f56d0e; main 368ca57f same scope 136 passed",
-        "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids on main",
-        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md",
-        "docs/integration/ULTRA_INTEGRATION_20261201/OWNER_ACTIONS.md",
-        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json",
+        "29 passed: tests_engine/test_integration_audit.py",
+        "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
+        "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids",
+        "RELIABILITY lane read from coordination/outbox with 5 events and 3 handoffs",
+        "staged union: 3 sessions, 17 events, 2 summaries, valid, collisions 0",
+        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json regenerated over all three lanes",
         "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -173,11 +210,21 @@
         "coordination_fabric: vacuous valid at a repo root (0 events); staged union validates and compiles with 0 collisions",
         "index incompatibility proven: DATA index test 1 failed/4 passed before regeneration, 5 passed after v2 index plus union assertion",
         "conflict view: CLEAR across both lanes' live reservations",
+        "22 passed: tests_engine/test_integration_audit.py",
         "213 passed reproduced: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py at 41737dbf",
         "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids on main 368ca57f",
         "integration audit receipt: compatibility VALID, conflicts CLEAR, reproduction matches=4/4",
-        "owner actions and handoffs published; canonical bus relay still required from a writable workspace"
+        "owner actions and handoffs published; canonical bus relay still required from a writable workspace",
+        "RELIABILITY branch freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd read: session, five events, three handoffs",
+        "DATA head moved to 7509fbe; 234 passed reproduced with the same four-target command",
+        "first-pass receipt reported RELIABILITY ABSENT; corrected role detection and outbox layout support now read it",
+        "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe (178 at d1f56d0e, 213 at 41737dbf)",
+        "RELIABILITY outbox read: 5 events, 3 handoffs, terminal by COMPLETE-then-handoff rule",
+        "staged canonical union: 17 events, 3 sessions, 2 summaries, valid; active 1 terminal 2 collisions 0",
+        "lifetime conflict scan CLEAR across DATA, RELIABILITY and INTEGRATION",
+        "merge incompatibilities: 3 failed/3 passed before; 6 passed after v2 index, union assertion, session keys and realistic bearer length"
       ],
+      "handoffs": [],
       "latest_type": "COMPLETE",
       "result": "complete",
       "role": "INTEGRATION",
@@ -185,11 +232,73 @@
       "status": "TERMINAL"
     },
     "RELIABILITY": {
-      "detail": "no session record names this role in the local mirror",
-      "evidence": [],
+      "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
+      "detail": "receipt published with evidence",
+      "event_count": 5,
+      "evidence": [
+        "Canonical bus read at commit aacf4b4 (2026-11-24): START_HERE, ACTIVE, collisions (empty), owner_status, directives, session/event schemas.",
+        "ACTIVE.md reservations checked; no collision with the claimed paths.",
+        "Baseline: 8 security/recovery suites pass (test_access_control, test_phone_access_proxy, test_mobile_gateway, test_restart_persistence, test_restart_defaults, test_execution_controls, test_csv_access, test_workspace_access) on this branch.",
+        "Pre-fix proof: ExpoPushClient followed a 302 and re-sent 'Authorization: Bearer push-secret' to the redirect target; phone relay had no idle-connection timeout (still open after 1.5s, request_timeout kwarg rejected).",
+        "R1 fixed: before hardening ExpoPushClient followed a 302 and the redirect target received 'Authorization: Bearer push-secret'; after hardening the redirect is refused (ok=false) and the target receives nothing.",
+        "R2/R3 fixed: phone relay and mobile gateway now close idle connections (30 s default) and refuse more than 32 in-flight requests with an explicit 503; before, the relay had no timeout attribute (idle connection still open after 1.5 s) and no worker bound.",
+        "R4 fixed: idle-timeout log path no longer raises AttributeError for an unparsed request line; regression asserts no traceback in stderr.",
+        "R9 fixed: relay response sender absorbs a client abort; before, an abort before the loopback answer produced an unhandled ConnectionResetError traceback (reproduced), and the regression fails with ConnectionResetError when the guard is removed.",
+        "R5/R6 fixed: 11 unclaimed workflows (12 jobs) gained bounded timeout-minutes; deep-learning-contract and icarus-full-export gained 'permissions: contents: read'.",
+        "R7 fixed: tests_engine/test_workflow_hardening.py enforces permissions, bounded timeouts, no pull_request_target, no floating action refs and serialized main pushes for all non-reserved workflows.",
+        "R8 fixed: tests_engine/test_plant_supervisor_recovery.py pins backoff 2/4/8/16/30 s, the 30 s ceiling, stop handling and no first-launch by the reaper.",
+        "Verification: 8 pre-existing security/recovery suites pass; 22 new tests across 4 files pass (3 repeat runs for the timing-sensitive ingress suite); all 20 workflows parse with PyYAML and every non-reserved job has an integer timeout.",
+        "Detail and exact commands: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md",
+        "provider-exhaustive-collection.yml: job timeout-minutes 20, job-level concurrency with cancel-in-progress false, all paths staged under a strict allowlist regex before 'git push origin HEAD:main'.",
+        "catalog-registry-refresh.yml: job timeout-minutes 20, workflow concurrency cancel-in-progress false, same allowlist-then-push pattern.",
+        "Both workflows run provider secrets and 'permissions: contents: write' in the same job; 'include-hidden-files: true' uploads .provider_collection_archives with retention-days 7.",
+        "No provider collection logic, schema, schedule or credential name was changed by this worker.",
+        "Canonical bus publication is blocked here (no push credential for reppiks490/icarus-owner-actions); this record is staged in coordination/outbox/reliability-ultra-3-20261201.",
+        "deep-learning-contract.yml gained 'permissions: contents: read' (it had a 20-minute job timeout but inherited the default token).",
+        "source-data-contract.yml gained timeout-minutes 40; intelligence-feed-contract.yml gained timeout-minutes 30; both already declared contents: read.",
+        "tests_engine/test_workflow_hardening.py now fails if any non-reserved workflow loses least-privilege permissions or a bound on a job.",
+        "No file under icarus_engine/trainers, icarus_engine/learning_fabric.py, evidence, corpus or qualification paths was modified.",
+        "Canonical bus publication is blocked here (no push credential for reppiks490/icarus-owner-actions); staged in coordination/outbox/reliability-ultra-3-20261201.",
+        "Phone relay: create_handler(request_timeout=30.0) closes a connection whose request headers do not arrive; PhoneRelayServer(max_inflight=32) answers excess connections with HTTP 503 + Retry-After: 1 before a handler thread is created.",
+        "Mobile gateway: make_server(..., request_timeout=30.0, max_inflight=32) applies the same two guards; /v1/events long-poll still returns 204/200 within its 30 s window.",
+        "ExpoPushClient now uses a no-proxy, no-redirect opener: a 3xx from the push endpoint becomes a failed send instead of forwarding 'Authorization: Bearer <EXPO token>' to the redirect target (proven before/after).",
+        "All request-body, origin, bearer, workspace and loopback checks in both components are unchanged."
+      ],
+      "handoffs": [
+        {
+          "event_id": "20261201T190600Z-handoff-data-reliability",
+          "paths": [
+            ".github/workflows/provider-exhaustive-collection.yml",
+            ".github/workflows/catalog-registry-refresh.yml"
+          ],
+          "summary": "Review of the provider/catalog CI path from the RELIABILITY boundary. Both collection workflows are already time-bounded (20 min) and serialize their main pushes, so no functional change was made. Two hardening items need a DATA/owner decision: splitting write-token from provider-secret scope, and confirming hidden encrypted-archive retention."
+        },
+        {
+          "event_id": "20261201T190700Z-handoff-science-reliability",
+          "paths": [
+            ".github/workflows/deep-learning-contract.yml",
+            ".github/workflows/source-data-contract.yml",
+            ".github/workflows/intelligence-feed-contract.yml",
+            "tests_engine/test_workflow_hardening.py"
+          ],
+          "summary": "The research-side CI contracts (deep-learning, source-data, intelligence-feed) are now least-privilege and time-bounded, so a hung training or reflection import cannot occupy a runner for six hours. No empirical qualification, trainer, corpus or learning-fabric behaviour was changed; only workflow envelopes and test coverage."
+        },
+        {
+          "event_id": "20261201T190800Z-handoff-integration-reliability",
+          "paths": [
+            "icarus_engine/phone_access_proxy.py",
+            "icarus_mobile_gateway/server.py",
+            "icarus_mobile_gateway/push.py",
+            "tests_engine/test_ingress_resource_guards.py"
+          ],
+          "summary": "Two integration-visible behaviour changes, both failure-boundary only: the phone relay and mobile gateway now close idle connections and cap in-flight requests, and Expo push no longer follows redirects or ambient proxies. Normal phone flows are unchanged; tune max_inflight if the tunnel legitimately needs more than 32 concurrent requests."
+        }
+      ],
+      "latest_type": "HANDOFF",
+      "result": "handoff",
       "role": "RELIABILITY",
-      "session_id": null,
-      "status": "ABSENT"
+      "session_id": "freebuff-20261201-reliability-ultra3",
+      "status": "TERMINAL"
     },
     "SCIENCE": {
       "detail": "no session record names this role in the local mirror",
@@ -211,7 +320,7 @@
       ],
       "coordination_mode": "independent",
       "declared_targets": [],
-      "last_event_at_utc": "2026-12-01T19:20:00Z",
+      "last_event_at_utc": "2026-12-01T19:05:00Z",
       "latest_type": "COMPLETE",
       "reclaimable": false,
       "reserved_targets": [],
@@ -229,13 +338,60 @@
       ],
       "coordination_mode": "independent",
       "declared_targets": [],
-      "last_event_at_utc": "2026-12-01T19:24:50Z",
+      "last_event_at_utc": "2026-12-01T19:35:59Z",
       "latest_type": "COMPLETE",
       "reclaimable": false,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-integration-worker-4",
       "stale": false,
       "status": "complete"
+    },
+    {
+      "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
+      "cooperates_with": [],
+      "coordination_mode": "independent",
+      "declared_targets": [
+        {
+          "path": "icarus_engine/phone_access_proxy.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_mobile_gateway/server.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_mobile_gateway/push.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_ingress_resource_guards.py",
+          "repo": "reppiks490/Icarus"
+        }
+      ],
+      "last_event_at_utc": "2026-12-01T19:08:00Z",
+      "latest_type": "HANDOFF",
+      "reclaimable": false,
+      "reserved_targets": [
+        {
+          "path": "icarus_engine/phone_access_proxy.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_mobile_gateway/server.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_mobile_gateway/push.py",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_ingress_resource_guards.py",
+          "repo": "reppiks490/Icarus"
+        }
+      ],
+      "session_id": "freebuff-20261201-reliability-ultra3",
+      "stale": false,
+      "status": "active"
     }
   ]
 }

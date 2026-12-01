@@ -1,42 +1,45 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-01T19:20Z`. Base `main` `368ca57f`. Only paths a lane can act on appear here; nothing in this file grants authority.
+Status clock: `2026-12-01T19:55Z`. Base `main` `368ca57f`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 
 | # | Handoff | State | Evidence / acceptance |
 |---|---|---|---|
-| L1 | Relay the DATA lane checkpoint and this packet to the canonical bus | **ready to relay** | `coordination/bus/` mirror here; canonical bus is read-only from this workspace, so the lead must publish it |
-| L2 | Regenerate `coordination/bus/INDEX.json` as multi-session v2 at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; see plan §3.2 and §6 |
-| L3 | Widen the DATA lane's index assertion to a union over `sessions[]` | **required, other lane's file** | plan §6 carries the replacement block; not applied here |
-| L4 | Decide whether the campaign may close with two of four receipts | **owner decision** | SCIENCE and RELIABILITY are `ABSENT`, not green |
-| L5 | Authorize any merge of `freebuff/4b0cdcfc958932111f212294` | **not authorized here** | plan §5 G1–G2; 213 tests reproduced, but review is the lead's gate |
+| L1 | Relay this packet and the three lanes' records to the canonical bus | **ready to relay** | `coordination/bus/` (this lane + DATA) and `coordination/outbox/` (RELIABILITY); the canonical bus is read-only from these workspaces |
+| L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest` |
+| L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
+| L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
+| L5 | Authorize any merge of the DATA (`7509fbe`) or RELIABILITY (`05b5a4fd`) branches | **not authorized here** | 234 and the reliability regression set reproduced; review remains the lead's gate |
+| L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
 
 ## To SCIENCE
 
 | # | Ask | Why | Acceptance |
 |---|---|---|---|
-| S1 | Publish `session`, `CLAIM`/`UPDATE`/`COMPLETE` events and a `summary` in the same v2 schema | the campaign has no SCIENCE receipt at all | records validate with `icarus_control.integration_audit validate` and do not collide with reserved paths |
-| S2 | Treat standby/blocked provider lanes as unavailable evidence, not zero observations | DATA §6 handoff; a zero would silently train on absence | an explicit `ABSENT`/`BLOCKED_EXTERNAL` marker wherever the lane would otherwise be numeric |
-| S3 | Bind every test-count claim to the exact revision it was run on | DATA pass 1 published `178` for a head that reached `202`/`213`; counts drift with every pass | each evidence line names `<branch>@<sha>` plus the command |
+| S1 | Publish `session`, `CLAIM`/`UPDATE`/`COMPLETE` events and a `summary` in the v2 schema | no SCIENCE branch or record exists anywhere reachable | records validate with `icarus_control.integration_audit validate` and collide with no reserved path |
+| S2 | Treat standby/blocked provider lanes as unavailable evidence, not zero observations | DATA's handoff; a zero silently trains on absence | explicit `ABSENT`/`BLOCKED_EXTERNAL` wherever the lane would otherwise be numeric |
+| S3 | Name the exact revision on every evidence line | DATA's own count moved `178 → 213 → 234` as its branch advanced; each was correct at its head | each evidence line reads `<branch>@<sha>` plus the command |
 
-## To RELIABILITY
-
-| # | Ask | Why | Acceptance |
-|---|---|---|---|
-| R1 | Publish a receipt in the same v2 schema | the campaign has no RELIABILITY receipt | validates, no collisions |
-| R2 | Assert the readiness labels and the six-hour freshness boundary in monitoring | DATA §6 named this contract | a test or monitor that fails when a fresh receipt is relabelled stale or a standby record is read as success |
-| R3 | Cover the browser-test hang class | `tests_engine/test_workspace_dashboard_browser.py` (88 ids) stalls past a capped run here and needs Chromium; a CI job that silently skips it is not coverage | either a deterministic skip with a named reason, or a bounded browser job |
-
-## To DATA (already delivered, for confirmation only)
+## To RELIABILITY (delivered, for lead relay only)
 
 | # | Item | State |
 |---|---|---|
-| D1 | `docs/audits/DATA_PROVIDER_READINESS_20261201.md` with observed/repaired/blocked split | delivered |
-| D2 | `config/provider_licensing.json` ledger | delivered |
-| D3 | 213-test verification on `41737dbf` | independently reproduced here |
-| D4 | External blockers kept explicit (9 missing credentials, intrinio auth, ToS, Databento entitlement) | confirmed unchanged |
+| R1 | Ingress bounds: idle close, `max_inflight=32`, `503 + Retry-After` on relay and gateway | delivered and handed to INTEGRATION |
+| R2 | Push egress: no redirects, no ambient proxies, fail-closed | delivered; proven before/after |
+| R3 | Workflow hardening: bounded timeouts, `contents: read`, no floating refs | delivered; `test_workflow_hardening.py` |
+| R4 | Supervisor recovery: backoff 2/4/8/16/30 s with a 30 s ceiling | delivered; pinned by test |
+| R5 | Five findings handed off because they sit in reserved or owner-scoped paths (`test.yml`, crash-loop policy, cancel-in-progress, SHA pinning, engine in-flight cap) | lead/owner decision |
+
+## To DATA (delivered, for confirmation only)
+
+| # | Item | State |
+|---|---|---|
+| D1 | Provider readiness, licensing ledger, registry repairs and `HANDOFF.md` | delivered |
+| D2 | `234 passed` on `7509fbe` with its four-target command | independently reproduced here |
+| D3 | External blockers kept explicit (nine missing credentials, intrinio auth, ToS, Databento entitlement) | confirmed unchanged |
+| D4 | Bus-test compatibility with additional lanes | **three assertions need widening** (plan §6); measured, not assumed |
 
 ## To MOBILE and DESKTOP
 
-No handoff and no request. This worker did not read, edit, build, start or test mobile or desktop surfaces, and did not duplicate their work. `docs/PHONE_ACCESS.md`, `mobile/`, `icarus_mobile_gateway/` and the dashboard runtime were left untouched; the single dashboard-related datum here is a test-execution caveat, not a change.
+No request and no edit from this lane. RELIABILITY did change `icarus_mobile_gateway/{server,push}.py` and `icarus_engine/phone_access_proxy.py` under its own claim; that is its handoff, not this lane's work. This lane did not read, build, start, restart or test the phone, the mobile app or the desktop dashboards, and did not duplicate either lane's work. `docs/PHONE_ACCESS.md`, `mobile/` and the runtime launch paths are untouched here; the only dashboard-related datum is the 88-id test-execution caveat.

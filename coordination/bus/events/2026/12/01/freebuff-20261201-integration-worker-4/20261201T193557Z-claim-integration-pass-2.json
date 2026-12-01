@@ -1,0 +1,70 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T193557Z-claim-integration-pass-2",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:35:57Z",
+  "type": "CLAIM",
+  "phase": "integration-pass-2-lane-reconciliation",
+  "summary": "Second pass after an independent audit: ingest the RELIABILITY outbox lane that the first pass missed, replace the vacuous live-only conflict verdict with a lifetime scan, re-pin DATA to its current head, and declare the mirror README that the first claim omitted. Still read-only: no merge, restart, mobile/desktop edit or live authority.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit.py",
+    "tests_engine/test_integration_audit.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/README.md",
+    "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "RELIABILITY branch freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd read: session, five events, three handoffs",
+    "DATA head moved to 7509fbe; 234 passed reproduced with the same four-target command",
+    "first-pass receipt reported RELIABILITY ABSENT; corrected role detection and outbox layout support now read it"
+  ],
+  "next_action": "Correct the packet, regenerate the receipt over all three lanes, and republish.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

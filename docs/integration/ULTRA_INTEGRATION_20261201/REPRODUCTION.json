@@ -28,6 +28,20 @@
     "note": "Exact final-head claim; the summary's own evidence line names the same four targets."
   },
   {
+    "kind": "external_claim",
+    "claim": "DATA pass 3: 234 passed across discovery registry, provider readiness, bus records and catalog ingest",
+    "lane": "DATA",
+    "revision": "freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 234,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 234,
+    "matches": true,
+    "note": "Current head. The same command returned 213 at 41737dbf and 178 at d1f56d0e; every count matched the head it ran on, which is why evidence lines must name a revision."
+  },
+  {
     "kind": "baseline",
     "claim": "Same discovery scope on main, where the repair is reverted",
     "lane": "main",

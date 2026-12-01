@@ -1,0 +1,53 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T193559Z-complete-integration-pass-2",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:35:59Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-2",
+  "summary": "INTEGRATION pass 2 terminal. Three lanes reconciled: DATA terminal at 7509fbe (234 passed reproduced), RELIABILITY terminal with three handoffs ingested, INTEGRATION terminal; SCIENCE absent. Auditor now reads bus and outbox layouts, orders events chronologically, derives reproduction verdicts from counts, reports lifetime conflict overlap, and refuses VALID for empty or identity-less record sets. 29 tests pass; staged union validates 3 sessions/17 events/2 summaries with 0 collisions; merge incompatibilities measured 3 failed/3 passed and 6 passed after the documented remediation.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "29 passed: tests_engine/test_integration_audit.py",
+    "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe (178 at d1f56d0e, 213 at 41737dbf)",
+    "RELIABILITY outbox read: 5 events, 3 handoffs, terminal by COMPLETE-then-handoff rule",
+    "staged canonical union: 17 events, 3 sessions, 2 summaries, valid; active 1 terminal 2 collisions 0",
+    "lifetime conflict scan CLEAR across DATA, RELIABILITY and INTEGRATION",
+    "merge incompatibilities: 3 failed/3 passed before; 6 passed after v2 index, union assertion, session keys and realistic bearer length"
+  ],
+  "next_action": "Lead relays to the canonical bus; owner decides merges, index regeneration and closure.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

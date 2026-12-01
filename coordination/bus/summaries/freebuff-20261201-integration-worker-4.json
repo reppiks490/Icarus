@@ -1,24 +1,23 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-integration-worker-4",
-  "completed_at_utc": "2026-12-01T19:24:50Z",
+  "completed_at_utc": "2026-12-01T19:35:59Z",
   "result": "complete",
   "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Cross-agent handoff and compatibility audit delivered with independent reproduction: DATA's final 213-test claim matches exactly, main's baseline is clean over 4359 executed ids, reservation conflicts are clear, and the one real merge blocker (single-session mirror INDEX) is proven and given a two-line remediation. SCIENCE and RELIABILITY receipts were never published, so the campaign is incomplete rather than green.",
+  "goal_result": "Integration audit delivered with the full campaign in view: DATA's current 234-test claim reproduced exactly, RELIABILITY's outbox lane and its three handoffs ingested, main's baseline clean over 4359 executed ids, lifetime conflicts CLEAR, and three measured merge incompatibilities given a verified remediation. SCIENCE never published, so the campaign is incomplete rather than green.",
   "evidence": [
-    "22 passed: tests_engine/test_integration_audit.py",
-    "213 passed reproduced at freebuff/4b0cdcfc958932111f212294@41737dbf",
-    "178 passed reproduced at @d1f56d0e; main 368ca57f same scope 136 passed",
-    "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids on main",
-    "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md",
-    "docs/integration/ULTRA_INTEGRATION_20261201/OWNER_ACTIONS.md",
-    "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json"
+    "29 passed: tests_engine/test_integration_audit.py",
+    "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
+    "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids",
+    "RELIABILITY lane read from coordination/outbox with 5 events and 3 handoffs",
+    "staged union: 3 sessions, 17 events, 2 summaries, valid, collisions 0",
+    "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json regenerated over all three lanes"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",
-    "mirror INDEX.json is single-session; a second lane breaks tests_engine/test_coordination_bus_records.py until regenerated",
-    "SCIENCE and RELIABILITY receipts absent (UNKNOWN, not green)",
+    "mirror INDEX.json is single-session; three lane-test assertions need the widenings in plan section 6",
+    "SCIENCE receipt absent (UNKNOWN, not green)",
     "88 dashboard-browser ids need Chromium and were not executed here",
     "nine provider credential gaps, intrinio authentication failure, ToS and Databento entitlement stay external"
   ],
