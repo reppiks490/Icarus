@@ -1,11 +1,11 @@
 {
   "schema_version": "icarus-coordination-event-v2",
-  "event_id": "20261201T191014Z-complete-science-model-replay",
+  "event_id": "20261201T191259Z-complete-science-model-replay",
   "session_id": "science-20261201-model-replay-audit",
-  "at_utc": "2026-12-01T19:10:14Z",
+  "at_utc": "2026-12-01T19:12:59Z",
   "type": "COMPLETE",
   "phase": "science-model-replay",
-  "summary": "SCIENCE model/replay qualification slice complete with fresh evidence. Fail-closed fixes: top-decile classification, direct-gate missing/negative inputs, runner/gap scoring, XGB holdout score shape, artifact split/window/significance provenance, and TP-gap ceiling. Causal sequence, split embargo and calibration boundaries were verified. Focused/adjacent suites: 183 passed, 8 optional-torch skips. Code head 8ff8cffcdb06a9f7d0664c111b37582f9a98f66f; no main, live, provider, workflow, UI or merge change.",
+  "summary": "SCIENCE model/replay qualification slice complete after three audit passes. Fail-closed fixes: top-decile classification, direct-gate missing/negative/over-100 inputs, runner/gap scoring, single-target shortfall reporting, XGB holdout score shape, artifact split/window/significance provenance, and TP-gap ceiling. Causal sequence, split embargo and calibration boundaries were verified. Focused/adjacent suites: 184 passed, 8 optional-torch skips. Code head b0f983270a5f46ee045e296f7e9614230dc5cac3; no main, live, provider, workflow, UI or merge change.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -40,8 +40,8 @@
     "policy:execution_authorized_false"
   ],
   "evidence": [
-    "reppiks490/Icarus 8ff8cffcdb06a9f7d0664c111b37582f9a98f66f code head (branch freebuff/3d307ed6556545d2db7dec70); report commit follows separately",
-    "183 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
+    "reppiks490/Icarus b0f983270a5f46ee045e296f7e9614230dc5cac3 code head (branch freebuff/3d307ed6556545d2db7dec70); report commit follows separately",
+    "184 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
     "docs/audits/2026-12-01-science-model-replay.md",
     "owner-actions local branch science/20261201-qualification-audit; remote push blocked by missing credential"
   ],
