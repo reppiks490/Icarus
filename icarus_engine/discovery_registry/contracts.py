@@ -366,7 +366,15 @@ class QualificationEvent(_Serializable):
         object.__setattr__(self, "candidate_id", validate_sha256(self.candidate_id))
         object.__setattr__(self, "occurred_at", utc_iso(self.occurred_at))
         object.__setattr__(self, "metadata", _freeze_mapping(self.metadata))
+        if self.evidence_ref is not None and (
+                not isinstance(self.evidence_ref, str) or not self.evidence_ref.strip()):
+            raise ValueError("evidence_ref must be a non-empty string or null")
         assert_transition(self.old_state, self.new_state)
+        # A licence/ToS qualification is a claim about rights. Entering that
+        # lifecycle step must cite evidence rather than an empty transition, so
+        # an evidence-free walk cannot synthesise a production-data candidate.
+        if self.new_state is QualificationState.LICENSE_TOS_CHECKED and not self.evidence_ref:
+            raise ValueError("licence/ToS qualification requires a non-empty evidence_ref")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

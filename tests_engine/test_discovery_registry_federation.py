@@ -416,6 +416,15 @@ def test_owner_standby_must_match_the_provider_ownership_map(tmp_path):
     assert f._receipt("intrinio")["status"] == "STANDBY_PREFERRED_OWNER"
 
 
+def test_owner_standby_rejects_providers_outside_the_shared_catalog(tmp_path):
+    catalog, latest = standby_files(tmp_path)
+    (latest / "databento.json").write_text(json.dumps(standby_receipt(
+        provider="databento", run_id="providers-1-databento",
+        preferred_repository="reppiks490/Icarus-engine")))
+    f = federator((catalog, latest))
+    assert f._receipt("databento")["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+
+
 def test_stale_receipt_keeps_the_underlying_blocker_status(tmp_path):
     f = federator(files(tmp_path, status="BLOCKED_MISSING_CREDENTIAL", pages=0, age=timedelta(hours=7)))
     links = f.links_for([candidate()])

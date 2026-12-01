@@ -62,7 +62,6 @@ _OWNER_STANDBY_KEYS = frozenset((
     "schema_version", "run_id", "provider", "credential_present", "preferred_repository",
     "status", "execution_authorized", "chatgpt_tokens_used", "paid_model_calls",
     "databento_excluded"))
-_NON_ADVANCING = _BLOCKERS | {_OWNER_STANDBY_STATUS}
 _MAX_EVIDENCE_AGE_SECONDS = 6 * 60 * 60
 _RUN_ID = re.compile(r"[A-Za-z0-9_-]{1,160}\Z")
 
@@ -112,6 +111,8 @@ def _owner_standby(receipt, provider: str) -> dict:
     count or verified operation, so it can only describe readiness. It must stay
     distinguishable both from corrupt evidence and from successful collection.
     """
+    if provider not in PROVIDER_DOMAINS:
+        raise ValueError("owner standby provider is outside the shared provider catalog")
     if not isinstance(receipt, dict) or set(receipt) != _OWNER_STANDBY_KEYS:
         raise ValueError("malformed owner standby receipt")
     if (receipt["schema_version"] != _OWNER_STANDBY_SCHEMA
@@ -340,7 +341,7 @@ class ProviderFederator:
             receipt = receipts[link.provider_id]
             if (receipt["receipt_sha256"] != link.metadata.get("receipt_sha256")
                 or receipt["receipt_path"] != link.evidence_ref
-                or receipt["status"] in _NON_ADVANCING
+                or receipt["status"] in _BLOCKERS
                 or receipt["collected_pages"] < 1
                 or receipt["substantive_work_performed"] is not True
                 or receipt["status"] != "COLLECTED_PARTIAL"):

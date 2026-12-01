@@ -105,10 +105,12 @@ Gap closed: `Candidate` accepted `PolicyState.ALLOWED_PRODUCTION_DATA` with no
 recorded licence or ToS state, so licensed data could have gained production-data
 policy while rights were unknown. That combination is now rejected at
 construction. Recorded rights without a qualification state at or past
-`LICENSE_TOS_CHECKED` are rejected too — the lifecycle step, not a pair of
-strings, is what unlocks production-data policy — and blank
-`license_state`/`tos_state` values are rejected. The gate only adds; it grants
-nothing.
+`LICENSE_TOS_CHECKED` are rejected too, and entering that lifecycle step now
+requires a non-empty `evidence_ref`, so an evidence-free transition walk cannot
+synthesise a production-data candidate. Blank `license_state`/`tos_state` values
+are rejected. Free-text rights values are not content-validated: the gate is the
+lifecycle step plus a cited review, not string semantics. The gate only adds; it
+grants nothing.
 
 External blockers that stay explicit and unresolved here:
 
@@ -135,12 +137,14 @@ External blockers that stay explicit and unresolved here:
    `BLOCKED_MISSING_CREDENTIAL`, `BLOCKED_AUTHENTICATION` or quota states.
 3. API-host adapter taxonomy as described in section 3.
 4. `Candidate` production-data policy now requires recorded licence and ToS state
-   **and** a qualification state at or past `LICENSE_TOS_CHECKED`.
+   **and** a qualification state at or past `LICENSE_TOS_CHECKED`; entering that
+   step requires a non-empty `evidence_ref`, so the store's append-only walk
+   cannot reach it without a cited review.
 5. Standby owner deferral must match the provider ownership map: `intrinio` to
    `reppiks490/Icarus`, every other shared K1 provider to
-   `reppiks490/Icarus-engine`. An inverted, unknown or malformed repository is
-   `MALFORMED_PROVIDER_EVIDENCE`, so a hand-written record cannot falsify the
-   duplicate-spend boundary it exists to prove.
+   `reppiks490/Icarus-engine`. An inverted, unknown, out-of-catalog or malformed
+   repository is `MALFORMED_PROVIDER_EVIDENCE`, so a hand-written record cannot
+   falsify the duplicate-spend boundary it exists to prove.
 6. A taxonomy/ownership consistency test binds the policy host table to the
    federation's admitted provider origins, so a new collector origin fails the
    suite until it is classified.
@@ -149,7 +153,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
 `tests_engine/test_discovery_registry_contracts.py`; the whole
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
-pass on this branch (`173 passed`). Reproducing the live snapshot after the repair returns
+pass on this branch (`176 passed`). Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
 

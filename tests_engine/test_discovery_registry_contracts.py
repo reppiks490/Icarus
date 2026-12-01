@@ -6,6 +6,7 @@ from icarus_engine.discovery_registry.contracts import (
     Candidate,
     CatalogSnapshot,
     PolicyState,
+    QualificationEvent,
     QualificationState,
     assert_transition,
 )
@@ -68,6 +69,23 @@ def test_production_data_policy_requires_recorded_license_and_tos_state():
                                license_state="VENDOR-LICENSE-REF", tos_state="APPROVED-2026-12")
     assert allowed.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA
     assert allowed.execution_authorized is False
+
+
+def test_license_tos_qualification_requires_cited_evidence():
+    base = dict(candidate_id="e" * 64, occurred_at="2026-12-01T00:00:00Z")
+    for evidence in ({}, {"evidence_ref": ""}, {"evidence_ref": "   "}):
+        with pytest.raises(ValueError):
+            QualificationEvent(**base, event_id="no-evidence",
+                               old_state=QualificationState.SCHEMA_PROFILED,
+                               new_state=QualificationState.LICENSE_TOS_CHECKED, **evidence)
+    event = QualificationEvent(**base, event_id="with-evidence",
+                               old_state=QualificationState.SCHEMA_PROFILED,
+                               new_state=QualificationState.LICENSE_TOS_CHECKED,
+                               evidence_ref="vendor-license-review-2026-12")
+    assert event.new_state is QualificationState.LICENSE_TOS_CHECKED
+    # Other adjacent steps do not require a citation.
+    QualificationEvent(**base, event_id="access", old_state=QualificationState.DISCOVERED,
+                       new_state=QualificationState.ACCESS_TESTED)
 
 
 def test_blank_rights_state_is_rejected():

@@ -1,0 +1,27 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T183500Z-complete-data-final",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:35:00Z",
+  "type": "COMPLETE",
+  "phase": "data-final-terminal",
+  "summary": "Final terminal record for the DATA lane, superseding the earlier COMPLETE evidence counts. Third-pass hardening after two audits: entering QualificationState.LICENSE_TOS_CHECKED now requires a non-empty evidence_ref, so the store's append-only lifecycle cannot synthesise a production-data candidate from an evidence-free walk; owner-standby records additionally reject any provider outside the shared provider catalog, and a standby record can never satisfy the ACCESS_TESTED gate. Final verification is 176 passed across tests_engine/test_discovery_registry_*.py and tests/test_catalog_registry_ingest.py. All earlier findings stand: corpus pins verified, adapter taxonomy restricted to admitted API hosts, provider readiness recorded with receipt_status/receipt_fresh, external credential/entitlement/ToS blockers explicit. Publication channel remains LOCAL_MIRROR_ONLY and the main push/revert disclosure remains in the audit doc. No credentials, provider calls, live authority, canonical-bus write or merge.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_store.py"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "176 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "evidence-free walk rejected at SCHEMA_PROFILED -> LICENSE_TOS_CHECKED; cited review accepted",
+    "standby record for databento (outside the shared provider catalog) is MALFORMED_PROVIDER_EVIDENCE",
+    "coordination_fabric validate on the local mirror: sessions, events and summaries valid, 0 collisions"
+  ],
+  "next_action": "Lead relays the checkpoint; the branch is reviewable. Execution stays unauthorized and credential/entitlement/licensing blockers stay external.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}

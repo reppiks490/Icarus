@@ -90,6 +90,27 @@ def test_transition_history_is_append_only(tmp_path):
     store.close()
 
 
+def test_evidence_free_lifecycle_cannot_reach_license_tos_qualification(tmp_path):
+    store = RegistryStore(tmp_path)
+    store.upsert_candidates([candidate_fixture()])
+    for old, new in (
+        (QualificationState.DISCOVERED, QualificationState.ACCESS_TESTED),
+        (QualificationState.ACCESS_TESTED, QualificationState.SCHEMA_PROFILED),
+    ):
+        store.record_transition(event_fixture(old, new))
+    with pytest.raises(ValueError):
+        store.record_transition(event_fixture(
+            QualificationState.SCHEMA_PROFILED, QualificationState.LICENSE_TOS_CHECKED))
+    assert store.candidate("c" * 64).qualification_state is QualificationState.SCHEMA_PROFILED
+    store.record_transition(QualificationEvent(
+        event_id="license-with-evidence", candidate_id="c" * 64,
+        old_state=QualificationState.SCHEMA_PROFILED,
+        new_state=QualificationState.LICENSE_TOS_CHECKED, occurred_at=NOW,
+        evidence_ref="vendor-license-review-2026-12", reason_code="LICENSE_TOS_REVIEWED"))
+    assert store.candidate("c" * 64).qualification_state is QualificationState.LICENSE_TOS_CHECKED
+    store.close()
+
+
 def test_candidate_and_authority_invariants_survive_reopen(tmp_path):
     first = RegistryStore(tmp_path)
     first.upsert_candidates([candidate_fixture()])
