@@ -1,0 +1,97 @@
+{
+  "schema_version": "icarus-provider-licensing-v1",
+  "authority": "RESEARCH_METADATA_ONLY",
+  "execution_authorized": false,
+  "production_decision_authorized": false,
+  "policy": "Provider availability, credential presence and a completed collection are not licence, entitlement, redistribution or production-data authority. Raw vendor payloads stay encrypted artifacts and never enter public repositories. Production-data authority requires a reviewed entry and is not granted here.",
+  "providers": {
+    "alpaca": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "bybit": {
+      "license_class": "PUBLIC_VENUE_API",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": false
+    },
+    "eodhd": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "fmp": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "fred": {
+      "license_class": "PUBLIC_GOVERNMENT_API",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "intrinio": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "massive": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "quiver": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "tickstream": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "tiingo": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    },
+    "twelve": {
+      "license_class": "COMMERCIAL_SUBSCRIPTION",
+      "redistribution": "UNKNOWN",
+      "raw_persistence": "ENCRYPTED_ARTIFACT_ONLY",
+      "production_data": "NOT_AUTHORIZED",
+      "review": "OUTSTANDING",
+      "credential_required": true
+    }
+  }
+}

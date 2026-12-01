@@ -88,6 +88,15 @@ host. Both classes remain `REVIEW_REQUIRED` with `license_state`/`tos_state`
 unset — classification is adapter description, not entitlement. A consistency
 test binds this table to the federation's admitted provider origins.
 
+Discovery lineage is retrieval-only. `links_for` skips every non-GET catalog
+operation, so the six mutation operations in the committed catalog
+(`twelve:post:/batch`, `intrinio:post:/securities/screen`,
+`tickstream:post:/exec/order|close|protect`) never become provider links — a
+metadata registry must not carry an order-placement operation. An exact literal
+route also dominates a one-segment template, so a POST-only path such as
+`/securities/screen` is never re-read as a GET path parameter and attributed to
+a data operation.
+
 ## 4. Licensed data (one invariant closed, external blockers explicit)
 
 Observed controls that are already correct:
@@ -114,6 +123,16 @@ production policy must carry recorded licence and ToS details. Blank
 `license_state`/`tos_state` values are rejected. Free-text rights values are
 still not content-validated: the gate is the lifecycle step plus a cited review,
 not string semantics. The gate only adds; it grants nothing.
+
+The licensing ledger (`config/provider_licensing.json`, validated by
+`icarus_engine/discovery_registry/licensing.py`) makes the remaining gap
+machine-checkable for the eleven collector providers. Every entry keeps
+`production_data: NOT_AUTHORIZED`, `raw_persistence: ENCRYPTED_ARTIFACT_ONLY`
+and an explicit `redistribution` stance (`UNKNOWN` or `PROHIBITED`); the loader
+rejects any vocabulary that would express a grant, plus duplicate keys,
+oversized input and unsupported authority flags. Coverage is bound to the
+collector and endpoint-catalog provider sets, so adding a provider without a
+licensing entry fails the suite.
 
 External blockers that stay explicit and unresolved here:
 
@@ -153,12 +172,35 @@ External blockers that stay explicit and unresolved here:
 6. A taxonomy/ownership consistency test binds the policy host table to the
    federation's admitted provider origins, so a new collector origin fails the
    suite until it is classified.
+7. Discovery lineage excludes every non-GET catalog operation, so mutation
+   endpoints can never become provider links. An exact literal route dominates a
+   one-segment template, so a POST-only path is not re-read as a GET path
+   parameter. Against the committed catalog, all six mutation operations stay
+   unlinked for their own provider origin and path.
+8. `ProviderFederator.readiness()` projects the committed receipts offline into
+   one bounded document (`icarus-provider-readiness-v1`): per-provider `ready`,
+   status, freshness, blocker count, preferred repository, plus grouped totals.
+   `ready` requires a fresh, substantive, page-bearing collection; credential
+   presence, authentication failure, owner standby and staleness never satisfy
+   it.
+9. `config/provider_licensing.json` records the licensing stance for exactly the
+   eleven collector providers. The loader rejects unknown stance values,
+   authority flags, duplicate keys, oversized files and any entry that would
+   grant production-data or redistribution rights; a coverage check binds the
+   ledger to the collector and catalog provider sets.
+10. `coordination/bus/INDEX.json` indexes every mirrored session, event and
+    summary, and `tests_engine/test_coordination_bus_records.py` applies the
+    canonical structural rules to those records, asserts index completeness and
+    refuses credential material.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
 `tests_engine/test_discovery_registry_contracts.py`; the whole
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
-pass on this branch (`178 passed`). Reproducing the live snapshot after the repair returns
+plus `tests_engine/test_provider_readiness.py`,
+`tests_engine/test_coordination_bus_records.py` and
+`tests/test_catalog_registry_ingest.py` pass on this branch (`213 passed`).
+Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
 
@@ -174,6 +216,13 @@ pass on this branch (`178 passed`). Reproducing the live snapshot after the repa
 - New metadata keys (`receipt_status`, `receipt_fresh`, `preferred_repository`,
   `credential_present`) are additive; consumers must not read
   `credential_present` as authentication or entitlement.
+- The readiness projection is a receipt view, not monitoring: it does not
+  re-check provider liveness, and `ready` is not entitlement or authentication.
+- The licensing ledger records stances only. No entry is reviewed, it has no
+  runtime consumer and it cannot authorize collection or production data.
+- Mutation operations remain in the shared endpoint catalog for the collector's
+  own reporting; discovery never links them, so catalog coverage and discovery
+  coverage intentionally differ by six operations.
 - Credentials, entitlement and ToS remain external. No provider is qualified,
   no live feed is enabled, and no execution authority is implied.
 - Handoff to SCIENCE: provider corpus consumption must keep treating standby and
@@ -200,7 +249,10 @@ pass on this branch (`178 passed`). Reproducing the live snapshot after the repa
   collisions) but they are **not** visible to sessions reading the canonical
   repository. SCIENCE, RELIABILITY and INTEGRATION cannot
   be reached from this chat; the handoff is addressed to the lead and to those
-  role tokens and must be relayed.
+  role tokens and must be relayed. `coordination/bus/INDEX.json` indexes every
+  mirrored record and `tests_engine/test_coordination_bus_records.py`
+  revalidates the mirror in CI; the canonical repository remains unwritable from
+  this workspace.
 - **Lead ownership.** The canonical `ACTIVE.md` snapshot was generated
   `2026-10-25T16:41:50Z` with 0 collisions. The live reservations overlapping
   plausible data paths were `reppiks490/Icarus:pyproject.toml` and

@@ -50,6 +50,11 @@ _BLOCKER_CODES = {"401", "402", "403", "429", "REDIRECT_BLOCKED", "PAYLOAD_LIMIT
     "PAGINATION_DID_NOT_ADVANCE", "HTTPError", "URLError", "TimeoutError", "ConnectionError",
     "JSONDecodeError", "ValueError", "OSError", "SSLError", "IncompleteRead"}
 FEDERATION_REVISION = "registry-federation-v4"
+READINESS_SCHEMA = "icarus-provider-readiness-v1"
+# Candidates are retrieval URL references: only GET operations can correspond.
+# Mutation (POST) operations such as order placement must never become registry
+# lineage, even when their path looks like a data endpoint.
+_READ_METHODS = frozenset(("GET",))
 _OWNER_STANDBY_SCHEMA = "icarus-provider-owner-standby-v1"
 _OWNER_STANDBY_STATUS = "STANDBY_PREFERRED_OWNER"
 # Provider ownership is defined by tools/provider_exhaustive_collection.py:main
@@ -299,11 +304,24 @@ class ProviderFederator:
                     and candidate_origin == _PROVIDER_API_ORIGINS[provider] and not candidate.capability_only,
                 "api_origin": candidate_origin,
                 "qualification_scope": "operation_specific_access_only", "federation_revision": FEDERATION_REVISION}
-            for operation in operations[provider]:
+            provider_operations = operations[provider]
+            # An exact literal route dominates one-segment templates, so a
+            # POST-only path (for example /securities/screen) is never re-read
+            # as a GET path parameter and mis-attributed to a data operation.
+            exact_route = any(operation["path"] == candidate_path
+                              for operation in provider_operations)
+            for operation in provider_operations:
                 operation_id = operation["id"]
-                path_match = _operation_path_match(operation["path"], candidate_path)
-                if path_match is None:
+                if operation["method"] not in _READ_METHODS:
                     continue
+                if exact_route:
+                    if operation["path"] != candidate_path:
+                        continue
+                    path_match = "EXACT"
+                else:
+                    path_match = _operation_path_match(operation["path"], candidate_path)
+                    if path_match is None:
+                        continue
                 query_bindings = operation["query_bindings"]
                 query_match = query_bindings is not None and all(
                     candidate_query.get(name) == [value] for name, value in query_bindings.items())
@@ -326,6 +344,53 @@ class ProviderFederator:
                     evidence_ref=receipt["receipt_path"], link_id=hashlib.sha256(material.encode()).hexdigest(),
                     metadata=operation_metadata))
         return tuple(links)
+
+    def readiness(self) -> dict:
+        """Offline readiness projection of the committed provider receipts.
+
+        ``ready`` means the receipt could satisfy the access gate now. It is not
+        entitlement, authentication, present-day freshness or permission to
+        collect; a credential-presence flag is not proof of any of those.
+        """
+        providers = {}
+        for provider in sorted(PROVIDER_DOMAINS):
+            receipt = self._receipt(provider)
+            ready = (receipt["status"] == "COLLECTED_PARTIAL"
+                     and receipt["receipt_fresh"] is True
+                     and receipt["substantive_work_performed"] is True
+                     and receipt["collected_pages"] >= 1)
+            providers[provider] = {
+                "status": receipt["status"],
+                "receipt_status": receipt["receipt_status"],
+                "receipt_fresh": receipt["receipt_fresh"],
+                "credential_present": receipt["credential_present"],
+                "preferred_repository": receipt["preferred_repository"],
+                "collected_pages": receipt["collected_pages"],
+                "substantive_work_performed": receipt["substantive_work_performed"],
+                "verified_operations": len(receipt["verified_operations"]),
+                "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
+                "ready": ready,
+            }
+        return {
+            "schema_version": READINESS_SCHEMA,
+            "providers": providers,
+            "summary": {
+                "providers_total": len(providers),
+                "ready": sum(item["ready"] for item in providers.values()),
+                "blocked": sum(str(item["receipt_status"] or "").startswith("BLOCKED")
+                               for item in providers.values()),
+                "quota_paused": sum(item["receipt_status"] == "QUOTA_OR_RATE_LIMIT_PAUSED"
+                                    for item in providers.values()),
+                "standby": sum(item["status"] == _OWNER_STANDBY_STATUS for item in providers.values()),
+                "stale": sum(item["status"] == "STALE_PROVIDER_EVIDENCE" for item in providers.values()),
+                "missing_or_malformed": sum(item["status"] in {"MISSING_PROVIDER_EVIDENCE",
+                                                             "MALFORMED_PROVIDER_EVIDENCE"}
+                                           for item in providers.values()),
+            },
+            "execution_authorized": False,
+            "production_decision_authorized": False,
+            "note": "Credential presence is not authentication, entitlement or collection.",
+        }
 
     def evidence_events(self, links: Iterable[ProviderLink]) -> tuple[QualificationEvent, ...]:
         events, receipts = {}, {}
@@ -364,4 +429,4 @@ class ProviderFederator:
         return tuple(events[key] for key in sorted(events))
 
 
-__all__ = ["ProviderFederator", "PROVIDER_DOMAINS"]
+__all__ = ["ProviderFederator", "PROVIDER_DOMAINS", "READINESS_SCHEMA"]

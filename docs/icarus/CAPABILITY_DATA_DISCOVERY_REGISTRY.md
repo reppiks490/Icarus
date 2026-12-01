@@ -90,6 +90,13 @@ non-admitted `www` variants cannot qualify. The origin allowlist in
 `tools/provider_exhaustive_collection.py:PROVIDERS`; a collector origin change
 requires a reviewed update to this mapping.
 
+Only GET operations can be linked. A candidate is a retrieval URL reference, so
+mutation operations (order placement, batch posting) never become registry
+lineage even when their path looks like a data endpoint. An exact literal route
+also dominates a one-segment `{parameter}` template, so a POST-only path is not
+re-read as a GET path parameter. The committed catalog contains six non-GET
+operations; none is ever linked.
+
 A `latest/<provider>.json` owner-deferral record (`icarus-provider-owner-standby-v1`,
 `STANDBY_PREFERRED_OWNER`) is a readiness state, never malformed evidence and
 never collection: it retains its preferred repository, credential-presence flag
@@ -99,6 +106,22 @@ the staleness verdict (`receipt_fresh`), so a credential/authentication blocker
 is not hidden by age alone. `receipt_fresh` is `null` when there is no collection
 clock (owner standby) or no parsable evidence, so read it with `status` rather
 than instead of it.
+
+`ProviderFederator.readiness()` projects those receipts into one bounded
+document (`icarus-provider-readiness-v1`): per-provider status, receipt status,
+freshness, blocker count, preferred repository and `ready`, plus grouped totals.
+`ready` requires a fresh, substantive, page-bearing collection; credential
+presence, authentication failure, owner standby and staleness never satisfy it.
+The projection is a receipt view, not monitoring and not entitlement.
+
+`config/provider_licensing.json` is the single licensing ledger for the eleven
+shared collector providers, read by
+`icarus_engine/discovery_registry/licensing.py`. Each entry records the licence
+class, redistribution stance, raw-persistence rule, production-data stance and
+review state. `production_data` is `NOT_AUTHORIZED` everywhere and the loader
+rejects any value that would express a grant; coverage is checked against the
+collector and endpoint-catalog provider sets. A ledger entry is a recorded
+stance, not a review, entitlement or authorization.
 
 Operation-specific blockers retain allowlisted reason codes without collector
 messages, credentials or raw payloads. A provider-level positive receipt cannot erase

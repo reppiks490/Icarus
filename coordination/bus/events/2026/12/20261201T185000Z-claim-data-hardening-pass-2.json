@@ -1,0 +1,75 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T185000Z-claim-data-hardening-pass-2",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:50:00Z",
+  "type": "CLAIM",
+  "phase": "data-hardening-pass-2",
+  "summary": "Second DATA pass on the same isolated branch. Exercised defect: discovery provider federation links retrieval candidates to non-GET operations, including mutation endpoints (twelve:post:/batch, intrinio:post:/securities/screen, tickstream:post:/exec/order and /exec/protect). A read-only metadata registry must never represent an order or batch-mutation operation, and an exact literal route must dominate a one-segment template match so a POST-only path is not re-read as a GET path parameter. Scope: exclude non-GET operations from links, prefer exact literal routes over templates, add an offline provider readiness projection over the committed receipts, add a machine-checkable licensing ledger covering exactly the collector providers with production-data and redistribution stances, add a local bus index plus a stdlib validator test for the mirrored coordination records, and record all of it in the DATA audit with tests. No provider calls, no credential access, no live authority, no merges.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/discovery_registry/federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/discovery_registry/licensing.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "config/provider_licensing.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/INDEX.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_discovery_registry_federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_discovery_registry_licensing.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_provider_readiness.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_coordination_bus_records.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "evidence": [
+    "ProviderFederator.links_for on https://api.tick-stream.xyz/exec/order returned tickstream:post:/exec/order",
+    "ProviderFederator.links_for on https://api.twelvedata.com/batch returned twelve:post:/batch",
+    "ProviderFederator.links_for on https://api-v2.intrinio.com/securities/screen returned both intrinio:get:/securities/{identifier} and intrinio:post:/securities/screen",
+    "config/provider_endpoint_catalog.json holds 1105 operations across 11 providers, including six non-GET operations"
+  ],
+  "next_action": "Implement the bounded repairs with offline tests, then publish a checkpoint handoff.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

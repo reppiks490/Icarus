@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -442,3 +443,52 @@ def test_fresh_authentication_blocker_is_reported_with_freshness(tmp_path):
     assert all(link.status == "BLOCKED_AUTHENTICATION" for link in links)
     assert all(link.metadata["receipt_fresh"] is True for link in links)
     assert f.evidence_events(links) == ()
+
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_retrieval_candidates_never_link_mutation_operations(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "twelve", "id": "twelve:post:/batch", "method": "POST", "path": "/batch"},
+        {"provider": "intrinio", "id": "intrinio:post:/securities/screen", "method": "POST", "path": "/securities/screen"},
+        {"provider": "intrinio", "id": "intrinio:get:/securities/{identifier}", "method": "GET", "path": "/securities/{identifier}"},
+        {"provider": "tickstream", "id": "tickstream:post:/exec/order", "method": "POST", "path": "/exec/order"},
+    ]}))
+    f = ProviderFederator(catalog, tmp_path / "latest", now=lambda: NOW)
+    for url in ("https://api.twelvedata.com/batch",
+                "https://api-v2.intrinio.com/securities/screen",
+                "https://api.tick-stream.xyz/exec/order"):
+        assert f.links_for([candidate(url)]) == (), url
+    links = f.links_for([candidate("https://api-v2.intrinio.com/securities/AAPL")])
+    assert [(link.operation_id, link.metadata["operation_path_match"]) for link in links] == [
+        ("intrinio:get:/securities/{identifier}", "TEMPLATE")]
+
+
+def test_exact_literal_route_dominates_a_matching_template(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "intrinio", "id": "intrinio:get:/securities/{identifier}", "method": "GET", "path": "/securities/{identifier}"},
+        {"provider": "intrinio", "id": "intrinio:get:/securities/screen", "method": "GET", "path": "/securities/screen"},
+    ]}))
+    f = ProviderFederator(catalog, tmp_path / "latest", now=lambda: NOW)
+    links = f.links_for([candidate("https://api-v2.intrinio.com/securities/screen")])
+    assert [(link.operation_id, link.metadata["operation_path_match"]) for link in links] == [
+        ("intrinio:get:/securities/screen", "EXACT")]
+
+
+def test_real_catalog_never_links_a_mutation_operation():
+    from icarus_engine.discovery_registry import federation as module
+    catalog = json.loads((ROOT / "config" / "provider_endpoint_catalog.json").read_text())
+    mutations = {}
+    for operation in catalog["operations"]:
+        if operation["method"] != "GET":
+            provider = operation.get("provider") or operation["id"].split(":", 1)[0]
+            mutations[provider] = operation["path"]
+    assert mutations
+    f = ProviderFederator(ROOT / "config" / "provider_endpoint_catalog.json",
+                          ROOT / "automation_intelligence" / "provider_collection_v1" / "latest")
+    for provider, path in mutations.items():
+        links = f.links_for([candidate(module._PROVIDER_API_ORIGINS[provider] + path)])
+        assert all(link.metadata["operation_method"] == "GET" for link in links), (provider, path)

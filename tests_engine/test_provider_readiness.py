@@ -1,0 +1,135 @@
+"""Readiness is a projection of committed receipts, never authority to collect."""
+from datetime import datetime, timedelta, timezone
+import json
+from pathlib import Path
+
+import pytest
+
+from icarus_engine.discovery_registry.federation import (
+    PROVIDER_DOMAINS,
+    READINESS_SCHEMA,
+    ProviderFederator,
+)
+
+ROOT = Path(__file__).parents[1]
+NOW = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
+STATUSES = {"COLLECTED_PARTIAL", "BLOCKED_MISSING_CREDENTIAL", "BLOCKED_AUTHENTICATION",
+            "QUOTA_OR_RATE_LIMIT_PAUSED", "NO_READY_JOBS", "STALE_PROVIDER_EVIDENCE",
+            "MISSING_PROVIDER_EVIDENCE", "MALFORMED_PROVIDER_EVIDENCE",
+            "STANDBY_PREFERRED_OWNER"}
+
+
+def collection(provider, *, status="COLLECTED_PARTIAL", pages=1, substantive=None,
+               minutes=5, verified=(), blocked=(), credential=True):
+    return {
+        "schema_version": "provider-collection-receipt-v1",
+        "completed_at_utc": (NOW - timedelta(minutes=minutes)).isoformat(),
+        "providers": {provider: {
+            "status": status,
+            "collected_pages": pages,
+            "substantive_work_performed": pages > 0 if substantive is None else substantive,
+            "credential_present": credential,
+            "verified_operations": list(verified),
+            "blocked": list(blocked),
+        }},
+    }
+
+
+def standby(provider="bybit", repository="reppiks490/Icarus-engine"):
+    return {
+        "schema_version": "icarus-provider-owner-standby-v1",
+        "run_id": "run-20261201",
+        "provider": provider,
+        "credential_present": False,
+        "preferred_repository": repository,
+        "status": "STANDBY_PREFERRED_OWNER",
+        "execution_authorized": False,
+        "chatgpt_tokens_used": 0,
+        "paid_model_calls": 0,
+        "databento_excluded": True,
+    }
+
+
+def projection(tmp_path, receipts):
+    latest = tmp_path / "latest"
+    latest.mkdir(parents=True, exist_ok=True)
+    for provider, payload in receipts.items():
+        (latest / f"{provider}.json").write_text(
+            payload if isinstance(payload, str) else json.dumps(payload))
+    return ProviderFederator(tmp_path / "catalog.json", latest, now=lambda: NOW).readiness()
+
+
+def test_fresh_collection_with_pages_is_the_only_ready_state(tmp_path):
+    result = projection(tmp_path, {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"])})
+    entry = result["providers"]["twelve"]
+    assert result["schema_version"] == READINESS_SCHEMA
+    assert entry["status"] == "COLLECTED_PARTIAL"
+    assert entry["ready"] is True
+    assert entry["verified_operations"] == 1
+    assert result["summary"]["ready"] == 1
+    assert result["summary"]["providers_total"] == len(PROVIDER_DOMAINS)
+    assert result["execution_authorized"] is False
+    assert result["production_decision_authorized"] is False
+
+
+def test_stale_blocked_receipt_counts_as_blocked_and_never_ready(tmp_path):
+    result = projection(tmp_path, {"fmp": collection(
+        "fmp", status="BLOCKED_MISSING_CREDENTIAL", pages=0, minutes=400,
+        blocked=[{"operation": "fmp:get:/quote", "failure_code": "MISSING_CREDENTIAL"}])})
+    entry = result["providers"]["fmp"]
+    assert entry["status"] == "STALE_PROVIDER_EVIDENCE"
+    assert entry["receipt_status"] == "BLOCKED_MISSING_CREDENTIAL"
+    assert entry["receipt_fresh"] is False
+    assert entry["ready"] is False
+    assert entry["operation_blocker_count"] == 1
+    assert result["summary"]["blocked"] == 1
+    assert result["summary"]["stale"] == 1
+
+
+def test_credential_presence_with_authentication_failure_is_never_ready(tmp_path):
+    result = projection(tmp_path, {"intrinio": collection(
+        "intrinio", status="BLOCKED_AUTHENTICATION", pages=0, credential=True)})
+    entry = result["providers"]["intrinio"]
+    assert entry["credential_present"] is True
+    assert entry["ready"] is False
+    assert result["summary"]["ready"] == 0
+
+
+def test_owner_standby_is_counted_separately_with_its_repository(tmp_path):
+    result = projection(tmp_path, {"bybit": standby()})
+    entry = result["providers"]["bybit"]
+    assert entry["status"] == "STANDBY_PREFERRED_OWNER"
+    assert entry["preferred_repository"] == "reppiks490/Icarus-engine"
+    assert entry["collected_pages"] == 0
+    assert entry["ready"] is False
+    assert result["summary"]["standby"] == 1
+    assert result["summary"]["blocked"] == 0
+
+
+def test_missing_and_malformed_receipts_are_bounded(tmp_path):
+    result = projection(tmp_path, {"quiver": "{not json"})
+    assert result["providers"]["quiver"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert result["providers"]["eodhd"]["status"] == "MISSING_PROVIDER_EVIDENCE"
+    assert result["summary"]["missing_or_malformed"] == len(PROVIDER_DOMAINS)
+    assert result["summary"]["ready"] == 0
+
+
+def test_real_committed_receipts_project_consistently():
+    result = ProviderFederator(
+        ROOT / "config" / "provider_endpoint_catalog.json",
+        ROOT / "automation_intelligence" / "provider_collection_v1" / "latest",
+    ).readiness()
+    providers = result["providers"]
+    assert set(providers) == set(PROVIDER_DOMAINS)
+    assert all(entry["status"] in STATUSES for entry in providers.values())
+    summary = result["summary"]
+    assert summary["providers_total"] == len(providers)
+    assert summary["ready"] == sum(entry["ready"] for entry in providers.values())
+    assert summary["standby"] == sum(entry["status"] == "STANDBY_PREFERRED_OWNER"
+                                     for entry in providers.values())
+    assert summary["blocked"] == sum(str(entry["receipt_status"] or "").startswith("BLOCKED")
+                                     for entry in providers.values())
+    for entry in providers.values():
+        assert entry["ready"] is False or (entry["collected_pages"] >= 1
+                                           and entry["substantive_work_performed"] is True)
