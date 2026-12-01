@@ -379,5 +379,7 @@
     "combined_group4b_cutoff": "wrapper terminated the combined run at 64% after 295s; no failure was reported before the cutoff",
     "reruns": "group4b1 and group4b2 completed independently with 503 passed/5 skipped and 267 passed/2 skipped"
   },
-  "group_manifest_note": "files lists identify exactly which files each group ran; logs remain local and are not committed."
+  "group_manifest_note": "files lists identify exactly which files each group ran; logs remain local and are not committed.",
+  "updated_at_utc": "2026-12-01T23:00:00Z",
+  "update_note": "Manifest, partition history and browser-scope correction added after the first audit; totals unchanged."
 }

@@ -67,13 +67,14 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 
 No merge, force push, `main` write, bus write, restart, phone pairing, provider
 call, credential read, spend, training, scheduler change or execution-authority
-change. No worker branch was checked out or modified. Hosted CI and the 88
-dashboard-browser ids were not run here. The DATA branch still carries the
+change. No worker branch was checked out or modified. Hosted CI and the **124
+browser tests across seven files** (including the 88 dashboard-browser ids)
+were not run here. The DATA branch still carries the
 reverted `6c377c33`; any merge is a deliberate owner decision with CI and G3
 reconciliation. The scratch rehearsals reconciled both the code-merge G3 and
 the full four-lane relay-stage G3 (4 sessions/28 events, 6 passed), and the
 non-browser merged engine suite (4,437 passed / 27 skipped / 0 failed).
-Exact-head CI, the 88 browser ids, Windows, and a real merge remain owner
+Exact-head CI, those browser tests, Windows, and a real merge remain owner
 decisions.
 RELIABILITY H1–H5 and the phone-ingress bounds remain decisions.
 

@@ -22,11 +22,12 @@ TZ=UTC PYTHONPATH=/tmp/icarus-rehearsal \
   -q -p no:cacheprovider -o addopts=''
 ```
 
-The original four-group split hit the five-minute command wrapper on the last
-group at 64% with no failure reported before the cutoff. That group was rerun
-as two smaller groups (4b1 and 4b2), both of which completed with no failures.
-The combined run was cut off, not proven slow, and the split reruns are the
-evidence for 4b's files.
+The initial four-way partition put the last files in group 4; group 4a
+completed normally. The combined group 4b run was then terminated by the
+five-minute command wrapper at 64% after 295s, with no failure reported before
+the cutoff. Group 4b was rerun as two smaller groups (4b1 and 4b2); both
+completed with no failures. The combined 4b run is therefore cut off, not
+proven slow, and the split reruns are the evidence for 4b's files.
 
 ## Results
 
