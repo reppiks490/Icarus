@@ -141,26 +141,42 @@ def test_phone_relay_idle_close_is_not_reported_as_a_server_traceback(relay_fact
     assert "AttributeError" not in err
 
 
-def test_phone_relay_response_send_absorbs_a_client_abort():
-    # A tunnel client can abort between the routed request and the answer. The
-    # 502 path also runs inside an except block, so a raise here would escape as
-    # an unhandled server error and be logged as a traceback. The sender must
-    # absorb it exactly as the engine and gateway senders do.
+class _BrokenSocket:
+    def write(self, _data):
+        raise ConnectionResetError("peer reset")
+
+
+def _unparsed_handler(**headers):
     handler_class = create_handler(engine_port=1, gateway_port=2)
     handler = handler_class.__new__(handler_class)
     handler.request_version = "HTTP/1.1"
     handler.requestline = "GET / HTTP/1.1"
     handler.command = "GET"
-    handler.headers = {}
+    handler.headers = dict(headers)
     handler._headers_buffer = []
     handler.close_connection = False
-
-    class _BrokenSocket:
-        def write(self, _data):
-            raise ConnectionResetError("peer reset")
-
     handler.wfile = _BrokenSocket()
+    return handler
+
+
+def test_phone_relay_response_send_absorbs_a_client_abort():
+    # A tunnel client can abort between the routed request and the answer. The
+    # 502 path also runs inside an except block, so a raise here would escape as
+    # an unhandled server error and be logged as a traceback. The sender must
+    # absorb it exactly as the engine and gateway senders do.
+    handler = _unparsed_handler()
     handler._respond(200, b"payload")
+    assert handler.close_connection is True
+
+
+def test_phone_relay_preflight_send_absorbs_a_client_abort():
+    handler = _unparsed_handler(
+        Host="127.0.0.1",
+        Origin="https://icarus-command-center-mobile.cloudyrook1.chatgpt.site",
+        **{"Access-Control-Request-Method": "GET"},
+    )
+    handler.command = "OPTIONS"
+    handler._preflight()
     assert handler.close_connection is True
 
 

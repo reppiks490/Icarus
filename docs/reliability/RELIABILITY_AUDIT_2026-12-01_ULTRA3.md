@@ -31,7 +31,7 @@ owner-scoped path; **BLOCKED** = external, not an ICARUS-owned defect.
 | ID | Area | Finding | Status |
 |---|---|---|---|
 | R1 | Security boundary | `ExpoPushClient.send` followed HTTP redirects and re-sent `Authorization: Bearer <EXPO token>` to the redirect target; it also used ambient proxy settings. `proxy.py` already refuses both for engine credentials. | FIXED |
-| R2 | Resource guard | Phone relay (`phone_access_proxy.py`) had no idle-connection timeout and an unbounded `ThreadingHTTPServer` worker pool. The relay is published through a tunnel, so any Internet client could hold threads indefinitely (slowloris / connection flood). | FIXED |
+| R2 | Resource guard | Phone relay (`phone_access_proxy.py`) had no idle-connection timeout and an unbounded `ThreadingHTTPServer` worker pool. `docs/PHONE_ACCESS.md` retires the old viewer-token tunnel flow, but the module is still the documented loopback relay a tunnel can publish (and is reachable by any local process); with a tunnel attached, any Internet client could hold threads indefinitely. | FIXED |
 | R3 | Resource guard | Mobile gateway (`icarus_mobile_gateway/server.py`) had the same two gaps; `/v1/events` long-polls hold a handler thread for up to 30 s. | FIXED |
 | R4 | Fail-closed robustness | After R2, an idle-timeout error exposed a latent bug: the relay's `log_message` dereferenced `self.command`, which does not exist when the request line was never parsed → `AttributeError` traceback per idle client. | FIXED |
 | R5 | CI resource guard | 11 unclaimed workflows (12 jobs) had no `timeout-minutes`; a hung pip/install/test would run for GitHub's 6-hour default. | FIXED |
@@ -39,11 +39,11 @@ owner-scoped path; **BLOCKED** = external, not an ICARUS-owned defect.
 | R7 | CI contract | Nothing prevented a new workflow from reintroducing R5/R6, `pull_request_target`, a floating action ref, or an unserialized main-push job. The contract test now enforces per-job exemptions, a write-scope invariant (a write token only where `main` is pushed) and self-destructing exemptions. | FIXED (new contract test) |
 | R8 | Runtime recovery | `Plant.reap_and_restart` (the only automatic engine respawn path) had no regression coverage: backoff growth, 30 s ceiling, stop handling and "do not launch a never-started service" were untested. | FIXED (tests only) |
 | R9 | Security boundary | The relay's response sender (`_respond`) did not absorb a client abort, and the 502 path is itself reached from an `except` block. A client that aborts before the loopback answer is written produced an unhandled `ConnectionResetError` traceback (reproduced: "Exception occurred during processing of request" with a full stack). | FIXED |
-| H1 | CI (reserved) | `.github/workflows/test.yml` has no workflow-level `permissions:` and its `engine` / `engine-windows` jobs have no timeout. Its Windows job also runs a hand-maintained test-file list, so new tests silently do not run on Windows. | HANDOFF |
+| H1 | CI (reserved) | `.github/workflows/test.yml` has no workflow-level `permissions:` and its `engine` / `engine-windows` jobs have no timeout. Its Windows job also runs a hand-maintained test-file list, so new tests silently do not run on Windows — including all four added here: `test_ingress_resource_guards.py`, `test_push_egress.py`, `test_plant_supervisor_recovery.py`, `test_workflow_hardening.py`. | HANDOFF |
 | H2 | Runtime recovery | `icarus_plant/supervisor.py` restarts a permanently failing service forever (capped 30 s backoff, `restarts` unbounded). Availability-friendly for a paper engine but it is an infinite crash-loop by design; a bounded "give up + status=CRASH_LOOP" policy needs owner intent. | HANDOFF |
 | H3 | CI reliability | `live-engine-federation-gate.yml` persists to `main` under a workflow-level `concurrency` group with `cancel-in-progress: true`; a newer run can cancel an in-flight acceptance persist. Push is atomic and retried, so no corruption, but the receipt may not land. | HANDOFF |
 | H4 | CI supply chain | All `uses:` references are major-version tags (`@v4`, `@v5`), not commit SHAs. The new contract test only forbids floating branches (`@main`/`@master`/`@latest`). Full SHA pinning is a separate, repo-wide decision. | HANDOFF |
-| H5 | Resource guard | `icarus_engine/server.py` (`ResearchHTTPServer`) still has no in-flight cap and no idle timeout of its own; the relay cap bounds tunnel traffic, not a local process or a second tunnel. Reported, not changed (large, actively claimed surface). | HANDOFF |
+| H5 | Resource guard | `icarus_engine/server.py` (`ResearchHTTPServer`) sets a 30 s handler timeout (`server.py:1360`) but still has no in-flight cap; the relay cap bounds tunnel traffic, not a local process or a second tunnel. Reported, not changed (large, actively claimed surface). | HANDOFF |
 | B1 | Coordination | This workspace has no credential for `reppiks490/icarus-owner-actions` (anonymous clone works; `git push --dry-run` → `could not read Username`). The RELIABILITY claim/complete records therefore live in the repo outbox, not the canonical bus. | BLOCKED |
 
 Owner-dependent items (phone pairing, `warm:true` observation, PC restart) were skipped as
@@ -149,9 +149,12 @@ dependency): 20 workflows, 0 parse errors, every non-reserved job has an integer
 
 Code (behaviour-preserving except at the failure boundary):
 
-* `icarus_engine/phone_access_proxy.py` — `timeout=30` handler window, `PhoneRelayServer` with a
-  32-request in-flight cap and explicit `503` overflow answer, overflow-safe log helper, and a
-  response sender that absorbs client aborts (R4, R9).
+* `icarus_engine/bounded_http.py` — new shared `BoundedThreadingHTTPServer` (in-flight cap,
+  explicit 503 overflow, exact-once release, backlog). One owner instead of two copies; the
+  gateway imports it, which is safe because both packages ship in the same distribution.
+* `icarus_engine/phone_access_proxy.py` — `timeout=30` handler window, `PhoneRelayServer` built on
+  the shared bounded server, overflow-safe log helper, and a response sender that absorbs client
+  aborts (R4, R9).
 * `icarus_mobile_gateway/server.py` — same guards for the gateway (`request_timeout`,
   `max_inflight` keyword arguments on `make_server`; defaults 30 s / 32).
 * `icarus_mobile_gateway/push.py` — push requests bypass ambient proxies and never follow

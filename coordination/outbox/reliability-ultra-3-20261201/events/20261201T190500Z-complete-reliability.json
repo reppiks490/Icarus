@@ -5,9 +5,10 @@
   "at_utc": "2026-12-01T19:05:00Z",
   "type": "COMPLETE",
   "phase": "reliability-audit-and-repair",
-  "summary": "RELIABILITY worker completed a bounded audit of CI, local HTTP ingress, push egress and runtime-recovery policy. Eight gaps were repaired with fail-closed regressions (20 new tests); five are handed off because they sit in reserved, owner-scoped or large-claimed paths; one is an external credential blocker for bus publication. No live restart, trading authority, provider collection or merge.",
+  "summary": "RELIABILITY worker completed a bounded audit of CI, local HTTP ingress, push egress and runtime-recovery policy. Nine gaps (R1-R9) were repaired with fail-closed regressions (20 new tests); five are handed off because they sit in reserved, owner-scoped or large-claimed paths; one is an external credential blocker for bus publication. No live restart, trading authority, provider collection or merge.",
   "repos": ["reppiks490/Icarus"],
   "paths": [
+    "icarus_engine/bounded_http.py",
     "icarus_engine/phone_access_proxy.py",
     "icarus_mobile_gateway/server.py",
     "icarus_mobile_gateway/push.py",
@@ -17,6 +18,7 @@
     "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
   ],
   "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/bounded_http.py"},
     {"repo": "reppiks490/Icarus", "path": "icarus_engine/phone_access_proxy.py"},
     {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/server.py"},
     {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/push.py"},
@@ -39,7 +41,7 @@
     "Verification: 8 pre-existing security/recovery suites pass; 20 new tests across 4 files pass (3 repeat runs for the timing-sensitive ingress suite); all 20 workflows parse with PyYAML and every non-reserved job has an integer timeout.",
     "Detail and exact commands: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
   ],
-  "next_action": "Lead: release the test.yml reservation to apply H1 (workflow permissions + two job timeouts + Windows test-list drift). Owner decision needed for H2 (bounded crash-loop policy), H3 (cancel-in-progress on acceptance persistence) and H4 (action SHA pinning).",
+  "next_action": "Lead: release the test.yml reservation to apply H1 (workflow permissions + two job timeouts + Windows test-list drift, including the four new test files). Owner decision needed for H2 (bounded crash-loop policy), H3 (cancel-in-progress on acceptance persistence), H4 (action SHA pinning) and H5 (in-flight cap for the engine server).",
   "coordination_mode": "independent",
   "cooperates_with": []
 }

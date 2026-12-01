@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+# The bounded server lives in the engine package so the relay and the gateway
+# share one implementation; both are installed by the same distribution.
+from icarus_engine.bounded_http import BoundedThreadingHTTPServer
+
 from .audit import GatewayAuditLog
 from .auth import AuthError, SessionSigner, load_or_create_key
 from .proxy import UpstreamClient, UpstreamError
@@ -413,38 +417,9 @@ def make_server(
 
             return self._json(404, {"detail": "unknown mobile resource"})
 
-    class GatewayHTTPServer(ThreadingHTTPServer):
-        daemon_threads = True
-        request_queue_size = 32
-
+    class GatewayHTTPServer(BoundedThreadingHTTPServer):
         def __init__(self, server_address, handler_class, *, inflight_limit: int):
-            super().__init__(server_address, handler_class)
-            self._inflight = threading.BoundedSemaphore(
-                max(1, min(int(inflight_limit), 256))
-            )
-
-        def process_request(self, request, client_address) -> None:
-            if not self._inflight.acquire(blocking=False):
-                try:
-                    request.sendall(
-                        b"HTTP/1.1 503 Service Unavailable\r\n"
-                        b"Content-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n"
-                    )
-                except OSError:
-                    pass
-                self.shutdown_request(request)
-                return
-            try:
-                super().process_request(request, client_address)
-            except BaseException:
-                self._inflight.release()
-                raise
-
-        def process_request_thread(self, request, client_address) -> None:
-            try:
-                super().process_request_thread(request, client_address)
-            finally:
-                self._inflight.release()
+            super().__init__(server_address, handler_class, max_inflight=inflight_limit)
 
         def server_close(self) -> None:
             self.gateway_context.cache.close()  # type: ignore[attr-defined]

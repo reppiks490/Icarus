@@ -10,9 +10,10 @@ from __future__ import annotations
 import argparse
 import http.client
 import logging
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
+
+from .bounded_http import BoundedThreadingHTTPServer, DEFAULT_MAX_INFLIGHT
 
 LOG = logging.getLogger("icarus.phone_access_proxy")
 _MAX_REQUEST_BYTES = 8 * 1024 * 1024
@@ -21,7 +22,7 @@ _MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 # able to hold an unlimited number of handler threads (connection flood) or keep
 # a thread forever by never finishing its request headers (slowloris).
 _IDLE_TIMEOUT_SECONDS = 30.0
-_MAX_INFLIGHT_REQUESTS = 32
+_MAX_INFLIGHT_REQUESTS = DEFAULT_MAX_INFLIGHT
 _PHONE_ORIGIN = "https://icarus-command-center-mobile.cloudyrook1.chatgpt.site"
 _CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
 _CORS_HEADERS = {
@@ -241,41 +242,12 @@ def create_handler(*, engine_port: int, gateway_port: int,
     return PhoneAccessHandler
 
 
-class PhoneRelayServer(ThreadingHTTPServer):
+class PhoneRelayServer(BoundedThreadingHTTPServer):
     """Loopback relay with a bounded worker pool and explicit overflow answer."""
-
-    daemon_threads = True
-    request_queue_size = 32
 
     def __init__(self, server_address, handler_class, *,
                  max_inflight: int = _MAX_INFLIGHT_REQUESTS):
-        super().__init__(server_address, handler_class)
-        self._inflight = threading.BoundedSemaphore(max(1, min(int(max_inflight), 256)))
-
-    def process_request(self, request, client_address) -> None:
-        if not self._inflight.acquire(blocking=False):
-            # Refuse before a thread or handler exists; the caller gets a real
-            # HTTP answer instead of a dropped or queued-then-timed-out socket.
-            try:
-                request.sendall(
-                    b"HTTP/1.1 503 Service Unavailable\r\n"
-                    b"Content-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n"
-                )
-            except OSError:
-                pass
-            self.shutdown_request(request)
-            return
-        try:
-            super().process_request(request, client_address)
-        except BaseException:
-            self._inflight.release()
-            raise
-
-    def process_request_thread(self, request, client_address) -> None:
-        try:
-            super().process_request_thread(request, client_address)
-        finally:
-            self._inflight.release()
+        super().__init__(server_address, handler_class, max_inflight=max_inflight)
 
 
 def main(argv: list[str] | None = None) -> int:
