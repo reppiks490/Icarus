@@ -9,6 +9,7 @@ was set by the operator, not inferred from a run that happened to produce it.
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 from dataclasses import dataclass
 
@@ -95,7 +96,7 @@ class Goal:
                 return False
             if legs > 0 and any(not _finite_number(tune.get(field)) for field in _RUNNER_TUNE_FIELDS):
                 return False
-        if "error" in hold:
+        if "error" in hold or metric_coherence_problems(hold, tune):
             return False
         if (type(hold["trades"]) is not int or hold["trades"] < 0
                 or type(legs) is not int or legs < 0):
@@ -243,6 +244,9 @@ class Goal:
         missing = _missing_hold(hold)
         if missing:
             return [f"{field.replace('_', '-')} missing or non-numeric" for field in missing]
+        problems = metric_coherence_problems(hold)
+        if problems:
+            return problems
         gaps = []
         if hold.get("win_rate", 0) < self.min_win_rate:
             gaps.append(f"win {hold.get('win_rate',0):.1f}<{self.min_win_rate}")
@@ -365,6 +369,61 @@ _HOLD_FIELDS = (
 _RUNNER_HOLD_FIELDS = ("runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate")
 _TUNE_FIELDS = ("win_rate", "expectancy")
 _RUNNER_TUNE_FIELDS = ("runner_win_rate", "tp_gap_pp")
+
+
+# A metric that cannot describe a trade tape is rejected here, not only in the
+# assess wrapper. Both surfaces import this one implementation.
+_PERCENT_FIELDS = ("win_rate", "positive_block_rate", "runner_win_rate",
+                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate")
+# top_decile_share is a share of net profit: a concentrated tape can exceed 100%
+# when the rest of the book loses, so only a negative value is impossible.
+_NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
+                       "streak_vs_random", "streak_ratio", "mean_run_ratio",
+                       "hold_asymmetry", "hold_drift", "tp_gap_pp", "top_decile_share")
+
+def metric_coherence_problems(hold, tune=None) -> list[str]:
+    """Impossible percentages, counts and TP structure the threshold comparisons cannot catch."""
+    problems = []
+    reports = (("hold", hold), ("tune", tune)) if isinstance(tune, dict) else (("hold", hold),)
+    for prefix, report in reports:
+        if not isinstance(report, dict):
+            continue
+        for field in _PERCENT_FIELDS:
+            value = report.get(field)
+            if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
+                if not 0.0 <= value <= 100.0:
+                    problems.append(f"{prefix}.{field} must be within 0..100")
+        for field in _NONNEGATIVE_FIELDS:
+            value = report.get(field)
+            if (isinstance(value, Real) and not isinstance(value, bool)
+                    and math.isfinite(value) and value < 0.0):
+                problems.append(f"{prefix}.{field} cannot be negative")
+        gap = report.get("tp_gap_pp")
+        if isinstance(gap, Real) and not isinstance(gap, bool) and math.isfinite(gap) and gap > 100.0:
+            problems.append(f"{prefix}.tp_gap_pp cannot exceed 100")
+        tp1, tp2 = report.get("tp1_rate"), report.get("tp2_rate")
+        if (isinstance(tp1, Real) and not isinstance(tp1, bool) and math.isfinite(tp1)
+                and isinstance(tp2, Real) and not isinstance(tp2, bool) and math.isfinite(tp2)
+                and isinstance(gap, Real) and not isinstance(gap, bool) and math.isfinite(gap)
+                and abs(gap - abs(tp1 - tp2)) > 1e-6):
+            problems.append(f"{prefix}.tp_gap_pp differs from |tp1_rate - tp2_rate|")
+    legs, trades = hold.get("runner_legs"), hold.get("trades")
+    for name, value in (("trades", trades), ("runner_legs", legs)):
+        if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
+            if type(value) is not int or value < 0:
+                problems.append(f"hold.{name} must be a nonnegative integer")
+    if (isinstance(legs, Real) and not isinstance(legs, bool) and math.isfinite(legs)
+            and isinstance(trades, Real) and not isinstance(trades, bool) and math.isfinite(trades)
+            and legs > trades):
+        problems.append("hold.runner_legs exceeds hold.trades")
+    tp2 = hold.get("tp2_rate")
+    if isinstance(tp2, Real) and not isinstance(tp2, bool) and math.isfinite(tp2):
+        if isinstance(legs, int) and isinstance(trades, int) and trades > 0:
+            if legs == 0 and tp2 > 0.0:
+                problems.append("hold.tp2_rate requires a runner leg")
+            elif tp2 > 100.0 * legs / trades + 1e-9:
+                problems.append("hold.tp2_rate exceeds the runner-position share")
+    return problems
 
 
 def _missing_hold(hold) -> list[str]:

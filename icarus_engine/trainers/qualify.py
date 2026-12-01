@@ -134,7 +134,8 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
     if xgb_slot.rows_sha256(labeled) != d["rows_sha256"]:
         return "BLOCKED_IDENTITY_MISMATCH", "artifact was trained on different rows"
     try:
-        if xgb_slot.split_bounds(labeled) != {k: s[k] for k in xgb_slot.split_bounds(labeled)}:
+        split_bounds = xgb_slot.split_bounds(labeled)
+        if split_bounds != {k: s[k] for k in split_bounds}:
             return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries differ from the rows' 60/20/20 split"
         train_rows, valid_rows, hold = xgb_slot.slices(labeled)
     except (ValueError, KeyError):

@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from numbers import Real
 
-from .operator_goal import GOAL
+from .operator_goal import GOAL, metric_coherence_problems
 
 
 SOURCE_COMMIT = "6e0da3524f20c859129fdd2e122a96be45d55cb4"
@@ -19,52 +19,9 @@ TUNE_FIELDS = frozenset({"win_rate", "expectancy"})
 RUNNER_HOLD_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate"})
 RUNNER_TUNE_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp"})
 
-# Percentages the operator rules compare against. A value outside 0..100 is not
-# a better number, it is a metric that cannot describe a trade tape.
-_PERCENT_FIELDS = ("win_rate", "positive_block_rate", "runner_win_rate",
-                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate")
-# top_decile_share is a share of net profit, not a bounded rate: a concentrated
-# tape can exceed 100% when the rest of the book loses. Only a negative value is
-# impossible; the operator's 65% ceiling handles the rest.
-_NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
-                       "streak_vs_random", "streak_ratio", "mean_run_ratio",
-                       "hold_asymmetry", "hold_drift", "tp_gap_pp", "top_decile_share")
-# A gap between two 0..100 leg rates cannot exceed 100 percentage points.
-_MAX_FIELDS = {"tp_gap_pp": 100.0}
-
-
 def _incoherent_metrics(hold, tune):
-    """Impossible percentages and runner counts the threshold comparisons cannot catch."""
-    problems = []
-    for prefix, report in (("hold", hold), ("tune", tune)):
-        for field in _PERCENT_FIELDS:
-            if field in report:
-                value = report[field]
-                if (isinstance(value, Real) and not isinstance(value, bool)
-                        and math.isfinite(value) and not 0.0 <= value <= 100.0):
-                    problems.append(f"{prefix}.{field} must be within 0..100")
-        for field in _NONNEGATIVE_FIELDS:
-            if field in report:
-                value = report[field]
-                if (isinstance(value, Real) and not isinstance(value, bool)
-                        and math.isfinite(value) and value < 0.0):
-                    problems.append(f"{prefix}.{field} cannot be negative")
-        for field, ceiling in _MAX_FIELDS.items():
-            if field in report:
-                value = report[field]
-                if (isinstance(value, Real) and not isinstance(value, bool)
-                        and math.isfinite(value) and value > ceiling):
-                    problems.append(f"{prefix}.{field} cannot exceed {ceiling:g}")
-    legs, trades = hold["runner_legs"], hold["trades"]
-    if legs > trades:
-        problems.append("hold.runner_legs exceeds hold.trades")
-    tp2 = hold.get("tp2_rate")
-    if isinstance(tp2, Real) and not isinstance(tp2, bool) and math.isfinite(tp2):
-        if legs == 0 and tp2 > 0.0:
-            problems.append("hold.tp2_rate requires a runner leg")
-        elif trades > 0 and tp2 > 100.0 * legs / trades + 1e-9:
-            problems.append("hold.tp2_rate exceeds the runner-position share")
-    return problems
+    """Shared with the pinned gate so direct calls enforce the same coherence."""
+    return metric_coherence_problems(hold, tune)
 
 
 def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):

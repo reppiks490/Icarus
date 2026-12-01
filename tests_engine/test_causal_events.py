@@ -95,5 +95,9 @@ def test_asset_scoped_events_do_not_contaminate_another_symbol():
     assert event_features_asof(ts, [aapl], "NQ")["event_n"] == 0
     assert event_features_asof(ts, [aapl], "AAPL")["earnings"] == 1
     assert event_features_asof(ts, [cpi], "NQ")["cpi"] == 1
-    assert event_features_asof(ts, [cpi], "ETHUSD")["cpi"] == 1
+    assert event_features_asof(ts, [cpi], "GC")["cpi"] == 0
+    assert event_features_asof(ts, [cpi], "ETH")["cpi"] == 0
+    crypto = dict(cpi, kind="other", name="crypto event", scope="crypto")
+    assert event_features_asof(ts, [crypto], "NQ")["event_n"] == 0
+    assert event_features_asof(ts, [crypto], "ETH")["event_n"] == 1
     assert event_features_asof(ts, [aapl])["earnings"] == 1

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import csv, os
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 # Fallback only if Inputs cannot import. Prefer Inputs().fomc_dates.
@@ -74,17 +75,42 @@ def load_events(root=None):
     events.sort(key=lambda e: e["ts"])
     return events
 
-_BROAD_SCOPES = {"all", "rates", "equity", "equities", "metals", "dollar", "macro",
-                 "index", "indices", "crypto", "energy", "fx", "bonds", "commodities"}
+# Scope words are taxonomy aliases, not a second asset registry. The asset's
+# own kind/asset_class comes from icarus_engine.assets; unknown assets match only
+# an exact symbol token, never a category token.
+_SCOPE_CLASSES = {
+    "equity": {"equity_index"}, "equities": {"equity_index"},
+    "index": {"equity_index"}, "indices": {"equity_index"},
+    "metal": {"metal"}, "metals": {"metal"}, "energy": {"energy"},
+    "fx": {"fx"}, "currencies": {"fx"}, "dollar": {"fx", "rates"},
+    "rates": {"rates"}, "bonds": {"rates"},
+    "crypto": {"crypto_spot", "crypto_futures"}, "commodities": {"metal", "energy"},
+}
+
+
+@lru_cache(maxsize=256)
+def _asset_classes(asset):
+    try:
+        from icarus_engine.assets import resolve
+        spec = resolve(str(asset))
+    except (ImportError, ValueError, TypeError):
+        return frozenset()
+    return frozenset({str(spec.kind).lower(), str(spec.asset_class).lower()} - {""})
+
 
 def _scope_applies(event, asset):
-    """A scoped event belongs to its named asset or to a broad market group. An empty asset asks for every event
-    (feature discovery), while a specific asset must not inherit another symbol's earnings or company event."""
+    """A scoped event belongs to its named asset or to that asset's market class. An empty asset asks for every
+    event (feature discovery), while a specific asset must not inherit another symbol's earnings or company event."""
     scope = str(event.get("scope") or "all").strip().lower()
-    if not asset or scope in ("", "all"):
+    if not asset or scope in ("", "all", "macro"):
         return True
     tokens = {part.strip() for part in scope.split(",") if part.strip()}
-    return str(asset).strip().lower() in tokens or bool(tokens & _BROAD_SCOPES)
+    name = str(asset).strip().lower()
+    if name in tokens or str(scope) == name:
+        return True
+    classes = _asset_classes(asset)
+    return any(token == "all" or token in classes or bool(classes & _SCOPE_CLASSES.get(token, set()))
+               for token in tokens)
 
 def window_hits(ts, events, pre_sec=6*3600, post_sec=20*3600, *, asset=""):
     return [e for e in events if ts - pre_sec <= e["ts"] <= ts + post_sec and _scope_applies(e, asset)]
