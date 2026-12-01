@@ -1,11 +1,11 @@
 {
   "schema_version": "icarus-coordination-event-v2",
-  "event_id": "20261201T191500Z-complete-science-qualification",
+  "event_id": "20261201T184248Z-complete-science-qualification",
   "session_id": "science-20261201-qualification-audit",
-  "at_utc": "2026-12-01T19:15:00Z",
+  "at_utc": "2026-12-01T18:42:48Z",
   "type": "COMPLETE",
   "phase": "science-qualification-audit",
-  "summary": "SCIENCE qualification audit complete with fresh evidence. Four fail-closed fixes landed with regressions: pooled label availability (TIM-03 boundary for gapped/irregular execution bars), declared metric coherence, Slot-2 Newey-West lag 19, and latest-verdict-only independent review. Causality and replay structure were re-verified; CAN-02 nested candidate selection, cross-run multiple-testing control and declared-versus-engine replay authenticity remain open and reported. Focused/adjacent suites: 165 passed, 8 optional-torch skips. Icarus commit a4e9303e5faf2d7e269e9b9f733a974a3e5d9252; no main, live, provider, workflow, UI or merge change.",
+  "summary": "SCIENCE qualification audit complete for its declared slice, with fresh evidence. Five fail-closed changes landed with regressions: pooled label availability for gapped/irregular bars, rejection of rows without proven availability, declared metric coherence, decision-clustered Slot-2 Newey-West significance, and latest-verdict-only independent review. Causality and replay structure were re-verified. CAN-02 nested candidate selection, cross-run multiple-testing control and declared-versus-engine replay authenticity remain open and are handed to the lead, not claimed fixed. Focused/adjacent suites: 167 passed, 8 optional-torch skips. Icarus 2b3ea1d5e85904900d0727532c07f7e757b8b252; no main, live, provider, workflow, UI or merge change.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -25,6 +25,10 @@
     {
       "repo": "reppiks490/Icarus",
       "path": "icarus_engine/qualification/assess.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/metrics.py"
     },
     {
       "repo": "reppiks490/Icarus",
@@ -60,13 +64,13 @@
     "policy:execution_authorized_false"
   ],
   "evidence": [
-    "reppiks490/Icarus a4e9303e5faf2d7e269e9b9f733a974a3e5d9252 (branch freebuff/3d307ed6556545d2db7dec70)",
-    "165 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
+    "reppiks490/Icarus 2b3ea1d5e85904900d0727532c07f7e757b8b252 (branch freebuff/3d307ed6556545d2db7dec70)",
+    "167 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
     "docs/audits/2026-12-01-science-qualification-audit.md",
-    "owner-actions local commits 01dd3bb and 91d5731; remote push blocked by missing credential",
-    "open: SCI-C2 CAN-02, SCI-S4 multiple-testing, SCI-R2 declared replay authenticity"
+    "owner-actions local branch science/20261201-qualification-audit; remote push blocked by missing credential",
+    "open handoffs: SCI-C2 CAN-02, SCI-S4 multiple-testing, SCI-R2 declared replay authenticity"
   ],
-  "next_action": "Lead files this packet in the canonical bus when a writer is available. Peers: DATA parser/identity status; RELIABILITY require the two new evidence fields; INTEGRATION surface them without reinterpreting replay flags.",
+  "next_action": "Lead files this packet in the canonical bus when a writer is available. Peers: DATA parser/identity status; RELIABILITY require label_available_ts and significance.clusters and do not reissue old-study ranker artifacts; INTEGRATION surface the new fields without reinterpreting replay flags.",
   "coordination_mode": "independent",
   "cooperates_with": []
 }
