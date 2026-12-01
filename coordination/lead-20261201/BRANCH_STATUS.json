@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T22:00:00Z",
+  "generated_at_utc": "2026-12-01T22:10:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
@@ -137,7 +137,8 @@
       "integration": "37931ec3",
       "reliability": "e39ef7cd",
       "data_after_conflict_resolution": "236f09f2",
-      "g3_reconciliation": "13730904"
+      "g3_reconciliation": "5e657c67",
+      "g3_initial_union": "13730904"
     },
     "conflict_paths": 10,
     "conflict_resolution": "scratch-only: took DATA's side for all 10 paths; deliberate re-apply of reverted 6c377c33; no real merge",
@@ -153,14 +154,18 @@
       "cross_lane_smoke": "96 passed, 1 skipped",
       "merged_bus_validate": "valid: 2 sessions, 13 events, 2 summaries"
     },
-    "g3_code_merge": "INDEX v2 (2 sessions, 13 events) plus index-test union; exact diff in G3_TEST_WIDENING.patch",
-    "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks"
+    "g3_code_merge": "INDEX v2 (2 sessions, 13 events) plus the order-preserving index-test union; exact diff generated from 236f09f2..5e657c67 in G3_TEST_WIDENING.patch",
+    "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks",
+    "event_g3_note": "The 214500 event records the initial union at 13730904; the shipped patch is the later order-preserving commit 5e657c67."
   },
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "rehearsal_record_note": "dbaca087 is the commit that first carried the merged-rehearsal evidence; ccf7fb81 is the audit correction commit. These fields are historical, not a mutable current-tip claim.",
+  "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 was the first audit correction; 4d660564 was the last audited correction. The G3 patch is generated from 236f09f2..5e657c67, not the earlier 13730904 initial union.",
   "correction_record_commit": "ccf7fb81",
-  "remote_head_verified": "ccf7fb81",
-  "remote_head_verified_at_utc": "2026-12-01T22:00:00Z",
+  "remote_head_verified": "4d660564",
+  "remote_head_verified_at_utc": "2026-12-01T22:10:00Z",
   "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip.",
-  "generated_at_note": "Rehearsal/audit snapshot; the branch may advance, verify with git ls-remote."
+  "generated_at_note": "Last-audited snapshot; later documentation commits may follow; verify with git ls-remote.",
+  "latest_correction_record_commit": "4d660564",
+  "last_audited_commit": "4d660564",
+  "latest_correction_record_note": "4d660564 is the last commit verified by the final audit; the branch may advance with later documentation fixes, so use git ls-remote for the live tip."
 }

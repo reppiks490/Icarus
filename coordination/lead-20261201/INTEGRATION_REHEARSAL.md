@@ -16,7 +16,12 @@ into `/tmp` so the source worktree's Git config was not changed. Scratch base:
 | 1 | INTEGRATION `17c29054` | `37931ec3` | clean |
 | 2 | RELIABILITY `05b5a4fd` | `e39ef7cd` | clean |
 | 3 | DATA `7509fbe4` | `236f09f2` | **10 conflict paths**, resolved in DATA's favor in scratch |
-| 4 | G3 index + test union | `13730904` | scratch-only reconciliation |
+| 4 | G3 index + initial union | `13730904` | scratch-only reconciliation |
+| 5 | G3 order-preserving test | `5e657c67` | final patch commit |
+
+The `214500` bus event names `13730904` as the initial G3 union; the shipped
+`G3_TEST_WIDENING.patch` is generated from `236f09f2..5e657c67`, the final
+order-preserving test commit.
 
 The DATA conflicts are the expected consequence of `main` reverting
 `6c377c33` while DATA builds on it. They are not a surprise worker collision,

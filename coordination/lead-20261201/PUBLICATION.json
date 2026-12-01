@@ -18,9 +18,12 @@
   "bus_publication": "LOCAL_MIRROR_ONLY_BLOCKED_NO_CREDENTIAL",
   "note": "The initial packet is packet_commit; later corrections are append-only. The latest correction is latest_packet_event. Do not treat packet_commit as the current export; use the branch tip and the event stream. The live remote tip is verified with git ls-remote. Merged-rehearsal evidence is scratch-only and does not authorize a merge.",
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
-  "rehearsal_record_note": "dbaca087 is the commit that first carried the merged-rehearsal evidence; ccf7fb81 is the audit correction commit. These fields are historical, not a mutable current-tip claim.",
+  "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 was the first audit correction; 4d660564 was the last audited correction. The G3 patch is generated from 236f09f2..5e657c67, not the earlier 13730904 initial union.",
   "correction_record_commit": "ccf7fb81",
-  "remote_head_verified": "ccf7fb81",
-  "remote_head_verified_at_utc": "2026-12-01T22:00:00Z",
-  "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip."
+  "remote_head_verified": "4d660564",
+  "remote_head_verified_at_utc": "2026-12-01T22:10:00Z",
+  "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip.",
+  "latest_correction_record_commit": "4d660564",
+  "last_audited_commit": "4d660564",
+  "latest_correction_record_note": "4d660564 is the last commit verified by the final audit; the branch may advance with later documentation fixes, so use git ls-remote for the live tip."
 }

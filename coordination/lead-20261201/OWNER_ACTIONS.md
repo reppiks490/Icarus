@@ -67,8 +67,8 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
   reproduced. No reserved path edited. H1–H5 below remain decisions.
 - **INTEGRATION** `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054`: 42 tests
   reproduced; three-lane mirror validates. The combined scratch merge is not
-  clean: it has the same 10 DATA conflict paths; the G3 code patch is ready and
-  measured at 233/1 → 234. Merge only after owner review of that conflict
+  clean: it has the same 10 DATA conflict paths; the G3 code patch is ready (A3
+  and `INTEGRATION_REHEARSAL.md`). Merge only after owner review of that conflict
   resolution, exact-head CI, and the relay-stage G3 checks.
 
 No automatic merge, no force push, no write to `main` from this chat. The lead
