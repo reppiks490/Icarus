@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T21:30:00Z",
+  "generated_at_utc": "2026-12-01T21:47:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
-  "latest_packet_event": "20261201T214000Z-update-ownership-holds-and-packet-reservation",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214000Z-update-ownership-holds-and-packet-reservation.json",
+  "latest_packet_event": "20261201T214500Z-update-merged-rehearsal-g3",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214500Z-update-merged-rehearsal-g3.json",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
@@ -21,7 +21,7 @@
     "head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
     "tree": "f0c7b951e59c27f865ead01f4a99f92871a7225b",
     "reverted_commit": "6c377c33ef0e13710c6affcb31c6f69ac809d25b",
-    "note": "main tree equals pre-incident c9bf2c4e tree; DATA carries 6c377c33 as an ancestor, so merging DATA deliberately re-applies the repair"
+    "note": "main tree equals pre-incident c9bf2c4e tree; DATA carries 6c377c33 as an ancestor, so merging DATA deliberately re-applies the repair. Scratch rehearsal: INTEGRATION and RELIABILITY merge clean; DATA produces 10 conflict paths in sessions/summaries/readiness doc/discovery registry/tests, resolved in DATA's favor only in scratch."
   },
   "worker_lanes": {
     "DATA": {
@@ -29,7 +29,7 @@
       "head": "7509fbe459624b06bd5f57d8764c4e8fe695d550",
       "status": "TERMINAL",
       "evidence": "234 passed on the four-target discovery/readiness/bus/catalog command",
-      "merge": "HOLD: deliberate re-apply of reverted 6c377c33; owner PR and exact-head CI required"
+      "merge": "HOLD: deliberate re-apply of reverted 6c377c33; owner PR and exact-head CI required. Scratch merge found 10 conflict paths; resolved DATA-side in scratch only."
     },
     "SCIENCE": {
       "branch": null,
@@ -50,7 +50,7 @@
       "head": "17c29054c697974cc14e611064ee9998bef048ed",
       "status": "TERMINAL",
       "evidence": "42 passed; three-lane union 21 events, 3 sessions, 2 summaries valid with zero conflicts",
-      "merge": "HOLD: G3 index/test reconciliation before a combined merge"
+      "merge": "HOLD: G3 index/test reconciliation before a combined merge; code-merge G3 proven in scratch (v2 index + index-test union, 234 passed), relay-stage widenings remain."
     }
   },
   "contested_paths": [
@@ -97,21 +97,21 @@
     "worker_events": 21,
     "worker_sessions": 3,
     "worker_summaries": 2,
-    "lead_packet_events": 5,
+    "lead_packet_events": 6,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
-      "events": 26,
+      "events": 27,
       "sessions": 4,
       "summaries": 2
     },
-    "canonical_validator": "PASS on the four-lane relay stage (26 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+    "canonical_validator": "PASS on the four-lane relay stage after the appended merged-rehearsal event (27 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
   },
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",
     "SCIENCE has published no branch or receipt",
     "test.yml and top-level README.md are under active canonical reservations; lead claims neither and edits neither",
-    "DATA merge re-applies reverted 6c377c33 and needs an owner-authorized PR plus exact-head CI",
-    "G3 mirror index and three DATA test assertions must be reconciled at merge time",
+    "DATA merge re-applies reverted 6c377c33, produces 10 conflict paths, and needs an owner-authorized PR plus exact-head CI",
+    "G3 code-merge is reconciled in scratch (v2 INDEX + index-test union, 234 passed); relay-stage session-extras/secret-regex widenings remain owner checks",
     "RELIABILITY H1 is blocked by the active test.yml reservation; H2-H5 need owner intent",
     "hosted CI, including 88 dashboard-browser ids, cannot run in this sandbox",
     "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
@@ -124,5 +124,36 @@
     "merge_authorized": false,
     "force_push": false,
     "restart_authorized": false
+  },
+  "integration_rehearsal": {
+    "status": "SCRATCH_ONLY",
+    "scratch_base": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "merge_order": [
+      "INTEGRATION 17c29054c697974cc14e611064ee9998bef048ed",
+      "RELIABILITY 05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+      "DATA 7509fbe459624b06bd5f57d8764c4e8fe695d550"
+    ],
+    "merge_commits": {
+      "integration": "37931ec3",
+      "reliability": "e39ef7cd",
+      "data_after_conflict_resolution": "236f09f2",
+      "g3_reconciliation": "13730904"
+    },
+    "conflict_paths": 10,
+    "conflict_resolution": "scratch-only: took DATA's side for all 10 paths; deliberate re-apply of reverted 6c377c33; no real merge",
+    "before_g3": {
+      "data": "233 passed, 1 failed (v1 single-session INDEX assertion)",
+      "reliability": "22 passed",
+      "integration": "42 passed"
+    },
+    "after_g3": {
+      "data": "234 passed",
+      "reliability": "22 passed",
+      "integration": "42 passed",
+      "cross_lane_smoke": "96 passed, 1 skipped",
+      "merged_bus_validate": "valid: 2 sessions, 13 events, 2 summaries"
+    },
+    "g3_code_merge": "INDEX v2 (2 sessions, 13 events) plus index-test union; exact diff in G3_TEST_WIDENING.patch",
+    "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks"
   }
 }

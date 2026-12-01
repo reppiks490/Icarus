@@ -31,9 +31,10 @@ records.
 ## Counts
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
-The four-lane relay stage (workers plus this packet's one session and five
-events: the initial four plus the appended ownership correction) validates as
-`26 events, 4 sessions, 2 summaries`; compile reports
+The four-lane relay stage (workers plus this packet's one session and six
+events: the initial four, the appended ownership correction, and the appended
+merged-rehearsal update) validates as `27 events, 4 sessions, 2 summaries`;
+compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. Re-run the validator on the
 actual relay tree and use its counts in the relay PR.
 
@@ -44,7 +45,10 @@ actual relay tree and use its counts in the relay PR.
 - `WAITING` — SCIENCE has no branch or receipt; campaign is 3/4.
 - `HANDOFF` — owner relay, merge authorization, G3 and CI decisions.
 - `UPDATE` (appended) — active ownership holds, 86-file/71-entry correction, and
-  whole-packet reservation. Earlier records are unchanged; this is the only
-  correction.
+  whole-packet reservation. Earlier records are unchanged; this was the first
+  appended correction.
+- `UPDATE` (appended) — scratch merged-rehearsal result: 10 DATA conflict paths,
+  G3 code-merge reconciliation, 234/22/42 and 96/1 smoke, merged bus 2/13/2.
+  No merge, push or authority change.
 
 No record grants execution, production-data, merge or restart authority.

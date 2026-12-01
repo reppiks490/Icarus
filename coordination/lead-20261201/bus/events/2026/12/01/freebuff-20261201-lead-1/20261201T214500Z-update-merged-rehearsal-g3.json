@@ -1,0 +1,49 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T214500Z-update-merged-rehearsal-g3",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:45:00Z",
+  "type": "UPDATE",
+  "phase": "merged-rehearsal-and-g3-reconciliation",
+  "summary": "Scratch-only merge rehearsal against main 368ca57f: INTEGRATION 17c29054 merged clean (37931ec3), RELIABILITY 05b5a4fd merged clean (e39ef7cd), DATA 7509fbe4 produced 10 conflict paths because main reverted 6c377c33; resolved in DATA's favor only in scratch (236f09f2). Before G3 the merged tree measured 233 passed / 1 failed on the DATA command, 22 passed on RELIABILITY and 42 passed on INTEGRATION; the only failure was the v1 single-session INDEX assertion. Regenerating INDEX v2 (2 sessions, 13 events) and applying the index-test union (13730904) produced 234 passed, and a runtime/plant/data-contract smoke produced 96 passed / 1 skipped; the merged bus mirror validates as 2 sessions, 13 events, 2 summaries. No worker branch was modified, no merge or push to main occurred, and no authority changed. Relay-stage session-extras and bearer-regex widenings are not exercised by this code merge and remain owner checks.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/INTEGRATION_REHEARSAL.md",
+    "coordination/lead-20261201/G3_TEST_WIDENING.patch",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/OWNER_ACTIONS.md",
+    "coordination/lead-20261201/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "scratch base origin/main 368ca57fb364e3ec1796136c24c78aaf9b0457a3; bundle from remote-tracking refs, no source config changed",
+    "merge commits: 37931ec3 integration clean, e39ef7cd reliability clean, 236f09f2 data after 10 conflicts, 13730904 G3 reconciliation",
+    "pre-G3: DATA 233 passed/1 failed; RELIABILITY 22 passed; INTEGRATION 42 passed",
+    "post-G3: DATA 234 passed; merged bus validate valid with 2 sessions, 13 events, 2 summaries; runtime/plant/data-contract smoke 96 passed, 1 skipped",
+    "exact test diff preserved in coordination/lead-20261201/G3_TEST_WIDENING.patch; index regenerated with integration_audit index",
+    "no merge, no push, no main write, no worker branch modification; execution_authorized=false and production_decision_authorized=false unchanged"
+  ],
+  "next_action": "Owner: review the 10-path DATA conflict disclosure, run exact-head CI, and decide the merge. Lead: hold all merges; relay-stage session-extras and bearer-regex widenings remain untested here.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

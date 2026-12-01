@@ -61,8 +61,8 @@ decision. Absence is never recorded as a pass.
 | G0 | Freeze the branches and verify `main`'s tree after the revert | **PASS** — `main` `368ca57f` tree `f0c7b951…`; DATA carries reverted `6c377c33` as an ancestor |
 | G1 | Lead source review of each lane, not only its tests | **PASS for evidence; merge held** — see `REVIEW_2026-12-01.md` |
 | G2 | Any DATA or RELIABILITY merge is an owner-authorized PR with exact-head CI; no automatic merge, no force push | **OPEN** — DATA merge deliberately re-applies the reverted repair; RELIABILITY has H1–H5 decisions |
-| G3 | Regenerate `coordination/bus/INDEX.json` as v2 and widen the three DATA assertions before a combined merge | **OPEN** — measured `3 failed / 3 passed` → `6 passed` in the integration scratch tree |
-| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (5 events / 1 session, total 26/4/2) to the canonical bus, then validate and compile | **BLOCKED** — no push credential |
+| G3 | Regenerate `coordination/bus/INDEX.json` as v2 and widen the DATA index assertion before a combined merge; relay-stage session-extras/secret-regex checks remain | **PARTIAL** — code merge proven in scratch: 233/1 → 234 passed after v2 index + `G3_TEST_WIDENING.patch`; relay-stage checks not exercised |
+| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (6 events / 1 session, total 27/4/2) to the canonical bus, then validate and compile | **BLOCKED** — no push credential; 27/4/2 validates locally |
 | G5 | Hosted exact-head CI, including the 88 dashboard-browser ids that cannot run in this sandbox | **OPEN** — owner/CI |
 | G6 | Four role receipts, or an explicit owner decision to close without SCIENCE | **OPEN** — 3/4 present |
 

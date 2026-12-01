@@ -42,12 +42,14 @@ The module lives in the bus checkout, so run it from there with `--root`, or set
 `PYTHONPATH=<bus-checkout>`; `cd` into the stage alone gives
 `No module named coordination_fabric`.
 
-Measured on the four-lane relay stage: **26 events, 4 sessions, 2 summaries,
-valid**; compile reports `active: 2, terminal: 2, stale: 1, collisions: 0`. The
-three worker lanes alone measure 21/3/2; this lead packet contributes five
-events (the initial four plus the appended ownership correction). The `stale: 1` is RELIABILITY's
-pre-terminal session clock, not unfinished work. Do **not** run `validate` at a repository
-root: it reports `0 events / 0 sessions / valid: true` and proves nothing.
+Measured on the four-lane relay stage after the appended merged-rehearsal
+event: **27 events, 4 sessions, 2 summaries, valid**; compile reports
+`active: 2, terminal: 2, stale: 1, collisions: 0`. The three worker lanes alone
+measure 21/3/2; this lead packet contributes six events (the initial four, the
+appended ownership correction, and the appended merged-rehearsal update). The
+`stale: 1` is RELIABILITY's pre-terminal session clock, not unfinished work. Do
+**not** run `validate` at a repository root: it reports `0 events / 0 sessions /
+valid: true` and proves nothing.
 
 Then copy the staged `coordination/{sessions,summaries,events}` into
 `reppiks490/icarus-owner-actions` on a branch and open its PR. No force push.
@@ -64,35 +66,48 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
 - **INTEGRATION** `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054`: 42 tests
   reproduced; three-lane mirror validates. Merge only after G3.
 
+The scratch rehearsal in `INTEGRATION_REHEARSAL.md` merged INTEGRATION then
+RELIABILITY cleanly, then DATA with **10 conflict paths** caused by the reverted
+`6c377c33`. It resolved them DATA-side only in `/tmp`, measured 233/1 before G3
+and 234 passed after the v2 index plus index-test union, and validated the merged
+bus at 2 sessions/13 events/2 summaries. This is evidence for an owner PR, not a
+merge authorization.
+
 No automatic merge, no force push, no write to `main` from this chat. The lead
 claims only `coordination/lead-20261201/**`; the pre-existing `test.yml` and
 `README.md` edits are not part of that claim.
 
-## A3. Reconcile the mirror before a combined merge — required
+## A3. Reconcile the mirror before a combined merge — code merge proven, relay open
 
 Handoff dispositions are in `HANDOFF_MATRIX.md`. The current DATA `INDEX.json`
-is single-session and its test asserts
-`listed == actual`; adding another lane fails three assertions. In the
-integration scratch tree, the measured result was `3 failed / 3 passed` before
-and `6 passed` after:
+is single-session and its test asserts `listed == actual`; adding another lane
+fails the index assertion. The scratch merged tree measured **233 passed / 1
+failed** before G3; the only failure was
+`test_index_lists_every_mirrored_record`. After the v2 index and index-test
+union it measured **234 passed**. The exact diff is `G3_TEST_WIDENING.patch`.
 
 1. Regenerate the index as v2:
    `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`
+   (scratch: 2 sessions, 13 events).
 2. Widen the index assertion to union `sessions[].session_record`,
-   `sessions[].summary_record` and `events[]`.
-3. Add the two required session keys to RELIABILITY's session on relay (or widen
-   the session-extras assertion), and use a realistic bearer-token length in the
-   secret regex so security prose is not a false hit.
+   `sessions[].summary_record` and `events[]`; keep an event-name set comparison.
+3. At relay time, still check RELIABILITY's session against the required extras
+   (or widen the session-extras assertion) and use a realistic bearer-token
+   length in the secret regex. The code rehearsal did **not** exercise these
+   two relay-stage checks because RELIABILITY's records live in
+   `coordination/outbox/`, not `coordination/bus/`.
 
 The DATA lane owns `tests_engine/test_coordination_bus_records.py`; this lead did
-not edit another lane's branch. Land the reconciliation with the merge PR.
+not edit another lane's branch. Land the reconciliation with the merge PR and
+keep the scratch conflict resolution out of any automatic merge.
 
 ## A4. Run the hosted exact-head CI — required for closure
 
-This sandbox executed DATA/RELIABILITY/INTEGRATION focused suites but not the 88
-dashboard-browser ids in `tests_engine/test_workspace_dashboard_browser.py`
-(Chromium/Playwright unavailable). The GitHub `tests` workflow with the browser
-job is the closure authority. A local skip is not a substitute.
+This sandbox executed DATA/RELIABILITY/INTEGRATION focused suites and the
+scratch merged-tree rehearsal, but not the 88 dashboard-browser ids in
+`tests_engine/test_workspace_dashboard_browser.py` (Chromium/Playwright
+unavailable). The GitHub `tests` workflow with the browser job is the closure
+authority. A local skip is not a substitute.
 
 ## A5. Decide H1 and the phone-ingress bounds — owner/lead
 

@@ -2,19 +2,19 @@
   "schema_version": "icarus-lead-publication-v1",
   "published_at_utc": "2026-12-01T21:25:00Z",
   "published_at_note": "initial packet push; later corrections are append-only",
-  "latest_packet_event_at_utc": "2026-12-01T21:40:00Z",
+  "latest_packet_event_at_utc": "2026-12-01T21:45:00Z",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "remote_head_after_packet_push": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "current_remote_head_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
-  "latest_packet_event": "20261201T214000Z-update-ownership-holds-and-packet-reservation",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214000Z-update-ownership-holds-and-packet-reservation.json",
+  "latest_packet_event": "20261201T214500Z-update-merged-rehearsal-g3",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214500Z-update-merged-rehearsal-g3.json",
   "main_head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
   "main_unchanged": true,
   "worktree_status_entries": 71,
   "worktree_files": 86,
   "bus_publication": "LOCAL_MIRROR_ONLY_BLOCKED_NO_CREDENTIAL",
-  "note": "The initial packet is packet_commit; later corrections are append-only. The latest correction is latest_packet_event. Do not treat packet_commit as the current export; use the branch tip and the event stream. The live remote tip is verified with git ls-remote."
+  "note": "The initial packet is packet_commit; later corrections are append-only. The latest correction is latest_packet_event. Do not treat packet_commit as the current export; use the branch tip and the event stream. The live remote tip is verified with git ls-remote. Merged-rehearsal evidence is scratch-only and does not authorize a merge."
 }
