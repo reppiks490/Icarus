@@ -329,6 +329,14 @@ def test_qualify_rejects_a_split_policy_that_is_not_the_frozen_walk(trained, tmp
     assert _state(p, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
 
 
+def test_qualify_rejects_tampered_slice_counts_or_claim_bounds(trained, tmp_path):
+    counts = _copy(trained["out"], tmp_path / "counts", edit=lambda d: d.update(n_hold=d["n_hold"] + 1))
+    assert _state(counts, trained) == "BLOCKED_PROVENANCE"
+    bounds = _copy(trained["out"], tmp_path / "bounds",
+                   edit=lambda d: d["holdout_claim"].update(hold_start_ts=d["split"]["hold_start_ts"] + 1))
+    assert _state(bounds, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
+
+
 def test_qualify_will_not_vouch_without_the_dataset(trained):
     assert _state(trained["out"], trained, labeled=None) == "UNKNOWN"
 

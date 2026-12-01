@@ -74,19 +74,31 @@ def load_events(root=None):
     events.sort(key=lambda e: e["ts"])
     return events
 
-def window_hits(ts, events, pre_sec=6*3600, post_sec=20*3600):
-    return [e for e in events if ts - pre_sec <= e["ts"] <= ts + post_sec]
+_BROAD_SCOPES = {"all", "rates", "equity", "equities", "metals", "dollar", "macro",
+                 "index", "indices", "crypto", "energy", "fx", "bonds", "commodities"}
 
-def asof_hits(ts, events, pre_sec=6*3600):
+def _scope_applies(event, asset):
+    """A scoped event belongs to its named asset or to a broad market group. An empty asset asks for every event
+    (feature discovery), while a specific asset must not inherit another symbol's earnings or company event."""
+    scope = str(event.get("scope") or "all").strip().lower()
+    if not asset or scope in ("", "all"):
+        return True
+    tokens = {part.strip() for part in scope.split(",") if part.strip()}
+    return str(asset).strip().lower() in tokens or bool(tokens & _BROAD_SCOPES)
+
+def window_hits(ts, events, pre_sec=6*3600, post_sec=20*3600, *, asset=""):
+    return [e for e in events if ts - pre_sec <= e["ts"] <= ts + post_sec and _scope_applies(e, asset)]
+
+def asof_hits(ts, events, pre_sec=6*3600, *, asset=""):
     # SPEC.md: ts_event <= ts_bar only. Same look-back as window_hits, nothing after the bar.
-    return [e for e in events if ts - pre_sec <= e["ts"] <= ts]
+    return [e for e in events if ts - pre_sec <= e["ts"] <= ts and _scope_applies(e, asset)]
 
 def event_features(ts, events, asset=""):
     # Post-hoc only (candidate audit, loser notes): the window reaches 20h past ts. Trainers use event_features_asof.
-    return _features(window_hits(ts, events))
+    return _features(window_hits(ts, events, asset=asset))
 
 def event_features_asof(ts, events, asset=""):
-    return _features(asof_hits(ts, events))
+    return _features(asof_hits(ts, events, asset=asset))
 
 def _features(hits):
     kinds = {e["kind"] for e in hits}

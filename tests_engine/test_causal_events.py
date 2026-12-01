@@ -82,3 +82,18 @@ def test_asof_includes_an_event_stamped_on_the_bar():
 def test_posthoc_window_is_unchanged():
     # Candidate audit keeps the broad window (6h back, 20h ahead). It is post-hoc, never a trainer input.
     assert event_features(FOMC_2026_09_16 - 19 * HOUR, seed_events())["fomc"] == 1
+
+
+def test_asset_scoped_events_do_not_contaminate_another_symbol():
+    from icarus_engine.events.calendar import event_features_asof
+    ts = 1_700_000_000
+    aapl = {"ts": ts, "name": "AAPL earnings", "kind": "earnings", "scope": "AAPL",
+            "source": "test", "surprise": None}
+    cpi = {"ts": ts, "name": "CPI", "kind": "cpi", "scope": "equity",
+           "source": "test", "surprise": 0.2}
+    assert event_features_asof(ts, [aapl], "NQ")["earnings"] == 0
+    assert event_features_asof(ts, [aapl], "NQ")["event_n"] == 0
+    assert event_features_asof(ts, [aapl], "AAPL")["earnings"] == 1
+    assert event_features_asof(ts, [cpi], "NQ")["cpi"] == 1
+    assert event_features_asof(ts, [cpi], "ETHUSD")["cpi"] == 1
+    assert event_features_asof(ts, [aapl])["earnings"] == 1

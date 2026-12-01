@@ -145,6 +145,16 @@ def test_a_candidate_bar_still_open_at_the_decision_is_never_read():
     assert (a["overlap"], a["sign_agree"]) == (b["overlap"], b["sign_agree"])
 
 
+def test_strict_lead_macro_scope_follows_the_execution_symbol():
+    ex = _bars([100.0 + i for i in range(300)])
+    at = ex[100]["ts"]
+    foreign = {"ts": at, "name": "AAPL earnings", "kind": "earnings", "scope": "AAPL",
+               "source": "test", "surprise": None}
+    own = dict(foreign, name="NQ earnings", scope="NQ")
+    assert score_pair(ex, ex, [foreign], "AAPL", "NQ", cand_floored=False)["macro_overlap"] == 0
+    assert score_pair(ex, ex, [own], "AAPL", "NQ", cand_floored=False)["macro_overlap"] > 0
+
+
 def test_macro_agreement_counts_only_released_events():
     ex = _bars([100.0 + i for i in range(300)])
     future = [{"ts": ex[-1]["ts"] + 3600, "name": "FOMC", "kind": "fomc", "scope": "all",

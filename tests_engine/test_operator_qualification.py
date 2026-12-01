@@ -166,6 +166,19 @@ def test_pinned_gate_requires_complete_hold_and_tune_reports():
     assert GOAL.clears(_hold(), None, tf_minutes=20) is False
 
 
+def test_pinned_gate_requires_a_positive_numeric_timeframe_and_whole_counts():
+    from icarus_engine.qualification.operator_goal import GOAL
+    tune = {"win_rate": 85.0, "expectancy": 300.0}
+    for tf in (None, 0, -20, True, "20"):
+        assert GOAL.clears(_hold(), tune, tf_minutes=tf) is False
+        assert GOAL.shortfall(_hold(), tf_minutes=tf)
+    for field, value in (("trades", 150.5), ("trades", True), ("runner_legs", 40.5),
+                         ("runner_legs", -1)):
+        hold = _hold()
+        hold[field] = value
+        assert GOAL.clears(hold, tune, tf_minutes=20) is False
+
+
 def test_negative_or_over_100_tp_gap_fails_even_without_a_runner():
     from icarus_engine.qualification.operator_goal import GOAL
     tune = {"win_rate": 85.0, "expectancy": 300.0}

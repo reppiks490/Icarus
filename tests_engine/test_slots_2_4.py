@@ -257,6 +257,8 @@ def test_rank_artifact_replays_from_the_rows(tmp_path):
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_PROVENANCE"
     out.write_text(json.dumps(dict(d, execution_authorized=True)))
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_EXECUTION_AUTHORITY"
+    out.write_text(json.dumps(dict(d, n_hold=d["n_hold"] + 1)))
+    assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_PROVENANCE"
 
 
 def test_rank_cli_trains_from_files(tmp_path):

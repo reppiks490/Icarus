@@ -101,6 +101,9 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
         return "BLOCKED_TEMPORAL_INTEGRITY", "holdout touched before the booster was frozen"
     if not all(finite(v) for v in bounds) or not (bounds[0] < bounds[1] <= bounds[2] < bounds[3] <= bounds[4]):
         return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries are not strictly time-ordered"
+    claim = d["holdout_claim"]
+    if not (close(claim.get("hold_start_ts"), bounds[3]) and close(claim.get("hold_end_ts"), bounds[4])):
+        return "BLOCKED_TEMPORAL_INTEGRITY", "holdout claim bounds differ from the artifact split"
 
     state = _claim_state(d, "xgb", ledger_path, bounds[3], bounds[4])
     if state:
@@ -133,8 +136,11 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
     try:
         if xgb_slot.split_bounds(labeled) != {k: s[k] for k in xgb_slot.split_bounds(labeled)}:
             return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries differ from the rows' 60/20/20 split"
+        train_rows, valid_rows, hold = xgb_slot.slices(labeled)
     except (ValueError, KeyError):
         return "BLOCKED_TEMPORAL_INTEGRITY", "rows cannot be split 60/20/20"
+    if (d.get("n_train"), d.get("n_valid"), d.get("n_hold")) != (len(train_rows), len(valid_rows), len(hold)):
+        return "BLOCKED_PROVENANCE", "reported slice counts differ from the replayed split"
     try:
         import numpy as np
         import xgboost as xgb
@@ -193,6 +199,8 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
     if state:
         return state
     got = rank_slot.evaluate(rows)
+    if (d.get("n_train"), d.get("n_valid"), d.get("n_hold")) != (got["n_train"], got["n_valid"], got["n_hold"]):
+        return "BLOCKED_PROVENANCE", "reported slice counts differ from the replayed split"
     b, m = d["baseline"], d.get("model")
     same_model = (isinstance(m, dict) and all(isinstance(m.get(k), list) and len(m[k]) == len(got["model"][k])
                                               and all(close(u, v) for u, v in zip(got["model"][k], m[k]))

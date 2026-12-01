@@ -97,6 +97,9 @@ class Goal:
                 return False
         if "error" in hold:
             return False
+        if (type(hold["trades"]) is not int or hold["trades"] < 0
+                or type(legs) is not int or legs < 0):
+            return False
         ok = (hold.get("win_rate", 0) >= self.min_win_rate
               and hold.get("trades", 0) >= self.min_trades
               and self.min_trades_per_day <= hold.get("trades_per_day", 0) <= self.max_trades_per_day
@@ -130,10 +133,9 @@ class Goal:
         # Hold time, checked as hard as everything else, and in DURATION
         # rather than bars -- the limits depend on which chart produced them.
         tf = tf_minutes if tf_minutes is not None else hold.get("tf_minutes")
-        if not tf:
-            # Fail closed. A bar count means nothing without the timeframe that
-            # produced it, so an unlabelled result cannot be shown to meet the
-            # duration envelope and must not pass by omission.
+        if not _finite_number(tf) or tf <= 0:
+            # Fail closed. A bar count means nothing without a positive numeric
+            # timeframe, so an unlabelled or malformed result cannot pass by omission.
             return False
         if True:
             floor_b, target_b, ceiling_b = self.hold_spec.bars(float(tf))
@@ -304,8 +306,8 @@ class Goal:
         # --- hold time, reported in hours because bars are not comparable ---
         mean_hold = hold.get("mean_hold", 0.0)
         tf = tf_minutes if tf_minutes is not None else hold.get("tf_minutes")
-        if not tf:
-            gaps.append("no tf_minutes recorded -- hold time cannot be judged")
+        if not _finite_number(tf) or tf <= 0:
+            gaps.append("no positive numeric tf_minutes -- hold time cannot be judged")
         else:
             tf = float(tf)
             floor_b, target_b, ceiling_b = self.hold_spec.bars(tf)
