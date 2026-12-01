@@ -50,9 +50,9 @@ actual relay tree and use its counts in the relay PR.
 - `UPDATE` (appended) — scratch merged-rehearsal result: 10 DATA conflict paths,
   G3 code-merge reconciliation, 234/22/42 and 96/1 smoke, merged bus 2/13/2.
   No merge, push or authority change.
-- `UPDATE` (appended) — full four-lane relay mirror: 4 sessions/27 events,
-  3 failed/3 passed → 6 passed after the widened v2 compatibility test; exact
-  patch from `236f09f2..0fd5f946`.
+- `UPDATE` (appended) — at `215500`: full four-lane relay mirror, 4 sessions/27
+  events, 3 failed/3 passed → 6 passed after the widened v2 compatibility test;
+  historical patch `236f09f2..0fd5f946`.
 - `UPDATE` (appended) — audit correction: bearer threshold 20+ → 12+; final
   patch `236f09f2..7add9c8e`, full mirror 28 events, 6 passed.
 

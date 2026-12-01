@@ -20,10 +20,10 @@
   "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
   "rehearsal_record_note": "dbaca087 first carried the rehearsal evidence; ccf7fb81 and 4d660564 were earlier audit corrections; 8511e444 carried the full-relay proof. The final G3 patch is generated from 236f09f2..7add9c8e, not the earlier 5e657c67 or 0fd5f946 commits.",
   "correction_record_commit": "ccf7fb81",
-  "remote_head_verified": "1e5780f5",
-  "remote_head_verified_at_utc": "2026-12-01T22:20:00Z",
+  "remote_head_verified": "52cc7fa9",
+  "remote_head_verified_at_utc": "2026-12-01T22:25:00Z",
   "remote_head_verified_note": "Verified against origin at the time of this correction; later documentation commits may follow. This is not a claim about an immutable current tip.",
-  "latest_correction_record_commit": "1e5780f5",
-  "last_audited_commit": "1e5780f5",
-  "latest_correction_record_note": "1e5780f5 was the last commit audited in this pass; the branch may advance with later documentation fixes, so use git ls-remote for the live tip."
+  "latest_correction_record_commit": "52cc7fa9",
+  "last_audited_commit": "52cc7fa9",
+  "latest_correction_record_note": "52cc7fa9 was the last commit audited in this pass; later metadata corrections may follow, so use git ls-remote for the live tip."
 }
