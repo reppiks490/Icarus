@@ -3,6 +3,7 @@
 Lead session: `freebuff-20261201-lead-1`
 Lead branch: `freebuff/fefde241e0f154e517d815bf`
 Source head at charter: `3db4db34a46c8e89b750326742b2a5fdb1422690` (71 uncommitted worktree paths)
+Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c` (published to `origin`, not `main`)
 Canonical bus: `reppiks490/icarus-owner-actions` at `aacf4b4` (read-only from this workspace)
 Publication channel: `LOCAL_MIRROR_ONLY`; relay is an owner action.
 

@@ -4,6 +4,7 @@ Status: **LEAD ACTIVE; 3/4 lanes terminal; SCIENCE absent; no merge authorized.*
 
 Branch: `freebuff/fefde241e0f154e517d815bf`
 Source head: `3db4db34a46c8e89b750326742b2a5fdb1422690` (71 pre-existing changes)
+Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c`; branch published on `origin`
 Packet: this directory; bus records under `bus/`
 Canonical bus: `reppiks490/icarus-owner-actions` @ `aacf4b4`
 Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspace.
@@ -15,6 +16,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 | `TEAM_CHARTER.md` | Non-overlapping ownership, SCIENCE's new-only scope, boundaries |
 | `REVIEW_2026-12-01.md` | Independent evidence review of DATA, RELIABILITY and INTEGRATION |
 | `BRANCH_STATUS.json` | Exact heads, path-collision result, bus blocker, authority flags |
+| `PUBLICATION.json` | Branch push, packet commit and unchanged `main` head |
 | `OWNER_ACTIONS.md` | Relay, merge, G3, CI, phone-bound and SCIENCE decisions |
 | `bus/` | Relayable v2 session + PLAN/UPDATE/WAITING/HANDOFF records |
 
