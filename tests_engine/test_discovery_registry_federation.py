@@ -523,3 +523,29 @@ def test_forged_persisted_link_to_a_mutation_operation_cannot_qualify(tmp_path):
     missing_bindings = dict(links[0].metadata)
     missing_bindings.pop("operation_query_bindings")
     assert f.evidence_events([replace(links[0], metadata=missing_bindings)]) == ()
+
+
+def test_forged_query_match_on_a_persisted_link_cannot_qualify(tmp_path):
+    from dataclasses import replace
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "bybit", "id": f"bybit:get:/v5/market/kline:{category}", "method": "GET",
+         "path": "/v5/market/kline",
+         "parameters": [{"name": "category", "location": "query", "required": True,
+                         "example": category}]}
+        for category in ("spot", "linear")]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
+        "bybit": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
+                  "substantive_work_performed": True, "credential_present": False,
+                  "verified_operations": ["bybit:get:/v5/market/kline:spot"]}}}
+    (latest / "bybit.json").write_text(json.dumps(receipt))
+    f = ProviderFederator(catalog, latest, now=lambda: NOW)
+    genuine = f.links_for([candidate("https://api.bybit.com/v5/market/kline?category=spot")])
+    assert [event.new_state for event in f.evidence_events(genuine)] == [QualificationState.ACCESS_TESTED]
+    plain = f.links_for([candidate("https://api.bybit.com/v5/market/kline")])
+    assert plain and all(link.metadata["operation_query_match"] is False for link in plain)
+    spot = next(link for link in plain if link.operation_id.endswith(":spot"))
+    doctored = replace(spot, metadata={**spot.metadata, "operation_query_match": True})
+    assert f.evidence_events([doctored]) == ()

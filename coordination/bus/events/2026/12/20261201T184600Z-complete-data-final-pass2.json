@@ -5,7 +5,7 @@
   "at_utc": "2026-12-01T18:46:00Z",
   "type": "COMPLETE",
   "phase": "data-final-terminal-pass-2",
-  "summary": "Second DATA pass complete and terminal. Exercised defect: discovery provider federation linked retrieval candidates to non-GET catalog operations, including mutation endpoints (twelve:post:/batch, intrinio:post:/securities/screen, tickstream:post:/exec/order, /exec/close, /exec/protect), and a POST-only literal path could be re-read as a GET path parameter. Repairs: links_for now accepts GET operations only and lets an exact literal route dominate a one-segment template; a new offline readiness projection reports per-provider collection_fresh/ready/status/freshness/receipt hash/completion clock/blocker codes plus grouped totals without granting anything, and the evidence gate re-resolves every persisted link against the current catalog so a POST mutation or retired path cannot produce ACCESS_TESTED; a licensing ledger covers exactly the eleven collector providers and refuses any vocabulary that would grant production-data or redistribution rights; the local coordination mirror now has an index and a stdlib validator test. Verification: 220 tests pass in the final run. No provider calls, credentials, live authority, canonical-bus write or merge.",
+  "summary": "Second DATA pass complete and terminal. Exercised defect: discovery provider federation linked retrieval candidates to non-GET catalog operations, including mutation endpoints (twelve:post:/batch, intrinio:post:/securities/screen, tickstream:post:/exec/order, /exec/close, /exec/protect), and a POST-only literal path could be re-read as a GET path parameter. Repairs: links_for now accepts GET operations only and lets an exact literal route dominate a one-segment template; a new offline readiness projection reports per-provider collection_fresh/ready/status/freshness/receipt hash/completion clock/blocker codes plus grouped totals without granting anything, and the evidence gate re-resolves every persisted link against the current catalog so a POST mutation or retired path cannot produce ACCESS_TESTED; a licensing ledger covers exactly the eleven collector providers and refuses any vocabulary that would grant production-data or redistribution rights; the local coordination mirror now has an index and a stdlib validator test. Verification: 223 tests pass in the final run. No provider calls, credentials, live authority, canonical-bus write or merge.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -55,7 +55,7 @@
     "role:INTEGRATION"
   ],
   "evidence": [
-    "220 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "223 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
     "all six committed non-GET operations are unlinked for their own provider origin and path",
     "exact literal route dominates a matching template; POST-only /securities/screen yields no link",
     "readiness projection: ready requires fresh substantive page-bearing collection; standby/blocked/stale never ready",

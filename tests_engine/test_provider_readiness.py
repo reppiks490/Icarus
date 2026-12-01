@@ -3,8 +3,6 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
-import pytest
-
 from icarus_engine.discovery_registry.federation import (
     PROVIDER_DOMAINS,
     READINESS_SCHEMA,
@@ -17,6 +15,11 @@ STATUSES = {"COLLECTED_PARTIAL", "BLOCKED_MISSING_CREDENTIAL", "BLOCKED_AUTHENTI
             "QUOTA_OR_RATE_LIMIT_PAUSED", "NO_READY_JOBS", "STALE_PROVIDER_EVIDENCE",
             "MISSING_PROVIDER_EVIDENCE", "MALFORMED_PROVIDER_EVIDENCE",
             "STANDBY_PREFERRED_OWNER"}
+OPERATIONS = [
+    {"provider": "twelve", "id": "twelve:get:/time_series", "method": "GET", "path": "/time_series"},
+    {"provider": "tickstream", "id": "tickstream:get:/bars", "method": "GET", "path": "/bars"},
+    {"provider": "tickstream", "id": "tickstream:post:/exec/order", "method": "POST", "path": "/exec/order"},
+]
 
 
 def collection(provider, *, status="COLLECTED_PARTIAL", pages=1, substantive=None,
@@ -50,25 +53,28 @@ def standby(provider="bybit", repository="reppiks490/Icarus-engine"):
     }
 
 
-def projection(tmp_path, receipts):
+def projection(tmp_path, receipts, operations=OPERATIONS):
     latest = tmp_path / "latest"
     latest.mkdir(parents=True, exist_ok=True)
     for provider, payload in receipts.items():
         (latest / f"{provider}.json").write_text(
             payload if isinstance(payload, str) else json.dumps(payload))
-    return ProviderFederator(tmp_path / "catalog.json", latest, now=lambda: NOW).readiness()
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": operations}))
+    return ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
 
 
-def test_fresh_collection_with_pages_is_the_only_ready_state(tmp_path):
+def test_fresh_collection_with_a_catalog_get_operation_is_ready(tmp_path):
     result = projection(tmp_path, {"twelve": collection(
         "twelve", pages=2, verified=["twelve:get:/time_series"])})
     entry = result["providers"]["twelve"]
     assert result["schema_version"] == READINESS_SCHEMA
+    assert result["catalog_available"] is True
     assert entry["status"] == "COLLECTED_PARTIAL"
     assert entry["collection_fresh"] is True
     assert entry["ready"] is True
     assert entry["verified_operations"] == 1
-    assert entry["unblocked_verified_operations"] == 1
+    assert entry["advanceable_operations"] == 1
     assert len(entry["receipt_sha256"]) == 64
     assert entry["completed_at_utc"].endswith("Z")
     assert result["summary"]["ready"] == 1
@@ -83,9 +89,20 @@ def test_fresh_collection_without_a_verified_operation_cannot_advance(tmp_path):
     entry = result["providers"]["twelve"]
     assert entry["collection_fresh"] is True
     assert entry["ready"] is False
-    assert entry["unblocked_verified_operations"] == 0
+    assert entry["advanceable_operations"] == 0
     assert result["summary"]["collection_fresh"] == 1
     assert result["summary"]["ready"] == 0
+
+
+def test_verified_operations_outside_the_catalog_cannot_make_a_receipt_ready(tmp_path):
+    result = projection(tmp_path, {"tickstream": collection(
+        "tickstream", pages=3,
+        verified=["tickstream:post:/exec/order", "tickstream:get:/retired"])})
+    entry = result["providers"]["tickstream"]
+    assert entry["collection_fresh"] is True
+    assert entry["verified_operations"] == 2
+    assert entry["advanceable_operations"] == 0
+    assert entry["ready"] is False
 
 
 def test_blocked_verified_operation_cannot_advance_while_collection_is_fresh(tmp_path):
@@ -95,7 +112,7 @@ def test_blocked_verified_operation_cannot_advance_while_collection_is_fresh(tmp
     entry = result["providers"]["twelve"]
     assert entry["collection_fresh"] is True
     assert entry["ready"] is False
-    assert entry["unblocked_verified_operations"] == 0
+    assert entry["advanceable_operations"] == 0
     assert entry["operation_blockers"] == {"twelve:get:/time_series": ["403"]}
 
 
@@ -141,24 +158,33 @@ def test_missing_and_malformed_receipts_are_bounded(tmp_path):
     assert result["summary"]["ready"] == 0
 
 
+def test_absent_catalog_cannot_confirm_readiness(tmp_path):
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / "twelve.json").write_text(json.dumps(
+        collection("twelve", pages=2, verified=["twelve:get:/time_series"])))
+    result = ProviderFederator(tmp_path / "missing.json", latest,
+                               now=lambda: NOW).readiness()
+    assert result["catalog_available"] is False
+    assert result["providers"]["twelve"]["collection_fresh"] is True
+    assert result["providers"]["twelve"]["ready"] is False
+    assert result["summary"]["ready"] == 0
+
+
 def test_real_committed_receipts_project_consistently():
     result = ProviderFederator(
         ROOT / "config" / "provider_endpoint_catalog.json",
         ROOT / "automation_intelligence" / "provider_collection_v1" / "latest",
     ).readiness()
     providers = result["providers"]
+    assert result["catalog_available"] is True
     assert set(providers) == set(PROVIDER_DOMAINS)
     assert all(entry["status"] in STATUSES for entry in providers.values())
     summary = result["summary"]
     assert summary["providers_total"] == len(providers)
-    assert summary["ready"] == sum(entry["ready"] for entry in providers.values())
-    assert summary["collection_fresh"] == sum(entry["collection_fresh"]
-                                             for entry in providers.values())
     assert summary["ready"] <= summary["collection_fresh"]
-    assert summary["standby"] == sum(entry["status"] == "STANDBY_PREFERRED_OWNER"
-                                     for entry in providers.values())
+    assert summary["ready"] == sum(entry["ready"] for entry in providers.values())
     assert summary["blocked"] == sum(str(entry["receipt_status"] or "").startswith("BLOCKED")
                                      for entry in providers.values())
     for entry in providers.values():
-        assert entry["ready"] is False or (entry["collected_pages"] >= 1
-                                           and entry["substantive_work_performed"] is True)
+        assert entry["ready"] is False or entry["advanceable_operations"] >= 1

@@ -184,9 +184,10 @@ External blockers that stay explicit and unresolved here:
    one bounded document (`icarus-provider-readiness-v1`): per-provider status,
    receipt status, freshness, receipt SHA-256, completion clock, blocker codes,
    blocker count, preferred repository, `collection_fresh` and `ready`, plus
-   grouped totals. `collection_fresh` requires a fresh, substantive,
-   page-bearing collection; `ready` additionally requires at least one verified
-   operation with no recorded blocker. Credential presence, authentication
+   grouped totals and `catalog_available`. `collection_fresh` requires a fresh,
+   substantive, page-bearing collection; `ready` additionally requires at least
+   one verified operation that still exists in the current catalog as a GET
+   route and carries no recorded blocker. Credential presence, authentication
    failure, owner standby and staleness never satisfy either, and a candidate
    still needs its own matching link.
 9. `config/provider_licensing.json` records the licensing stance for exactly the
@@ -206,6 +207,12 @@ External blockers that stay explicit and unresolved here:
     query bindings. A replayed row pointing at `tickstream:post:/exec/order` or
     at a retired path cannot produce `ACCESS_TESTED`; a missing metadata key
     skips that link instead of aborting the batch.
+12. Links record `operation_query_values`, the values the candidate actually
+    carried for the canonical bindings, and `evidence_events` recomputes binding
+    equality from them. A persisted row whose `operation_query_match` was flipped
+    to true, while the recorded values still do not satisfy the binding, cannot
+    qualify. Links written before this field existed do not re-qualify and are
+    re-linked instead.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
@@ -213,7 +220,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
 plus `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`220 passed`).
+`tests/test_catalog_registry_ingest.py` pass on this branch (`223 passed`).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
@@ -249,6 +256,9 @@ Reproducing the live snapshot after the repair returns
 - `receipt_fresh` is `null` for an owner-standby record (no collection clock) and
   for missing or unparsable evidence, so it cannot distinguish those two cases
   on its own; read `status` and `receipt_status` together.
+- Persisted `registry-federation-v4` links created before `operation_query_values`
+  existed no longer qualify; re-federate the candidates to establish current
+  provenance rather than trusting the old query claim.
 
 ## 7. Publication channel, branch, and lead-ownership disclosure
 

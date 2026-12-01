@@ -325,19 +325,23 @@ class ProviderFederator:
                 query_bindings = operation["query_bindings"]
                 query_match = query_bindings is not None and all(
                     candidate_query.get(name) == [value] for name, value in query_bindings.items())
+                query_values = {name: candidate_query[name]
+                                for name in (query_bindings or {}) if name in candidate_query}
                 operation_metadata = metadata | {
                     "candidate_path": candidate_path,
                     "operation_path": operation["path"],
                     "operation_method": operation["method"],
                     "operation_path_match": path_match,
                     "operation_query_bindings": query_bindings,
+                    "operation_query_values": query_values,
                     "operation_query_match": query_match,
                     "operation_verified": operation_id in receipt["verified_operations"],
                     "operation_blockers": receipt["operation_blockers"].get(operation_id, []),
                 }
                 material = "\0".join((FEDERATION_REVISION, candidate.candidate_id, provider, operation_id,
                     candidate_path, candidate_origin, operation["method"], operation["path"],
-                    json.dumps(query_bindings, sort_keys=True), str(query_match),
+                    json.dumps(query_bindings, sort_keys=True), json.dumps(query_values, sort_keys=True),
+                    str(query_match),
                     receipt["receipt_sha256"] or "missing", receipt["status"], metadata["match_basis"]))
                 links.append(ProviderLink(candidate_id=candidate.candidate_id, provider_id=provider,
                     operation_id=operation_id, linked_at=receipt["completed_at_utc"] or now,
@@ -350,11 +354,20 @@ class ProviderFederator:
 
         ``collection_fresh`` describes the receipt: a fresh, substantive,
         page-bearing collection. ``ready`` additionally requires at least one
-        verified operation with no recorded blocker, i.e. some candidate could
-        reach the access gate at all. Neither is entitlement, authentication,
+        verified operation that still exists in the current catalog as a GET
+        route and carries no recorded blocker, i.e. some candidate could reach
+        the access gate at all. Neither is entitlement, authentication,
         present-day liveness or permission to collect; a credential-presence
         flag proves none of those. A candidate still needs its own matching link.
         """
+        try:
+            operations = self._operations()
+            catalog_available = True
+        except (OSError, ValueError, TypeError, KeyError):
+            operations = {}
+            catalog_available = False
+        retrievable = {operation["id"] for entries in operations.values()
+                       for operation in entries if operation["method"] in _READ_METHODS}
         providers = {}
         for provider in sorted(PROVIDER_DOMAINS):
             receipt = self._receipt(provider)
@@ -362,8 +375,9 @@ class ProviderFederator:
                                 and receipt["receipt_fresh"] is True
                                 and receipt["substantive_work_performed"] is True
                                 and receipt["collected_pages"] >= 1)
-            unblocked = [operation for operation in receipt["verified_operations"]
-                         if not receipt["operation_blockers"].get(operation)]
+            advanceable = [operation for operation in receipt["verified_operations"]
+                           if operation in retrievable
+                           and not receipt["operation_blockers"].get(operation)]
             providers[provider] = {
                 "status": receipt["status"],
                 "receipt_status": receipt["receipt_status"],
@@ -375,15 +389,16 @@ class ProviderFederator:
                 "collected_pages": receipt["collected_pages"],
                 "substantive_work_performed": receipt["substantive_work_performed"],
                 "verified_operations": len(receipt["verified_operations"]),
-                "unblocked_verified_operations": len(unblocked),
+                "advanceable_operations": len(advanceable),
                 "operation_blockers": {operation: list(codes)
                                        for operation, codes in receipt["operation_blockers"].items()},
                 "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
                 "collection_fresh": collection_fresh,
-                "ready": collection_fresh and bool(unblocked),
+                "ready": collection_fresh and bool(advanceable),
             }
         return {
             "schema_version": READINESS_SCHEMA,
+            "catalog_available": catalog_available,
             "providers": providers,
             "summary": {
                 "providers_total": len(providers),
@@ -438,6 +453,15 @@ class ProviderFederator:
             if (link.metadata.get("operation_path_match") not in {"EXACT", "TEMPLATE"}
                 or link.operation_id not in receipt["verified_operations"]
                 or receipt["operation_blockers"].get(link.operation_id)):
+                continue
+            # The binding claim must be recomputable from the values the link
+            # recorded, not trusted as a stored boolean. Legacy links without
+            # recorded values are re-linked rather than promoted.
+            bindings = link.metadata.get("operation_query_bindings")
+            values = link.metadata.get("operation_query_values")
+            if (not isinstance(bindings, dict) or not isinstance(values, dict)
+                    or set(values) != set(bindings)
+                    or any(values[name] != [expected] for name, expected in bindings.items())):
                 continue
             material = "\0".join((FEDERATION_REVISION, link.candidate_id, link.provider_id, link.operation_id,
                                    receipt["receipt_sha256"], "ACCESS_TESTED"))
