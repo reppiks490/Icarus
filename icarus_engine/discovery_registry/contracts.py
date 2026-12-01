@@ -396,6 +396,9 @@ class PolicyDecision(_Serializable):
             object.__setattr__(self, "candidate_id", validate_sha256(self.candidate_id))
         object.__setattr__(self, "decided_at", utc_iso(self.decided_at))
         object.__setattr__(self, "details", _freeze_mapping(self.details))
+        if self.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA and not (
+                self.details.get("license_state") and self.details.get("tos_state")):
+            raise ValueError("production data decision requires recorded license and ToS details")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from icarus_engine.discovery_registry.contracts import (
@@ -87,6 +89,34 @@ def test_transition_history_is_append_only(tmp_path):
             )
         )
     assert store.summary()["qualification_events"] == 1
+    store.close()
+
+
+def test_store_rejects_asserted_production_policy_without_cited_qualification(tmp_path):
+    store = RegistryStore(tmp_path)
+    produced = replace(candidate_fixture(), policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                       qualification_state=QualificationState.LICENSE_TOS_CHECKED,
+                       license_state="x", tos_state="y")
+    with pytest.raises(ValueError):
+        store.upsert_candidates([produced])
+    assert store.candidate("c" * 64) is None
+    store.upsert_candidates([candidate_fixture()])
+    for old, new in (
+        (QualificationState.DISCOVERED, QualificationState.ACCESS_TESTED),
+        (QualificationState.ACCESS_TESTED, QualificationState.SCHEMA_PROFILED),
+    ):
+        store.record_transition(event_fixture(old, new))
+    store.record_transition(QualificationEvent(
+        event_id="license-with-evidence", candidate_id="c" * 64,
+        old_state=QualificationState.SCHEMA_PROFILED,
+        new_state=QualificationState.LICENSE_TOS_CHECKED, occurred_at=NOW,
+        evidence_ref="vendor-license-review-2026-12"))
+    store.upsert_candidates([replace(
+        candidate_fixture(), policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+        qualification_state=QualificationState.LICENSE_TOS_CHECKED,
+        license_state="LIC-1", tos_state="TOS-1")])
+    assert store.candidate("c" * 64).policy_state is PolicyState.ALLOWED_PRODUCTION_DATA
+    assert store.candidate("c" * 64).execution_authorized is False
     store.close()
 
 

@@ -5,6 +5,7 @@ import pytest
 from icarus_engine.discovery_registry.contracts import (
     Candidate,
     CatalogSnapshot,
+    PolicyDecision,
     PolicyState,
     QualificationEvent,
     QualificationState,
@@ -69,6 +70,18 @@ def test_production_data_policy_requires_recorded_license_and_tos_state():
                                license_state="VENDOR-LICENSE-REF", tos_state="APPROVED-2026-12")
     assert allowed.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA
     assert allowed.execution_authorized is False
+
+
+def test_production_data_policy_decision_requires_recorded_rights():
+    with pytest.raises(ValueError):
+        PolicyDecision(policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                       reason_code="LICENSE_TOS_REVIEWED",
+                       decided_at="2026-12-01T00:00:00Z")
+    decision = PolicyDecision(policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                              reason_code="LICENSE_TOS_REVIEWED",
+                              decided_at="2026-12-01T00:00:00Z",
+                              details={"license_state": "LIC-1", "tos_state": "TOS-1"})
+    assert decision.production_decision_authorized is False
 
 
 def test_license_tos_qualification_requires_cited_evidence():

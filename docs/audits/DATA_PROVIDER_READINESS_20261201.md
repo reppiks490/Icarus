@@ -107,10 +107,13 @@ policy while rights were unknown. That combination is now rejected at
 construction. Recorded rights without a qualification state at or past
 `LICENSE_TOS_CHECKED` are rejected too, and entering that lifecycle step now
 requires a non-empty `evidence_ref`, so an evidence-free transition walk cannot
-synthesise a production-data candidate. Blank `license_state`/`tos_state` values
-are rejected. Free-text rights values are not content-validated: the gate is the
-lifecycle step plus a cited review, not string semantics. The gate only adds; it
-grants nothing.
+synthesise a production-data candidate. The registry store refuses to persist a
+candidate with production-data policy unless that candidate already has a
+persisted `LICENSE_TOS_CHECKED` event, and a `PolicyDecision` asserting
+production policy must carry recorded licence and ToS details. Blank
+`license_state`/`tos_state` values are rejected. Free-text rights values are
+still not content-validated: the gate is the lifecycle step plus a cited review,
+not string semantics. The gate only adds; it grants nothing.
 
 External blockers that stay explicit and unresolved here:
 
@@ -139,7 +142,9 @@ External blockers that stay explicit and unresolved here:
 4. `Candidate` production-data policy now requires recorded licence and ToS state
    **and** a qualification state at or past `LICENSE_TOS_CHECKED`; entering that
    step requires a non-empty `evidence_ref`, so the store's append-only walk
-   cannot reach it without a cited review.
+   cannot reach it without a cited review. The store also rejects persisting
+   production-data policy without that persisted event, and a production-data
+   `PolicyDecision` must carry licence/ToS details.
 5. Standby owner deferral must match the provider ownership map: `intrinio` to
    `reppiks490/Icarus`, every other shared K1 provider to
    `reppiks490/Icarus-engine`. An inverted, unknown, out-of-catalog or malformed
@@ -153,7 +158,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
 `tests_engine/test_discovery_registry_contracts.py`; the whole
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
-pass on this branch (`176 passed`). Reproducing the live snapshot after the repair returns
+pass on this branch (`178 passed`). Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
 

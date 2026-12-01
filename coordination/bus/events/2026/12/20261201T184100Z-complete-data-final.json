@@ -1,0 +1,28 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T184100Z-complete-data-final",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:41:00Z",
+  "type": "COMPLETE",
+  "phase": "data-final-terminal",
+  "summary": "Final terminal record for the DATA lane, superseding earlier COMPLETE evidence counts. After three audit passes the licensed-data gate is now closed at every public path: ALLOWED_PRODUCTION_DATA requires recorded license_state and tos_state plus a qualification state at or past LICENSE_TOS_CHECKED; entering that step requires a non-empty evidence_ref; RegistryStore.upsert_candidates refuses production-data policy unless the candidate already has a persisted LICENSE_TOS_CHECKED event; and a production-data PolicyDecision must carry licence/ToS details. Owner-standby records must name a provider inside the shared catalog and match the ownership map (intrinio -> reppiks490/Icarus, others -> reppiks490/Icarus-engine), and can never satisfy the ACCESS_TESTED gate. Adapter taxonomy covers admitted API hosts only, normalises a trailing root dot, and is bound to the federation origins by test. Corpus pins re-verified. Final verification: 178 passed across tests_engine/test_discovery_registry_*.py and tests/test_catalog_registry_ingest.py. Publication channel remains LOCAL_MIRROR_ONLY; the main push/revert disclosure remains in the audit doc. No credentials, provider calls, live authority, canonical-bus write or merge.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/store.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "178 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "store rejects ALLOWED_PRODUCTION_DATA without a persisted LICENSE_TOS_CHECKED event; a cited transition unlocks it",
+    "evidence-free SCHEMA_PROFILED -> LICENSE_TOS_CHECKED rejected; production PolicyDecision without rights details rejected",
+    "owner inversion, out-of-catalog standby and non-federation repositories are MALFORMED_PROVIDER_EVIDENCE",
+    "coordination_fabric validate on the local mirror: sessions, events and summaries valid, 0 collisions"
+  ],
+  "next_action": "Lead relays the checkpoint; the branch is reviewable. Execution stays unauthorized and credential/entitlement/licensing blockers stay external.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}

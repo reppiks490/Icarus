@@ -206,6 +206,8 @@ class RegistryStore:
                 if candidate.candidate_id in seen:
                     continue
                 seen.add(candidate.candidate_id)
+                if candidate.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA:
+                    self._require_license_qualification(candidate.candidate_id)
                 payload = _json(candidate.to_dict())
                 row = self._conn.execute(
                     "SELECT payload_json FROM candidates WHERE candidate_id=?", (candidate.candidate_id,)
@@ -226,6 +228,17 @@ class RegistryStore:
                     )
                     changed += 1
         return changed
+
+    def _require_license_qualification(self, candidate_id: str) -> None:
+        """Production-data policy must be earned by a persisted cited review."""
+        row = self._conn.execute(
+            "SELECT 1 FROM qualification_events WHERE candidate_id=? AND new_state=? LIMIT 1",
+            (candidate_id, QualificationState.LICENSE_TOS_CHECKED.value),
+        ).fetchone()
+        if row is None:
+            raise ValueError(
+                "production data policy requires a persisted licence/ToS qualification event"
+            )
 
     def link_candidate(self, candidate_id: str, entry_id: str) -> None:
         with self.transaction():
