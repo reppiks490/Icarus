@@ -1,0 +1,66 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T192310Z-claim-integration-handoff-audit",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:23:10Z",
+  "type": "CLAIM",
+  "phase": "integration-handoff-audit",
+  "summary": "Claim the cross-agent handoff/compatibility audit only: independent reproduction of lane claims on their own revisions, coordination-record schema compatibility, reservation conflict detection, and an integration plan with an owner-action checklist. Read-only bus clone; local mirror publication; no mobile/desktop source, no restart, no merge, no live authority.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit.py",
+    "tests_engine/test_integration_audit.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
+    "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
+    "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
+    "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids"
+  ],
+  "next_action": "Write the audit tooling and tests, then publish the integration packet with reproduced counts, compatibility findings, a conflict verdict and owner actions.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

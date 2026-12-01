@@ -1,0 +1,65 @@
+[
+  {
+    "kind": "external_claim",
+    "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
+    "lane": "DATA",
+    "revision": "freebuff/4b0cdcfc958932111f212294@d1f56d0e2255b09421321ca7d168a5d70de062b7",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 178,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 178,
+    "matches": true,
+    "note": "Reproduced on a detached worktree of the lane branch before its final pass."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "DATA pass 2: 213 passed across discovery registry, provider readiness, bus records and catalog ingest",
+    "lane": "DATA",
+    "revision": "freebuff/4b0cdcfc958932111f212294@41737dbfd840ca99e71f3f51d64592c5f9e47c8c",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 213,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 213,
+    "matches": true,
+    "note": "Exact final-head claim; the summary's own evidence line names the same four targets."
+  },
+  {
+    "kind": "baseline",
+    "claim": "Same discovery scope on main, where the repair is reverted",
+    "lane": "main",
+    "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 136,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 136,
+    "matches": true,
+    "note": "Lower count is expected: main reverted the repair, so its added cases are absent."
+  },
+  {
+    "kind": "baseline",
+    "claim": "Full engine suite on main, chunked to respect the command cap",
+    "lane": "main",
+    "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "command": "pytest tests_engine (six file chunks, slow files individually)",
+    "exit_code": 0,
+    "passed": 4298,
+    "failed": 0,
+    "skipped": 61,
+    "subtests_passed": 111,
+    "collected": 4447,
+    "executed": 4359,
+    "not_executed": 88,
+    "not_executed_files": [
+      "tests_engine/test_workspace_dashboard_browser.py"
+    ],
+    "expected_passed": 4298,
+    "matches": true,
+    "note": "Environment: python 3.12.3, pytest 9.2.0, xgboost 3.4.1, databento 0.91.0; no torch, no Playwright/Chromium. Five earlier failures were missing-SDK only and pass after install. The dashboard browser file needs Chromium and stalls a capped run; it is not counted as pass."
+  }
+]

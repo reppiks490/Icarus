@@ -1,0 +1,60 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T192448Z-update-integration-audit-findings",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:24:48Z",
+  "type": "UPDATE",
+  "phase": "integration-audit-findings",
+  "summary": "Independent reproduction and compatibility audit complete. DATA pass 2 reproduces exactly at its own head; main baseline is clean on 4359 of 4447 ids; the canonical validator passes vacuously at a repo root; the mirror INDEX is single-session and blocks a second lane; reservation conflicts are clear.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit.py",
+    "tests_engine/test_integration_audit.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "DATA freebuff/4b0cdcfc958932111f212294@41737dbf: 213 passed reproduced with the lane's four-target command",
+    "DATA @d1f56d0e: 178 passed reproduced; main 368ca57f same scope: 136 passed",
+    "main full suite: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids; 88 dashboard-browser ids not executed",
+    "coordination_fabric: vacuous valid at a repo root (0 events); staged union validates and compiles with 0 collisions",
+    "index incompatibility proven: DATA index test 1 failed/4 passed before regeneration, 5 passed after v2 index plus union assertion",
+    "conflict view: CLEAR across both lanes' live reservations"
+  ],
+  "next_action": "Publish the terminal summary and the integration packet; the lead must relay to the canonical bus and decide on merge, index regeneration and campaign closure.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

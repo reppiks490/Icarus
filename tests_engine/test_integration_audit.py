@@ -1,0 +1,442 @@
+"""Tests for the read-only integration audit of the local coordination mirror."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from icarus_control.integration_audit import (
+    audit,
+    build_index,
+    compile_reservations,
+    find_conflicts,
+    load_mirror,
+    main,
+    role_receipts,
+    validate_mirror,
+)
+
+NOW = datetime(2026, 12, 1, 19, 0, tzinfo=timezone.utc)
+REPO = "reppiks490/Icarus"
+
+
+def _write(root: Path, relative: str, doc: dict) -> Path:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def _session(
+    root: Path,
+    session_id: str,
+    *,
+    goal: str = "INTEGRATION worker 4 of 4: audit handoffs",
+    started: str = "2026-12-01T18:00:00Z",
+    stale_after: int = 240,
+) -> Path:
+    return _write(root, f"sessions/{session_id}.json", {
+        "schema_version": "icarus-coordination-session-v2",
+        "session_id": session_id,
+        "actor": "Buffy (Freebuff)",
+        "model_family": "freebuff",
+        "goal": goal,
+        "home_repo": REPO,
+        "branch": f"freebuff/{session_id}",
+        "pr": None,
+        "started_at_utc": started,
+        "stale_after_minutes": stale_after,
+        "capabilities": ["github"],
+        "initial_dependencies": [],
+    })
+
+
+def _event(
+    root: Path,
+    session_id: str,
+    event_id: str,
+    event_type: str,
+    at: str,
+    *,
+    paths: list[str] | None = None,
+    targets: list[dict] | None = None,
+    coordination_mode: str = "independent",
+    cooperates_with: list[str] | None = None,
+    summary: str = "recorded",
+) -> Path:
+    doc = {
+        "schema_version": "icarus-coordination-event-v2",
+        "event_id": event_id,
+        "session_id": session_id,
+        "at_utc": at,
+        "type": event_type,
+        "phase": "test-phase",
+        "summary": summary,
+        "repos": [REPO],
+        "paths": paths if paths is not None else [t["path"] for t in targets or []],
+        "dependencies": [],
+        "evidence": ["focused checks passed"],
+        "next_action": "continue",
+        "coordination_mode": coordination_mode,
+        "cooperates_with": cooperates_with or [],
+    }
+    if targets is not None:
+        doc["targets"] = targets
+    return _write(root, f"events/2026/12/01/{session_id}/{event_id}.json", doc)
+
+
+def _summary(root: Path, session_id: str, *, result: str = "complete", completed="2026-12-01T18:30:00Z") -> Path:
+    return _write(root, f"summaries/{session_id}.json", {
+        "schema_version": "icarus-coordination-summary-v2",
+        "session_id": session_id,
+        "completed_at_utc": completed,
+        "result": result,
+        "branch": f"freebuff/{session_id}",
+        "goal_result": "audited",
+        "evidence": ["178 passed: tests_engine/test_discovery_registry_*.py"],
+        "execution_authorized": False,
+    })
+
+
+def _target(path: str, repo: str = REPO) -> dict:
+    return {"repo": repo, "path": path}
+
+
+def test_valid_mirror_is_compatible(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T183000Z-complete", "COMPLETE",
+           "2026-12-01T18:30:00Z")
+    _summary(tmp_path, "freebuff-20261201-integration-worker-4")
+
+    loaded = load_mirror(tmp_path)
+    assert loaded["counts"] == {"sessions": 1, "events": 2, "summaries": 1, "parse_errors": 0}
+    assert validate_mirror(loaded) == []
+
+
+def test_unknown_session_schema_is_rejected(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    path = tmp_path / "sessions/freebuff-20261201-integration-worker-4.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["schema_version"] = "icarus-coordination-session-v1"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+    errors = validate_mirror(load_mirror(tmp_path))
+    assert any("unsupported session schema" in error for error in errors)
+
+
+def test_session_filename_must_match_id(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    path = tmp_path / "sessions/freebuff-20261201-integration-worker-4.json"
+    path.rename(tmp_path / "sessions/renamed.json")
+
+    loaded = load_mirror(tmp_path)
+    assert any("filename/id mismatch" in error for error in validate_mirror(loaded))
+
+
+def test_unsafe_coordination_path_is_rejected(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", paths=["../escape.py"])
+
+    errors = validate_mirror(load_mirror(tmp_path))
+    assert any("not a relative coordination path" in error for error in errors)
+
+
+def test_target_repository_must_be_declared(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("icarus_engine/x.py", repo="other/repo")])
+
+    errors = validate_mirror(load_mirror(tmp_path))
+    assert any("not declared in repos" in error for error in errors)
+
+
+def test_duplicate_event_id_is_rejected(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    original = _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim",
+                      "CLAIM", "2026-12-01T18:05:00Z", targets=[_target("docs/")])
+    duplicate = tmp_path / "events/2026/12/02/copy/20261201T180500Z-claim.json"
+    duplicate.parent.mkdir(parents=True, exist_ok=True)
+    duplicate.write_text(original.read_text(encoding="utf-8"), encoding="utf-8")
+
+    errors = validate_mirror(load_mirror(tmp_path))
+    assert any("duplicate event_id" in error for error in errors)
+
+
+def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    path = tmp_path / "events/2026/12/01/freebuff-20261201-integration-worker-4/bad.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '{"schema_version": "icarus-coordination-event-v2", "event_id": "a", "event_id": "b"}',
+        encoding="utf-8",
+    )
+
+    loaded = load_mirror(tmp_path)
+    assert loaded["counts"]["parse_errors"] == 1
+    assert any("duplicate JSON object key" in error for error in validate_mirror(loaded))
+
+
+def test_terminal_orphan_event_is_allowed_only_with_complete(tmp_path: Path) -> None:
+    _event(tmp_path, "freebuff-20261201-pruned-worker", "20261201T180000Z-complete", "COMPLETE",
+           "2026-12-01T18:00:00Z")
+    assert validate_mirror(load_mirror(tmp_path)) == []
+
+    other = tmp_path / "other"
+    _event(other, "freebuff-20261201-pruned-worker", "20261201T180000Z-waiting", "WAITING",
+           "2026-12-01T18:00:00Z")
+    errors = validate_mirror(load_mirror(other))
+    assert any("has no COMPLETE record" in error for error in errors)
+
+
+def test_latest_targets_replace_and_release_clears(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")])
+    _event(tmp_path, sid, "20261201T180600Z-update", "UPDATE", "2026-12-01T18:06:00Z",
+           targets=[_target("coordination/bus/")])
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["reserved_targets"] == [_target("coordination/bus/")]
+
+    _event(tmp_path, sid, "20261201T180700Z-release", "RELEASE", "2026-12-01T18:07:00Z")
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["reserved_targets"] == []
+
+
+def test_complete_clears_reservations(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")])
+    _event(tmp_path, sid, "20261201T180900Z-complete", "COMPLETE", "2026-12-01T18:09:00Z")
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["status"] == "complete"
+    assert rows[0]["reserved_targets"] == []
+
+
+def test_ancestor_directory_reservation_conflicts(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _session(tmp_path, "freebuff-20261201-science-worker-2")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/")])
+    _event(tmp_path, "freebuff-20261201-science-worker-2", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/audits/")])
+
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    conflicts = find_conflicts(rows)
+    assert len(conflicts) == 1
+    assert conflicts[0]["path_pairs"] == [["docs/", "docs/audits/"]]
+
+
+def test_sibling_paths_and_cross_repository_targets_do_not_conflict(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _session(tmp_path, "freebuff-20261201-science-worker-2")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    _event(tmp_path, "freebuff-20261201-science-worker-2", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/audits/")])
+
+    assert find_conflicts(compile_reservations(load_mirror(tmp_path), NOW)) == []
+
+    other = tmp_path / "cross_repo"
+    _session(other, "freebuff-20261201-integration-worker-4")
+    _session(other, "freebuff-20261201-science-worker-2")
+    doc = {
+        "schema_version": "icarus-coordination-event-v2",
+        "event_id": "20261201T180500Z-claim",
+        "session_id": "freebuff-20261201-science-worker-2",
+        "at_utc": "2026-12-01T18:05:00Z",
+        "type": "CLAIM",
+        "phase": "test-phase",
+        "summary": "recorded",
+        "repos": [REPO, "reppiks490/Icarus-engine"],
+        "paths": ["docs/integration/"],
+        "targets": [_target("docs/integration/", repo="reppiks490/Icarus-engine")],
+        "dependencies": [],
+        "evidence": [],
+        "coordination_mode": "independent",
+        "cooperates_with": [],
+    }
+    _event(other, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    _write(other, f"events/2026/12/01/freebuff-20261201-science-worker-2/20261201T180500Z-claim.json", doc)
+    assert find_conflicts(compile_reservations(load_mirror(other), NOW)) == []
+
+
+def test_mutual_cooperation_suppresses_conflict(tmp_path: Path) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-science-worker-2"
+    _session(tmp_path, left)
+    _session(tmp_path, right)
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")],
+           coordination_mode="cooperate", cooperates_with=[right])
+    _event(tmp_path, right, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")],
+           coordination_mode="cooperate", cooperates_with=[left])
+
+    assert find_conflicts(compile_reservations(load_mirror(tmp_path), NOW)) == []
+
+    _event(tmp_path, right, "20261201T180600Z-update", "UPDATE", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/integration/")], coordination_mode="independent")
+    assert len(find_conflicts(compile_reservations(load_mirror(tmp_path), NOW))) == 1
+
+
+def test_stale_session_reserves_nothing(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid, stale_after=30)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")])
+
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["stale"] is True
+    assert rows[0]["reserved_targets"] == []
+    assert find_conflicts(rows) == []
+
+
+def test_role_receipts_distinguish_recorded_and_absent_roles(tmp_path: Path) -> None:
+    data = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, data, goal="DATA worker 1 of 4: provider readiness audit")
+    _event(tmp_path, data, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("icarus_engine/discovery_registry/")])
+    _summary(tmp_path, data)
+
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["DATA"]["status"] == "TERMINAL"
+    assert roles["DATA"]["result"] == "complete"
+    assert any("178 passed" in entry for entry in roles["DATA"]["evidence"])
+    assert roles["SCIENCE"]["status"] == "ABSENT"
+    assert roles["SCIENCE"]["evidence"] == []
+
+
+def test_audit_packet_is_deterministic_and_never_authorizes(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+
+    first = audit(tmp_path, now=NOW, reproduction=[{
+        "claim": "DATA worker verification",
+        "command": "pytest tests_engine/test_discovery_registry_*.py",
+        "exit_code": 0,
+        "passed": 178,
+        "expected_passed": 178,
+        "matches": True,
+    }])
+    second = audit(tmp_path, now=NOW, reproduction=[{
+        "claim": "DATA worker verification",
+        "command": "pytest tests_engine/test_discovery_registry_*.py",
+        "exit_code": 0,
+        "passed": 178,
+        "expected_passed": 178,
+        "matches": True,
+    }])
+
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["execution_authorized"] is False
+    assert first["compatibility"]["status"] == "VALID"
+    assert first["conflicts"]["status"] == "CLEAR"
+    assert first["role_gaps"] == ["DATA", "SCIENCE", "RELIABILITY"]
+    assert first["packet_digest"].startswith("sha256:")
+    assert first["reproduction_failures"] == []
+
+
+def test_empty_mirror_is_not_a_compatible_pass(tmp_path: Path) -> None:
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "EMPTY"
+    assert main(["validate", "--mirror", str(tmp_path)]) == 1
+
+
+def test_reproduction_failure_is_surfaced(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    packet = audit(tmp_path, now=NOW, reproduction=[{
+        "claim": "claimed verification",
+        "command": "pytest tests_engine/test_discovery_registry_*.py",
+        "exit_code": 1,
+        "passed": 136,
+        "expected_passed": 178,
+        "matches": False,
+    }])
+    assert len(packet["reproduction_failures"]) == 1
+
+
+def test_cli_report_writes_packet(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    out = tmp_path / "packet.json"
+
+    code = main([
+        "report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+        "--out", str(out), "--format", "json",
+    ])
+
+    assert code == 0
+    packet = json.loads(out.read_text(encoding="utf-8"))
+    assert packet["schema_version"] == "icarus-integration-audit-v1"
+    assert packet["mirror"]["counts"]["sessions"] == 1
+    assert "execution_authorized" in capsys.readouterr().out
+
+
+def test_index_covers_every_session_and_record(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _session(tmp_path, "freebuff-20261201-data-worker-1", goal="DATA worker 1 of 4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    _event(tmp_path, "freebuff-20261201-data-worker-1", "20261201T180600Z-claim", "CLAIM",
+           "2026-12-01T18:06:00Z", targets=[_target("icarus_engine/discovery_registry/")])
+    _summary(tmp_path, "freebuff-20261201-data-worker-1")
+
+    index = build_index(tmp_path)
+    assert index["schema_version"] == "icarus-coordination-index-v2"
+    assert [entry["session_id"] for entry in index["sessions"]] == [
+        "freebuff-20261201-data-worker-1",
+        "freebuff-20261201-integration-worker-4",
+    ]
+    assert index["sessions"][0]["summary_record"] is not None
+    assert index["sessions"][1]["summary_record"] is None
+    listed = {entry["session_record"] for entry in index["sessions"]}
+    listed |= {entry["summary_record"] for entry in index["sessions"] if entry["summary_record"]}
+    listed |= set(index["events"])
+    actual = {path.as_posix() for path in tmp_path.rglob("*.json")}
+    assert listed == actual
+
+
+def test_multiple_mirrors_merge_into_one_campaign_view(tmp_path: Path) -> None:
+    left = tmp_path / "left"
+    right = tmp_path / "right"
+    _session(left, "freebuff-20261201-integration-worker-4")
+    _event(left, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    _session(right, "freebuff-20261201-data-worker-1", goal="DATA worker 1 of 4")
+    _event(right, "freebuff-20261201-data-worker-1", "20261201T180600Z-claim", "CLAIM",
+           "2026-12-01T18:06:00Z", targets=[_target("icarus_engine/discovery_registry/")])
+    _summary(right, "freebuff-20261201-data-worker-1")
+
+    merged = load_mirror([left, right])
+    assert merged["counts"]["sessions"] == 2
+    assert merged["counts"]["events"] == 2
+    assert merged["roots"] == [str(left), str(right)]
+    assert validate_mirror(merged) == []
+    assert role_receipts(merged)["DATA"]["status"] == "TERMINAL"
+    assert find_conflicts(compile_reservations(merged, NOW)) == []
+
+    duplicated = load_mirror([left, left])
+    assert any("duplicate session" in item["error"] for item in duplicated["parse_errors"])
+    assert validate_mirror(duplicated) != []
+
+
+def test_cli_index_writes_coordination_paths(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+    out = tmp_path / "INDEX.json"
+
+    assert main(["index", "--mirror", str(tmp_path), "--out", str(out)]) == 0
+    index = json.loads(out.read_text(encoding="utf-8"))
+    assert str(tmp_path / "sessions") in index["sessions"][0]["session_record"]
+    assert len(index["events"]) == 1

@@ -1,0 +1,52 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T192450Z-complete-integration-worker-4",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-01T19:24:50Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal",
+  "summary": "INTEGRATION lane terminal. Delivered a read-only auditor with bus-compatible rules, 22 focused tests, an integration plan, a handoff matrix, an owner-action checklist and an audit receipt. DATA's 213-test claim reproduced exactly; main baseline 4298 passed/61 skipped/0 failed over 4359 ids; conflicts CLEAR; compatibility VALID on the staged union; SCIENCE and RELIABILITY remain ABSENT. No merge, no restart, no live authority, no mobile/desktop edit, no canonical bus write.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/OWNER_ACTIONS.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/HANDOFFS.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "22 passed: tests_engine/test_integration_audit.py",
+    "213 passed reproduced: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py at 41737dbf",
+    "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids on main 368ca57f",
+    "integration audit receipt: compatibility VALID, conflicts CLEAR, reproduction matches=4/4",
+    "owner actions and handoffs published; canonical bus relay still required from a writable workspace"
+  ],
+  "next_action": "Lead relays, decides merge/closure, and regenerates the mirror index at merge time.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

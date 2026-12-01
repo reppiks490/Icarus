@@ -1,0 +1,241 @@
+{
+  "compatibility": {
+    "checked": [
+      "session/event/summary schema identifiers",
+      "timezone-bearing timestamps",
+      "relative coordination paths",
+      "repository-qualified targets",
+      "unique event ids per session",
+      "summary/session agreement",
+      "terminal-only orphan events"
+    ],
+    "errors": [],
+    "status": "VALID"
+  },
+  "conflicts": {
+    "items": [],
+    "status": "CLEAR"
+  },
+  "execution_authorized": false,
+  "generated_at_utc": "2026-12-01T19:35:00Z",
+  "mirror": {
+    "counts": {
+      "events": 11,
+      "parse_errors": 0,
+      "sessions": 2,
+      "summaries": 2
+    },
+    "record_digest": "sha256:ccbc0dbea75e926402ea5df7da8730da1f8cd584561932f93d97f88b85da461a",
+    "root": "coordination/bus"
+  },
+  "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
+  "packet_digest": "sha256:a02280c870e00be590761c6a1badd719f306cdadd8e66fb8d70d1e837748e6f7",
+  "reproduction": [
+    {
+      "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
+      "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+      "exit_code": 0,
+      "expected_passed": 178,
+      "failed": 0,
+      "kind": "external_claim",
+      "lane": "DATA",
+      "matches": true,
+      "note": "Reproduced on a detached worktree of the lane branch before its final pass.",
+      "passed": 178,
+      "revision": "freebuff/4b0cdcfc958932111f212294@d1f56d0e2255b09421321ca7d168a5d70de062b7",
+      "skipped": 0
+    },
+    {
+      "claim": "DATA pass 2: 213 passed across discovery registry, provider readiness, bus records and catalog ingest",
+      "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+      "exit_code": 0,
+      "expected_passed": 213,
+      "failed": 0,
+      "kind": "external_claim",
+      "lane": "DATA",
+      "matches": true,
+      "note": "Exact final-head claim; the summary's own evidence line names the same four targets.",
+      "passed": 213,
+      "revision": "freebuff/4b0cdcfc958932111f212294@41737dbfd840ca99e71f3f51d64592c5f9e47c8c",
+      "skipped": 0
+    },
+    {
+      "claim": "Same discovery scope on main, where the repair is reverted",
+      "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+      "exit_code": 0,
+      "expected_passed": 136,
+      "failed": 0,
+      "kind": "baseline",
+      "lane": "main",
+      "matches": true,
+      "note": "Lower count is expected: main reverted the repair, so its added cases are absent.",
+      "passed": 136,
+      "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+      "skipped": 0
+    },
+    {
+      "claim": "Full engine suite on main, chunked to respect the command cap",
+      "collected": 4447,
+      "command": "pytest tests_engine (six file chunks, slow files individually)",
+      "executed": 4359,
+      "exit_code": 0,
+      "expected_passed": 4298,
+      "failed": 0,
+      "kind": "baseline",
+      "lane": "main",
+      "matches": true,
+      "not_executed": 88,
+      "not_executed_files": [
+        "tests_engine/test_workspace_dashboard_browser.py"
+      ],
+      "note": "Environment: python 3.12.3, pytest 9.2.0, xgboost 3.4.1, databento 0.91.0; no torch, no Playwright/Chromium. Five earlier failures were missing-SDK only and pass after install. The dashboard browser file needs Chromium and stalls a capped run; it is not counted as pass.",
+      "passed": 4298,
+      "revision": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+      "skipped": 61,
+      "subtests_passed": 111
+    }
+  ],
+  "reproduction_failures": [],
+  "role_gaps": [
+    "SCIENCE",
+    "RELIABILITY"
+  ],
+  "roles": {
+    "DATA": {
+      "branch": "freebuff/4b0cdcfc958932111f212294",
+      "detail": "receipt published with evidence",
+      "event_count": 8,
+      "evidence": [
+        "213 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+        "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
+        "config/provider_licensing.json",
+        "coordination/bus/INDEX.json",
+        "coordination/bus/events/2026/12/20261201T192000Z-complete-data-final-pass2.json",
+        "automation_intelligence/provider_collection_v1/latest/bybit.json schema icarus-provider-owner-standby-v1 status STANDBY_PREFERRED_OWNER preferred_repository reppiks490/Icarus-engine committed by c9bf2c4e",
+        "ProviderFederator._receipt(bybit) returned MALFORMED_PROVIDER_EVIDENCE on the unchanged repository head before repair",
+        "provider-corpus.json sha256 matches provider_corpus.SOURCE_SHA256 and git blob matches SOURCE_BLOB_SHA",
+        "corpus-consumption.json artifact receipt_sha256 values match their embedded receipt_json bytes",
+        "ProviderFederator._receipt(provider) returned STALE_PROVIDER_EVIDENCE for ten providers whose stored status is BLOCKED_MISSING_CREDENTIAL or BLOCKED_AUTHENTICATION",
+        "automation_intelligence/provider_collection_v1/latest/*.json at c9bf2c4e",
+        "tests_engine/test_discovery_registry_*.py plus tests/test_catalog_registry_ingest.py: 167 passed",
+        "provider-corpus.json sha256 58325d5985863eacfaab0571bb48cfc783ce350c9fb962a6976c2de6b365194e and git blob 6451722b09c73f357f4a6e27c8185eb9a6d3a52b",
+        "corpus-consumption.json artifact receipt_sha256 recomputed over embedded receipt_json: all three match",
+        "167 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+        "live snapshot: bybit STANDBY_PREFERRED_OWNER, 0 evidence events; ten collection receipts expose receipt_status BLOCKED_MISSING_CREDENTIAL or BLOCKED_AUTHENTICATION",
+        "provider_corpus.snapshot -> HISTORICAL_CONTEXT_CONSUMED; corpus_evidence.snapshot -> HISTORICAL_CONSUMPTION_VERIFIED (3 corpora)",
+        "branch freebuff/4b0cdcfc958932111f212294 contains the repairs; main untouched",
+        "173 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+        "ownership inversion rejected for twelve -> reppiks490/Icarus and accepted only for intrinio -> reppiks490/Icarus",
+        "production-data policy rejected with recorded rights at DISCOVERED and SCHEMA_PROFILED, accepted at LICENSE_TOS_CHECKED",
+        "taxonomy consistency test over every federation provider API origin",
+        "git rev-parse c9bf2c4e^{tree} == 368ca57f^{tree} == f0c7b951e59c27f865ead01f4a99f92871a7225b",
+        "173 passed after the ownership-map, lifecycle-gate, taxonomy-normalisation and doc corrections",
+        "coordination_fabric validate on the local mirror: sessions, events and summaries valid, 0 collisions",
+        "178 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+        "store rejects ALLOWED_PRODUCTION_DATA without a persisted LICENSE_TOS_CHECKED event; a cited transition unlocks it",
+        "evidence-free SCHEMA_PROFILED -> LICENSE_TOS_CHECKED rejected; production PolicyDecision without rights details rejected",
+        "owner inversion, out-of-catalog standby and non-federation repositories are MALFORMED_PROVIDER_EVIDENCE",
+        "ProviderFederator.links_for on https://api.tick-stream.xyz/exec/order returned tickstream:post:/exec/order",
+        "ProviderFederator.links_for on https://api.twelvedata.com/batch returned twelve:post:/batch",
+        "ProviderFederator.links_for on https://api-v2.intrinio.com/securities/screen returned both intrinio:get:/securities/{identifier} and intrinio:post:/securities/screen",
+        "config/provider_endpoint_catalog.json holds 1105 operations across 11 providers, including six non-GET operations",
+        "all six committed non-GET operations are unlinked for their own provider origin and path",
+        "exact literal route dominates a matching template; POST-only /securities/screen yields no link",
+        "readiness projection: ready requires fresh substantive page-bearing collection; standby/blocked/stale never ready",
+        "licensing ledger: 11 collector providers covered, production_data NOT_AUTHORIZED, unknown stances rejected",
+        "coordination mirror: index complete, records structurally valid, no credential material"
+      ],
+      "latest_type": "COMPLETE",
+      "result": "complete",
+      "role": "DATA",
+      "session_id": "freebuff-20261201-data-worker-1",
+      "status": "TERMINAL"
+    },
+    "INTEGRATION": {
+      "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
+      "detail": "receipt published with evidence",
+      "event_count": 3,
+      "evidence": [
+        "22 passed: tests_engine/test_integration_audit.py",
+        "213 passed reproduced at freebuff/4b0cdcfc958932111f212294@41737dbf",
+        "178 passed reproduced at @d1f56d0e; main 368ca57f same scope 136 passed",
+        "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids on main",
+        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md",
+        "docs/integration/ULTRA_INTEGRATION_20261201/OWNER_ACTIONS.md",
+        "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json",
+        "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
+        "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
+        "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
+        "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids",
+        "DATA freebuff/4b0cdcfc958932111f212294@41737dbf: 213 passed reproduced with the lane's four-target command",
+        "DATA @d1f56d0e: 178 passed reproduced; main 368ca57f same scope: 136 passed",
+        "main full suite: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids; 88 dashboard-browser ids not executed",
+        "coordination_fabric: vacuous valid at a repo root (0 events); staged union validates and compiles with 0 collisions",
+        "index incompatibility proven: DATA index test 1 failed/4 passed before regeneration, 5 passed after v2 index plus union assertion",
+        "conflict view: CLEAR across both lanes' live reservations",
+        "213 passed reproduced: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py at 41737dbf",
+        "4298 passed, 61 skipped, 0 failed, 111 subtests over 4359 of 4447 collected ids on main 368ca57f",
+        "integration audit receipt: compatibility VALID, conflicts CLEAR, reproduction matches=4/4",
+        "owner actions and handoffs published; canonical bus relay still required from a writable workspace"
+      ],
+      "latest_type": "COMPLETE",
+      "result": "complete",
+      "role": "INTEGRATION",
+      "session_id": "freebuff-20261201-integration-worker-4",
+      "status": "TERMINAL"
+    },
+    "RELIABILITY": {
+      "detail": "no session record names this role in the local mirror",
+      "evidence": [],
+      "role": "RELIABILITY",
+      "session_id": null,
+      "status": "ABSENT"
+    },
+    "SCIENCE": {
+      "detail": "no session record names this role in the local mirror",
+      "evidence": [],
+      "role": "SCIENCE",
+      "session_id": null,
+      "status": "ABSENT"
+    }
+  },
+  "schema_version": "icarus-integration-audit-v1",
+  "sessions": [
+    {
+      "branch": "freebuff/4b0cdcfc958932111f212294",
+      "cooperates_with": [
+        "codex-20261025-icarus-completion",
+        "role:SCIENCE",
+        "role:RELIABILITY",
+        "role:INTEGRATION"
+      ],
+      "coordination_mode": "independent",
+      "declared_targets": [],
+      "last_event_at_utc": "2026-12-01T19:20:00Z",
+      "latest_type": "COMPLETE",
+      "reclaimable": false,
+      "reserved_targets": [],
+      "session_id": "freebuff-20261201-data-worker-1",
+      "stale": false,
+      "status": "complete"
+    },
+    {
+      "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
+      "cooperates_with": [
+        "codex-20261025-icarus-completion",
+        "role:DATA",
+        "role:SCIENCE",
+        "role:RELIABILITY"
+      ],
+      "coordination_mode": "independent",
+      "declared_targets": [],
+      "last_event_at_utc": "2026-12-01T19:24:50Z",
+      "latest_type": "COMPLETE",
+      "reclaimable": false,
+      "reserved_targets": [],
+      "session_id": "freebuff-20261201-integration-worker-4",
+      "stale": false,
+      "status": "complete"
+    }
+  ]
+}

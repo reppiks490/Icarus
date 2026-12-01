@@ -1,0 +1,21 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "actor": "Buffy (Freebuff)",
+  "model_family": "freebuff",
+  "goal": "INTEGRATION worker 4 of 4: read the canonical bus, publish an INTEGRATION claim, audit cross-agent handoffs and compatibility, independently reproduce lane claims, detect conflicts, and deliver an integration plan plus owner-action checklist. No mobile/desktop work, no live restart, no trading authority change, no merge.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
+  "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (read-only from this workspace; anonymous push refused)",
+  "started_at_utc": "2026-12-01T18:40:00Z",
+  "stale_after_minutes": 240,
+  "capabilities": ["github", "offline-python-tests", "read-only-bus-clone"],
+  "initial_dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}
