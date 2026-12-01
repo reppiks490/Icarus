@@ -189,12 +189,14 @@ External blockers that stay explicit and unresolved here:
    one verified operation that still exists in the current catalog as a GET
    route and carries no recorded blocker. Credential presence, authentication
    failure, owner standby and staleness never satisfy either, and a candidate
-   still needs its own matching link.
+   still needs its own matching link. `federate_existing_providers` returns the
+   projection as `readiness`, so the RELIABILITY handoff has an actual consumer.
 9. `config/provider_licensing.json` records the licensing stance for exactly the
-   eleven collector providers. The loader rejects unknown stance values,
-   authority flags, duplicate keys, oversized files and any entry that would
-   grant production-data or redistribution rights; a coverage check binds the
-   ledger to the collector and catalog provider sets.
+   eleven collector providers. The loader rejects an uncited `REVIEWED` entry, a
+   production-data grant without a completed review and evidence, unknown stance
+   values, authority flags, duplicate keys and oversized files; a cited
+   `REVIEWED` grant loads but keeps both authority flags false. A coverage check
+   binds the ledger to the collector and catalog provider sets.
 10. `coordination/bus/INDEX.json` indexes every mirrored session, event and
     summary, and `tests_engine/test_coordination_bus_records.py` applies a
     bounded structural subset of the canonical rules (identity, session binding,
@@ -207,12 +209,13 @@ External blockers that stay explicit and unresolved here:
     query bindings. A replayed row pointing at `tickstream:post:/exec/order` or
     at a retired path cannot produce `ACCESS_TESTED`; a missing metadata key
     skips that link instead of aborting the batch.
-12. Links record `operation_query_values`, the values the candidate actually
-    carried for the canonical bindings, and `evidence_events` recomputes binding
-    equality from them. A persisted row whose `operation_query_match` was flipped
-    to true, while the recorded values still do not satisfy the binding, cannot
-    qualify. Links written before this field existed do not re-qualify and are
-    re-linked instead.
+12. Links record the candidate identity URL they were built from, and
+    `evidence_events` re-derives the binding values from that URL's query string
+    instead of trusting the stored `operation_query_match` or stored values. A
+    row whose flag or values were flipped while its recorded URL lacks the
+    binding cannot qualify. A row can still assert a different candidate URL than
+    the one originally linked, so re-federation remains the provenance
+    authority; links written before this field existed do not re-qualify.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
@@ -220,7 +223,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
 plus `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`223 passed`).
+`tests/test_catalog_registry_ingest.py` pass on this branch (`226 passed`).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
@@ -256,9 +259,12 @@ Reproducing the live snapshot after the repair returns
 - `receipt_fresh` is `null` for an owner-standby record (no collection clock) and
   for missing or unparsable evidence, so it cannot distinguish those two cases
   on its own; read `status` and `receipt_status` together.
-- Persisted `registry-federation-v4` links created before `operation_query_values`
+- Persisted `registry-federation-v4` links created before `candidate_identity_url`
   existed no longer qualify; re-federate the candidates to establish current
-  provenance rather than trusting the old query claim.
+  provenance rather than trusting the old query claim. Even a current link's
+  candidate URL is self-asserted rather than receipt-corroborated: the receipt
+  proves the operation, not the candidate, so a replayed row can name a variant
+  URL it was not originally built from. Re-federation is the authority.
 
 ## 7. Publication channel, branch, and lead-ownership disclosure
 

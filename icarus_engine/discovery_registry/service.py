@@ -147,6 +147,7 @@ class DiscoveryRegistryService:
                     events += 1
         return {"provider_links": len(links), "links_recorded": inserted, "events_recorded": events,
                 "status_counts": dict(sorted(Counter(link.status for link in links).items())),
+                "readiness": federator.readiness(),
                 "execution_authorized": False, "production_decision_authorized": False}
 
     def close(self) -> None:

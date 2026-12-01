@@ -303,6 +303,7 @@ class ProviderFederator:
                 "transport_access_evidence": exact_domain
                     and candidate_origin == _PROVIDER_API_ORIGINS[provider] and not candidate.capability_only,
                 "api_origin": candidate_origin,
+                "candidate_identity_url": normalized.identity_url,
                 "qualification_scope": "operation_specific_access_only", "federation_revision": FEDERATION_REVISION}
             provider_operations = operations[provider]
             # An exact literal route dominates one-segment templates, so a
@@ -420,6 +421,9 @@ class ProviderFederator:
         }
 
     def evidence_events(self, links: Iterable[ProviderLink]) -> tuple[QualificationEvent, ...]:
+        links = tuple(links)
+        if not links:
+            return ()
         events, receipts = {}, {}
         # Re-resolve every persisted link against the current catalog: a replay
         # must not resurrect a link to an operation that is no longer a GET route
@@ -458,10 +462,12 @@ class ProviderFederator:
             # recorded, not trusted as a stored boolean. Legacy links without
             # recorded values are re-linked rather than promoted.
             bindings = link.metadata.get("operation_query_bindings")
-            values = link.metadata.get("operation_query_values")
-            if (not isinstance(bindings, dict) or not isinstance(values, dict)
-                    or set(values) != set(bindings)
-                    or any(values[name] != [expected] for name, expected in bindings.items())):
+            identity = link.metadata.get("candidate_identity_url")
+            if not isinstance(bindings, dict) or not isinstance(identity, str) or len(identity) > 4096:
+                continue
+            recorded = parse_qs(urlsplit(identity).query, keep_blank_values=True)
+            if {name: recorded.get(name) for name in bindings} != {
+                    name: [expected] for name, expected in bindings.items()}:
                 continue
             material = "\0".join((FEDERATION_REVISION, link.candidate_id, link.provider_id, link.operation_id,
                                    receipt["receipt_sha256"], "ACCESS_TESTED"))

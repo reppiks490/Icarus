@@ -206,6 +206,8 @@ def test_service_federation_is_idempotent_and_preserves_qualification(tmp_path):
     assert service.snapshot()["qualification_events"] == 1
     assert service.snapshot()["provider_links"] == 1
     assert first["execution_authorized"] is False
+    assert first["readiness"]["providers"]["twelve"]["ready"] is True
+    assert first["readiness"]["execution_authorized"] is False
     service.close()
 
 
@@ -549,3 +551,43 @@ def test_forged_query_match_on_a_persisted_link_cannot_qualify(tmp_path):
     spot = next(link for link in plain if link.operation_id.endswith(":spot"))
     doctored = replace(spot, metadata={**spot.metadata, "operation_query_match": True})
     assert f.evidence_events([doctored]) == ()
+
+
+def test_federation_origins_match_the_collector_configuration():
+    from urllib.parse import urlsplit
+    from icarus_engine.discovery_registry import federation as module
+    from tools.provider_exhaustive_collection import PROVIDERS
+    assert set(module._PROVIDER_API_ORIGINS) == set(PROVIDERS) == set(module.PROVIDER_DOMAINS)
+    for provider, spec in PROVIDERS.items():
+        base = urlsplit(spec["base"])
+        assert module._PROVIDER_API_ORIGINS[provider] == f"{base.scheme}://{base.netloc}", provider
+
+
+def test_evidence_events_with_no_links_never_reads_the_catalog(tmp_path):
+    f = ProviderFederator(tmp_path / "missing.json", tmp_path, now=lambda: NOW)
+    assert f.evidence_events(()) == ()
+
+
+def test_link_bindings_are_rederived_from_its_recorded_candidate_url(tmp_path):
+    from dataclasses import replace
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "bybit", "id": f"bybit:get:/v5/market/kline:{category}", "method": "GET",
+         "path": "/v5/market/kline",
+         "parameters": [{"name": "category", "location": "query", "required": True,
+                         "example": category}]}
+        for category in ("spot", "linear")]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
+        "bybit": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
+                  "substantive_work_performed": True, "credential_present": False,
+                  "verified_operations": ["bybit:get:/v5/market/kline:spot"]}}}
+    (latest / "bybit.json").write_text(json.dumps(receipt))
+    f = ProviderFederator(catalog, latest, now=lambda: NOW)
+    plain = f.links_for([candidate("https://api.bybit.com/v5/market/kline")])
+    spot = next(link for link in plain if link.operation_id.endswith(":spot"))
+    doctored = replace(spot, metadata={**spot.metadata, "operation_query_match": True,
+                                       "operation_query_values": {"category": ["spot"]}})
+    assert f.evidence_events([doctored]) == ()
+    assert "category=spot" not in doctored.metadata["candidate_identity_url"]

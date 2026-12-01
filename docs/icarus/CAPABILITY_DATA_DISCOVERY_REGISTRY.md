@@ -116,7 +116,9 @@ requires at least one verified operation that still exists in the catalog as a
 GET route and carries no recorded blocker, and `catalog_available` records
 whether that check could run. Credential presence, authentication failure, owner
 standby and staleness never satisfy either, and a candidate still needs its own
-matching link. The projection is a receipt view, not monitoring and not
+matching link. `federate_existing_providers` returns the projection as
+`readiness`, and its `execution_authorized`/`production_decision_authorized`
+flags stay false. The projection is a receipt view, not monitoring and not
 entitlement.
 
 `config/provider_licensing.json` is the single licensing ledger for the eleven
@@ -146,9 +148,11 @@ candidate URL. For example, a verified Bybit `category=spot` operation cannot
 qualify `category=option`, a missing/empty category, or duplicate category fields.
 An ID-qualified singleton still requires its declared query binding. Missing or
 indistinguishable variant descriptors retain ancestry but cannot establish access.
-Each link records the binding values the candidate actually carried, and the
-evidence gate recomputes equality from them, so a stored `query_match` flag
-cannot be trusted on its own; links without recorded values are re-linked.
+Each link records the candidate identity URL it was built from, and the evidence
+gate re-derives the binding values from that URL's query string, so a stored
+`query_match` flag or stored values cannot be trusted on their own. The candidate
+URL is still self-asserted rather than receipt-corroborated, so re-federation is
+the provenance authority; links without a recorded URL are re-linked.
 Ordinary query values such as an asset symbol are not inferred to be variant
 identifiers. Access remains operation-level evidence, not proof of every asset,
 query combination, historical interval or entitlement.
