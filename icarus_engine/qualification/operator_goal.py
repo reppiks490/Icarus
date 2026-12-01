@@ -108,7 +108,9 @@ class Goal:
         if not _finite_number(streak) or streak < 0 or streak > self.max_streak_vs_random:
             return False
         gap = hold.get("tp_gap_pp")
-        if gap is not None and (not _finite_number(gap) or gap < 0.0):
+        # Two 0..100 leg rates cannot differ by more than 100 points, with or
+        # without a runner. The tighter 6 pp ceiling applies only to runners.
+        if gap is not None and (not _finite_number(gap) or gap < 0.0 or gap > 100.0):
             return False
         if hold.get("streak_ratio", 0.0) < self.min_streak_ratio:
             return False
@@ -274,12 +276,17 @@ class Goal:
         gap = hold.get("tp_gap_pp")
         if gap is not None and not _finite_number(gap):
             gaps.append("TPgap missing or non-numeric")
-        elif legs and gap is not None and (gap < 0 or gap > self.max_tp_gap_pp):
+        elif gap is not None and (gap < 0 or gap > 100.0):
+            gaps.append(f"TPgap {gap:.1f}pp is outside 0..100")
+        elif legs and gap is not None and gap > self.max_tp_gap_pp:
             gaps.append(f"TPgap {gap:.1f}pp outside 0..{self.max_tp_gap_pp} "
                         f"(TP1 {hold.get('tp1_rate',0):.1f}% vs TP2 {hold.get('tp2_rate',0):.1f}%)")
-        for leg in ("tp1_rate", "tp2_rate"):
-            if hold.get(leg, 0.0) < self.min_tp_leg_rate:
-                gaps.append(f"{leg} {hold.get(leg,0):.1f}%<{self.min_tp_leg_rate}")
+        if legs:
+            # A single-target system has no TP legs to report; only a runner
+            # configuration can fail the vestigial-leg minimums.
+            for leg in ("tp1_rate", "tp2_rate"):
+                if hold.get(leg, 0.0) < self.min_tp_leg_rate:
+                    gaps.append(f"{leg} {hold.get(leg,0):.1f}%<{self.min_tp_leg_rate}")
 
         # --- hold time, reported in hours because bars are not comparable ---
         mean_hold = hold.get("mean_hold", 0.0)

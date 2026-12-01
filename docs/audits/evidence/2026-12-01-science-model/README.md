@@ -13,7 +13,7 @@ address`.
 | `session.json` | session | Unique session `science-20261201-model-replay-audit`, branch, goal and constraints. |
 | `claim.json` | `CLAIM` | Ownership of the six paths before edits. |
 | `update.json` | `UPDATE` | Six fixes, causal-boundary checks, evidence and peer requests. |
-| `complete.json` | `COMPLETE` | Final 181-test evidence and code head. |
+| `complete.json` | `COMPLETE` | Final evidence and code head. |
 
 All four records validate individually with `coordination_fabric` using their canonical
 filenames. The full owner-actions tree still stops on the pre-existing 2026-10-25 licensing

@@ -153,10 +153,17 @@ def test_pinned_gate_fails_closed_on_missing_or_non_numeric_metrics():
     assert any("streak-vs-random" in gap for gap in gaps)
 
 
-def test_negative_tp_gap_fails_even_without_a_runner():
+def test_negative_or_over_100_tp_gap_fails_even_without_a_runner():
     from icarus_engine.qualification.operator_goal import GOAL
     tune = {"win_rate": 85.0, "expectancy": 300.0}
     assert GOAL.clears(_hold(tp_gap_pp=-50.0), tune, tf_minutes=20) is False
+    assert GOAL.clears(_hold(tp_gap_pp=150.0), tune, tf_minutes=20) is False
+
+
+def test_single_target_shortfall_does_not_invent_tp_legs():
+    from icarus_engine.qualification.operator_goal import GOAL
+    gaps = GOAL.shortfall(_hold(), tf_minutes=20)
+    assert not any("tp1_rate" in gap or "tp2_rate" in gap for gap in gaps)
 
 
 def test_score_does_not_reward_a_zero_win_runner_or_negative_gap():

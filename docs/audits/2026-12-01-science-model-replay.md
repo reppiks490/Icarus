@@ -85,8 +85,9 @@ because the p-values happen to match.
 ### SCI-M6 — TP gap ceiling
 
 `tp_gap_pp` is the absolute difference of two percentages, so 100 is its mathematical
-maximum. `assess.py` now rejects a larger declared value as incoherent; the operator's 6 pp
-ceiling still governs admissible gaps.
+maximum. `assess.py` now rejects a larger declared value as incoherent, and the pinned gate
+rejects it even without a runner; the operator's 6 pp ceiling still governs admissible
+runner gaps only.
 
 ## Verification
 
@@ -99,7 +100,7 @@ python -m pytest tests_engine/test_candidate_qualification.py \
   tests_engine/test_data_integrity.py
 ```
 
-Result: **183 passed, 8 skipped** (the skips are optional PyTorch deep-learning cases; XGB
+Result: **184 passed, 8 skipped** (the skips are optional PyTorch deep-learning cases; XGB
 ran). The top-decile, direct-negative gate, zero-win runner and XGB score-shape regressions
 were observed red before their fixes. The tampered alpha, split-policy and ranker-window
 checks were written with their fixes and verified by tampering current artifacts; they were
