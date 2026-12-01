@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T214000Z-update-ownership-holds-and-packet-reservation",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:40:00Z",
+  "type": "UPDATE",
+  "phase": "ownership-holds-and-packet-reservation",
+  "summary": "Append-only correction to the lead packet. The lead claims only coordination/lead-20261201; the pre-existing 86-file worktree is not a campaign claim. .github/workflows/test.yml remains under the active icarus2-20261020-federation-integration reservation and top-level README.md under the active codex-20261025-icarus-licensing reservation; the lead edited neither in this packet and H1 is blocked until a RELEASE or mutual cooperation record exists. Every worker handoff is dispositioned in HANDOFF_MATRIX.md. This event supersedes the earlier HANDOFF's narrow target list and reserves the whole packet directory. Earlier PLAN/UPDATE/HANDOFF records remain unchanged; this is an appended correction, not a rewrite.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/OWNERSHIP_HANDOFF.md",
+    "coordination/lead-20261201/HANDOFF_MATRIX.md",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/PUBLICATION.json",
+    "coordination/lead-20261201/OWNER_ACTIONS.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "coordination/ACTIVE.md at aacf4b4 lists icarus2-20261020-federation-integration with test.yml and pyproject.toml reserved, and codex-20261025-icarus-licensing with README.md reserved",
+    "lead worktree: 86 files across 71 porcelain entries via git status --porcelain -uall; zero intersection with all three published worker branches",
+    "the lead's pre-existing modifications to test.yml and top-level README.md are not in any packet commit",
+    "HANDOFF_MATRIX.md dispositions DATA, RELIABILITY, INTEGRATION, MOBILE/DESKTOP and LEAD handoffs",
+    "earlier PLAN/UPDATE/HANDOFF records restored to their a96 content; this event is the only correction",
+    "canonical union after this event: 26 events, 4 sessions, 2 summaries, valid; collisions 0"
+  ],
+  "next_action": "Owner: release or grant mutual cooperation for test.yml and README.md, relay the mirror, and decide H1-H5 plus SCIENCE closure. Lead: no merge, no edit of held paths, no restart.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

@@ -20,6 +20,7 @@ execution, production-data, merge or restart authority.
 | INTEGRATION → LEAD | L1 relay the mirror (`blocked: no credential`); L2 regenerate the index; L3 widen three DATA tests; L4 close with four receipts; L5 authorize merges; L6 phone bounds | **L1 BLOCKED; L2/L3 MERGE-TIME; L4 WAITING ON SCIENCE; L5 NOT AUTHORIZED; L6 OWNER** |
 | INTEGRATION → SCIENCE | S1 publish v2 records; S2 unavailable evidence, not zero; S3 name the exact revision on every evidence line | **WAITING** — no SCIENCE receipt |
 | INTEGRATION → DATA | D1–D3 delivered and reproduced; D4 index/test compatibility needs widening | **OPEN** — DATA-owned file; merge-time under G3 |
+| INTEGRATION → MOBILE/DESKTOP | No request and no edit from INTEGRATION; RELIABILITY changed the phone gateway/proxy and push under its own claim (`INTEGRATION/HANDOFFS.md`) | **ACKNOWLEDGED** — no mobile/desktop edit by the lead; phone pairing remains deferred |
 | LEAD → all | Ownership holds for `test.yml` and top-level `README.md`; no merge, no force push, no live authority | **PUBLISHED** — local bus mirror + branch; owner relay required |
 
 ## What this matrix does not do

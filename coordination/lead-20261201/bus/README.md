@@ -12,25 +12,30 @@ session that reads only the canonical repository.
 | `events/2026/12/01/freebuff-20261201-lead-1/*.json` | `events/2026/12/01/freebuff-20261201-lead-1/` |
 | no summary yet | lead session is non-terminal while SCIENCE is pending |
 
-## Staging and validation
+## Relay
+
+Use the single executable relay block in `../OWNER_ACTIONS.md` §A1. It stages the
+three worker lanes plus this packet, then runs:
 
 ```bash
-mkdir -p /tmp/icarus-bus-stage/coordination/{sessions,summaries,events/2026/12/01}
-# ... copy the three worker lanes and this lead mirror as shown in ../OWNER_ACTIONS.md §A1 ...
 cd <path-to-icarus-owner-actions-checkout>
 python -m coordination_fabric --root /tmp/icarus-bus-stage validate
 python -m coordination_fabric --root /tmp/icarus-bus-stage compile
 ```
 
-Run the module from the bus checkout with `--root`, or set
+The module lives in the bus checkout, so run it from there with `--root`, or set
 `PYTHONPATH=<bus-checkout>`; changing into the stage alone cannot import it.
+Never run `validate` at a repository root: it is vacuously valid with zero
+records.
+
+## Counts
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
-The four-lane relay stage (workers plus this packet's one session and four
-events) validates as `25 events, 4 sessions, 2 summaries`; compile reports
+The four-lane relay stage (workers plus this packet's one session and five
+events: the initial four plus the appended ownership correction) validates as
+`26 events, 4 sessions, 2 summaries`; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. Re-run the validator on the
-actual relay tree and use its counts in the relay PR. Never run `validate` at a
-repository root: it is vacuously valid with zero records.
+actual relay tree and use its counts in the relay PR.
 
 ## Records
 
@@ -38,5 +43,8 @@ repository root: it is vacuously valid with zero records.
 - `UPDATE` — independent evidence reproduction and the three-lane union result.
 - `WAITING` — SCIENCE has no branch or receipt; campaign is 3/4.
 - `HANDOFF` — owner relay, merge authorization, G3 and CI decisions.
+- `UPDATE` (appended) — active ownership holds, 86-file/71-entry correction, and
+  whole-packet reservation. Earlier records are unchanged; this is the only
+  correction.
 
 No record grants execution, production-data, merge or restart authority.

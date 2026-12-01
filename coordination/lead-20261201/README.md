@@ -4,7 +4,8 @@ Status: **LEAD ACTIVE; 3/4 lanes terminal; SCIENCE absent; no merge authorized.*
 
 Branch: `freebuff/fefde241e0f154e517d815bf`
 Source head: `3db4db34a46c8e89b750326742b2a5fdb1422690` (86 files / 71 status entries)
-Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c`; branch published on `origin`
+Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c`; latest correction event:
+`20261201T214000Z-update-ownership-holds-and-packet-reservation`; branch published on `origin`
 Ownership holds: `.github/workflows/test.yml` and top-level `README.md` are under
 active canonical reservations; see `OWNERSHIP_HANDOFF.md`.
 Packet: this directory; bus records under `bus/`
@@ -34,7 +35,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 - Three-lane mirror: **21 events, 3 sessions, 2 summaries**, both the integration
   auditor and the canonical `coordination_fabric` validator return valid with
   zero live or lifetime conflicts.
-- Four-lane relay stage (workers + this packet): **25 events, 4 sessions, 2
+- Four-lane relay stage (workers + this packet): **26 events, 4 sessions, 2
   summaries**, valid; compile reports `active 2, terminal 2, stale 1, collisions
   0`.
 - The lead's 86 files (71 status entries) have **zero intersection** with the
@@ -54,6 +55,6 @@ reconciliation. RELIABILITY H1–H5 and the phone-ingress bounds remain decision
 ## Relay
 
 See `OWNER_ACTIONS.md` §A1 and `bus/README.md`. The worker lanes stage as
-21/3/2; the measured four-lane total is **25 events / 4 sessions / 2
+21/3/2; the measured four-lane total is **26 events / 4 sessions / 2
 summaries**. Validate and compile on the staged root, then open a PR on the
 canonical bus. Do not validate at a repository root.

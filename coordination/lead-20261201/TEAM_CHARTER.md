@@ -62,7 +62,7 @@ decision. Absence is never recorded as a pass.
 | G1 | Lead source review of each lane, not only its tests | **PASS for evidence; merge held** — see `REVIEW_2026-12-01.md` |
 | G2 | Any DATA or RELIABILITY merge is an owner-authorized PR with exact-head CI; no automatic merge, no force push | **OPEN** — DATA merge deliberately re-applies the reverted repair; RELIABILITY has H1–H5 decisions |
 | G3 | Regenerate `coordination/bus/INDEX.json` as v2 and widen the three DATA assertions before a combined merge | **OPEN** — measured `3 failed / 3 passed` → `6 passed` in the integration scratch tree |
-| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (4 events / 1 session) to the canonical bus, then validate and compile | **BLOCKED** — no push credential |
+| G4 | Relay the 21 worker events / 3 sessions / 2 summaries plus this lead packet (5 events / 1 session, total 26/4/2) to the canonical bus, then validate and compile | **BLOCKED** — no push credential |
 | G5 | Hosted exact-head CI, including the 88 dashboard-browser ids that cannot run in this sandbox | **OPEN** — owner/CI |
 | G6 | Four role receipts, or an explicit owner decision to close without SCIENCE | **OPEN** — 3/4 present |
 

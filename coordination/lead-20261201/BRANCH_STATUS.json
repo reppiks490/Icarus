@@ -6,6 +6,8 @@
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
+  "latest_packet_event": "20261201T214000Z-update-ownership-holds-and-packet-reservation",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T214000Z-update-ownership-holds-and-packet-reservation.json",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
@@ -95,14 +97,14 @@
     "worker_events": 21,
     "worker_sessions": 3,
     "worker_summaries": 2,
-    "lead_packet_events": 4,
+    "lead_packet_events": 5,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
       "events": 25,
       "sessions": 4,
       "summaries": 2
     },
-    "canonical_validator": "PASS on the four-lane relay stage (25 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+    "canonical_validator": "PASS on the four-lane relay stage (26 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
   },
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",

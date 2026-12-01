@@ -42,9 +42,10 @@ The module lives in the bus checkout, so run it from there with `--root`, or set
 `PYTHONPATH=<bus-checkout>`; `cd` into the stage alone gives
 `No module named coordination_fabric`.
 
-Measured on the four-lane relay stage: **25 events, 4 sessions, 2 summaries,
+Measured on the four-lane relay stage: **26 events, 4 sessions, 2 summaries,
 valid**; compile reports `active: 2, terminal: 2, stale: 1, collisions: 0`. The
-three worker lanes alone measure 21/3/2. The `stale: 1` is RELIABILITY's
+three worker lanes alone measure 21/3/2; this lead packet contributes five
+events (the initial four plus the appended ownership correction). The `stale: 1` is RELIABILITY's
 pre-terminal session clock, not unfinished work. Do **not** run `validate` at a repository
 root: it reports `0 events / 0 sessions / valid: true` and proves nothing.
 

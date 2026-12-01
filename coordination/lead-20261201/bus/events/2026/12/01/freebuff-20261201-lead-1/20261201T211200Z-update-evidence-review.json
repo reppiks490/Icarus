@@ -5,7 +5,7 @@
   "at_utc": "2026-12-01T21:12:00Z",
   "type": "UPDATE",
   "phase": "evidence-review",
-  "summary": "Lead independently reproduced all three published lanes from clean git-archive trees, then audited their diffs. DATA 234 passed, RELIABILITY 22 passed, INTEGRATION 42 passed. The three-lane mirror validates as 21 events / 3 sessions / 2 summaries with zero live or lifetime conflicts under both the integration auditor and the canonical coordination_fabric. No worker touched the lead's 86 files (71 status entries); the lead claims only its packet. Two active canonical reservations, test.yml and top-level README.md, are held rather than overridden. DATA is held because merging it deliberately re-applies reverted 6c377c33; G3 also requires a v2 mirror index and three test widenings. RELIABILITY is held for owner decisions H1-H5. INTEGRATION is held pending G3. SCIENCE remains absent.",
+  "summary": "Lead independently reproduced all three published lanes from clean git-archive trees, then audited their diffs. DATA 234 passed, RELIABILITY 22 passed, INTEGRATION 42 passed. The three-lane mirror validates as 21 events / 3 sessions / 2 summaries with zero live or lifetime conflicts under both the integration auditor and the canonical coordination_fabric. No worker touched the lead's 71 paths or any reserved path. DATA is held because merging it deliberately re-applies reverted 6c377c33; G3 also requires a v2 mirror index and three test widenings. RELIABILITY is held for owner decisions H1-H5. INTEGRATION is held pending G3. SCIENCE remains absent.",
   "repos": [
     "reppiks490/Icarus"
   ],

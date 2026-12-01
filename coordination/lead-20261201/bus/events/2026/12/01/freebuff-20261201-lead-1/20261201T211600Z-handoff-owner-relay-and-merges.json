@@ -5,33 +5,19 @@
   "at_utc": "2026-12-01T21:16:00Z",
   "type": "HANDOFF",
   "phase": "owner-relay-and-merge-gates",
-  "summary": "Owner handoff: the canonical bus cannot be written from this workspace (no GitHub token; anonymous push refused), so the lead packet and three worker lanes must be relayed from a writable checkout. The lead claims only coordination/lead-20261201; test.yml and top-level README.md remain under active icarus2 and licensing reservations and were not edited further. No merge is authorized by the lead: DATA re-applies reverted 6c377c33 and needs an explicit PR plus exact-head CI; RELIABILITY needs H1-H5 decisions and must not lose its ingress bounds; INTEGRATION needs the G3 v2 index and three test widenings before a combined merge. SCIENCE is absent. Hosted browser CI, provider credentials/ToS and Databento entitlement remain external. No restart, phone pairing or trading authority change is part of this handoff.",
+  "summary": "Owner handoff: the canonical bus cannot be written from this workspace (no GitHub token; anonymous push refused), so the lead packet and three worker lanes must be relayed from a writable checkout. No merge is authorized by the lead: DATA re-applies reverted 6c377c33 and needs an explicit PR plus exact-head CI; RELIABILITY needs H1-H5 decisions and must not lose its ingress bounds; INTEGRATION needs the G3 v2 index and three test widenings before a combined merge. SCIENCE is absent. Hosted browser CI, provider credentials/ToS and Databento entitlement remain external. No restart, phone pairing or trading authority change is part of this handoff.",
   "repos": [
     "reppiks490/Icarus"
   ],
   "paths": [
     "coordination/lead-20261201/OWNER_ACTIONS.md",
-    "coordination/lead-20261201/OWNERSHIP_HANDOFF.md",
-    "coordination/lead-20261201/HANDOFF_MATRIX.md",
     "coordination/lead-20261201/bus/README.md",
     "coordination/lead-20261201/bus/sessions/freebuff-20261201-lead-1.json"
   ],
   "targets": [
     {
       "repo": "reppiks490/Icarus",
-      "path": "coordination/lead-20261201"
-    },
-    {
-      "repo": "reppiks490/Icarus",
       "path": "coordination/lead-20261201/OWNER_ACTIONS.md"
-    },
-    {
-      "repo": "reppiks490/Icarus",
-      "path": "coordination/lead-20261201/OWNERSHIP_HANDOFF.md"
-    },
-    {
-      "repo": "reppiks490/Icarus",
-      "path": "coordination/lead-20261201/HANDOFF_MATRIX.md"
     },
     {
       "repo": "reppiks490/Icarus",
@@ -51,8 +37,7 @@
     "three worker lanes: 21 events, 3 sessions, 2 summaries valid; lead packet adds 4 events and 1 session",
     "G3 scratch measurement: 3 failed / 3 passed before v2 index and test widening; 6 passed after",
     "hosted CI including 88 dashboard-browser ids was not run in this sandbox",
-    "provider blockers: nine missing credentials, intrinio authentication, vendor ToS, Databento entitlement",
-    "active ownership holds: test.yml reserved by icarus2-20261020-federation-integration; top-level README.md reserved by codex-20261025-icarus-licensing; no release or mutual cooperation record exists, so the lead claims neither and edits neither"
+    "provider blockers: nine missing credentials, intrinio authentication, vendor ToS, Databento entitlement"
   ],
   "next_action": "Owner: relay on the canonical bus, authorize PR/CI merges, decide H1-H5 and phone bounds, and decide the SCIENCE closure. Lead: remain available for review; do not merge or restart.",
   "coordination_mode": "independent",
