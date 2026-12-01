@@ -11,11 +11,6 @@ from .operator_goal import (GOAL, HOLD_FIELDS, RUNNER_HOLD_FIELDS, RUNNER_TUNE_F
 SOURCE_COMMIT = "6e0da3524f20c859129fdd2e122a96be45d55cb4"
 
 
-def _incoherent_metrics(hold, tune):
-    """Shared with the pinned gate so direct calls enforce the same coherence."""
-    return metric_coherence_problems(hold, tune)
-
-
 def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):
     """Test complete supplied metrics; never assert that a trade tape is genuine."""
     base = {"rule_source_commit": SOURCE_COMMIT, "execution_authorized": False,
@@ -46,7 +41,7 @@ def assess_trade_metrics(hold, tune, *, tf_minutes, chart_family):
             or hold["runner_legs"] < 0 or int(hold["runner_legs"]) != hold["runner_legs"]):
         return {**base, "status": "insufficient_evidence",
                 "missing": ["nonnegative integer trade and runner counts required"]}
-    incoherent = _incoherent_metrics(hold, tune)
+    incoherent = metric_coherence_problems(hold, tune)
     if incoherent:
         return {**base, "status": "insufficient_evidence", "missing": [], "invalid": incoherent}
     if not GOAL.clears(hold, tune, tf_minutes=float(tf_minutes)):

@@ -89,13 +89,14 @@ _SCOPE_CLASSES = {
 
 
 @lru_cache(maxsize=256)
-def _asset_classes(asset):
+def _asset_profile(asset):
     try:
         from icarus_engine.assets import resolve
         spec = resolve(str(asset))
     except (ImportError, ValueError, TypeError):
-        return frozenset()
-    return frozenset({str(spec.kind).lower(), str(spec.asset_class).lower()} - {""})
+        return frozenset(), str(asset).strip().lower()
+    return (frozenset({str(spec.kind).lower(), str(spec.asset_class).lower()} - {""}),
+            str(spec.symbol).lower())
 
 
 def _scope_applies(event, asset):
@@ -105,10 +106,9 @@ def _scope_applies(event, asset):
     if not asset or scope in ("", "all", "macro"):
         return True
     tokens = {part.strip() for part in scope.split(",") if part.strip()}
-    name = str(asset).strip().lower()
-    if name in tokens or str(scope) == name:
+    classes, symbol = _asset_profile(asset)
+    if str(asset).strip().lower() in tokens or symbol in tokens:
         return True
-    classes = _asset_classes(asset)
     return any(token == "all" or token in classes or bool(classes & _SCOPE_CLASSES.get(token, set()))
                for token in tokens)
 

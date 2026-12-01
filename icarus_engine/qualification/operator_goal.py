@@ -138,14 +138,13 @@ class Goal:
             # Fail closed. A bar count means nothing without a positive numeric
             # timeframe, so an unlabelled or malformed result cannot pass by omission.
             return False
-        if True:
-            floor_b, target_b, ceiling_b = self.hold_spec.bars(float(tf))
-            if hold.get("mean_hold", 0.0) > ceiling_b:
-                return False
-            if hold.get("mean_hold", 0.0) < floor_b:
-                return False
-            if hold.get("hold_p90", 0.0) > ceiling_b * self.p90_slack:
-                return False
+        floor_b, target_b, ceiling_b = self.hold_spec.bars(float(tf))
+        if hold.get("mean_hold", 0.0) > ceiling_b:
+            return False
+        if hold.get("mean_hold", 0.0) < floor_b:
+            return False
+        if hold.get("hold_p90", 0.0) > ceiling_b * self.p90_slack:
+            return False
         if hold.get("same_bar_rate", 0.0) > self.max_same_bar_rate:
             return False
         if hold.get("hold_asymmetry", 0.0) < self.min_hold_asymmetry:
@@ -397,21 +396,26 @@ def metric_coherence_problems(hold, tune=None) -> list[str]:
         if not isinstance(report, dict):
             continue
         for field in _PERCENT_FIELDS:
-            value = report.get(field)
-            if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
-                if not 0.0 <= value <= 100.0:
-                    problems.append(f"{prefix}.{field} must be within 0..100")
+            if field not in report:
+                continue
+            value = report[field]
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                problems.append(f"{prefix}.{field} must be a finite number")
+            elif not 0.0 <= value <= 100.0:
+                problems.append(f"{prefix}.{field} must be within 0..100")
         for field in _NONNEGATIVE_FIELDS:
-            value = report.get(field)
-            if (isinstance(value, Real) and not isinstance(value, bool)
-                    and math.isfinite(value) and value < 0.0):
+            if field not in report:
+                continue
+            value = report[field]
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                problems.append(f"{prefix}.{field} must be a finite number")
+            elif value < 0.0:
                 problems.append(f"{prefix}.{field} cannot be negative")
-        consistency = report.get("consistency")
-        if (isinstance(consistency, Real) and not isinstance(consistency, bool)
-                and math.isfinite(consistency) and consistency > 1.0):
-            problems.append(f"{prefix}.consistency cannot exceed 1")
+            elif field == "consistency" and value > 1.0:
+                problems.append(f"{prefix}.consistency cannot exceed 1")
         gap = report.get("tp_gap_pp")
-        if isinstance(gap, Real) and not isinstance(gap, bool) and math.isfinite(gap) and gap > 100.0:
+        if (isinstance(gap, Real) and not isinstance(gap, bool) and math.isfinite(gap)
+                and gap > 100.0):
             problems.append(f"{prefix}.tp_gap_pp cannot exceed 100")
         tp1, tp2 = report.get("tp1_rate"), report.get("tp2_rate")
         if (isinstance(tp1, Real) and not isinstance(tp1, bool) and math.isfinite(tp1)
@@ -421,8 +425,10 @@ def metric_coherence_problems(hold, tune=None) -> list[str]:
             problems.append(f"{prefix}.tp_gap_pp differs from |tp1_rate - tp2_rate|")
     legs, trades = hold.get("runner_legs"), hold.get("trades")
     for name, value in (("trades", trades), ("runner_legs", legs)):
-        if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
-            if type(value) is not int or value < 0:
+        if name in hold:
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                problems.append(f"hold.{name} must be a finite number")
+            elif type(value) is not int or value < 0:
                 problems.append(f"hold.{name} must be a nonnegative integer")
     if (isinstance(legs, Real) and not isinstance(legs, bool) and math.isfinite(legs)
             and isinstance(trades, Real) and not isinstance(trades, bool) and math.isfinite(trades)

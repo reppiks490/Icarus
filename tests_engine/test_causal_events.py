@@ -100,6 +100,7 @@ def test_asset_scoped_events_do_not_contaminate_another_symbol():
     crypto = dict(cpi, kind="other", name="crypto event", scope="crypto")
     assert event_features_asof(ts, [crypto], "NQ")["event_n"] == 0
     assert event_features_asof(ts, [crypto], "ETH")["event_n"] == 1
+    assert event_features_asof(ts, [dict(cpi, scope="NQ")], "NQ1!")["event_n"] == 1
     for scope, asset in (("rates", "ZN"), ("fx", "6E"), ("dollar", "6E"),
                          ("crypto", "BTCF"), ("metals", "GC")):
         event = dict(cpi, kind="other", name=scope, scope=scope)
