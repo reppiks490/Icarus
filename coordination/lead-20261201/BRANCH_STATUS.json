@@ -100,7 +100,7 @@
     "lead_packet_events": 5,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
-      "events": 25,
+      "events": 26,
       "sessions": 4,
       "summaries": 2
     },
