@@ -128,7 +128,9 @@ def _record_sort_key(item: Mapping[str, Any]) -> tuple[datetime, str]:
 
 
 def _load_records(
-    directory: Path, parse_errors: list[dict[str, str]]
+    directory: Path,
+    parse_errors: list[dict[str, str]],
+    sources: dict[str, str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Load ``<dir>/<session_id>.json`` records, recording filename/id drift."""
     records: dict[str, dict[str, Any]] = {}
@@ -145,6 +147,8 @@ def _load_records(
                 "error": f"filename/id mismatch: {path.stem} != {doc['session_id']}",
             })
         records[key] = doc
+        if sources is not None:
+            sources[key] = str(path)
     return records
 
 
@@ -152,8 +156,10 @@ def _load_one(base: Path) -> dict[str, Any]:
     """Load one ``coordination/bus`` mirror without trusting any record."""
     events: list[dict[str, Any]] = []
     parse_errors: list[dict[str, str]] = []
-    sessions = _load_records(base / "sessions", parse_errors)
-    summaries = _load_records(base / "summaries", parse_errors)
+    session_sources: dict[str, str] = {}
+    summary_sources: dict[str, str] = {}
+    sessions = _load_records(base / "sessions", parse_errors, session_sources)
+    summaries = _load_records(base / "summaries", parse_errors, summary_sources)
 
     for path in sorted((base / "events").glob("**/*.json")) if (base / "events").exists() else []:
         try:
@@ -188,6 +194,7 @@ def _load_one(base: Path) -> dict[str, Any]:
             # An outbox directory name is a human label, not the session identity;
             # the canonical filename rule applies to sessions/<id>.json only.
             sessions[key] = doc
+            session_sources[key] = str(lane / "session.json")
         for path in sorted((lane / "events").glob("**/*.json")) if (lane / "events").exists() else []:
             try:
                 event_doc = load_json(path)
@@ -200,6 +207,7 @@ def _load_one(base: Path) -> dict[str, Any]:
             if candidate.is_file():
                 try:
                     summaries[key] = load_json(candidate)
+                    summary_sources[key] = str(candidate)
                 except (OSError, CanonicalizationError) as exc:
                     parse_errors.append({"path": str(candidate), "error": str(exc)})
                 break
@@ -210,6 +218,8 @@ def _load_one(base: Path) -> dict[str, Any]:
         "roots": [str(base)],
         "sessions": sessions,
         "summaries": summaries,
+        "session_sources": session_sources,
+        "summary_sources": summary_sources,
         "events": events,
         "parse_errors": parse_errors,
     }
@@ -231,12 +241,14 @@ def load_mirror(
         "roots": [str(base) for base in bases],
         "sessions": {},
         "summaries": {},
+        "session_sources": {},
+        "summary_sources": {},
         "events": [],
         "parse_errors": [],
     }
     for base in bases:
         part = _load_one(base)
-        for key in ("sessions", "summaries"):
+        for key, source_key in (("sessions", "session_sources"), ("summaries", "summary_sources")):
             for sid, doc in part[key].items():
                 if sid in merged[key]:
                     merged["parse_errors"].append({
@@ -245,6 +257,7 @@ def load_mirror(
                     })
                     continue
                 merged[key][sid] = doc
+                merged[source_key][sid] = part[source_key][sid]
         merged["events"].extend(part["events"])
         merged["parse_errors"].extend(part["parse_errors"])
     merged["events"].sort(key=_record_sort_key)
@@ -409,7 +422,9 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
             event = item["doc"]
             if event.get("type") in TERMINAL_TYPES or event.get("type") == "RELEASE":
                 reserved = []
-            elif event.get("targets"):
+            elif "targets" in event:
+                # An empty list means "no targets now": the latest targets replace,
+                # they do not add to, the previous reservation.
                 reserved = [
                     {"repo": target["repo"], "path": target["path"]}
                     for target in event["targets"]
@@ -453,14 +468,25 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
 
 
 def find_conflicts(
-    rows: Iterable[Mapping[str, Any]], *, include_terminal: bool = False
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    include_terminal: bool = False,
+    lifetime: bool = False,
 ) -> list[dict[str, Any]]:
     """Report overlapping reservations, exempting mutual cooperation.
 
-    ``include_terminal`` keeps stale and completed rows, which is what a
-    lifetime scan needs; the default is the live view.
+    ``lifetime`` scans every target a session ever declared (terminal events
+    cannot hide historical overlap); ``include_terminal`` additionally keeps
+    stale and completed rows in the live scan.
     """
-    live = [row for row in rows if row.get("reserved_targets")]
+    candidates = list(rows)
+    if lifetime:
+        candidates = [
+            {**row, "reserved_targets": row.get("declared_targets") or []}
+            for row in candidates
+        ]
+        include_terminal = True
+    live = [row for row in candidates if row.get("reserved_targets")]
     if not include_terminal:
         live = [row for row in live if not row.get("stale")]
     collisions: list[dict[str, Any]] = []
@@ -507,6 +533,14 @@ def _role_of(session_id: str, goal: str) -> str | None:
     return None
 
 
+def _start_stamp(value: Any) -> datetime:
+    """Order retried lanes by parsed time, not by raw ISO string."""
+    try:
+        return _stamp(value, "started_at_utc")
+    except ValueError:
+        return datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
 def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> dict[str, Any]:
     """Summarise what each campaign role actually published."""
     sessions = mirror.get("sessions") or {}
@@ -518,7 +552,7 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
         for sid, doc in sessions.items():
             goal = str(doc.get("goal") or "")
             if _role_of(sid, goal) == role:
-                candidates.append((str(doc.get("started_at_utc") or ""), sid))
+                candidates.append((_start_stamp(doc.get("started_at_utc")), sid))
         if not candidates:
             by_role[role] = {
                 "role": role,
@@ -630,18 +664,20 @@ def _reproduction_matches(item: Mapping[str, Any]) -> bool:
     if _is_count(item.get("failed")) and item["failed"] > 0:
         return False
     passed, expected = item.get("passed"), item.get("expected_passed")
-    if _is_count(passed) and _is_count(expected) and passed != expected:
+    # A bare passed count with no expectation is not a verdict; require both.
+    if not (_is_count(passed) and _is_count(expected)):
         return False
-    return True
+    return passed == expected
 
 
 def _reproduction_verdict(item: Mapping[str, Any], matched: bool) -> str:
     if matched:
         return "verified"
-    counted = any(
-        _is_count(item.get(key)) for key in ("passed", "expected_passed", "failed")
-    )
-    return "mismatch" if counted else "unverifiable"
+    # Without both counts there is nothing to compare, however many other
+    # numbers the row carries.
+    if not (_is_count(item.get("passed")) and _is_count(item.get("expected_passed"))):
+        return "unverifiable"
+    return "mismatch"
 
 
 def audit(
@@ -659,10 +695,7 @@ def audit(
     conflicts = find_conflicts(rows)
     # The live view is necessarily empty once every lane is terminal, so the
     # lifetime scan repeats the check over every target a session ever declared.
-    lifetime = find_conflicts(
-        [{**row, "reserved_targets": row["declared_targets"]} for row in rows],
-        include_terminal=True,
-    )
+    lifetime = find_conflicts(rows, lifetime=True)
     warnings = mirror_warnings(loaded)
     role_view = role_receipts(loaded, roles)
     assurance = [entry for entry in role_view.values() if entry["status"] == "ABSENT"]
@@ -677,8 +710,9 @@ def audit(
     counts = loaded["counts"]
     if counts["sessions"] == 0 and counts["events"] == 0 and not errors:
         compatibility = "EMPTY"
-    elif counts["sessions"] == 0:
-        # Records exist but no identity does: unreadable, never absent and never valid.
+    elif counts["sessions"] == 0 or counts["events"] == 0:
+        # Identity without activity, or activity without identity: readable in
+        # shape but no evidence chain, so never absent and never valid.
         compatibility = "UNREADABLE"
     elif errors:
         compatibility = "INVALID"
@@ -763,12 +797,14 @@ def build_index(mirror: str | Path | Iterable[str | Path] = DEFAULT_MIRROR) -> d
     sessions: list[dict[str, Any]] = []
     handoff_targets: list[str] = []
     for sid, session in sorted(loaded["sessions"].items()):
-        session_path = base / "sessions" / f"{sid}.json"
-        summary_path = base / "summaries" / f"{sid}.json"
+        # Use where each record was actually loaded from: an outbox lane keeps
+        # session.json and events/ under a label directory, not sessions/<id>.json.
+        session_path = loaded["session_sources"].get(sid, str(base / "sessions" / f"{sid}.json"))
+        summary_path = loaded["summary_sources"].get(sid)
         sessions.append({
             "session_id": sid,
-            "session_record": session_path.as_posix(),
-            "summary_record": summary_path.as_posix() if summary_path.exists() else None,
+            "session_record": session_path,
+            "summary_record": summary_path,
         })
         for dependency in session.get("initial_dependencies") or []:
             if isinstance(dependency, str) and dependency not in handoff_targets:
@@ -854,10 +890,7 @@ def cmd_conflicts(args: argparse.Namespace) -> int:
     loaded = load_mirror(_mirrors(args))
     rows = compile_reservations(loaded, parse_now(args.now))
     conflicts = find_conflicts(rows)
-    lifetime = find_conflicts(
-        [{**row, "reserved_targets": row["declared_targets"]} for row in rows],
-        include_terminal=True,
-    )
+    lifetime = find_conflicts(rows, lifetime=True)
     print(json.dumps({
         "status": "OPEN" if conflicts else "CLEAR",
         "items": conflicts,
@@ -902,7 +935,17 @@ def cmd_report(args: argparse.Namespace) -> int:
             encoding="utf-8",
         )
     _print_packet(packet, args.format)
-    return 0 if packet["compatibility"]["status"] == "VALID" else 1
+    # The exit status must reflect every check the packet prints, not just schema
+    # compatibility: a live conflict, a lifetime overlap or a failed reproduction
+    # is a failed audit. Role gaps are reported, not exit-failing, because an
+    # absent lane is a campaign fact the lead must decide about, not a tool error.
+    failed = (
+        packet["compatibility"]["status"] != "VALID"
+        or packet["conflicts"]["status"] == "OPEN"
+        or packet["conflicts"]["lifetime_status"] == "OVERLAP"
+        or bool(packet["reproduction_failures"])
+    )
+    return 1 if failed else 0
 
 
 def build_parser() -> argparse.ArgumentParser:

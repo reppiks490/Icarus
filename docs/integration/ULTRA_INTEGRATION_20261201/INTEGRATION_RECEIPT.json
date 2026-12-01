@@ -21,7 +21,7 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-01T20:35:00Z",
+  "generated_at_utc": "2026-12-01T20:50:00Z",
   "mirror": {
     "counts": {
       "events": 21,
@@ -29,7 +29,7 @@
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:ba28eaa68d97d73f6385f916cc60cd03cf6550669cc8ec20b631449ef320a819",
+    "record_digest": "sha256:f697cf0157de9a36d58a42d582aa195eeec5a961d574bb94ca0f6604a8cd594a",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -38,7 +38,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:c099344bbdb2e0b4511a9aa7ee03c8a314090f551688e446f51a63f5d93f99af",
+  "packet_digest": "sha256:9f9f5ae92f29a97efe93fff35be9d0ef8a3ece84a89aa1a49c6adf23094b24a6",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",

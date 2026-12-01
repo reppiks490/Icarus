@@ -644,6 +644,110 @@ def test_paths_without_targets_are_warned_not_silent(tmp_path: Path) -> None:
     assert any("without targets" in warning for warning in packet["compatibility"]["warnings"])
 
 
+def test_report_cli_fails_on_a_conflict_not_only_schema(tmp_path: Path) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, left)
+    _session(tmp_path, right, goal="DATA worker 1 of 4")
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/shared.md")])
+    _event(tmp_path, right, "20261201T180600Z-claim", "CLAIM", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/shared.md")])
+
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T18:30:00Z",
+                 "--format", "json"]) == 1
+
+    clean = tmp_path / "clean"
+    _session(clean, left)
+    _event(clean, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")])
+    clean_ok = main(["report", "--mirror", str(clean), "--now", "2026-12-01T18:30:00Z",
+                     "--format", "json"])
+    assert clean_ok == 0
+
+
+def test_report_cli_fails_on_a_bad_reproduction_row(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/integration/")])
+    receipts = tmp_path / "reproduction.json"
+    receipts.write_text(json.dumps([{"claim": "x", "passed": 1, "expected_passed": 2}]),
+                        encoding="utf-8")
+
+    code = main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T18:30:00Z",
+                 "--reproduction", str(receipts), "--format", "json"])
+    assert code == 1
+
+
+def test_index_points_at_the_files_an_outbox_lane_actually_publishes(tmp_path: Path) -> None:
+    lane = tmp_path / "outbox" / "integration-lane"
+    lane.mkdir(parents=True)
+    session_doc = {
+        "schema_version": "icarus-coordination-session-v2",
+        "session_id": "freebuff-20261201-integration-worker-4",
+        "actor": "Buffy (Freebuff)",
+        "model_family": "freebuff",
+        "goal": "INTEGRATION worker 4 of 4",
+        "home_repo": REPO,
+        "branch": "freebuff/x",
+        "pr": None,
+        "started_at_utc": "2026-12-01T18:00:00Z",
+        "stale_after_minutes": 240,
+        "capabilities": ["github"],
+        "initial_dependencies": [],
+    }
+    (lane / "session.json").write_text(json.dumps(session_doc), encoding="utf-8")
+    (lane / "events").mkdir()
+    _event(lane, "freebuff-20261201-integration-worker-4", "20261201T180500Z-claim", "CLAIM",
+           "2026-12-01T18:05:00Z", targets=[_target("docs/integration/")])
+
+    index = build_index(tmp_path / "outbox")
+    record = index["sessions"][0]
+    assert (tmp_path / "outbox").joinpath(
+        Path(record["session_record"]).relative_to((tmp_path / "outbox").as_posix())
+    ).is_file()
+
+
+def test_session_without_events_is_unreadable(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "UNREADABLE"
+    assert main(["validate", "--mirror", str(tmp_path)]) == 1
+
+
+def test_role_retry_order_uses_parsed_timestamps(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-1", started="2026-12-01T20:00:00+01:00")
+    _session(tmp_path, "freebuff-20261201-integration-worker-4", started="2026-12-01T19:30:00Z")
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T193000Z-claim", "CLAIM",
+           "2026-12-01T19:30:00Z", targets=[_target("docs/new/")])
+    _event(tmp_path, "freebuff-20261201-integration-worker-4", "20261201T195000Z-complete", "COMPLETE",
+           "2026-12-01T19:50:00Z")
+
+    roles = role_receipts(load_mirror(tmp_path))
+    assert roles["INTEGRATION"]["session_id"] == "freebuff-20261201-integration-worker-4"
+    assert roles["INTEGRATION"]["superseded_sessions"] == ["freebuff-20261201-integration-worker-1"]
+
+
+def test_empty_targets_clear_the_previous_reservation(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/old.md")])
+    _event(tmp_path, sid, "20261201T181000Z-update", "UPDATE", "2026-12-01T18:10:00Z", targets=[])
+
+    rows = compile_reservations(load_mirror(tmp_path), NOW)
+    assert rows[0]["reserved_targets"] == []
+    assert rows[0]["declared_targets"] == [_target("docs/old.md")]
+
+
+def test_passed_count_without_an_expectation_is_unverifiable(tmp_path: Path) -> None:
+    _session(tmp_path, "freebuff-20261201-integration-worker-4")
+    packet = audit(tmp_path, now=NOW, reproduction=[{"claim": "partial", "passed": 5}])
+    assert packet["reproduction"][0]["verdict"] == "unverifiable"
+
+
 def test_retried_lane_lists_superseded_sessions(tmp_path: Path) -> None:
     _session(tmp_path, "freebuff-20261201-integration-worker-1", started="2026-12-01T10:00:00Z")
     _event(tmp_path, "freebuff-20261201-integration-worker-1", "20261201T100500Z-claim", "CLAIM",

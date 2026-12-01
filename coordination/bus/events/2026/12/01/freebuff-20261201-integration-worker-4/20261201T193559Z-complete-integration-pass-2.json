@@ -5,7 +5,7 @@
   "at_utc": "2026-12-01T19:35:59Z",
   "type": "COMPLETE",
   "phase": "integration-terminal-pass-2",
-  "summary": "INTEGRATION pass 2 terminal. Three lanes reconciled: DATA terminal at 7509fbe (234 passed reproduced), RELIABILITY terminal with three handoffs ingested, INTEGRATION terminal; SCIENCE absent. Auditor now reads bus and outbox layouts, orders events chronologically, derives reproduction verdicts from counts, reports lifetime conflict overlap, and refuses VALID for empty or identity-less record sets. 29 tests pass; staged union validates 3 sessions/19 events/2 summaries with 0 collisions; merge incompatibilities measured 3 failed/3 passed and 6 passed after the documented remediation.",
+  "summary": "INTEGRATION pass 2 terminal. Three lanes reconciled: DATA terminal at 7509fbe (234 passed reproduced), RELIABILITY terminal with three handoffs ingested, INTEGRATION terminal; SCIENCE absent. Auditor now reads bus and outbox layouts, orders events chronologically, derives reproduction verdicts from counts, reports lifetime conflict overlap, and refuses VALID for empty or identity-less record sets. 29 tests passed at this pass; the staged union validated 3 sessions/19 events/2 summaries with 0 collisions; merge incompatibilities measured 3 failed/3 passed and 6 passed after the documented remediation.",
   "repos": [
     "reppiks490/Icarus"
   ],

@@ -46,7 +46,8 @@ Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records w
 ```bash
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
 python -m icarus_control.integration_audit conflicts --mirror coordination/bus   # nonzero on live OR lifetime overlap
-python -m icarus_control.integration_audit report    --mirror coordination/bus
+python -m icarus_control.integration_audit report    --mirror coordination/bus   # nonzero unless VALID, CLEAR,
+                                                                                   # CLEAR lifetime and all reproductions verified
 ```
 
 A completed lane whose `COMPLETE` is followed only by handoffs is terminal for role receipts; it still
