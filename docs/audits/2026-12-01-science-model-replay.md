@@ -103,7 +103,8 @@ Result: **183 passed, 8 skipped** (the skips are optional PyTorch deep-learning 
 ran). The top-decile, direct-negative gate, zero-win runner and XGB score-shape regressions
 were observed red before their fixes. The tampered alpha, split-policy and ranker-window
 checks were written with their fixes and verified by tampering current artifacts; they were
-not rerun in a separate pre-fix checkout. Code head `a96f0546`.
+not rerun in a separate pre-fix checkout. Code head `8ff8cffc`, after the audit-1
+missing/non-numeric gate hardening.
 
 ## Open items
 
