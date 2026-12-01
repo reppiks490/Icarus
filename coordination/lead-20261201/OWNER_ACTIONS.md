@@ -1,0 +1,128 @@
+# Owner actions — five-chat campaign closeout
+
+Nothing in this packet was authorized by the workers or performed as a merge,
+restart, provider call or live-authority change. This chat is the lead for the
+campaign, not the owner of the repository or the bus.
+
+## A1. Relay the records to the canonical bus — required
+
+The bus is readable here but not writable: `GITHUB_TOKEN`, `GH_TOKEN` and
+`GITHUB_PAT` are unset, and `git push --dry-run` fails with
+`could not read Username for 'https://github.com'`.
+
+Stage the three worker lanes and this lead packet, then validate and compile:
+
+```bash
+mkdir -p /tmp/icarus-bus-stage/coordination/{sessions,summaries,events/2026/12/01}
+# DATA
+cp <data-worktree>/coordination/bus/sessions/*.json      /tmp/icarus-bus-stage/coordination/sessions/
+cp <data-worktree>/coordination/bus/summaries/*.json     /tmp/icarus-bus-stage/coordination/summaries/
+cp <data-worktree>/coordination/bus/events/2026/12/*.json /tmp/icarus-bus-stage/coordination/events/2026/12/01/
+# RELIABILITY
+cp <reliability-worktree>/coordination/outbox/reliability-ultra-3-20261201/session.json \
+   /tmp/icarus-bus-stage/coordination/sessions/freebuff-20261201-reliability-ultra3.json
+mkdir -p /tmp/icarus-bus-stage/coordination/events/2026/12/01/freebuff-20261201-reliability-ultra3
+cp <reliability-worktree>/coordination/outbox/reliability-ultra-3-20261201/events/*.json \
+   /tmp/icarus-bus-stage/coordination/events/2026/12/01/freebuff-20261201-reliability-ultra3/
+# INTEGRATION
+cp <integration-worktree>/coordination/bus/sessions/*.json  /tmp/icarus-bus-stage/coordination/sessions/
+cp <integration-worktree>/coordination/bus/summaries/*.json /tmp/icarus-bus-stage/coordination/summaries/
+cp -r <integration-worktree>/coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4 \
+   /tmp/icarus-bus-stage/coordination/events/2026/12/01/
+# LEAD (this packet)
+cp coordination/lead-20261201/bus/sessions/*.json  /tmp/icarus-bus-stage/coordination/sessions/
+cp -r coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1 \
+   /tmp/icarus-bus-stage/coordination/events/2026/12/01/
+cd /tmp/icarus-bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
+```
+
+Measured on the four-lane relay stage: **25 events, 4 sessions, 2 summaries,
+valid**; compile reports `active: 2, terminal: 2, stale: 1, collisions: 0`. The
+three worker lanes alone measure 21/3/2. The `stale: 1` is RELIABILITY's
+pre-terminal session clock, not unfinished work. Do **not** run `validate` at a repository
+root: it reports `0 events / 0 sessions / valid: true` and proves nothing.
+
+Then copy the staged `coordination/{sessions,summaries,events}` into
+`reppiks490/icarus-owner-actions` on a branch and open its PR. No force push.
+
+## A2. Authorize any merge — owner-only
+
+- **DATA** `freebuff/4b0cdcfc958932111f212294` @ `7509fbe4`: 234 tests reproduced
+  by this lead. The branch contains the reverted `6c377c33` as an ancestor;
+  `main`'s tree is byte-identical to its pre-incident state, so a merge
+  deliberately re-applies the repair. Owner PR + exact-head CI + explicit
+  re-apply disclosure required.
+- **RELIABILITY** `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd`: 22 tests
+  reproduced. No reserved path edited. H1–H5 below remain decisions.
+- **INTEGRATION** `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054`: 42 tests
+  reproduced; three-lane mirror validates. Merge only after G3.
+
+No automatic merge, no force push, no write to `main` from this chat.
+
+## A3. Reconcile the mirror before a combined merge — required
+
+The current DATA `INDEX.json` is single-session and its test asserts
+`listed == actual`; adding another lane fails three assertions. In the
+integration scratch tree, the measured result was `3 failed / 3 passed` before
+and `6 passed` after:
+
+1. Regenerate the index as v2:
+   `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`
+2. Widen the index assertion to union `sessions[].session_record`,
+   `sessions[].summary_record` and `events[]`.
+3. Add the two required session keys to RELIABILITY's session on relay (or widen
+   the session-extras assertion), and use a realistic bearer-token length in the
+   secret regex so security prose is not a false hit.
+
+The DATA lane owns `tests_engine/test_coordination_bus_records.py`; this lead did
+not edit another lane's branch. Land the reconciliation with the merge PR.
+
+## A4. Run the hosted exact-head CI — required for closure
+
+This sandbox executed DATA/RELIABILITY/INTEGRATION focused suites but not the 88
+dashboard-browser ids in `tests_engine/test_workspace_dashboard_browser.py`
+(Chromium/Playwright unavailable). The GitHub `tests` workflow with the browser
+job is the closure authority. A local skip is not a substitute.
+
+## A5. Decide H1 and the phone-ingress bounds — owner/lead
+
+- H1: `.github/workflows/test.yml` has no workflow-level `permissions` and no
+  timeout on `engine`/`engine-windows`; its Windows list also omits the four new
+  reliability test files. RELIABILITY measured 45 minutes for `engine` and 40 for
+  `engine-windows` as the bounds. The old `icarus2` reservation is paused; decide
+  whether to release it before editing. This lead did not edit that reservation.
+- Phone bounds: the relay/gateway now close idle headers at 30s and cap in-flight
+  requests at 32 with `503 + Retry-After`; Expo push fails closed on redirects
+  and ambient proxies. If a legitimate tunnel needs more than 32 concurrent
+  requests, raise `max_inflight` explicitly; do not remove the bound. No restart
+  or pairing was performed.
+
+H2–H5 remain owner decisions: bounded crash-loop policy, cancel-in-progress on
+acceptance persistence, action SHA pinning, and an in-flight cap for the engine
+server.
+
+## A6. Keep external provider blockers external
+
+Nine provider lanes have no credential in the Actions plane; `intrinio` presents
+a credential and still fails authentication; vendor ToS review is outstanding;
+Databento entitlement is `UNVERIFIED`. No key was sought or read, and no provider
+was qualified by this campaign. A licence or credential decision is the owner's,
+not a repository edit.
+
+## A7. Do not read this as a restart or phone-pairing step
+
+`coordination/START_HERE.md` still holds the phone-pairing stopping point and the
+held full restart. No process was started, restarted or paired. The PC and phone
+state is exactly as the owner left it.
+
+## A8. Close only with four receipts — or decide explicitly
+
+DATA, RELIABILITY and INTEGRATION are terminal; SCIENCE is absent. The campaign
+is **3/4**, not green. Either SCIENCE publishes a valid v2 receipt, or the owner
+decides explicitly to close without it. Silence is not completion.
+
+## A9. Keep execution disabled — standing constraint
+
+`execution_authorized=false`; `production_decision_authorized=false`; live broker
+arming remains disabled. No strategy threshold, broker route, sizing rule,
+Pine behaviour, execution gate or provider credential changed in this campaign.

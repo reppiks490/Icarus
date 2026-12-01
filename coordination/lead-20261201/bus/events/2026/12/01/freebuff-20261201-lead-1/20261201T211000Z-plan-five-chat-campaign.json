@@ -1,0 +1,60 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T211000Z-plan-five-chat-campaign",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:10:00Z",
+  "type": "PLAN",
+  "phase": "five-chat-charter",
+  "summary": "Lead charter for the five-chat campaign. DATA, RELIABILITY and INTEGRATION have published isolated branches and terminal receipts; SCIENCE has no branch or record. Ownership is non-overlapping: DATA owns discovery/readiness/licensing, RELIABILITY owns ingress/push/workflow hardening, INTEGRATION owns the read-only audit and packet, SCIENCE gets a new-only research-review scope, and the lead retains the existing 71-path worktree. No merge, restart, provider call or authority change is authorized. The canonical bus is read-only here, so the charter is published as a local mirror plus this branch.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/TEAM_CHARTER.md",
+    "coordination/lead-20261201/REVIEW_2026-12-01.md",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/OWNER_ACTIONS.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/TEAM_CHARTER.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/REVIEW_2026-12-01.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/BRANCH_STATUS.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/OWNER_ACTIONS.md"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "DATA @7509fbe4: 234 passed on the four-target discovery/readiness/bus/catalog command",
+    "RELIABILITY @05b5a4fd: 22 passed on ingress guards, push egress, workflow hardening and supervisor recovery",
+    "INTEGRATION @17c29054: 42 passed on tests_engine/test_integration_audit.py",
+    "three-lane mirror: 21 events, 3 sessions, 2 summaries, valid; conflicts CLEAR and lifetime CLEAR",
+    "lead worktree: 71 changed paths, zero intersection with all three published worker branches",
+    "SCIENCE: no branch, session, event, summary or receipt found via git ls-remote"
+  ],
+  "next_action": "Hold all merges; SCIENCE publishes its own v2 receipt or the owner decides explicitly to close without it; relay the mirror to the canonical bus.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

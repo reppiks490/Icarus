@@ -1,0 +1,100 @@
+{
+  "schema_version": "icarus-lead-branch-status-v1",
+  "generated_at_utc": "2026-12-01T21:09:14Z",
+  "lead_session_id": "freebuff-20261201-lead-1",
+  "repository": "reppiks490/Icarus",
+  "branch": "freebuff/fefde241e0f154e517d815bf",
+  "head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
+  "tree": "6fa8b2fb4211ce8390eb53070477e418ea33287e",
+  "worktree_changed_paths": 71,
+  "worktree_state": "uncommitted; no commit or push of the 71 pre-existing paths in this campaign",
+  "packet_path": "coordination/lead-20261201",
+  "main": {
+    "head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "tree": "f0c7b951e59c27f865ead01f4a99f92871a7225b",
+    "reverted_commit": "6c377c33ef0e13710c6affcb31c6f69ac809d25b",
+    "note": "main tree equals pre-incident c9bf2c4e tree; DATA carries 6c377c33 as an ancestor, so merging DATA deliberately re-applies the repair"
+  },
+  "worker_lanes": {
+    "DATA": {
+      "branch": "freebuff/4b0cdcfc958932111f212294",
+      "head": "7509fbe459624b06bd5f57d8764c4e8fe695d550",
+      "status": "TERMINAL",
+      "evidence": "234 passed on the four-target discovery/readiness/bus/catalog command",
+      "merge": "HOLD: deliberate re-apply of reverted 6c377c33; owner PR and exact-head CI required"
+    },
+    "SCIENCE": {
+      "branch": null,
+      "head": null,
+      "status": "ABSENT",
+      "evidence": "no branch, session, event, summary or receipt reachable from origin",
+      "merge": "WAITING: no receipt; close only by explicit owner decision"
+    },
+    "RELIABILITY": {
+      "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
+      "head": "05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+      "status": "TERMINAL",
+      "evidence": "22 passed across ingress guards, push egress, workflow hardening and supervisor recovery",
+      "merge": "HOLD: owner decisions H1-H5; no reserved path edited by the worker"
+    },
+    "INTEGRATION": {
+      "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
+      "head": "17c29054c697974cc14e611064ee9998bef048ed",
+      "status": "TERMINAL",
+      "evidence": "42 passed; three-lane union 21 events, 3 sessions, 2 summaries valid with zero conflicts",
+      "merge": "HOLD: G3 index/test reconciliation before a combined merge"
+    }
+  },
+  "path_collisions": {
+    "with_lead_worktree": [],
+    "checked_against": [
+      "freebuff/4b0cdcfc958932111f212294",
+      "freebuff/4b49acd7fe3c1274dd3f3872",
+      "freebuff/ec5684fd0f1022bdd8ab016d"
+    ],
+    "method": "comm -12 of git status porcelain paths and git diff --name-only origin/main..worker"
+  },
+  "bus": {
+    "repository": "reppiks490/icarus-owner-actions",
+    "head": "aacf4b4",
+    "publication_channel": "LOCAL_MIRROR_ONLY",
+    "write_status": "BLOCKED_NO_CREDENTIAL",
+    "probe": "git push --dry-run: fatal: could not read Username for 'https://github.com'",
+    "tokens_present": {
+      "GITHUB_TOKEN": false,
+      "GH_TOKEN": false,
+      "GITHUB_PAT": false
+    }
+  },
+  "integration_union": {
+    "worker_events": 21,
+    "worker_sessions": 3,
+    "worker_summaries": 2,
+    "lead_packet_events": 4,
+    "lead_packet_sessions": 1,
+    "measured_relay_total": {
+      "events": 25,
+      "sessions": 4,
+      "summaries": 2
+    },
+    "canonical_validator": "PASS on the four-lane relay stage (25 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+  },
+  "blockers": [
+    "canonical bus is read-only from this workspace; no GitHub write credential",
+    "SCIENCE has published no branch or receipt",
+    "DATA merge re-applies reverted 6c377c33 and needs an owner-authorized PR plus exact-head CI",
+    "G3 mirror index and three DATA test assertions must be reconciled at merge time",
+    "RELIABILITY H1 needs the test.yml reservation decision; H2-H5 need owner intent",
+    "hosted CI, including 88 dashboard-browser ids, cannot run in this sandbox",
+    "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
+    "phone pairing and physical-device verification remain deferred; no live restart is authorized"
+  ],
+  "authority": {
+    "execution_authorized": false,
+    "production_decision_authorized": false,
+    "live_broker_arming": false,
+    "merge_authorized": false,
+    "force_push": false,
+    "restart_authorized": false
+  }
+}

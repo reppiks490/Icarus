@@ -1,0 +1,38 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T211400Z-waiting-science",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:14:00Z",
+  "type": "WAITING",
+  "phase": "science-receipt-pending",
+  "summary": "SCIENCE has no reachable branch, session, event, summary or receipt. The campaign is 3/4 present and incomplete, not green. The lead will not infer a science result from DATA's corpus provenance checks and will not fabricate a receipt. SCIENCE's assigned scope is new-only: icarus_engine/science_review/**, tests_engine/test_science_review_*.py, docs/science/**, and its own coordination outbox, with no runtime, qualification, corpus, workflow, mobile or desktop edits. Closure requires a valid v2 science receipt or an explicit owner decision to close without it.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/TEAM_CHARTER.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/TEAM_CHARTER.md"
+    }
+  ],
+  "dependencies": [
+    "role:SCIENCE",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "git ls-remote origin finds no science ref",
+    "no science session, event or summary in the three published lanes",
+    "DATA verifies corpus provenance only; it does not establish SCIENCE's holdout, preregistration or multiple-testing conclusions",
+    "current role receipts: DATA, RELIABILITY and INTEGRATION terminal; SCIENCE absent"
+  ],
+  "next_action": "SCIENCE publishes its own v2 session/events/summary and evidence, or the owner decides explicitly to close the campaign without it.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}

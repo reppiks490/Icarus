@@ -1,0 +1,44 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T211200Z-update-evidence-review",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T21:12:00Z",
+  "type": "UPDATE",
+  "phase": "evidence-review",
+  "summary": "Lead independently reproduced all three published lanes from clean git-archive trees, then audited their diffs. DATA 234 passed, RELIABILITY 22 passed, INTEGRATION 42 passed. The three-lane mirror validates as 21 events / 3 sessions / 2 summaries with zero live or lifetime conflicts under both the integration auditor and the canonical coordination_fabric. No worker touched the lead's 71 paths or any reserved path. DATA is held because merging it deliberately re-applies reverted 6c377c33; G3 also requires a v2 mirror index and three test widenings. RELIABILITY is held for owner decisions H1-H5. INTEGRATION is held pending G3. SCIENCE remains absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/REVIEW_2026-12-01.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201/REVIEW_2026-12-01.md"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed"
+  ],
+  "evidence": [
+    "DATA clean-tree reproduction: 234 passed in 4.70s; diff vs main 29 files, +2493/-12",
+    "RELIABILITY clean-tree reproduction: 22 passed in 11.93s; diff vs main 28 files, +1534/-43",
+    "INTEGRATION clean-tree reproduction: 42 passed in 0.24s",
+    "canonical union: 21 events, 3 sessions, 2 summaries, valid; integration auditor record_digest sha256:f697cf01...",
+    "conflicts: status CLEAR, lifetime_status CLEAR, items [] and lifetime_items []",
+    "DATA licensing ledger: 11 providers, all production_data NOT_AUTHORIZED and review OUTSTANDING; both authority flags false",
+    "no worker path intersects the lead worktree; no authority flag was enabled outside negative tests",
+    "SCIENCE absent; campaign incomplete at 3/4, not green"
+  ],
+  "next_action": "Owner relay and merge decisions only; no automatic merge, no force push, no live authority change.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}
