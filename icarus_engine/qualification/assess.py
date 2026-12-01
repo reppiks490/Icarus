@@ -22,11 +22,15 @@ RUNNER_TUNE_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp"})
 # Percentages the operator rules compare against. A value outside 0..100 is not
 # a better number, it is a metric that cannot describe a trade tape.
 _PERCENT_FIELDS = ("win_rate", "positive_block_rate", "runner_win_rate",
-                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate",
-                   "top_decile_share")
+                   "tp1_rate", "tp2_rate", "overnight_rate", "same_bar_rate")
+# top_decile_share is a share of net profit, not a bounded rate: a concentrated
+# tape can exceed 100% when the rest of the book loses. Only a negative value is
+# impossible; the operator's 65% ceiling handles the rest.
 _NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
                        "streak_vs_random", "streak_ratio", "mean_run_ratio",
-                       "hold_asymmetry", "hold_drift", "tp_gap_pp")
+                       "hold_asymmetry", "hold_drift", "tp_gap_pp", "top_decile_share")
+# A gap between two 0..100 leg rates cannot exceed 100 percentage points.
+_MAX_FIELDS = {"tp_gap_pp": 100.0}
 
 
 def _incoherent_metrics(hold, tune):
@@ -45,6 +49,12 @@ def _incoherent_metrics(hold, tune):
                 if (isinstance(value, Real) and not isinstance(value, bool)
                         and math.isfinite(value) and value < 0.0):
                     problems.append(f"{prefix}.{field} cannot be negative")
+        for field, ceiling in _MAX_FIELDS.items():
+            if field in report:
+                value = report[field]
+                if (isinstance(value, Real) and not isinstance(value, bool)
+                        and math.isfinite(value) and value > ceiling):
+                    problems.append(f"{prefix}.{field} cannot exceed {ceiling:g}")
     legs, trades = hold["runner_legs"], hold["trades"]
     if legs > trades:
         problems.append("hold.runner_legs exceeds hold.trades")

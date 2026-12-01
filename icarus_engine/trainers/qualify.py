@@ -5,7 +5,7 @@
 # unverifiable can only keep or lower authority, never promote swap_recommend.
 from __future__ import annotations
 from pathlib import Path
-from icarus_engine.spec import FEATURE_KEYS, XGB_CLASSIFIER
+from icarus_engine.spec import FEATURE_KEYS, WALK, XGB_CLASSIFIER
 from . import ledger, xgb_slot
 from .artifact import close, finite, read_json, sha
 
@@ -63,7 +63,10 @@ def _claim_state(d, slot, ledger_path, start, end):
 def _same_significance(got, stored, baseline):
     keys = (f"vs_{baseline}", "vs_null")
     return (got["significant"] == stored.get("significant")
-            and all(isinstance(stored.get(k), dict) and close(got[k]["p"], stored[k].get("p")) for k in keys))
+            and close(got.get("alpha"), stored.get("alpha"))
+            and all(isinstance(stored.get(k), dict) and close(got[k]["p"], stored[k].get("p")) for k in keys)
+            and all(stored.get(k) is None or got.get(k) == stored.get(k)
+                    for k in ("minimum_lag", "rows", "clusters")))
 
 def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_path=None):
     """(state, reason). Only VALID_RAW_CHALLENGER may unlock swap_recommend."""
@@ -89,6 +92,8 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
         return "BLOCKED_IDENTITY_MISMATCH", "params differ from spec.XGB_CLASSIFIER"
     if dataset_sha256 is not None and d.get("dataset_sha256") != dataset_sha256:
         return "BLOCKED_IDENTITY_MISMATCH", "artifact was trained on a different dataset file"
+    if d["split"].get("policy") != dict(WALK):
+        return "BLOCKED_TEMPORAL_INTEGRITY", "split policy differs from the frozen walk-forward spec"
 
     s = d["split"]
     bounds = [s.get(k) for k in ("train_end_ts", "valid_start_ts", "valid_end_ts", "hold_start_ts", "hold_end_ts")]
@@ -170,6 +175,8 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
         return bad
     if d["symbol"] != symbol.upper() or d["family"] != family or d["features"] != list(rank_slot.RANK_KEYS):
         return "BLOCKED_IDENTITY_MISMATCH", "symbol, family or inputs differ"
+    if d.get("window") != rank_slot.WINDOW:
+        return "BLOCKED_IDENTITY_MISMATCH", "artifact window differs from the frozen ranker window"
     if rows is None:
         return "UNKNOWN", "unverifiable without the ranker rows"
     if rank_slot.rows_sha256(rows) != d.get("rows_sha256"):

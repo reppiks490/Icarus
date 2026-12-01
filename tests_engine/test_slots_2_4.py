@@ -250,6 +250,9 @@ def test_rank_artifact_replays_from_the_rows(tmp_path):
     assert qualify_rank(out, "ES", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_IDENTITY_MISMATCH"
     assert qualify_rank(out, "NQ", "clock_minutes", rows[:-5], ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_IDENTITY_MISMATCH"
     d = json.loads(out.read_text())
+    out.write_text(json.dumps(dict(d, window=5)))
+    assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_IDENTITY_MISMATCH"
+    out.write_text(json.dumps(d))
     out.write_text(json.dumps(dict(d, holdout_logloss=d["holdout_logloss"] * 0.9)))
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_PROVENANCE"
     out.write_text(json.dumps(dict(d, execution_authorized=True)))

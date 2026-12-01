@@ -54,6 +54,8 @@ def evaluate(labeled, raw_hold):
     """Everything the artifact reports about the holdout, from the rows and the raw booster's holdout scores.
     The validator calls this too, so a report can be replayed rather than trusted."""
     train_rows, _, hold = slices(labeled)
+    if len(raw_hold) != len(hold):
+        raise ValueError("holdout scores must cover the holdout exactly")
     ys = [r["y"] for r in hold]
     xgb_ll = logloss(raw_hold, ys)
     base_rate = sum(1 for r in train_rows if r["y"] > 0) / len(train_rows)

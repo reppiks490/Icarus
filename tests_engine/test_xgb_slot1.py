@@ -157,6 +157,14 @@ def test_early_stopping_is_scored_on_the_validation_slice(tmp_path):
     assert r["best_score"] == pytest.approx(_logloss(ps, [v["y"] for v in valid]), abs=1e-4)
 
 
+def test_evaluate_rejects_holdout_scores_of_the_wrong_length():
+    from icarus_engine.trainers.xgb_slot import evaluate, slices
+    rows = _rows(100)
+    hold = slices(rows)[2]
+    with pytest.raises(ValueError, match="scores must cover the holdout"):
+        evaluate(rows, [0.5] * (len(hold) - 1))
+
+
 def test_reported_holdout_metrics_are_the_raw_booster(tmp_path):
     rows = _rows()
     r, out = _train(tmp_path, rows)
@@ -305,6 +313,20 @@ def test_incremental_value_needs_both_baselines_beaten():
 def test_qualify_accepts_a_valid_raw_challenger(trained):
     assert _state(trained["out"], trained) == "VALID_RAW_CHALLENGER"
     assert _state(trained["out"], trained, dataset=None) == "VALID_RAW_CHALLENGER"
+
+
+def test_qualify_rejects_tampered_significance_alpha(trained, tmp_path):
+    def edit(d):
+        d["significance"]["alpha"] = 0.5
+    p = _copy(trained["out"], tmp_path, edit=edit)
+    assert _state(p, trained) == "BLOCKED_PROVENANCE"
+
+
+def test_qualify_rejects_a_split_policy_that_is_not_the_frozen_walk(trained, tmp_path):
+    def edit(d):
+        d["split"]["policy"]["shuffle"] = True
+    p = _copy(trained["out"], tmp_path, edit=edit)
+    assert _state(p, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
 
 
 def test_qualify_will_not_vouch_without_the_dataset(trained):

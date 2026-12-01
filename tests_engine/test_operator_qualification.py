@@ -96,6 +96,9 @@ _RUNNER_TUNE = {"win_rate": 85.0, "expectancy": 300.0,
     ({"top_decile_share": -10.0}, {"win_rate": 85.0, "expectancy": 300.0}),
     ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
       "tp2_rate": 18.0, "tp_gap_pp": -50.0}, _RUNNER_TUNE),
+    # A gap between two percentage rates cannot exceed 100 points.
+    ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
+      "tp2_rate": 18.0, "tp_gap_pp": 150.0}, _RUNNER_TUNE),
     ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
       "tp2_rate": 18.0, "tp_gap_pp": 2.0},
      {"win_rate": 85.0, "expectancy": 300.0, "runner_win_rate": 95.0,
@@ -116,3 +119,33 @@ def test_incoherent_tune_percentage_fails_closed():
                                   tf_minutes=20, chart_family=FAMILY)
     assert report["status"] == "insufficient_evidence"
     assert any("tune.win_rate" in item for item in report["invalid"])
+
+
+def test_top_decile_share_above_100_is_a_threshold_failure_not_impossible():
+    # A concentrated tape can make the best decile exceed total net profit when
+    # the rest of the book loses. That is a genuine metric the gate must reject
+    # on its 65% limit, not an out-of-range percentage.
+    report = assess_trade_metrics(_hold(top_decile_share=150.0),
+                                  {"win_rate": 85.0, "expectancy": 300.0},
+                                  tf_minutes=20, chart_family=FAMILY)
+    assert report["status"] == "thresholds_failed"
+    assert any("top-decile" in gap for gap in report["shortfall"])
+
+
+def test_pinned_gate_rejects_negative_impossible_metrics_directly():
+    from icarus_engine.qualification.operator_goal import GOAL
+    tune = {"win_rate": 85.0, "expectancy": 300.0}
+    assert GOAL.clears(_hold(top_decile_share=-10.0), tune, tf_minutes=20) is False
+    assert GOAL.clears(_hold(streak_vs_random=-1.0), tune, tf_minutes=20) is False
+    runner = _hold(runner_legs=40, runner_win_rate=95.0, tp1_rate=20.0,
+                   tp2_rate=18.0, tp_gap_pp=-50.0)
+    assert GOAL.clears(runner, _RUNNER_TUNE, tf_minutes=20) is False
+
+
+def test_score_does_not_reward_a_zero_win_runner_or_negative_gap():
+    from icarus_engine.qualification.operator_goal import GOAL
+    runner = _hold(runner_legs=40, runner_win_rate=0.0, tp1_rate=20.0,
+                   tp2_rate=18.0, tp_gap_pp=2.0)
+    good = {**runner, "runner_win_rate": 95.0}
+    assert GOAL.score(runner) < GOAL.score(good)
+    assert GOAL.score(_hold(tp_gap_pp=-50.0)) < GOAL.score(_hold(tp_gap_pp=2.0))
