@@ -1,0 +1,51 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190617Z-complete-science-model-replay",
+  "session_id": "science-20261201-model-replay-audit",
+  "at_utc": "2026-12-01T19:06:17Z",
+  "type": "COMPLETE",
+  "phase": "science-model-replay",
+  "summary": "SCIENCE model/replay qualification slice complete with fresh evidence. Six fail-closed fixes: top-decile classification, pinned-gate negative inputs, runner/gap scoring, XGB holdout score shape, artifact split/window/significance provenance, and TP-gap ceiling. Causal sequence, split embargo and calibration boundaries were verified. Focused/adjacent suites: 181 passed, 8 optional-torch skips. Code head a96f0546cfc8799ce8cb44ed29bc3cdc38d0d1be; no main, live, provider, workflow, UI or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/assess.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_goal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/xgb_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-model-replay.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "reppiks490/Icarus a96f0546cfc8799ce8cb44ed29bc3cdc38d0d1be code head (branch freebuff/3d307ed6556545d2db7dec70); report commit follows separately",
+    "181 passed, 8 skipped: candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data suites",
+    "docs/audits/2026-12-01-science-model-replay.md",
+    "owner-actions local branch science/20261201-qualification-audit; remote push blocked by missing credential"
+  ],
+  "next_action": "Lead files this packet when a writer is available. Open handoffs remain SCI-S4 multiple-testing, SCI-C2 CAN-02 and SCI-R2 declared replay authenticity.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

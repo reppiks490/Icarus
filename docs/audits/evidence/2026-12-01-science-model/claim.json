@@ -1,0 +1,50 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190246Z-claim-science-model-replay",
+  "session_id": "science-20261201-model-replay-audit",
+  "at_utc": "2026-12-01T19:02:46Z",
+  "type": "CLAIM",
+  "phase": "science-model-replay",
+  "summary": "SCIENCE claims a nonoverlapping model/replay qualification slice: correct top-decile classification above 100%, enforce XGB holdout score shape, and harden the pinned operator gate/score against negative impossible metrics and runner-default scoring. No Pulse, execution, provider, workflow, UI, main or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/assess.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_goal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/xgb_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-model-replay.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "canonical bus HEAD e6d207486f6b8e3536e9147d1b076c0516012480; collisions=[]",
+    "prior SCIENCE slice closed at Icarus 4d9f9a18 with 174 passed, 8 skipped",
+    "no live reservation overlaps these paths"
+  ],
+  "next_action": "Write failing regressions for each finding before the minimal fix.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
