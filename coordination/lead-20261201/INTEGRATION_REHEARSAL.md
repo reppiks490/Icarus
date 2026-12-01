@@ -7,19 +7,9 @@ It is evidence for an owner-authorized PR, not a merge authorization.
 
 ## Method
 
-The workspace worktree is owned by another Linux user and Git refuses a direct
-fetch from it. Global Git config was not changed. A read-only bundle was created
-from this repository's remote-tracking refs and fetched into `/tmp`:
-
-```bash
-git bundle create /tmp/icarus-rehearsal.bundle \
-  refs/remotes/origin/main \
-  refs/remotes/origin/freebuff/4b0cdcfc958932111f212294 \
-  refs/remotes/origin/freebuff/4b49acd7fe3c1274dd3f3872 \
-  refs/remotes/origin/freebuff/ec5684fd0f1022bdd8ab016d
-```
-
-Scratch base: `main` `368ca57f` (tree `f0c7b951…`). Merge order and result:
+Reproducibility: a read-only bundle of the remote-tracking refs was fetched
+into `/tmp` so the source worktree's Git config was not changed. Scratch base:
+`main` `368ca57f` (tree `f0c7b951…`). Merge order and result:
 
 | Step | Input | Scratch commit | Result |
 |---|---|---|---|

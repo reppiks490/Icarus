@@ -11,15 +11,15 @@ execution, production-data, merge or restart authority.
 | DATA → RELIABILITY | Assert the federation readiness labels and the six-hour freshness boundary (`HANDOFF.md`) | **OPEN** — RELIABILITY is terminal; monitoring adoption is a follow-up, not claimed here |
 | DATA → INTEGRATION | Consume `receipt_status` instead of inferring the blocker from top-level status; link metadata is additive (`HANDOFF.md`) | **ACKNOWLEDGED** — INTEGRATION’s current plan cites it; no dashboard consumer was changed in this packet |
 | DATA → LEAD | External blockers: nine missing credentials, `intrinio` auth failure, vendor ToS, Databento entitlement | **ACKNOWLEDGED / EXTERNAL** — owner action A6; no credential sought |
-| DATA → LEAD | DATA branch carries reverted `6c377c33`; merge re-applies it | **HELD** — owner PR + CI; no merge |
+| DATA → LEAD | DATA branch carries reverted `6c377c33`; merge re-applies it | **HELD** — scratch merge found 10 conflict paths; owner PR + CI; no merge |
 | RELIABILITY → DATA | Split write-token from provider-secret scope; confirm 7-day hidden encrypted-archive retention (`20261201T190600Z-handoff-data.json`) | **OPEN** — DATA/owner decision; not applied |
 | RELIABILITY → SCIENCE | Treat `test_workflow_hardening.py` as the template for research invariants (`20261201T190700Z-handoff-science.json`) | **OPEN** — SCIENCE follow-up; no runtime change |
 | RELIABILITY → INTEGRATION | Relay/gateway close idle at 30s and cap in-flight at 32 with `503 + Retry-After`; Expo push fails closed on redirects/ambient proxies (`20261201T190800Z-handoff-integration.json`) | **ACKNOWLEDGED** — integration packet relays it; owner decision A5; no restart |
 | RELIABILITY → LEAD | H1: `test.yml` permissions + 45/40-minute bounds + four Windows test files | **BLOCKED** — active `icarus2` reservation; see `OWNERSHIP_HANDOFF.md` |
 | RELIABILITY → LEAD | H2 bounded crash-loop policy; H3 cancel-in-progress on acceptance persistence; H4 action SHA pinning; H5 engine in-flight cap | **OPEN — OWNER** — not changed |
-| INTEGRATION → LEAD | L1 relay the mirror (`blocked: no credential`); L2 regenerate the index; L3 widen three DATA tests; L4 close with four receipts; L5 authorize merges; L6 phone bounds | **L1 BLOCKED; L2/L3 MERGE-TIME; L4 WAITING ON SCIENCE; L5 NOT AUTHORIZED; L6 OWNER** |
+| INTEGRATION → LEAD | L1 relay the mirror (`blocked: no credential`); L2 regenerate the index; L3 widen three DATA tests; L4 close with four receipts; L5 authorize merges; L6 phone bounds | **L1 BLOCKED; L2/L3 PATCH READY (scratch 233/1 → 234; relay-stage widenings remain); L4 WAITING ON SCIENCE; L5 NOT AUTHORIZED; L6 OWNER** |
 | INTEGRATION → SCIENCE | S1 publish v2 records; S2 unavailable evidence, not zero; S3 name the exact revision on every evidence line | **WAITING** — no SCIENCE receipt |
-| INTEGRATION → DATA | D1–D3 delivered and reproduced; D4 index/test compatibility needs widening | **OPEN** — DATA-owned file; merge-time under G3 |
+| INTEGRATION → DATA | D1–D3 delivered and reproduced; D4 index/test compatibility needs widening | **PATCH READY** — DATA-owned file; exact G3 patch prepared in scratch; relay-stage widenings remain |
 | INTEGRATION → MOBILE/DESKTOP | No request and no edit from INTEGRATION; RELIABILITY changed the phone gateway/proxy and push under its own claim (`INTEGRATION/HANDOFFS.md`) | **ACKNOWLEDGED** — no mobile/desktop edit by the lead; phone pairing remains deferred |
 | LEAD → all | Ownership holds for `test.yml` and top-level `README.md`; no merge, no force push, no live authority | **PUBLISHED** — local bus mirror + branch; owner relay required |
 

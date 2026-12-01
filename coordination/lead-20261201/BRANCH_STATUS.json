@@ -155,5 +155,8 @@
     },
     "g3_code_merge": "INDEX v2 (2 sessions, 13 events) plus index-test union; exact diff in G3_TEST_WIDENING.patch",
     "g3_relay_stage": "NOT EXERCISED: RELIABILITY session extras and bearer-token regex remain relay checks"
-  }
+  },
+  "rehearsal_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
+  "latest_packet_record_commit": "dbaca087b96a1da0e8bb9f4180bd79015cc3f585",
+  "rehearsal_record_note": "This names the commit that first carried the merged-rehearsal evidence. The historical packet/publication fields above are intentionally unchanged; later documentation corrections may follow on the branch."
 }

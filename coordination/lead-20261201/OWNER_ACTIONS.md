@@ -59,12 +59,17 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
 - **DATA** `freebuff/4b0cdcfc958932111f212294` @ `7509fbe4`: 234 tests reproduced
   by this lead. The branch contains the reverted `6c377c33` as an ancestor;
   `main`'s tree is byte-identical to its pre-incident state, so a merge
-  deliberately re-applies the repair. Owner PR + exact-head CI + explicit
+  deliberately re-applies the repair. The scratch merge produced **10 conflict
+  paths** (three modify/delete records and seven content conflicts), resolved
+  DATA-side only in scratch. Owner PR + exact-head CI + explicit conflict and
   re-apply disclosure required.
 - **RELIABILITY** `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd`: 22 tests
   reproduced. No reserved path edited. H1–H5 below remain decisions.
 - **INTEGRATION** `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054`: 42 tests
-  reproduced; three-lane mirror validates. Merge only after G3.
+  reproduced; three-lane mirror validates. The combined scratch merge is not
+  clean: it has the same 10 DATA conflict paths; the G3 code patch is ready and
+  measured at 233/1 → 234. Merge only after owner review of that conflict
+  resolution, exact-head CI, and the relay-stage G3 checks.
 
 The scratch rehearsal in `INTEGRATION_REHEARSAL.md` merged INTEGRATION then
 RELIABILITY cleanly, then DATA with **10 conflict paths** caused by the reverted
