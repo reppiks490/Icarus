@@ -142,6 +142,23 @@ def test_pinned_gate_rejects_negative_impossible_metrics_directly():
     assert GOAL.clears(runner, _RUNNER_TUNE, tf_minutes=20) is False
 
 
+def test_pinned_gate_fails_closed_on_missing_or_non_numeric_metrics():
+    from icarus_engine.qualification.operator_goal import GOAL
+    tune = {"win_rate": 85.0, "expectancy": 300.0}
+    for value in (None, "high", float("nan"), float("inf")):
+        assert GOAL.clears(_hold(top_decile_share=value), tune, tf_minutes=20) is False
+        assert GOAL.clears(_hold(streak_vs_random=value), tune, tf_minutes=20) is False
+    gaps = GOAL.shortfall(_hold(top_decile_share=None, streak_vs_random=None), tf_minutes=20)
+    assert any("top-decile" in gap for gap in gaps)
+    assert any("streak-vs-random" in gap for gap in gaps)
+
+
+def test_negative_tp_gap_fails_even_without_a_runner():
+    from icarus_engine.qualification.operator_goal import GOAL
+    tune = {"win_rate": 85.0, "expectancy": 300.0}
+    assert GOAL.clears(_hold(tp_gap_pp=-50.0), tune, tf_minutes=20) is False
+
+
 def test_score_does_not_reward_a_zero_win_runner_or_negative_gap():
     from icarus_engine.qualification.operator_goal import GOAL
     runner = _hold(runner_legs=40, runner_win_rate=0.0, tp1_rate=20.0,

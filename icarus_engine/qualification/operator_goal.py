@@ -99,11 +99,16 @@ class Goal:
         if (hold.get("consistency", 0.0) < self.min_consistency
                 or hold.get("positive_block_rate", 0.0) < self.min_positive_block_rate):
             return False
+        # assess owns completeness, but this pinned rule is callable directly:
+        # absent/non-numeric/negative values must fail rather than raise or pass.
         share = hold.get("top_decile_share", 0.0)
-        if share < 0 or share > self.max_top_decile_share:
+        if not _finite_number(share) or share < 0 or share > self.max_top_decile_share:
             return False
         streak = hold.get("streak_vs_random", 0.0)
-        if streak < 0 or streak > self.max_streak_vs_random:
+        if not _finite_number(streak) or streak < 0 or streak > self.max_streak_vs_random:
+            return False
+        gap = hold.get("tp_gap_pp")
+        if gap is not None and (not _finite_number(gap) or gap < 0.0):
             return False
         if hold.get("streak_ratio", 0.0) < self.min_streak_ratio:
             return False
@@ -152,10 +157,9 @@ class Goal:
                 return False
             if rate < self.min_runner_win_rate:
                 return False
-            # A surviving runner must still be balanced against TP1. An
-            # impossible negative gap is a failure, not a favorable distance.
-            if (hold.get("tp_gap_pp", 99.0) < 0
-                    or hold.get("tp_gap_pp", 99.0) > self.max_tp_gap_pp
+            # A surviving runner must still be balanced against TP1. A missing
+            # or over-limit gap fails; a supplied negative gap already failed above.
+            if (gap is None or gap > self.max_tp_gap_pp
                     or hold.get("tp1_rate", 0.0) < self.min_tp_leg_rate
                     or hold.get("tp2_rate", 0.0) < self.min_tp_leg_rate):
                 return False
@@ -166,7 +170,9 @@ class Goal:
                 return False
             # The balance must be a property of the system, not of one tape.
             if hold.get("runner_legs", 0):
-                if tune.get("tp_gap_pp", 99.0) < 0 or tune.get("tp_gap_pp", 99.0) > self.max_tp_gap_pp:
+                tune_gap = tune.get("tp_gap_pp")
+                if (not _finite_number(tune_gap) or tune_gap < 0.0
+                        or tune_gap > self.max_tp_gap_pp):
                     return False
                 drift = abs(hold.get("tp_gap_pp", 0.0) - tune.get("tp_gap_pp", 0.0))
                 if drift > self.max_tp_gap_drift_pp:
@@ -206,7 +212,9 @@ class Goal:
         runner = runner_rate * 100_000.0
         streaks = grow(hold.get("streak_ratio", 0.0), 2.0) * 3_000_000.0
         steady = hold.get("consistency", 0.0) * 2_000_000.0
-        balance = max(0.0, 30.0 - abs(hold.get("tp_gap_pp", 30.0))) * 100_000.0
+        gap = hold.get("tp_gap_pp", 30.0)
+        gap = gap if _finite_number(gap) else 30.0
+        balance = max(0.0, 30.0 - abs(gap)) * 100_000.0
         win = hold.get("win_rate", 0.0) * 20_000.0
         edge = grow(hold.get("expectancy", 0.0), 100.0) * 400_000.0
         sample = grow(hold.get("trades", 0), 200.0) * 50_000.0
@@ -252,15 +260,21 @@ class Goal:
         if hold.get("positive_block_rate", 0.0) < self.min_positive_block_rate:
             gaps.append(f"positive blocks {hold.get('positive_block_rate',0):.0f}%")
         share = hold.get("top_decile_share", 0.0)
-        if share < 0:
+        if not _finite_number(share):
+            gaps.append("top-decile share missing or non-numeric")
+        elif share < 0:
             gaps.append(f"top-decile share {share:.0f}% is negative")
         elif share > self.max_top_decile_share:
             gaps.append(f"top-decile share {share:.0f}%>{self.max_top_decile_share:.0f}%")
         streak = hold.get("streak_vs_random", 0.0)
-        if streak < 0:
+        if not _finite_number(streak):
+            gaps.append("streak-vs-random missing or non-numeric")
+        elif streak < 0:
             gaps.append(f"streak-vs-random {streak:.2f} is negative")
         gap = hold.get("tp_gap_pp")
-        if legs and gap is not None and (gap < 0 or gap > self.max_tp_gap_pp):
+        if gap is not None and not _finite_number(gap):
+            gaps.append("TPgap missing or non-numeric")
+        elif legs and gap is not None and (gap < 0 or gap > self.max_tp_gap_pp):
             gaps.append(f"TPgap {gap:.1f}pp outside 0..{self.max_tp_gap_pp} "
                         f"(TP1 {hold.get('tp1_rate',0):.1f}% vs TP2 {hold.get('tp2_rate',0):.1f}%)")
         for leg in ("tp1_rate", "tp2_rate"):
@@ -310,6 +324,11 @@ class Goal:
                         f">{self.max_overnight_net_share:.0f}% "
                         f"(intraday ${hold.get('intraday_net',0):+,.0f})")
         return gaps
+
+
+def _finite_number(value) -> bool:
+    """The gate is callable without assess; a missing/non-numeric metric fails closed."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 GOAL = Goal()
