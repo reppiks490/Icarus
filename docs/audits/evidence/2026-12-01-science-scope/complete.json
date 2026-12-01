@@ -1,0 +1,63 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "session_id": "science-20261201-evidence-scope-audit",
+  "at_utc": "2026-12-01T19:45:50Z",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/events/calendar.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_goal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/qualify.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_causal_events.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-evidence-scope.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "event_id": "20261201T194550Z-complete-science-evidence-scope",
+  "type": "COMPLETE",
+  "phase": "science-evidence-scope",
+  "summary": "SCIENCE evidence-scope/replay-identity slice complete after three audit passes. Fixed cross-symbol event contamination, direct-gate impossible metric/timeframe/count acceptance, and validator trust in reported slice counts/holdout claim bounds. The remaining cross-study holdout-outcome overlap is explicitly open. 193 passed, 8 skipped in ten suites plus 5 event tests (198 combined). Code head 95f014b8; docs head 13aa52c0; no main, live, provider, workflow, UI or merge change.",
+  "evidence": [
+    "reppiks490/Icarus 95f014b81ea91eaec091546c07debed729d84221 code head (branch freebuff/3d307ed6556545d2db7dec70); 13aa52c0 docs head",
+    "193 passed, 8 skipped ten-suite run; test_events.py 5 passed; 8 optional-torch skips",
+    "docs/audits/2026-12-01-science-evidence-scope.md",
+    "owner-actions local branch science/20261201-qualification-audit; remote push blocked by missing credential"
+  ],
+  "next_action": "Lead files this packet when a writer is available. Open handoffs: cross-study holdout-outcome overlap, SCI-S4 multiple-testing, SCI-C2 CAN-02, SCI-R2 declared replay authenticity."
+}

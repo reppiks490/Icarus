@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T192438Z-claim-science-evidence-scope",
+  "session_id": "science-20261201-evidence-scope-audit",
+  "at_utc": "2026-12-01T19:24:38Z",
+  "type": "CLAIM",
+  "phase": "science-evidence-scope",
+  "summary": "SCIENCE claims a nonoverlapping event-scope and replay-identity slice: replace the unused event scope with asset/broad-market filtering, fail closed on malformed gate timeframes and fractional counts, and bind artifact slice counts plus holdout claim bounds to the replayed split. No execution, provider, workflow, UI, main or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/events/calendar.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_goal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/qualify.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_causal_events.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-evidence-scope.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "canonical bus HEAD b7443f10; collisions=[]",
+    "prior SCIENCE slices closed at Icarus 4d9f9a18 and 9636adac; no live reservation overlaps these paths"
+  ],
+  "next_action": "Write failing regressions for each finding before the minimal fix.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

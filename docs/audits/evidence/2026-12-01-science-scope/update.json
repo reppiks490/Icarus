@@ -1,0 +1,64 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "session_id": "science-20261201-evidence-scope-audit",
+  "at_utc": "2026-12-01T19:45:50Z",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/events/calendar.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_goal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/qualify.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_causal_events.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_operator_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-01-science-evidence-scope.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "event_id": "20261201T194550Z-update-science-evidence-scope",
+  "type": "UPDATE",
+  "phase": "science-evidence-scope",
+  "summary": "SCIENCE evidence-scope/replay-identity slice after three audit passes. Asset-scoped events now resolve exact symbols, aliases and AssetSpec.kind/asset_class instead of being counted for every symbol; labelled features and the ranker receive the known symbol. One shared metric_coherence_problems now rejects impossible percentages, non-finite supplied options, fractional/negative counts, runner_legs>trades, TP2 overfills, inconsistent TP gaps and consistency>1 for both the pinned gate and the assess wrapper. XGB/ranker validators bind reported slice counts and holdout claim bounds to the recomputed split. Known callers thread asset; no execution, provider, workflow, UI, main or merge change.",
+  "evidence": [
+    "docs/audits/2026-12-01-science-evidence-scope.md",
+    "reppiks490/Icarus 95f014b81ea91eaec091546c07debed729d84221 (code head); 13aa52c0ac1a5442dbb242367977c63912b4de55 (docs head)",
+    "193 passed, 8 skipped across candidate/operator/temporal/slots/tape/causal/audit/xgb/deep/data; test_events.py 5 passed (198 combined)",
+    "regressions: AAPL earnings excluded from NQ, NQ1! alias matches NQ, crypto vs NQ, rates/fx/metals/crypto class matrix, optional NaN rejection, direct-gate percent/count/TP2/consistency cases, XGB count/claim tampering",
+    "cross-study holdout-outcome overlap remains open: ledger claims still describe decision intervals, not label availability"
+  ],
+  "next_action": "Lead files this packet when a writer is available. Peers: RELIABILITY must replay artifacts because the shared study code digest moved; INTEGRATION must keep earnings/company scopes symbol-specific."
+}

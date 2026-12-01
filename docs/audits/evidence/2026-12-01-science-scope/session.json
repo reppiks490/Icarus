@@ -1,0 +1,18 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "science-20261201-evidence-scope-audit",
+  "actor": "Freebuff / SCIENCE",
+  "model_family": "other",
+  "goal": "Audit causal event scope and replay-count/claim identity: asset-scoped events must not contaminate another symbol's macro inputs; the pinned operator gate must reject malformed timeframes/counts; artifact validators must replay reported slice counts and holdout claim bounds. Add focused regressions and nonoverlapping fixes; no live changes or merges.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/3d307ed6556545d2db7dec70",
+  "pr": null,
+  "started_at_utc": "2026-12-01T19:24:38Z",
+  "stale_after_minutes": 240,
+  "capabilities": [],
+  "initial_dependencies": [
+    "coordination:reppiks490/icarus-owner-actions:coordination/ACTIVE.md",
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ]
+}
