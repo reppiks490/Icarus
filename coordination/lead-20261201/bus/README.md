@@ -31,11 +31,11 @@ records.
 ## Counts
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
-The four-lane relay stage (workers plus this packet's one session and eleven
+The four-lane relay stage (workers plus this packet's one session and twelve
 events: the initial four, the ownership correction, the merged-rehearsal update,
 the full-relay update, the bearer correction, the merged-suite update, its
-correction, and the browser update) validates as `32 events, 4 sessions, 2
-summaries`; compile reports
+correction, the browser update, and its metadata correction) validates as
+`33 events, 4 sessions, 2 summaries`; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. Re-run the validator on the
 actual relay tree and use its counts in the relay PR.
 
@@ -64,6 +64,8 @@ actual relay tree and use its counts in the relay PR.
   group manifest.
 - `UPDATE` (appended) — real-Chromium browser run: 120 passed, 1 skipped,
   3 failed of 124; browser gate partial, not green.
+- `UPDATE` (appended) — live main advanced receipt-only to `f4a239dc`; the
+  start failure is order/timing and reproduces on main; bootstrap added.
 
 Current interpretation: event 223500 is historical; event 225000 supersedes its
 "balanced" and "no test failed or hung" wording. `../MERGED_SUITE.json` is the

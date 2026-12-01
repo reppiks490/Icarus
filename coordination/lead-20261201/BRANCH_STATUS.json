@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T23:40:00Z",
+  "generated_at_utc": "2026-12-01T23:55:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
-  "latest_packet_event": "20261201T233500Z-update-browser-verification",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T233500Z-update-browser-verification.json",
+  "latest_packet_event": "20261201T235000Z-update-browser-metadata-correction",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T235000Z-update-browser-metadata-correction.json",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
@@ -18,10 +18,14 @@
   "worktree_state": "86 files across 71 porcelain entries remain uncommitted; the packet commit contains only coordination/lead-20261201. .github/workflows/test.yml and top-level README.md are prior local modifications under active canonical reservations and are not claimed or published here.",
   "packet_path": "coordination/lead-20261201",
   "main": {
-    "head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
-    "tree": "f0c7b951e59c27f865ead01f4a99f92871a7225b",
+    "head": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
     "reverted_commit": "6c377c33ef0e13710c6affcb31c6f69ac809d25b",
-    "note": "main tree equals pre-incident c9bf2c4e tree; DATA carries 6c377c33 as an ancestor, so merging DATA deliberately re-applies the repair. Scratch rehearsal: INTEGRATION and RELIABILITY merge clean; DATA produces 10 conflict paths in sessions/summaries/readiness doc/discovery registry/tests, resolved in DATA's favor only in scratch."
+    "note": "main tree equals pre-incident c9bf2c4e tree; DATA carries 6c377c33 as an ancestor, so merging DATA deliberately re-applies the repair. Scratch rehearsal: INTEGRATION and RELIABILITY merge clean; DATA produces 10 conflict paths in sessions/summaries/readiness doc/discovery registry/tests, resolved in DATA's favor only in scratch.",
+    "parent": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "main_unchanged": false,
+    "code_baseline": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "code_tree": "f0c7b951e59c27f865ead01f4a99f92871a7225b",
+    "advance_note": "f4a239dc is a receipt-only child of 368ca57f: one catalog registry receipt, no code change. Test evidence remains valid against the 368ca57f code baseline."
   },
   "worker_lanes": {
     "DATA": {
@@ -97,14 +101,14 @@
     "worker_events": 21,
     "worker_sessions": 3,
     "worker_summaries": 2,
-    "lead_packet_events": 11,
+    "lead_packet_events": 12,
     "lead_packet_sessions": 1,
     "measured_relay_total": {
-      "events": 32,
+      "events": 33,
       "sessions": 4,
       "summaries": 2
     },
-    "canonical_validator": "PASS on the four-lane relay stage after all appended updates (32 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
+    "canonical_validator": "PASS on the four-lane relay stage after all appended updates (33 events, 4 sessions, 2 summaries); compile reports active 2, terminal 2, stale 1, collisions 0"
   },
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",
@@ -113,7 +117,7 @@
     "DATA merge re-applies reverted 6c377c33, produces 10 conflict paths, and needs an owner-authorized PR plus exact-head CI",
     "G3 code and full relay-stage checks are proven in scratch (234 passed; 4 sessions/28 events, 6 passed); the owner must apply the final 12+ patch with the merge",
     "merged engine suite is locally green (4,437 passed/27 skipped/0 failed), but hosted CI, browser and Windows remain owner/CI gates",
-    "browser gate is partial (120 passed/1 skipped/3 failed of 124): one pre-existing dashboard failure reproduces on main and one power ordering failure is unresolved",
+    "browser gate is partial (120 passed/1 skipped/3 failed of 124): dashboard failure is pre-existing on main; power order/timing failures also reproduce on main; no confirmed merge regression",
     "RELIABILITY H1 is blocked by the active test.yml reservation; H2-H5 need owner intent",
     "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
     "phone pairing and physical-device verification remain deferred; no live restart is authorized"
@@ -223,6 +227,11 @@
       "failed": 0
     },
     "receipt": "coordination/lead-20261201/BROWSER_VERIFICATION.json",
-    "note": "Real Chromium; one dashboard failure reproduces on main; one power ordering failure unresolved; browser gate not green."
+    "note": "Real Chromium; dashboard failure reproduces on main; power order/timing failures also reproduce on main; no confirmed merge regression; browser gate not green.",
+    "classification": "pre-existing/order-timing; no confirmed merge regression; gate partial",
+    "cross_file_start_check": {
+      "merged": "3 passed",
+      "main": "1 failed, 2 passed"
+    }
   }
 }

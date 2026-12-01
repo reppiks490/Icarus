@@ -121,8 +121,9 @@ merge decision. The owner must apply `G3_TEST_WIDENING.patch` with the merge
 and rerun the compatibility suite on the actual relay tree.
 
 The browser harness was executed despite the prior “Chromium unavailable”
-limitation. Its dashboard failure reproduces on clean `main`; one power
-ordering failure is unresolved. See `BROWSER_VERIFICATION_2026-12-01.md`.
+limitation. Its dashboard failure reproduces on clean `main`; the power failures
+are order/timing and also reproduce on `main` in a cross-file sequence. No merge
+regression is confirmed. See `BROWSER_VERIFICATION_2026-12-01.md`.
 
 No force push, no automatic merge, no write to `main`, and no worker branch was
 modified. `execution_authorized=false` and

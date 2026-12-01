@@ -5,7 +5,10 @@
     "path": "/tmp/icarus-rehearsal",
     "head": "7add9c8e",
     "base": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
-    "note": "scratch merged tree; not a published branch"
+    "note": "scratch merged tree; not a published branch",
+    "main_at_run": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "main_live_after": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
+    "main_advance_note": "f4a239dc is a receipt-only child of 368ca57f (one catalog receipt); code baseline unchanged."
   },
   "environment": {
     "playwright_python": "1.65.3",
@@ -17,21 +20,68 @@
     "disposable": true
   },
   "files": [
-    {"path": "tests_engine/test_connections_layout_browser.py", "tests": 2, "passed": 2, "skipped": 0, "failed": 0},
-    {"path": "tests_engine/test_paper_pnl_browser.py", "tests": 2, "passed": 2, "skipped": 0, "failed": 0},
-    {"path": "tests_engine/test_runtime_layout_browser.py", "tests": 3, "passed": 3, "skipped": 0, "failed": 0},
-    {"path": "tests_engine/test_subsystem_connections_browser.py", "tests": 12, "passed": 12, "skipped": 0, "failed": 0},
-    {"path": "tests_engine/test_workspace_dashboard_browser.py", "tests": 88, "passed": 87, "skipped": 0, "failed": 1},
-    {"path": "tests_engine/test_workspace_performance_browser.py", "tests": 1, "passed": 0, "skipped": 1, "failed": 0},
-    {"path": "tests_engine/test_workspace_power_browser.py", "tests": 16, "passed": 14, "skipped": 0, "failed": 2}
+    {
+      "path": "tests_engine/test_connections_layout_browser.py",
+      "tests": 2,
+      "passed": 2,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "path": "tests_engine/test_paper_pnl_browser.py",
+      "tests": 2,
+      "passed": 2,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "path": "tests_engine/test_runtime_layout_browser.py",
+      "tests": 3,
+      "passed": 3,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "path": "tests_engine/test_subsystem_connections_browser.py",
+      "tests": 12,
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "path": "tests_engine/test_workspace_dashboard_browser.py",
+      "tests": 88,
+      "passed": 87,
+      "skipped": 0,
+      "failed": 1
+    },
+    {
+      "path": "tests_engine/test_workspace_performance_browser.py",
+      "tests": 1,
+      "passed": 0,
+      "skipped": 1,
+      "failed": 0
+    },
+    {
+      "path": "tests_engine/test_workspace_power_browser.py",
+      "tests": 16,
+      "passed": 14,
+      "skipped": 0,
+      "failed": 2
+    }
   ],
-  "totals": {"tests": 124, "passed": 120, "skipped": 1, "failed": 3},
+  "totals": {
+    "tests": 124,
+    "passed": 120,
+    "skipped": 1,
+    "failed": 3
+  },
   "status": "PARTIAL_NOT_GREEN",
   "failures": [
     {
       "test": "tests_engine/test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision",
       "symptom": "#btTf option remains disabled",
-      "baseline": "reproduces alone on clean main 368ca57f",
+      "baseline": "reproduces alone on clean main 368ca57f; live main f4a239dc is receipt-only and leaves the code baseline unchanged",
       "classification": "pre-existing"
     },
     {
@@ -43,13 +93,21 @@
     {
       "test": "tests_engine/test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback",
       "symptom": "monkeypatched WorkspacePortfolio.start not entered",
-      "baseline": "passes alone; clean main full file passed twice; merged full file failed three times",
-      "classification": "unresolved order/timing; not proven merge-caused"
+      "baseline": "passes alone; clean main full file passed twice; merged full file failed three times; cross-file layout-then-start passed 3/3 on merged but failed on clean main (1 failed, 2 passed)",
+      "classification": "order/timing; reproduces on both trees, not a confirmed merge regression"
     }
   ],
   "non_browser_companion": {
-    "tests_tree": {"passed": 107, "failed": 0, "seconds": 20.10},
-    "tests_engine_non_browser": {"passed": 4437, "skipped": 27, "failed": 0}
+    "tests_tree": {
+      "passed": 107,
+      "failed": 0,
+      "seconds": 20.1
+    },
+    "tests_engine_non_browser": {
+      "passed": 4437,
+      "skipped": 27,
+      "failed": 0
+    }
   },
   "limits": [
     "browser gate not green (3 failures)",
@@ -63,5 +121,45 @@
     "production_decision_authorized": false,
     "merge_authorized": false,
     "restart_authorized": false
+  },
+  "bootstrap": {
+    "method": "unprivileged apt-get download + dpkg-deb -x under /tmp/icarus-browser/root; minimal fontconfig + DejaVu",
+    "packages": [
+      "fontconfig",
+      "fontconfig-config",
+      "fonts-dejavu-core",
+      "libasound2t64",
+      "libatk-bridge2.0-0t64",
+      "libatk1.0-0t64",
+      "libatspi2.0-0t64",
+      "libbrotli1",
+      "libdbus-1-3",
+      "libdrm2",
+      "libfontconfig1",
+      "libfreetype6",
+      "libgbm1",
+      "libglib2.0-0t64",
+      "libnspr4",
+      "libnss3",
+      "libpng16-16t64",
+      "libx11-6",
+      "libxau6",
+      "libxcb1",
+      "libxcomposite1",
+      "libxdamage1",
+      "libxdmcp6",
+      "libxext6",
+      "libxfixes3",
+      "libxi6",
+      "libxkbcommon0",
+      "libxrandr2",
+      "libxrender1"
+    ],
+    "commands_documented_in": "BROWSER_VERIFICATION_2026-12-01.md"
+  },
+  "cross_file_start_check": {
+    "sequence": "tests_engine/test_connections_layout_browser.py then test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback",
+    "merged": "3 passed in 14.42s",
+    "main": "1 failed, 2 passed in 8.28s"
   }
 }

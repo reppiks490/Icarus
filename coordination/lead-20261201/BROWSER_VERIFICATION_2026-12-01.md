@@ -3,8 +3,9 @@
 Status: **PARTIAL, NOT GREEN.** The seven browser files were executed against
 the scratch merged tree with a real Chromium. This closes the “browser harness
 not available” blocker for execution, but it does **not** close the browser
-gate: 120 of 124 tests passed, 1 skipped, and 3 failed. Two failures are
-pre-existing on `main`; one is an unresolved order/timing failure.
+gate: 120 of 124 tests passed, 1 skipped, and 3 failed. All three failures are
+pre-existing or order/timing and reproduced on `main` in at least one sequence;
+none is a confirmed merge regression. The gate is still not green.
 
 ## Environment
 
@@ -24,8 +25,35 @@ TZ=UTC
 PYTHONPATH=/tmp/icarus-rehearsal
 ```
 
-The `/tmp` library prefix is disposable; the exact package extraction is
-repeatable but not a repository artifact.
+The `/tmp` library prefix is disposable. It can be recreated without root:
+
+```bash
+mkdir -p /tmp/icarus-apt/lists/partial /tmp/icarus-apt/cache/archives/partial
+apt-get -o Debug::NoLocking=1 \
+  -o Dir::State::lists=/tmp/icarus-apt/lists \
+  -o Dir::Cache=/tmp/icarus-apt/cache \
+  -o APT::Get::List-Cleanup=0 update
+mkdir -p /tmp/icarus-browser/debs /tmp/icarus-browser/root
+cd /tmp/icarus-browser/debs
+for p in fontconfig fontconfig-config fonts-dejavu-core libasound2t64 \
+  libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libbrotli1 \
+  libdbus-1-3 libdrm2 libfontconfig1 libfreetype6 libgbm1 \
+  libglib2.0-0t64 libnspr4 libnss3 libpng16-16t64 libx11-6 libxau6 \
+  libxcb1 libxcomposite1 libxdamage1 libxdmcp6 libxext6 libxfixes3 \
+  libxi6 libxkbcommon0 libxrandr2 libxrender1; do
+  apt-get -o Debug::NoLocking=1 \
+    -o Dir::State::lists=/tmp/icarus-apt/lists \
+    -o Dir::Cache=/tmp/icarus-apt/cache download "$p"
+done
+for d in *.deb; do dpkg-deb -x "$d" ../root; done
+```
+
+`/tmp/icarus-browser/fonts.conf` is a minimal fontconfig file pointing at
+`/tmp/icarus-browser/root/usr/share/fonts` and a local cache directory. Then:
+
+```bash
+python -m playwright install chromium
+```
 
 ## Results
 
@@ -49,7 +77,8 @@ three times with the same two failures.
 1. **`test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision`**
    — `#btTf` option never becomes enabled. Reproduces alone on clean
    `main` `368ca57f` (1 failed, 33.92s), so it is **pre-existing**, not caused by
-   the merge. The dashboard tally is 87/88.
+   the merge. Live `main` is now `f4a239dc`, a receipt-only child of `368ca57f`;
+   that advance does not change the code baseline. The dashboard tally is 87/88.
 
 2. **`test_workspace_power_browser.py::test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback`**
    — the monkeypatched `WorkspacePortfolio.start` is not entered before the
@@ -59,12 +88,14 @@ three times with the same two failures.
    merge regression.
 
 3. **`test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback`**
-   — same assertion point, no server start entered. It passes alone on the
-   merged tree and clean `main` passed the full power file twice, but the merged
-   full power file failed three times. The source, test, and server files are
-   byte-identical to `main`; the only merged-code differences are unrelated
-   discovery/phone files. **Cause unresolved; do not call it merge-caused or
-   green.** Treat the browser gate as blocked on this failure.
+   — same assertion point, no server start entered. It passes alone; the merged
+   full power file failed three times while clean `main` passed it twice. A
+   cross-file sequence (connections-layout tests immediately before this test)
+   then **passed 3/3 on the merged tree but failed on clean `main`** (1 failed,
+   2 passed). The source, test, and server files are byte-identical to `main`;
+   the only merged-code differences are unrelated discovery/phone files. The
+   failure is **order/timing and reproduces on both trees**, not a confirmed
+   merge regression. It still leaves the browser gate not green.
 
 `test_workspace_performance_browser.py` has one skip; that is recorded as a
 skip, not a pass.
@@ -79,8 +110,11 @@ These are separate scopes and are not combined into a single “all tests” cla
 
 - The browser harness can run in this container without root; the old absolute
   “Chromium unavailable” blocker is now a partial-execution result.
-- The browser gate is **not** passed: 3 failures, one of which has no root cause
-  and appears only in the merged full-file order.
+- The browser gate is **not** passed: 3 failures, all pre-existing or
+  order/timing; the start failure reproduced on clean `main` in the cross-file
+  sequence while the merged cross-file sequence passed.
+- Live `main` advanced to `f4a239dc` (parent `368ca57f`); the only added file is
+  a catalog receipt, so the code baseline for these tests is unchanged.
 - Hosted exact-head CI, Windows, provider access and a real merge remain
   external owner gates. No live restart, provider call, merge or authority
   change was performed.

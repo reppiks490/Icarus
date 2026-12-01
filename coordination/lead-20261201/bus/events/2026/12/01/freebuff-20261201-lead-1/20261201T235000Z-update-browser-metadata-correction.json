@@ -1,0 +1,46 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T235000Z-update-browser-metadata-correction",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T23:50:00Z",
+  "type": "UPDATE",
+  "phase": "browser-verification",
+  "summary": "Correction to event 20261201T233500Z-update-browser-verification. Live main advanced to f4a239dc12b1e056e1d06f4c03aba898c890072a, parent 368ca57fb364e3ec1796136c24c78aaf9b0457a3; the only added file is a catalog receipt, so the code baseline is unchanged. Cross-file reproduction: connections-layout tests immediately before the start/stop test passed 3/3 on merged but clean main failed the same sequence (1 failed, 2 passed). Combined with merged full-file failures and main full-file passes, the start failure is order/timing and reproduces on both trees; it is not a confirmed merge regression. Browser gate remains partial at 120 passed/1 skipped/3 failed of 124. The browser bootstrap package list is now recorded. No merge, restart, provider call or authority change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/BROWSER_VERIFICATION_2026-12-01.md",
+    "coordination/lead-20261201/BROWSER_VERIFICATION.json",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/PUBLICATION.json"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@f4a239dc12b1e056e1d06f4c03aba898c890072a",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "live main f4a239dc is a receipt-only child of 368ca57f",
+    "cross-file layout-then-start: merged 3 passed; clean main 1 failed, 2 passed",
+    "start failure is order/timing and reproduces on both trees",
+    "browser totals unchanged: 124 tests, 120 passed, 1 skipped, 3 failed"
+  ],
+  "next_action": "Owner: browser gate remains partial; host CI and Windows still required. Lead: hold merges and authority.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}
