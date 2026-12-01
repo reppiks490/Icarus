@@ -62,4 +62,8 @@ actual relay tree and use its counts in the relay PR.
   reruns passed; groups are bounded, not balanced; receipt now has the 268-file
   group manifest.
 
+Current interpretation: event 223500 is historical; event 225000 supersedes its
+"balanced" and "no test failed or hung" wording. `../MERGED_SUITE.json` is the
+totals source; the suite covers `tests_engine`, not every repository test tree.
+
 No record grants execution, production-data, merge or restart authority.

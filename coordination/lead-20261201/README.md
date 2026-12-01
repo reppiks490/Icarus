@@ -25,7 +25,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 | `OWNER_ACTIONS.md` | Relay, merge, G3, CI, phone-bound and SCIENCE decisions |
 | `INTEGRATION_REHEARSAL.md` | Scratch merge rehearsal: 10 DATA conflicts, G3 result and limits |
 | `G3_TEST_WIDENING.patch` | Final v2 compatibility patch: index, event enum, session extras, 12+ bearer |
-| `MERGED_SUITE_2026-12-01.md` | Full non-browser merged engine suite: 4,437 passed, 27 skipped, 0 failed |
+| `MERGED_SUITE_2026-12-01.md` | Full non-browser `tests_engine` suite: 4,437 passed, 27 skipped, 0 failed |
 | `MERGED_SUITE.json` | Machine-readable per-group suite receipt |
 | `bus/` | Relayable v2 session + PLAN/UPDATE/WAITING/HANDOFF records |
 
@@ -54,7 +54,7 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
   and a 12+ bearer threshold. The canonical detailed record is
   `INTEGRATION_REHEARSAL.md`; `BRANCH_STATUS.integration_rehearsal` is the
   machine-readable copy.
-- Full non-browser merged engine suite on the scratch tree: **4,437 passed, 27
+- Full non-browser `tests_engine` suite on the scratch tree: **4,437 passed, 27
   skipped, 0 failed** of 4,464 selected; 124 browser tests excluded. Six bounded
   groups, 111 subtests, 580.47s. The combined 4b run was wrapper-cut at 64%;
   split 4b1/4b2 reruns completed. See `MERGED_SUITE_2026-12-01.md`.

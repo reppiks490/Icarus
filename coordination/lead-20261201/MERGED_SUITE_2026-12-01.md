@@ -1,8 +1,9 @@
 # Merged engine suite — 2026-12-01
 
-Status: **SCRATCH MERGED TREE, NON-BROWSER TESTS ONLY.** This is a broader
-verification of the three-lane merge plus G3 than the focused suites. It is not
-hosted CI and does not include the browser harnesses.
+Status: **SCRATCH MERGED TREE, `tests_engine`, NON-BROWSER TESTS ONLY.** This
+is a broader verification of the three-lane merge plus G3 than the focused
+suites, but it covers `tests_engine` only, not every test tree in the
+repository. It is not hosted CI and does not include the browser harnesses.
 
 ## Method
 
@@ -10,7 +11,7 @@ Tree: `/tmp/icarus-rehearsal`, scratch merge at `7add9c8e` (the same tree used
 for the G3 proof; base `main` `368ca57f`). The tree contains the three worker
 lanes after the 10-path DATA resolution and the final G3 test patch.
 
-Collection: **4,588 tests**. Seven `*browser*.py` harnesses account for **124
+Collection (`tests_engine`): **4,588 tests**. Seven `*browser*.py` harnesses account for **124
 tests**; they require Chromium/Playwright and were excluded. The remaining
 **4,464 tests** were split into six bounded file groups and run sequentially
 with:

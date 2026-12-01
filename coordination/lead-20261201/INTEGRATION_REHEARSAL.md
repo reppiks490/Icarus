@@ -114,7 +114,8 @@ discovery suite green; the merged bus mirror validates; and the full four-lane
 relay mirror passes the widened compatibility suite 6/6.
 
 **Does not prove or authorize:** a real merge, exact-head CI, the full 4,000+
-test suite, the hosted 88 dashboard-browser ids, Windows, provider calls, phone
+test suite, the 124 browser tests across seven files (including the 88
+dashboard ids), Windows, provider calls, phone
 pairing, or a live restart. The scratch conflict resolution is not a substitute
 for the owner's merge decision. The owner must apply `G3_TEST_WIDENING.patch`
 with the merge and rerun the compatibility suite on the actual relay tree.

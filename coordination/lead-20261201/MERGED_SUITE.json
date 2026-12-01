@@ -381,5 +381,7 @@
   },
   "group_manifest_note": "files lists identify exactly which files each group ran; logs remain local and are not committed.",
   "updated_at_utc": "2026-12-01T23:00:00Z",
-  "update_note": "Manifest, partition history and browser-scope correction added after the first audit; totals unchanged."
+  "update_note": "Manifest, partition history and browser-scope correction added after the first audit; totals unchanged.",
+  "scope": "tests_engine non-browser tests only; not every repository test tree",
+  "authoritative_totals": true
 }

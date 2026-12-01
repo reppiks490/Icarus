@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T22:55:00Z",
+  "generated_at_utc": "2026-12-01T23:10:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
@@ -195,6 +195,8 @@
     "note": "Six bounded groups on the scratch merged tree; not hosted CI, browser, Windows or provider verification.",
     "receipt_commit": "d9052f035eed40bf242a01898923f66fe70c5d89",
     "correction_event": "20261201T225000Z-update-suite-correction",
-    "group_manifest": "MERGED_SUITE.json includes all 268 selected files across six groups"
-  }
+    "group_manifest": "MERGED_SUITE.json includes all 268 selected files across six groups",
+    "scope": "tests_engine only"
+  },
+  "totals_source": "coordination/lead-20261201/MERGED_SUITE.json"
 }
