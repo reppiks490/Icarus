@@ -4,20 +4,12 @@ from __future__ import annotations
 import math
 from numbers import Real
 
-from .operator_goal import GOAL, metric_coherence_problems
+from .operator_goal import (GOAL, HOLD_FIELDS, RUNNER_HOLD_FIELDS, RUNNER_TUNE_FIELDS,
+                            TUNE_FIELDS, metric_coherence_problems)
 
 
 SOURCE_COMMIT = "6e0da3524f20c859129fdd2e122a96be45d55cb4"
-HOLD_FIELDS = frozenset({
-    "win_rate", "trades", "trades_per_day", "mean_hold", "expectancy",
-    "consistency", "positive_block_rate", "top_decile_share",
-    "streak_vs_random", "streak_ratio", "mean_run_ratio", "hold_p90",
-    "same_bar_rate", "hold_asymmetry", "hold_drift", "r_per_bar",
-    "overnight_rate", "overnight_net_share", "runner_legs",
-})
-TUNE_FIELDS = frozenset({"win_rate", "expectancy"})
-RUNNER_HOLD_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate"})
-RUNNER_TUNE_FIELDS = frozenset({"runner_win_rate", "tp_gap_pp"})
+
 
 def _incoherent_metrics(hold, tune):
     """Shared with the pinned gate so direct calls enforce the same coherence."""

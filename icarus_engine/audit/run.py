@@ -24,7 +24,7 @@ def score_pair(exec_bars, cand_bars, events, asset, future, require_xgb=False, x
     cand_bars = _sorted(cand_bars)
     xgb = Path(xgb_path) if xgb_path else Path(artifact(future, family, "xgb"))
     # The execution bars vouch for the artifact: the validator replays its holdout from these rows.
-    labeled = attach_labels(exec_bars, family) if xgb.is_file() else None
+    labeled = attach_labels(exec_bars, family, asset=future) if xgb.is_file() else None
     xgb_state, xgb_reason = qualify_xgb(xgb, future, family, dataset_sha256=exec_sha256, labeled=labeled,
                                         ledger_path=ledger_path)
     if require_xgb and xgb_state != VALID:

@@ -29,7 +29,7 @@ def _events():
     return _EVENTS
 
 def attach_label_range(bars, family: str, start: int = 0, stop: int | None = None, *, events=None,
-                       include_source_index: bool = False):
+                       include_source_index: bool = False, asset: str = ""):
     """Build labels/features only for decision rows in ``[start, stop)``.
 
     The range is over source bar indexes, before flat outcomes are omitted. This
@@ -63,7 +63,7 @@ def attach_label_range(bars, family: str, start: int = 0, stop: int | None = Non
                 run += d
             else:
                 break
-        ev = event_features_asof(b["ts"], evs)
+        ev = event_features_asof(b["ts"], evs, asset)
         feats = {
             "ret_1": (b["close"] - bars[i - 1]["close"]) if i else 0.0,
             "ret_3": (b["close"] - bars[max(0, i - 3)]["close"]),
@@ -84,9 +84,9 @@ def attach_label_range(bars, family: str, start: int = 0, stop: int | None = Non
     return labeled
 
 
-def attach_labels(bars, family: str, events=None):
+def attach_labels(bars, family: str, events=None, *, asset: str = ""):
     """Build the standard full labeled dataset for non-holdout trainer lanes."""
-    return attach_label_range(bars, family, events=events)
+    return attach_label_range(bars, family, events=events, asset=asset)
 
 EMBARGO = 1   # rows dropped at the end of train and valid: their labels read the next slice's first close
 

@@ -92,6 +92,8 @@ _RUNNER_TUNE = {"win_rate": 85.0, "expectancy": 300.0,
       "tp2_rate": 45.0, "tp_gap_pp": 0.0}, _RUNNER_TUNE),
     ({"mean_hold": -8.0}, {"win_rate": 85.0, "expectancy": 300.0}),
     ({"consistency": -0.5}, {"win_rate": 85.0, "expectancy": 300.0}),
+    # 1 - variation/mean cannot exceed one for a real tape.
+    ({"consistency": 2.0}, {"win_rate": 85.0, "expectancy": 300.0}),
     # A top-decile share is a percentage, and a TP gap is an absolute distance.
     ({"top_decile_share": -10.0}, {"win_rate": 85.0, "expectancy": 300.0}),
     ({"runner_legs": 40, "runner_win_rate": 95.0, "tp1_rate": 20.0,
@@ -193,6 +195,7 @@ def test_direct_pinned_gate_rejects_impossible_metric_shapes():
         (_hold(runner_legs=40, runner_win_rate=95.0, tp1_rate=95.0,
                tp2_rate=95.0, tp_gap_pp=0.0), runner_tune),
         (_hold(tp2_rate=95.0), tune),
+        (_hold(consistency=2.0), tune),
     ]
     for hold, tune_report in cases:
         assert GOAL.clears(hold, tune_report, tf_minutes=20) is False

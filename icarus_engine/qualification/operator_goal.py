@@ -370,6 +370,12 @@ _RUNNER_HOLD_FIELDS = ("runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate")
 _TUNE_FIELDS = ("win_rate", "expectancy")
 _RUNNER_TUNE_FIELDS = ("runner_win_rate", "tp_gap_pp")
 
+# Public schemas shared with the assess wrapper; adding a required field happens here once.
+HOLD_FIELDS = frozenset(_HOLD_FIELDS)
+TUNE_FIELDS = frozenset(_TUNE_FIELDS)
+RUNNER_HOLD_FIELDS = frozenset(_RUNNER_HOLD_FIELDS)
+RUNNER_TUNE_FIELDS = frozenset(_RUNNER_TUNE_FIELDS)
+
 
 # A metric that cannot describe a trade tape is rejected here, not only in the
 # assess wrapper. Both surfaces import this one implementation.
@@ -398,6 +404,10 @@ def metric_coherence_problems(hold, tune=None) -> list[str]:
             if (isinstance(value, Real) and not isinstance(value, bool)
                     and math.isfinite(value) and value < 0.0):
                 problems.append(f"{prefix}.{field} cannot be negative")
+        consistency = report.get("consistency")
+        if (isinstance(consistency, Real) and not isinstance(consistency, bool)
+                and math.isfinite(consistency) and consistency > 1.0):
+            problems.append(f"{prefix}.consistency cannot exceed 1")
         gap = report.get("tp_gap_pp")
         if isinstance(gap, Real) and not isinstance(gap, bool) and math.isfinite(gap) and gap > 100.0:
             problems.append(f"{prefix}.tp_gap_pp cannot exceed 100")

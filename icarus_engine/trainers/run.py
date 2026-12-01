@@ -73,7 +73,7 @@ def train_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", *, 
     short = _too_short(bars, fam, fam_name, asset, path, manifest)
     if short:
         return short
-    labeled = attach_labels(bars, fam_name)
+    labeled = attach_labels(bars, fam_name, asset=asset)
     try:
         train, valid, hold = walk_slices(len(labeled))
     except ValueError as exc:
@@ -109,7 +109,7 @@ def train_xgb_file(path, chart_type: str, schema: str = "ohlc", asset: str = "",
     if short:
         return short
     return xgb_slot.train(
-        attach_labels(bars, fam_name), asset, fam_name,
+        attach_labels(bars, fam_name, asset=asset), asset, fam_name,
         out_path=Path(out) if out else Path(artifact(asset, fam_name, "xgb")),
         ledger_path=ledger, dataset_sha256=manifest["raw_sha256"],
         extra={"path": str(path), "index": fam.index, "label": fam.label, "n_bars": len(bars),
