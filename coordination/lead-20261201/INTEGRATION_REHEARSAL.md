@@ -114,11 +114,15 @@ discovery suite green; the merged bus mirror validates; and the full four-lane
 relay mirror passes the widened compatibility suite 6/6.
 
 **Does not prove or authorize:** a real merge, exact-head CI, the full 4,000+
-test suite, the 124 browser tests across seven files (including the 88
-dashboard ids), Windows, provider calls, phone
-pairing, or a live restart. The scratch conflict resolution is not a substitute
-for the owner's merge decision. The owner must apply `G3_TEST_WIDENING.patch`
-with the merge and rerun the compatibility suite on the actual relay tree.
+test suite, a green browser gate (the real-Chromium run is 120 passed, 1
+skipped, 3 failed of 124), Windows, provider calls, phone pairing, or a live
+restart. The scratch conflict resolution is not a substitute for the owner's
+merge decision. The owner must apply `G3_TEST_WIDENING.patch` with the merge
+and rerun the compatibility suite on the actual relay tree.
+
+The browser harness was executed despite the prior “Chromium unavailable”
+limitation. Its dashboard failure reproduces on clean `main`; one power
+ordering failure is unresolved. See `BROWSER_VERIFICATION_2026-12-01.md`.
 
 No force push, no automatic merge, no write to `main`, and no worker branch was
 modified. `execution_authorized=false` and

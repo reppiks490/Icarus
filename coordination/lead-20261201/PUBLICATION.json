@@ -2,15 +2,15 @@
   "schema_version": "icarus-lead-publication-v1",
   "published_at_utc": "2026-12-01T21:25:00Z",
   "published_at_note": "initial packet push; later corrections are append-only",
-  "latest_packet_event_at_utc": "2026-12-01T22:50:00Z",
+  "latest_packet_event_at_utc": "2026-12-01T23:35:00Z",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "remote_head_after_packet_push": "a96f4c969c3bd17ee568626985251b607fe7389c",
   "current_remote_head_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
-  "latest_packet_event": "20261201T225000Z-update-suite-correction",
-  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T225000Z-update-suite-correction.json",
+  "latest_packet_event": "20261201T233500Z-update-browser-verification",
+  "latest_packet_event_path": "coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/20261201T233500Z-update-browser-verification.json",
   "main_head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
   "main_unchanged": true,
   "worktree_status_entries": 71,
@@ -27,7 +27,7 @@
   "last_audited_commit": "dd597218cc3350f4fd6fea148fd671d015668f25",
   "latest_correction_record_note": "79523a65 is the merged-suite correction; later metadata-only commits may follow.",
   "latest_evidence_commit": "d9052f035eed40bf242a01898923f66fe70c5d89",
-  "latest_evidence_commit_note": "Full non-browser merged engine suite receipt and event 223500; event 225000 corrects its wording without changing totals.",
+  "latest_evidence_commit_note": "d9052f03 carried the merged-suite receipt; 79523a65 corrected it; the browser receipt is in the follow-up commit.",
   "merged_suite_commit": "d9052f035eed40bf242a01898923f66fe70c5d89",
   "last_audited_commit_note": "Third audit confirmed the 268-file manifest, counts, browser scope, event correction and validator result; only precision/metadata cleanup remained.",
   "latest_correction_commit": "79523a65c9b67db6678771760116168674a5c2a2",
@@ -38,5 +38,6 @@
     "result": "PASS with no material verification gap",
     "at_utc": "2026-12-01T23:10:00Z"
   },
-  "totals_source": "coordination/lead-20261201/MERGED_SUITE.json"
+  "totals_source": "coordination/lead-20261201/MERGED_SUITE.json",
+  "browser_verification": "PARTIAL_NOT_GREEN: 120 passed/1 skipped/3 failed of 124"
 }

@@ -1,0 +1,67 @@
+{
+  "schema_version": "icarus-browser-verification-v1",
+  "generated_at_utc": "2026-12-01T23:35:00Z",
+  "tree": {
+    "path": "/tmp/icarus-rehearsal",
+    "head": "7add9c8e",
+    "base": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "note": "scratch merged tree; not a published branch"
+  },
+  "environment": {
+    "playwright_python": "1.65.3",
+    "chromium": "159.0.8154.6",
+    "strict_flag": "ICARUS_REQUIRE_WORKSPACE_BROWSER=1",
+    "root_required": false,
+    "libraries": "unprivileged apt-get download + dpkg-deb -x under /tmp/icarus-browser/root",
+    "fonts": "local fontconfig + DejaVu under /tmp/icarus-browser",
+    "disposable": true
+  },
+  "files": [
+    {"path": "tests_engine/test_connections_layout_browser.py", "tests": 2, "passed": 2, "skipped": 0, "failed": 0},
+    {"path": "tests_engine/test_paper_pnl_browser.py", "tests": 2, "passed": 2, "skipped": 0, "failed": 0},
+    {"path": "tests_engine/test_runtime_layout_browser.py", "tests": 3, "passed": 3, "skipped": 0, "failed": 0},
+    {"path": "tests_engine/test_subsystem_connections_browser.py", "tests": 12, "passed": 12, "skipped": 0, "failed": 0},
+    {"path": "tests_engine/test_workspace_dashboard_browser.py", "tests": 88, "passed": 87, "skipped": 0, "failed": 1},
+    {"path": "tests_engine/test_workspace_performance_browser.py", "tests": 1, "passed": 0, "skipped": 1, "failed": 0},
+    {"path": "tests_engine/test_workspace_power_browser.py", "tests": 16, "passed": 14, "skipped": 0, "failed": 2}
+  ],
+  "totals": {"tests": 124, "passed": 120, "skipped": 1, "failed": 3},
+  "status": "PARTIAL_NOT_GREEN",
+  "failures": [
+    {
+      "test": "tests_engine/test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision",
+      "symptom": "#btTf option remains disabled",
+      "baseline": "reproduces alone on clean main 368ca57f",
+      "classification": "pre-existing"
+    },
+    {
+      "test": "tests_engine/test_workspace_power_browser.py::test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback",
+      "symptom": "monkeypatched WorkspacePortfolio.start not entered",
+      "baseline": "passes alone; failed once in clean-main full file, passed twice after",
+      "classification": "order-dependent pre-existing/flaky"
+    },
+    {
+      "test": "tests_engine/test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback",
+      "symptom": "monkeypatched WorkspacePortfolio.start not entered",
+      "baseline": "passes alone; clean main full file passed twice; merged full file failed three times",
+      "classification": "unresolved order/timing; not proven merge-caused"
+    }
+  ],
+  "non_browser_companion": {
+    "tests_tree": {"passed": 107, "failed": 0, "seconds": 20.10},
+    "tests_engine_non_browser": {"passed": 4437, "skipped": 27, "failed": 0}
+  },
+  "limits": [
+    "browser gate not green (3 failures)",
+    "hosted exact-head CI not run",
+    "Windows not run",
+    "no provider access or phone pairing",
+    "scratch tree not a published branch"
+  ],
+  "authority": {
+    "execution_authorized": false,
+    "production_decision_authorized": false,
+    "merge_authorized": false,
+    "restart_authorized": false
+  }
+}

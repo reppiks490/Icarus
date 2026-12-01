@@ -1,0 +1,47 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T233500Z-update-browser-verification",
+  "session_id": "freebuff-20261201-lead-1",
+  "at_utc": "2026-12-01T23:35:00Z",
+  "type": "UPDATE",
+  "phase": "browser-verification",
+  "summary": "Browser harness executed on scratch merged tree 7add9c8e with Playwright 1.65.3 and Chromium 159.0.8154.6: 124 tests, 120 passed, 1 skipped, 3 failed. Dashboard 87/88; its backtest timeframe failure reproduces alone on main 368ca57f. Smaller browser files 33/36 with 1 skip; the cancel-power failure is order-dependent and also failed once on main, and the start/stop readback failure passes alone and on main but fails the merged full power file three times with no source diff, so it is unresolved and not attributed to the merge. Browser gate is PARTIAL, not green. Separate tests/ tree: 107/107 passed. No merge, restart, provider call or authority change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/lead-20261201/BROWSER_VERIFICATION_2026-12-01.md",
+    "coordination/lead-20261201/BROWSER_VERIFICATION.json",
+    "coordination/lead-20261201/BRANCH_STATUS.json",
+    "coordination/lead-20261201/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/lead-20261201"
+    }
+  ],
+  "dependencies": [
+    "branch:reppiks490/Icarus:freebuff/4b0cdcfc958932111f212294@7509fbe459624b06bd5f57d8764c4e8fe695d550",
+    "branch:reppiks490/Icarus:freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd16198784f65a4c2c3821edb93f6152f5",
+    "branch:reppiks490/Icarus:freebuff/ec5684fd0f1022bdd8ab016d@17c29054c697974cc14e611064ee9998bef048ed",
+    "branch:reppiks490/Icarus:main@368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "role:SCIENCE",
+    "bus:reppiks490/icarus-owner-actions@aacf4b4"
+  ],
+  "evidence": [
+    "124 browser tests: 120 passed, 1 skipped, 3 failed",
+    "dashboard 87/88; failure reproduces alone on main",
+    "smaller browser files 33 passed, 1 skipped, 2 failed; detailed baseline in BROWSER_VERIFICATION.json",
+    "tests/ tree 107/107 passed separately",
+    "no browser gate pass and no merge authorization"
+  ],
+  "next_action": "Owner: browser gate remains partial; resolve the pre-existing dashboard failure and the unresolved power ordering. Hosted CI/Windows still required. Lead: hold merges and authority.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ]
+}
