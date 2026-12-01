@@ -2,7 +2,7 @@
 
 Scope: causal event features, the pinned operator gate's direct-call surface,
 and XGB/ranker replay identity. No execution, provider, workflow, UI, `main`
-or merge change. Code head `e4ea1187b601b2fbfd613b6bae70e74d93274e56`.
+or merge change. Code head `0775ad6e92dcef2de9cd725467c195380f3aac51`.
 
 ## Findings and fixes
 
