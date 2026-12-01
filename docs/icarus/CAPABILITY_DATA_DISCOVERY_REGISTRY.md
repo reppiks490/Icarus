@@ -10,7 +10,8 @@ coverage or alpha. Unknown license/ToS stays unknown; ordinary entries require
 review. Source class is descriptive adapter taxonomy only: exact hosts already
 admitted by reviewed collector code classify as `licensed_feed` (commercial
 vendor API) or `official_public_api` (allowlisted official endpoint); every
-other host, including marketing domains and lookalikes, stays `unknown`. No
+other host, including vendor marketing hosts, lookalikes and unlisted hosts,
+stays `unknown`. No
 class asserts a licence, entitlement, access or policy approval, and both stay
 `REVIEW_REQUIRED`. Explicit circumvention, credential-theft and malware claims are rejected
 but remain auditable. AI-tools are capability-only; opaque predictions remain
@@ -95,7 +96,9 @@ never collection: it retains its preferred repository, credential-presence flag
 and receipt SHA-256, has no completion clock and cannot advance qualification.
 Stale collector receipts keep their underlying status (`receipt_status`) beside
 the staleness verdict (`receipt_fresh`), so a credential/authentication blocker
-is not hidden by age alone.
+is not hidden by age alone. `receipt_fresh` is `null` when there is no collection
+clock (owner standby) or no parsable evidence, so read it with `status` rather
+than instead of it.
 
 Operation-specific blockers retain allowlisted reason codes without collector
 messages, credentials or raw payloads. A provider-level positive receipt cannot erase

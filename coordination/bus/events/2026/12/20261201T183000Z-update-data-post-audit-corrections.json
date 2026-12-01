@@ -1,0 +1,28 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T183000Z-update-data-post-audit-corrections",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:30:00Z",
+  "type": "UPDATE",
+  "phase": "data-post-audit-correction",
+  "summary": "Post-audit UPDATE superseding two claims in the earlier COMPLETE record. Corrections: (a) owner-standby receipts must now match the provider ownership map (intrinio -> reppiks490/Icarus, every other shared K1 provider -> reppiks490/Icarus-engine); an inverted repository is malformed, so the duplicate-spend safeguard cannot be falsified by a hand-written record. (b) ALLOWED_PRODUCTION_DATA now requires a qualification state at or past LICENSE_TOS_CHECKED as well as recorded license_state and tos_state; recorded rights without the lifecycle step no longer unlock production-data policy. (c) the adapter taxonomy lists API hosts only (FMP and EODHD serve their API from the bare domain; polygon.io, twelvedata.com, alpaca.markets and bybit.com stay unknown), ignores a trailing root dot, and a consistency test binds it to the federation provider origins. (d) verification is now 173 passed. Disclosure: the canonical bus repository is read-only from this workspace, so coordination/bus in reppiks490/Icarus is an explicit LOCAL_MIRROR_ONLY publication channel that validates with the real coordination_fabric but is not visible to canonical-bus readers; SCIENCE, RELIABILITY and INTEGRATION must receive this checkpoint through the lead. The first cloud_git push defaulted to the starting branch and advanced origin/main c9bf2c4e -> 6c377c33; the work was pushed to freebuff/4b0cdcfc958932111f212294 and revert 368ca57f was pushed to main, whose tree f0c7b951e59c27f865ead01f4a99f92871a7225b equals c9bf2c4e's tree. No force push; no work content remains on main.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "173 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "ownership inversion rejected for twelve -> reppiks490/Icarus and accepted only for intrinio -> reppiks490/Icarus",
+    "production-data policy rejected with recorded rights at DISCOVERED and SCHEMA_PROFILED, accepted at LICENSE_TOS_CHECKED",
+    "taxonomy consistency test over every federation provider API origin",
+    "git rev-parse c9bf2c4e^{tree} == 368ca57f^{tree} == f0c7b951e59c27f865ead01f4a99f92871a7225b"
+  ],
+  "next_action": "Lead relays this checkpoint to SCIENCE, RELIABILITY and INTEGRATION; no canonical-bus write is claimed.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}

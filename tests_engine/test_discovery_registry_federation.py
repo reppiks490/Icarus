@@ -401,6 +401,21 @@ def test_invalid_owner_standby_receipt_stays_malformed_and_never_qualifies(tmp_p
     assert f.evidence_events(links) == ()
 
 
+def test_owner_standby_must_match_the_provider_ownership_map(tmp_path):
+    catalog, latest = standby_files(tmp_path, preferred_repository="reppiks490/Icarus")
+    f = federator((catalog, latest))
+    # twelve is an Engine-owned provider; an Icarus deferral would invert ownership.
+    assert f._receipt("twelve")["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    (latest / "intrinio.json").write_text(json.dumps(standby_receipt(
+        provider="intrinio", run_id="providers-1-intrinio",
+        preferred_repository="reppiks490/Icarus-engine")))
+    assert f._receipt("intrinio")["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    (latest / "intrinio.json").write_text(json.dumps(standby_receipt(
+        provider="intrinio", run_id="providers-2-intrinio",
+        preferred_repository="reppiks490/Icarus")))
+    assert f._receipt("intrinio")["status"] == "STANDBY_PREFERRED_OWNER"
+
+
 def test_stale_receipt_keeps_the_underlying_blocker_status(tmp_path):
     f = federator(files(tmp_path, status="BLOCKED_MISSING_CREDENTIAL", pages=0, age=timedelta(hours=7)))
     links = f.links_for([candidate()])

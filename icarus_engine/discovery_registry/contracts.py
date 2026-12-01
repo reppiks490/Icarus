@@ -315,11 +315,16 @@ class Candidate(_Serializable):
             current = getattr(self, field_name)
             if current is not None and (not isinstance(current, str) or not current.strip()):
                 raise ValueError(f"{field_name} must be a non-empty string or null")
-        # Licensed data may only reach production-data policy with a recorded
-        # licence and ToS disposition; unknown rights cannot gain authority.
-        if self.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA and not (
-                self.license_state and self.tos_state):
-            raise ValueError("production data authority requires recorded license and ToS state")
+        # Licensed data may only reach production-data policy after the licence
+        # and ToS qualification step, with both dispositions recorded. Unknown
+        # rights cannot gain authority from a policy flag alone.
+        if self.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA:
+            if not isinstance(self.qualification_state, QualificationState):
+                raise ValueError("production data authority requires a qualification state")
+            if not (self.license_state and self.tos_state):
+                raise ValueError("production data authority requires recorded license and ToS state")
+            if _QUALIFICATION_INDEX[self.qualification_state] < _QUALIFICATION_INDEX[QualificationState.LICENSE_TOS_CHECKED]:
+                raise ValueError("production data authority requires a completed licence/ToS qualification")
 
     @classmethod
     def minimum(

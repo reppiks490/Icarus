@@ -4,9 +4,10 @@
   "completed_at_utc": "2026-12-01T18:27:00Z",
   "result": "complete",
   "branch": "freebuff/4b0cdcfc958932111f212294",
+  "publication_channel": "LOCAL_MIRROR_ONLY",
   "goal_result": "Provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps audited offline; four bounded non-overlapping repairs implemented with tests; external credential, entitlement and licensing blockers recorded explicitly.",
   "evidence": [
-    "167 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "173 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "coordination/bus/events/2026/12/20261201T182500Z-handoff-data-checkpoint-1.json"
   ],

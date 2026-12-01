@@ -7,6 +7,8 @@
   "home_repo": "reppiks490/Icarus",
   "branch": "freebuff/4b0cdcfc958932111f212294",
   "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (read-only from this workspace)",
   "started_at_utc": "2026-12-01T18:18:20Z",
   "stale_after_minutes": 240,
   "capabilities": ["github", "offline-python-tests", "read-only-bus-clone"],

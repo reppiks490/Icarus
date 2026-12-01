@@ -1,7 +1,8 @@
 # DATA audit — provider readiness, corpus provenance, adapter taxonomy, licensed data
 
 Worker: DATA worker 1 of 4 (session `freebuff-20261201-data-worker-1`).
-Branch: `freebuff/4b0cdcfc958932111f212294` (never `main`).
+Branch: `freebuff/4b0cdcfc958932111f212294`. Publication channel and the
+one push incident are disclosed in section 7.
 Audit clock: 2026-12-01T18:18Z. Repository head observed at audit start: `c9bf2c4e`.
 Method: offline reads only — committed receipts, committed catalogs, committed
 pins, and the repository's own consumers. No provider request was made, no
@@ -76,13 +77,16 @@ internally consistent and pinned to exact bytes.
 produced, so every commercial vendor host and every official public endpoint
 collapsed into `unknown`.
 
-Repair: exact-host taxonomy derived only from hosts already admitted by reviewed
-code (`federation.PROVIDER_DOMAINS`, `market_sources` allowlist, and the
-FRED/Bybit collector entries). Matching is exact and case-insensitive; lookalikes
-(`api.massive.com.evil.example`), marketing domains (`bybit.com`) and every
-unlisted host stay `unknown`. Both new classes remain `REVIEW_REQUIRED` with
-`license_state`/`tos_state` unset — classification is adapter description, not
-entitlement.
+Repair: API-host taxonomy derived only from origins already admitted by reviewed
+code (`federation.PROVIDER_API_ORIGINS`, the `market_sources` allowlist, and the
+FRED/Bybit collector entries). Only API hosts are listed: FMP and EODHD serve
+their API from the bare domain, while vendor marketing hosts (`polygon.io`,
+`twelvedata.com`, `alpaca.markets`, `bybit.com`), lookalikes
+(`api.massive.com.evil.example`) and every unlisted host stay `unknown`. Matching
+is exact and case-insensitive with a trailing root dot treated as the same DNS
+host. Both classes remain `REVIEW_REQUIRED` with `license_state`/`tos_state`
+unset — classification is adapter description, not entitlement. A consistency
+test binds this table to the federation's admitted provider origins.
 
 ## 4. Licensed data (one invariant closed, external blockers explicit)
 
@@ -100,8 +104,11 @@ Observed controls that are already correct:
 Gap closed: `Candidate` accepted `PolicyState.ALLOWED_PRODUCTION_DATA` with no
 recorded licence or ToS state, so licensed data could have gained production-data
 policy while rights were unknown. That combination is now rejected at
-construction; blank `license_state`/`tos_state` values are rejected too. This
-adds a gate only — it grants nothing.
+construction. Recorded rights without a qualification state at or past
+`LICENSE_TOS_CHECKED` are rejected too — the lifecycle step, not a pair of
+strings, is what unlocks production-data policy — and blank
+`license_state`/`tos_state` values are rejected. The gate only adds; it grants
+nothing.
 
 External blockers that stay explicit and unresolved here:
 
@@ -126,14 +133,23 @@ External blockers that stay explicit and unresolved here:
 2. Receipt metadata now carries `receipt_status` (the collector's own status) and
    `receipt_fresh`, so `STALE_PROVIDER_EVIDENCE` no longer hides
    `BLOCKED_MISSING_CREDENTIAL`, `BLOCKED_AUTHENTICATION` or quota states.
-3. Exact-host adapter taxonomy as described in section 3.
-4. `Candidate` production-data policy now requires recorded licence and ToS state.
+3. API-host adapter taxonomy as described in section 3.
+4. `Candidate` production-data policy now requires recorded licence and ToS state
+   **and** a qualification state at or past `LICENSE_TOS_CHECKED`.
+5. Standby owner deferral must match the provider ownership map: `intrinio` to
+   `reppiks490/Icarus`, every other shared K1 provider to
+   `reppiks490/Icarus-engine`. An inverted, unknown or malformed repository is
+   `MALFORMED_PROVIDER_EVIDENCE`, so a hand-written record cannot falsify the
+   duplicate-spend boundary it exists to prove.
+6. A taxonomy/ownership consistency test binds the policy host table to the
+   federation's admitted provider origins, so a new collector origin fails the
+   suite until it is classified.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
 `tests_engine/test_discovery_registry_contracts.py`; the whole
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
-pass on this branch (`167 passed`). Reproducing the live snapshot after the repair returns
+pass on this branch (`173 passed`). Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
 
@@ -158,3 +174,37 @@ pass on this branch (`167 passed`). Reproducing the live snapshot after the repa
 - Handoff to INTEGRATION: discovery-registry link metadata grew additively;
   dashboard/receipt consumers should surface `receipt_status` instead of
   inferring the blocker from the top-level `status`.
+- `receipt_fresh` is `null` for an owner-standby record (no collection clock) and
+  for missing or unparsable evidence, so it cannot distinguish those two cases
+  on its own; read `status` and `receipt_status` together.
+
+## 7. Publication channel, branch, and lead-ownership disclosure
+
+- **Bus channel.** The canonical bus `reppiks490/icarus-owner-actions` was cloned
+  read-only and read before any edit (`coordination/START_HERE.md`,
+  `coordination/ACTIVE.md`, `coordination/collisions.json`, and the directives).
+  This workspace holds no write credential for that repository, so the CLAIM,
+  HANDOFF, COMPLETE and UPDATE records plus the session and summary are committed
+  here under `coordination/bus/` as an explicit **local mirror**
+  (`publication_channel: LOCAL_MIRROR_ONLY`). They validate with the bus's own
+  `coordination_fabric` validator (session, events and summary all valid, 0
+  collisions) but they are **not** visible to sessions reading the canonical
+  repository. SCIENCE, RELIABILITY and INTEGRATION cannot
+  be reached from this chat; the handoff is addressed to the lead and to those
+  role tokens and must be relayed.
+- **Lead ownership.** The canonical `ACTIVE.md` snapshot was generated
+  `2026-10-25T16:41:50Z` with 0 collisions. The live reservations overlapping
+  plausible data paths were `reppiks490/Icarus:pyproject.toml` and
+  `reppiks490/Icarus:.github/workflows/test.yml` (session
+  `icarus2-20261020-federation-integration`) plus `LICENSE.md`/`README.md` across
+  the owner repositories (session `codex-20261025-icarus-licensing`). None of
+  those paths is touched here.
+- **Branch incident.** All work was produced on
+  `freebuff/4b0cdcfc958932111f212294`. The first `cloud_git push` in this
+  workspace ignored the checked-out branch, defaulted to the starting branch, and
+  advanced `origin/main` from `c9bf2c4e` to `6c377c33`. The same commit was then
+  pushed to the isolated branch, and revert `368ca57f` was pushed to `main`:
+  `c9bf2c4e^{tree} == 368ca57f^{tree} == f0c7b951e59c27f865ead01f4a99f92871a7225b`,
+  so `main`'s content is byte-identical to its pre-incident state. `main`
+  history retains both commits, nothing was force-pushed, and no content from
+  this work remains on `main`.

@@ -52,7 +52,12 @@ _BLOCKER_CODES = {"401", "402", "403", "429", "REDIRECT_BLOCKED", "PAYLOAD_LIMIT
 FEDERATION_REVISION = "registry-federation-v4"
 _OWNER_STANDBY_SCHEMA = "icarus-provider-owner-standby-v1"
 _OWNER_STANDBY_STATUS = "STANDBY_PREFERRED_OWNER"
-_PREFERRED_OWNERS = frozenset(("reppiks490/Icarus", "reppiks490/Icarus-engine"))
+# Provider ownership is defined by tools/provider_exhaustive_collection.py:main
+# and AGENTS.md: intrinio is owned by reppiks490/Icarus, every other shared K1
+# provider by reppiks490/Icarus-engine. A standby record that inverts this map
+# would remove the duplicate-spend safeguard it exists to prove.
+_PREFERRED_OWNER_BY_PROVIDER = {"intrinio": "reppiks490/Icarus"}
+_DEFAULT_PREFERRED_OWNER = "reppiks490/Icarus-engine"
 _OWNER_STANDBY_KEYS = frozenset((
     "schema_version", "run_id", "provider", "credential_present", "preferred_repository",
     "status", "execution_authorized", "chatgpt_tokens_used", "paid_model_calls",
@@ -113,8 +118,9 @@ def _owner_standby(receipt, provider: str) -> dict:
             or receipt["provider"] != provider
             or receipt["status"] != _OWNER_STANDBY_STATUS):
         raise ValueError("owner standby receipt identity mismatch")
-    if receipt["preferred_repository"] not in _PREFERRED_OWNERS:
-        raise ValueError("owner standby preferred repository is outside the ICARUS federation")
+    expected_owner = _PREFERRED_OWNER_BY_PROVIDER.get(provider, _DEFAULT_PREFERRED_OWNER)
+    if receipt["preferred_repository"] != expected_owner:
+        raise ValueError("owner standby preferred repository does not match provider ownership")
     if (type(receipt["credential_present"]) is not bool
             or receipt["execution_authorized"] is not False
             or type(receipt["chatgpt_tokens_used"]) is not int

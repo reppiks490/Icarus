@@ -118,11 +118,29 @@ def test_official_public_endpoints_are_classified_without_licence_claims(url):
 
 @pytest.mark.parametrize("url", [
     "https://bybit.com/v5/market/kline",
+    "https://polygon.io/dashboard",
+    "https://twelvedata.com/pricing",
+    "https://alpaca.markets/marketing",
     "https://api.massive.com.evil.example/v3/aggs",
     "https://not-twelve.example/api.twelvedata.com",
 ])
 def test_marketing_and_lookalike_hosts_stay_unknown(url):
     assert PolicyTriage().classify_source(entry(url=url)) is SourceClass.UNKNOWN
+
+
+def test_trailing_root_dot_is_the_same_api_host():
+    assert PolicyTriage().classify_source(
+        entry(url="https://api.twelvedata.com./time_series")) is SourceClass.LICENSED_FEED
+    assert PolicyTriage().classify_source(
+        entry(url="https://publicreporting.cftc.gov./resource/x.json")) is SourceClass.OFFICIAL_PUBLIC_API
+
+
+def test_policy_taxonomy_covers_every_admitted_provider_api_origin():
+    from icarus_engine.discovery_registry.federation import _PROVIDER_API_ORIGINS
+
+    for provider, origin in _PROVIDER_API_ORIGINS.items():
+        source_class = PolicyTriage().classify_source(entry(url=origin))
+        assert source_class in {SourceClass.LICENSED_FEED, SourceClass.OFFICIAL_PUBLIC_API}, provider
 
 
 def test_ai_tool_catalog_keeps_capability_precedence_over_host_taxonomy():

@@ -55,8 +55,16 @@ def test_production_data_policy_requires_recorded_license_and_tos_state():
                 endpoint_or_tool_url="https://api.massive.com/v3/aggs")
     for rights in ({}, {"license_state": "REVIEWED"}, {"tos_state": "REVIEWED"}):
         with pytest.raises(ValueError):
-            Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA, **rights)
+            Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                              qualification_state=QualificationState.LICENSE_TOS_CHECKED, **rights)
+    # Recorded rights without the licence/ToS qualification step are not enough.
+    for state in (QualificationState.DISCOVERED, QualificationState.SCHEMA_PROFILED):
+        with pytest.raises(ValueError):
+            Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                              qualification_state=state,
+                              license_state="VENDOR-LICENSE-REF", tos_state="APPROVED-2026-12")
     allowed = Candidate.minimum(**base, policy_state=PolicyState.ALLOWED_PRODUCTION_DATA,
+                               qualification_state=QualificationState.LICENSE_TOS_CHECKED,
                                license_state="VENDOR-LICENSE-REF", tos_state="APPROVED-2026-12")
     assert allowed.policy_state is PolicyState.ALLOWED_PRODUCTION_DATA
     assert allowed.execution_authorized is False

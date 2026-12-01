@@ -27,20 +27,22 @@ _OPAQUE_PREDICTION = re.compile(
 # code. A class describes transport style only: recognising a commercial vendor
 # host is not evidence of a licence, entitlement or access. Unknown licence/ToS
 # stays unknown and every class still requires explicit policy review.
-# Sources: icarus_engine/discovery_registry/federation.py PROVIDER_DOMAINS
+# Sources: icarus_engine/discovery_registry/federation.py PROVIDER_API_ORIGINS
 # (commercial K1 APIs) and icarus_engine/market_sources.py plus the FRED/Bybit
-# collector entries (official public endpoints). Exact hosts only, matched
-# case-insensitively by the URL parser; no suffix or fuzzy matching.
+# collector entries (official public endpoints). Only exact API hosts already
+# admitted by reviewed collector code are listed; FMP and EODHD serve their API
+# from the bare domain. Exact hosts only, matched case-insensitively with a
+# trailing root dot ignored; no suffix or fuzzy matching.
 _LICENSED_FEED_HOSTS = frozenset((
-    "api.massive.com", "massive.com", "polygon.io",
-    "api.twelvedata.com", "twelvedata.com",
+    "api.massive.com",
+    "api.twelvedata.com",
     "financialmodelingprep.com",
     "eodhd.com",
-    "api.tiingo.com", "tiingo.com",
-    "api-v2.intrinio.com", "intrinio.com",
-    "api.quiverquant.com", "quiverquant.com",
-    "api.tick-stream.xyz", "tick-stream.xyz",
-    "data.alpaca.markets", "alpaca.markets",
+    "api.tiingo.com",
+    "api-v2.intrinio.com",
+    "api.quiverquant.com",
+    "api.tick-stream.xyz",
+    "data.alpaca.markets",
 ))
 _OFFICIAL_PUBLIC_API_HOSTS = frozenset((
     "publicreporting.cftc.gov", "api.bls.gov", "data.sec.gov",
@@ -71,7 +73,8 @@ class PolicyTriage:
 
     def classify_source(self, entry: CatalogEntry) -> SourceClass:
         parsed = urlsplit(entry.endpoint_or_tool_url)
-        host = (parsed.hostname or "").casefold()
+        # A trailing root dot is the same DNS host; every other spelling stays distinct.
+        host = (parsed.hostname or "").casefold().rstrip(".")
 
         if entry.catalog_id == "ai-agent-tools":
             if self._is_mcp(entry) and host == "github.com":

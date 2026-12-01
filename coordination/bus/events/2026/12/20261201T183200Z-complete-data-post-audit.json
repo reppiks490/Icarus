@@ -1,0 +1,28 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T183200Z-complete-data-post-audit",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:32:00Z",
+  "type": "COMPLETE",
+  "phase": "data-post-audit-correction",
+  "summary": "DATA lane closed after two independent audits. Final state on isolated branch freebuff/4b0cdcfc958932111f212294: owner-standby receipts are a validated readiness state that must match the provider ownership map (intrinio -> reppiks490/Icarus, others -> reppiks490/Icarus-engine) and can never advance qualification; stale receipts expose receipt_status beside receipt_fresh; the adapter taxonomy covers admitted API hosts only, normalises a trailing root dot and is bound to the federation origins by test; ALLOWED_PRODUCTION_DATA requires recorded license_state and tos_state plus a qualification state at or past LICENSE_TOS_CHECKED. Verification 173 passed. Audit doc and capability doc corrected for marketing-host behaviour, the lifecycle gate and the null-freshness semantics. Publication channel is LOCAL_MIRROR_ONLY with the main push/revert incident disclosed; no credentials, provider calls, live authority or canonical-bus write is claimed.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/contracts.py"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "173 passed: tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "173 passed after the ownership-map, lifecycle-gate, taxonomy-normalisation and doc corrections",
+    "coordination_fabric validate on the local mirror: sessions, events and summaries valid, 0 collisions",
+    "git rev-parse c9bf2c4e^{tree} == 368ca57f^{tree} == f0c7b951e59c27f865ead01f4a99f92871a7225b"
+  ],
+  "next_action": "Lead relays the checkpoint to SCIENCE, RELIABILITY and INTEGRATION; no canonical-bus write, provider call, credential use or live authority is claimed.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}
