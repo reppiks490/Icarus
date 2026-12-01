@@ -1,0 +1,33 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190800Z-handoff-integration-reliability",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-01T19:08:00Z",
+  "type": "HANDOFF",
+  "phase": "mobile-ingress-and-push-egress",
+  "summary": "Two integration-visible behaviour changes, both failure-boundary only: the phone relay and mobile gateway now close idle connections and cap in-flight requests, and Expo push no longer follows redirects or ambient proxies. Normal phone flows are unchanged; tune max_inflight if the tunnel legitimately needs more than 32 concurrent requests.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    "icarus_engine/phone_access_proxy.py",
+    "icarus_mobile_gateway/server.py",
+    "icarus_mobile_gateway/push.py",
+    "tests_engine/test_ingress_resource_guards.py"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/phone_access_proxy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/server.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/push.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_ingress_resource_guards.py"}
+  ],
+  "dependencies": ["session:freebuff-20261201-reliability-ultra3"],
+  "evidence": [
+    "Phone relay: create_handler(request_timeout=30.0) closes a connection whose request headers do not arrive; PhoneRelayServer(max_inflight=32) answers excess connections with HTTP 503 + Retry-After: 1 before a handler thread is created.",
+    "Mobile gateway: make_server(..., request_timeout=30.0, max_inflight=32) applies the same two guards; /v1/events long-poll still returns 204/200 within its 30 s window.",
+    "ExpoPushClient now uses a no-proxy, no-redirect opener: a 3xx from the push endpoint becomes a failed send instead of forwarding 'Authorization: Bearer <EXPO token>' to the redirect target (proven before/after).",
+    "All request-body, origin, bearer, workspace and loopback checks in both components are unchanged.",
+    "Canonical bus publication is blocked here (no push credential for reppiks490/icarus-owner-actions); staged in coordination/outbox/reliability-ultra-3-20261201."
+  ],
+  "next_action": "INTEGRATION: if the tunnel or phone client legitimately opens more than 32 concurrent requests, raise max_inflight explicitly rather than removing the bound; if an environment requires an outbound proxy for push, configure it deliberately (the client now fails closed instead of using ambient settings).",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

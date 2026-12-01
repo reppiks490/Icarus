@@ -32,6 +32,7 @@ permissions:
   contents: read
 jobs:
   background-processes:
+    timeout-minutes: 25
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]

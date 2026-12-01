@@ -11,6 +11,20 @@ EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 _TOKEN = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,256}\]$")
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# The Expo access token must never travel through ambient proxy settings or
+# follow a redirect away from the push endpoint, matching the engine client in
+# proxy.py. A redirect target would otherwise receive the bearer credential.
+_PUSH_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}),
+    _NoRedirectHandler(),
+)
+
+
 def validate_push_token(token: str) -> str:
     value = str(token or "").strip()
     if not _TOKEN.fullmatch(value):
@@ -111,7 +125,7 @@ class ExpoPushClient:
             headers["Authorization"] = "Bearer " + self.access_token
         req = urllib.request.Request(EXPO_PUSH_URL, data=raw, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
+            with _PUSH_OPENER.open(req, timeout=self.timeout) as response:
                 payload = response.read(1024 * 1024)
                 decoded = json.loads(payload.decode("utf-8")) if payload else {}
                 return {"ok": True, "sent": len(messages), "response": decoded}

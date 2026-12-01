@@ -1,9 +1,12 @@
 name: ICARUS Full Work Export
 on:
   workflow_dispatch: {}
+permissions:
+  contents: read
 jobs:
   export:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:

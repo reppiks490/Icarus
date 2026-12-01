@@ -30,6 +30,7 @@ jobs:
   historical-handshake:
     name: Live Icarus-engine historical-context handshake
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout canonical Icarus branch
         uses: actions/checkout@v4

@@ -1,0 +1,29 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190600Z-handoff-data-reliability",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-01T19:06:00Z",
+  "type": "HANDOFF",
+  "phase": "provider-ci-reliability-review",
+  "summary": "Review of the provider/catalog CI path from the RELIABILITY boundary. Both collection workflows are already time-bounded (20 min) and serialize their main pushes, so no functional change was made. Two hardening items need a DATA/owner decision: splitting write-token from provider-secret scope, and confirming hidden encrypted-archive retention.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    ".github/workflows/provider-exhaustive-collection.yml",
+    ".github/workflows/catalog-registry-refresh.yml"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/provider-exhaustive-collection.yml"},
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/catalog-registry-refresh.yml"}
+  ],
+  "dependencies": ["session:freebuff-20261201-reliability-ultra3"],
+  "evidence": [
+    "provider-exhaustive-collection.yml: job timeout-minutes 20, job-level concurrency with cancel-in-progress false, all paths staged under a strict allowlist regex before 'git push origin HEAD:main'.",
+    "catalog-registry-refresh.yml: job timeout-minutes 20, workflow concurrency cancel-in-progress false, same allowlist-then-push pattern.",
+    "Both workflows run provider secrets and 'permissions: contents: write' in the same job; 'include-hidden-files: true' uploads .provider_collection_archives with retention-days 7.",
+    "No provider collection logic, schema, schedule or credential name was changed by this worker.",
+    "Canonical bus publication is blocked here (no push credential for reppiks490/icarus-owner-actions); this record is staged in coordination/outbox/reliability-ultra-3-20261201."
+  ],
+  "next_action": "DATA/owner: (1) consider splitting collection (read token + secrets + artifact) from persistence (write token, no secrets, no third-party installs); (2) confirm 7-day hidden archive retention is intended for encrypted provider payloads.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

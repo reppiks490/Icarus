@@ -10,12 +10,18 @@ from __future__ import annotations
 import argparse
 import http.client
 import logging
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 LOG = logging.getLogger("icarus.phone_access_proxy")
 _MAX_REQUEST_BYTES = 8 * 1024 * 1024
 _MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+# The tunnel forwards arbitrary Internet clients here, so one client must not be
+# able to hold an unlimited number of handler threads (connection flood) or keep
+# a thread forever by never finishing its request headers (slowloris).
+_IDLE_TIMEOUT_SECONDS = 30.0
+_MAX_INFLIGHT_REQUESTS = 32
 _PHONE_ORIGIN = "https://icarus-command-center-mobile.cloudyrook1.chatgpt.site"
 _CORS_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
 _CORS_HEADERS = {
@@ -68,15 +74,23 @@ def _engine_accepts_bearer(engine_port: int, bearer: str) -> bool | None:
         conn.close()
 
 
-def create_handler(*, engine_port: int, gateway_port: int):
+def create_handler(*, engine_port: int, gateway_port: int,
+                   request_timeout: float = _IDLE_TIMEOUT_SECONDS):
     class PhoneAccessHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         server_version = "ICARUSPhoneRelay"
         sys_version = ""
+        # BaseHTTPRequestHandler closes the connection when a request line or
+        # header block does not arrive inside this window.
+        timeout = max(0.1, min(float(request_timeout), 120.0))
 
         def log_message(self, fmt: str, *args) -> None:
             # Avoid logging request headers, query values, or bearer credentials.
-            LOG.info("%s %s", self.command, urlsplit(self.path).path)
+            # An idle-timeout error is logged before any request line is parsed,
+            # so command/path may not exist yet; never raise from the log path.
+            command = getattr(self, "command", "-")
+            path = urlsplit(getattr(self, "path", "") or "").path or "-"
+            LOG.info("%s %s", command, path)
 
         def _host_is_loopback(self) -> bool:
             host = self.headers.get("Host", "").rsplit(":", 1)[0].strip("[]").lower()
@@ -218,6 +232,43 @@ def create_handler(*, engine_port: int, gateway_port: int):
     return PhoneAccessHandler
 
 
+class PhoneRelayServer(ThreadingHTTPServer):
+    """Loopback relay with a bounded worker pool and explicit overflow answer."""
+
+    daemon_threads = True
+    request_queue_size = 32
+
+    def __init__(self, server_address, handler_class, *,
+                 max_inflight: int = _MAX_INFLIGHT_REQUESTS):
+        super().__init__(server_address, handler_class)
+        self._inflight = threading.BoundedSemaphore(max(1, min(int(max_inflight), 256)))
+
+    def process_request(self, request, client_address) -> None:
+        if not self._inflight.acquire(blocking=False):
+            # Refuse before a thread or handler exists; the caller gets a real
+            # HTTP answer instead of a dropped or queued-then-timed-out socket.
+            try:
+                request.sendall(
+                    b"HTTP/1.1 503 Service Unavailable\r\n"
+                    b"Content-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n"
+                )
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._inflight.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._inflight.release()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Loopback router for ICARUS private phone access")
     parser.add_argument("--host", default="127.0.0.1", help="must remain loopback")
@@ -229,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("phone relay must bind to loopback")
     if any(not 1 <= port <= 65535 for port in (args.port, args.engine_port, args.gateway_port)):
         parser.error("ports must be in 1..65535")
-    server = ThreadingHTTPServer((args.host, args.port), create_handler(
+    server = PhoneRelayServer((args.host, args.port), create_handler(
         engine_port=args.engine_port, gateway_port=args.gateway_port,
     ))
     LOG.info("loopback phone relay listening at http://%s:%s", args.host, args.port)

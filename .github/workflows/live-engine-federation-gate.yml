@@ -47,6 +47,7 @@ jobs:
   bilateral-federation:
     name: Validate live bilateral Adaptive Brain federation
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout canonical Icarus
         uses: actions/checkout@v4
@@ -450,6 +451,7 @@ jobs:
     needs: bilateral-federation
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:

@@ -1,0 +1,33 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190700Z-handoff-science-reliability",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-01T19:07:00Z",
+  "type": "HANDOFF",
+  "phase": "research-ci-reliability-review",
+  "summary": "The research-side CI contracts (deep-learning, source-data, intelligence-feed) are now least-privilege and time-bounded, so a hung training or reflection import cannot occupy a runner for six hours. No empirical qualification, trainer, corpus or learning-fabric behaviour was changed; only workflow envelopes and test coverage.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    ".github/workflows/deep-learning-contract.yml",
+    ".github/workflows/source-data-contract.yml",
+    ".github/workflows/intelligence-feed-contract.yml",
+    "tests_engine/test_workflow_hardening.py"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/deep-learning-contract.yml"},
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/source-data-contract.yml"},
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/intelligence-feed-contract.yml"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_workflow_hardening.py"}
+  ],
+  "dependencies": ["session:freebuff-20261201-reliability-ultra3"],
+  "evidence": [
+    "deep-learning-contract.yml gained 'permissions: contents: read' (it had a 20-minute job timeout but inherited the default token).",
+    "source-data-contract.yml gained timeout-minutes 40; intelligence-feed-contract.yml gained timeout-minutes 30; both already declared contents: read.",
+    "tests_engine/test_workflow_hardening.py now fails if any non-reserved workflow loses least-privilege permissions or a bound on a job.",
+    "No file under icarus_engine/trainers, icarus_engine/learning_fabric.py, evidence, corpus or qualification paths was modified.",
+    "Canonical bus publication is blocked here (no push credential for reppiks490/icarus-owner-actions); staged in coordination/outbox/reliability-ultra-3-20261201."
+  ],
+  "next_action": "SCIENCE: treat the new contract test as the template for research invariants that must not drift (e.g. holdout-once, preregistration, no-provider-in-tests). No action required on the workflow edits.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

@@ -20,6 +20,11 @@ from .store import DeviceStore
 
 MAX_BODY = 64 * 1024
 MOBILE_API_VERSION = 1
+# The gateway is loopback-only but is normally published through a tunnel, so a
+# single caller must not be able to hold an unbounded number of handler threads
+# (connection flood) or retain one forever with unfinished request headers.
+REQUEST_TIMEOUT_SECONDS = 30.0
+MAX_INFLIGHT_REQUESTS = 32
 MOBILE_CAPABILITIES = [
     "pairing",
     "rotating_sessions",
@@ -148,6 +153,8 @@ def make_server(
     snapshot_interval: float = 2.0,
     upstream: UpstreamClient | None = None,
     start_background: bool = True,
+    request_timeout: float = REQUEST_TIMEOUT_SECONDS,
+    max_inflight: int = MAX_INFLIGHT_REQUESTS,
 ) -> ThreadingHTTPServer:
     if len(str(pairing_secret or "")) < 16:
         raise ValueError("ICARUS mobile pairing secret must be at least 16 characters")
@@ -183,10 +190,13 @@ def make_server(
         audit=audit,
     )
 
+    handler_timeout = max(0.1, min(float(request_timeout), 120.0))
+
     class H(BaseHTTPRequestHandler):
         server_version = "icarus-mobile-gateway"
         sys_version = ""
         protocol_version = "HTTP/1.1"
+        timeout = handler_timeout
 
         def log_message(self, *args: Any) -> None:
             pass
@@ -405,12 +415,42 @@ def make_server(
 
     class GatewayHTTPServer(ThreadingHTTPServer):
         daemon_threads = True
+        request_queue_size = 32
+
+        def __init__(self, server_address, handler_class, *, inflight_limit: int):
+            super().__init__(server_address, handler_class)
+            self._inflight = threading.BoundedSemaphore(
+                max(1, min(int(inflight_limit), 256))
+            )
+
+        def process_request(self, request, client_address) -> None:
+            if not self._inflight.acquire(blocking=False):
+                try:
+                    request.sendall(
+                        b"HTTP/1.1 503 Service Unavailable\r\n"
+                        b"Content-Length: 0\r\nRetry-After: 1\r\nConnection: close\r\n\r\n"
+                    )
+                except OSError:
+                    pass
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self._inflight.release()
+                raise
+
+        def process_request_thread(self, request, client_address) -> None:
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self._inflight.release()
 
         def server_close(self) -> None:
             self.gateway_context.cache.close()  # type: ignore[attr-defined]
             return super().server_close()
 
-    srv = GatewayHTTPServer((host, int(port)), H)
+    srv = GatewayHTTPServer((host, int(port)), H, inflight_limit=max_inflight)
     srv.gateway_context = context  # type: ignore[attr-defined]
     if start_background:
         cache.start()

@@ -1,0 +1,44 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T190500Z-complete-reliability-ultra3",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-01T19:05:00Z",
+  "type": "COMPLETE",
+  "phase": "reliability-audit-and-repair",
+  "summary": "RELIABILITY worker completed a bounded audit of CI, local HTTP ingress, push egress and runtime-recovery policy. Seven gaps were repaired with fail-closed regressions (18 new tests); four are handed off because they sit in reserved or owner-scoped paths; one is an external credential blocker for bus publication. No live restart, trading authority, provider collection or merge.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    "icarus_engine/phone_access_proxy.py",
+    "icarus_mobile_gateway/server.py",
+    "icarus_mobile_gateway/push.py",
+    "tests_engine/test_ingress_resource_guards.py",
+    "tests_engine/test_plant_supervisor_recovery.py",
+    "tests_engine/test_workflow_hardening.py",
+    "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/phone_access_proxy.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/server.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_mobile_gateway/push.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_ingress_resource_guards.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_plant_supervisor_recovery.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_workflow_hardening.py"},
+    {"repo": "reppiks490/Icarus", "path": "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"}
+  ],
+  "dependencies": [
+    "branch:freebuff/4b49acd7fe3c1274dd3f3872"
+  ],
+  "evidence": [
+    "R1 fixed: before hardening ExpoPushClient followed a 302 and the redirect target received 'Authorization: Bearer push-secret'; after hardening the redirect is refused (ok=false) and the target receives nothing.",
+    "R2/R3 fixed: phone relay and mobile gateway now close idle connections (30 s default) and refuse more than 32 in-flight requests with an explicit 503; before, the relay had no timeout attribute (idle connection still open after 1.5 s) and no worker bound.",
+    "R4 fixed: idle-timeout log path no longer raises AttributeError for an unparsed request line; regression asserts no traceback in stderr.",
+    "R5/R6 fixed: 11 unclaimed workflows (12 jobs) gained bounded timeout-minutes; deep-learning-contract and icarus-full-export gained 'permissions: contents: read'.",
+    "R7 fixed: tests_engine/test_workflow_hardening.py enforces permissions, bounded timeouts, no pull_request_target, no floating action refs and serialized main pushes for all non-reserved workflows.",
+    "R8 fixed: tests_engine/test_plant_supervisor_recovery.py pins backoff 2/4/8/16/30 s, the 30 s ceiling, stop handling and no first-launch by the reaper.",
+    "Verification: 8 pre-existing security/recovery suites pass; 18 new tests pass; all 20 workflows parse with PyYAML and every non-reserved job has an integer timeout.",
+    "Detail and exact commands: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
+  ],
+  "next_action": "Lead: release the test.yml reservation to apply H1 (workflow permissions + two job timeouts + Windows test-list drift). Owner decision needed for H2 (bounded crash-loop policy), H3 (cancel-in-progress on acceptance persistence) and H4 (action SHA pinning).",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
