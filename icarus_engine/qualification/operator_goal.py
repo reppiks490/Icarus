@@ -389,6 +389,8 @@ _NONNEGATIVE_FIELDS = ("trades_per_day", "mean_hold", "hold_p90", "consistency",
 
 def metric_coherence_problems(hold, tune=None) -> list[str]:
     """Impossible percentages, counts and TP structure the threshold comparisons cannot catch."""
+    if not isinstance(hold, dict):
+        return ["hold report"]
     problems = []
     reports = (("hold", hold), ("tune", tune)) if isinstance(tune, dict) else (("hold", hold),)
     for prefix, report in reports:
@@ -428,11 +430,11 @@ def metric_coherence_problems(hold, tune=None) -> list[str]:
         problems.append("hold.runner_legs exceeds hold.trades")
     tp2 = hold.get("tp2_rate")
     if isinstance(tp2, Real) and not isinstance(tp2, bool) and math.isfinite(tp2):
-        if isinstance(legs, int) and isinstance(trades, int) and trades > 0:
-            if legs == 0 and tp2 > 0.0:
-                problems.append("hold.tp2_rate requires a runner leg")
-            elif tp2 > 100.0 * legs / trades + 1e-9:
-                problems.append("hold.tp2_rate exceeds the runner-position share")
+        if isinstance(legs, int) and legs == 0 and tp2 > 0.0:
+            problems.append("hold.tp2_rate requires a runner leg")
+        elif (isinstance(legs, int) and isinstance(trades, int) and trades > 0
+                and tp2 > 100.0 * legs / trades + 1e-9):
+            problems.append("hold.tp2_rate exceeds the runner-position share")
     return problems
 
 
