@@ -153,6 +153,19 @@ def test_pinned_gate_fails_closed_on_missing_or_non_numeric_metrics():
     assert any("streak-vs-random" in gap for gap in gaps)
 
 
+def test_pinned_gate_requires_complete_hold_and_tune_reports():
+    from icarus_engine.qualification.operator_goal import GOAL
+    tune = {"win_rate": 85.0, "expectancy": 300.0}
+    for field in ("top_decile_share", "streak_vs_random", "runner_legs",
+                  "same_bar_rate", "overnight_rate", "hold_drift"):
+        hold = _hold()
+        hold.pop(field)
+        assert GOAL.clears(hold, tune, tf_minutes=20) is False
+        assert any(field.replace("_", "-") in gap
+                   for gap in GOAL.shortfall(hold, tf_minutes=20))
+    assert GOAL.clears(_hold(), None, tf_minutes=20) is False
+
+
 def test_negative_or_over_100_tp_gap_fails_even_without_a_runner():
     from icarus_engine.qualification.operator_goal import GOAL
     tune = {"win_rate": 85.0, "expectancy": 300.0}

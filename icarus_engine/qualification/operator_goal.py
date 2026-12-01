@@ -85,6 +85,16 @@ class Goal:
 
     def clears(self, hold: dict, tune: dict | None = None,
                *, tf_minutes: float | None = None) -> bool:
+        if not isinstance(hold, dict) or _missing_hold(hold):
+            return False
+        legs = hold["runner_legs"]
+        if self.require_tune_too:
+            if not isinstance(tune, dict):
+                return False
+            if any(not _finite_number(tune.get(field)) for field in _TUNE_FIELDS):
+                return False
+            if legs > 0 and any(not _finite_number(tune.get(field)) for field in _RUNNER_TUNE_FIELDS):
+                return False
         if "error" in hold:
             return False
         ok = (hold.get("win_rate", 0) >= self.min_win_rate
@@ -228,6 +238,9 @@ class Goal:
 
     def shortfall(self, hold: dict, *, tf_minutes: float | None = None) -> list[str]:
         """Exactly which criteria a near-miss failed. Used to steer the search."""
+        missing = _missing_hold(hold)
+        if missing:
+            return [f"{field.replace('_', '-')} missing or non-numeric" for field in missing]
         gaps = []
         if hold.get("win_rate", 0) < self.min_win_rate:
             gaps.append(f"win {hold.get('win_rate',0):.1f}<{self.min_win_rate}")
@@ -336,6 +349,30 @@ class Goal:
 def _finite_number(value) -> bool:
     """The gate is callable without assess; a missing/non-numeric metric fails closed."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+# The operator gate is callable directly, so it enforces the same completeness
+# contract as the assess wrapper rather than defaulting absent fields to zero.
+_HOLD_FIELDS = (
+    "win_rate", "trades", "trades_per_day", "mean_hold", "expectancy",
+    "consistency", "positive_block_rate", "top_decile_share",
+    "streak_vs_random", "streak_ratio", "mean_run_ratio", "hold_p90",
+    "same_bar_rate", "hold_asymmetry", "hold_drift", "r_per_bar",
+    "overnight_rate", "overnight_net_share", "runner_legs",
+)
+_RUNNER_HOLD_FIELDS = ("runner_win_rate", "tp_gap_pp", "tp1_rate", "tp2_rate")
+_TUNE_FIELDS = ("win_rate", "expectancy")
+_RUNNER_TUNE_FIELDS = ("runner_win_rate", "tp_gap_pp")
+
+
+def _missing_hold(hold) -> list[str]:
+    if not isinstance(hold, dict):
+        return ["hold report"]
+    missing = [field for field in _HOLD_FIELDS if not _finite_number(hold.get(field))]
+    legs = hold.get("runner_legs")
+    if _finite_number(legs) and legs > 0:
+        missing.extend(field for field in _RUNNER_HOLD_FIELDS if not _finite_number(hold.get(field)))
+    return missing
 
 
 GOAL = Goal()
