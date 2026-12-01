@@ -18,11 +18,14 @@
     "coordination/bus/events/2026/12/20261201T183000Z-update-data-post-audit-corrections.json",
     "coordination/bus/events/2026/12/20261201T183200Z-complete-data-post-audit.json",
     "coordination/bus/events/2026/12/20261201T184400Z-claim-data-hardening-pass-2.json",
-    "coordination/bus/events/2026/12/20261201T184600Z-complete-data-final-pass2.json"
+    "coordination/bus/events/2026/12/20261201T184600Z-complete-data-final-pass2.json",
+    "coordination/bus/events/2026/12/20261201T185900Z-claim-data-hardening-pass-3.json",
+    "coordination/bus/events/2026/12/20261201T190500Z-complete-data-final-pass3.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
     "config/provider_licensing.json"
-  ]
+  ],
+  "handoff_digest": "coordination/bus/HANDOFF.md"
 }

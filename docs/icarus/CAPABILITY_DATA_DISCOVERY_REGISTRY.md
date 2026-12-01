@@ -116,7 +116,9 @@ requires at least one verified operation that still exists in the catalog as a
 GET route and carries no recorded blocker, and `catalog_available` records
 whether that check could run. Credential presence, authentication failure, owner
 standby and staleness never satisfy either, and a candidate still needs its own
-matching link. `federate_existing_providers` returns the projection as
+matching link. Each provider also carries its recorded licensing stance, with
+`licensing_status`/`licensing_reviewed` at the document level; a stance never
+changes `ready`. `federate_existing_providers` returns the projection as
 `readiness`, and its `execution_authorized`/`production_decision_authorized`
 flags stay false. The projection is a receipt view, not monitoring and not
 entitlement.

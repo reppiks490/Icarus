@@ -55,7 +55,7 @@
     "role:INTEGRATION"
   ],
   "evidence": [
-    "226 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "231 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
     "all six committed non-GET operations are unlinked for their own provider origin and path",
     "exact literal route dominates a matching template; POST-only /securities/screen yields no link",
     "readiness projection: ready requires fresh substantive page-bearing collection; standby/blocked/stale never ready",

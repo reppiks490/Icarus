@@ -561,6 +561,7 @@ def test_federation_origins_match_the_collector_configuration():
     for provider, spec in PROVIDERS.items():
         base = urlsplit(spec["base"])
         assert module._PROVIDER_API_ORIGINS[provider] == f"{base.scheme}://{base.netloc}", provider
+        assert base.hostname in module.PROVIDER_DOMAINS[provider], provider
 
 
 def test_evidence_events_with_no_links_never_reads_the_catalog(tmp_path):
@@ -591,3 +592,39 @@ def test_link_bindings_are_rederived_from_its_recorded_candidate_url(tmp_path):
                                        "operation_query_values": {"category": ["spot"]}})
     assert f.evidence_events([doctored]) == ()
     assert "category=spot" not in doctored.metadata["candidate_identity_url"]
+
+
+def test_real_catalog_round_trip_through_service_and_store(tmp_path):
+    from icarus_engine.discovery_registry import federation as module
+    catalog_path = ROOT / "config" / "provider_endpoint_catalog.json"
+    operations = json.loads(catalog_path.read_text())["operations"]
+    retrieval = [operation for operation in operations
+                 if (operation.get("provider") or operation["id"].split(":", 1)[0]) == "twelve"
+                 and operation["method"] == "GET" and "{" not in operation["path"]]
+    urls = sorted({module._PROVIDER_API_ORIGINS["twelve"] + operation["path"]
+                   for operation in retrieval})
+    assert len(urls) > 100
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    receipt = {"completed_at_utc": datetime.now(timezone.utc).isoformat(), "providers": {
+        "twelve": {"status": "COLLECTED_PARTIAL", "collected_pages": 3,
+                   "substantive_work_performed": True, "credential_present": True,
+                   "verified_operations": ["twelve:get:/time_series", "twelve:get:/quote"]}}}
+    (latest / "twelve.json").write_text(json.dumps(receipt))
+    candidates = [candidate(url) for url in urls]
+    f = ProviderFederator(catalog_path, latest)
+    links = f.links_for(candidates)
+    assert {link.operation_id for link in links} == {operation["id"] for operation in retrieval}
+    assert all(link.provider_id == "twelve" for link in links)
+    assert all(link.metadata["operation_method"] == "GET" for link in links)
+    service = DiscoveryRegistryService(tmp_path)
+    service.store.upsert_candidates(candidates)
+    first = service.federate_existing_providers(catalog_path, latest)
+    second = service.federate_existing_providers(catalog_path, latest)
+    assert first["links_recorded"] == len(links)
+    assert first["events_recorded"] == 2
+    assert second["events_recorded"] == 0
+    assert first["readiness"]["providers"]["twelve"]["ready"] is True
+    assert first["readiness"]["providers"]["twelve"]["advanceable_operations"] == 2
+    assert service.snapshot()["qualification_events"] == 2
+    service.close()

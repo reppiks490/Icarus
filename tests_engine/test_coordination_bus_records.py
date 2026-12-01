@@ -154,3 +154,15 @@ def test_mirrored_records_carry_no_credential_material():
         payload = path.read_text()
         for pattern in SECRETS:
             assert not pattern.search(payload), path
+
+
+def test_handoff_digest_is_indexed_and_addresses_every_role():
+    digest = (BUS / "HANDOFF.md").read_text()
+    assert "LOCAL_MIRROR_ONLY" in digest
+    assert "relay" in digest.lower()
+    for role in ("SCIENCE", "RELIABILITY", "INTEGRATION"):
+        assert role in digest
+    assert "execution_authorized=false" in digest
+    index = load(BUS / "INDEX.json")
+    assert index["handoff_digest"] == "coordination/bus/HANDOFF.md"
+    assert (BUS.parents[1] / index["handoff_digest"]).is_file()

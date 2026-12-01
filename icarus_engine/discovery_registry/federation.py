@@ -350,7 +350,7 @@ class ProviderFederator:
                     metadata=operation_metadata))
         return tuple(links)
 
-    def readiness(self) -> dict:
+    def readiness(self, licensing_path=None) -> dict:
         """Offline projection of the committed provider receipts, nothing more.
 
         ``collection_fresh`` describes the receipt: a fresh, substantive,
@@ -369,6 +369,9 @@ class ProviderFederator:
             catalog_available = False
         retrievable = {operation["id"] for entries in operations.values()
                        for operation in entries if operation["method"] in _READ_METHODS}
+        from .licensing import snapshot as licensing_snapshot
+        ledger = licensing_snapshot(licensing_path)
+        stances = ledger["providers"]
         providers = {}
         for provider in sorted(PROVIDER_DOMAINS):
             receipt = self._receipt(provider)
@@ -396,10 +399,18 @@ class ProviderFederator:
                 "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
                 "collection_fresh": collection_fresh,
                 "ready": collection_fresh and bool(advanceable),
+                "licensing": None if provider not in stances else {
+                    "license_class": stances[provider]["license_class"],
+                    "redistribution": stances[provider]["redistribution"],
+                    "production_data": stances[provider]["production_data"],
+                    "review": stances[provider]["review"]},
             }
         return {
             "schema_version": READINESS_SCHEMA,
             "catalog_available": catalog_available,
+            "licensing_status": ledger["status"],
+            "licensing_reviewed": sum(stance["review"] == "REVIEWED"
+                                      for stance in stances.values()),
             "providers": providers,
             "summary": {
                 "providers_total": len(providers),
@@ -417,7 +428,8 @@ class ProviderFederator:
             },
             "execution_authorized": False,
             "production_decision_authorized": False,
-            "note": "Credential presence is not authentication, entitlement or collection.",
+            "note": ("Credential presence is not authentication, entitlement or collection, "
+                     "and a licensing stance is recorded rights metadata, not runtime authority."),
         }
 
     def evidence_events(self, links: Iterable[ProviderLink]) -> tuple[QualificationEvent, ...]:

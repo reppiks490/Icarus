@@ -150,3 +150,21 @@ def test_ai_tool_catalog_keeps_capability_precedence_over_host_taxonomy():
     tool = entry(url="https://api.twelvedata.com/time_series", catalog_id="ai-agent-tools",
                  description="Coding assistant")
     assert PolicyTriage().classify_source(tool) is SourceClass.AI_TOOL
+
+
+def test_provider_marketing_domains_never_borrow_feed_classification():
+    from urllib.parse import urlsplit
+
+    from icarus_engine.discovery_registry import federation
+
+    for provider, domains in federation.PROVIDER_DOMAINS.items():
+        origin_host = urlsplit(federation._PROVIDER_API_ORIGINS[provider]).hostname
+        for domain in domains:
+            if domain == origin_host:
+                continue
+            source = PolicyTriage().classify_source(entry(url=f"https://{domain}"))
+            if domain == "fred.stlouisfed.org":
+                # FRED's public data host, distinct from the bare marketing site.
+                assert source is SourceClass.OFFICIAL_PUBLIC_API
+            else:
+                assert source is SourceClass.UNKNOWN, (provider, domain)

@@ -1,0 +1,33 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261201T185900Z-claim-data-hardening-pass-3",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-01T18:59:00Z",
+  "type": "CLAIM",
+  "phase": "data-hardening-pass-3",
+  "summary": "Third DATA pass on the same isolated branch, closing the design and delivery gaps the second pass left. Scope: give the licensing ledger its runtime consumer by attaching each provider's recorded stance to the readiness projection (without letting a stance change access or authority flags); add an end-to-end federation test over the real 1,105-operation catalog plus a store and service; pin the marketing-domain taxonomy per provider; and publish a compact relay digest so the lead can hand the checkpoint to SCIENCE, RELIABILITY and INTEGRATION in one message. No provider calls, credential access, live authority, canonical-bus write or merge.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/discovery_registry/service.py"},
+    {"repo": "reppiks490/Icarus", "path": "coordination/bus/HANDOFF.md"},
+    {"repo": "reppiks490/Icarus", "path": "coordination/bus/INDEX.json"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_provider_readiness.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_federation.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_discovery_registry_policy.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_coordination_bus_records.py"},
+    {"repo": "reppiks490/Icarus", "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"},
+    {"repo": "reppiks490/Icarus", "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"}
+  ],
+  "dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"],
+  "evidence": [
+    "licensing.load/snapshot have no importer outside tests_engine",
+    "ProviderFederator.readiness() is returned by federate_existing_providers but carries no rights stance",
+    "config/provider_endpoint_catalog.json holds 1,105 operations; federation has never been exercised end to end over that catalog",
+    "every admitted provider API origin classifies as a feed; marketing domains stay unknown"
+  ],
+  "next_action": "Implement the bounded changes with offline tests, then publish the relay digest and a terminal COMPLETE.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
+}

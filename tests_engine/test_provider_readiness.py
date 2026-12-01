@@ -171,6 +171,34 @@ def test_absent_catalog_cannot_confirm_readiness(tmp_path):
     assert result["summary"]["ready"] == 0
 
 
+def test_readiness_attaches_recorded_licensing_without_granting_authority(tmp_path):
+    result = projection(tmp_path, {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"])})
+    assert result["licensing_status"] == "AVAILABLE"
+    assert result["licensing_reviewed"] == 0
+    stance = result["providers"]["twelve"]["licensing"]
+    assert stance["production_data"] == "NOT_AUTHORIZED"
+    assert stance["review"] == "OUTSTANDING"
+    assert stance["redistribution"] in {"UNKNOWN", "PROHIBITED"}
+    assert result["execution_authorized"] is False
+    assert result["production_decision_authorized"] is False
+
+
+def test_readiness_without_a_licensing_ledger_stays_access_only(tmp_path):
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / "twelve.json").write_text(json.dumps(
+        collection("twelve", pages=2, verified=["twelve:get:/time_series"])))
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": OPERATIONS}))
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness(
+        tmp_path / "absent.json")
+    assert result["licensing_status"] == "UNAVAILABLE"
+    assert result["providers"]["twelve"]["licensing"] is None
+    assert result["providers"]["twelve"]["ready"] is True
+    assert result["production_decision_authorized"] is False
+
+
 def test_real_committed_receipts_project_consistently():
     result = ProviderFederator(
         ROOT / "config" / "provider_endpoint_catalog.json",
