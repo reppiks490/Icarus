@@ -109,19 +109,24 @@ than instead of it.
 
 `ProviderFederator.readiness()` projects those receipts into one bounded
 document (`icarus-provider-readiness-v1`): per-provider status, receipt status,
-freshness, blocker count, preferred repository and `ready`, plus grouped totals.
-`ready` requires a fresh, substantive, page-bearing collection; credential
-presence, authentication failure, owner standby and staleness never satisfy it.
-The projection is a receipt view, not monitoring and not entitlement.
+freshness, receipt SHA-256, completion clock, blocker codes and count, preferred
+repository, `collection_fresh`, `ready` and grouped totals. `collection_fresh`
+requires a fresh, substantive, page-bearing collection; `ready` additionally
+requires at least one verified operation with no recorded blocker. Credential
+presence, authentication failure, owner standby and staleness never satisfy
+either, and a candidate still needs its own matching link. The projection is a
+receipt view, not monitoring and not entitlement.
 
 `config/provider_licensing.json` is the single licensing ledger for the eleven
 shared collector providers, read by
 `icarus_engine/discovery_registry/licensing.py`. Each entry records the licence
 class, redistribution stance, raw-persistence rule, production-data stance and
-review state. `production_data` is `NOT_AUTHORIZED` everywhere and the loader
-rejects any value that would express a grant; coverage is checked against the
-collector and endpoint-catalog provider sets. A ledger entry is a recorded
-stance, not a review, entitlement or authorization.
+review state. `production_data` is `NOT_AUTHORIZED` everywhere today; a
+production-data stance is only accepted together with `review: REVIEWED` and a
+non-empty `review_evidence` citation, and the reader's flags stay false even
+then. Coverage is checked against the collector and endpoint-catalog provider
+sets. A ledger entry is a recorded stance, not runtime entitlement or
+authorization.
 
 Operation-specific blockers retain allowlisted reason codes without collector
 messages, credentials or raw payloads. A provider-level positive receipt cannot erase

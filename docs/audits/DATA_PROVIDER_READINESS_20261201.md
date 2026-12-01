@@ -128,11 +128,14 @@ The licensing ledger (`config/provider_licensing.json`, validated by
 `icarus_engine/discovery_registry/licensing.py`) makes the remaining gap
 machine-checkable for the eleven collector providers. Every entry keeps
 `production_data: NOT_AUTHORIZED`, `raw_persistence: ENCRYPTED_ARTIFACT_ONLY`
-and an explicit `redistribution` stance (`UNKNOWN` or `PROHIBITED`); the loader
-rejects any vocabulary that would express a grant, plus duplicate keys,
-oversized input and unsupported authority flags. Coverage is bound to the
-collector and endpoint-catalog provider sets, so adding a provider without a
-licensing entry fails the suite.
+and an explicit `redistribution` stance (`UNKNOWN` or `PROHIBITED`). A
+production-data stance is accepted only with `review: REVIEWED` **and** a
+non-empty `review_evidence` citation, so an uncited review or grant is rejected
+rather than asserted. The loader also rejects unknown stance values, duplicate
+keys, oversized input and unsupported authority flags, and its `snapshot()`
+keeps `execution_authorized` and `production_decision_authorized` false even for
+a cited entry. Coverage is bound to the collector and endpoint-catalog provider
+sets, so adding a provider without a licensing entry fails the suite.
 
 External blockers that stay explicit and unresolved here:
 
@@ -178,20 +181,31 @@ External blockers that stay explicit and unresolved here:
    parameter. Against the committed catalog, all six mutation operations stay
    unlinked for their own provider origin and path.
 8. `ProviderFederator.readiness()` projects the committed receipts offline into
-   one bounded document (`icarus-provider-readiness-v1`): per-provider `ready`,
-   status, freshness, blocker count, preferred repository, plus grouped totals.
-   `ready` requires a fresh, substantive, page-bearing collection; credential
-   presence, authentication failure, owner standby and staleness never satisfy
-   it.
+   one bounded document (`icarus-provider-readiness-v1`): per-provider status,
+   receipt status, freshness, receipt SHA-256, completion clock, blocker codes,
+   blocker count, preferred repository, `collection_fresh` and `ready`, plus
+   grouped totals. `collection_fresh` requires a fresh, substantive,
+   page-bearing collection; `ready` additionally requires at least one verified
+   operation with no recorded blocker. Credential presence, authentication
+   failure, owner standby and staleness never satisfy either, and a candidate
+   still needs its own matching link.
 9. `config/provider_licensing.json` records the licensing stance for exactly the
    eleven collector providers. The loader rejects unknown stance values,
    authority flags, duplicate keys, oversized files and any entry that would
    grant production-data or redistribution rights; a coverage check binds the
    ledger to the collector and catalog provider sets.
 10. `coordination/bus/INDEX.json` indexes every mirrored session, event and
-    summary, and `tests_engine/test_coordination_bus_records.py` applies the
-    canonical structural rules to those records, asserts index completeness and
-    refuses credential material.
+    summary, and `tests_engine/test_coordination_bus_records.py` applies a
+    bounded structural subset of the canonical rules (identity, session binding,
+    enums, time ordering, target safety), asserts index completeness and
+    refuses credential material. `coordination_fabric validate` remains the
+    authority.
+11. `evidence_events` re-resolves every persisted link against the current
+    catalog before issuing an event: the operation must still exist, still be a
+    GET route and still have the recorded path, and the link must carry its
+    query bindings. A replayed row pointing at `tickstream:post:/exec/order` or
+    at a retired path cannot produce `ACCESS_TESTED`; a missing metadata key
+    skips that link instead of aborting the batch.
 
 Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `tests_engine/test_discovery_registry_policy.py`,
@@ -199,7 +213,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group and `tests/test_catalog_registry_ingest.py`
 plus `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`213 passed`).
+`tests/test_catalog_registry_ingest.py` pass on this branch (`220 passed`).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.

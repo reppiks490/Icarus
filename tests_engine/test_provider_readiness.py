@@ -65,12 +65,38 @@ def test_fresh_collection_with_pages_is_the_only_ready_state(tmp_path):
     entry = result["providers"]["twelve"]
     assert result["schema_version"] == READINESS_SCHEMA
     assert entry["status"] == "COLLECTED_PARTIAL"
+    assert entry["collection_fresh"] is True
     assert entry["ready"] is True
     assert entry["verified_operations"] == 1
+    assert entry["unblocked_verified_operations"] == 1
+    assert len(entry["receipt_sha256"]) == 64
+    assert entry["completed_at_utc"].endswith("Z")
     assert result["summary"]["ready"] == 1
+    assert result["summary"]["collection_fresh"] == 1
     assert result["summary"]["providers_total"] == len(PROVIDER_DOMAINS)
     assert result["execution_authorized"] is False
     assert result["production_decision_authorized"] is False
+
+
+def test_fresh_collection_without_a_verified_operation_cannot_advance(tmp_path):
+    result = projection(tmp_path, {"twelve": collection("twelve", pages=2, verified=[])})
+    entry = result["providers"]["twelve"]
+    assert entry["collection_fresh"] is True
+    assert entry["ready"] is False
+    assert entry["unblocked_verified_operations"] == 0
+    assert result["summary"]["collection_fresh"] == 1
+    assert result["summary"]["ready"] == 0
+
+
+def test_blocked_verified_operation_cannot_advance_while_collection_is_fresh(tmp_path):
+    result = projection(tmp_path, {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"],
+        blocked=[{"operation": "twelve:get:/time_series", "failure_code": "403"}])})
+    entry = result["providers"]["twelve"]
+    assert entry["collection_fresh"] is True
+    assert entry["ready"] is False
+    assert entry["unblocked_verified_operations"] == 0
+    assert entry["operation_blockers"] == {"twelve:get:/time_series": ["403"]}
 
 
 def test_stale_blocked_receipt_counts_as_blocked_and_never_ready(tmp_path):
@@ -126,6 +152,9 @@ def test_real_committed_receipts_project_consistently():
     summary = result["summary"]
     assert summary["providers_total"] == len(providers)
     assert summary["ready"] == sum(entry["ready"] for entry in providers.values())
+    assert summary["collection_fresh"] == sum(entry["collection_fresh"]
+                                             for entry in providers.values())
+    assert summary["ready"] <= summary["collection_fresh"]
     assert summary["standby"] == sum(entry["status"] == "STANDBY_PREFERRED_OWNER"
                                      for entry in providers.values())
     assert summary["blocked"] == sum(str(entry["receipt_status"] or "").startswith("BLOCKED")

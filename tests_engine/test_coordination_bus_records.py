@@ -2,13 +2,15 @@
 
 The canonical bus (reppiks490/icarus-owner-actions) is not writable from this
 workspace, so the DATA session records live in this repository as an explicit
-local mirror. This test keeps that mirror self-checking: it applies the same
-structural rules the canonical coordination fabric enforces, verifies the index
-covers every record, and refuses credential material.
+local mirror. This test keeps that mirror self-checking: it applies a bounded
+structural subset of the canonical coordination rules (identity, session
+binding, enums, time ordering, target safety), verifies the index covers every
+record, and refuses credential material. It is not a replacement for
+`coordination_fabric validate`, which remains the authority.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -23,6 +25,8 @@ EVENT_TYPES = {"CLAIM", "HANDOFF", "UPDATE", "COMPLETE", "NOTE"}
 MODES = {"independent", "coordinated"}
 RESULTS = {"complete", "partial", "blocked"}
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
+EVENT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:_-]{0,159}\Z")
+PHASE = re.compile(r"[a-z0-9][a-z0-9._-]{0,95}\Z")
 SECRETS = (
     re.compile(r"sk-[A-Za-z0-9]{12,}"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"),
@@ -88,13 +92,14 @@ def test_event_records_are_valid_and_bound_to_a_session():
     for record in events():
         assert record["schema_version"] == EVENT_SCHEMA
         event_id = text(record, "event_id")
+        assert EVENT_ID.fullmatch(event_id)
         assert event_id not in seen
         seen.add(event_id)
         assert record["session_id"] in found
-        text(record, "phase")
-        text(record, "summary")
+        assert PHASE.fullmatch(text(record, "phase"))
+        assert 0 < len(text(record, "summary")) <= 4000
         assert record["type"] in EVENT_TYPES
-        assert stamp(record["at_utc"])
+        assert stamp(record["at_utc"]) <= datetime.now(timezone.utc) + timedelta(minutes=5)
         assert record["coordination_mode"] in MODES
         assert isinstance(record["repos"], list) and record["repos"]
         for repo in record["repos"]:
@@ -111,6 +116,7 @@ def test_event_records_are_valid_and_bound_to_a_session():
             assert isinstance(record[key], list)
             assert all(isinstance(value, str) and value for value in record[key])
         assert isinstance(record["evidence"], list) and record["evidence"]
+        assert all(isinstance(item, str) and item.strip() for item in record["evidence"])
         text(record, "next_action")
 
 
@@ -124,6 +130,8 @@ def test_summary_records_are_valid():
         stamp(record["completed_at_utc"])
         text(record, "goal_result")
         assert isinstance(record["evidence"], list) and record["evidence"]
+        assert all(isinstance(item, str) and item.strip() for item in record["evidence"])
+        assert stamp(record["completed_at_utc"]) <= datetime.now(timezone.utc) + timedelta(minutes=5)
         assert isinstance(record["residual_blockers"], list)
         assert record["execution_authorized"] is False
 

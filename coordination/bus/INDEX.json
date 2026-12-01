@@ -17,9 +17,8 @@
     "coordination/bus/events/2026/12/20261201T182700Z-complete-data-audit-repair.json",
     "coordination/bus/events/2026/12/20261201T183000Z-update-data-post-audit-corrections.json",
     "coordination/bus/events/2026/12/20261201T183200Z-complete-data-post-audit.json",
-    "coordination/bus/events/2026/12/20261201T184100Z-complete-data-final.json",
-    "coordination/bus/events/2026/12/20261201T185000Z-claim-data-hardening-pass-2.json",
-    "coordination/bus/events/2026/12/20261201T192000Z-complete-data-final-pass2.json"
+    "coordination/bus/events/2026/12/20261201T184400Z-claim-data-hardening-pass-2.json",
+    "coordination/bus/events/2026/12/20261201T184600Z-complete-data-final-pass2.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",

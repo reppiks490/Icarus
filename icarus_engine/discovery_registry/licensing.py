@@ -20,12 +20,13 @@ MAX_BYTES = 64 * 1024
 LICENSE_CLASSES = frozenset(("COMMERCIAL_SUBSCRIPTION", "PUBLIC_GOVERNMENT_API", "PUBLIC_VENUE_API"))
 REDISTRIBUTION_STANCES = frozenset(("PROHIBITED", "UNKNOWN"))
 RAW_PERSISTENCE_STANCES = frozenset(("ENCRYPTED_ARTIFACT_ONLY",))
-PRODUCTION_DATA_STANCES = frozenset(("NOT_AUTHORIZED",))
+PRODUCTION_DATA_STANCES = frozenset(("AUTHORIZED", "NOT_AUTHORIZED"))
 REVIEW_STANCES = frozenset(("OUTSTANDING", "REVIEWED"))
 _TOP_KEYS = frozenset(("schema_version", "authority", "execution_authorized",
                        "production_decision_authorized", "policy", "providers"))
-_ENTRY_KEYS = frozenset(("license_class", "redistribution", "raw_persistence",
-                         "production_data", "review", "credential_required"))
+_REQUIRED_ENTRY_KEYS = frozenset(("license_class", "redistribution", "raw_persistence",
+                                  "production_data", "review", "credential_required"))
+_ENTRY_KEYS = _REQUIRED_ENTRY_KEYS | {"review_evidence"}
 _PROVIDER = re.compile(r"[a-z0-9_]{1,32}\Z")
 
 
@@ -43,7 +44,7 @@ def _fail():
 
 
 def _entry(provider, value):
-    if not isinstance(value, dict) or set(value) != _ENTRY_KEYS:
+    if not isinstance(value, dict) or not _REQUIRED_ENTRY_KEYS <= set(value) <= _ENTRY_KEYS:
         _fail()
     if value["license_class"] not in LICENSE_CLASSES:
         _fail()
@@ -56,6 +57,18 @@ def _entry(provider, value):
     if value["review"] not in REVIEW_STANCES:
         _fail()
     if type(value["credential_required"]) is not bool:
+        _fail()
+    evidence = value.get("review_evidence")
+    if evidence is not None and (not isinstance(evidence, str) or not evidence.strip()
+                                 or len(evidence) > 512):
+        _fail()
+    # A review outcome or a production-data grant must cite what was reviewed;
+    # an uncited stance is an assertion, not a review, and a grant without a
+    # completed review is exactly the state this ledger exists to prevent.
+    if value["review"] == "REVIEWED" and not evidence:
+        _fail()
+    if value["production_data"] == "AUTHORIZED" and (
+            value["review"] != "REVIEWED" or not evidence):
         _fail()
     return dict(value)
 

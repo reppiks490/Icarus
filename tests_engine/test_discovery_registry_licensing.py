@@ -66,6 +66,11 @@ def test_snapshot_missing_or_invalid_ledger_is_unavailable(tmp_path):
     lambda d: d["providers"]["bybit"].update(redistribution="ALLOWED"),
     lambda d: d["providers"]["bybit"].update(raw_persistence="RAW_ROWS"),
     lambda d: d["providers"]["bybit"].update(production_data="AUTHORIZED"),
+    lambda d: d["providers"]["bybit"].update(review="REVIEWED"),
+    lambda d: d["providers"]["bybit"].update(
+        review="REVIEWED", production_data="AUTHORIZED"),
+    lambda d: d["providers"]["bybit"].update(
+        production_data="AUTHORIZED", review_evidence="uncited"),
     lambda d: d["providers"]["bybit"].update(review="SKIPPED"),
     lambda d: d["providers"]["bybit"].update(credential_required="yes"),
     lambda d: d["providers"]["bybit"].update(extra="field"),
@@ -89,6 +94,19 @@ def test_duplicate_keys_and_oversized_ledger_fail_closed(tmp_path):
     oversized.write_bytes(b" " * (licensing.MAX_BYTES + 1))
     with pytest.raises(ValueError):
         licensing.load(oversized)
+
+
+def test_reviewed_entry_records_a_cited_stance_without_runtime_authority(tmp_path):
+    payload = copy.deepcopy(_ledger())
+    payload["providers"]["intrinio"].update(
+        review="REVIEWED", production_data="AUTHORIZED",
+        review_evidence="vendor-license-review-2026-12-01")
+    path = _write(tmp_path, payload)
+    assert licensing.load(path)["providers"]["intrinio"]["production_data"] == "AUTHORIZED"
+    snapshot = licensing.snapshot(path)
+    assert snapshot["status"] == "AVAILABLE"
+    assert snapshot["execution_authorized"] is False
+    assert snapshot["production_decision_authorized"] is False
 
 
 def test_missing_provider_entry_is_caught_by_coverage(tmp_path):

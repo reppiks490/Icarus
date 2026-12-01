@@ -1,17 +1,17 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-data-worker-1",
-  "completed_at_utc": "2026-12-01T19:20:00Z",
+  "completed_at_utc": "2026-12-01T18:46:00Z",
   "result": "complete",
   "branch": "freebuff/4b0cdcfc958932111f212294",
   "publication_channel": "LOCAL_MIRROR_ONLY",
   "goal_result": "Provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps audited offline across two passes. Eight bounded non-overlapping repairs implemented with tests, including mutation-endpoint exclusion, exact-route dominance, an offline readiness projection and a machine-checkable licensing ledger. External credential, entitlement and licence blockers recorded explicitly.",
   "evidence": [
-    "213 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "220 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "config/provider_licensing.json",
     "coordination/bus/INDEX.json",
-    "coordination/bus/events/2026/12/20261201T192000Z-complete-data-final-pass2.json"
+    "coordination/bus/events/2026/12/20261201T184600Z-complete-data-final-pass2.json"
   ],
   "residual_blockers": [
     "nine provider lanes BLOCKED_MISSING_CREDENTIAL (external)",

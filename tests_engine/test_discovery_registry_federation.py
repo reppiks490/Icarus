@@ -481,14 +481,45 @@ def test_exact_literal_route_dominates_a_matching_template(tmp_path):
 def test_real_catalog_never_links_a_mutation_operation():
     from icarus_engine.discovery_registry import federation as module
     catalog = json.loads((ROOT / "config" / "provider_endpoint_catalog.json").read_text())
-    mutations = {}
+    mutations = []
     for operation in catalog["operations"]:
         if operation["method"] != "GET":
             provider = operation.get("provider") or operation["id"].split(":", 1)[0]
-            mutations[provider] = operation["path"]
-    assert mutations
+            mutations.append((operation["id"], provider, operation["path"]))
+    assert len(mutations) == 6
     f = ProviderFederator(ROOT / "config" / "provider_endpoint_catalog.json",
                           ROOT / "automation_intelligence" / "provider_collection_v1" / "latest")
-    for provider, path in mutations.items():
-        links = f.links_for([candidate(module._PROVIDER_API_ORIGINS[provider] + path)])
-        assert all(link.metadata["operation_method"] == "GET" for link in links), (provider, path)
+    for operation_id, provider, path in mutations:
+        assert f.links_for([candidate(module._PROVIDER_API_ORIGINS[provider] + path)]) == (), operation_id
+
+
+def test_forged_persisted_link_to_a_mutation_operation_cannot_qualify(tmp_path):
+    from dataclasses import replace
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "tickstream", "id": "tickstream:get:/bars", "method": "GET", "path": "/bars"},
+        {"provider": "tickstream", "id": "tickstream:post:/exec/order", "method": "POST", "path": "/exec/order"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
+        "tickstream": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
+                       "substantive_work_performed": True,
+                       "verified_operations": ["tickstream:get:/bars",
+                                               "tickstream:post:/exec/order"]}}}
+    (latest / "tickstream.json").write_text(json.dumps(receipt))
+    f = ProviderFederator(catalog, latest, now=lambda: NOW)
+    links = f.links_for([candidate("https://api.tick-stream.xyz/bars")])
+    assert len(links) == 1
+    # The genuine retrieval link still qualifies.
+    assert [event.new_state for event in f.evidence_events(links)] == [QualificationState.ACCESS_TESTED]
+    metadata = dict(links[0].metadata)
+    metadata.update(operation_path="/exec/order", operation_method="POST",
+                    operation_path_match="EXACT", operation_verified=True)
+    forged = replace(links[0], operation_id="tickstream:post:/exec/order", metadata=metadata)
+    assert f.evidence_events([forged]) == ()
+    stale_path = replace(links[0], metadata={**links[0].metadata, "operation_path": "/retired"})
+    assert f.evidence_events([stale_path]) == ()
+    missing_bindings = dict(links[0].metadata)
+    missing_bindings.pop("operation_query_bindings")
+    assert f.evidence_events([replace(links[0], metadata=missing_bindings)]) == ()

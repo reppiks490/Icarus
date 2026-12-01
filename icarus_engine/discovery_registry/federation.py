@@ -346,30 +346,41 @@ class ProviderFederator:
         return tuple(links)
 
     def readiness(self) -> dict:
-        """Offline readiness projection of the committed provider receipts.
+        """Offline projection of the committed provider receipts, nothing more.
 
-        ``ready`` means the receipt could satisfy the access gate now. It is not
-        entitlement, authentication, present-day freshness or permission to
-        collect; a credential-presence flag is not proof of any of those.
+        ``collection_fresh`` describes the receipt: a fresh, substantive,
+        page-bearing collection. ``ready`` additionally requires at least one
+        verified operation with no recorded blocker, i.e. some candidate could
+        reach the access gate at all. Neither is entitlement, authentication,
+        present-day liveness or permission to collect; a credential-presence
+        flag proves none of those. A candidate still needs its own matching link.
         """
         providers = {}
         for provider in sorted(PROVIDER_DOMAINS):
             receipt = self._receipt(provider)
-            ready = (receipt["status"] == "COLLECTED_PARTIAL"
-                     and receipt["receipt_fresh"] is True
-                     and receipt["substantive_work_performed"] is True
-                     and receipt["collected_pages"] >= 1)
+            collection_fresh = (receipt["status"] == "COLLECTED_PARTIAL"
+                                and receipt["receipt_fresh"] is True
+                                and receipt["substantive_work_performed"] is True
+                                and receipt["collected_pages"] >= 1)
+            unblocked = [operation for operation in receipt["verified_operations"]
+                         if not receipt["operation_blockers"].get(operation)]
             providers[provider] = {
                 "status": receipt["status"],
                 "receipt_status": receipt["receipt_status"],
                 "receipt_fresh": receipt["receipt_fresh"],
+                "receipt_sha256": receipt["receipt_sha256"],
+                "completed_at_utc": receipt["completed_at_utc"],
                 "credential_present": receipt["credential_present"],
                 "preferred_repository": receipt["preferred_repository"],
                 "collected_pages": receipt["collected_pages"],
                 "substantive_work_performed": receipt["substantive_work_performed"],
                 "verified_operations": len(receipt["verified_operations"]),
+                "unblocked_verified_operations": len(unblocked),
+                "operation_blockers": {operation: list(codes)
+                                       for operation, codes in receipt["operation_blockers"].items()},
                 "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
-                "ready": ready,
+                "collection_fresh": collection_fresh,
+                "ready": collection_fresh and bool(unblocked),
             }
         return {
             "schema_version": READINESS_SCHEMA,
@@ -377,6 +388,7 @@ class ProviderFederator:
             "summary": {
                 "providers_total": len(providers),
                 "ready": sum(item["ready"] for item in providers.values()),
+                "collection_fresh": sum(item["collection_fresh"] for item in providers.values()),
                 "blocked": sum(str(item["receipt_status"] or "").startswith("BLOCKED")
                                for item in providers.values()),
                 "quota_paused": sum(item["receipt_status"] == "QUOTA_OR_RATE_LIMIT_PAUSED"
@@ -394,12 +406,24 @@ class ProviderFederator:
 
     def evidence_events(self, links: Iterable[ProviderLink]) -> tuple[QualificationEvent, ...]:
         events, receipts = {}, {}
+        # Re-resolve every persisted link against the current catalog: a replay
+        # must not resurrect a link to an operation that is no longer a GET route
+        # (or whose path has changed) just because the receipt verified it then.
+        catalog = {}
+        for entries in self._operations().values():
+            for operation in entries:
+                catalog[operation["id"]] = operation
         for link in links:
+            operation = catalog.get(link.operation_id)
             if (link.provider_id not in PROVIDER_DOMAINS
+                or operation is None
+                or operation["method"] not in _READ_METHODS
+                or link.metadata.get("operation_path") != operation["path"]
                 or link.metadata.get("federation_revision") != FEDERATION_REVISION
                 or link.metadata.get("transport_access_evidence") is not True
                 or link.metadata.get("api_origin") != _PROVIDER_API_ORIGINS[link.provider_id]
-                or link.metadata.get("operation_query_match") is not True):
+                or link.metadata.get("operation_query_match") is not True
+                or "operation_query_bindings" not in link.metadata):
                 continue
             if link.provider_id not in receipts:
                 receipts[link.provider_id] = self._receipt(link.provider_id)
@@ -424,7 +448,7 @@ class ProviderFederator:
                 metadata={"provider_id": link.provider_id, "receipt_sha256": receipt["receipt_sha256"],
                           "operation_id": link.operation_id,
                           "api_origin": link.metadata["api_origin"],
-                          "operation_query_bindings": link.metadata["operation_query_bindings"],
+                          "operation_query_bindings": link.metadata.get("operation_query_bindings"),
                           "qualification_scope": "operation_specific_access_only"}))
         return tuple(events[key] for key in sorted(events))
 

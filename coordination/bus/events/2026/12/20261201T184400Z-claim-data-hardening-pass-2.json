@@ -1,8 +1,8 @@
 {
   "schema_version": "icarus-coordination-event-v2",
-  "event_id": "20261201T185000Z-claim-data-hardening-pass-2",
+  "event_id": "20261201T184400Z-claim-data-hardening-pass-2",
   "session_id": "freebuff-20261201-data-worker-1",
-  "at_utc": "2026-12-01T18:50:00Z",
+  "at_utc": "2026-12-01T18:44:00Z",
   "type": "CLAIM",
   "phase": "data-hardening-pass-2",
   "summary": "Second DATA pass on the same isolated branch. Exercised defect: discovery provider federation links retrieval candidates to non-GET operations, including mutation endpoints (twelve:post:/batch, intrinio:post:/securities/screen, tickstream:post:/exec/order and /exec/protect). A read-only metadata registry must never represent an order or batch-mutation operation, and an exact literal route must dominate a one-segment template match so a POST-only path is not re-read as a GET path parameter. Scope: exclude non-GET operations from links, prefer exact literal routes over templates, add an offline provider readiness projection over the committed receipts, add a machine-checkable licensing ledger covering exactly the collector providers with production-data and redistribution stances, add a local bus index plus a stdlib validator test for the mirrored coordination records, and record all of it in the DATA audit with tests. No provider calls, no credential access, no live authority, no merges.",
