@@ -42,12 +42,12 @@ The module lives in the bus checkout, so run it from there with `--root`, or set
 `PYTHONPATH=<bus-checkout>`; `cd` into the stage alone gives
 `No module named coordination_fabric`.
 
-Measured on the four-lane relay stage after both appended updates:
-**28 events, 4 sessions, 2 summaries, valid**; compile reports
+Measured on the four-lane relay stage after the appended updates:
+**29 events, 4 sessions, 2 summaries, valid**; compile reports
 `active: 2, terminal: 2, stale: 1, collisions: 0`. The three worker lanes alone
-measure 21/3/2; this lead packet contributes seven events (the initial four,
-the appended ownership correction, the merged-rehearsal update, and the
-full-relay update). The
+measure 21/3/2; this lead packet contributes eight events (the initial four,
+the ownership correction, the merged-rehearsal update, the full-relay update,
+and the bearer correction). The
 `stale: 1` is RELIABILITY's pre-terminal session clock, not unfinished work. Do
 **not** run `validate` at a repository root: it reports `0 events / 0 sessions /
 valid: true` and proves nothing.
@@ -83,10 +83,10 @@ is single-session and its test asserts `listed == actual`; adding another lane
 fails the index assertion. The scratch merged tree measured **233 passed / 1
 failed** before G3; the only failure was
 `test_index_lists_every_mirrored_record`. After the v2 index and index-test
-union it measured **234 passed**. The full four-lane mirror (4 sessions, 27
-events) measured **3 failed / 3 passed** before the relay widenings and **6
-passed** after. The exact diff is `G3_TEST_WIDENING.patch`, generated from
-`236f09f2..0fd5f946` (SHA-256 `d4cb4216…`).
+union it measured **234 passed**. The full four-lane mirror (4 sessions, 27 events
+before the appended relay event, 28 after) measured **3 failed / 3 passed**
+before the relay widenings and **6 passed** after. The exact diff is `G3_TEST_WIDENING.patch`, generated from
+`236f09f2..7add9c8e` (SHA-256 `755663fb…`).
 
 1. Regenerate the index as v2:
    `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`
@@ -98,7 +98,8 @@ passed** after. The exact diff is `G3_TEST_WIDENING.patch`, generated from
    omits the optional `publication_channel`/`canonical_bus` extras, the enum
    omits valid `PLAN`/`WAITING`, and `Bearer push-secret` is prose rather than a
    credential. The patch accepts optional session extras, includes both types,
-   and uses a 20+ character bearer threshold; the full mirror then passes 6/6.
+   and uses a 12+ character bearer threshold; the full mirror then passes 6/6
+   (4 sessions, 28 events).
    Apply the patch with the merge and rerun the suite on the relay tree.
 
 The DATA lane owns `tests_engine/test_coordination_bus_records.py`; this lead did

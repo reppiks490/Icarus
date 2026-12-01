@@ -1,5 +1,5 @@
 diff --git a/tests_engine/test_coordination_bus_records.py b/tests_engine/test_coordination_bus_records.py
-index 8925cf16..c7564023 100644
+index 8925cf16..f7fd7fe2 100644
 --- a/tests_engine/test_coordination_bus_records.py
 +++ b/tests_engine/test_coordination_bus_records.py
 @@ -21,7 +21,7 @@ BUS = Path(__file__).parents[1] / "coordination" / "bus"
@@ -16,7 +16,7 @@ index 8925cf16..c7564023 100644
  SECRETS = (
      re.compile(r"sk-[A-Za-z0-9]{12,}"),
 -    re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"),
-+    re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{20,}"),
++    re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{12,}"),
      re.compile(r"(?i)(api[_-]?key|secret|password|access[_-]?token)\s*[:=]\s*[\"'][^\"']{8,}"),
  )
  

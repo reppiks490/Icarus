@@ -18,11 +18,12 @@ into `/tmp` so the source worktree's Git config was not changed. Scratch base:
 | 3 | DATA `7509fbe4` | `236f09f2` | **10 conflict paths**, resolved in DATA's favor in scratch |
 | 4 | G3 index + initial union | `13730904` | scratch-only reconciliation |
 | 5 | G3 order-preserving test | `5e657c67` | order-preserving index test |
-| 6 | G3 full relay-stage widenings | `0fd5f946` | final patch commit |
+| 6 | G3 full relay-stage widenings | `0fd5f946` | relay compatibility |
+| 7 | G3 bearer correction | `7add9c8e` | final patch commit |
 
-The `214500` bus event names `13730904` as the initial G3 union; the `215500`
-event records the full relay-stage proof. The shipped `G3_TEST_WIDENING.patch` is
-generated from `236f09f2..0fd5f946`.
+The `214500` bus event names `13730904` as the initial G3 union; `215500`
+records the first relay proof; `220500` records the 12+ bearer correction. The
+shipped `G3_TEST_WIDENING.patch` is generated from `236f09f2..7add9c8e`.
 
 The DATA conflicts are the expected consequence of `main` reverting
 `6c377c33` while DATA builds on it. They are not a surprise worker collision,
@@ -82,9 +83,11 @@ After G3:
 
 ## Full four-lane relay stage
 
-A second scratch mirror combined all four lanes in the canonical bus layout:
-**4 sessions, 27 events, 2 summaries**, with the v2 index regenerated. The DATA
-compatibility suite measured **3 failed / 3 passed**:
+A second scratch mirror combined all four lanes in the repository mirror layout
+`coordination/bus/{sessions,summaries,events}` (not the canonical bus root):
+**4 sessions, 27 events, 2 summaries** before the appended relay event (28 after),
+with the v2 index regenerated. The DATA compatibility suite measured **3 failed /
+3 passed**:
 
 - RELIABILITY's session omits the optional `publication_channel` and
   `canonical_bus` extras that the test required.
@@ -93,9 +96,9 @@ compatibility suite measured **3 failed / 3 passed**:
   push-secret` as a credential.
 
 The test now accepts optional session extras, includes `PLAN`/`WAITING`, and
-requires a 20+ character bearer token. The full mirror then measured **6
-passed**. The final patch is `236f09f2..0fd5f946`, SHA-256
-`d4cb4216e196eb232e9609daf31b0f386509a81f72015e5083d90df7bf315ac1`; it covers
+requires a 12+ character bearer token. The full mirror then measured **6 passed**.
+The final patch is `236f09f2..7add9c8e`, SHA-256
+`755663fb73ecbf063073caf8c44aaa1f371c9575c59413e4ef4e8c32dadbb107`; it covers
 both the code-merge index change and these relay-stage checks.
 
 ## What this proves, and what it does not
