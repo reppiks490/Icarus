@@ -17,10 +17,13 @@ session that reads only the canonical repository.
 ```bash
 mkdir -p /tmp/icarus-bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 # ... copy the three worker lanes and this lead mirror as shown in ../OWNER_ACTIONS.md §A1 ...
-cd /tmp/icarus-bus-stage
-python -m coordination_fabric validate
-python -m coordination_fabric compile
+cd <path-to-icarus-owner-actions-checkout>
+python -m coordination_fabric --root /tmp/icarus-bus-stage validate
+python -m coordination_fabric --root /tmp/icarus-bus-stage compile
 ```
+
+Run the module from the bus checkout with `--root`, or set
+`PYTHONPATH=<bus-checkout>`; changing into the stage alone cannot import it.
 
 The three worker lanes alone validate as `21 events, 3 sessions, 2 summaries`.
 The four-lane relay stage (workers plus this packet's one session and four

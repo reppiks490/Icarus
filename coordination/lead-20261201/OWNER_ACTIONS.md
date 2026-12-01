@@ -33,8 +33,14 @@ cp -r <integration-worktree>/coordination/bus/events/2026/12/01/freebuff-2026120
 cp coordination/lead-20261201/bus/sessions/*.json  /tmp/icarus-bus-stage/coordination/sessions/
 cp -r coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1 \
    /tmp/icarus-bus-stage/coordination/events/2026/12/01/
-cd /tmp/icarus-bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
+cd <path-to-icarus-owner-actions-checkout>
+python -m coordination_fabric --root /tmp/icarus-bus-stage validate
+python -m coordination_fabric --root /tmp/icarus-bus-stage compile
 ```
+
+The module lives in the bus checkout, so run it from there with `--root`, or set
+`PYTHONPATH=<bus-checkout>`; `cd` into the stage alone gives
+`No module named coordination_fabric`.
 
 Measured on the four-lane relay stage: **25 events, 4 sessions, 2 summaries,
 valid**; compile reports `active: 2, terminal: 2, stale: 1, collisions: 0`. The
@@ -57,11 +63,14 @@ Then copy the staged `coordination/{sessions,summaries,events}` into
 - **INTEGRATION** `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054`: 42 tests
   reproduced; three-lane mirror validates. Merge only after G3.
 
-No automatic merge, no force push, no write to `main` from this chat.
+No automatic merge, no force push, no write to `main` from this chat. The lead
+claims only `coordination/lead-20261201/**`; the pre-existing `test.yml` and
+`README.md` edits are not part of that claim.
 
 ## A3. Reconcile the mirror before a combined merge — required
 
-The current DATA `INDEX.json` is single-session and its test asserts
+Handoff dispositions are in `HANDOFF_MATRIX.md`. The current DATA `INDEX.json`
+is single-session and its test asserts
 `listed == actual`; adding another lane fails three assertions. In the
 integration scratch tree, the measured result was `3 failed / 3 passed` before
 and `6 passed` after:
@@ -89,8 +98,13 @@ job is the closure authority. A local skip is not a substitute.
 - H1: `.github/workflows/test.yml` has no workflow-level `permissions` and no
   timeout on `engine`/`engine-windows`; its Windows list also omits the four new
   reliability test files. RELIABILITY measured 45 minutes for `engine` and 40 for
-  `engine-windows` as the bounds. The old `icarus2` reservation is paused; decide
-  whether to release it before editing. This lead did not edit that reservation.
+  `engine-windows` as the bounds. The file is under an **active**
+  `icarus2-20261020-federation-integration` reservation in `ACTIVE.md`; it is
+  not paused. This lead did not edit it. Publish a `RELEASE` or mutual
+  `coordination_mode: cooperate` before applying H1. Top-level `README.md` is
+  likewise actively reserved by `codex-20261025-icarus-licensing`; the lead's
+  pre-existing local edits to both files are withheld from this packet. See
+  `OWNERSHIP_HANDOFF.md`.
 - Phone bounds: the relay/gateway now close idle headers at 30s and cap in-flight
   requests at 32 with `503 + Retry-After`; Expo push fails closed on redirects
   and ambient proxies. If a legitimate tunnel needs more than 32 concurrent

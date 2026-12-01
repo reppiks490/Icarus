@@ -5,7 +5,7 @@
   "at_utc": "2026-12-01T21:10:00Z",
   "type": "PLAN",
   "phase": "five-chat-charter",
-  "summary": "Lead charter for the five-chat campaign. DATA, RELIABILITY and INTEGRATION have published isolated branches and terminal receipts; SCIENCE has no branch or record. Ownership is non-overlapping: DATA owns discovery/readiness/licensing, RELIABILITY owns ingress/push/workflow hardening, INTEGRATION owns the read-only audit and packet, SCIENCE gets a new-only research-review scope, and the lead retains the existing 71-path worktree. No merge, restart, provider call or authority change is authorized. The canonical bus is read-only here, so the charter is published as a local mirror plus this branch.",
+  "summary": "Lead charter for the five-chat campaign. DATA, RELIABILITY and INTEGRATION have published isolated branches and terminal receipts; SCIENCE has no branch or record. Ownership is non-overlapping: DATA owns discovery/readiness/licensing, RELIABILITY owns ingress/push/workflow hardening, INTEGRATION owns the read-only audit and packet, SCIENCE gets a new-only research-review scope, and the lead claims only its new coordination packet; the prior 86-file worktree is not a campaign claim, and test.yml plus top-level README.md remain active holds. No merge, restart, provider call or authority change is authorized. The canonical bus is read-only here, so the charter is published as a local mirror plus this branch.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -46,7 +46,7 @@
     "RELIABILITY @05b5a4fd: 22 passed on ingress guards, push egress, workflow hardening and supervisor recovery",
     "INTEGRATION @17c29054: 42 passed on tests_engine/test_integration_audit.py",
     "three-lane mirror: 21 events, 3 sessions, 2 summaries, valid; conflicts CLEAR and lifetime CLEAR",
-    "lead worktree: 71 changed paths, zero intersection with all three published worker branches",
+    "lead worktree: 86 files across 71 status entries, zero intersection with all three published worker branches; test.yml and top-level README.md are active canonical holds, not lead claims",
     "SCIENCE: no branch, session, event, summary or receipt found via git ls-remote"
   ],
   "next_action": "Hold all merges; SCIENCE publishes its own v2 receipt or the owner decides explicitly to close without it; relay the mirror to the canonical bus.",

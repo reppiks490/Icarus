@@ -2,8 +2,11 @@
 
 Lead session: `freebuff-20261201-lead-1`
 Lead branch: `freebuff/fefde241e0f154e517d815bf`
-Source head at charter: `3db4db34a46c8e89b750326742b2a5fdb1422690` (71 uncommitted worktree paths)
+Source head at charter: `3db4db34a46c8e89b750326742b2a5fdb1422690` (86 uncommitted files across 71 status entries)
 Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c` (published to `origin`, not `main`)
+Ownership hold: `.github/workflows/test.yml` and top-level `README.md` are under
+active canonical reservations; see `OWNERSHIP_HANDOFF.md`. The lead claims only
+`coordination/lead-20261201/**` for this campaign.
 Canonical bus: `reppiks490/icarus-owner-actions` at `aacf4b4` (read-only from this workspace)
 Publication channel: `LOCAL_MIRROR_ONLY`; relay is an owner action.
 
@@ -16,14 +19,16 @@ authority. `execution_authorized=false` and
 
 | Role | Branch / head | Owned paths (exclusive) | State |
 |---|---|---|---|
-| **DATA** | `freebuff/4b0cdcfc958932111f212294` @ `7509fbe459624b06bd5f57d8764c4e8fe695d550` | `icarus_engine/discovery_registry/**`, `config/provider_licensing.json`, `docs/audits/DATA_PROVIDER_READINESS_20261201.md`, `tests_engine/test_discovery_registry_*.py`, `tests_engine/test_provider_readiness.py`, `tests_engine/test_coordination_bus_records.py`, its `coordination/bus/**` records | **TERMINAL** — 234 tests reproduced; merge **held** |
+| **DATA** | `freebuff/4b0cdcfc958932111f212294` @ `7509fbe459624b06bd5f57d8764c4e8fe695d550` | `icarus_engine/discovery_registry/**`, `config/provider_licensing.json`, `docs/audits/DATA_PROVIDER_READINESS_20261201.md`, `tests_engine/test_discovery_registry_*.py`, `tests_engine/test_provider_readiness.py`, `tests_engine/test_coordination_bus_records.py`; bus files: `coordination/bus/{HANDOFF.md,INDEX.json}`, its session/summary and `events/2026/12/20261201T*.json` | **TERMINAL** — 234 tests reproduced; merge **held** |
 | **SCIENCE** | not published | New-only scope: `icarus_engine/science_review/**` (new package), `tests_engine/test_science_review_*.py`, `docs/science/**`, `coordination/outbox/science-*` | **ABSENT / WAITING** — no branch, session, event or summary |
 | **RELIABILITY** | `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd16198784f65a4c2c3821edb93f6152f5` | `icarus_engine/bounded_http.py`, `icarus_engine/phone_access_proxy.py`, `icarus_mobile_gateway/{server,push}.py`, `tests_engine/test_ingress_resource_guards.py`, `tests_engine/test_push_egress.py`, `tests_engine/test_plant_supervisor_recovery.py`, `tests_engine/test_workflow_hardening.py`, non-reserved `.github/workflows/*`, `docs/reliability/**`, its `coordination/outbox/**` records | **TERMINAL** — 22 tests reproduced; merge **held** |
-| **INTEGRATION** | `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054c697974cc14e611064ee9998bef048ed` | `icarus_control/integration_audit.py`, `tests_engine/test_integration_audit.py`, `docs/integration/ULTRA_INTEGRATION_20261201/**`, its `coordination/bus/**` records | **TERMINAL** — 42 tests reproduced; merge **held** |
-| **LEAD** (this chat) | `freebuff/fefde241e0f154e517d815bf` @ source `3db4db34`; packet commit follows | The 71 existing worktree paths, including `icarus_engine/feeds/**`, `runtime.py`, `golive.py`, `data_contract.py`, `qualification/**`, `desktop/**`, `mobile/**`, `.github/workflows/test.yml`, the ledgers and the new `coordination/lead-20261201/**` packet | **ACTIVE** — evidence reviewed; no merge |
+| **INTEGRATION** | `freebuff/ec5684fd0f1022bdd8ab016d` @ `17c29054c697974cc14e611064ee9998bef048ed` | `icarus_control/integration_audit.py`, `tests_engine/test_integration_audit.py`, `docs/integration/ULTRA_INTEGRATION_20261201/**`; bus files: `coordination/bus/README.md`, its session/summary and `events/2026/12/01/freebuff-20261201-integration-worker-4/**` | **TERMINAL** — 42 tests reproduced; merge **held** |
+| **LEAD** (this chat) | `freebuff/fefde241e0f154e517d815bf` @ source `3db4db34`; packet commit `a96f4c96` | `coordination/lead-20261201/**` only. The pre-existing 86-file worktree (including `icarus_engine/feeds/**`, `runtime.py`, `golive.py`, `data_contract.py`, `qualification/**`, `desktop/**`, `mobile/**`) is prior local work, not a new campaign claim. `.github/workflows/test.yml` and top-level `README.md` are **contested and held** (see `OWNERSHIP_HANDOFF.md`). | **ACTIVE** — evidence reviewed; no merge; two ownership holds |
 
-The lead's 71 paths have **zero intersection** with all three published worker
-branches (checked path-by-path with `comm`; see `BRANCH_STATUS.json`).
+The lead's pre-existing 86 files have **zero intersection** with all three
+published worker branches (checked with `git status --porcelain -uall` and
+`comm`; see `BRANCH_STATUS.json`). The two contested paths are separate active
+canonical reservations, not worker collisions.
 
 ## 2. SCIENCE assignment while absent
 

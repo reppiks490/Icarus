@@ -3,8 +3,10 @@
 Status: **LEAD ACTIVE; 3/4 lanes terminal; SCIENCE absent; no merge authorized.**
 
 Branch: `freebuff/fefde241e0f154e517d815bf`
-Source head: `3db4db34a46c8e89b750326742b2a5fdb1422690` (71 pre-existing changes)
+Source head: `3db4db34a46c8e89b750326742b2a5fdb1422690` (86 files / 71 status entries)
 Packet commit: `a96f4c969c3bd17ee568626985251b607fe7389c`; branch published on `origin`
+Ownership holds: `.github/workflows/test.yml` and top-level `README.md` are under
+active canonical reservations; see `OWNERSHIP_HANDOFF.md`.
 Packet: this directory; bus records under `bus/`
 Canonical bus: `reppiks490/icarus-owner-actions` @ `aacf4b4`
 Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspace.
@@ -15,8 +17,10 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 |---|---|
 | `TEAM_CHARTER.md` | Non-overlapping ownership, SCIENCE's new-only scope, boundaries |
 | `REVIEW_2026-12-01.md` | Independent evidence review of DATA, RELIABILITY and INTEGRATION |
-| `BRANCH_STATUS.json` | Exact heads, path-collision result, bus blocker, authority flags |
+| `BRANCH_STATUS.json` | Canonical heads, counts, holds, path-collision result, bus blocker, authority flags |
 | `PUBLICATION.json` | Branch push, packet commit and unchanged `main` head |
+| `OWNERSHIP_HANDOFF.md` | Active reservations on `test.yml` and top-level `README.md` |
+| `HANDOFF_MATRIX.md` | Every worker handoff with an explicit disposition |
 | `OWNER_ACTIONS.md` | Relay, merge, G3, CI, phone-bound and SCIENCE decisions |
 | `bus/` | Relayable v2 session + PLAN/UPDATE/WAITING/HANDOFF records |
 
@@ -33,8 +37,9 @@ Publication: **LOCAL_MIRROR_ONLY** — the bus is not writable from this workspa
 - Four-lane relay stage (workers + this packet): **25 events, 4 sessions, 2
   summaries**, valid; compile reports `active 2, terminal 2, stale 1, collisions
   0`.
-- The lead's 71 paths have **zero intersection** with the three published worker
-  branches.
+- The lead's 86 files (71 status entries) have **zero intersection** with the
+  three published worker branches; the lead's new claim is only
+  `coordination/lead-20261201/**`.
 - SCIENCE: no branch or record; **WAITING**, never a pass.
 
 ## What was not done
@@ -49,6 +54,6 @@ reconciliation. RELIABILITY H1–H5 and the phone-ingress bounds remain decision
 ## Relay
 
 See `OWNER_ACTIONS.md` §A1 and `bus/README.md`. The worker lanes stage as
-21/3/2; with this packet the expected total is **25 events / 4 sessions /
-2 summaries**. Validate and compile on the staged root, then open a PR on the
+21/3/2; the measured four-lane total is **25 events / 4 sessions / 2
+summaries**. Validate and compile on the staged root, then open a PR on the
 canonical bus. Do not validate at a repository root.

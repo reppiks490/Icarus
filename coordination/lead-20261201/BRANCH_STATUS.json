@@ -1,17 +1,19 @@
 {
   "schema_version": "icarus-lead-branch-status-v1",
-  "generated_at_utc": "2026-12-01T21:09:14Z",
+  "generated_at_utc": "2026-12-01T21:30:00Z",
   "lead_session_id": "freebuff-20261201-lead-1",
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
-  "head": "a96f4c969c3bd17ee568626985251b607fe7389c",
-  "head_note": "packet commit; a later publication-record commit may follow",
+  "tip_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
+  "tip_verification": "git ls-remote origin refs/heads/freebuff/fefde241e0f154e517d815bf (mutable; later metadata commits may follow)",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
+  "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "source_head": "3db4db34a46c8e89b750326742b2a5fdb1422690",
   "source_tree": "6fa8b2fb4211ce8390eb53070477e418ea33287e",
   "tree": "2b2ed08c386db31bfe5f8058f6e00a46de3465ea",
-  "worktree_changed_paths": 71,
-  "worktree_state": "71 pre-existing paths remain uncommitted; the packet commit contains only coordination/lead-20261201",
+  "worktree_status_entries": 71,
+  "worktree_files": 86,
+  "worktree_state": "86 files across 71 porcelain entries remain uncommitted; the packet commit contains only coordination/lead-20261201. .github/workflows/test.yml and top-level README.md are prior local modifications under active canonical reservations and are not claimed or published here.",
   "packet_path": "coordination/lead-20261201",
   "main": {
     "head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
@@ -49,14 +51,33 @@
       "merge": "HOLD: G3 index/test reconciliation before a combined merge"
     }
   },
+  "contested_paths": [
+    {
+      "path": ".github/workflows/test.yml",
+      "reserved_by": "icarus2-20261020-federation-integration",
+      "reservation_status": "ACTIVE",
+      "lead_worktree": "modified before this campaign; not in the packet commit",
+      "lead_action": "no exclusive claim, no further edit; H1 blocked until RELEASE or mutual cooperate",
+      "evidence": "coordination/ACTIVE.md at bus aacf4b4"
+    },
+    {
+      "path": "README.md",
+      "reserved_by": "codex-20261025-icarus-licensing",
+      "reservation_status": "ACTIVE",
+      "lead_worktree": "modified before this campaign; not in the packet commit",
+      "lead_action": "no exclusive claim, no further edit; release or mutual cooperation required",
+      "evidence": "coordination/ACTIVE.md at bus aacf4b4"
+    }
+  ],
   "path_collisions": {
     "with_lead_worktree": [],
+    "with_lead_packet": [],
     "checked_against": [
       "freebuff/4b0cdcfc958932111f212294",
       "freebuff/4b49acd7fe3c1274dd3f3872",
       "freebuff/ec5684fd0f1022bdd8ab016d"
     ],
-    "method": "comm -12 of git status porcelain paths and git diff --name-only origin/main..worker"
+    "method": "git status --porcelain -uall (86 files) and comm -12 against each worker diff; packet claim is coordination/lead-20261201 only"
   },
   "bus": {
     "repository": "reppiks490/icarus-owner-actions",
@@ -86,9 +107,10 @@
   "blockers": [
     "canonical bus is read-only from this workspace; no GitHub write credential",
     "SCIENCE has published no branch or receipt",
+    "test.yml and top-level README.md are under active canonical reservations; lead claims neither and edits neither",
     "DATA merge re-applies reverted 6c377c33 and needs an owner-authorized PR plus exact-head CI",
     "G3 mirror index and three DATA test assertions must be reconciled at merge time",
-    "RELIABILITY H1 needs the test.yml reservation decision; H2-H5 need owner intent",
+    "RELIABILITY H1 is blocked by the active test.yml reservation; H2-H5 need owner intent",
     "hosted CI, including 88 dashboard-browser ids, cannot run in this sandbox",
     "provider credentials, intrinio authentication, vendor ToS and Databento entitlement remain external",
     "phone pairing and physical-device verification remain deferred; no live restart is authorized"

@@ -4,10 +4,13 @@
   "repository": "reppiks490/Icarus",
   "branch": "freebuff/fefde241e0f154e517d815bf",
   "packet_commit": "a96f4c969c3bd17ee568626985251b607fe7389c",
+  "publication_record_commit": "abb78756b75e920b0b94990854893dc45932b731",
   "remote_head_after_packet_push": "a96f4c969c3bd17ee568626985251b607fe7389c",
+  "current_remote_head_at_publication": "abb78756b75e920b0b94990854893dc45932b731",
   "main_head": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
   "main_unchanged": true,
-  "worktree_dirty_paths": 71,
+  "worktree_status_entries": 71,
+  "worktree_files": 86,
   "bus_publication": "LOCAL_MIRROR_ONLY_BLOCKED_NO_CREDENTIAL",
-  "note": "The packet commit contains only coordination/lead-20261201. A later metadata commit may follow; the reviewable packet content is the packet commit above."
+  "note": "The packet commit contains only coordination/lead-20261201. Later metadata commits may follow; the reviewable packet content is packet_commit. The live remote tip is verified with git ls-remote."
 }
