@@ -1,0 +1,53 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T032630Z-claim-data-pass5-receipt-catalog-provenance",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-02T03:26:30Z",
+  "type": "CLAIM",
+  "phase": "data-pass-5-receipt-catalog-provenance",
+  "summary": "CLAIM narrow DATA pass 5 on isolated branch freebuff/4b0cdcfc958932111f212294. Scope: (1) add a receipt endpoint_count-to-catalog raw-count provenance invariant to readiness, so each collector receipt must account for exactly the committed catalog operations; (2) allow offline catalog source-pin verification from an operator-supplied source directory without committing vendor bytes; (3) tests and audit/docs/bus records. Owner state read: phone-pairing stopping point, full restart HELD, no live broker arming, no provider collection/spend. This is bounded hardening of the existing discovery registry, not a new subsystem. No credentials, provider calls, merges, canonical-bus writes or reserved paths.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/discovery_registry/federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_provider_readiness.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/HANDOFF.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "canonical bus read: START_HERE, ACTIVE (3 sessions, 0 collisions), collisions.json, directives",
+    "branch head cdfd76f6; worktree clean before claim",
+    "no overlapping live reservation for discovery_registry or its tests"
+  ],
+  "next_action": "Implement endpoint-count provenance, offline source-pin verification and regressions; publish COMPLETE with verification evidence."
+}

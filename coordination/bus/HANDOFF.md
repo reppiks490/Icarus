@@ -73,6 +73,14 @@ no credential, no execution authority and no merge happened.
 14. Readiness carries a bounded catalog census (raw/admitted/rejected totals,
     GET and linkable counts, non-GET operations, id/route mismatches, provenance
     providers and verified provenance hashes).
+15. Each `COLLECTED_PARTIAL` receipt must declare `endpoint_count`; it is
+    checked against the raw catalog count per provider. Missing, contradictory
+    or mismatched counts are not readiness- or access-making: a mismatch blocks
+    both `ready` and `ACCESS_TESTED` without erasing `collection_fresh`. Live:
+    10/10 matched, 0 mismatches; Bybit's standby has no count.
+16. Catalog source pins can be verified from an operator-supplied
+    `provenance_dir`; the committed `provenance_verified` is still empty because
+    the three declared source files are absent.
     Catalog provenance is partial: 4 of 11 providers carry provenance entries
     (three file SHA-256 pins plus one URL-only entry) and the source files are
     not committed, so `provenance_verified` is empty here.
@@ -81,7 +89,7 @@ no credential, no execution authority and no merge happened.
 
 - `docs/audits/DATA_PROVIDER_READINESS_20261201.md` — full audit record,
   including the branch incident disclosure.
-- `249 passed` across the data suite, including licensing-aware readiness, a
+- `259 passed` across the data suite, including licensing-aware readiness, a
   real-catalog service round trip, path-template linkability, binding-forgery
   regressions, the admission census, marketing-domain taxonomy and this digest.
 - Live readiness census: 1,105 raw operations, 1,103 admitted, 2 rejected, 1,097
@@ -89,6 +97,9 @@ no credential, no execution authority and no merge happened.
   provenance_verified empty; 0 providers ready. A committed full-catalog
   regression links 1,066 unique candidate URLs to 1,265 links, events every
   candidate and makes all 11 providers ready under fresh synthetic receipts.
+- Receipt provenance: 10/10 collection endpoint counts match the raw catalog,
+  0 mismatches; Bybit standby has no count. Provenance pins remain unverified
+  because the source files are not committed.
 - `coordination/bus/` — session, summary, the event records and `INDEX.json`.
 
 ## Safeguards preserved

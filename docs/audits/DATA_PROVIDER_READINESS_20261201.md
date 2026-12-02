@@ -244,7 +244,7 @@ Evidence: `tests_engine/test_discovery_registry_federation.py`,
 `test_discovery_registry_*.py` group plus
 `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
-`tests/test_catalog_registry_ingest.py` pass on this branch (`234 passed`).
+`tests/test_catalog_registry_ingest.py` passed at the time (`234 passed`; a historical pass record).
 Reproducing the live snapshot after the repair returns
 `STANDBY_PREFERRED_OWNER` for bybit with zero qualification events, and
 `receipt_status` values for all ten collection receipts.
@@ -400,7 +400,7 @@ and no verifiable provenance hash. The two rejected entries are
 `quiver:get:/beta/live/insiders?ticker=` and
 `quiver:get:/beta/live/wallstreetbets?count_all=true`.
 
-Evidence: `249 passed` across `tests_engine/test_discovery_registry_*.py`,
+Historical pass evidence: `249 passed` across `tests_engine/test_discovery_registry_*.py`,
 `tests_engine/test_provider_readiness.py`,
 `tests_engine/test_coordination_bus_records.py` and
 `tests/test_catalog_registry_ingest.py`. New regressions cover a real path
@@ -413,3 +413,44 @@ reporting. A committed full-catalog regression links 1,066 unique candidate URLs
 to 1,265 links, asserts every admitted GET operation id is linked, emits an event
 for every candidate under fresh synthetic receipts and makes all eleven providers
 ready; this is behavior, not just the census predicate.
+
+## 9. Pass 5 — receipt and source provenance
+
+Pass 5 added two offline provenance checks without changing any authority state.
+
+First, each collection receipt's `endpoint_count` is compared with the raw
+catalog count for that provider. `readiness()` reports
+`receipt_endpoint_count`, `catalog_raw_operations` and
+`endpoint_count_matches_catalog` per provider, plus
+`endpoint_counts_matched`/`endpoint_count_mismatches` in the summary. A
+`COLLECTED_PARTIAL` receipt must declare the count; a missing field, or more
+verified operations than the declared count, is `MALFORMED_PROVIDER_EVIDENCE`.
+A known mismatch blocks both `ready` and `ACCESS_TESTED` without erasing
+`collection_fresh`. All ten collection receipts match the
+committed catalog exactly (alpaca 17, eodhd 88, fmp 230, fred 31, intrinio 248,
+massive 148, quiver 40, tickstream 33, tiingo 29, twelve 185); the Bybit
+owner-standby record has no endpoint count. The raw count deliberately includes
+quarantined and mutation operations, so Quiver's receipt still accounts for the
+two malformed entries and Twelve's for its one POST.
+
+Second, `ProviderFederator(..., provenance_dir=...)` can verify the catalog's
+declared source hashes from an operator-supplied directory, keeping vendor bytes
+out of the repository. The default remains the catalog's directory. In this
+repository `provenance_verified` is still empty because the three declared
+source files are not committed; a positive regression proves the verification
+branch with a matching digest, another proves the directory override, and
+wrong-digest/oversized sources are refused. Hashes are read with a 20 MB bound.
+
+Evidence: `259 passed` across `tests_engine/test_discovery_registry_*.py`,
+`tests_engine/test_provider_readiness.py`,
+`tests_engine/test_coordination_bus_records.py` and
+`tests/test_catalog_registry_ingest.py`. New regressions cover matching,
+mismatched, zero-provider and boolean endpoint counts, a missing mandatory
+count, verified operations exceeding the count, the live 10/10 match, external
+source-directory pin verification, a wrong-digest negative, a bounded oversized-source
+negative, and service regressions proving a mismatch or missing count records no
+`ACCESS_TESTED` event.
+
+Residual: endpoint-count agreement proves catalog/receipt accounting, not
+transport, entitlement or collection. Source pins remain external evidence; an
+empty `provenance_verified` is an explicit gap, not a pass.

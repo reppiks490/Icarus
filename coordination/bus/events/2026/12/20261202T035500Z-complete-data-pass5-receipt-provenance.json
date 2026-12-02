@@ -1,0 +1,58 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T035500Z-complete-data-pass5-receipt-provenance",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-02T03:55:00Z",
+  "type": "COMPLETE",
+  "phase": "data-pass-5-receipt-catalog-provenance",
+  "summary": "DATA pass 5 complete on isolated branch freebuff/4b0cdcfc958932111f212294. Added offline receipt-to-catalog provenance: each collection receipt endpoint_count is compared with the raw catalog count per provider, exposed as receipt_endpoint_count/catalog_raw_operations/endpoint_count_matches_catalog, with summary endpoint_counts_matched/endpoint_count_mismatches. A COLLECTED_PARTIAL receipt must declare endpoint_count; missing, contradictory (verified operations exceeding the count) or mismatched counts block ready and ACCESS_TESTED without erasing collection_fresh. The service regression proves a mismatched receipt records zero events. Live: 10/10 collection receipts match exactly (alpaca 17, eodhd 88, fmp 230, fred 31, intrinio 248, massive 148, quiver 40, tickstream 33, tiingo 29, twelve 185), 0 mismatches; Bybit owner standby has no count. Raw counts include quarantined and mutation operations, so Quiver accounts for its two malformed entries and Twelve for its POST. Added ProviderFederator(provenance_dir=...) so catalog source pins can be verified from an operator-supplied directory without committing vendor bytes; committed provenance_verified remains empty because the three declared source files are absent. Verification: 259 passed across the discovery-registry, readiness, coordination-bus and catalog-ingest suites. No provider calls, credentials, live arming, merges, canonical-bus writes or reserved paths. Owner state read: phone-pairing stopping point, full restart HELD, execution_authorized=false.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/discovery_registry/federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_provider_readiness.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/HANDOFF.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "259 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "endpoint counts: 10 matched, 0 mismatches; twelve 185/185, quiver 40/40 raw, bybit standby null",
+    "synthetic mismatch: endpoint_count 2 vs catalog 1 -> collection_fresh true, endpoint_count_matches_catalog false, ready false",
+    "provenance_dir override verifies a matching external source digest; default committed provenance_verified remains empty",
+    "docs/audits/DATA_PROVIDER_READINESS_20261201.md section 9 records the pass-5 checks and residual gap",
+    "service regression: endpoint_count 999 vs catalog 2 records 0 ACCESS_TESTED events; qualification stays DISCOVERED",
+    "mandatory count: missing endpoint_count or len(verified_operations) > endpoint_count is MALFORMED; readiness and evidence both refuse it",
+    "provenance read is bounded at 20 MB; wrong-digest and oversized external sources are not verified"
+  ],
+  "next_action": "Lead may review the isolated branch and relay the DATA handoff. Execution stays unauthorized; credentials, entitlement, ToS and committed catalog source pins remain external or unverified."
+}

@@ -19,7 +19,8 @@ def candidate(url="https://api.twelvedata.com/time_series", **kwargs):
                              canonical_name="Twelve Data", endpoint_or_tool_url=url, **kwargs)
 
 
-def files(tmp_path, *, status="COLLECTED_PARTIAL", pages=1, age=timedelta(minutes=5), **entry_extra):
+def files(tmp_path, *, status="COLLECTED_PARTIAL", pages=1, age=timedelta(minutes=5),
+          endpoint_count=2, **entry_extra):
     tmp_path.mkdir(parents=True, exist_ok=True)
     catalog = tmp_path / "catalog.json"
     catalog.write_text(json.dumps({"operations": [
@@ -30,7 +31,8 @@ def files(tmp_path, *, status="COLLECTED_PARTIAL", pages=1, age=timedelta(minute
     latest = tmp_path / "latest"
     latest.mkdir(parents=True, exist_ok=True)
     receipt = {"completed_at_utc": (NOW - age).isoformat(), "providers": {"twelve": {
-        "status": status, "collected_pages": pages, "substantive_work_performed": pages != 0, **entry_extra}}}
+        "status": status, "collected_pages": pages, "substantive_work_performed": pages != 0,
+        "endpoint_count": endpoint_count, **entry_extra}}}
     (latest / "twelve.json").write_text(json.dumps(receipt))
     return catalog, latest
 
@@ -58,7 +60,8 @@ def test_existing_provider_links_without_network_or_downloader_call(tmp_path, mo
 
 
 def test_openapi_path_parameter_matches_one_candidate_segment(tmp_path):
-    catalog, latest = files(tmp_path, verified_operations=["twelve:get:/aggs/{ticker}"])
+    catalog, latest = files(tmp_path, endpoint_count=3,
+                             verified_operations=["twelve:get:/aggs/{ticker}"])
     payload = json.loads(catalog.read_text())
     payload["operations"].append({"provider": "twelve", "id": "twelve:get:/aggs/{ticker}",
                                   "method": "GET", "path": "/aggs/{ticker}"})
@@ -71,7 +74,8 @@ def test_openapi_path_parameter_matches_one_candidate_segment(tmp_path):
 
 
 def test_openapi_path_parameter_does_not_match_multiple_segments(tmp_path):
-    catalog, latest = files(tmp_path, verified_operations=["twelve:get:/aggs/{ticker}"])
+    catalog, latest = files(tmp_path, endpoint_count=3,
+                             verified_operations=["twelve:get:/aggs/{ticker}"])
     payload = json.loads(catalog.read_text())
     payload["operations"].append({"provider": "twelve", "id": "twelve:get:/aggs/{ticker}",
                                   "method": "GET", "path": "/aggs/{ticker}"})
@@ -190,6 +194,52 @@ def test_exact_domain_and_provider_name_only_not_fuzzy_or_host_suffix(tmp_path):
     assert links == ()
 
 
+def test_missing_or_contradictory_endpoint_count_never_promotes_access(tmp_path):
+    f = federator(files(tmp_path / "missing", endpoint_count=None,
+                        verified_operations=["twelve:get:/time_series"]))
+    assert f.readiness()["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert f.evidence_events(f.links_for([candidate()])) == ()
+
+    f = federator(files(tmp_path / "contradictory", endpoint_count=1,
+                        verified_operations=["twelve:get:/time_series", "twelve:get:/quote"]))
+    assert f.readiness()["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert f.evidence_events(f.links_for([candidate()])) == ()
+
+
+def test_service_federation_does_not_promote_a_count_mismatch(tmp_path):
+    catalog, latest = files(tmp_path, age=timedelta(0), endpoint_count=999,
+                             verified_operations=["twelve:get:/time_series"])
+    receipt = json.loads((latest / "twelve.json").read_text())
+    receipt["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+    (latest / "twelve.json").write_text(json.dumps(receipt))
+    service = DiscoveryRegistryService(tmp_path)
+    service.store.upsert_candidates([candidate()])
+    result = service.federate_existing_providers(catalog, latest)
+    assert result["provider_links"] == 1
+    assert result["events_recorded"] == 0
+    assert result["readiness"]["providers"]["twelve"]["endpoint_count_matches_catalog"] is False
+    assert result["readiness"]["providers"]["twelve"]["ready"] is False
+    assert service.store.candidate(candidate().candidate_id).qualification_state is QualificationState.DISCOVERED
+    assert service.snapshot()["qualification_events"] == 0
+    service.close()
+
+
+def test_service_federation_does_not_promote_a_missing_count(tmp_path):
+    catalog, latest = files(tmp_path, age=timedelta(0), endpoint_count=None,
+                             verified_operations=["twelve:get:/time_series"])
+    receipt = json.loads((latest / "twelve.json").read_text())
+    receipt["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+    (latest / "twelve.json").write_text(json.dumps(receipt))
+    service = DiscoveryRegistryService(tmp_path)
+    service.store.upsert_candidates([candidate()])
+    result = service.federate_existing_providers(catalog, latest)
+    assert result["provider_links"] == 1
+    assert result["events_recorded"] == 0
+    assert result["readiness"]["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert service.store.candidate(candidate().candidate_id).qualification_state is QualificationState.DISCOVERED
+    service.close()
+
+
 def test_service_federation_is_idempotent_and_preserves_qualification(tmp_path):
     catalog, latest = files(tmp_path, age=timedelta(0),
                              verified_operations=["twelve:get:/time_series"])
@@ -230,7 +280,7 @@ def test_operation_denials_remain_separate_from_provider_aggregate(tmp_path):
     assert f.evidence_events(tuple(links.values())) == ()
 
 
-def bybit_files(tmp_path, *, verified_category="spot"):
+def bybit_files(tmp_path, *, verified_category="spot", endpoint_count=4):
     catalog, latest = files(tmp_path)
     catalog.write_text(json.dumps({"operations": [
         {"provider": "bybit", "id": f"bybit:get:/v5/market/kline:{category}",
@@ -243,7 +293,7 @@ def bybit_files(tmp_path, *, verified_category="spot"):
     (latest / "bybit.json").write_text(json.dumps({
         "completed_at_utc": NOW.isoformat(), "providers": {"bybit": {
             "status": "COLLECTED_PARTIAL", "collected_pages": 1,
-            "substantive_work_performed": True,
+            "substantive_work_performed": True, "endpoint_count": endpoint_count,
             "verified_operations": [f"bybit:get:/v5/market/kline:{verified_category}"],
         }}}))
     return catalog, latest
@@ -311,7 +361,7 @@ def test_indistinguishable_variant_descriptors_cannot_prove_access(tmp_path):
 
 
 def test_singleton_id_qualified_variant_still_requires_its_query_binding(tmp_path):
-    catalog, latest = bybit_files(tmp_path)
+    catalog, latest = bybit_files(tmp_path, endpoint_count=1)
     payload = json.loads(catalog.read_text())
     payload["operations"] = payload["operations"][:1]
     catalog.write_text(json.dumps(payload))
@@ -507,7 +557,7 @@ def test_forged_persisted_link_to_a_mutation_operation_cannot_qualify(tmp_path):
     latest.mkdir()
     receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
         "tickstream": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
-                       "substantive_work_performed": True,
+                       "substantive_work_performed": True, "endpoint_count": 2,
                        "verified_operations": ["tickstream:get:/bars",
                                                "tickstream:post:/exec/order"]}}}
     (latest / "tickstream.json").write_text(json.dumps(receipt))
@@ -542,6 +592,7 @@ def test_forged_query_match_on_a_persisted_link_cannot_qualify(tmp_path):
     receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
         "bybit": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
                   "substantive_work_performed": True, "credential_present": False,
+                  "endpoint_count": 2,
                   "verified_operations": ["bybit:get:/v5/market/kline:spot"]}}}
     (latest / "bybit.json").write_text(json.dumps(receipt))
     f = ProviderFederator(catalog, latest, now=lambda: NOW)
@@ -608,6 +659,7 @@ def test_real_catalog_path_template_links_with_empty_bindings_and_advances(tmp_p
         "providers": {"quiver": {
             "status": "COLLECTED_PARTIAL", "collected_pages": 2,
             "substantive_work_performed": True, "credential_present": False,
+            "endpoint_count": 40,
             "verified_operations": ["quiver:get:/beta/historical/allpatents/"]}}}))
     f = ProviderFederator(catalog, latest, now=lambda: NOW)
     url = module._PROVIDER_API_ORIGINS["quiver"] + "/beta/historical/allpatents/AAPL"
@@ -665,7 +717,8 @@ def test_malformed_operation_id_is_quarantined_not_ready(tmp_path):
         "completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(),
         "providers": {"twelve": {
             "status": "COLLECTED_PARTIAL", "collected_pages": 2,
-            "substantive_work_performed": True, "verified_operations": ["twelve:get"]}}}))
+            "substantive_work_performed": True, "endpoint_count": 1,
+            "verified_operations": ["twelve:get"]}}}))
     entry = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()["providers"]["twelve"]
     assert entry["collection_fresh"] is True
     assert entry["advanceable_operations"] == 0
@@ -750,6 +803,7 @@ def test_link_bindings_are_rederived_from_its_recorded_candidate_url(tmp_path):
     receipt = {"completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(), "providers": {
         "bybit": {"status": "COLLECTED_PARTIAL", "collected_pages": 2,
                   "substantive_work_performed": True, "credential_present": False,
+                  "endpoint_count": 2,
                   "verified_operations": ["bybit:get:/v5/market/kline:spot"]}}}
     (latest / "bybit.json").write_text(json.dumps(receipt))
     f = ProviderFederator(catalog, latest, now=lambda: NOW)
@@ -771,6 +825,7 @@ def test_every_admitted_get_links_and_can_advance_under_fresh_receipts(tmp_path)
     latest.mkdir()
     f = ProviderFederator(catalog_path, latest, now=lambda: NOW)
     operations = f._operations()
+    raw_counts = f._catalog_meta["raw_operations_by_provider"]
     candidate_urls = set()
     for provider, entries in operations.items():
         for operation in entries:
@@ -790,6 +845,7 @@ def test_every_admitted_get_links_and_can_advance_under_fresh_receipts(tmp_path)
             "providers": {provider: {
                 "status": "COLLECTED_PARTIAL", "collected_pages": 2,
                 "substantive_work_performed": True, "credential_present": False,
+                "endpoint_count": raw_counts[provider],
                 "verified_operations": verified}}}))
     f = ProviderFederator(catalog_path, latest, now=lambda: NOW)
     links = f.links_for(candidates.values())
@@ -824,6 +880,7 @@ def test_real_catalog_round_trip_through_service_and_store(tmp_path):
     receipt = {"completed_at_utc": datetime.now(timezone.utc).isoformat(), "providers": {
         "twelve": {"status": "COLLECTED_PARTIAL", "collected_pages": 3,
                    "substantive_work_performed": True, "credential_present": True,
+                   "endpoint_count": 185,
                    "verified_operations": ["twelve:get:/time_series", "twelve:get:/quote"]}}}
     (latest / "twelve.json").write_text(json.dumps(receipt))
     candidates = [candidate(url) for url in urls]

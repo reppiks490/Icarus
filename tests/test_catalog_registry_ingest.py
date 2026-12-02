@@ -180,7 +180,7 @@ def test_cli_federates_local_receipts_without_downloader_calls(tmp_path, host, q
     latest.mkdir(parents=True)
     (latest / "twelve.json").write_text(json.dumps({"completed_at_utc": datetime.now(timezone.utc).isoformat(),
         "providers": {"twelve": {"status": "COLLECTED_PARTIAL", "collected_pages": 1,
-                                    "substantive_work_performed": True,
+                                    "substantive_work_performed": True, "endpoint_count": 1,
                                     "verified_operations": ["twelve:get:/quote"]}}}))
     payload = PAYLOAD.replace(b"https://example.com", f"https://{host}/quote".encode())
     result = run(tmp_path, run_id="federated", catalog_ids=["api-mega-list"], client=FakeClient(payload))

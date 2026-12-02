@@ -25,7 +25,9 @@ OPERATIONS = [
 
 
 def collection(provider, *, status="COLLECTED_PARTIAL", pages=1, substantive=None,
-               minutes=5, verified=(), blocked=(), credential=True):
+               minutes=5, verified=(), blocked=(), credential=True, endpoint_count="auto"):
+    if endpoint_count == "auto":
+        endpoint_count = sum(operation["provider"] == provider for operation in OPERATIONS)
     return {
         "schema_version": "provider-collection-receipt-v1",
         "completed_at_utc": (NOW - timedelta(minutes=minutes)).isoformat(),
@@ -34,6 +36,7 @@ def collection(provider, *, status="COLLECTED_PARTIAL", pages=1, substantive=Non
             "collected_pages": pages,
             "substantive_work_performed": pages > 0 if substantive is None else substantive,
             "credential_present": credential,
+            "endpoint_count": endpoint_count,
             "verified_operations": list(verified),
             "blocked": list(blocked),
         }},
@@ -94,6 +97,58 @@ def test_fresh_collection_without_a_verified_operation_cannot_advance(tmp_path):
     assert entry["advanceable_operations"] == 0
     assert result["summary"]["collection_fresh"] == 1
     assert result["summary"]["ready"] == 0
+
+
+def test_receipt_endpoint_count_must_match_the_catalog_raw_count(tmp_path):
+    matching = projection(tmp_path / "matching", {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"], endpoint_count=1)})
+    entry = matching["providers"]["twelve"]
+    assert entry["receipt_endpoint_count"] == 1
+    assert entry["catalog_raw_operations"] == 1
+    assert entry["endpoint_count_matches_catalog"] is True
+    assert entry["ready"] is True
+    assert matching["summary"]["endpoint_counts_matched"] == 1
+    assert matching["summary"]["endpoint_count_mismatches"] == 0
+
+    mismatched = projection(tmp_path / "mismatched", {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"], endpoint_count=2)})
+    entry = mismatched["providers"]["twelve"]
+    assert entry["collection_fresh"] is True
+    assert entry["endpoint_count_matches_catalog"] is False
+    assert entry["ready"] is False
+    assert mismatched["summary"]["endpoint_counts_matched"] == 0
+    assert mismatched["summary"]["endpoint_count_mismatches"] == 1
+
+
+def test_zero_operation_provider_is_compared_as_zero_not_missing(tmp_path):
+    result = projection(tmp_path, {"twelve": collection("twelve", endpoint_count=0)},
+                        operations=[{"provider": "tickstream", "id": "tickstream:get:/bars",
+                                     "method": "GET", "path": "/bars"}])
+    entry = result["providers"]["twelve"]
+    assert entry["catalog_raw_operations"] == 0
+    assert entry["endpoint_count_matches_catalog"] is True
+    assert result["catalog"]["raw_operations_by_provider"]["twelve"] == 0
+
+
+def test_collection_receipt_must_declare_an_endpoint_count(tmp_path):
+    result = projection(tmp_path, {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"], endpoint_count=None)})
+    assert result["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert result["providers"]["twelve"]["ready"] is False
+
+
+def test_verified_operations_cannot_exceed_the_declared_endpoint_count(tmp_path):
+    result = projection(tmp_path / "contradictory", {"twelve": collection(
+        "twelve", pages=2, endpoint_count=1,
+        verified=["twelve:get:/time_series", "twelve:get:/quote"])})
+    assert result["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+
+
+def test_malformed_receipt_endpoint_count_is_bounded(tmp_path):
+    result = projection(tmp_path, {"twelve": collection(
+        "twelve", pages=2, verified=["twelve:get:/time_series"], endpoint_count=True)})
+    assert result["providers"]["twelve"]["status"] == "MALFORMED_PROVIDER_EVIDENCE"
+    assert result["providers"]["twelve"]["ready"] is False
 
 
 def test_verified_operations_outside_the_catalog_cannot_make_a_receipt_ready(tmp_path):
@@ -239,7 +294,7 @@ def test_real_catalog_path_template_read_is_linkable_and_ready(tmp_path):
     latest = tmp_path / "latest"
     latest.mkdir()
     (latest / "quiver.json").write_text(json.dumps(
-        collection("quiver", pages=2, verified=[newest["id"]])))
+        collection("quiver", pages=2, verified=[newest["id"]], endpoint_count=40)))
     entry = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()["providers"]["quiver"]
     assert entry["collection_fresh"] is True
     assert entry["verified_operations"] == 1
@@ -275,6 +330,8 @@ def test_real_catalog_census_accounts_for_every_get_and_mutation():
         "massive": "massive-openapi.json"}
     # The source files are not committed, so no declared hash is verifiable.
     assert census["provenance_verified"] == []
+    assert census["raw_operations_by_provider"]["twelve"] == 185
+    assert census["raw_operations_by_provider"]["quiver"] == 40
 
 
 def test_readiness_verifies_a_committed_provenance_source(tmp_path):
@@ -291,6 +348,54 @@ def test_readiness_verifies_a_committed_provenance_source(tmp_path):
     result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
     assert result["catalog"]["provenance_sources"] == {"twelve": "source.json"}
     assert result["catalog"]["provenance_verified"] == ["twelve"]
+
+
+def test_provenance_source_directory_can_live_outside_the_catalog(tmp_path):
+    source_dir = tmp_path / "sources"
+    source_dir.mkdir()
+    source = source_dir / "spec.json"
+    source.write_text('{"openapi": "3.1.0"}')
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    catalog_dir = tmp_path / "catalog"
+    catalog_dir.mkdir()
+    catalog = catalog_dir / "catalog.json"
+    catalog.write_text(json.dumps({
+        "operations": OPERATIONS,
+        "provenance": {"twelve": {"file": "spec.json", "sha256": digest}},
+    }))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW,
+                               provenance_dir=source_dir).readiness()
+    assert result["catalog"]["provenance_verified"] == ["twelve"]
+    default = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert default["catalog"]["provenance_verified"] == []
+
+    source.write_text('{"openapi": "stale"}')
+    stale = ProviderFederator(catalog, latest, now=lambda: NOW,
+                              provenance_dir=source_dir).readiness()
+    assert stale["catalog"]["provenance_verified"] == []
+
+
+def test_oversized_provenance_source_is_not_hashed_or_verified(tmp_path, monkeypatch):
+    from icarus_engine.discovery_registry import federation
+    source_dir = tmp_path / "sources"
+    source_dir.mkdir()
+    source = source_dir / "spec.json"
+    source.write_text("x" * 17)
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    monkeypatch.setattr(federation, "_MAX_PROVENANCE_BYTES", 16)
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({
+        "operations": OPERATIONS,
+        "provenance": {"twelve": {"file": "spec.json", "sha256": digest}},
+    }))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW,
+                               provenance_dir=source_dir).readiness()
+    assert result["catalog"]["provenance_sources"] == {"twelve": "spec.json"}
+    assert result["catalog"]["provenance_verified"] == []
 
 
 def test_readiness_reports_an_incomplete_licensing_ledger(tmp_path):
@@ -328,5 +433,10 @@ def test_real_committed_receipts_project_consistently():
     assert summary["ready"] == sum(entry["ready"] for entry in providers.values())
     assert summary["blocked"] == sum(str(entry["receipt_status"] or "").startswith("BLOCKED")
                                      for entry in providers.values())
+    assert summary["endpoint_counts_matched"] == 10
+    assert summary["endpoint_count_mismatches"] == 0
+    assert providers["bybit"]["endpoint_count_matches_catalog"] is None
+    assert all(entry["endpoint_count_matches_catalog"] is True
+               for provider, entry in providers.items() if provider != "bybit")
     for entry in providers.values():
         assert entry["ready"] is False or entry["advanceable_operations"] >= 1

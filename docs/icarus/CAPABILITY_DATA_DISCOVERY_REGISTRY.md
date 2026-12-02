@@ -128,13 +128,25 @@ linkable-GET counts, unlinkable GETs, non-GET operations, id/route mismatches,
 unmapped and rejected provider operations and declared/verified provenance
 sources; it is a coverage view, never access evidence. Credential presence, authentication failure, owner
 standby and staleness never satisfy either, and a candidate still needs its own
-matching link. Each provider also carries its recorded stance under
+matching link. Each collection receipt's `endpoint_count` is compared with the raw catalog
+count for that provider through `receipt_endpoint_count`,
+`catalog_raw_operations` and `endpoint_count_matches_catalog`. A
+`COLLECTED_PARTIAL` receipt must declare the count (missing, negative, boolean
+or contradictory counts are malformed); a known mismatch blocks both `ready`
+and `ACCESS_TESTED` without changing `collection_fresh`, and the summary counts
+matched/mismatched receipts. The raw count includes quarantined and mutation
+operations. Each provider also carries its recorded stance under
 `recorded_stance` (licence class, production-data and redistribution stances,
 review and cited evidence), with `licensing_status`/`licensing_reviewed` at the
 document level; a stance never changes `ready`. `federate_existing_providers` returns the projection as
 `readiness`, and its `execution_authorized`/`production_decision_authorized`
 flags stay false. The projection is a receipt view, not monitoring and not
 entitlement.
+
+Catalog provenance hashes are verified from the catalog directory by default,
+or from an operator-supplied `provenance_dir` when vendor sources are kept
+out-of-tree; missing source bytes leave `provenance_verified` empty rather than
+claiming a pin.
 
 `config/provider_licensing.json` is the single licensing ledger for the eleven
 shared collector providers, read by

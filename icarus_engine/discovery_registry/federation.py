@@ -15,6 +15,17 @@ from .licensing import snapshot as licensing_snapshot
 from .normalize import normalize_name, normalize_url
 
 
+_MAX_CATALOG_BYTES = 20_000_000
+_MAX_PROVENANCE_BYTES = 20_000_000
+
+
+def _bounded_sha256(path: Path, limit: int) -> str | None:
+    """Hash a file without reading an unbounded source into memory."""
+    with path.open("rb") as handle:
+        payload = handle.read(limit + 1)
+    return None if len(payload) > limit else hashlib.sha256(payload).hexdigest()
+
+
 PROVIDER_DOMAINS = {
     "massive": ("api.massive.com", "massive.com", "polygon.io"),
     "twelve": ("api.twelvedata.com", "twelvedata.com"),
@@ -181,9 +192,13 @@ def _owner_standby(receipt, provider: str) -> dict:
 
 class ProviderFederator:
     def __init__(self, endpoint_catalog_path: Path, latest_dir: Path,
-                 *, now: Callable[[], datetime] | None = None):
+                 *, now: Callable[[], datetime] | None = None,
+                 provenance_dir: Path | None = None):
         self.endpoint_catalog_path = Path(endpoint_catalog_path)
         self.latest_dir = Path(latest_dir)
+        # Vendor source bytes stay outside the repository; an operator can point
+        # at a downloaded source directory to verify the catalog's pins offline.
+        self.provenance_dir = Path(provenance_dir) if provenance_dir is not None else None
         self._now = now or (lambda: datetime.now(timezone.utc))
         self._operations_cache = None
         self._catalog_meta = None
@@ -195,6 +210,7 @@ class ProviderFederator:
                   "receipt_fresh": None, "preferred_repository": None,
                   "credential_present": None, "completed_at_utc": None,
                   "collected_pages": 0, "substantive_work_performed": False,
+                  "endpoint_count": None,
                   "verified_operations": (), "operation_blockers": {}}
         try:
             with path.open("rb") as handle:
@@ -219,6 +235,11 @@ class ProviderFederator:
                 raise ValueError("malformed pages")
             if not isinstance(substantive, bool):
                 raise ValueError("malformed substantive flag")
+            endpoint_count = entry.get("endpoint_count")
+            if endpoint_count is not None and (
+                    isinstance(endpoint_count, bool) or not isinstance(endpoint_count, int)
+                    or endpoint_count < 0):
+                raise ValueError("malformed endpoint count")
             credential = entry.get("credential_present")
             if credential is not None and not isinstance(credential, bool):
                 raise ValueError("malformed credential flag")
@@ -231,9 +252,15 @@ class ProviderFederator:
                         or len(operation) > 2048):
                     raise ValueError("wrong provider verified operation")
                 verified_operations.add(operation)
+            if endpoint_count is not None and len(verified_operations) > endpoint_count:
+                raise ValueError("verified operations exceed endpoint count")
             status = entry["status"]
             if status not in _BLOCKERS | {"COLLECTED_PARTIAL"}:
                 raise ValueError("unrecognized collector status")
+            # A current collection receipt must account for its catalog rows;
+            # otherwise deleting one field would bypass the provenance gate.
+            if status == "COLLECTED_PARTIAL" and endpoint_count is None:
+                raise ValueError("missing endpoint count")
             blocked = entry.get("blocked", [])
             if not isinstance(blocked, list) or len(blocked) > 10_000:
                 raise ValueError("malformed operation blockers")
@@ -252,6 +279,7 @@ class ProviderFederator:
                 raise ValueError("future receipt")
             result.update(completed_at_utc=completed, collected_pages=pages,
                           substantive_work_performed=substantive,
+                          endpoint_count=endpoint_count,
                           credential_present=credential,
                           verified_operations=tuple(sorted(verified_operations)),
                           operation_blockers={operation: sorted(codes) for operation, codes in operation_blockers.items()},
@@ -269,8 +297,8 @@ class ProviderFederator:
         if self._operations_cache is not None:
             return self._operations_cache
         with self.endpoint_catalog_path.open("rb") as handle:
-            raw = handle.read(20_000_001)
-        if len(raw) > 20_000_000:
+            raw = handle.read(_MAX_CATALOG_BYTES + 1)
+        if len(raw) > _MAX_CATALOG_BYTES:
             raise ValueError("provider catalog limit")
         catalog = _strict_json(raw)
         raw_operations = catalog["operations"]
@@ -280,6 +308,7 @@ class ProviderFederator:
         seen_ids = set()
         unmapped: dict[str, int] = {}
         rejected: list[str] = []
+        raw_by_provider: dict[str, int] = {}
         for operation in raw_operations:
             if not isinstance(operation, dict):
                 raise ValueError("malformed provider operation")
@@ -292,6 +321,7 @@ class ProviderFederator:
                 raise ValueError("duplicate provider operation id")
             seen_ids.add(operation_id)
             provider = operation_id.split(":", 1)[0]
+            raw_by_provider[provider] = raw_by_provider.get(provider, 0) + 1
             declared = operation.get("provider")
             if declared is not None and declared != provider:
                 raise ValueError("provider operation identity mismatch")
@@ -380,8 +410,10 @@ class ProviderFederator:
                     continue
                 provenance_sources[provider] = filename
                 try:
-                    source = self.endpoint_catalog_path.parent / filename
-                    if source.is_file() and hashlib.sha256(source.read_bytes()).hexdigest() == digest:
+                    source_root = self.provenance_dir or self.endpoint_catalog_path.parent
+                    source = source_root / filename
+                    if (source.is_file()
+                            and _bounded_sha256(source, _MAX_PROVENANCE_BYTES) == digest):
                         provenance_verified.append(provider)
                 except OSError:
                     pass
@@ -394,6 +426,7 @@ class ProviderFederator:
             "provenance_sources": dict(sorted(provenance_sources.items())),
             "provenance_verified": sorted(provenance_verified),
             "operations_total": len(raw_operations),
+            "raw_operations_by_provider": dict(sorted(raw_by_provider.items())),
             "rejected_operations": len(rejected),
             "rejected_operation_ids": rejected[:20],
             "unmapped_operations": sum(unmapped.values()),
@@ -485,6 +518,9 @@ class ProviderFederator:
         methods: dict[str, int] = {}
         for operation in entries:
             methods[operation["method"]] = methods.get(operation["method"], 0) + 1
+        raw_counts = dict(meta.get("raw_operations_by_provider") or {})
+        for provider in PROVIDER_DOMAINS:
+            raw_counts.setdefault(provider, 0)
         return {
             "schema_version": meta.get("schema_version"),
             "completeness": meta.get("completeness"),
@@ -492,6 +528,7 @@ class ProviderFederator:
             "provenance_providers": list(meta.get("provenance_providers") or []),
             "provenance_sources": dict(meta.get("provenance_sources") or {}),
             "provenance_verified": list(meta.get("provenance_verified") or []),
+            "raw_operations_by_provider": dict(sorted(raw_counts.items())),
             "raw_operations_total": meta.get("operations_total", len(entries)),
             "operations_total": len(entries),
             "rejected_operations": meta.get("rejected_operations", 0),
@@ -548,6 +585,8 @@ class ProviderFederator:
                                 and receipt["receipt_fresh"] is True
                                 and receipt["substantive_work_performed"] is True
                                 and receipt["collected_pages"] >= 1)
+            catalog_raw = self._catalog_raw_count(provider) if catalog_available else None
+            endpoint_match = self._endpoint_matches(provider, receipt)
             advanceable = [operation for operation in receipt["verified_operations"]
                            if operation in linkable
                            and not receipt["operation_blockers"].get(operation)]
@@ -563,6 +602,9 @@ class ProviderFederator:
                 "substantive_work_performed": receipt["substantive_work_performed"],
                 "verified_operations": len(receipt["verified_operations"]),
                 "advanceable_operations": len(advanceable),
+                "receipt_endpoint_count": receipt["endpoint_count"],
+                "catalog_raw_operations": catalog_raw,
+                "endpoint_count_matches_catalog": endpoint_match,
                 "catalog_operations": len(operations.get(provider, ())),
                 "catalog_linkable_operations": sum(
                     operation["method"] in _READ_METHODS
@@ -572,7 +614,7 @@ class ProviderFederator:
                                        for operation, codes in receipt["operation_blockers"].items()},
                 "operation_blocker_count": sum(len(codes) for codes in receipt["operation_blockers"].values()),
                 "collection_fresh": collection_fresh,
-                "ready": collection_fresh and bool(advanceable),
+                "ready": collection_fresh and bool(advanceable) and endpoint_match is not False,
                 "recorded_stance": None if provider not in stances else {
                     "license_class": stances[provider]["license_class"],
                     "redistribution_stance": stances[provider]["redistribution"],
@@ -603,12 +645,30 @@ class ProviderFederator:
                 "missing_or_malformed": sum(item["status"] in {"MISSING_PROVIDER_EVIDENCE",
                                                              "MALFORMED_PROVIDER_EVIDENCE"}
                                            for item in providers.values()),
+                "endpoint_counts_matched": sum(
+                    item["endpoint_count_matches_catalog"] is True
+                    for item in providers.values()),
+                "endpoint_count_mismatches": sum(
+                    item["endpoint_count_matches_catalog"] is False
+                    for item in providers.values()),
             },
             "execution_authorized": False,
             "production_decision_authorized": False,
             "note": ("Credential presence is not authentication, entitlement or collection, "
                      "and a licensing stance is recorded rights metadata, not runtime authority."),
         }
+
+    def _catalog_raw_count(self, provider: str) -> int | None:
+        """Raw catalog rows for a provider; `None` only when no census exists."""
+        raw = (self._catalog_meta or {}).get("raw_operations_by_provider")
+        return None if not isinstance(raw, dict) else raw.get(provider, 0)
+
+    def _endpoint_matches(self, provider: str, receipt: dict) -> bool | None:
+        """Compare a receipt's count with the raw census; `None` is unverified."""
+        raw = self._catalog_raw_count(provider)
+        if receipt["endpoint_count"] is None or raw is None:
+            return None
+        return receipt["endpoint_count"] == raw
 
     def evidence_events(self, links: Iterable[ProviderLink]) -> tuple[QualificationEvent, ...]:
         links = tuple(links)
@@ -666,6 +726,10 @@ class ProviderFederator:
                 or receipt["collected_pages"] < 1
                 or receipt["substantive_work_performed"] is not True
                 or receipt["status"] != "COLLECTED_PARTIAL"):
+                continue
+            # A counted receipt that contradicts the current catalog must not
+            # promote access evidence, even if readiness is consulted separately.
+            if self._endpoint_matches(link.provider_id, receipt) is False:
                 continue
             if (link.metadata.get("operation_path_match") not in {"EXACT", "TEMPLATE"}
                 or link.operation_id not in receipt["verified_operations"]
