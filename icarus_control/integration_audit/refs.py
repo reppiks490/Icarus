@@ -29,14 +29,23 @@ _SHORTSTAT = re.compile(
 )
 
 
+class RefsError(ValueError):
+    """A git query needed for the ref snapshot failed."""
+
+
 def _git(root: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(root), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip().splitlines()
+        message = detail[-1] if detail else f"exit {exc.returncode}"
+        raise RefsError(f"git {' '.join(args)} failed: {message}") from exc
     return result.stdout.strip()
 
 
@@ -67,20 +76,77 @@ def _authors(root: Path, base: str, ref: str) -> dict[str, int]:
     return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
 
 
+def _cloud_landing(root: Path, branch_tips: set[str]) -> dict[str, Any]:
+    """Read the five Freebuff cloud refs, including empty marker commits."""
+    raw = _git(
+        root,
+        "for-each-ref",
+        "--format=%(refname) %(objectname:short)",
+        "refs/freebuff/landing/*/cloud",
+    )
+    commits: list[dict[str, Any]] = []
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        ref, tip = line.split(" ", 1)
+        if tip in branch_tips:
+            continue
+        parents = _git(root, "show", "-s", "--format=%P", tip).split()
+        parent = parents[0][:8] if parents else ""
+        if parent:
+            files, insertions, deletions = _shortstat(root, "diff", "--shortstat", parent, tip)
+        else:
+            files, insertions, deletions = 0, 0, 0
+        commits.append({
+            "commit": tip,
+            "ref": ref,
+            "parent": parent,
+            "files": files,
+            "insertions": insertions,
+            "deletions": deletions,
+            "empty": files == 0 and insertions == 0 and deletions == 0,
+        })
+    commits.sort(key=lambda item: (item["commit"], item["ref"]))
+    snapshot = next((item for item in commits if not item["empty"]), None)
+    return {
+        "commits": commits,
+        "snapshot_commit": (snapshot or {}).get("commit"),
+        "snapshot_parent": (snapshot or {}).get("parent"),
+        "snapshot_files": (snapshot or {}).get("files", 0),
+        "snapshot_insertions": (snapshot or {}).get("insertions", 0),
+        "snapshot_deletions": (snapshot or {}).get("deletions", 0),
+        "empty_markers": [item["commit"] for item in commits if item["empty"]],
+    }
+
+
 def snapshot_refs(root: str | Path = ".", base: str = "HEAD") -> dict[str, Any]:
     """Return the live out-of-HEAD ref view, with ``base`` as the behind base."""
     root = Path(root)
+    _git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
     head = _git(root, "rev-parse", "--short", "HEAD")
     branches: list[dict[str, Any]] = []
     lane_commits = 0
     file_changes = 0
     insertions = 0
     deletions = 0
+    branch_tips: set[str] = set()
     for name, ref in BRANCHES:
-        tip = _git(root, "rev-parse", "--short", ref)
-        ahead = _count(root, "rev-list", "--count", f"{base}..{ref}")
-        behind = _count(root, "rev-list", "--count", f"{ref}..{base}")
-        files, added, removed = _shortstat(root, "diff", "--shortstat", f"{base}...{ref}")
+        try:
+            tip = _git(root, "rev-parse", "--short", ref)
+            ahead = _count(root, "rev-list", "--count", f"{base}..{ref}")
+            behind = _count(root, "rev-list", "--count", f"{ref}..{base}")
+            files, added, removed = _shortstat(root, "diff", "--shortstat", f"{base}...{ref}")
+            authors = _authors(root, base, ref)
+            areas = _areas(root, base, ref)
+        except RefsError as exc:
+            branches.append({
+                "name": name,
+                "ref": ref,
+                "missing": True,
+                "error": str(exc),
+            })
+            continue
+        branch_tips.add(tip)
         lane_commits += ahead
         file_changes += files
         insertions += added
@@ -91,12 +157,13 @@ def snapshot_refs(root: str | Path = ".", base: str = "HEAD") -> dict[str, Any]:
             "tip": tip,
             "ahead": ahead,
             "behind": behind,
-            "authors": _authors(root, base, ref),
+            "authors": authors,
             "files_changed": files,
             "insertions": added,
             "deletions": removed,
-            "areas": _areas(root, base, ref),
+            "areas": areas,
         })
+    cloud = _cloud_landing(root, branch_tips)
     outside = len([line for line in _git(root, "rev-list", "--all", "--not", "HEAD").splitlines() if line])
     all_refs = _count(root, "rev-list", "--count", "--all")
     return {
@@ -106,11 +173,12 @@ def snapshot_refs(root: str | Path = ".", base: str = "HEAD") -> dict[str, Any]:
         "outside_head": {
             "commits": outside,
             "lane_commits": lane_commits,
-            "cloud_commits": max(0, outside - lane_commits),
+            "cloud_commits": len(cloud["commits"]),
             "file_changes": file_changes,
             "insertions": insertions,
             "deletions": deletions,
             "branches": branches,
+            "cloud_landing": cloud,
         },
         "all_refs_commits": all_refs,
     }
@@ -148,6 +216,19 @@ def check_refs(
         if expected is None:
             problems.append(f"{branch['name']}: missing from the recorded snapshot")
             continue
+        if branch.get("missing"):
+            problems.append(f"{branch['name']}: missing from the live repository")
+            continue
         for field in ("tip", "ahead", "behind", "files_changed", "insertions", "deletions"):
             _compare(problems, f"{branch['name']}.{field}", expected.get(field), branch[field])
+    recorded_cloud = recorded.get("cloud_landing") or {}
+    live_cloud = live.get("cloud_landing") or {}
+    for field in ("snapshot_commit", "snapshot_parent", "snapshot_files", "snapshot_insertions", "snapshot_deletions"):
+        _compare(problems, f"cloud_landing.{field}", recorded_cloud.get(field), live_cloud.get(field))
+    _compare(
+        problems,
+        "cloud_landing.empty_markers",
+        sorted(recorded_cloud.get("empty_markers") or []),
+        sorted(live_cloud.get("empty_markers") or []),
+    )
     return problems

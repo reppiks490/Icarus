@@ -2,6 +2,7 @@
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-integration-worker-4",
   "completed_at_utc": "2026-12-02T04:37:00Z",
+  "corrected_at_utc": "2026-12-02T05:18:30Z",
   "result": "complete",
   "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
   "publication_channel": "LOCAL_MIRROR_ONLY",
@@ -16,9 +17,9 @@
     "last merge 5a6adddd 2026-10-25; November 1,130/1,131 commits are github-actions",
     "DATA revert: 6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33, not the revert",
     "259 and 29 reproduced at 47c1ab68/fb01bbf5; DATA 10 conflicts unchanged",
-    "outside HEAD at 05:10:18Z: 83 = 78 lane commits (LEAD 20, DATA 13, RELIABILITY 13, SCIENCE 32) + 5 cloud-landing (one 86-file desktop snapshot, four empty); none are ancestors; 44-event receipt covers DATA/REL only",
+    "outside HEAD is a timestamped ref snapshot in HISTORY.json §8; run refs --check before relying on it; 44-event receipt covers DATA/REL only",
     "staged campaign union: 3 sessions, 44 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with LEAD 4/56/2 active 2/terminal 2/stale 1",
-    "report exit 0 at 2026-12-02T05:10:30Z; receipt carries the 04:02:49Z head snapshot"
+    "report exit 0 at 2026-12-02T05:18:30Z; receipt carries the 04:02:49Z head snapshot"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",
