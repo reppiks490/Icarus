@@ -45,7 +45,7 @@
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:c221d7c887bbbcc77166973cf23923e390db6cf10ba0174f8784c6a87f636f67",
+    "record_digest": "sha256:b697815a1b91ff23e74c2f5426984c79076dcf32342457cce914dd6352b32621",
     "root": "coordination\\bus",
     "roots": [
       "coordination\\bus",
@@ -54,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:f985f9b9d9a309aefd4a4774f3c6ce2d602f98727fb3a3e8a925a7dcdc67f5ca",
+  "packet_digest": "sha256:4904fc68aaf6531feb1c9e49927188917fa0b46a561bddffb10510b8b66d0187",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -363,7 +363,6 @@
         "[summary 2026-12-02T04:37:00Z] 259 and 29 reproduced at 47c1ab68/fb01bbf5; DATA 10 conflicts unchanged",
         "[summary 2026-12-02T04:37:00Z] outside HEAD is a timestamped ref snapshot in HISTORY.json §8; run refs --check before relying on it; 44-event receipt covers DATA/REL only",
         "[summary 2026-12-02T04:37:00Z] staged campaign union: 3 sessions, 44 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with LEAD 4/56/2 active 2/terminal 2/stale 1",
-        "[summary 2026-12-02T04:37:00Z] report exit 0 at 2026-12-02T05:18:30Z; receipt carries the 04:02:49Z head snapshot",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "[2026-12-01T19:23:10Z CLAIM] DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
