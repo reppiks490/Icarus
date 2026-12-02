@@ -110,24 +110,41 @@ regression for a `cached` feed and a still-`FAILING` malformed feed; a live reco
 - D2–D4 remain the owner's decisions. No main push, merge, provider call, credential or live
   arming was performed in this sweep.
 
-## CI confirmation for commit `c442441b` (added 16:55Z)
+## Consolidated CI proof
 
-Run `46926543877`, workflow `tests`, event `push`, branch
-`freebuff/5c9b5e4115b40807a0a3b8c9`, head `c442441b8af108d578cc652e2925b41ac9a1a09b`,
-started 2026-12-02T16:33:19Z. Read from the public run and job pages after the
-unauthenticated API limit was exhausted (badge caching still said `failing` after the run
-completed, so the run page and job pages are the evidence):
+Both coordination commits were read job by job from the public run and job pages (the
+unauthenticated API limit was exhausted, and the workflow badge kept serving a cached
+`failing` after both runs had completed, so the pages are the evidence).
 
-| Job | Id | Conclusion |
-|---|---|---|
-| `engine` | 143622867331 | success — all 14 steps, including the full `tests_engine` suite, `doctor`, plant setup |
-| `mobile` | 143622867528 | success — `npm ci`, `npx expo install --check`, `typecheck`, iOS and Android exports |
-| `engine-windows-python310-restart-setup` | 143622867572 | success |
-| `engine-windows` | 143622867669 | success — completed 16:53:50Z, full Windows suite |
+### `c442441b` — run `46926543877`, event `push`, started 2026-12-02T16:33:19Z
 
-The run page renders `aria-label="completed successfully"` and `Status Success`, so the
-branch tip `c442441b` is green on all four jobs. The Expo refresh is what changed the
-`mobile` job from failure to success; its log-free conclusion is visible step by step.
+Run conclusion: `completed successfully` (`aria-label="completed successfully"`, `Status Success`).
+
+| Job | Id | Steps | Conclusion |
+|---|---|---|---|
+| `engine` | 143622867331 | 14 | success — full `tests_engine`, `doctor`, plant setup |
+| `mobile` | 143622867528 | 11 | success — `npm ci`, `expo install --check`, `typecheck`, iOS and Android exports |
+| `engine-windows-python310-restart-setup` | 143622867572 | 7 | success |
+| `engine-windows` | 143622867669 | 13 | success — completed 16:53:50Z, full Windows suite |
+
+### `34c3c6a5` — current coordination tip, run `46929819112`, event `push`, started 2026-12-02T16:55:13Z
+
+Run conclusion: `completed successfully`, completed 2026-12-02T17:28:41Z.
+
+| Job | Id | Steps | Conclusion |
+|---|---|---|---|
+| `engine` | 143634969716 | 14 | success |
+| `mobile` | 143634969975 | 11 | success |
+| `engine-windows-python310-restart-setup` | 143634969595 | 7 | success |
+| `engine-windows` | 143634969969 | 13 | success |
+
+Every job on both commits reports success on every step. The Expo refresh is what turned
+the `mobile` job from red to green; the recorded step lists show it directly.
+
+The Engine branch from the section below is packaged so it survives this sandbox:
+[ENGINE_FIX_RECEIPT_20261202.md](../engine-fix/ENGINE_FIX_RECEIPT_20261202.md), with a
+1,612-byte bundle (`9c90e254…f862c4`) whose restore was executed on a clean public clone
+and reproduced `e3ff4b79` with its 26 tests and the 20 OK / 34 DEGRADED recount.
 
 ## Engine branch state and its push blocker
 
@@ -144,7 +161,16 @@ There is no `gh`, no credential helper, no `~/.netrc`, `~/.git-credentials` or
 `reppiks490/Icarus` repository is pushable from this workspace, via the host's managed
 credential; the Engine repository is not. The owner can reproduce the branch exactly with
 `git am coordination/patches/engine-sentinel-cached-verdict-20261202.patch` on Engine `main`,
-or grant `contents:write` on `Icarus-engine` and Talos will push and open the PR.
+or restore it from the committed bundle
+`coordination/engine-fix/engine-sentinel-e3ff4b79-thin.bundle`
+(sha256 `9c90e254ba64064a8c1a6263a91d18b8c8cdfa0de8652b24e728be5799f862c4`), or grant
+`contents:write` on `Icarus-engine` and Talos will push and open the PR. The bundle is thin
+by necessity and its exact restore is in the receipt: Engine `main` is 18,523 commits, one
+`a129dd87` tree is 224 MB, GitHub rejects files over 100 MB, and Git 2.43 cannot record a
+shallow boundary in a bundle (such bundles declare a complete history and fail on restore).
+The bundle's one prerequisite is the public `a129dd87`; restoring it from a clean public
+clone was executed and reproduced `e3ff4b79` with all 26 tests and the 20 OK / 34 DEGRADED
+recount.
 
 The same non-`ok`-to-`FAILING` collapse was searched for in the other repositories:
 Icarus has no feed/health classifier of that shape (`system_audit.py` builds a report from

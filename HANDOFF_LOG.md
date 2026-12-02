@@ -291,3 +291,15 @@ Engine fix exists as local branch `talos/engine-sentinel-cached-verdict-20261202
 DEGRADED recount, but cannot be pushed: this workspace holds no GitHub credential for
 `Icarus-engine` (only the connected Icarus repo is pushable). No equivalent
 feed-classifier bug exists in Icarus, the CSV lane or mobile.
+
+Made the Engine branch recoverable instead of sandbox-only: committed a 1,612-byte thin
+bundle (`9c90e254…f862c4`) with
+`coordination/engine-fix/ENGINE_FIX_RECEIPT_20261202.md`. Restore was executed on a clean
+public clone at `a129dd87`: fetch exit 0, checkout `e3ff4b79`, parent `a129dd87`, 26 tests
+passed (17 sentinel + 9 federated data surface), and `cl_feeds` 20 OK / 34 DEGRADED / 0 feed
+FAILING. A fully self-contained bundle is impossible here: Engine `main` has 18,523 commits, one
+`a129dd87` tree is 224 MB, GitHub rejects files over 100 MB, and Git 2.43 cannot record a
+shallow boundary in a bundle. So the one prerequisite is the public main commit, and the
+receipt gives the exact restore and push commands. CI consolidated for `c442441b` (run
+46926543877) and the current tip `34c3c6a5` (run 46929819112): every job, id, step count and
+conclusion is listed in the audit.
