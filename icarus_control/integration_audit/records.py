@@ -128,6 +128,20 @@ def session_is_terminal(
     return True
 
 
+def session_has_evidence(
+    events: Iterable[Mapping[str, Any]], summary: Mapping[str, Any] | None
+) -> bool:
+    """Whether a lane published any verification evidence at all."""
+    for entry in (summary or {}).get("evidence") or []:
+        if isinstance(entry, str) and entry.strip():
+            return True
+    for doc in events:
+        for entry in doc.get("evidence") or []:
+            if isinstance(entry, str) and entry.strip():
+                return True
+    return False
+
+
 def _record_sort_key(item: Mapping[str, Any]) -> tuple[datetime, str]:
     """Chronological order: parse the stamp, never compare its text.
 

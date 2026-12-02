@@ -65,6 +65,7 @@ def _event(
     coordination_mode: str = "independent",
     cooperates_with: list[str] | None = None,
     summary: str = "recorded",
+    evidence: list[str] | None = None,
 ) -> Path:
     doc = {
         "schema_version": "icarus-coordination-event-v2",
@@ -77,7 +78,7 @@ def _event(
         "repos": [REPO],
         "paths": paths if paths is not None else [t["path"] for t in targets or []],
         "dependencies": [],
-        "evidence": ["focused checks passed"],
+        "evidence": ["focused checks passed"] if evidence is None else evidence,
         "next_action": "continue",
         "coordination_mode": coordination_mode,
         "cooperates_with": cooperates_with or [],
@@ -622,6 +623,34 @@ def test_completed_mutual_cooperation_is_not_a_lifetime_overlap(tmp_path: Path) 
     packet = audit(tmp_path, now=NOW)
     assert packet["conflicts"]["status"] == "CLEAR"
     assert packet["conflicts"]["lifetime_status"] == "CLEAR"
+
+
+def test_report_cli_fails_on_an_unevidenced_completion(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-support-worker-9"
+    _session(tmp_path, sid, goal="support maintenance")
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/support/")], evidence=[])
+    _event(tmp_path, sid, "20261201T183000Z-complete", "COMPLETE", "2026-12-01T18:30:00Z",
+           evidence=[])
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "VALID"
+    assert packet["unevidenced_sessions"] == [sid]
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+                 "--format", "json"]) == 1
+
+
+def test_report_cli_fails_on_a_blocked_summary(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, sid, goal="DATA worker 1 of 4")
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/audits/")])
+    _summary(tmp_path, sid, result="blocked")
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["blocked_sessions"] == [sid]
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+                 "--format", "json"]) == 1
 
 
 def test_report_cli_fails_on_an_abandoned_lane(tmp_path: Path) -> None:

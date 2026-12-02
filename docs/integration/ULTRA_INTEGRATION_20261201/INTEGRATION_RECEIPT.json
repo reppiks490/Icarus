@@ -1,4 +1,5 @@
 {
+  "blocked_sessions": [],
   "compatibility": {
     "checked": [
       "session/event/summary schema identifiers",
@@ -25,12 +26,12 @@
   "incomplete_sessions": [],
   "mirror": {
     "counts": {
-      "events": 27,
+      "events": 29,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:5893b64431c8a0f939a263ff954d44f38e88d300b6b1afb92272334ab0f3d80e",
+    "record_digest": "sha256:ade1770b65fe850e2802171a69c54f408a507425ad29bd1c3122be2e4414c504",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -39,7 +40,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:3c398977a20bcc3bc037e1a8d4c40db20690dd87a7d2503e8096ec0c438349ef",
+  "packet_digest": "sha256:342dc17501ac5ca5e8daac9c12e7d7e5f151d2ea1fd8ebc741a45639ff05a522",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -236,14 +237,14 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 13,
+      "event_count": 15,
       "evidence": [
-        "[summary 2026-12-02T02:58:08Z] 58 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
-        "[summary 2026-12-02T02:58:08Z] 234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
-        "[summary 2026-12-02T02:58:08Z] 20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
-        "[summary 2026-12-02T02:58:08Z] main f4a239dc: 136 passed on the discovery scope; 368ca57f + one catalog receipt",
-        "[summary 2026-12-02T02:58:08Z] canonical bus: 56 sessions/420 events/26 summaries on disk, views stale at 2026-10-25, validate aborts on 33 legacy records",
-        "[summary 2026-12-02T02:58:08Z] staged union: 3 sessions, 27 events, 2 summaries, valid, collisions 0; receipt regenerated",
+        "[summary 2026-12-02T03:04:08Z] 60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[summary 2026-12-02T03:04:08Z] 234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
+        "[summary 2026-12-02T03:04:08Z] 20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
+        "[summary 2026-12-02T03:04:08Z] main f4a239dc: 136 passed on the discovery scope; 368ca57f + one catalog receipt",
+        "[summary 2026-12-02T03:04:08Z] canonical bus: 56 sessions/420 events/26 summaries on disk, views stale at 2026-10-25, validate aborts on 33 legacy records",
+        "[summary 2026-12-02T03:04:08Z] staged union: 3 sessions, 29 events, 2 summaries, valid, collisions 0; receipt regenerated",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "[2026-12-01T19:23:10Z CLAIM] DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -293,7 +294,13 @@
         "[2026-12-02T02:58:06Z CLAIM] audit probe: role evidence mixed 54/57 test counts and 17/25 event counts without provenance",
         "[2026-12-02T02:58:08Z COMPLETE] 58 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "[2026-12-02T02:58:08Z COMPLETE] new test: finished unknown-role lane passes report while stale unfinished lanes still fail",
-        "[2026-12-02T02:58:08Z COMPLETE] receipt regenerated over the three lanes after the pass-6 records"
+        "[2026-12-02T02:58:08Z COMPLETE] receipt regenerated over the three lanes after the pass-6 records",
+        "[2026-12-02T03:04:06Z CLAIM] audit probe: COMPLETE with empty evidence passed report with exit 0",
+        "[2026-12-02T03:04:06Z CLAIM] audit probe: blocked summary was treated as terminal success",
+        "[2026-12-02T03:04:06Z CLAIM] audit: reclaimable was write-only and wrong for finished lanes",
+        "[2026-12-02T03:04:08Z COMPLETE] 60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[2026-12-02T03:04:08Z COMPLETE] new tests: unevidenced completion fails report; blocked summary fails report",
+        "[2026-12-02T03:04:08Z COMPLETE] receipt regenerated over the three lanes after the pass-7 records"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
@@ -470,7 +477,6 @@
       "last_event_at_utc": "2026-12-01T19:05:00Z",
       "latest_type": "COMPLETE",
       "lifetime_mode": "independent",
-      "reclaimable": false,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-data-worker-1",
       "stale": false,
@@ -529,10 +535,9 @@
           "repo": "reppiks490/Icarus"
         }
       ],
-      "last_event_at_utc": "2026-12-02T02:58:08Z",
+      "last_event_at_utc": "2026-12-02T03:04:08Z",
       "latest_type": "COMPLETE",
       "lifetime_mode": "independent",
-      "reclaimable": false,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-integration-worker-4",
       "stale": false,
@@ -628,11 +633,11 @@
       "last_event_at_utc": "2026-12-01T19:08:00Z",
       "latest_type": "HANDOFF",
       "lifetime_mode": "independent",
-      "reclaimable": true,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-reliability-ultra3",
       "stale": true,
       "status": "active"
     }
-  ]
+  ],
+  "unevidenced_sessions": []
 }

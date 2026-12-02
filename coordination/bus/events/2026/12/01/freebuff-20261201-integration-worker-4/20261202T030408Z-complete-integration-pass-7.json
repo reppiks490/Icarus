@@ -1,0 +1,42 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T030408Z-complete-integration-pass-7",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:04:08Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-7",
+  "summary": "INTEGRATION pass 7 terminal. Report fails an unevidenced terminal lane and a blocked summary; reclaimable removed; 60 tests pass; union 3 sessions/29 events/2 summaries valid; live and lifetime CLEAR; DATA/RELIABILITY/INTEGRATION terminal; SCIENCE absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "new tests: unevidenced completion fails report; blocked summary fails report",
+    "receipt regenerated over the three lanes after the pass-7 records"
+  ],
+  "next_action": "Lead decides bus repair/scoped relay, lane merges and closure; owner actions A1/A2 updated.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

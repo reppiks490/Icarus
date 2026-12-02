@@ -17,6 +17,7 @@ from .records import (
     _stamp,
     load_mirror,
     mirror_warnings,
+    session_has_evidence,
     session_is_terminal,
     validate_mirror,
 )
@@ -83,14 +84,31 @@ def audit(
     # A lane past its stale window with no terminal record is abandoned work. The
     # check uses the session's own event stream and summary, never its role name:
     # a finished lane is finished even when no campaign role matches its id.
+    def _events(sid: str) -> list[Mapping[str, Any]]:
+        return events_by_session.get(sid, [])
+
+    def _summary(sid: str) -> Mapping[str, Any] | None:
+        return loaded["summaries"].get(sid)
+
     incomplete = [
         row["session_id"]
         for row in rows
         if row.get("stale")
-        and not session_is_terminal(
-            events_by_session.get(row["session_id"], []),
-            loaded["summaries"].get(row["session_id"]),
-        )
+        and not session_is_terminal(_events(row["session_id"]), _summary(row["session_id"]))
+    ]
+    # A terminal record with no evidence anywhere is a completion claim, not a
+    # receipt; a blocked summary is honest but not a clean finish. Both need the
+    # lead's attention and neither may read as a green audit.
+    unevidenced = [
+        row["session_id"]
+        for row in rows
+        if session_is_terminal(_events(row["session_id"]), _summary(row["session_id"]))
+        and not session_has_evidence(_events(row["session_id"]), _summary(row["session_id"]))
+    ]
+    blocked = [
+        row["session_id"]
+        for row in rows
+        if (_summary(row["session_id"]) or {}).get("result") == "blocked"
     ]
     reproduction_rows = []
     for item in reproduction:
@@ -150,6 +168,8 @@ def audit(
         "roles": role_view,
         "role_gaps": [entry["role"] for entry in assurance],
         "incomplete_sessions": incomplete,
+        "unevidenced_sessions": unevidenced,
+        "blocked_sessions": blocked,
         "reproduction": reproduction_rows,
         "reproduction_failures": mismatched,
         "execution_authorized": False,
@@ -186,6 +206,10 @@ def _print_packet(packet: Mapping[str, Any], fmt: str) -> None:
         print(f"role {role:<12} {entry['status']:<8} {entry['detail']}{handoffs}")
     for sid in packet.get("incomplete_sessions") or []:
         print(f"incomplete  {sid} is past its stale window with no terminal record")
+    for sid in packet.get("unevidenced_sessions") or []:
+        print(f"unevidenced {sid} is terminal but published no verification evidence")
+    for sid in packet.get("blocked_sessions") or []:
+        print(f"blocked     {sid} closed with a blocked summary, not a clean finish")
     if packet["reproduction"]:
         print("reproduction")
         for item in packet["reproduction"]:
@@ -287,6 +311,8 @@ def cmd_report(args: argparse.Namespace) -> int:
         or packet["conflicts"]["lifetime_status"] == "OVERLAP"
         or bool(packet["reproduction_failures"])
         or bool(packet["incomplete_sessions"])
+        or bool(packet["unevidenced_sessions"])
+        or bool(packet["blocked_sessions"])
     )
     return 1 if failed else 0
 

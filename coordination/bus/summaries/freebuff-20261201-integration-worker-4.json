@@ -1,18 +1,18 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-integration-worker-4",
-  "completed_at_utc": "2026-12-02T02:58:08Z",
+  "completed_at_utc": "2026-12-02T03:04:08Z",
   "result": "complete",
   "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
   "publication_channel": "LOCAL_MIRROR_ONLY",
   "goal_result": "Integration audit delivered with the whole campaign in view: DATA's current 234-test claim and RELIABILITY's 20-test regression set reproduced exactly, the auditor split into a package with measured parity and 54 passing tests, the advanced main head audited (one catalog receipt past the pinned base, clean merge), lifetime conflicts CLEAR on the staged union, and both canonical-bus blockers recorded: no credential and a tree that fails its own validator. SCIENCE never published, so the campaign is incomplete rather than green.",
   "evidence": [
-    "58 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
     "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
     "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
     "main f4a239dc: 136 passed on the discovery scope; 368ca57f + one catalog receipt",
     "canonical bus: 56 sessions/420 events/26 summaries on disk, views stale at 2026-10-25, validate aborts on 33 legacy records",
-    "staged union: 3 sessions, 27 events, 2 summaries, valid, collisions 0; receipt regenerated"
+    "staged union: 3 sessions, 29 events, 2 summaries, valid, collisions 0; receipt regenerated"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",

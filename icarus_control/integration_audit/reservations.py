@@ -87,7 +87,6 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
                 latest.get("at_utc") if latest else session.get("started_at_utc")
             ),
             "stale": stale,
-            "reclaimable": stale and not terminal,
             "coordination_mode": mode,
             "cooperates_with": cooperates,
             "cooperated_with": cooperated,
