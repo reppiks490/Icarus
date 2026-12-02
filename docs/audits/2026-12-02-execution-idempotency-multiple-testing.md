@@ -45,9 +45,10 @@ engine with the short dedup window disabled, a legacy database replay, a
 two-connection claim race, and the claim-release lifecycle. The multiple-testing
 focus passes pure Holm checks, complete-family adjustment, missing-metric refusal,
 empty-family behavior, the `icarus-engine trials` CLI, CLI digest round-tripping,
-and the admin inspect/release route. The broader full repository suite was not
-rerun in this round; the prior round's broad chunks and targeted suites remain
-the last recorded broad evidence.
+and the admin inspect/release route. The broader bridge/omnivision/multiple-testing
+set passes **188 tests** in one run. The complete repository suite was not rerun;
+the prior round's broad chunks and targeted suites remain the last recorded
+complete-suite evidence.
 
 ## Limits
 
