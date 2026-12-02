@@ -184,6 +184,61 @@ def test_replay_rejects_compressed_or_missing_chart_bars_even_with_updated_diges
         metrics_from_replay(result)
 
 
+def _as_asset(result, asset):
+    result["asset"] = asset
+    rep = result["config"]["reproducibility"]
+    for name in ("source_config", "effective_config"):
+        rep[name]["spec"]["symbol"] = asset
+        rep[name + "_sha256"] = _snapshot_hash(rep[name])
+    return result
+
+
+def test_engine_replay_rejects_a_different_asset(monkeypatch):
+    import icarus_engine.backtest as backtest
+    tune = _as_asset(_result(), "ES")
+    hold = _as_asset(_result(start=tune["config"]["window_end"] + 86400), "ES")
+    calls = []
+
+    def replay(port, asset, **kwargs):
+        calls.append(asset)
+        return tune if len(calls) == 1 else hold
+
+    monkeypatch.setattr(backtest, "run_backtest", replay)
+    monkeypatch.setattr(backtest, "freeze_replay_port", lambda port, asset: port)
+    report = assess_port_windows(object(), "NQ", patch={"tp1_pts": 200},
+                                 tune_start=tune["config"]["window_start"],
+                                 tune_end=tune["config"]["window_end"],
+                                 hold_start=hold["config"]["window_start"],
+                                 hold_end=hold["config"]["window_end"])
+    assert report["status"] == "insufficient_evidence"
+    assert report["engine_replay_checked"] is False
+    assert "asset" in report["reason"]
+
+
+def test_engine_replay_preserves_the_malformed_result_reason(monkeypatch):
+    import icarus_engine.backtest as backtest
+    tune = _result()
+    del tune["asset"]
+    hold = _result(start=tune["config"]["window_end"] + 86400)
+    calls = []
+
+    def replay(port, asset, **kwargs):
+        calls.append(asset)
+        return tune if len(calls) == 1 else hold
+
+    monkeypatch.setattr(backtest, "run_backtest", replay)
+    monkeypatch.setattr(backtest, "freeze_replay_port", lambda port, asset: port)
+    report = assess_port_windows(object(), "NQ", patch={"tp1_pts": 200},
+                                 tune_start=tune["config"]["window_start"],
+                                 tune_end=tune["config"]["window_end"],
+                                 hold_start=hold["config"]["window_start"],
+                                 hold_end=hold["config"]["window_end"])
+    assert report["status"] == "insufficient_evidence"
+    assert "source asset identity mismatch" in report["reason"]
+    assert "requested asset" in report["reason"]
+    assert report["engine_replay_checked"] is False
+
+
 def test_in_process_replay_is_distinguished_from_claimed_json(monkeypatch):
     import icarus_engine.backtest as backtest
 

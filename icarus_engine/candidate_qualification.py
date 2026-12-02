@@ -18,6 +18,11 @@ from typing import Any, Mapping
 
 SCHEMA_VERSION = "icarus-candidate-qualification-v1"
 RECEIPT_SCHEMA = "icarus-candidate-gate-receipt-v1"
+_RECEIPT_FIELDS = {
+    "candidate_id", "source_repo", "source_commit", "gate", "passed",
+    "reviewer_role", "reviewer_id", "independent", "observed_at",
+    "evidence_hash", "evidence",
+}
 
 REQUIRED_GATES = (
     "causal_time",
@@ -108,13 +113,8 @@ def _candidate_identity(candidate: Mapping[str, Any]) -> tuple[str, str, str]:
 def _normalize_receipt(body: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(body, Mapping):
         raise ValueError("receipt must be an object")
-    required = {
-        "candidate_id", "source_repo", "source_commit", "gate", "passed",
-        "reviewer_role", "reviewer_id", "independent", "observed_at",
-        "evidence_hash", "evidence",
-    }
-    missing = required - set(body)
-    extra = set(body) - required
+    missing = _RECEIPT_FIELDS - set(body)
+    extra = set(body) - _RECEIPT_FIELDS
     if missing or extra:
         raise ValueError(f"receipt fields mismatch; missing={sorted(missing)} extra={sorted(extra)}")
 
@@ -236,6 +236,14 @@ class QualificationLedger:
                 errors.append(f"line {line_no}: wrong schema")
             if row.get("execution_authorized") is not False or row.get("production_decision_authorized") is not False:
                 errors.append(f"line {line_no}: authority violation")
+            try:
+                semantic = {name: row.get(name) for name in _RECEIPT_FIELDS}
+                normalized = _normalize_receipt(semantic)
+            except (TypeError, ValueError) as ex:
+                errors.append(f"line {line_no}: invalid receipt semantics: {ex}")
+            else:
+                if row.get("receipt_id") != _hash(normalized):
+                    errors.append(f"line {line_no}: receipt_id does not match semantic payload")
             prev = supplied or expected
             rows.append(row)
         return rows, errors

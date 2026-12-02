@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping
 
+from .brain import REQUIRED_CANDIDATE_GATES
+
 
 _ALLOWED = {
     "candidate_id",
@@ -84,6 +86,8 @@ def build_shadow_promotion_event(
         blockers = qualification.get("blockers")
         detail = "; ".join(str(x) for x in blockers) if isinstance(blockers, list) else "qualification gates incomplete"
         raise ValueError("candidate is not qualification-ready: " + detail)
+    if qualification.get("receipt_errors") not in (None, []):
+        raise ValueError("qualification receipt integrity errors prevent promotion")
     if _text(qualification.get("candidate_id"), "qualification.candidate_id", 180) != candidate_id:
         raise ValueError("qualification candidate_id does not match candidate")
     q_repo = _text(qualification.get("candidate_source_repo"), "qualification.candidate_source_repo", 180)
@@ -101,21 +105,37 @@ def build_shadow_promotion_event(
     if not isinstance(metrics, Mapping):
         raise ValueError("candidate metrics are required")
     validation = qualification.get("validation")
-    if not isinstance(validation, Mapping) or not validation or not all(value is True for value in validation.values()):
-        raise ValueError("qualification validation map must contain only verified gates")
+    required_gates = qualification.get("required_gates")
+    if (not isinstance(required_gates, (list, tuple)) or not required_gates
+            or any(not isinstance(gate, str) or not gate.strip() for gate in required_gates)
+            or len(set(required_gates)) != len(required_gates)
+            or set(required_gates) != set(REQUIRED_CANDIDATE_GATES)):
+        raise ValueError("qualification required_gates must match the canonical candidate gate set")
+    required_gates = [gate.strip() for gate in required_gates]
+    if (not isinstance(validation, Mapping)
+            or set(validation) != set(required_gates)
+            or not all(value is True for value in validation.values())):
+        raise ValueError("qualification validation map must cover every required gate as verified")
 
     receipts = qualification.get("latest_gate_receipts")
-    if not isinstance(receipts, list) or not receipts:
-        raise ValueError("qualification receipts are required")
+    if not isinstance(receipts, list) or len(receipts) != len(required_gates):
+        raise ValueError("qualification must carry one latest receipt per required gate")
+    receipt_count = qualification.get("receipt_count")
+    if (isinstance(receipt_count, bool) or not isinstance(receipt_count, int)
+            or receipt_count < len(receipts)):
+        raise ValueError("qualification receipt_count is invalid")
     receipt_ids = []
     receipt_provenance = []
+    receipt_gates = []
     for row in receipts:
         if not isinstance(row, Mapping) or row.get("passed") is not True:
             raise ValueError("every latest qualification receipt must pass")
+        gate = _text(row.get("gate"), "receipt.gate", 96)
+        receipt_gates.append(gate)
         receipt_id = _sha(row.get("receipt_id"), "receipt_id", 64)
         receipt_ids.append(receipt_id)
         receipt_provenance.append({
-            "gate": _text(row.get("gate"), "receipt.gate", 96),
+            "gate": gate,
             "receipt_id": receipt_id,
             "verifier_id": _text(row.get("verifier_id"), "receipt.verifier_id", 180),
             "verifier_source_revision": _text(
@@ -123,17 +143,75 @@ def build_shadow_promotion_event(
             ),
             "evidence_hash": _sha(row.get("evidence_hash"), "receipt.evidence_hash", 64),
         })
+    if len(set(receipt_gates)) != len(receipt_gates) or set(receipt_gates) != set(required_gates):
+        raise ValueError("qualification receipts must cover each required gate exactly once")
+    # A single receipt cannot stand in for several gates, even if every row
+    # claims the same pass. The event's evidence list must preserve distinct
+    # gate provenance.
+    if len(set(receipt_ids)) != len(receipt_ids):
+        raise ValueError("qualification receipt ids must be unique across gates")
 
+    independent_ids = []
+    independent_provenance = []
+    if "independent_verification" in required_gates:
+        required_reviewers = qualification.get("required_independent_reviewers")
+        reviewers = qualification.get("independent_reviewers")
+        if (isinstance(required_reviewers, bool) or not isinstance(required_reviewers, int)
+                or required_reviewers < 2):
+            raise ValueError("qualification must require at least two independent reviewers")
+        if (not isinstance(reviewers, list)
+                or any(not isinstance(reviewer, str) or not reviewer.strip() for reviewer in reviewers)
+                or len(set(reviewers)) < required_reviewers):
+            raise ValueError("qualification lacks the required independent reviewers")
+        independent_receipts = qualification.get("independent_receipts")
+        if (not isinstance(independent_receipts, list)
+                or len(independent_receipts) < required_reviewers):
+            raise ValueError("qualification lacks independent receipt evidence for every reviewer")
+        seen_verifiers = set()
+        for row in independent_receipts:
+            if not isinstance(row, Mapping) or row.get("passed") is not True:
+                raise ValueError("every independent reviewer receipt must pass")
+            if _text(row.get("gate"), "receipt.gate", 96) != "independent_verification":
+                raise ValueError("independent receipt has the wrong gate")
+            verifier = _text(row.get("verifier_id"), "receipt.verifier_id", 180)
+            if verifier not in set(reviewers) or verifier in seen_verifiers:
+                raise ValueError("independent receipt reviewer is duplicated or unlisted")
+            seen_verifiers.add(verifier)
+            receipt_id = _sha(row.get("receipt_id"), "receipt_id", 64)
+            if receipt_id in independent_ids:
+                raise ValueError("independent receipt ids must be unique")
+            independent_ids.append(receipt_id)
+            independent_provenance.append({
+                "gate": "independent_verification",
+                "receipt_id": receipt_id,
+                "verifier_id": verifier,
+                "verifier_source_revision": _text(
+                    row.get("verifier_source_revision"), "receipt.verifier_source_revision", 260
+                ),
+                "evidence_hash": _sha(row.get("evidence_hash"), "receipt.evidence_hash", 64),
+            })
+        if not set(reviewers).issubset(seen_verifiers):
+            raise ValueError("a listed independent reviewer has no passing receipt")
+        # The independent-gate row may be one of the two reviewer receipts, but
+        # it cannot also impersonate a different gate.
+        gate_by_receipt = dict(zip(receipt_ids, receipt_gates))
+        if any(gate_by_receipt.get(receipt_id, "independent_verification") != "independent_verification"
+               for receipt_id in independent_ids):
+            raise ValueError("independent receipt id collides with another gate receipt")
+
+    evidence_ids = list(dict.fromkeys([*receipt_ids, *independent_ids]))
     return {
         "kind": "candidate",
         "subject": candidate_id,
         "summary": "candidate qualified for regime-specific shadow routing by immutable gate receipts",
         "status": "qualified",
-        "evidence": [f"qualification-receipt:{receipt_id}" for receipt_id in receipt_ids],
+        "evidence": [f"qualification-receipt:{receipt_id}" for receipt_id in evidence_ids],
         "details": {
             "promotion_plane": "QUALIFICATION_RECEIPTS",
             "candidate_source_revision": f"{source_repo}@{source_commit}",
             "gate_receipts": receipt_provenance,
+            "independent_reviewers": list(reviewers),
+            "independent_gate_receipts": independent_provenance,
             "execution_authorized": False,
             "production_decision_authorized": False,
         },
@@ -364,13 +442,44 @@ class QualificationReceiptStore:
 
         latest: dict[str, dict[str, Any]] = {}
         independent_latest: dict[str, dict[str, Any]] = {}
+        receipt_errors = []
         for row in rows:
+            try:
+                semantic = {
+                    "candidate_id": row["candidate_id"],
+                    "candidate_source_repo": row["candidate_source_repo"],
+                    "candidate_source_commit": row["candidate_source_commit"],
+                    "gate": row["gate_name"],
+                    "passed": bool(row["passed"]),
+                    "verifier_id": row["verifier_id"],
+                    "verifier_source_repo": row["verifier_source_repo"],
+                    "verifier_source_commit": row["verifier_source_commit"],
+                    "observed_at": row["observed_at"],
+                    "evidence_hash": row["evidence_hash"],
+                }
+                if row["receipt_id"] != _semantic_hash(semantic):
+                    receipt_errors.append(f"receipt {row['receipt_id']} does not match its semantic payload")
+            except (KeyError, TypeError, ValueError) as ex:
+                receipt_errors.append(f"receipt {row.get('receipt_id')!r} is malformed: {ex}")
             latest[row["gate_name"]] = row
             if row["gate_name"] == "independent_verification":
                 independent_latest[row["verifier_id"]] = row
         independent_reviewers = sorted(
             verifier for verifier, row in independent_latest.items() if bool(row["passed"])
         )
+        independent_receipts = [
+            {
+                "gate": row["gate_name"],
+                "passed": True,
+                "receipt_id": row["receipt_id"],
+                "observed_at": row["observed_at"],
+                "verifier_id": row["verifier_id"],
+                "verifier_source_revision": row["verifier_source_repo"] + "@" + row["verifier_source_commit"],
+                "evidence_hash": row["evidence_hash"],
+            }
+            for verifier in independent_reviewers
+            for row in [independent_latest[verifier]]
+        ]
 
         validation = {}
         gate_receipts = []
@@ -398,17 +507,22 @@ class QualificationReceiptStore:
                 "evidence_hash": row["evidence_hash"] if row else None,
             })
 
+        if receipt_errors:
+            blockers.append("qualification receipt integrity failure")
         ready = not blockers
         return {
             "candidate_id": cid,
             "candidate_source_repo": repo,
             "candidate_source_commit": commit,
             "candidate_source_revision": repo + "@" + commit,
+            "required_gates": list(self.required_gates),
             "receipt_count": len(rows),
             "latest_gate_receipts": gate_receipts,
+            "independent_receipts": independent_receipts,
             "validation": validation,
             "independent_reviewers": independent_reviewers,
             "required_independent_reviewers": 2,
+            "receipt_errors": receipt_errors,
             "qualification_ready": ready,
             "recommended_stage": "qualified_shadow" if ready else "validated",
             "blockers": blockers,

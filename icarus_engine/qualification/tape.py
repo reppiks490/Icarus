@@ -378,6 +378,22 @@ def assess_port_windows(port, asset, *, patch, tune_start, tune_end, hold_start,
     tune = run_backtest(frozen, asset, window_start=tune_start, window_end=tune_end, **shared)
     hold = run_backtest(frozen, asset, window_start=hold_start, window_end=hold_end, **shared)
     report = assess_replay_pair(tune, hold, expected_chart_type=expected_chart_type)
+    if report.get("asset") != asset:
+        # The engine path is the authenticated path; a replay for another
+        # instrument cannot be reported as this request's engine evidence.
+        # Preserve the structural failure reason when the engine returned no
+        # asset identity at all instead of replacing it with a misleading one.
+        original = report.get("reason")
+        if report.get("asset") is None:
+            reason = f"engine replay did not identify the requested asset {asset!r}"
+            if original:
+                reason += f": {original}"
+        else:
+            reason = f"engine replay asset mismatch: requested {asset!r}, got {report.get('asset')!r}"
+        report.update({"status": "insufficient_evidence", "reason": reason,
+                       "candidate_qualified": False, "trade_tape_verified": False,
+                       "engine_replay_checked": False, "replay_structure_checked": False})
+        return report
     report["engine_replay_checked"] = True
     report["note"] = "Native engine replay only; final untouched holdout and market-tape parity are unverified"
     if report["status"] == "thresholds_met_on_declared_replay":

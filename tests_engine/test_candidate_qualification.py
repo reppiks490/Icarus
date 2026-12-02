@@ -8,6 +8,7 @@ import pytest
 from icarus_engine.candidate_qualification import (
     QualificationLedger,
     REQUIRED_GATES,
+    _hash,
 )
 
 
@@ -258,6 +259,26 @@ def test_receipt_for_other_revision_does_not_qualify_candidate(tmp_path):
     snap = ledger.snapshot(candidate())
     assert snap["receipt_count"] == 0
     assert "causal_time" in snap["blockers"]
+
+def test_receipt_id_must_still_match_its_semantic_payload_on_read(tmp_path):
+    ledger = QualificationLedger(tmp_path)
+    fill_all(ledger)
+    path = tmp_path / "audit" / "candidate_qualification.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    row = json.loads(lines[-1])
+    # A rewritten row can carry a recomputed chain hash; the semantic receipt
+    # identity is the separate binding that must not be silently replaced.
+    row["receipt_id"] = "f" * 64
+    payload = dict(row)
+    payload.pop("record_hash")
+    row["record_hash"] = _hash(payload)
+    lines[-1] = json.dumps(row, sort_keys=True, separators=(",", ":"))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    snap = ledger.snapshot(candidate())
+    assert snap["qualified_shadow_ready"] is False
+    assert any("receipt_id" in error for error in snap["ledger_errors"])
+
 
 def test_declared_validation_cannot_bypass_receipt_proofs(tmp_path):
     ledger = QualificationLedger(tmp_path)
