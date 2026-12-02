@@ -139,6 +139,8 @@ class Alert:
             "market_position": self.market_position, "prev_market_position": self.prev_market_position,
             "bar_close": self.bar_close, "time": self.time, "meta": self.meta,
             "system": self.system, "received_at": self.received_at,
+            "authenticated": self.authenticated,
+            "raw": self.raw,
         }
 
 
@@ -201,6 +203,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         time=str(data.get("time", "")).strip(),
         meta=parse_meta(data.get("meta")),
         raw={k: v for k, v in data.items() if k != "secret"},
+        # Only JSON can carry a secret; bare legacy alert() text cannot be verified.
         authenticated=bool(expected_secret and json_payload),
     )
     # stop_update / other alert() JSON: promote top-level fields into meta

@@ -211,6 +211,14 @@ def test_bridge_dashboard_escapes_alert_controlled_fields():
     assert '${esc(a.status)}' in html
     assert '${esc(o.kind)}' in html and '${esc(o.status)}' in html
     assert '<td>${o.kind}</td>' not in html
+    assert '${esc(sym)}' in html and "${esc(st.system||'OTHER')}" in html
+    assert "'stop: '+esc(st.stop_tag)" in html
+    assert '${esc(r.action)}' in html and '${esc(r.order_id)}' in html
+    assert 'esc(p.symbol)' in html and 'esc(p.qty)' in html and 'esc(k)' in html
+    assert "esc(a.contracts??'')" in html and "esc(a.position_size??'')" in html
+    assert 'esc(l.level)' in html
+    for raw in ('${sym}', 'class="chip ${st.system||\'OTHER\'}"', "'stop: '+st.stop_tag", '${r.action}', '${r.order_id}', "p.symbol+' '"):
+        assert raw not in html
 
 
 def test_public_dict_recognizes_every_placeholder_secret():
@@ -229,10 +237,40 @@ def test_admin_simulate_rejects_oversized_bodies(bridge_client):
 
 
 def test_bare_text_is_journaled_but_not_exposed_on_public_status(bridge_client):
-    client, _ = bridge_client
+    client, journal = bridge_client
     response = client.post("/webhook", content=b"operator note without a secret")
     assert response.status_code == 200 and response.json()["status"] == "journaled"
     public = client.get("/status/public").json()
     assert all(a.get("event") != "text" for a in public["alerts"])
+    # A legacy/forged raw key cannot promote itself into the public feed.
+    journal.add_alert({"event": "text", "raw": {"_authenticated": True},
+                       "comment": "forged"}, None, "journaled")
+    public = client.get("/status/public").json()
+    assert all(a.get("comment") != "forged" for a in public["alerts"])
     admin = client.get("/status", headers={"authorization": "Bearer admin-token"}).json()
     assert any(a.get("event") == "text" for a in admin["recent_alerts"])
+
+    # Authenticated JSON text is still a public alert; only the unverifiable
+    # bare-text legacy path is filtered.
+    authenticated = client.post("/webhook", json={
+        "secret": "s3cret", "event": "text", "comment": "authenticated note",
+    })
+    assert authenticated.status_code == 200 and authenticated.json()["status"] == "journaled"
+    public = client.get("/status/public").json()
+    assert any(a.get("event") == "text" and a.get("comment") == "authenticated note"
+               for a in public["alerts"])
+
+    # A corrupt historical raw blob must not take down the public feed.
+    corrupt_id = journal.add_alert({"event": "text", "raw": {}}, None, "journaled")
+    journal._exec("UPDATE alerts SET raw='not-json' WHERE id=?", (corrupt_id,))
+    assert client.get("/status/public").status_code == 200
+
+
+def test_public_projection_pages_past_unauthenticated_text(bridge_client):
+    _, journal = bridge_client
+    order_id = journal.add_alert({"event": "order_fill", "raw": {}}, "QQQ", "executed")
+    for i in range(120):
+        journal.add_alert({"event": "text", "comment": f"legacy {i}", "raw": {}}, None, "journaled")
+    public = journal.recent_public_alerts(5)
+    assert any(a["id"] == order_id for a in public)
+    assert journal.recent_public_alerts(0) == []

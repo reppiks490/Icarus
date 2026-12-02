@@ -344,11 +344,11 @@ function ladder(sym, st, pos, quote) {
   const marks = lv.map(([k,v,c]) => k==='now' ? `<line x1="16" x2="${W-16}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="2"/><circle cx="${W-16}" cy="${y(v)}" r="4.5" fill="${c}" stroke="var(--surface-2)" stroke-width="2"/><text x="${W-26}" y="${y(v)-6}" text-anchor="end" font-size="11" fill="var(--ink)">${fmt(v,2)}</text>`
     : `<line x1="16" x2="${W-40}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="${k==='entry'?'3 3':'0'}"/><text x="18" y="${y(v)-4}" font-size="10.5" fill="var(--muted)">${k} ${fmt(v,2)}</text>`).join('');
   const unreal = pos ? pos.unrealized_pl : null; const dist = quote && stop ? ((quote-stop)/quote*100*sgn).toFixed(2)+'% to stop' : '';
-  return `<div class="ladder"><div class="meta"><b>${sym} <span class="chip ${st.system||'OTHER'}">${st.system||''}</span></b>
-    <div class="q ${long?'pos':'neg'}">${pos? (pos.qty>0?'+':'')+pos.qty : '0'} <span class="small muted">sh</span></div>
+  return `<div class="ladder"><div class="meta"><b>${esc(sym)} <span class="chip ${esc(st.system||'OTHER')}">${esc(st.system||'')}</span></b>
+    <div class="q ${long?'pos':'neg'}">${pos? (pos.qty>0?'+':'')+esc(pos.qty) : '0'} <span class="small muted">sh</span></div>
     <div>${long?'LONG':'SHORT'} · avg ${fmt(entry,2)}</div>
     <div class="${(unreal||0)>=0?'pos':'neg'}">${unreal!=null? (unreal>=0?'+':'')+fmt$(unreal,2) : ''}</div>
-    <div class="muted small">${st.stop_tag ? 'stop: '+st.stop_tag : ''} ${dist}</div></div>
+    <div class="muted small">${st.stop_tag ? 'stop: '+esc(st.stop_tag) : ''} ${dist}</div></div>
     <svg viewBox="0 0 ${W} ${H}" height="${H}"><line x1="16" x2="16" y1="8" y2="${H-8}" stroke="var(--grid)"/>${marks}</svg></div>`;
 }
 
@@ -380,7 +380,7 @@ function render(d) {
   $('#dayDate').textContent = d.day_start_date || '';
   $('#equity').textContent = fmt$(acct.equity, 2); $('#bp').textContent = fmt$(acct.buying_power, 0);
   const unreal = (d.positions||[]).reduce((s,p)=>s+(p.unrealized_pl||0),0); $('#unreal').textContent = (d.positions||[]).length ? (unreal>=0?'+':'')+fmt$(unreal,2) : '—'; $('#unreal').className = 'v tnum ' + (unreal>=0?'pos':'neg');
-  const expo = (d.positions||[]).reduce((s,p)=>s+Math.abs(p.market_value||0),0); $('#exposure').innerHTML = expo ? fmt$(expo,0) + `<small>${(d.positions||[]).map(p=>p.symbol+' '+(p.qty>0?'+':'')+p.qty).join(', ')}</small>` : 'flat';
+  const expo = (d.positions||[]).reduce((s,p)=>s+Math.abs(p.market_value||0),0); $('#exposure').innerHTML = expo ? fmt$(expo,0) + `<small>${(d.positions||[]).map(p=>esc(p.symbol)+' '+(p.qty>0?'+':'')+esc(p.qty)).join(', ')}</small>` : 'flat';
   // pipeline tiles
   const c = d.counts_today || {}, bs = c.by_status || {}; const tot = Object.values(bs).reduce((a,b)=>a+b,0);
   const ex = (bs.executed||0)+(bs.partial||0), er = (bs.error||0)+(bs.skipped_risk||0), sk = tot-ex-er;
@@ -394,12 +394,12 @@ function render(d) {
   // ladders
   const stMap = d.symbol_state || {}; const posMap = Object.fromEntries((d.positions||[]).map(p=>[p.symbol,p]));
   const syms = new Set([...Object.keys(stMap).filter(s=>stMap[s]&&Object.keys(stMap[s]).length), ...Object.keys(posMap)]);
-  $('#ladders').innerHTML = syms.size ? [...syms].map(s => ladder(s, stMap[s]||{}, posMap[s], (d.quotes||{})[s])).join('') : `<div class="empty">Flat. Quotes: ${Object.entries(d.quotes||{}).filter(([k,v])=>v).map(([k,v])=>k+' '+fmt(v,2)).join(' · ') || '—'}</div>`;
+  $('#ladders').innerHTML = syms.size ? [...syms].map(s => ladder(s, stMap[s]||{}, posMap[s], (d.quotes||{})[s])).join('') : `<div class="empty">Flat. Quotes: ${Object.entries(d.quotes||{}).filter(([k,v])=>v).map(([k,v])=>esc(k)+' '+fmt(v,2)).join(' · ') || '—'}</div>`;
   // resting orders
   const flat = []; (d.open_orders||[]).forEach(o => { flat.push(o); (o.legs||[]).forEach(l => flat.push({...l, kind:'↳ '+l.kind})); });
   $('#oo tbody').innerHTML = flat.map(o => `<tr><td>${esc(o.kind)}</td><td class="side ${esc(o.side)}">${esc(o.side)}</td><td class="tnum">${esc(o.qty)}</td><td class="tnum">${fmt(o.stop_price)}</td><td class="tnum">${fmt(o.limit_price)}</td><td><span class="st ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('') || '<tr><td colspan=6 class="empty">none resting</td></tr>';
   // alerts
-  $('#alerts tbody').innerHTML = (d.alerts||[]).map(a => `<tr class="${!first && !seenAlerts.has(a.id) ? 'new':''}"><td class="tnum">${tm(a.received_at)}</td><td><span class="chip ${esc(a.system||'OTHER')}">${esc(a.system||a.event)}</span></td><td>${esc(a.ticker)}<span class="muted">→${esc(a.symbol||'?')}</span></td><td class="side ${esc(a.action)}">${esc(a.action||a.event)} ${a.contracts??''}</td><td>${esc(a.order_id)} <span class="muted">${esc(a.comment)}</span></td><td class="tnum">${fmt(a.order_price,2)}</td><td class="tnum">${a.position_size??''}</td><td><span class="st ${esc(a.status)}">${esc(a.status)}</span></td><td class="muted" title="${esc(a.note)}">${esc((a.note||'').slice(0,60))}</td></tr>`).join('') || '<tr><td colspan=9 class="empty">No alerts yet. Send one with <code>icarus-bridge test-alert</code> or the Controls → Sim buttons.</td></tr>';
+  $('#alerts tbody').innerHTML = (d.alerts||[]).map(a => `<tr class="${!first && !seenAlerts.has(a.id) ? 'new':''}"><td class="tnum">${tm(a.received_at)}</td><td><span class="chip ${esc(a.system||'OTHER')}">${esc(a.system||a.event)}</span></td><td>${esc(a.ticker)}<span class="muted">→${esc(a.symbol||'?')}</span></td><td class="side ${esc(a.action)}">${esc(a.action||a.event)} ${esc(a.contracts??'')}</td><td>${esc(a.order_id)} <span class="muted">${esc(a.comment)}</span></td><td class="tnum">${fmt(a.order_price,2)}</td><td class="tnum">${esc(a.position_size??'')}</td><td><span class="st ${esc(a.status)}">${esc(a.status)}</span></td><td class="muted" title="${esc(a.note)}">${esc((a.note||'').slice(0,60))}</td></tr>`).join('') || '<tr><td colspan=9 class="empty">No alerts yet. Send one with <code>icarus-bridge test-alert</code> or the Controls → Sim buttons.</td></tr>';
   (d.alerts||[]).forEach(a => seenAlerts.add(a.id));
   $('#lastAlert').textContent = 'last ' + age(d.last_alert_age_sec);
   // orders
@@ -408,9 +408,9 @@ function render(d) {
   // gap
   barChart($('#latChart'), (d.gap&&d.gap.latency)||[], {fmtV:v=>v.toFixed(2), unit:'s'});
   barChart($('#slipChart'), (d.gap&&d.gap.slippage_bps)||[], {diverging:true, fmtV:v=>v.toFixed(1), unit:''});
-  $('#gap tbody').innerHTML = ((d.gap&&d.gap.rows)||[]).map(r => `<tr><td class="tnum">${tm(r.received_at)}</td><td class="side ${r.action}">${r.action} ${r.order_id}</td><td class="tnum">${fmt(r.proxy_quote,2)}</td><td class="tnum">${fmt(r.paper_fill_avg,2)}</td><td class="tnum ${r.slippage_bps>0?'neg':'pos'}">${r.slippage_bps!=null?(r.slippage_bps>=0?'+':'')+r.slippage_bps.toFixed(1):'—'}</td><td class="tnum">${r.latency_sec!=null?r.latency_sec.toFixed(2)+'s':'—'}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no pairs yet</td></tr>';
+  $('#gap tbody').innerHTML = ((d.gap&&d.gap.rows)||[]).map(r => `<tr><td class="tnum">${tm(r.received_at)}</td><td class="side ${esc(r.action)}">${esc(r.action)} ${esc(r.order_id)}</td><td class="tnum">${fmt(r.proxy_quote,2)}</td><td class="tnum">${fmt(r.paper_fill_avg,2)}</td><td class="tnum ${r.slippage_bps>0?'neg':'pos'}">${r.slippage_bps!=null?(r.slippage_bps>=0?'+':'')+r.slippage_bps.toFixed(1):'—'}</td><td class="tnum">${r.latency_sec!=null?r.latency_sec.toFixed(2)+'s':'—'}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no pairs yet</td></tr>';
   // log
-  $('#log').innerHTML = (d.log||[]).map(l => `<div class="${l.level}">${tm(l.ts)} ${l.level.padEnd(5)} ${esc(l.msg)}</div>`).join('');
+  $('#log').innerHTML = (d.log||[]).map(l => `<div class="${esc(l.level)}">${tm(l.ts)} ${esc(l.level.padEnd(5))} ${esc(l.msg)}</div>`).join('');
   $('#uptime').textContent = `up ${age(d.uptime_sec).replace(' ago','')} · ${d.public_url ? d.public_url + '/webhook' : 'no tunnel'}`;
   first = false;
 }

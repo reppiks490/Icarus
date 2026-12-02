@@ -189,9 +189,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": [a for a in journal.recent_alerts(100)
-                       if a.get("event") != "text"
-                       or (a.get("raw") or {}).get("_authenticated")][:25],
+            "alerts": journal.recent_public_alerts(25),
             "orders": journal.recent_orders(25), "log": journal.recent_log(40),
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],

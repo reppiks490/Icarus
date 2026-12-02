@@ -179,8 +179,7 @@ class ExecutionEngine:
                 # stop updates carry the system + side; resolve symbol from the last mapped ticker
                 symbol = self.journal.get_state("last_symbol")
             a = alert.to_dict()
-            a["raw"] = dict(alert.raw, _dedup_key=alert.dedup_key(),
-                            _simulated=simulated, _authenticated=alert.authenticated)
+            a["raw"] = dict(a["raw"], _dedup_key=alert.dedup_key(), _simulated=simulated)
 
             # de-dup (TradingView can re-fire on reconnects)
             if alert.dedup_key() in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec) and not simulated:

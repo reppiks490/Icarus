@@ -139,9 +139,7 @@ class Demo:
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": [a for a in self.journal.recent_alerts(100)
-                       if a.get("event") != "text"
-                       or (a.get("raw") or {}).get("_authenticated")][:25],
+            "alerts": self.journal.recent_public_alerts(25),
             "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
             "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],

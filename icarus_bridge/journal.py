@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   action TEXT, contracts REAL, order_id TEXT, comment TEXT,
   order_price REAL, position_size REAL, market_position TEXT,
   tv_time TEXT, meta TEXT, raw TEXT,
-  status TEXT, note TEXT
+  status TEXT, note TEXT, authenticated INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -63,7 +63,10 @@ class Journal:
             self._conn.execute("PRAGMA synchronous=NORMAL")
             self._conn.executescript(SCHEMA)
             # migrations for databases created before these columns existed
-            for stmt in ("ALTER TABLE alerts ADD COLUMN proxy_quote REAL",):
+            for stmt in (
+                "ALTER TABLE alerts ADD COLUMN proxy_quote REAL",
+                "ALTER TABLE alerts ADD COLUMN authenticated INTEGER NOT NULL DEFAULT 0",
+            ):
                 try:
                     self._conn.execute(stmt)
                 except sqlite3.OperationalError:
@@ -85,12 +88,13 @@ class Journal:
                   proxy_quote: Optional[float] = None) -> int:
         return self._exec(
             """INSERT INTO alerts(received_at,event,ticker,symbol,system,action,contracts,order_id,comment,
-               order_price,position_size,market_position,tv_time,meta,raw,status,note,proxy_quote)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               order_price,position_size,market_position,tv_time,meta,raw,status,note,proxy_quote,authenticated)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (a.get("received_at", time.time()), a.get("event"), a.get("ticker"), symbol, a.get("system"),
              a.get("action"), a.get("contracts"), a.get("order_id"), a.get("comment"),
              a.get("order_price"), a.get("position_size"), a.get("market_position"), a.get("time"),
-             json.dumps(a.get("meta") or {}), json.dumps(a.get("raw") or {}, default=str), status, note, proxy_quote))
+             json.dumps(a.get("meta") or {}), json.dumps(a.get("raw") or {}, default=str), status, note,
+             proxy_quote, int(bool(a.get("authenticated")))))
 
     def set_alert_quote(self, alert_id: int, proxy_quote: Optional[float]) -> None:
         self._exec("UPDATE alerts SET proxy_quote=? WHERE id=?", (proxy_quote, alert_id))
@@ -98,8 +102,9 @@ class Journal:
     def update_alert(self, alert_id: int, status: str, note: str = "") -> None:
         self._exec("UPDATE alerts SET status=?, note=? WHERE id=?", (status, note, alert_id))
 
-    def recent_alerts(self, limit: int = 50) -> List[Dict[str, Any]]:
-        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (int(limit),))
+    def recent_alerts(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ? OFFSET ?",
+                         (max(0, int(limit)), max(0, int(offset))))
         for r in rows:
             for k in ("meta", "raw"):
                 try:
@@ -107,6 +112,37 @@ class Journal:
                 except Exception:
                     pass
         return rows
+
+    def recent_public_alerts(self, limit: int = 25) -> List[Dict[str, Any]]:
+        """Recent alerts safe for the unauthenticated dashboard projection.
+
+        Bare TradingView ``alert()`` text carries no secret, so only
+        authenticated text alerts are public. Historical/legacy text rows stay
+        private, and malformed metadata cannot crash the feed.
+        """
+        limit = max(0, int(limit))
+        if limit == 0:
+            return []
+        out: List[Dict[str, Any]] = []
+        offset = 0
+        batch = max(100, limit * 2)
+        while len(out) < limit:
+            rows = self.recent_alerts(batch, offset)
+            if not rows:
+                break
+            for alert in rows:
+                # The persisted column is written only by the bridge's own
+                # insert path; values in legacy/client raw metadata are not
+                # trusted. Pre-migration rows default to private.
+                if alert.get("event") == "text" and not alert.get("authenticated"):
+                    continue
+                out.append(alert)
+                if len(out) >= limit:
+                    break
+            offset += len(rows)
+            if len(rows) < batch:
+                break
+        return out
 
     def recent_dedup_keys(self, window_sec: float) -> List[str]:
         cutoff = time.time() - window_sec
