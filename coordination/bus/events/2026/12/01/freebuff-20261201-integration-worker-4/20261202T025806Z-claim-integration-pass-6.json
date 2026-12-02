@@ -1,0 +1,49 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T025806Z-claim-integration-pass-6",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T02:58:06Z",
+  "type": "CLAIM",
+  "phase": "integration-pass-6-session-terminality",
+  "summary": "Sixth pass from an audit of pass 5: terminality is now one session-level fact (terminal event or summary, reopened by a later CLAIM/PLAN), so a finished lane whose id names no campaign role no longer fails report; role evidence carries its event timestamp and type so superseded counts cannot read as current; and the report exit contract is documented.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit/",
+    "tests_engine/test_integration_audit.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "audit probe: unknown-role COMPLETE-then-HANDOFF lane was falsely flagged incomplete",
+    "audit probe: role evidence mixed 54/57 test counts and 17/25 event counts without provenance"
+  ],
+  "next_action": "Add the regression test, correct the documented gate, and republish.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

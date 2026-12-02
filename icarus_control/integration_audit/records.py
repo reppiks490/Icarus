@@ -92,6 +92,42 @@ def _mutual_cooperation(left: Mapping[str, Any], right: Mapping[str, Any]) -> bo
     )
 
 
+def session_is_terminal(
+    events: Iterable[Mapping[str, Any]], summary: Mapping[str, Any] | None
+) -> bool:
+    """Whether a lane finished, independent of any campaign-role naming.
+
+    A terminal event ends the lane unless a later CLAIM/PLAN reopens it; a durable
+    summary does the same unless a claim or plan follows its completion time. This
+    is the single terminality fact the packet and the role receipts share.
+    """
+    session_events = list(events)
+    terminal_at = -1
+    for index, doc in enumerate(session_events):
+        if doc.get("type") in TERMINAL_TYPES:
+            terminal_at = index
+    reopened = terminal_at >= 0 and any(
+        doc.get("type") in {"CLAIM", "PLAN"} for doc in session_events[terminal_at + 1:]
+    )
+    if terminal_at >= 0 and not reopened:
+        return True
+    if (summary or {}).get("result") not in SUMMARY_RESULTS:
+        return False
+    try:
+        completed_at = _stamp((summary or {}).get("completed_at_utc"), "completed_at_utc")
+    except ValueError:
+        return True
+    for doc in session_events:
+        if doc.get("type") not in {"CLAIM", "PLAN"}:
+            continue
+        try:
+            if _stamp(doc.get("at_utc"), "at_utc") > completed_at:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
 def _record_sort_key(item: Mapping[str, Any]) -> tuple[datetime, str]:
     """Chronological order: parse the stamp, never compare its text.
 

@@ -1,0 +1,42 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T025808Z-complete-integration-pass-6",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T02:58:08Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-6",
+  "summary": "INTEGRATION pass 6 terminal. Terminality is shared by the packet gate and role receipts via one helper; report now fails only on real staleness, not on role naming. Evidence is tagged with its source event time/type. 58 tests pass; union 3 sessions/27 events/2 summaries valid; live and lifetime CLEAR; DATA/RELIABILITY/INTEGRATION terminal; SCIENCE absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "58 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "new test: finished unknown-role lane passes report while stale unfinished lanes still fail",
+    "receipt regenerated over the three lanes after the pass-6 records"
+  ],
+  "next_action": "Lead decides bus repair/scoped relay, lane merges and closure; owner actions A1/A2 updated.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

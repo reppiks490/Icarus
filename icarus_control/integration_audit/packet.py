@@ -17,6 +17,7 @@ from .records import (
     _stamp,
     load_mirror,
     mirror_warnings,
+    session_is_terminal,
     validate_mirror,
 )
 from .reservations import compile_reservations, find_conflicts
@@ -73,18 +74,23 @@ def audit(
     warnings = mirror_warnings(loaded)
     role_view = role_receipts(loaded, roles)
     assurance = [entry for entry in role_view.values() if entry["status"] == "ABSENT"]
-    terminal_sessions = {
-        entry["session_id"]
-        for entry in role_view.values()
-        if entry["status"] == "TERMINAL" and entry.get("session_id")
-    }
-    # A lane past its stale window with no terminal record is abandoned work;
-    # a stale lane whose role receipt is terminal finished and merely handed off
-    # afterwards, which is normal.
+    events_by_session: dict[str, list[Mapping[str, Any]]] = {}
+    for item in loaded["events"]:
+        doc = item.get("doc") or {}
+        sid = doc.get("session_id")
+        if isinstance(sid, str):
+            events_by_session.setdefault(sid, []).append(doc)
+    # A lane past its stale window with no terminal record is abandoned work. The
+    # check uses the session's own event stream and summary, never its role name:
+    # a finished lane is finished even when no campaign role matches its id.
     incomplete = [
         row["session_id"]
         for row in rows
-        if row.get("stale") and row["session_id"] not in terminal_sessions
+        if row.get("stale")
+        and not session_is_terminal(
+            events_by_session.get(row["session_id"], []),
+            loaded["summaries"].get(row["session_id"]),
+        )
     ]
     reproduction_rows = []
     for item in reproduction:

@@ -634,6 +634,20 @@ def test_report_cli_fails_on_an_abandoned_lane(tmp_path: Path) -> None:
                  "--format", "json"]) == 1
 
 
+def test_report_cli_allows_a_finished_lane_with_no_campaign_role(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-support-worker-9"
+    _session(tmp_path, sid, goal="support maintenance", started="2026-12-01T10:00:00Z",
+             stale_after=60)
+    _event(tmp_path, sid, "20261201T100500Z-claim", "CLAIM", "2026-12-01T10:05:00Z",
+           targets=[_target("docs/support/")])
+    _event(tmp_path, sid, "20261201T101000Z-complete", "COMPLETE", "2026-12-01T10:10:00Z")
+    _event(tmp_path, sid, "20261201T101500Z-handoff", "HANDOFF", "2026-12-01T10:15:00Z",
+           targets=[_target("docs/support/next.md")])
+
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+                 "--format", "json"]) == 0
+
+
 def test_report_cli_allows_a_stale_lane_whose_role_is_terminal(tmp_path: Path) -> None:
     sid = "freebuff-20261201-integration-worker-4"
     _session(tmp_path, sid, started="2026-12-01T10:00:00Z", stale_after=60)
