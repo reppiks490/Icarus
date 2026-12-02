@@ -127,7 +127,10 @@ Run conclusion: `completed successfully` (`aria-label="completed successfully"`,
 | `engine-windows-python310-restart-setup` | 143622867572 | 7 | success |
 | `engine-windows` | 143622867669 | 13 | success — completed 16:53:50Z, full Windows suite |
 
-### `34c3c6a5` — current coordination tip, run `46929819112`, event `push`, started 2026-12-02T16:55:13Z
+### `34c3c6a5` — coordination code tip, run `46929819112`, event `push`, started 2026-12-02T16:55:13Z
+
+(Every later commit on this branch is coordination-artifact-only and carries `[skip ci]`,
+so it creates no new run; the code under test is identical to `34c3c6a5`.)
 
 Run conclusion: `completed successfully`, completed 2026-12-02T17:28:41Z.
 
