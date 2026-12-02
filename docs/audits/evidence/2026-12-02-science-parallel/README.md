@@ -3,7 +3,7 @@
 Session: `science-20261202-parallel-hardening`  
 Code head: `b78cab51234510e29167b162ffe565917473cd95`  
 Local bus commits: `a3a2cc48` (claim), `40071178` (scope update),
-`97948c47` (completion)
+`97948c47` (completion), `bc3fa725` (completion evidence wording)
 
 ## Records
 

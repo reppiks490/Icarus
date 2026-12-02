@@ -102,7 +102,7 @@
     "local:legacy/unknown-horizon later study returns BLOCKED_HOLDOUT_REUSE",
     "local:widened REPLAY blocks a later study starting at 201",
     "local:same-timestamp later receipt failure wins",
-    "audit:three independent freebuff-auditor passes; all concrete findings addressed",
+    "all concrete safety/correctness findings from three auditor passes addressed; design/scope limitations documented",
     "limitation:8 PyTorch deep-challenger cases skipped; torch absent",
     "limitation:tape lane audited, no demonstrated defect, unchanged"
   ],
