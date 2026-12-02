@@ -79,11 +79,11 @@ class NativeQlibVerificationTests(unittest.TestCase):
         ) as f:
             rows = list(csv.DictReader(f))
         (self.native / "calendars" / "5min.txt").write_text(
-            "".join(row["date"] + "\n" for row in rows), encoding="utf-8"
+            "".join(row["date"] + "\n" for row in rows), encoding="utf-8", newline="\n"
         )
         (self.native / "instruments" / "all.txt").write_text(
             f"NQH2026\t{rows[0]['date']}\t{rows[-1]['date']}\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         for field in FIELDS:
             data = struct.pack("<f", 0.0)

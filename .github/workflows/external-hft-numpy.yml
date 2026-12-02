@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "icarus_engine/external_hft_numpy.py"
-      - "tests_engine/test_external_hft_numpy.py"
+      - "tests_engine/test_hft_numpy.py"
       - ".github/workflows/external-hft-numpy.yml"
       - "docs/integrations/HFT_L2_NUMPY.md"
   workflow_dispatch:
@@ -29,6 +29,6 @@ jobs:
       - name: Install pinned NumPy for independent binary readback only
         run: 'python -m pip install --only-binary=:all: numpy==2.2.6'
       - name: Verify isolated syntax
-        run: python -m py_compile icarus_engine/external_hft_stage.py icarus_engine/external_hft_verify.py icarus_engine/external_hft_numpy.py tests_engine/test_external_hft_numpy.py
+        run: python -m py_compile icarus_engine/external_hft_stage.py icarus_engine/external_hft_verify.py icarus_engine/external_hft_numpy.py tests_engine/test_hft_numpy.py
       - name: Verify independent producer-consumer-native binary parity and refusal
-        run: python -m unittest discover -s tests_engine -p "test_external_hft_numpy.py" -v
+        run: python -m unittest discover -s tests_engine -p "test_hft_numpy.py" -v
