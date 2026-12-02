@@ -303,3 +303,19 @@ shallow boundary in a bundle. So the one prerequisite is the public main commit,
 receipt gives the exact restore and push commands. CI consolidated for `c442441b` (run
 46926543877) and the current tip `34c3c6a5` (run 46929819112): every job, id, step count and
 conclusion is listed in the audit.
+
+## 2026-12-02 17:5xZ — cross-repository sweep (linked repos)
+
+Enumerated all 41 org repos (`users/reppiks490/repos`), cross-checked the six `ICARUS_MESH.json` nodes and every repo
+the coordination record references. Public/private, default branches, pushability and CI fetched from the GitHub API and
+job pages; full table in `coordination/audits/FEDERATION_REPO_MATRIX_20261202.md`.
+
+- Icarus: mobile Expo fix landed on the coordination branch (`3d55aded`), CI green (`46929819112`).
+- Icarus-engine: cached-verdict fix as artifact (`e3ff4b79`), restore executed; only open item remains
+  `contents:write`.
+- divine-providence: **new durable artifact** for unmerged PR #61 (`d8b49aee`, patch `f10ba5ae…`, bundle `82e650f6…`),
+  restore executed from published bytes (`12 passed`).
+- icarus-csv-evidence-lab, icarus-causal-router, icarus-owner-actions: healthy, proven by local suites
+  (`17`/`50` tests OK) and green tips.
+- aion-parallax-research, daedalus-research-os, more-instructions…: green assurance tips; multi-level-csv and
+  csv-data-multi-chart-type have no run on `main`; ideas-reality has no workflows.
