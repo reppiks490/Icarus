@@ -79,14 +79,14 @@
     "branch:freebuff/icarus-reliability-audit-and-claim"
   ],
   "evidence": [
-    "Static: 298 initial findings; after repair zero F821, B023, B904 and S101 in the three production packages. Remaining 75 B905, 32 F401, 30 reviewed S608, 27 S310, 12 S603, 11 S110 documented as deferred with reasons.",
+    "Static: 298 initial findings; after repair zero F821, B023, B904 and S101 in all six non-test trees. Remaining 81 B905, 34 F401, 32 reviewed S608, 34 S310, 14 S603 and 20 S110 are documented as deferred with reasons.",
     "Text IO: every non-test tree (icarus_engine, icarus_mobile_gateway, icarus_plant, icarus_bridge, tools, studies) now declares UTF-8; the production runtime had 7 sites and tools/studies another 13, all fixed. Only test files still contain 248 test-only sites that never run in the product. tests_engine/test_code_hygiene.py enforces the invariant over the six non-test trees, plus no production assert, no bare except and no eval/exec/pickle.",
     "Feed: full per-row schema validation (target enum, positive integer horizon, finite probability, parseable instants, string evidence, non-empty class mass) with per-row error containment; probes for horizon '300'/0/True, NaN/2.0/'0.6' probability, invalid emitted_at/recorded_at, non-string evidence, unknown target, empty class, list prediction and null asset all report MALFORMED_FORECAST_ROW without aborting, and the projected count counts only rows that produced claims.",
     "Duration: HOLD.bars rejects 0, negative, NaN, Inf, string and None timeframes with ValueError; a 30m chart can no longer ask below the hold floor (max(floor, target // 2)).",
     "Coordination: match(None) raises ValueError instead of TypeError.",
-    "Windows locale: a child process with PYTHONUTF8=0 round-trips 'caf\u00e9\u2013NQ session' through restart_defaults and paper_workspaces.",
+    "Windows locale: a child process with PYTHONUTF8=0 round-trips 'café–NQ session' through restart_defaults and paper_workspaces.",
     "Dashboard contract: the advertised-command test previously matched def serve_forever and counted args_example ids (event-id, loop-id) as commands; it now reads the real COMMANDS block and passes without hiding any dead command.",
-    "62 new tests in 9 files; 34 coverage tests pass, 4 hygiene tests pass, 101 JS/panel tests pass with 1 documented symlink-privilege skip, 174 account/connection tests pass once cryptography is installed.",
+    "62 new tests in 9 files; the consolidated runtime/feed/SQL/exception/plant/bridge run is 832 passed, 4 environment-only failures (python3.10 tzdata x2, Databento SDK, python-dotenv), 5 skipped; 101 JS/panel tests pass with 1 documented symlink-privilege skip; 174 account/connection tests pass with optional cryptography installed.",
     "Every guard was checked non-vacuously (guard removed -> regression fails -> restore -> sha256), and docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md records method, evidence and residual risks.",
     "Whole-tracked-tree static pass: bridge had one removable assert (tunnel stdout guard) and two B904 exception chains; tools/studies had 13 locale-dependent text-IO calls -- all fixed. After repair every non-test tree has zero F821, B023, B904 and S101."
   ],

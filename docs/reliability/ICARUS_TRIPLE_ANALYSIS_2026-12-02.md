@@ -90,13 +90,14 @@ Executed on the Windows host with `.venv/Scripts/python.exe` (Python 3.11):
 62 tests    in the 9 new files (collected)
 101 passed, 1 skipped   test_dashboard_js.py + test_workspace_research_panels.py
 174 passed              test_account_connections.py (+ panels, dashboard groups)
-788 passed, 3 failed, 5 skipped   consolidated runtime/feed/SQL/exception/plant suites
+832 passed, 4 failed, 5 skipped   consolidated runtime/feed/SQL/exception/plant/bridge suites
 ```
 
-The 3 consolidated failures are environment-only: two restart-defaults tests need the
-`python3.10` binary with tzdata (this host's 3.10 cannot see `America/New_York`), and one
-Databento doctor test needs the Databento SDK (not installed in the dev venv). The three
-encrypted-store tests pass once `cryptography` (not in dev extras) is installed.
+The 4 consolidated failures are environment-only: two restart-defaults tests need the
+`python3.10` binary with tzdata (this host's 3.10 cannot see `America/New_York`), one
+Databento doctor test needs the Databento SDK, and one bridge `.env` test needs the optional
+`python-dotenv` package. All four pass once the corresponding tool is installed. The three
+encrypted-store tests likewise pass once optional `cryptography` is installed.
 
 `ruff --select E9,F,B,PLE,PLW,S`: **zero** `F821`, `B023`, `B904`, `S101` in every non-test
 tree. Remaining findings are the reviewed/deferred classes below.
