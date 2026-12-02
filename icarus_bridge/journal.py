@@ -45,6 +45,20 @@ CREATE INDEX IF NOT EXISTS idx_log_ts ON log(ts);
 """
 
 
+_ORDER_FIELDS = frozenset({
+    "symbol", "side", "qty", "kind", "limit_price", "stop_price", "broker_order_id",
+    "status", "filled_qty", "fill_price", "purpose", "note",
+})
+
+
+def _limit(value: int, maximum: int = 1000) -> int:
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return maximum
+    return max(1, min(value, maximum))
+
+
 class Journal:
     def __init__(self, path: str = "icarus_bridge.db"):
         self.path = path
@@ -92,7 +106,7 @@ class Journal:
         self._exec("UPDATE alerts SET status=?, note=? WHERE id=?", (status, note, alert_id))
 
     def recent_alerts(self, limit: int = 50) -> List[Dict[str, Any]]:
-        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (int(limit),))
+        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (_limit(limit),))
         for r in rows:
             for k in ("meta", "raw"):
                 try:
@@ -125,11 +139,14 @@ class Journal:
     def update_order(self, order_row_id: int, **fields: Any) -> None:
         if not fields:
             return
+        unknown = set(fields) - _ORDER_FIELDS
+        if unknown:
+            raise ValueError("unknown order field(s): " + ", ".join(sorted(unknown)))
         cols = ", ".join(f"{k}=?" for k in fields)
         self._exec(f"UPDATE orders SET {cols} WHERE id=?", (*fields.values(), order_row_id))
 
     def recent_orders(self, limit: int = 50) -> List[Dict[str, Any]]:
-        return self._rows("SELECT * FROM orders ORDER BY id DESC LIMIT ?", (int(limit),))
+        return self._rows("SELECT * FROM orders ORDER BY id DESC LIMIT ?", (_limit(limit),))
 
     def orders_for_alert(self, alert_id: int) -> List[Dict[str, Any]]:
         return self._rows("SELECT * FROM orders WHERE alert_id=? ORDER BY id", (alert_id,))
@@ -165,7 +182,7 @@ class Journal:
         self._exec("DELETE FROM log WHERE id < (SELECT MAX(id) FROM log) - 5000")
 
     def recent_log(self, limit: int = 100) -> List[Dict[str, Any]]:
-        return self._rows("SELECT * FROM log ORDER BY id DESC LIMIT ?", (int(limit),))
+        return self._rows("SELECT * FROM log ORDER BY id DESC LIMIT ?", (_limit(limit),))
 
     # ── equity history ──
     def add_equity(self, equity: float, cash: Optional[float], unrealized: Optional[float]) -> None:
@@ -199,7 +216,7 @@ class Journal:
         alerts = self._rows(
             "SELECT id, received_at, ticker, symbol, system, action, order_id, comment, order_price, "
             "position_size, market_position, proxy_quote FROM alerts WHERE event='order_fill' AND status IN ('executed','partial') "
-            "ORDER BY id DESC LIMIT ?", (int(limit),))
+            "ORDER BY id DESC LIMIT ?", (_limit(limit),))
         out = []
         for a in alerts:
             fills = self._rows("SELECT side, qty, kind, purpose, fill_price, filled_qty, status, ts FROM orders "

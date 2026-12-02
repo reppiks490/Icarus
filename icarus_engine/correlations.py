@@ -44,7 +44,6 @@ def _snapshot(sources, ticker):
         points.append((ts + 3600, received // 10**9, price))
     if not points:
         raise ValueError("no completed hourly observations on the feed clock")
-    return_correlation(points, points, as_of=received // 10**9)
     points.sort()
     record = sources._record("yahoo-dxy", "prices", ticker, ticker + ":hourly:" + str(points[-1][0]),
         url, received, {"ticker": ticker, "interval_seconds": 3600,

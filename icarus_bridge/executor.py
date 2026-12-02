@@ -20,6 +20,7 @@ unit-tested without any broker.
 """
 from __future__ import annotations
 
+import logging
 import math
 import threading
 import time
@@ -33,6 +34,17 @@ from .journal import Journal
 from .mapping import (apply_pct, levels_from_alert, map_symbol, pct_from_prices, round_price,
                       shares_per_contract, target_shares)
 from .models import Alert
+
+log = logging.getLogger("icarus_bridge")
+
+
+def _ratio(value: Any, default: float) -> float:
+    """A bracket leg ratio from TradingView meta; malformed values fall back."""
+    try:
+        ratio = float(value)
+    except (TypeError, ValueError):
+        return default
+    return ratio if math.isfinite(ratio) and ratio > 0 else default
 
 
 @dataclass
@@ -363,7 +375,8 @@ class ExecutionEngine:
             ref = price or (levels.ref_price or 0.0)
             side = "buy" if target > 0 else "sell"
             sgn = 1 if target > 0 else -1
-            q1, q2 = split_bracket_qty(abs(target), float(alert.meta.get("q1", 2) or 2), float(alert.meta.get("q2", 3) or 3))
+            q1, q2 = split_bracket_qty(abs(target), _ratio(alert.meta.get("q1"), 2.0),
+                                       _ratio(alert.meta.get("q2"), 3.0))
             sl = round_price(apply_pct(ref, -sgn * levels.sl_pct))
             legs = [(q1, round_price(apply_pct(ref, sgn * levels.tp1_pct))), (q2, round_price(apply_pct(ref, sgn * levels.tp2_pct)))]
             acts = []
@@ -414,7 +427,7 @@ class ExecutionEngine:
                         self.broker.replace_stop(leg.id, new_stop)
                         replaced = True
                     except Exception:
-                        pass
+                        log.debug("stop replace failed; will cancel and resubmit", exc_info=True)
         if not replaced:
             self.broker.cancel_orders(symbol)
             o = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy", abs(current), new_stop)

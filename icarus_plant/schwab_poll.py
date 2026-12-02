@@ -1,6 +1,7 @@
 # Grok (xAI) — 2026-09-22. Poll quotes to plant logs + CSV. Does not touch HANDOFF_LOG.
 from __future__ import annotations
-import argparse, csv, json, time
+import argparse, csv, json, math, re, time
+from datetime import datetime, timezone
 from pathlib import Path
 from icarus_plant.layout import ensure, plant_root
 from icarus_plant.schwab import authorize_url, exchange_code, quotes
@@ -9,12 +10,24 @@ def _log(root, line: str):
     p = Path(plant_root(root)) / "logs"
     p.mkdir(parents=True, exist_ok=True)
     with (p / "schwab.log").open("a", encoding="utf-8") as fh:
-        fh.write(time.strftime("%Y-%m-%dT%H:%M:%SZ ") + line + "\n")
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        fh.write(stamp + " " + line + "\n")
+
+
+def _safe_symbol(symbol) -> str:
+    value = str(symbol or "")
+    return value if re.fullmatch(r"[A-Za-z0-9._!-]{1,32}", value) and ".." not in value else ""
 
 def _append_quote(dest: Path, sym: str, payload: dict) -> bool:
     q = payload.get("quote") or {}
     last = q.get("lastPrice") or q.get("mark") or q.get("askPrice") or q.get("bidPrice")
     if last is None:
+        return False
+    try:
+        last = float(last)
+    except (TypeError, ValueError):
+        return False
+    if not math.isfinite(last) or last <= 0:
         return False
     dest.parent.mkdir(parents=True, exist_ok=True)
     new = not dest.is_file()
@@ -33,14 +46,20 @@ def poll_once(root=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     blob = quotes(root=root) or {}
     errors = blob.pop("_errors", {}) if isinstance(blob, dict) else {}
-    wrote = []
+    wrote, skipped = [], []
     for sym, payload in blob.items():
         if str(sym).startswith("_") or not isinstance(payload, dict):
             continue
-        dest = out_dir / f"{sym.replace('/', '')}_quote.csv"
-        if _append_quote(dest, sym, payload):
+        safe = _safe_symbol(sym)
+        if not safe:
+            skipped.append(str(sym))
+            continue
+        dest = out_dir / f"{safe}_quote.csv"
+        if _append_quote(dest, safe, payload):
             wrote.append(str(dest))
-    return {"wrote": wrote, "n": len(wrote), "errors": errors, "orders": "locked"}
+        else:
+            skipped.append(safe)
+    return {"wrote": wrote, "n": len(wrote), "skipped": skipped, "errors": errors, "orders": "locked"}
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Read-only Schwab poller")

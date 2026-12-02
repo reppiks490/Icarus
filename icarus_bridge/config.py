@@ -1,6 +1,7 @@
 """Settings — read once from environment / .env (python-dotenv is optional)."""
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,11 +85,12 @@ class Settings:
     alpaca_paper: bool = True
 
     # ── HTTP ──
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"          # loopback by default; set HOST explicitly to expose
     port: int = 8787
     webhook_secret: str = "change-me"
     admin_token: str = "change-me-too"
     enforce_ip_allowlist: bool = False
+    trust_proxy_headers: bool = False   # only behind a proxy that overwrites X-Forwarded-For
     allowed_ips: List[str] = field(default_factory=lambda: [
         # TradingView's published webhook source IPs
         "52.89.214.238", "34.212.75.30", "54.218.53.128", "52.32.178.7",
@@ -123,11 +125,12 @@ class Settings:
             alpaca_api_key=e("ALPACA_API_KEY", ""),
             alpaca_secret_key=e("ALPACA_SECRET_KEY", ""),
             alpaca_paper=_bool(e("ALPACA_PAPER"), True),
-            host=e("HOST", "0.0.0.0"),
+            host=e("HOST", "127.0.0.1"),
             port=_int(e("PORT"), 8787),
             webhook_secret=e("WEBHOOK_SECRET", "change-me"),
             admin_token=e("ADMIN_TOKEN", "change-me-too"),
             enforce_ip_allowlist=_bool(e("ENFORCE_IP_ALLOWLIST"), False),
+            trust_proxy_headers=_bool(e("TRUST_PROXY_HEADERS"), False),
             allowed_ips=_list(e("ALLOWED_IPS"), cls().allowed_ips),
             execution_mode=e("EXECUTION_MODE", "mirror").strip().lower(),
             symbol_map=_symbol_map(e("SYMBOL_MAP")),
@@ -147,11 +150,33 @@ class Settings:
             db_path=e("DB_PATH", "icarus_bridge.db"),
             log_path=e("LOG_PATH", "icarus_bridge.log"),
         )
-        if s.execution_mode not in ("mirror", "bracket", "shadow"):
-            s.execution_mode = "mirror"
-        if s.sizing_mode not in ("notional", "fixed_shares", "risk"):
-            s.sizing_mode = "notional"
+        s.validate()
         return s
+
+    def validate(self) -> None:
+        """Reject settings that would trade with inverted or unbounded sizes."""
+        if self.execution_mode not in ("mirror", "bracket", "shadow"):
+            raise ValueError("EXECUTION_MODE must be mirror, bracket, or shadow")
+        if self.sizing_mode not in ("notional", "fixed_shares", "risk"):
+            raise ValueError("SIZING_MODE must be notional, fixed_shares, or risk")
+        if type(self.port) is not int or not 1 <= self.port <= 65535:
+            raise ValueError("PORT must be an integer in [1,65535]")
+        if not math.isfinite(self.leverage_factor) or self.leverage_factor <= 0:
+            raise ValueError("LEVERAGE_FACTOR must be finite and positive")
+        if self.max_position_shares < 0:
+            raise ValueError("MAX_POSITION_SHARES must not be negative")
+        for name in ("notional_per_contract_usd", "fixed_shares_per_contract",
+                     "risk_per_contract_usd", "daily_loss_limit_usd", "dedup_window_sec"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and non-negative")
+
+    def default_secrets(self) -> tuple[str, ...]:
+        """Secrets that are public in the repository and must never face the internet."""
+        known = ("", "change-me", "change-me-too", "replace-me", "replace-me-too")
+        return tuple(name for name, value in (("WEBHOOK_SECRET", self.webhook_secret),
+                                              ("ADMIN_TOKEN", self.admin_token))
+                     if value in known)
 
     def public_dict(self) -> dict:
         """Config view safe to show in the dashboard / MCP (no secrets)."""

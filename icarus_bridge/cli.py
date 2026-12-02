@@ -1,6 +1,6 @@
 """icarus-bridge CLI.
 
-  icarus-bridge serve [--tunnel ngrok|cloudflared|none] [--port 8787]
+  icarus-bridge serve [--tunnel none|ngrok|cloudflared] [--port 8787]   (no tunnel by default)
   icarus-bridge doctor
   icarus-bridge test-alert [--side long|short] [--contracts 5] [--position-after N] [--comment L_TP1]
   icarus-bridge tunnel-url
@@ -95,6 +95,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
         cfg.port = args.port
     if args.mode:
         cfg.execution_mode = args.mode
+    if args.tunnel not in (None, "none") and cfg.default_secrets():
+        print("  [X] refusing to open a public tunnel with default " + "/".join(cfg.default_secrets()))
+        print("      set WEBHOOK_SECRET and ADMIN_TOKEN in .env, or pass --tunnel none for local only")
+        return 2
     app = create_app(cfg)
 
     print(f"\nICARUS Bridge  mode={cfg.execution_mode}  broker={getattr(app.state.broker, 'name', '?')}  port={cfg.port}")
@@ -227,7 +231,8 @@ def main(argv: Optional[list] = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("serve", help="run the webhook receiver + dashboard (+ tunnel)")
-    s.add_argument("--tunnel", default="ngrok", choices=["ngrok", "cloudflared", "none"])
+    s.add_argument("--tunnel", default="none", choices=["ngrok", "cloudflared", "none"],
+                   help="public tunnel; defaults to none, and refuses default secrets")
     s.add_argument("--port", type=int, default=None)
     s.add_argument("--mode", default=None, choices=["mirror", "bracket", "shadow"], help="override EXECUTION_MODE")
     s.set_defaults(fn=cmd_serve)

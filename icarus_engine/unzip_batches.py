@@ -1,6 +1,6 @@
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
-import argparse, json, os, shutil, subprocess, zipfile
+import argparse, json, os, subprocess, zipfile
 from pathlib import Path
 from icarus_engine.spec import BATCHES, CSV_REPO
 from icarus_engine.process_launch import background_kwargs
@@ -31,6 +31,10 @@ def _classify(name: str) -> str:
         return "execution"
     return "candidates"
 
+MAX_ENTRY_BYTES = 512 * 1024 * 1024
+MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
+
+
 def unzip_batches(src: Path, plant=None):
     paths = ensure(plant)
     root = Path(paths["history/unzipped"])
@@ -39,26 +43,52 @@ def unzip_batches(src: Path, plant=None):
     exec_dir.mkdir(parents=True, exist_ok=True)
     cand_dir.mkdir(parents=True, exist_ok=True)
     report = []
+    total_bytes = 0
     for name in BATCHES:
         zpath = src / name
-        rec = {"zip": name, "ok": False, "files": 0, "missing": not zpath.is_file()}
+        rec = {"zip": name, "ok": False, "files": 0, "missing": not zpath.is_file(),
+               "skipped_existing": 0, "conflicts": [], "error": None}
         if rec["missing"]:
             report.append(rec)
             continue
-        with zipfile.ZipFile(zpath) as zf:
-            for info in zf.infolist():
-                if info.is_dir() or not info.filename.lower().endswith(".csv"):
-                    continue
-                base = os.path.basename(info.filename)
-                if not base or base.startswith("."):
-                    continue
-                dest_dir = cand_dir if _classify(base) == "candidates" else exec_dir
-                target = dest_dir / base
-                if not target.exists():
+        try:
+            with zipfile.ZipFile(zpath) as zf:
+                for info in zf.infolist():
+                    if info.is_dir() or not info.filename.lower().endswith(".csv"):
+                        continue
+                    base = os.path.basename(info.filename)
+                    if not base or base.startswith("."):
+                        continue
+                    if info.file_size > MAX_ENTRY_BYTES or total_bytes + info.file_size > MAX_TOTAL_BYTES:
+                        rec["error"] = f"archive entry {base!r} exceeds the extraction budget"
+                        break
+                    dest_dir = cand_dir if _classify(base) == "candidates" else exec_dir
+                    target = dest_dir / base
+                    if target.exists():
+                        rec["skipped_existing"] += 1
+                        if target.stat().st_size != info.file_size:
+                            rec["conflicts"].append(base)
+                        continue
+                    written = 0
                     with zf.open(info) as src_f, target.open("wb") as out:
-                        shutil.copyfileobj(src_f, out)
-                rec["files"] += 1
-        rec["ok"] = True
+                        while True:
+                            chunk = src_f.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > MAX_ENTRY_BYTES:
+                                out.close()
+                                target.unlink(missing_ok=True)
+                                rec["error"] = f"archive entry {base!r} exceeds the extraction budget"
+                                break
+                            out.write(chunk)
+                    if rec["error"]:
+                        break
+                    total_bytes += written
+                    rec["files"] += 1
+            rec["ok"] = rec["error"] is None
+        except (zipfile.BadZipFile, OSError, ValueError) as ex:
+            rec["error"] = f"{type(ex).__name__}: {ex}"
         report.append(rec)
     return {"source": str(src), "execution": str(exec_dir), "candidates": str(cand_dir),
             "batches": report, "ingested_to_historyhub": False}

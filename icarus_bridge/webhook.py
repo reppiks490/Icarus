@@ -20,6 +20,7 @@ server to localhost or put it behind the tunnel with the token kept private.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import threading
@@ -37,6 +38,20 @@ from .journal import Journal
 from .models import AlertParseError, parse_alert
 
 log = logging.getLogger("icarus_bridge")
+MAX_BODY_BYTES = 64 * 1024
+
+
+def _is_loopback(host: str) -> bool:
+    host = (host or "").strip().lower()
+    return host in {"localhost", "::1", "[::1]"} or host.startswith("127.")
+
+
+def _bearer_token(authorization: str) -> str:
+    """Strict RFC-7235 bearer parsing: exactly one scheme and one token."""
+    scheme, separator, token = (authorization or "").partition(" ")
+    if not separator or scheme.strip().lower() != "bearer":
+        return ""
+    return token.strip()
 
 
 def build_broker(cfg: Settings):
@@ -47,8 +62,15 @@ def build_broker(cfg: Settings):
     return AlpacaBroker(cfg.alpaca_api_key, cfg.alpaca_secret_key, paper=cfg.alpaca_paper)
 
 
-def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Journal] = None) -> FastAPI:
+def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Journal] = None,
+               *, start_sampler: bool = True) -> FastAPI:
     cfg = cfg or Settings.load()
+    cfg.validate()
+    exposed_defaults = cfg.default_secrets()
+    if exposed_defaults and not _is_loopback(cfg.host):
+        raise ValueError(
+            "refusing to bind a non-loopback HOST with default " + "/".join(exposed_defaults)
+        )
     journal = journal or Journal(cfg.db_path)
     broker = broker or build_broker(cfg)
     engine = ExecutionEngine(cfg, broker, journal)
@@ -60,6 +82,9 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     app.state.broker = broker
     app.state.public_url = None
     journal.log("INFO", f"bridge started: mode={cfg.execution_mode} broker={getattr(broker, 'name', '?')}")
+    if exposed_defaults:
+        journal.log("WARN", "default " + "/".join(exposed_defaults)
+                    + " in use; keep the bridge on loopback and set real secrets before any tunnel")
 
     # ── equity sampler: one row every 20 s while the broker answers (feeds the equity chart + day P&L) ──
     def _sampler() -> None:
@@ -71,7 +96,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    pass
+                    log.debug("equity sampler: positions unavailable", exc_info=True)
                 if eq > 0:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
                     today = time.strftime("%Y-%m-%d")
@@ -79,30 +104,38 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
                     if day.get("date") != today:
                         journal.set_state("day_start", {"date": today, "equity": eq})
             except Exception:
-                pass
+                log.debug("equity sampler: account poll failed", exc_info=True)
             time.sleep(20)
-    threading.Thread(target=_sampler, daemon=True, name="equity-sampler").start()
+    if start_sampler:
+        threading.Thread(target=_sampler, daemon=True, name="equity-sampler").start()
 
     # ── auth ──
     def admin(authorization: str = Header(default="")) -> None:
-        tok = authorization.replace("Bearer", "", 1).strip()
-        if not cfg.admin_token or tok != cfg.admin_token:
+        tok = _bearer_token(authorization)
+        if (not tok or not cfg.admin_token
+                or not hmac.compare_digest(tok.encode("utf-8"), cfg.admin_token.encode("utf-8"))):
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
     @app.post("/webhook")
     async def webhook(request: Request):
-        body = await request.body()
+        body = await _body(request)
         client_ip = request.client.host if request.client else ""
-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
+        src_ip = client_ip
+        if cfg.trust_proxy_headers:
+            # Only a proxy that overwrites the header may set this; otherwise any
+            # client could spoof an allowlisted address.
+            fwd = (request.headers.get("cf-connecting-ip")
+                   or request.headers.get("x-forwarded-for", ""))
+            src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
             raise HTTPException(status_code=403, detail="source ip not allowed")
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
+            # Never journal the payload: it carries the webhook secret.
+            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} (body {len(body)} bytes)")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)
@@ -194,7 +227,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.post("/admin/simulate", dependencies=[Depends(admin)])
     async def simulate(request: Request):
-        body = await request.body()
+        body = await _body(request)
         try:
             alert = parse_alert(body)   # secret not required on the admin path
         except AlertParseError as ex:
@@ -220,9 +253,22 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     return app
 
 
+async def _body(request: Request) -> bytes:
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="body too large")
+    raw = await request.body()
+    if len(raw) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="body too large")
+    return raw
+
+
 async def _json(request: Request) -> Dict[str, Any]:
     try:
-        raw = await request.body()
-        return json.loads(raw) if raw else {}
+        raw = await _body(request)
+        body = json.loads(raw) if raw else {}
     except json.JSONDecodeError as exc:
         raise HTTPException(status_code=400, detail="invalid JSON") from exc
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="JSON body must be an object")
+    return body

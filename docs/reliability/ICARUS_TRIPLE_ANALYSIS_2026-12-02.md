@@ -129,5 +129,7 @@ fail, restore the file, compare sha256.
   branch is `freebuff/icarus-reliability-audit-and-claim`.
 - **Environment-only gaps:** the Databento SDK and `cryptography` are absent from the dev extras,
   and `python3.10` on this host cannot see tzdata. None are product defects.
+- **History expansion:** the follow-up pass over all 4,827 commits, the day-one bridge ingress
+  and previously untested modules is recorded in `ICARUS_HISTORY_EXPANSION_2026-12-02.md`.
 - **Deferred classes** in the table above; `zip(strict=True)` is the highest-value next sweep,
   ideally module by module with tests that assert equal lengths.
