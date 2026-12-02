@@ -1,0 +1,112 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T031713Z-complete-parallel-hardening",
+  "session_id": "science-20261202-parallel-hardening",
+  "at_utc": "2026-12-02T03:17:13Z",
+  "type": "COMPLETE",
+  "phase": "science-parallel-hardening-complete",
+  "summary": "Completed the claimed holdout-containment and receipt-authority hardening. Claims now require explicit study start and label horizon; unknown/legacy horizons fail closed; REPLAY cannot narrow containment; rank/XGB validators recompute and require the new metadata; XGB row identity binds label availability and schema is /2; deep and research callers pass bounds; SQLite receipts use append order for timestamp ties and require two independent verifiers. Tape lane audited with no demonstrated defect. Three auditor passes; 262 passed, 8 optional PyTorch skips. No execution, provider, workflow, UI, main, deployment or merge change.",
+  "repos": [
+    "reppiks490/Icarus",
+    "reppiks490/icarus-owner-actions"
+  ],
+  "paths": [
+    "icarus_engine/trainers/ledger.py",
+    "icarus_engine/trainers/dataset.py",
+    "icarus_engine/trainers/rank_slot.py",
+    "icarus_engine/trainers/xgb_slot.py",
+    "icarus_engine/trainers/qualify.py",
+    "icarus_engine/trainers/deep_challenger.py",
+    "icarus_engine/research.py",
+    "icarus_engine/qualification_receipts.py",
+    "tests_engine/test_slots_2_4.py",
+    "tests_engine/test_xgb_slot1.py",
+    "tests_engine/test_temporal_integrity.py",
+    "tests_engine/test_research.py",
+    "tests_engine/test_qualification_receipts.py",
+    "docs/audits/2026-12-02-science-parallel-hardening.md",
+    "docs/audits/evidence/2026-12-02-science-parallel/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/ledger.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/dataset.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/rank_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/xgb_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/qualify.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/deep_challenger.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/research.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_research.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-02-science-parallel-hardening.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/evidence/2026-12-02-science-parallel/"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "code:reppiks490/Icarus@b78cab51234510e29167b162ffe565917473cd95",
+    "local:262 passed, 8 skipped (13-suite command including test_events.py)",
+    "local:256 passed, 8 skipped (same without test_events.py)",
+    "local:35 passed (test_events.py + test_operator_qualification.py)",
+    "local:forged XGB/rank containment metadata returns BLOCKED_TEMPORAL_INTEGRITY",
+    "local:legacy/unknown-horizon later study returns BLOCKED_HOLDOUT_REUSE",
+    "local:widened REPLAY blocks a later study starting at 201",
+    "local:same-timestamp later receipt failure wins",
+    "audit:three independent freebuff-auditor passes; all concrete findings addressed",
+    "limitation:8 PyTorch deep-challenger cases skipped; torch absent",
+    "limitation:tape lane audited, no demonstrated defect, unchanged"
+  ],
+  "next_action": "No further work in this slice. Retain the two independent-verifier server policy and the unknown-horizon fail-closed behavior; a future horizon-resolution mechanism must carry independent evidence before reusing a blocked slot.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

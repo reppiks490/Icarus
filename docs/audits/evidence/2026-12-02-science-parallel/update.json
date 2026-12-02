@@ -1,0 +1,28 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T025849Z-update-deep-challenger-scope",
+  "session_id": "science-20261202-parallel-hardening",
+  "at_utc": "2026-12-02T02:58:49Z",
+  "type": "UPDATE",
+  "phase": "science-parallel-hardening",
+  "summary": "Audit found the deep-challenger ledger caller still omitted study/outcome bounds. Extend the existing claim to icarus_engine/trainers/deep_challenger.py; no new scope beyond the same containment invariant.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/deep_challenger.py"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "audit-1 finding: deep_challenger.py:438 bypasses new mandatory containment arguments"
+  ],
+  "next_action": "Pass the first study timestamp and an unknown outcome horizon; rerun the deep suite.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

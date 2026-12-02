@@ -1,0 +1,101 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T024547Z-claim-science-parallel-hardening",
+  "session_id": "science-20261202-parallel-hardening",
+  "at_utc": "2026-12-02T02:45:47Z",
+  "type": "CLAIM",
+  "phase": "science-parallel-hardening",
+  "summary": "SCIENCE claims nonoverlapping parallel hardening paths: cross-study holdout label-availability bounds, XGB/ranker claim identity, tape replay structure, candidate/receipt authority, research holdout identity, and cross-run multiple-testing edge handling. No execution, provider, workflow, UI, main or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/ledger.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/dataset.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/rank_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/xgb_slot.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/qualify.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/metrics.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/research.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_slots_2_4.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_xgb_slot1.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_temporal_integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_multiple_testing.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_research.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-02-science-parallel-hardening.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "canonical bus HEAD aacf4b4; ACTIVE collisions=0",
+    "prior SCIENCE evidence at Icarus f5fa4d7f; no live reservation overlaps these paths"
+  ],
+  "next_action": "Dispatch independent workers by disjoint file ownership; write failing regressions before fixes.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

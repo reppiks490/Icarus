@@ -1,0 +1,18 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "science-20261202-parallel-hardening",
+  "actor": "Freebuff / SCIENCE",
+  "model_family": "other",
+  "goal": "Parallel SCIENCE hardening of holdout-outcome overlap, replay/tape boundaries, candidate qualification receipts, research holdout identity, and cross-run multiple-testing edges; focused regressions and nonoverlapping fixes only; no live changes or merges.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/3d307ed6556545d2db7dec70",
+  "pr": null,
+  "started_at_utc": "2026-12-02T02:45:47Z",
+  "stale_after_minutes": 240,
+  "capabilities": [],
+  "initial_dependencies": [
+    "coordination:reppiks490/icarus-owner-actions:coordination/ACTIVE.md",
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ]
+}
