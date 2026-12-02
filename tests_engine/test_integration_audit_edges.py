@@ -294,12 +294,12 @@ def test_index_over_outbox_lane_uses_existing_record_paths(tmp_path: Path) -> No
     index = build_index(root)
     assert len(index["sessions"]) == 1
     record = index["sessions"][0]
-    assert Path(record["session_record"]).is_file()
+    assert (root / record["session_record"]).is_file()
     assert Path(record["session_record"]).name == "session.json"
-    assert Path(record["summary_record"]).is_file()
+    assert (root / record["summary_record"]).is_file()
     assert Path(record["summary_record"]).name == "summary.json"
     assert len(index["events"]) == 1
-    assert Path(index["events"][0]).is_file()
+    assert (root / index["events"][0]).is_file()
 
 
 def test_report_cli_fails_on_invalid_schema(tmp_path: Path) -> None:

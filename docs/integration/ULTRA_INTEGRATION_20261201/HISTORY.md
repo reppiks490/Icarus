@@ -1,0 +1,169 @@
+# Icarus lineage — `312ff258` to `aeca2879`
+
+Scope: the full reachable history of `reppiks490/Icarus` in this worktree, 2026-09-20T07:54:55Z to
+2026-12-02T04:18:55Z — **4,827 commits across 72 days 20 hours**. This is a quantitative and
+commit-level lineage, not a line-by-line review of 4.8k commits and not an audit of the Engine
+repository. Every number below is reproduced by a command in §7 or by `HISTORY.json`.
+
+`reppiks490/Icarus-engine` is **not reachable from this worktree** (no remote configured; anonymous
+`git ls-remote` failed), and the canonical coordination-bus clone is no longer present. Engine-side
+and full-bus claims in the integration packet therefore remain as previously recorded, not re-read here.
+
+## 1. The origin: 2026-09-20
+
+`312ff258` — **“Astra: Icarus engine, tests, bridge”**, author `david smith`, 07:54:55Z:
+
+- **164 files, 29,899 insertions.** 83 of the files were committed `__pycache__` bytecode; the second
+  commit (`df89e8ba`, “hygiene”) removed all 83 and added the first `README.md`, CI and data notes.
+- **81 non-bytecode files**: 46 engine, 21 test and 14 bridge files. The other 83 tracked files were
+  bytecode blobs (35 engine, 35 test, 13 bridge). There was no `README.md`, no `AGENTS.md`, no
+  federation, no coordination bus, no mobile, no Plant and no `automation_intelligence`.
+- It was already two things: a **paper/research engine** (`activation`, `advisory`, `backtest`,
+  `emulator`, `research`, `parity`, Pine emulation, a dashboard) and a **TradingView-alert bridge** to
+  Alpaca paper plus an internal shadow broker (`icarus_bridge/brokers/{alpaca,shadow}.py`), with a
+  webhook, journal, preview, MCP server and dashboard.
+- **The execution boundary is original, not a later retrofit.** `execution_authorized: false` appears in
+  six engine modules in the first commit (`activation`, `advisory`, `market_sources`, `research`,
+  `research_service`, `server`), with tests asserting it. The next day added the “Go-live integrity panel
+  (paper ≠ broker)” (`d522a9f9`, PR #13); “Live execution is disabled” appears in operator docs from
+  `6f64a07f` (2026-10-18). Nothing in the lineage weakens that boundary.
+- The second commit’s README fixed the identity in one line: **“Two brains. They do not share a tape.”**
+  It documented that a TradingView CME subscription does not stream into the Python engine, that the
+  Alpaca QQQ mapping is an equity proxy rather than a futures fill, and that scraping or inventing ticks
+  is out of scope. That legal/data distinction is the ancestor of the federation rules.
+
+**Survival:** 75 of the 81 non-bytecode origin files (92.6%) still exist at the same path, including
+**all 14 bridge source files** and **every origin test file**. The six origin paths that died are five
+`.bak` snapshots (`cli_v1.py.bak`, two dashboards, two runtimes) and `icarus_engine/contracts.py`; all
+83 bytecode blobs are gone.
+
+## 2. Eras
+
+Counts are commits by author date; file counts are the tree at the end of each era.
+
+| Era | Dates | Commits | Files at end | Dominant author(s) | Defining births |
+|---|---|---:|---:|---|---|
+| **E1. Paper plant** | Sep 20–23 | 74 | 195 | owner 73/74 | engine, bridge, shadow broker, Plant, GOAL/SPEC freeze |
+| **E2. Research corpus** | Sep 24–30 | 289 | 435 | owner 289 | `icarus_control`, `coordination/`, `docs/icarus/`, `integration/`, first PR merge `5aa114f9` (#29) |
+| **E3. APEX & automation** | Oct 1–14 | 1,850 | 1,593 | owner 1,491; bot 343 | `automation_intelligence` (`566316bc`), APEX Omega (`1281942d`), `icarus_futures` (`7f78a54c`), first bot federation receipt `d3895221` (Oct 3) |
+| **E4. Federation & recovery** | Oct 15–24 | 1,022 | 3,252 | bot 648; David 165 | mandatory `AGENTS.md` (`64a1448e`), `GITHUB_NATIVE_DATA_FEDERATION.md` (`a832656a`), live-disabled firm policy (`6f64a07f`), `docs/recovery` (`bf582b8e`) |
+| **E5. Release freeze** | Oct 25–31 | 436 | 3,830 | bot 368; David 45 | mobile observer `a21507b8` (#481), operator docs last touched `344d06a7`, last merge `5a6adddd` |
+| **E6. Automated winter** | Nov 1–30 | 1,131 | 6,017 | github-actions **1,130/1,131** | provider collection and MCP receipts only; one human commit `7b7d3749` (Market Nocturne checkpoint) |
+| **E7. Integration campaign** | Dec 1–2 | 25 | 6,081 | Buffy 14; bot 11 | DATA repair/revert, five-lane audit, eleven-pass integration packet |
+
+October 1 alone contains **775 commits (16.1% of all history)**, all by the owner identity: the day APEX,
+PARALLAX/DREAMSTATE and the learning-credibility work landed, and `automation_intelligence` was born.
+October is **3,308 of 4,827 commits (68.5%)**; September 363; November 1,131; December 25.
+
+## 3. The repository became an evidence warehouse
+
+`automation_intelligence/` is **4,984 of 6,081 files (82.0%)**, **2,644 of 4,827 commits (54.8%)** touch
+it, and it occupies 5.8 MB of the 22.4 MB tracked tree. Its four areas are:
+
+- `mcp_interface/` — 2,519 files of MCP events and contracts
+- `provider_collection_v1/` — 2,415 files of cycle receipts and checkpoints
+- `catalog_registry_v1/` — 49 files
+- `federation/` — 1 file
+
+This dominance is a historical fact with an audit consequence: file-count or commit-count statements
+about “Icarus” mean the evidence plane unless the runtime surface is named explicitly. The executable
+and operator surface is roughly 1,100 files: 306 `icarus_engine`, 284 `tests_engine`, 15 `icarus_bridge`,
+plus mobile, Plant, gateway, control, docs and workflows.
+
+## 4. Three lineage breaks
+
+### 4.1 The operator runtime stopped at 2026-10-25
+
+`README.md` and `START_HERE.md` still pin the paper release to
+`a21507b8b9bb46ec418a0a9b89fae448fb3eae96` (mobile observer, PR #481, 2026-10-25T19:07:33Z). Since that
+pin:
+
+- **1,489 commits** have landed — 30.8% of all history.
+- The tree grew **3,183 → 6,081 files**: 2,898 added, 31 modified, **0 deleted**.
+- **1,444 of those commits are provider research/refresh receipts**; only 45 are anything else.
+- `README.md` and `START_HERE.md` were last touched on the same day as the pin (`344d06a7`).
+- `GOAL.md` and `SPEC.md` have been unchanged since 2026-09-22; `AGENTS.md` since 2026-10-15.
+
+There are **no tags** in 4,827 commits. The release is identified only by a SHA written into prose, so
+“HEAD” and “the running release” are different objects with no machine-readable marker between them. Any
+claim that the current research head is the operator’s running code is unsupported by this lineage.
+
+### 4.2 Merge-based integration ended with the release
+
+All **325 merges** are dated on or before 2026-10-25; the last is `5a6adddd` (PR #484,
+21:48:38Z). September has 37 merges, October 288, November and December none. After the release the
+repository moved by direct commits, overwhelmingly automation receipts. The December integration
+campaign is therefore operating on a **post-PR, direct-commit mainline**, which is one reason its
+conflict and provenance checks matter more than a normal PR review.
+
+### 4.3 The DATA revert was a 34-second relocation, not a rejection
+
+The previous packet recorded “`main` advanced to `6c377c33` and was reverted the same day” with no
+explanation. The exact lineage is sharper:
+
+| Time (2026-12-01Z) | Commit | Event |
+|---|---|---|
+| 18:18:20 | — | DATA `CLAIM` for provider readiness/taxonomy is written |
+| 18:22:57 | `6c377c33` | repair committed to `main`: 13 files, 549 insertions, including a `COMPLETE` stamped **18:27:00** (four minutes after its own commit) |
+| 18:23:31 | `368ca57f` | same author (Buffy) reverts it **34 seconds later**, body only the standard revert line |
+| 18:35:57 | `d1f56d0e` | DATA branch continues; it descends from `6c377c33`, **not** from the revert |
+
+`git merge-base 6c377c33 d1f56d0e` is `6c377c33`; the branch chain is `6c377c33 → 4bcb062b → 38340a4e →
+d1f56d0e`. So the revert removed an unauthorized mainline commit while **preserving the repair on the
+lane**, which then rebuilt it through five passes to 259 tests. The correct reading is “moved off
+`main`”, not “the repair was wrong”. The future-dated `COMPLETE` in the reverted commit is another
+instance of the timestamp hygiene problem the integration audit already flags for TALOS and RELIABILITY.
+
+## 5. What the current packet inherits
+
+- **The execution boundary** is the oldest invariant in the repository: false at commit one, “paper ≠
+  broker” on day two, “live execution is disabled” in the October release docs. The integration packet’s
+  `execution_authorized=false` gate is enforcing a seven-week-old rule, not inventing one.
+- **The data federation** is an October 15 retrofit, not an origin feature. `AGENTS.md` and
+  `GITHUB_NATIVE_DATA_FEDERATION.md` are one day apart from the credential/evidence split and three weeks
+  newer than the engine.
+- **The runtime/release split** predates the campaign. The mobile release was the last merge and the last
+  operator-doc update; everything after is research and automation. The campaign’s DATA/RELIABILITY
+  branches are research branches and cannot certify the pinned PC runtime.
+- **No tags and a prose pin** are the structural reason this drift is possible. A release tag or
+  generated `RELEASES.json` would make the distinction machine-checkable; this packet does not add one.
+- **The integration package itself is young**: `icarus_control` was born 2026-09-24 (`fba31a8d`), the
+  integration-audit package on 2026-12-02 (`ff8475d3`), and all 14 Buffy commits are December 1–2. It is
+  the newest layer in the lineage, not a long-standing control plane.
+
+## 6. Limits
+
+- I did not review 4,827 diffs line by line; the report is commit-level and quantitative.
+- `Icarus-engine` is unreachable here, so no Engine-side file, manifest, provider receipt or freshness
+  claim is made or revalidated in this pass.
+- The canonical bus clone is gone from this environment; its 56-session/420-event figures are the ones
+  already recorded in the packet, not recomputed here.
+- No browser/Chromium, no runtime restart, no provider call, no credential read, no merge, no push to
+  `main`. `execution_authorized=false` throughout.
+
+## 7. Reproduction
+
+```bash
+git rev-list --count HEAD
+git log --reverse --format='%h|%ad|%an|%s' --date=iso-strict | head -1
+git log -1 --format='%H|%ad|%s' --date=iso-strict
+git log --format=%ad --date=short | cut -c1-7 | sort | uniq -c
+git shortlog -sne HEAD
+git rev-list --merges --count HEAD
+git log --merges -1 --format='%h %ad %s' --date=iso-strict
+git rev-list --count a21507b8..HEAD
+git ls-tree -r --name-only HEAD | wc -l
+git ls-tree -r --name-only a21507b8 | wc -l
+git diff --name-status a21507b8 HEAD | awk '{print substr($1,1,1)}' | sort | uniq -c
+git ls-tree -r --name-only 312ff258 | wc -l
+git ls-tree -r --name-only 312ff258 | grep -c __pycache__
+git show --shortstat --oneline 312ff258
+git grep -l 'execution_authorized' 312ff258 -- 'icarus_engine/*.py'
+comm -12 <(git ls-tree -r --name-only 312ff258 | sort) <(git ls-tree -r --name-only HEAD | sort) | wc -l
+git show -s --format='%h author=%aI committer=%cI %s' 6c377c33 368ca57f
+git merge-base 6c377c33 d1f56d0e
+git ls-tree -r --name-only HEAD automation_intelligence | wc -l
+git ls-tree -r --name-only HEAD | wc -l
+```
+
+`HISTORY.json` carries the same facts in machine-readable form; `INTEGRATION_PLAN.md` §11 links here.

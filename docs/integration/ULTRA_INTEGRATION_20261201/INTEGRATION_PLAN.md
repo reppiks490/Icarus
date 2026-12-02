@@ -3,7 +3,7 @@
 Worker: INTEGRATION worker 4 of 4 (session `freebuff-20261201-integration-worker-4`).
 Branch: `freebuff/ec5684fd0f1022bdd8ab016d` (never `main`).
 Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3`. Remote `main` then advanced to `f4a239dc12b1e056e1d06f4c03aba898c890072a` — one intervening commit, `research: refresh discovery catalogs catalog-registry-46765911186-1 [skip ci]`, which adds one catalog receipt JSON and changes no source, test, config or coordination path. `368ca57f` is an ancestor of `f4a239dc`; this branch merges into the new head cleanly (scratch worktree, zero conflicted paths) because every file here is an addition.
-Status clock: `2026-12-02T04:25Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
+Status clock: `2026-12-02T04:40Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
 
 Method: offline reads, independent test execution, and the canonical bus validator. No provider request, no credential read, no runtime start/restart, no broker/live path, no merge, and no push to `main`.
 
@@ -32,7 +32,7 @@ No SCIENCE branch exists on `origin`. `git ls-remote` shows five `freebuff/*` he
 | Same discovery scope on `main` | `368ca57f` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `136 passed` | expected: the repair is reverted on `main` |
 | Same discovery scope on new `main` | `f4a239dc` | same command | `136 passed` | **matches**; DATA and RELIABILITY are still not merged |
 | Reverted DATA repair on current `main` | `f4a239dc` + the `6c377c33` hunks (derived worktree, not a branch head) | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `167 passed` | **matches TALOS's resurrection audit** |
-| Integration audit suite (current branch tip, pass 11) | pass 11 (63 passed at `28281d90`) | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `65 passed` | **matches** |
+| Integration audit suite (current branch tip, pass 12) | pass 12 (65 passed on this tip) | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `65 passed` | **matches** |
 | RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards (three-file subset, historical) | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matched that head** |
 | RELIABILITY regression set incl. push egress (historical) | `05b5a4fd` | the same three files plus `tests_engine/test_push_egress.py` | `22 passed` | **matched; superseded by 29** |
 | RELIABILITY regression set after the parallel wave | `fb01bbf5` | the same four files | `29 passed` | **matches snapshot head** |
@@ -66,7 +66,7 @@ Environment: Python 3.12.3, pytest 9.2.0, `tzdata`, `openpyxl`, `fastapi`, `http
 
    An independent recomputation from the 420 immutable event files (402 with a parseable `at_utc`) finds **26 terminal / 33 non-terminal** sessions, not the compiled `26` non-terminal, and **99 distinct targets held by more than one non-terminal session** against `collisions.json`'s `0`. TALOS's separate pass measured `34` / `100`; the one-session, one-target delta is consistent with the 18 undated legacy events, which are themselves part of the schema drift. The hottest paths agree exactly (`dashboard.html`, `server.py`, `world-immersion.js` at six sessions each).
 
-   At the `04:02:49Z` snapshot the staged campaign union validates at **42 events / 3 sessions / 2 summaries**; compile reports `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **54 / 4 / 2** and `active: 2, terminal: 2, stale: 1, collisions: 0`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active; the LEAD lane's last event is `23:50Z`, past its four-hour window. Role receipts call all three terminal — each summary is `complete` and no later `CLAIM`/`PLAN` reopened any of them; the fabric has no "complete plus later record" state.
+   At the `04:02:49Z` snapshot the staged campaign union validates at **44 events / 3 sessions / 2 summaries**; compile reports `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **56 / 4 / 2** and `active: 2, terminal: 2, stale: 1, collisions: 0`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active; the LEAD lane's last event is `23:50Z`, past its four-hour window. Role receipts call all three terminal — each summary is `complete` and no later `CLAIM`/`PLAN` reopened any of them; the fabric has no "complete plus later record" state.
 
 ## 4. Conflict detection
 
@@ -149,7 +149,7 @@ python -m icarus_control.integration_audit report \
     --out docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json
 ```
 
-`INTEGRATION_RECEIPT.json` records the union it was generated from (`mirror.roots`), the record digest, and — when `--heads` is passed — the external head snapshot with its observation time, so the artifact can be checked against the trees and heads it describes. At the snapshot that union is **3 sessions / 42 events / 2 summaries**; `validate` is shape-only and exits 0 on warnings, while `report` is the campaign gate.
+`INTEGRATION_RECEIPT.json` records the union it was generated from (`mirror.roots`), the record digest, and — when `--heads` is passed — the external head snapshot with its observation time, so the artifact can be checked against the trees and heads it describes. At the snapshot that union is **3 sessions / 44 events / 2 summaries**; `validate` is shape-only and exits 0 on warnings, while `report` is the campaign gate.
 
 `report` exits 0 only when the compatibility status is `VALID`, the live view is `CLEAR`, the lifetime scan is `CLEAR`, every reproduction row is `verified`, every terminal session published verification evidence, no session closed with a `blocked` summary, no session is past its stale window without a terminal event or summary, there is no compatibility warning (an unfinished session's reservation written as `paths` without `targets` is one, because the lifetime scan cannot see it), and no record declares `execution_authorized` other than `false` (including `null`). It exits 1 on any of those. Role gaps (for example SCIENCE) and fresh open lanes are printed but do not fail the command — they are campaign facts for the lead, not tool errors. `conflicts` exits nonzero on a live **or** lifetime overlap.
 
@@ -161,7 +161,7 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 |---|---|---|---|
 | DATA | `freebuff/4b0cdcfc958932111f212294` @ `47c1ab68` | Pass 5: receipt-to-catalog provenance, offline source-pin verification, one pass-5 `UPDATE` and `COMPLETE`, updated summary, 12 bus events; residuals (provenance 4/11 providers, two quarantined Quiver paths) | Four-target suite **259 passed**; still **10 conflict paths** against `f4a239dc` |
 | RELIABILITY | `freebuff/4b49acd7fe3c1274dd3f3872` @ `fb01bbf5` | Parallel wave: six workstreams, 16 findings repaired, 103 new tests in 9 files (relay boundaries, server cap, CSV containment, plant recovery, token boundaries, CI semantics); H5 closed; post-`COMPLETE` `UPDATE` dated `04:30Z` | Four-file set **29 passed**; the lane's wider 272/3 set was not reproduced |
-| LEAD | `freebuff/fefde241e0f154e517d815bf` @ `31d01091` | 63 files, a 12-event open session (last event `23:50Z`, now past its four-hour window), review/rehearsal/browser receipts; pins this lane at the stale `17c29054` / 42 tests | Four-lane stage **54 / 4 / 2 valid**, compile `active: 2, terminal: 2, stale: 1, collisions: 0`; G3 patch SHA-256 `755663fb…` matches; 10 DATA conflicts confirmed |
+| LEAD | `freebuff/fefde241e0f154e517d815bf` @ `31d01091` | 63 files, a 12-event open session (last event `23:50Z`, now past its four-hour window), review/rehearsal/browser receipts; pins this lane at the stale `17c29054` / 42 tests | Four-lane stage **56 / 4 / 2 valid**, compile `active: 2, terminal: 2, stale: 1, collisions: 0`; G3 patch SHA-256 `755663fb…` matches; 10 DATA conflicts confirmed |
 | TALOS | `freebuff/5c9b5e4115b40807a0a3b8c9` audited at `e6a79f5e`; head moved to `dd267ba9` | Four coordination-only commits: greeting, UMBRA memory-probe help, bus health, then an OMNIGENESIS missing-worker E2E plus an outbox `HANDOFF`. No session or summary; the outbox handoff is dated `2026-12-02T09:00:00Z`, future-dated against this packet's clock | DATA resurrection **167 passed**; UMBRA **28 passed / 6 failed / 3 skipped** without torch, the same six cgroup `PermissionError`s; bus recomputation **33 non-terminal / 99 contested** vs its **34 / 100**; OMNIGENESIS recovery **15 passed** at `4753484` |
 
 **What this lane did with the delta.** Re-pinned DATA to `47c1ab68` and re-ran its four-target claim (`259`), then RELIABILITY to `fb01bbf5` and re-ran its four-file claim (`29`), recording the `04:02:49Z` snapshot in `HEADS.json`. Kept every historical count (DATA 178/213/234/249, RELIABILITY 20/22) so the drift stays auditable. Reproduced TALOS's derived-tree `167` and its UMBRA claim (`31 passed / 6 failed` unpatched in its torch environment; here `28 / 6 / 3` without torch, same six failures). Recomputed the canonical bus and found the one-session/one-target delta consistent with the 18 events with no parseable `at_utc`.
@@ -175,3 +175,35 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 **Pass-10 corrections (post-audit).** Both moving lanes were re-pinned at a recorded snapshot, `HEADS.json`, so "current" now names an observation time rather than asserting permanence. The paths-without-targets warning was narrowed to non-terminal reserving events: a `COMPLETE` that lists changed files is a change list, and the earlier rule would have failed a legitimate terminal record. Null authority declarations are now listed rather than silently skipped, matching the validator. `validate` is documented as shape-only; `report` is the gate. 63 tests; 40 events, compile `active: 1, terminal: 2, stale: 0` (`52 / 4 / 2`, `active: 2, terminal: 2, stale: 1` with LEAD).
 
 **Pass-11 corrections (final audit).** The warning is now session-terminality aware, so a finished lane's post-`COMPLETE` `HANDOFF` or change list no longer fails, while an unfinished lane's paths-only `CLAIM` still warns and exits 1. The receipt embeds the `HEADS.json` snapshot through `--heads`, so the machine artifact carries the pins and their observation time. The stale `1/9/1` and "five outbox events" counts are corrected. 65 tests; 42 events, compile `active: 1, terminal: 2, stale: 0` (`54 / 4 / 2`, `active: 2, terminal: 2, stale: 1` with LEAD).
+
+**Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the full reachable
+history: 4,827 commits from `312ff258` to this tip, nine author identities, 325 merges, zero tags,
+72 days. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
+compile `active: 1, terminal: 2, stale: 0` (`56 / 4 / 2` with LEAD).
+
+## 11. Repository lineage (`312ff258` → this tip)
+
+Full report: [`HISTORY.md`](HISTORY.md); machine facts: [`HISTORY.json`](HISTORY.json). This is the
+whole repository, not the December campaign.
+
+- **The origin is a paper engine, not a live bot.** Commit `312ff258` (2026-09-20) contained the engine,
+  tests, bridge, Alpaca paper adapter and shadow broker. `execution_authorized=false` was already present
+  in six engine modules; “paper ≠ broker” was added the next day. The boundary this packet enforces is
+  the oldest invariant in the repository.
+- **The operator runtime is frozen at 2026-10-25.** `README.md` and `START_HERE.md` pin the paper release
+  to `a21507b8`; **1,489 commits and 2,898 added files** have landed since, with **0 tags** and the root
+  docs untouched. The post-pin history is 97% provider receipts. `HEAD` is the research head, not the
+  running release; the campaign audits that research head.
+- **The repository is mostly evidence.** 4,984 of 6,081 files (82.0%) and 2,644 of 4,827 commits (54.8%)
+  live under `automation_intelligence/`; November is 1,130/1,131 github-actions commits. A file or commit
+  count about “Icarus” is an evidence-plane count unless the runtime surface is named.
+- **The DATA revert was a 34-second relocation.** `6c377c33` landed at 18:22:57Z and `368ca57f` reverted it
+  at 18:23:31Z, same author, no reason recorded. `d1f56d0e` descends from `6c377c33`, not from the revert,
+  so the repair was moved off `main` and then rebuilt on the DATA branch to 259 tests — it was not
+  rejected. This is the exact timeline A10 and D6 now carry.
+- **Continuity is high.** 75 of the 81 non-bytecode origin files (92.6%) remain at the same path, all 21
+  origin test files and all 14 bridge sources survive. Only five `.bak` snapshots and `contracts.py` died;
+  the 83 origin bytecode blobs were removed in the second commit.
+- **Engine half not audited here.** `reppiks490/Icarus-engine` is unreachable from this worktree (no
+  remote; anonymous `ls-remote` failed), so no Engine file, manifest or freshness claim was revalidated
+  in this pass. That blocker is explicit in `HISTORY.md` §6.

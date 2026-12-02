@@ -1,0 +1,166 @@
+{
+  "schema_version": "icarus-lineage-v1",
+  "repository": "reppiks490/Icarus",
+  "head": "aeca2879b955dee8f8f673cfb5bb2d275cdbf9f3",
+  "first_commit": {
+    "sha": "312ff25855b6f301fd6c526fdf916d26db09216d",
+    "authored_at_utc": "2026-09-20T07:54:55Z",
+    "author": "david smith",
+    "subject": "Astra: Icarus engine, tests, bridge",
+    "files": 164,
+    "insertions": 29899,
+    "bytecode_files": 83,
+    "source_files": 81,
+    "engine_source_files": 46,
+    "test_source_files": 21,
+    "bridge_source_files": 14,
+    "execution_authorized_modules": [
+      "icarus_engine/activation.py",
+      "icarus_engine/advisory.py",
+      "icarus_engine/market_sources.py",
+      "icarus_engine/research.py",
+      "icarus_engine/research_service.py",
+      "icarus_engine/server.py"
+    ]
+  },
+  "span": {
+    "start_utc": "2026-09-20T07:54:55Z",
+    "end_utc": "2026-12-02T04:18:55Z",
+    "days": 72,
+    "hours": 20
+  },
+  "totals": {
+    "commits": 4827,
+    "merges": 325,
+    "tags": 0,
+    "authors": 9,
+    "files": 6081,
+    "tracked_tree_mb": 22.4
+  },
+  "monthly_commits": {
+    "2026-09": 363,
+    "2026-10": 3308,
+    "2026-11": 1131,
+    "2026-12": 25
+  },
+  "authors": [
+    {"name": "github-actions[bot]", "commits": 2500},
+    {"name": "reppiks490", "commits": 2031},
+    {"name": "David Smith", "commits": 210},
+    {"name": "Icarus 1", "commits": 34},
+    {"name": "David smith", "commits": 32},
+    {"name": "Buffy (Freebuff)", "commits": 14},
+    {"name": "Codex", "commits": 3},
+    {"name": "Claude (CL lane)", "commits": 2},
+    {"name": "david smith", "commits": 1}
+  ],
+  "eras": [
+    {"name": "Paper plant", "start": "2026-09-20", "end": "2026-09-23", "commits": 74, "files_at_end": 195, "dominant": "owner 73/74"},
+    {"name": "Research corpus", "start": "2026-09-24", "end": "2026-09-30", "commits": 289, "files_at_end": 435, "dominant": "owner 289"},
+    {"name": "APEX and automation", "start": "2026-10-01", "end": "2026-10-14", "commits": 1850, "files_at_end": 1593, "dominant": "owner 1491; bot 343"},
+    {"name": "Federation and recovery", "start": "2026-10-15", "end": "2026-10-24", "commits": 1022, "files_at_end": 3252, "dominant": "bot 648; David 165"},
+    {"name": "Release freeze", "start": "2026-10-25", "end": "2026-10-31", "commits": 436, "files_at_end": 3830, "dominant": "bot 368; David 45"},
+    {"name": "Automated winter", "start": "2026-11-01", "end": "2026-11-30", "commits": 1131, "files_at_end": 6017, "dominant": "github-actions 1130/1131"},
+    {"name": "Integration campaign", "start": "2026-12-01", "end": "2026-12-02", "commits": 25, "files_at_end": 6081, "dominant": "Buffy 14; bot 11"}
+  ],
+  "milestones": [
+    {"date": "2026-09-20", "commit": "312ff258", "event": "first commit: engine, tests, bridge, shadow broker"},
+    {"date": "2026-09-20", "commit": "df89e8ba", "event": "README, CI, data notes; 83 pycache files removed"},
+    {"date": "2026-09-21", "commit": "d522a9f9", "event": "go-live integrity panel: paper is not broker"},
+    {"date": "2026-09-22", "commit": "3b852ec1", "event": "GOAL/SPEC frozen with execution_authorized=false"},
+    {"date": "2026-09-24", "commit": "fba31a8d", "event": "icarus_control package born"},
+    {"date": "2026-09-24", "commit": "da051d13", "event": "coordination entrypoint born"},
+    {"date": "2026-09-24", "commit": "ec18a0ec", "event": "integration docs born"},
+    {"date": "2026-09-26", "commit": "5aa114f9", "event": "first merge (PR #29)"},
+    {"date": "2026-10-01", "commit": "566316bc", "event": "automation_intelligence born; 775 commits that day"},
+    {"date": "2026-10-01", "commit": "1281942d", "event": "APEX Omega rebased onto main"},
+    {"date": "2026-10-03", "commit": "d3895221", "event": "first github-actions federation receipt"},
+    {"date": "2026-10-04", "commit": "7f78a54c", "event": "futures-native execution core"},
+    {"date": "2026-10-15", "commit": "64a1448e", "event": "AGENTS.md makes federation mandatory"},
+    {"date": "2026-10-15", "commit": "a832656a", "event": "cross-repo GitHub-native data federation defined"},
+    {"date": "2026-10-18", "commit": "6f64a07f", "event": "live execution disabled in operator docs"},
+    {"date": "2026-10-20", "commit": "bf582b8e", "event": "docs/recovery born"},
+    {"date": "2026-10-25", "commit": "a21507b8", "event": "mobile observer release; README/START_HERE pin"},
+    {"date": "2026-10-25", "commit": "5a6adddd", "event": "last merge (PR #484)"},
+    {"date": "2026-11-21", "commit": "7b7d3749", "event": "only human commit in November"},
+    {"date": "2026-12-01", "commit": "6c377c33", "event": "DATA repair committed to main"},
+    {"date": "2026-12-01", "commit": "368ca57f", "event": "reverted 34 seconds later by the same author"},
+    {"date": "2026-12-01", "commit": "d1f56d0e", "event": "DATA branch continues from 6c377c33"},
+    {"date": "2026-12-02", "commit": "aeca2879", "event": "integration packet pass 11"}
+  ],
+  "release": {
+    "pinned_sha": "a21507b8b9bb46ec418a0a9b89fae448fb3eae96",
+    "pinned_at_utc": "2026-10-25T19:07:33Z",
+    "commits_after": 1489,
+    "files_at_pin": 3183,
+    "files_now": 6081,
+    "added_after": 2898,
+    "modified_after": 31,
+    "deleted_after": 0,
+    "provider_research_commits_after": 1444,
+    "readme_last_touched": "344d06a7",
+    "goal_spec_last_touched": "2026-09-22",
+    "agents_last_touched": "2026-10-15",
+    "last_merge": "5a6adddd",
+    "last_merge_at_utc": "2026-10-25T21:48:38Z",
+    "tags": 0
+  },
+  "automation": {
+    "files": 4984,
+    "share_of_files": 0.82,
+    "commits_touching": 2644,
+    "share_of_commits": 0.548,
+    "tracked_mb": 5.8,
+    "areas": {
+      "mcp_interface": 2519,
+      "provider_collection_v1": 2415,
+      "catalog_registry_v1": 49,
+      "federation": 1
+    },
+    "november_bot_commits": 1130,
+    "november_total_commits": 1131
+  },
+  "origin_survival": {
+    "source_files": 81,
+    "surviving_at_same_path": 75,
+    "surviving_ratio": 0.926,
+    "bytecode_files_removed": 83,
+    "deleted_paths": [
+      "icarus_engine/cli_v1.py.bak",
+      "icarus_engine/contracts.py",
+      "icarus_engine/dashboard_v1.html.bak",
+      "icarus_engine/dashboard_v2.html.bak",
+      "icarus_engine/runtime_v1.py.bak",
+      "icarus_engine/runtime_v2.py.bak"
+    ],
+    "all_origin_tests_survive": true
+  },
+  "revert": {
+    "repair_commit": "6c377c33ef0e13710c6affcb31c6f69ac809d25b",
+    "repair_at_utc": "2026-12-01T18:22:57Z",
+    "revert_commit": "368ca57fb364e3ec1796136c24c78aaf9b0457a3",
+    "revert_at_utc": "2026-12-01T18:23:31Z",
+    "gap_seconds": 34,
+    "same_author": "Buffy (Freebuff)",
+    "branch_commit": "d1f56d0e",
+    "branch_at_utc": "2026-12-01T18:35:57Z",
+    "branch_descends_from_repair": true,
+    "branch_descends_from_revert": false,
+    "complete_event_in_repair_commit": "2026-12-01T18:27:00Z",
+    "note": "The revert removed an unauthorized mainline commit while preserving the repair on the DATA lane."
+  },
+  "unreachable": [
+    "reppiks490/Icarus-engine (no remote configured; anonymous ls-remote failed)",
+    "canonical coordination-bus clone (no longer present in this environment)"
+  ],
+  "method": [
+    "git rev-list --count HEAD",
+    "git log --format=%ad --date=short | cut -c1-7 | sort | uniq -c",
+    "git shortlog -sne HEAD",
+    "git rev-list --merges --count HEAD",
+    "git rev-list --count a21507b8..HEAD",
+    "git diff --name-status a21507b8 HEAD",
+    "git ls-tree -r --name-only <rev>",
+    "comm -12 <(git ls-tree -r --name-only 312ff258 | sort) <(git ls-tree -r --name-only HEAD | sort)"
+  ]
+}

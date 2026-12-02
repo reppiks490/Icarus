@@ -42,9 +42,11 @@ cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordin
 ```
 
 Measured at the `2026-12-02T04:02:49Z` snapshot in
-`docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json`: **42 events / 3 sessions / 2 summaries, valid**;
-compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **54 / 4 / 2**,
-`active: 2, terminal: 2, stale: 1`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
+`docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json`: **44 events / 3 sessions / 2 summaries, valid**;
+compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **56 / 4 / 2**,
+`active: 2, terminal: 2, stale: 1`. The full repository lineage behind these pins is in
+`docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.md`: 4,827 commits, zero tags, and a runtime pin
+(`a21507b8`, 2026-10-25) that is 1,489 commits behind `HEAD`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
 RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it
 active, while role receipts call all three terminal because no later `CLAIM`/`PLAN` reopened them and each
 summary is `complete`. The warning gate is session-terminality aware: a finished lane's handoff or change

@@ -1,6 +1,6 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-02T04:15Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
+Status clock: `2026-12-02T04:40Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 
@@ -10,10 +10,11 @@ Status clock: `2026-12-02T04:15Z`. Base `main` `f4a239dc`. Pins refer to the `20
 | L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest`; DATA's current index is still v1 |
 | L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
 | L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
-| L5 | Authorize any merge of DATA (`47c1ab68`), RELIABILITY (`fb01bbf5`) or this branch tip (pass 11) onto `main` `f4a239dc` | **not authorized here** | 259, 29 and 65 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
+| L5 | Authorize any merge of DATA (`47c1ab68`), RELIABILITY (`fb01bbf5`) or this branch tip (pass 12) onto `main` `f4a239dc` | **not authorized here** | 259, 29 and 65 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
 | L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
-| L7 | Re-read this lane at its pass-11 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 65 tests, the package split, three gate probes and the session-terminality warning fix. Evidence is additive, not contradictory |
+| L7 | Re-read this lane at its pass-12 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 65 tests, the package split, three gate probes and the session-terminality warning fix. Evidence is additive, not contradictory |
 | L8 | Do not treat the scratch merged suite or browser run as merge authority | **stated, not green** | 4,437/27/0 non-browser on a scratch merged tree and 120/1/3 Chromium are lead receipts; this sandbox reproduced neither (no Chromium, full suite over the command cap). Owner CI remains the gate |
+| L9 | Do not describe `HEAD` as the running release | **lineage fact** | `README.md`/`START_HERE.md` pin `a21507b8` (2026-10-25); **1,489 commits** and 2,898 added files since, zero tags, root docs untouched. Read `HISTORY.md` §4.1 and decide A13 |
 
 ## To SCIENCE
 
@@ -43,6 +44,7 @@ Status clock: `2026-12-02T04:15Z`. Base `main` `f4a239dc`. Pins refer to the `20
 | D3 | External blockers kept explicit (nine missing credentials, intrinio auth, ToS, Databento entitlement, partial catalog provenance, two quarantined Quiver paths) | pass 5 adds offline provenance verification via an operator-supplied `provenance_dir`; committed pins remain 4/11 and unverified because the source files are absent |
 | D4 | Bus-test compatibility with additional lanes | **three assertions need widening** (plan §6); measured, not assumed |
 | D5 | The 2026-12-01 revert of `6c377c33` is unexplained by any readable bus record | owner decision A10; this lane did not restore or re-revert it |
+| D6 | The revert was a relocation, not a rejection | **verified**: `6c377c33` 18:22:57Z → `368ca57f` 18:23:31Z (34s, same author); `d1f56d0e` 18:35:57Z descends from `6c377c33`, not the revert. The repair was preserved and rebuilt on the DATA branch |
 
 ## To TALOS (`freebuff-20261202-talos-1`)
 

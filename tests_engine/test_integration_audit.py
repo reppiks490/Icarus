@@ -403,7 +403,7 @@ def test_index_covers_every_session_and_record(tmp_path: Path) -> None:
     listed = {entry["session_record"] for entry in index["sessions"]}
     listed |= {entry["summary_record"] for entry in index["sessions"] if entry["summary_record"]}
     listed |= set(index["events"])
-    actual = {path.as_posix() for path in tmp_path.rglob("*.json")}
+    actual = {path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*.json")}
     assert listed == actual
 
 
@@ -530,7 +530,7 @@ def test_index_carries_handoff_digest_and_refuses_unreadable_records(tmp_path: P
     _write(tmp_path, "INDEX.json", {"documents": ["docs/existing.md"]})
 
     index = build_index(tmp_path)
-    assert index["handoff_digest"] == (tmp_path / "HANDOFF.md").as_posix()
+    assert index["handoff_digest"] == "HANDOFF.md"
     assert index["documents"] == ["docs/existing.md"]
 
     (tmp_path / "events/2026/12/01/broken.json").write_text("{not json", encoding="utf-8")
@@ -570,8 +570,13 @@ def test_cli_index_writes_coordination_paths(tmp_path: Path) -> None:
 
     assert main(["index", "--mirror", str(tmp_path), "--out", str(out)]) == 0
     index = json.loads(out.read_text(encoding="utf-8"))
-    assert str(tmp_path / "sessions") in index["sessions"][0]["session_record"]
-    assert len(index["events"]) == 1
+    assert index["sessions"][0]["session_record"] == (
+        "sessions/freebuff-20261201-integration-worker-4.json"
+    )
+    assert index["events"] == [
+        "events/2026/12/01/freebuff-20261201-integration-worker-4/"
+        "20261201T180500Z-claim.json"
+    ]
 
 
 def test_summary_completion_is_reopened_by_a_later_claim(tmp_path: Path) -> None:
@@ -789,9 +794,7 @@ def test_index_points_at_the_files_an_outbox_lane_actually_publishes(tmp_path: P
 
     index = build_index(tmp_path / "outbox")
     record = index["sessions"][0]
-    assert (tmp_path / "outbox").joinpath(
-        Path(record["session_record"]).relative_to((tmp_path / "outbox").as_posix())
-    ).is_file()
+    assert (tmp_path / "outbox" / record["session_record"]).is_file()
 
 
 def test_session_without_events_is_unreadable(tmp_path: Path) -> None:

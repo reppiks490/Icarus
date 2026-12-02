@@ -1,0 +1,41 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T043700Z-complete-integration-pass-12",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T04:37:00Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-12",
+  "summary": "INTEGRATION pass 12 terminal. The full repository lineage is documented in HISTORY.md/HISTORY.json and folded into the packet. The campaign remains three campaign lanes plus two read-only lanes; the operator runtime is the Oct 25 release a21507b8, not HEAD. 65 tests; report exits 0 over 44 events/3 sessions/2 summaries; receipt carries the head snapshot; stages re-validated.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "HISTORY.md: 4,827 commits, 9 authors, 325 merges, 0 tags, 82.0% automation files",
+    "release gap: 1,489 commits after a21507b8, no tags; README/START_HERE untouched since 2026-10-25",
+    "revert timeline verified: 34 seconds, same author, branch d1f56d0e descends from 6c377c33",
+    "report exit 0 over 44 events/3 sessions/2 summaries; receipt regenerated with heads",
+    "44/3/2 valid, compile active 1/terminal 2/stale 0; with LEAD 56/4/2 active 2/terminal 2/stale 1"
+  ],
+  "next_action": "Lead reads HISTORY.md §4 before calling HEAD the running release; owner decides A13 (advance or keep a21507b8) and A10 (DATA merge) with the exact timeline.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}
