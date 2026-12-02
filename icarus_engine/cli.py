@@ -167,6 +167,22 @@ def cmd_assets(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_trials(args: argparse.Namespace) -> int:
+    """Print family-level research evidence from the append-only trial ledger."""
+    from .omnivision.trials import TrialLedger
+
+    ledger = TrialLedger(os.path.abspath(args.db))
+    try:
+        report = ledger.family_multiple_testing(
+            args.family, metric=args.metric, alpha=args.alpha,
+        )
+    except ValueError as exc:
+        print(f"invalid multiple-testing request: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(report, indent=2, ensure_ascii=True))
+    return 0 if report.get("status") == "available" else 2
+
+
 def _read_tv_properties(path: str) -> dict:
     props = {}
     if path.lower().endswith(".xlsx"):
@@ -403,6 +419,13 @@ def main(argv: Optional[list] = None) -> int:
 
     a = sub.add_parser("assets", help="list the asset registry")
     a.set_defaults(fn=cmd_assets)
+
+    t = sub.add_parser("trials", help="family-level multiple-testing evidence from the trial ledger")
+    t.add_argument("--db", required=True, help="omnivision trial ledger sqlite path")
+    t.add_argument("--family", required=True, help="hypothesis family id")
+    t.add_argument("--metric", default="p_value")
+    t.add_argument("--alpha", type=float, default=0.05)
+    t.set_defaults(fn=cmd_trials)
 
     i = sub.add_parser("import-tv", help="TradingView strategy export -> presets/<name>.json")
     i.add_argument("file")

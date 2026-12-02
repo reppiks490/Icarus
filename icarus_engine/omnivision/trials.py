@@ -153,6 +153,8 @@ class TrialRecord:
 from pathlib import Path
 import sqlite3
 
+from ..multiple_testing import family_summary
+
 
 def _trial_from_json(payload_json: str) -> TrialRecord:
     values = json.loads(payload_json)
@@ -273,3 +275,37 @@ class TrialLedger:
             "correction_required": correction_required,
             "reason": reason,
         }
+
+    def family_multiple_testing(self, hypothesis_family_id: str, *, metric: str = "p_value",
+                                alpha: float = 0.05) -> dict:
+        """Holm-adjust p-values from every trial in a durable family.
+
+        Missing p-values make the family unavailable rather than silently
+        dropping failed or inconvenient attempts.
+        """
+        items = self.family(hypothesis_family_id)
+        if not items:
+            return {"status": "unavailable", "reason": "no_recorded_attempts",
+                    "execution_authorized": False, "production_decision_authorized": False}
+        values = []
+        missing = []
+        for item in items:
+            metrics = dict(item.metrics)
+            value = metrics.get(metric)
+            if value is None:
+                missing.append(item.trial_id)
+            else:
+                values.append(value)
+        if missing:
+            return {"status": "unavailable", "reason": "missing_metric",
+                    "metric": metric, "missing_trial_ids": missing,
+                    "execution_authorized": False, "production_decision_authorized": False}
+        try:
+            evidence = family_summary(values, alpha)
+        except ValueError as exc:
+            return {"status": "unavailable", "reason": "invalid_metric",
+                    "metric": metric, "detail": str(exc),
+                    "execution_authorized": False, "production_decision_authorized": False}
+        return {"status": "available", "hypothesis_family_id": hypothesis_family_id,
+                "metric": metric, "trials": [item.trial_id for item in items],
+                **evidence}

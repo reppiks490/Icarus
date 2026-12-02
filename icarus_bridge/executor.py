@@ -182,10 +182,17 @@ class ExecutionEngine:
             a = alert.to_dict()
             a["raw"] = dict(alert.raw, _dedup_key=alert.dedup_key(), _simulated=simulated)
 
-            # de-dup (TradingView can re-fire on reconnects)
-            if alert.dedup_key() in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec) and not simulated:
-                aid = self.journal.add_alert(a, symbol, "duplicate", "same alert seen within dedup window")
-                return Result("duplicate", "duplicate alert ignored", symbol=symbol)
+            # De-dup (TradingView can re-fire on reconnects). Fill signatures are
+            # additionally checked against durable history so a daemon restart
+            # cannot replay an execution that already reached the broker. Stop
+            # updates deliberately use only the short window because repeating
+            # the same protective stop is a normal idempotent operation.
+            duplicate_key = alert.dedup_key()
+            duplicate_id = Journal.dedup_id(duplicate_key)
+            if not simulated:
+                if duplicate_id in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec):
+                    aid = self.journal.add_alert(a, symbol, "duplicate", "same alert seen within dedup window")
+                    return Result("duplicate", "duplicate alert ignored", symbol=symbol)
 
             if alert.event == "text":
                 self.journal.add_alert(a, symbol, "journaled", "plain alert() text — no order info")
@@ -205,6 +212,13 @@ class ExecutionEngine:
                     self.journal.add_alert(a, symbol, "skipped_risk", why)
                     return Result("skipped_risk", why, symbol=symbol)
 
+            # Atomic reservation closes the check-then-insert race between two
+            # bridge processes and makes the restart guarantee durable.
+            if alert.event == "order_fill" and not simulated:
+                if not self.journal.claim_fill(duplicate_key):
+                    aid = self.journal.add_alert(a, symbol, "duplicate", "same fill already attempted before restart")
+                    return Result("duplicate", "replayed fill ignored after restart", symbol=symbol)
+
             aid = self.journal.add_alert(a, symbol, "processing", proxy_quote=self.quote(symbol, 0.0))
             self.journal.set_state("last_symbol", symbol)
             try:
@@ -220,6 +234,8 @@ class ExecutionEngine:
                 self.journal.update_alert(aid, "error", self.last_error)
                 return Result("error", self.last_error, symbol=symbol)
             self.journal.update_alert(aid, res.status, res.note)
+            if alert.event == "order_fill" and not simulated:
+                self.journal.settle_fill_claim(duplicate_key, res.status)
             return res
 
     # ── market-hours guard ──

@@ -176,6 +176,22 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     def alerts(limit: int = 50):
         return journal.recent_alerts(limit)
 
+    @app.get("/admin/fill-claims", dependencies=[Depends(admin)])
+    def fill_claims():
+        return journal.held_fill_claims()
+
+    @app.post("/admin/fill-claims/release", dependencies=[Depends(admin)])
+    async def release_fill_claim(request: Request):
+        body = await _json(request)
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="a JSON object is required")
+        key = str(body.get("key", "")).strip()
+        if not key:
+            raise HTTPException(status_code=400, detail="key is required")
+        if not journal.release_fill_claim(key, digest=body.get("digest") is True):
+            raise HTTPException(status_code=409, detail="claim not held or fill already settled")
+        return {"ok": True, "released": True}
+
     @app.get("/admin/orders", dependencies=[Depends(admin)])
     def orders(limit: int = 50):
         return journal.recent_orders(limit)

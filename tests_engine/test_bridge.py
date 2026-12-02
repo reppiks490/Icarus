@@ -6,7 +6,9 @@ import json
 import pytest
 
 from icarus_bridge.config import Settings
-from icarus_bridge.executor import plan_mirror
+from icarus_bridge.brokers.shadow import ShadowBroker
+from icarus_bridge.executor import ExecutionEngine, plan_mirror
+from icarus_bridge.journal import Journal
 from icarus_bridge.mapping import levels_from_alert, map_symbol, shares_per_contract, target_shares
 from icarus_bridge.models import Alert, AlertParseError, parse_alert
 
@@ -140,3 +142,149 @@ def test_bridge_requires_explicit_remote_bind_opt_in():
         cfg.validate_startup()
     cfg.allow_remote_bind = True
     cfg.validate_startup()
+
+
+def test_fill_idempotency_survives_a_bridge_restart(tmp_path):
+    # Disable the short window so only the durable claim can produce the duplicate.
+    cfg = _cfg(execution_mode="shadow", webhook_secret="webhook", admin_token="admin", dedup_window_sec=-1)
+    path = str(tmp_path / "bridge.db")
+    alert = Alert(
+        event="order_fill", ticker="NQ1!", action="buy", contracts=1,
+        # Longer than the old 256-character storage truncation.
+        order_id="Long-" + "x" * 300, position_size=1, market_position="long",
+        prev_market_position="flat", time="2026-12-02T10:00:00Z",
+        meta={"ref": 20000.0, "tp1": 15, "tp2": 30, "sl": 45},
+    )
+    journal = Journal(path)
+    try:
+        first = ExecutionEngine(cfg, ShadowBroker(prices={"QQQ": 500.0}), journal).handle_alert(alert)
+        assert first.status == "executed"
+    finally:
+        journal.close()
+
+    replay_journal = Journal(path)
+    try:
+        replay = ExecutionEngine(cfg, ShadowBroker(prices={"QQQ": 500.0}), replay_journal).handle_alert(alert)
+        assert replay.status == "duplicate"
+        assert "restart" in replay.note
+        simulated = ExecutionEngine(cfg, ShadowBroker(prices={"QQQ": 500.0}), replay_journal).handle_alert(
+            alert, simulated=True
+        )
+        assert simulated.status == "executed"
+    finally:
+        replay_journal.close()
+
+
+def test_fill_claim_release_is_atomic_and_executed_claims_stay_locked(tmp_path):
+    journal = Journal(str(tmp_path / "claims.db"))
+    key = "fill|NQ1!|2026-12-02T10:00:00Z|Long|buy|1.0|1.0"
+    try:
+        assert journal.claim_fill(key) is True
+        journal.add_alert({"event": "order_fill", "ticker": "NQ1!", "action": "buy",
+                           "raw": {"_dedup_key": key}}, "QQQ", "processing")
+        assert journal.release_fill_claim(key) is True
+        assert journal.held_fill_claims() == []
+        assert journal.claim_fill(key) is True
+
+        journal.add_alert({"event": "order_fill", "ticker": "NQ1!", "action": "buy",
+                           "raw": {"_dedup_key": key + "-executed"}}, "QQQ", "executed")
+        assert journal.release_fill_claim(key + "-executed") is False
+    finally:
+        journal.close()
+
+
+def test_released_claim_allows_engine_retry_and_success_retires_claim(tmp_path):
+    cfg = _cfg(execution_mode="shadow", webhook_secret="webhook", admin_token="admin", dedup_window_sec=-1)
+    journal = Journal(str(tmp_path / "retry.db"))
+    alert = Alert(
+        event="order_fill", ticker="NQ1!", action="buy", contracts=1,
+        order_id="Long", position_size=1, market_position="long",
+        prev_market_position="flat", time="2026-12-02T10:00:00Z",
+        meta={"ref": 20000.0, "tp1": 15, "tp2": 30, "sl": 45},
+    )
+    try:
+        assert journal.claim_fill(alert.dedup_key()) is True
+        journal.add_alert({"event": "order_fill", "ticker": "NQ1!", "action": "buy",
+                           "raw": {"_dedup_key": alert.dedup_key()}}, "QQQ", "processing")
+        assert journal.release_fill_claim(alert.dedup_key()) is True
+        result = ExecutionEngine(cfg, ShadowBroker(prices={"QQQ": 500.0}), journal).handle_alert(alert)
+        assert result.status == "executed"
+        assert journal.held_fill_claims() == []
+        replay = ExecutionEngine(cfg, ShadowBroker(prices={"QQQ": 500.0}), journal).handle_alert(alert)
+        assert replay.status == "duplicate"
+    finally:
+        journal.close()
+
+
+def test_fill_claims_cli_accepts_the_digest_it_prints(tmp_path, capsys):
+    from icarus_bridge.cli import main as bridge_main
+
+    path = str(tmp_path / "cli.db")
+    key = "fill|NQ1!|2026-12-02T10:00:00Z|Long|buy|1|1"
+    journal = Journal(path)
+    try:
+        assert journal.claim_fill(key) is True
+    finally:
+        journal.close()
+    assert bridge_main(["fill-claims", "--db", path]) == 0
+    claims = json.loads(capsys.readouterr().out)
+    assert len(claims) == 1 and len(claims[0]["dedup_key"]) == 64
+    assert bridge_main(["release-fill", claims[0]["dedup_key"], "--digest", "--db", path]) == 0
+    check = Journal(path)
+    try:
+        assert check.held_fill_claims() == []
+    finally:
+        check.close()
+
+
+def test_journal_backfills_legacy_executed_fill_signatures(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy.db"
+    key = "fill|NQ1!|2026-12-02T10:00:00Z|Long|buy|1|1"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        """CREATE TABLE alerts (
+           id INTEGER PRIMARY KEY AUTOINCREMENT, received_at REAL NOT NULL,
+           event TEXT, ticker TEXT, symbol TEXT, system TEXT, action TEXT, contracts REAL,
+           order_id TEXT, comment TEXT, order_price REAL, position_size REAL, market_position TEXT,
+           tv_time TEXT, meta TEXT, raw TEXT, status TEXT, note TEXT
+        )"""
+    )
+    connection.execute(
+        "INSERT INTO alerts(received_at,event,ticker,symbol,action,contracts,order_id,position_size,raw,status) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (1.0, "order_fill", "NQ1!", "QQQ", "buy", 1, "Long", 1,
+         json.dumps({"_dedup_key": key}), "executed"),
+    )
+    connection.commit()
+    connection.close()
+
+    journal = Journal(str(path))
+    try:
+        assert journal.attempted_dedup_key(key) is True
+        assert journal.claim_fill(key) is False
+        replay = ExecutionEngine(
+            _cfg(execution_mode="shadow", webhook_secret="webhook", admin_token="admin", dedup_window_sec=-1),
+            ShadowBroker(prices={"QQQ": 500.0}), journal,
+        ).handle_alert(Alert(
+            event="order_fill", ticker="NQ1!", action="buy", contracts=1,
+            order_id="Long", position_size=1, market_position="long",
+            prev_market_position="flat", time="2026-12-02T10:00:00Z",
+            meta={"ref": 20000.0, "tp1": 15, "tp2": 30, "sl": 45},
+        ))
+        assert replay.status == "duplicate"
+    finally:
+        journal.close()
+
+
+def test_fill_claim_is_unique_across_two_connections(tmp_path):
+    path = str(tmp_path / "shared.db")
+    first, second = Journal(path), Journal(path)
+    key = "fill|NQ1!|2026-12-02T10:00:00Z|Long|buy|1.0|1.0"
+    try:
+        assert first.claim_fill(key) is True
+        assert second.claim_fill(key) is False
+    finally:
+        first.close()
+        second.close()

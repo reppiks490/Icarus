@@ -21,6 +21,7 @@ from typing import Optional
 from icarus_engine import brand
 from icarus_engine.process_launch import background_kwargs
 from .config import DEFAULT_SECRETS, LOOPBACK_HOSTS, Settings
+from .journal import Journal
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -219,6 +220,32 @@ def cmd_tunnel_url(args: argparse.Namespace) -> int:
     return 0 if url else 1
 
 
+def cmd_fill_claims(args: argparse.Namespace) -> int:
+    """List durable fill reservations; held claims require operator review."""
+    cfg = Settings.load()
+    journal = Journal(args.db or cfg.db_path)
+    try:
+        claims = journal.held_fill_claims()
+        print(json.dumps(claims, indent=2, default=str))
+        return 0
+    finally:
+        journal.close()
+
+
+def cmd_release_fill(args: argparse.Namespace) -> int:
+    """Release one held fill after confirming it never reached the broker."""
+    cfg = Settings.load()
+    journal = Journal(args.db or cfg.db_path)
+    try:
+        if journal.release_fill_claim(args.key, digest=args.digest):
+            print("released")
+            return 0
+        print("not released: unknown claim, or its alert already executed/partially executed")
+        return 1
+    finally:
+        journal.close()
+
+
 def main(argv: Optional[list] = None) -> int:
     p = argparse.ArgumentParser(prog="icarus-bridge", description=f"{brand.NAME} - TradingView to Alpaca paper bridge")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -245,6 +272,16 @@ def main(argv: Optional[list] = None) -> int:
 
     u = sub.add_parser("tunnel-url", help="print the current ngrok public webhook URL")
     u.set_defaults(fn=cmd_tunnel_url)
+
+    f = sub.add_parser("fill-claims", help="list durable fill reservations awaiting review")
+    f.add_argument("--db", default=None)
+    f.set_defaults(fn=cmd_fill_claims)
+
+    r = sub.add_parser("release-fill", help="release one fill claim after checking the broker")
+    r.add_argument("key", help="exact fill signature (from the alert raw _dedup_key)")
+    r.add_argument("--digest", action="store_true", help="key is the dedup digest printed by fill-claims")
+    r.add_argument("--db", default=None)
+    r.set_defaults(fn=cmd_release_fill)
 
     m = sub.add_parser("demo", help="dashboard rehearsal: shadow broker + scripted session, no Alpaca, no extra deps")
     m.add_argument("--port", type=int, default=8790)

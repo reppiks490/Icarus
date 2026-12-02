@@ -89,6 +89,23 @@ def test_direct_broker_and_engine_construction_refuse_live_authority(tmp_path):
         journal.close()
 
 
+def test_admin_can_inspect_and_release_a_held_fill_claim(bridge):
+    client, journal, _ = bridge
+    key = "fill|NQ1!|2026-12-02T10:00:00Z|Long|buy|1|1"
+    assert journal.claim_fill(key) is True
+    headers = {"Authorization": "Bearer admin-secret"}
+    listed = client.get("/admin/fill-claims", headers=headers)
+    assert listed.status_code == 200
+    claims = listed.json()
+    assert len(claims) == 1 and len(claims[0]["dedup_key"]) == 64
+    released = client.post(
+        "/admin/fill-claims/release", headers=headers,
+        json={"key": claims[0]["dedup_key"], "digest": True},
+    )
+    assert released.status_code == 200
+    assert journal.held_fill_claims() == []
+
+
 def test_forwarded_ip_is_ignored_without_a_trusted_proxy(bridge):
     client, _, cfg = bridge
     cfg.enforce_ip_allowlist = True
