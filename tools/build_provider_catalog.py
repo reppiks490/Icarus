@@ -13,14 +13,14 @@ def resolve(obj, file):
         ref=obj['$ref']
         target,_,fragment=ref.partition('#')
         path=file.parent/target if target else file
-        value=yaml.safe_load(path.read_text())
+        value=yaml.safe_load(path.read_text(encoding="utf-8"))
         for part in fragment.strip('/').split('/') if fragment else []:
             value=value[part.replace('~1','/').replace('~0','~')]
         return resolve(value,path)
     return obj
 
 def openapi(provider, file):
-    spec=yaml.safe_load(file.read_text())
+    spec=yaml.safe_load(file.read_text(encoding="utf-8"))
     operations=[]
     for path,item in spec['paths'].items():
         item=resolve(item,file)
@@ -45,7 +45,7 @@ def openapi(provider, file):
 def twelve(root):
     operations=[]
     for file in sorted((root/'docs').glob('*Api.md')):
-        text=file.read_text()
+        text=file.read_text(encoding="utf-8")
         for method,path in re.findall(r'\*\*(GET|POST|PUT|DELETE|PATCH)\*\* ([^ |\n]+)',text.split('\n\n\n')[0]):
             line=next((s for s in text.splitlines() if '**'+method+'** '+path+' |' in s),'')
             match=re.search(r'\[\*\*([^*]+)\*\*\]',line)
@@ -62,7 +62,7 @@ def twelve(root):
     return list({o['id']:o for o in operations}.values())
 
 def fmp(file):
-    text=html.unescape(file.read_text())
+    text=html.unescape(file.read_text(encoding="utf-8"))
     urls=sorted(set(re.findall(r'https://financialmodelingprep\.com/stable/[^\s"<>\\]+',text)))
     ops={}
     for url in urls:
@@ -75,7 +75,7 @@ def fmp(file):
     return list(ops.values())
 
 def quiver(file):
-    text=file.read_text()
+    text=file.read_text(encoding="utf-8")
     paths=set(re.findall(r'https://api.quiverquant.com([^"\'\s]+)',text))
     return [dict(id='quiver:get:'+path,path=path+('{symbol}' if path.endswith('/') else ''),method='GET',summary=path,
                  tags=['OfficialPythonSDK'],parameters=[dict(name='symbol',location='path',required=True,example=None,type='string')] if path.endswith('/') else [])
@@ -93,14 +93,14 @@ def main():
         operations.extend(openapi(provider,file))
     operations+=twelve(source/'twelvedata-node')+fmp(source/'fmp-catalog-source')+quiver(source/'quiver-python/quiverquant.py')
     supplement=Path(__file__).resolve().parents[1]/'config/provider_catalog_supplement.json'
-    extra=json.loads(supplement.read_text()) if supplement.exists() else {}
+    extra=json.loads(supplement.read_text(encoding="utf-8")) if supplement.exists() else {}
     operations=list({o['id']:o for o in operations+extra.get('operations',[])}.values())
     data=dict(schema_version='icarus-provider-endpoint-catalog-v1',operations=operations,
         provenance={p:dict(file=str(f.name),sha256=hashlib.sha256(f.read_bytes()).hexdigest()) for p,f in specs.items()},
         completeness='PINNED_OFFICIAL_CATALOG_SNAPSHOT; API_DRIFT_AND_UNREPRESENTED_TRANSPORTS_REMAIN_EXPLICIT')
     data['provenance'].update(extra.get('provenance',{}))
     args.out.parent.mkdir(parents=True,exist_ok=True)
-    args.out.write_text(json.dumps(data,indent=2,sort_keys=True)+'\n')
+    args.out.write_text(json.dumps(data,indent=2,sort_keys=True)+'\n', encoding="utf-8")
     print(json.dumps({p:sum(o['id'].startswith(p+':') for o in operations) for p in ('massive','intrinio','eodhd','twelve','fmp','quiver')}))
 
 if __name__=='__main__':

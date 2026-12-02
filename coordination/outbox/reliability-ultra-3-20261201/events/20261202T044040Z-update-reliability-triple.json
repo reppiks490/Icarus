@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T04:40:40Z",
   "type": "UPDATE",
   "phase": "reliability-triple-analysis",
-  "summary": "Whole-repository triple analysis (mechanical, semantic, adversarial) across 268 Python files / ~86k LOC. Repaired 8 crash/wrong-answer paths (NameError, malformed-feed KeyError, as_of claims leak, zero/NaN timeframe, sub-floor horizon, None match, four -O assertions), 40 locale-dependent text-IO sites (Windows cp1252), 3 SQL-identifier boundaries, archive intake timeouts/argument injection, 7 exception chains and swallowed-cleanup transparency. 48 new tests in 9 files; two false/unsupported test contracts repaired. No broker arming, live restart, provider collection or merge.",
+  "summary": "Whole-repository triple analysis (mechanical, semantic, adversarial) across 268 Python files / ~86k LOC. Repaired 8 crash/wrong-answer paths (NameError, malformed-feed KeyError, as_of claims leak, zero/NaN timeframe, sub-floor horizon, None match, four -O assertions), 7 production + 13 tools/studies text-IO sites (Windows cp1252), 3 SQL-identifier boundaries, archive intake timeouts/argument injection, 7 exception chains and swallowed-cleanup transparency. 62 new tests in 9 files; two false/unsupported test contracts repaired. No broker arming, live restart, provider collection or merge.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -45,7 +45,13 @@
     "tests_engine/test_exception_transparency.py",
     "tests_engine/test_dashboard_js.py",
     "tests_engine/test_workspace_research_panels.py",
-    "docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md"
+    "docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md",
+    "icarus_bridge/cli.py",
+    "icarus_bridge/webhook.py",
+    "tools/build_provider_catalog.py",
+    "tools/provider_exhaustive_collection.py",
+    "studies/2026-09-27-slot01/posthoc_newey_west.py",
+    "studies/2026-09-27-slot01/run_study.py"
   ],
   "targets": [
     {
@@ -74,14 +80,15 @@
   ],
   "evidence": [
     "Static: 298 initial findings; after repair zero F821, B023, B904 and S101 in the three production packages. Remaining 75 B905, 32 F401, 30 reviewed S608, 27 S310, 12 S603, 11 S110 documented as deferred with reasons.",
-    "Text IO: AST scan found 0 remaining bare text open and 0 read_text/write_text without encoding (was 40); tests_engine/test_code_hygiene.py enforces this repo-wide, plus no bare except and no eval/exec/pickle.",
-    "Feed: a truncated forecast row is now an explicit MALFORMED_FORECAST_ROW entry while the rest of the feed projects; returned claims respect as_of so the payload matches claim_count.",
+    "Text IO: every non-test tree (icarus_engine, icarus_mobile_gateway, icarus_plant, icarus_bridge, tools, studies) now declares UTF-8; the production runtime had 7 sites and tools/studies another 13, all fixed. Only test files still contain 248 test-only sites that never run in the product. tests_engine/test_code_hygiene.py enforces the invariant over the six non-test trees, plus no production assert, no bare except and no eval/exec/pickle.",
+    "Feed: full per-row schema validation (target enum, positive integer horizon, finite probability, parseable instants, string evidence, non-empty class mass) with per-row error containment; probes for horizon '300'/0/True, NaN/2.0/'0.6' probability, invalid emitted_at/recorded_at, non-string evidence, unknown target, empty class, list prediction and null asset all report MALFORMED_FORECAST_ROW without aborting, and the projected count counts only rows that produced claims.",
     "Duration: HOLD.bars rejects 0, negative, NaN, Inf, string and None timeframes with ValueError; a 30m chart can no longer ask below the hold floor (max(floor, target // 2)).",
     "Coordination: match(None) raises ValueError instead of TypeError.",
     "Windows locale: a child process with PYTHONUTF8=0 round-trips 'caf\u00e9\u2013NQ session' through restart_defaults and paper_workspaces.",
     "Dashboard contract: the advertised-command test previously matched def serve_forever and counted args_example ids (event-id, loop-id) as commands; it now reads the real COMMANDS block and passes without hiding any dead command.",
-    "48 new tests in 9 files; 34 coverage tests pass, 4 hygiene tests pass, 101 JS/panel tests pass with 1 documented symlink-privilege skip, 174 account/connection tests pass once cryptography is installed.",
-    "Every guard was checked non-vacuously (guard removed -> regression fails -> restore -> sha256), and docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md records method, evidence and residual risks."
+    "62 new tests in 9 files; 34 coverage tests pass, 4 hygiene tests pass, 101 JS/panel tests pass with 1 documented symlink-privilege skip, 174 account/connection tests pass once cryptography is installed.",
+    "Every guard was checked non-vacuously (guard removed -> regression fails -> restore -> sha256), and docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md records method, evidence and residual risks.",
+    "Whole-tracked-tree static pass: bridge had one removable assert (tunnel stdout guard) and two B904 exception chains; tools/studies had 13 locale-dependent text-IO calls -- all fixed. After repair every non-test tree has zero F821, B023, B904 and S101."
   ],
   "next_action": "Lead: release the test.yml reservation for H1 so the nine new test files run on the Windows job; forward this outbox to the canonical bus once a push credential exists. Owner decisions remain for H2/H3/H4. Next sweep: zip(strict=True) per module.",
   "coordination_mode": "independent",

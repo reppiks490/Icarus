@@ -198,7 +198,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
         try:
             alert = parse_alert(body)   # secret not required on the admin path
         except AlertParseError as ex:
-            raise HTTPException(status_code=400, detail=str(ex))
+            raise HTTPException(status_code=400, detail=str(ex)) from ex
         res = engine.handle_alert(alert, simulated=True)
         return {"status": res.status, "note": res.note, "symbol": res.symbol, "target_shares": res.target_shares,
                 "orders": res.orders}
@@ -224,5 +224,5 @@ async def _json(request: Request) -> Dict[str, Any]:
     try:
         raw = await request.body()
         return json.loads(raw) if raw else {}
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="invalid JSON")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="invalid JSON") from exc

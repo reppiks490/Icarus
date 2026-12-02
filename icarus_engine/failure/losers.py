@@ -1,4 +1,4 @@
-# Grok (xAI) â€” 2026-09-22. Whole file.
+# Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import csv, json, sqlite3
 from pathlib import Path

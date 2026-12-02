@@ -3,48 +3,112 @@
 The learning ledger owns durability and first-receipt time. This adapter adds
 no scheduler, forecast store, inferred market observations or outcome feedback.
 Source-scoped semantics prevent unrelated labels/revisions becoming consensus.
+
+Malformed ledger rows are reported as ``MALFORMED_FORECAST_ROW`` in
+``feed.unprojected`` rather than aborting the whole projection: one truncated
+or hand-edited forecast must not hide every valid forecast behind it. Column
+contracts mirror ``learning_fabric._normalize_prediction`` where this adapter
+depends on the same field (target enum, positive integer horizon, finite
+probability, parseable instants, string evidence).
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 from typing import Any, Mapping, Sequence
 
 from .unified_intelligence import IntelligenceClaim, UnifiedIntelligenceSpine
 from .unified_intelligence import _parse_time
+
+_REQUIRED = ("prediction", "prediction_id", "producer", "target", "probabilities",
+             "probability", "regime", "evidence_ids", "emitted_at", "asset",
+             "source_commit", "reference_value", "metadata", "horizon_seconds")
+_TARGETS = {"direction", "class", "numeric", "event"}
+
+
+def _finite_number(value: Any) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and math.isfinite(float(value)))
+
+
+def _non_empty_text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _malformed(pred: Any, row: Any) -> str | None:
+    """Return the malformed reason for one row, or None when it is projectable."""
+    if not isinstance(pred, Mapping) or not isinstance(row, Mapping) or "recorded_at" not in row:
+        return "MALFORMED_FORECAST_ROW"
+    try:
+        _parse_time(row["recorded_at"], "recorded_at")
+        _parse_time(pred.get("emitted_at"), "emitted_at")
+    except (TypeError, ValueError):
+        return "MALFORMED_FORECAST_ROW"
+    if any(key not in pred for key in _REQUIRED):
+        return "MALFORMED_FORECAST_ROW"
+    if not all(_non_empty_text(pred[key]) for key in
+               ("prediction_id", "producer", "asset", "source_commit")):
+        return "MALFORMED_FORECAST_ROW"
+    if not isinstance(pred["target"], str) or pred["target"] not in _TARGETS:
+        return "MALFORMED_FORECAST_ROW"
+    horizon = pred["horizon_seconds"]
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or not 1 <= horizon <= 31_536_000:
+        return "MALFORMED_FORECAST_ROW"
+    if not isinstance(pred["regime"], str) or len(pred["regime"]) > 128:
+        return "MALFORMED_FORECAST_ROW"
+    evidence = pred["evidence_ids"]
+    if (not isinstance(evidence, (list, tuple)) or len(evidence) > 128
+            or any(not isinstance(item, str) for item in evidence)):
+        return "MALFORMED_FORECAST_ROW"
+    if not isinstance(pred["metadata"], Mapping):
+        return "MALFORMED_FORECAST_ROW"
+    labels = pred["probabilities"]
+    if not isinstance(labels, Mapping):
+        return "MALFORMED_FORECAST_ROW"
+    if any(not isinstance(key, str) or not _finite_number(value)
+           for key, value in labels.items()):
+        return "MALFORMED_FORECAST_ROW"
+    target = pred["target"]
+    if target == "class":
+        if not labels or sum(float(value) for value in labels.values()) <= 0:
+            return "MALFORMED_FORECAST_ROW"
+    else:
+        probability = pred["probability"]
+        if not _finite_number(probability) or not 0.0 <= float(probability) <= 1.0:
+            return "MALFORMED_FORECAST_ROW"
+        if target == "direction":
+            if (not isinstance(pred["prediction"], str)
+                    or pred["prediction"] not in {"up", "down", "flat"}):
+                return "MALFORMED_FORECAST_ROW"
+            if pred["reference_value"] is None:
+                return "MALFORMED_FORECAST_ROW"
+        elif target == "event" and type(pred["prediction"]) is not bool:
+            return "MALFORMED_FORECAST_ROW"
+        elif target == "numeric" and not _finite_number(pred["prediction"]):
+            return "MALFORMED_FORECAST_ROW"
+    return None
+
+
+def _unprojected(pred: Any, reason: str) -> dict[str, Any]:
+    identity = pred if isinstance(pred, Mapping) else {}
+    return {
+        "prediction_id": str(identity.get("prediction_id") or "unknown"),
+        "source": str(identity.get("producer") or "unknown"),
+        "reason": reason,
+    }
 
 
 def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
                    window_limited: bool) -> dict[str, Any]:
     spine = UnifiedIntelligenceSpine()
     claims, unprojected = [], []
-    required = ("prediction", "prediction_id", "producer", "target", "probabilities",
-                "probability", "regime", "evidence_ids", "emitted_at", "asset",
-                "source_commit", "reference_value", "metadata", "horizon_seconds")
+    projected_rows = 0
     for row in rows:
         pred = row.get("prediction") if isinstance(row, Mapping) else None
-        malformed = None
-        if not isinstance(pred, Mapping) or "recorded_at" not in row:
-            malformed = "MALFORMED_FORECAST_ROW"
-        else:
-            missing = [key for key in required if key not in pred]
-            labels = pred.get("probabilities")
-            if missing or not isinstance(labels, Mapping):
-                malformed = "MALFORMED_FORECAST_ROW"
-            elif any(not isinstance(k, str) or not isinstance(v, (int, float))
-                     for k, v in labels.items()):
-                malformed = "MALFORMED_FORECAST_ROW"
-            elif not isinstance(pred.get("regime"), str) or not isinstance(pred.get("evidence_ids"), (list, tuple)):
-                malformed = "MALFORMED_FORECAST_ROW"
-            elif pred["target"] == "direction" and pred["prediction"] not in {"up", "down", "flat"}:
-                malformed = "MALFORMED_FORECAST_ROW"
+        malformed = _malformed(pred, row)
         if malformed:
-            identity = pred if isinstance(pred, Mapping) else {}
-            unprojected.append({
-                "prediction_id": str(identity.get("prediction_id") or "unknown"),
-                "source": str(identity.get("producer") or "unknown"),
-                "reason": malformed,
-            })
+            unprojected.append(_unprojected(pred, malformed))
             continue
         target = pred["target"]
         labels = pred["probabilities"]
@@ -55,42 +119,51 @@ def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
                   "SPINE_CONTRACT_LIMIT" if len(pred["regime"]) > 120 or
                   any(len(item) > 240 for item in pred["evidence_ids"]) else None)
         if reason:
-            unprojected.append({"prediction_id": pred["prediction_id"],
-                                "source": pred["producer"], "reason": reason})
+            unprojected.append(_unprojected(pred, reason))
             continue
-        # Exact revision, original target definition and observation instant all
-        # remain separate until an independently validated comparability adapter exists.
-        scope = {k: pred[k] for k in ("producer", "source_commit", "target",
-                                     "reference_value", "metadata")}
-        scope["class_labels"] = sorted(labels)
-        digest = hashlib.sha256(json.dumps(scope, sort_keys=True, separators=(",", ":"),
-                                          allow_nan=False).encode()).hexdigest()
-        key = f"{pred['asset']}:{target}:{digest}:{pred['emitted_at']}"
-        if target == "class":
-            propositions = [(label, 2 * probability - 1, probability)
-                            for label, probability in sorted(labels.items())]
-        else:
-            stance = ({"up": 1.0, "down": -1.0, "flat": 0.0}[pred["prediction"]]
-                      if target == "direction" else (1.0 if pred["prediction"] else -1.0))
-            propositions = [("", stance, pred["probability"])]
-        for label, stance, confidence in propositions:
-            claim = IntelligenceClaim(
-                source=pred["producer"], source_kind="experiment",
-                semantic_key=key + (":" + label if label else ""),
-                stance=stance, confidence=confidence, evidence_class="derived",
-                observed_at=pred["emitted_at"], received_at=row["recorded_at"],
-                regime=pred["regime"], horizon_seconds=pred["horizon_seconds"],
-                lineage=tuple(pred["evidence_ids"]),
-                falsifiers=("A matured outcome contradicts this forecast proposition.",),
-                details={"prediction_id": pred["prediction_id"], "asset": pred["asset"],
-                         "source_commit": pred["source_commit"], "label": label,
-                         "source_revision_verified": False,
-                         "confidence_is_raw_forecast_probability": True,
-                         "calibrated_confidence_established": False,
-                         "adapter": "canonical-learning-forecast-v1"},
-            )
-            receipt = spine.ingest(claim)
-            claims.append({"claim_id": receipt["claim_id"], **claim.normalized()})
+        try:
+            # Exact revision, original target definition and observation instant all
+            # remain separate until an independently validated comparability adapter exists.
+            scope = {k: pred[k] for k in ("producer", "source_commit", "target",
+                                         "reference_value", "metadata")}
+            scope["class_labels"] = sorted(labels)
+            digest = hashlib.sha256(json.dumps(scope, sort_keys=True, separators=(",", ":"),
+                                              allow_nan=False).encode()).hexdigest()
+            key = f"{pred['asset']}:{target}:{digest}:{pred['emitted_at']}"
+            if target == "class":
+                propositions = [(label, 2 * probability - 1, probability)
+                                for label, probability in sorted(labels.items())]
+            else:
+                stance = ({"up": 1.0, "down": -1.0, "flat": 0.0}[pred["prediction"]]
+                          if target == "direction" else (1.0 if pred["prediction"] else -1.0))
+                propositions = [("", stance, pred["probability"])]
+            row_claims = []
+            for label, stance, confidence in propositions:
+                claim = IntelligenceClaim(
+                    source=pred["producer"], source_kind="experiment",
+                    semantic_key=key + (":" + label if label else ""),
+                    stance=stance, confidence=confidence, evidence_class="derived",
+                    observed_at=pred["emitted_at"], received_at=row["recorded_at"],
+                    regime=pred["regime"], horizon_seconds=pred["horizon_seconds"],
+                    lineage=tuple(pred["evidence_ids"]),
+                    falsifiers=("A matured outcome contradicts this forecast proposition.",),
+                    details={"prediction_id": pred["prediction_id"], "asset": pred["asset"],
+                             "source_commit": pred["source_commit"], "label": label,
+                             "source_revision_verified": False,
+                             "confidence_is_raw_forecast_probability": True,
+                             "calibrated_confidence_established": False,
+                             "adapter": "canonical-learning-forecast-v1"},
+                )
+                receipt = spine.ingest(claim)
+                row_claims.append({"claim_id": receipt["claim_id"], **claim.normalized()})
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            unprojected.append(_unprojected(pred, "MALFORMED_FORECAST_ROW"))
+            continue
+        if not row_claims:
+            unprojected.append(_unprojected(pred, "MALFORMED_FORECAST_ROW"))
+            continue
+        claims.extend(row_claims)
+        projected_rows += 1
     result = spine.snapshot(as_of=as_of)
     if as_of is not None:
         # Mirror the spine's causality rule, so the list does not expose claims
@@ -104,7 +177,7 @@ def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
     result["claims"] = claims
     result["feed"] = {
         "storage": "CANONICAL_LEARNING_LEDGER",
-        "prediction_count": len(rows), "projected_prediction_count": len(rows) - len(unprojected),
+        "prediction_count": len(rows), "projected_prediction_count": projected_rows,
         "unprojected_count": len(unprojected), "unprojected": unprojected,
         "window_limited": window_limited,
         "scope": "BOUNDED_CAUSALLY_AVAILABLE_FORECAST_WINDOW",

@@ -139,3 +139,42 @@ def test_malformed_forecast_rows_are_reported_not_raised():
         "source": "experiment-alpha",
         "reason": "MALFORMED_FORECAST_ROW",
     }]
+
+
+@pytest.mark.parametrize("patch", [
+    {"horizon_seconds": "300"},
+    {"horizon_seconds": 0},
+    {"horizon_seconds": True},
+    {"probability": float("nan")},
+    {"probability": 2.0},
+    {"probability": "0.6"},
+    {"emitted_at": "not-a-time"},
+    {"evidence_ids": [123]},
+    {"target": "mystery"},
+    {"target": "class", "probabilities": {}},
+    {"target": "direction", "prediction": ["up"]},
+    {"asset": None},
+])
+def test_malformed_values_are_reported_not_raised(patch):
+    # Every one of these used to escape as ValueError/TypeError/KeyError and
+    # abort the whole feed after the first bad row was reached.
+    result = forecast_spine([_row(_prediction(**patch))], as_of=None, window_limited=False)
+    assert result["claims"] == []
+    assert result["feed"]["projected_prediction_count"] == 0
+    assert _reasons(result) == ["MALFORMED_FORECAST_ROW"]
+
+
+def test_invalid_recorded_at_is_reported_not_raised():
+    result = forecast_spine([_row(recorded="not-a-time")], as_of=None, window_limited=False)
+    assert result["claims"] == []
+    assert _reasons(result) == ["MALFORMED_FORECAST_ROW"]
+
+
+def test_projected_count_counts_rows_that_produced_claims():
+    good = _row()
+    bad = _row(_prediction(probability="0.6"))
+    result = forecast_spine([good, bad], as_of=None, window_limited=False)
+    assert result["feed"]["prediction_count"] == 2
+    assert result["feed"]["projected_prediction_count"] == 1
+    assert result["feed"]["unprojected_count"] == 1
+    assert len(result["claims"]) == 1

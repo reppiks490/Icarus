@@ -1,4 +1,4 @@
-"""Operator source 6e0da352, copied unchanged except this attribution by CA.
+"""Operator source 6e0da352; validation and floor-respecting horizons hardened 2026-12-02.
 
 Hold time in minutes, converted to bars per timeframe.
 

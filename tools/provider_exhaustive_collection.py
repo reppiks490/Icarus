@@ -23,7 +23,7 @@ def write_exclusive(path,data):
     path.parent.mkdir(parents=True,exist_ok=True)
     raw=json.dumps(data,indent=2,sort_keys=True,allow_nan=False)+'\n'
     with path.open('x',encoding='utf-8') as file:file.write(raw)
-    if json.loads(path.read_text())!=data:raise ValueError('immutable read-back mismatch')
+    if json.loads(path.read_text(encoding="utf-8"))!=data:raise ValueError('immutable read-back mismatch')
 
 PROVIDERS={
  'massive':dict(base='https://api.massive.com',keys=['MASSIVE_API_KEY','POLYGON_API_KEY'],auth='bearer'),
@@ -369,7 +369,7 @@ def cycle(root,operations,env,*,run_id,request_budget=20,fetch=request,delay_sec
     receipt=ROOT/'cycles'/run_id/'receipt.json';write_exclusive(root/receipt,result)
     latest_dir=root/ROOT/'latest';latest_dir.mkdir(parents=True,exist_ok=True)
     for provider in result['providers']:
-        (latest_dir/(provider+'.json')).write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
+        (latest_dir/(provider+'.json')).write_text(json.dumps(result,indent=2,sort_keys=True)+'\n', encoding="utf-8")
     event=dict(schema_version='icarus-mcp-event-v1',event_id=run_id+'-provider-coverage',at_utc=result['completed_at_utc'],
         category='AUDIT',source='MACRO_AUTOMATION',status='DEGRADED',severity='MEDIUM',surface=['Provider entitlement and collection coverage'],
         summary=f'Provider catalog acquisition: {result["requests"]} requests; full coverage remains explicitly incomplete.',
@@ -387,7 +387,7 @@ def main():
     parser.add_argument('--delay-seconds',type=float,default=13)
     parser.add_argument('--provider',choices=sorted(PROVIDERS))
     args=parser.parse_args()
-    catalog=json.loads((args.root/'config/provider_endpoint_catalog.json').read_text())
+    catalog=json.loads((args.root/'config/provider_endpoint_catalog.json').read_text(encoding="utf-8"))
     operations=[op for op in catalog['operations'] if not args.provider or op.get('provider',op['id'].split(':',1)[0])==args.provider]
     repo=os.environ.get('GITHUB_REPOSITORY','')
     preferred='reppiks490/Icarus' if args.provider=='intrinio' else 'reppiks490/Icarus-engine'
@@ -407,7 +407,7 @@ def main():
                 execution_authorized=False,chatgpt_tokens_used=0,paid_model_calls=0,databento_excluded=True)
             receipt=ROOT/'cycles'/args.run_id/'receipt.json';write_exclusive(args.root/receipt,status)
             latest=args.root/ROOT/'latest';latest.mkdir(parents=True,exist_ok=True)
-            (latest/(args.provider+'.json')).write_text(json.dumps(status,indent=2)+'\n')
+            (latest/(args.provider+'.json')).write_text(json.dumps(status,indent=2)+'\n', encoding="utf-8")
             event=dict(schema_version='icarus-mcp-event-v1',event_id=args.run_id+'-provider-standby',at_utc=datetime.now(timezone.utc).isoformat(),category='AUDIT',source='MACRO_AUTOMATION',status='DEGRADED',severity='LOW',surface=['Provider ownership'],summary='Secondary provider collector defers to preferred repository; no duplicate API requests.',paths=[str(receipt)],evidence=[dict(classification='FACT',preferred_repository=preferred,credential_present=bool(own_key))],execution_authorized=False)
             write_exclusive(args.root/'automation_intelligence/mcp_interface/events'/('provider-coverage-'+args.run_id+'.json'),event)
             print(json.dumps(status));return

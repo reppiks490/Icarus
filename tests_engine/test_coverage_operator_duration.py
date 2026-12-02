@@ -49,8 +49,9 @@ def test_horizons_are_sorted_unique_and_inside_the_envelope():
 
 
 def test_horizons_never_ask_about_a_hold_shorter_than_the_floor():
-    # bars(30) is (6, 8, 8); horizons() returns [4, 6, 8] and 4 bars is 2h,
-    # below the 3h (6-bar) floor this envelope declares. Reported, not edited.
+    # bars(30) is (6, 8, 8); the half-target horizon used to round to 4 bars
+    # (2h), below the 3h (6-bar) floor this envelope declares. It is now
+    # clamped to the floor; this assertion pins the fixed behaviour.
     floor, _target, _ceiling = HOLD.bars(30)
     assert min(HOLD.horizons(30)) >= floor
 

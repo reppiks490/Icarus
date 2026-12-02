@@ -11,7 +11,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-PACKAGES = ("icarus_engine", "icarus_mobile_gateway", "icarus_plant")
+PACKAGES = ("icarus_engine", "icarus_mobile_gateway", "icarus_plant",
+            "icarus_bridge", "tools", "studies")
 ROOT = Path(__file__).resolve().parents[1]
 
 

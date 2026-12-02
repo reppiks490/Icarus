@@ -71,7 +71,8 @@ def start_tunnel(kind: str, port: int, on_url) -> Optional[subprocess.Popen]:
         proc = subprocess.Popen([exe, "tunnel", "--url", f"http://localhost:{port}", "--no-autoupdate"],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **background_kwargs())
         def reader():
-            assert proc.stdout is not None
+            if proc.stdout is None:  # PIPE is set above; guard for -O and odd spawns
+                return
             for line in proc.stdout:
                 m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
                 if m:
