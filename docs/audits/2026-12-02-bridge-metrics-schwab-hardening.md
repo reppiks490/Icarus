@@ -5,8 +5,9 @@ Schwab credential files. Live broker execution remains disabled. No provider,
 deployment, `main`, or merge change.
 
 Code parent: `0b42dcaf`. The work is on the isolated
-`freebuff/icarus-science-worker-audit-guidelines` branch; local commit
-`b0e12d07` contains the first slice. Later refinements are in the worktree.
+`freebuff/icarus-science-worker-audit-guidelines` branch. Local commit
+`b0e12d07` contains the first slice; `58d15646` contains the final public
+projection, private-file, and regression refinements.
 
 ## Findings and fixes
 
