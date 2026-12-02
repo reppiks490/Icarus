@@ -18,8 +18,34 @@ def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
                    window_limited: bool) -> dict[str, Any]:
     spine = UnifiedIntelligenceSpine()
     claims, unprojected = [], []
+    required = ("prediction", "prediction_id", "producer", "target", "probabilities",
+                "probability", "regime", "evidence_ids", "emitted_at", "asset",
+                "source_commit", "reference_value", "metadata", "horizon_seconds")
     for row in rows:
-        pred = row["prediction"]
+        pred = row.get("prediction") if isinstance(row, Mapping) else None
+        malformed = None
+        if not isinstance(pred, Mapping) or "recorded_at" not in row:
+            malformed = "MALFORMED_FORECAST_ROW"
+        else:
+            missing = [key for key in required if key not in pred]
+            labels = pred.get("probabilities")
+            if missing or not isinstance(labels, Mapping):
+                malformed = "MALFORMED_FORECAST_ROW"
+            elif any(not isinstance(k, str) or not isinstance(v, (int, float))
+                     for k, v in labels.items()):
+                malformed = "MALFORMED_FORECAST_ROW"
+            elif not isinstance(pred.get("regime"), str) or not isinstance(pred.get("evidence_ids"), (list, tuple)):
+                malformed = "MALFORMED_FORECAST_ROW"
+            elif pred["target"] == "direction" and pred["prediction"] not in {"up", "down", "flat"}:
+                malformed = "MALFORMED_FORECAST_ROW"
+        if malformed:
+            identity = pred if isinstance(pred, Mapping) else {}
+            unprojected.append({
+                "prediction_id": str(identity.get("prediction_id") or "unknown"),
+                "source": str(identity.get("producer") or "unknown"),
+                "reason": malformed,
+            })
+            continue
         target = pred["target"]
         labels = pred["probabilities"]
         reason = ("RECEIPT_PRECEDES_EMISSION" if _parse_time(row["recorded_at"], "recorded_at") <
@@ -66,6 +92,15 @@ def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
             receipt = spine.ingest(claim)
             claims.append({"claim_id": receipt["claim_id"], **claim.normalized()})
     result = spine.snapshot(as_of=as_of)
+    if as_of is not None:
+        # Mirror the spine's causality rule, so the list does not expose claims
+        # the snapshot reports as not yet available.
+        boundary = _parse_time(as_of, "as_of")
+        claims = [
+            claim for claim in claims
+            if _parse_time(str(claim["observed_at"]), "observed_at") <= boundary
+            and _parse_time(str(claim["received_at"]), "received_at") <= boundary
+        ]
     result["claims"] = claims
     result["feed"] = {
         "storage": "CANONICAL_LEARNING_LEDGER",

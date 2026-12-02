@@ -158,7 +158,8 @@ class RegistryStore:
             )
 
     def record_snapshot(self, snapshot: CatalogSnapshot) -> None:
-        assert snapshot.snapshot_id is not None
+        if snapshot.snapshot_id is None:
+            raise ValueError("snapshot_id is required")
         payload = _json(snapshot.to_dict())
         row = self._conn.execute(
             "SELECT payload_json FROM catalog_snapshots WHERE snapshot_id=?", (snapshot.snapshot_id,)

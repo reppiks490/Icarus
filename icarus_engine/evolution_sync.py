@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
 from datetime import datetime, timezone
@@ -719,8 +720,10 @@ class EvolutionRemoteSync:
         while not self._stop.is_set():
             try:
                 self.sync_once()
-            except Exception:
-                pass
+            except Exception as ex:
+                logging.getLogger(__name__).debug(
+                    "evolution sync iteration failed (%s)", type(ex).__name__
+                )
             self._stop.wait(self.interval_seconds)
 
     def start(self) -> None:

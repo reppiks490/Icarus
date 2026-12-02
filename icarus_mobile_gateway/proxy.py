@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import logging
 import re
 import time
 import urllib.error
@@ -107,8 +108,10 @@ class UpstreamClient:
                 payload = json.loads(raw.decode("utf-8"))
                 if isinstance(payload, dict):
                     detail = str(payload.get("detail") or payload.get("error") or detail)
-            except Exception:
-                pass
+            except Exception as parse_error:
+                logging.getLogger(__name__).debug(
+                    "upstream error body was not JSON (%s)", type(parse_error).__name__
+                )
             raise UpstreamError(ex.code, detail) from ex
         except urllib.error.URLError as ex:
             raise UpstreamError(502, f"ICARUS upstream unavailable: {ex.reason}") from ex
@@ -141,8 +144,10 @@ class UpstreamClient:
                 payload = json.loads(raw.decode("utf-8"))
                 if isinstance(payload, dict):
                     detail = str(payload.get("detail") or payload.get("error") or detail)
-            except Exception:
-                pass
+            except Exception as parse_error:
+                logging.getLogger(__name__).debug(
+                    "upstream error body was not JSON (%s)", type(parse_error).__name__
+                )
             raise UpstreamError(ex.code, detail) from ex
         except urllib.error.URLError as ex:
             raise UpstreamError(502, f"ICARUS upstream unavailable: {ex.reason}") from ex

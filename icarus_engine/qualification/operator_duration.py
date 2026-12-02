@@ -28,7 +28,19 @@ Two things scale differently and both matter:
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass
+
+
+def _positive_minutes(value: float) -> float:
+    """Reject a timeframe that cannot produce a meaningful bar count."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("timeframe must be a number of minutes")
+    tf = float(value)
+    if not math.isfinite(tf) or tf <= 0:
+        raise ValueError("timeframe must be a positive finite number of minutes")
+    return tf
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,9 +69,10 @@ class HoldSpec:
 
     def bars(self, tf_minutes: float) -> tuple[int, int, int]:
         """(floor, target, ceiling) in BARS for this timeframe."""
-        ceiling = max(1, round(self.ceiling_minutes / tf_minutes))
-        target = max(1, round(self.target_minutes(tf_minutes) / tf_minutes))
-        floor = max(self.floor_bars, round(self.floor_minutes / tf_minutes))
+        tf = _positive_minutes(tf_minutes)
+        ceiling = max(1, round(self.ceiling_minutes / tf))
+        target = max(1, round(self.target_minutes(tf) / tf))
+        floor = max(self.floor_bars, round(self.floor_minutes / tf))
         # A chart so slow that the floor would exceed the ceiling is a chart
         # this envelope cannot express; keep them ordered rather than silently
         # inverting the test.
@@ -74,7 +87,9 @@ class HoldSpec:
         being asked about a ten-hour horizon it would never trade.
         """
         floor, target, ceiling = self.bars(tf_minutes)
-        candidates = {floor, round(target / 2), target, round((target + ceiling) / 2), ceiling}
+        # A half-target horizon must still respect the declared floor.
+        candidates = {floor, max(floor, target // 2), target,
+                      round((target + ceiling) / 2), ceiling}
         return sorted(h for h in candidates if h >= 1)
 
     def describe(self, tf_minutes: float) -> str:

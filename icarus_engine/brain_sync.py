@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -1606,7 +1607,8 @@ class BrainRemoteSync:
                     observed_at_ns=observed_ns if source.get("id") == "provider_collection" else None,
                 )
                 if source.get("kind") == "RESEARCH_CONTEXT_DOCUMENT":
-                    assert now is not None
+                    if now is None:
+                        raise ValueError("INVALID_SOURCE_CLOCK: live sync clock")
                     collected = datetime.fromisoformat(row["clocks"]["collected_at"].replace("Z", "+00:00"))
                     if (collected - now).total_seconds() > 300:
                         raise ValueError(f"FUTURE_SOURCE_CLOCK: {source['id']}")
@@ -2468,10 +2470,12 @@ class BrainRemoteSync:
         while not self._stop.is_set():
             try:
                 self.sync_once()
-            except Exception:
+            except Exception as ex:
                 # The trader engine must never crash because the optional remote
                 # intelligence plane is unavailable.
-                pass
+                logging.getLogger(__name__).debug(
+                    "brain sync iteration failed (%s)", type(ex).__name__
+                )
             self._stop.wait(self.interval_seconds)
 
     def start(self) -> None:

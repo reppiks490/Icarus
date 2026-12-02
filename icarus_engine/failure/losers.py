@@ -1,4 +1,4 @@
-# Grok (xAI) — 2026-09-22. Whole file.
+# Grok (xAI) â€” 2026-09-22. Whole file.
 from __future__ import annotations
 import csv, json, sqlite3
 from pathlib import Path
@@ -44,6 +44,11 @@ def _as_loser(row, events=None):
             pass
     return rec
 
+def _quote_ident(name) -> str:
+    """Quote a SQLite identifier, doubling any embedded quote."""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
 def _from_csv(path: Path, events=None):
     with path.open("r", encoding="utf-8-sig", newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -69,10 +74,10 @@ def losers_from_journal(db_path, events=None):
         tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
         chosen = rows = None
         for name in tables:
-            sample = [dict(r) for r in db.execute(f'SELECT * FROM "{name}" LIMIT 5')]
+            sample = [dict(r) for r in db.execute(f'SELECT * FROM {_quote_ident(name)} LIMIT 5')]
             if sample and any(_row_pnl(r) is not None for r in sample):
                 chosen = name
-                rows = [dict(r) for r in db.execute(f'SELECT * FROM "{name}"')]
+                rows = [dict(r) for r in db.execute(f'SELECT * FROM {_quote_ident(name)}')]
                 break
         if chosen is None:
             return {"status": "ok", "n_rows": 0, "n_losers": 0, "losers": [],
@@ -86,5 +91,5 @@ def losers_from_journal(db_path, events=None):
 def write_losers(report, dest):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(report, indent=2, allow_nan=False))
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     return dest

@@ -14,7 +14,10 @@ def identity(pid):
         from pathlib import Path
         try:
             # /proc stat's process name may contain spaces/parentheses.
-            tail = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+            # comm can contain arbitrary bytes; only the fields after ')' matter.
+            tail = Path(f"/proc/{pid}/stat").read_text(
+                encoding="utf-8", errors="replace"
+            ).rsplit(")", 1)[1].split()
             return tail[19]  # field 22: starttime, after pid/comm
         except FileNotFoundError:
             return False

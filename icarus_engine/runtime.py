@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import collections
 import copy
+from collections.abc import Sequence
 import csv
 import hashlib
 import importlib.util

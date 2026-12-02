@@ -11,6 +11,10 @@ from typing import Any, Mapping
 
 from .contracts import authority_flags, evidence_id, normalize_evidence, parse_utc
 
+# Table -> the only identifier column that table may be queried by. Values are
+# interpolated into SQL, so both halves are fixed here rather than trusted.
+_RESEARCH_STATE_FIELDS = {"participant_states": "state_id", "force_fields": "field_id"}
+
 
 class ApexStore:
     """SQLite-WAL store for immutable APEX evidence."""
@@ -329,7 +333,7 @@ class ApexStore:
         return semantic, state_id, raw, as_of_ts
 
     def _record_research_state(self, table: str, id_field: str, body: Mapping[str, Any]) -> dict[str, Any]:
-        if table not in {"participant_states", "force_fields"}:
+        if table not in _RESEARCH_STATE_FIELDS or _RESEARCH_STATE_FIELDS[table] != id_field:
             raise ValueError("unsupported research state table")
         semantic, state_id, raw, as_of_ts = self._research_state_semantic(body, id_field=id_field)
         recorded_at = self._utc_now()
@@ -339,7 +343,7 @@ class ApexStore:
         return {"ok": True, "idempotent": cur.rowcount == 0, id_field: state_id, **authority_flags()}
 
     def _research_states_as_of(self, table: str, id_field: str, as_of: str, *, asset: str | None = None) -> list[dict[str, Any]]:
-        if table not in {"participant_states", "force_fields"}:
+        if table not in _RESEARCH_STATE_FIELDS or _RESEARCH_STATE_FIELDS[table] != id_field:
             raise ValueError("unsupported research state table")
         boundary = parse_utc(as_of, "as_of").timestamp()
         sql = f"SELECT * FROM {table} WHERE as_of_ts <= ?"

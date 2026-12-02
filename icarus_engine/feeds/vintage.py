@@ -13,7 +13,6 @@ import json
 import os
 import sqlite3
 import time
-from pathlib import Path
 from typing import Iterable
 
 from ..pine.timeframe import Bar

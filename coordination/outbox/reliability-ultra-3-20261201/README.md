@@ -22,6 +22,7 @@ handoffs are recorded here so they are versioned with the work and can be forwar
 | `events/20261201T190700Z-handoff-science.json` | same event directory |
 | `events/20261201T190800Z-handoff-integration.json` | same event directory |
 | `events/20261202T043000Z-update-reliability-parallel.json` | same event directory (second wave, R10-R16) |
+| `events/20261202T044040Z-update-reliability-triple.json` | same event directory (third wave, whole-repo triple analysis) |
 
 ## How to publish
 

@@ -20,7 +20,6 @@ import re
 import sqlite3
 import statistics
 import threading
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence, Iterator

@@ -38,7 +38,9 @@ def load_event_csv(path: Path):
     with Path(path).open("r", encoding="utf-8-sig", newline="") as fh:
         for raw in csv.DictReader(fh):
             keys = {k.lower().strip(): k for k in raw}
-            def g(*names):
+            def g(*names, keys=keys, raw=raw):
+                # Bind this row's mapping explicitly: a later refactor that
+                # stores g for another row must not read the next row's data.
                 for n in names:
                     if n in keys:
                         return (raw[keys[n]] or "").strip()

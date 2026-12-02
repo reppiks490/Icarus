@@ -6,6 +6,7 @@ import asyncio
 import hmac
 import ipaddress
 import json
+import logging
 import math
 import os
 import queue
@@ -24,6 +25,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from starlette.websockets import WebSocketDisconnect
 
 from .intelligence_delivery import IntelligenceDeliveryPlane
+
+LOG = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "icarus-intelligence-gateway-v1"
 _ALLOWED_DELIVERY_METHODS = frozenset({"claim", "ack", "nack", "recover_expired", "metrics"})
@@ -524,7 +527,8 @@ class IntelligenceGatewayService:
                     await self.recover_expired(now=_utc_now())
                 except asyncio.CancelledError:
                     raise
-                except Exception:
+                except Exception as exc:
+                    LOG.warning("gateway recovery pass failed (%s)", type(exc).__name__)
                     continue
         except asyncio.CancelledError:
             return
@@ -1383,7 +1387,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 claimed = await service.claim_for_session(session.session_id, now=_utc_now())
             except GatewayBusyError:
                 claimed = []
-            except BaseException:
+            except Exception:
                 await websocket.send_json(error_frame("DELIVERY_STORE_UNAVAILABLE", message="delivery store is unavailable", retryable=True))
                 await websocket.close(code=1011)
                 return
@@ -1402,7 +1406,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                             claimed = await service.claim_for_session(current.session_id, now=_utc_now())
                         except GatewayBusyError:
                             claimed = []
-                        except BaseException:
+                        except Exception:
                             await websocket.send_json(error_frame("DELIVERY_STORE_UNAVAILABLE", message="delivery store is unavailable", retryable=True))
                             await websocket.close(code=1011)
                             return
@@ -1443,7 +1447,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                     await websocket.send_json(error_frame("GATEWAY_BUSY", message="gateway is busy", retryable=True, request_id=rid))
                 except (ValueError, TypeError):
                     await websocket.send_json(error_frame("DELIVERY_STATE_INVALID", message="delivery operation failed", retryable=False, request_id=rid))
-                except BaseException:
+                except Exception:
                     await websocket.send_json(error_frame("INTERNAL_ERROR", message="gateway operation failed", retryable=True, request_id=rid))
         except WebSocketDisconnect:
             pass
@@ -1451,8 +1455,8 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             if session is not None:
                 try:
                     await websocket.send_json(error_frame("INVALID_FRAME", message="frame is invalid", retryable=False))
-                except BaseException:
-                    pass
+                except Exception as exc:
+                    LOG.debug("failed to notify a disconnected websocket client (%s)", type(exc).__name__)
         finally:
             if session is not None:
                 service.close_session(session.session_id)
@@ -1499,7 +1503,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                             claimed = await service.claim_for_session(current.session_id, now=_utc_now())
                         except GatewayBusyError:
                             claimed = []
-                        except BaseException:
+                        except Exception:
                             yield encode_sse("error", error_frame("DELIVERY_STORE_UNAVAILABLE", message="delivery store is unavailable", retryable=True))
                             return
                         for delivery in claimed:
@@ -1545,7 +1549,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             durable = await service.durable_metrics(sid, revision, now=_utc_now())
         except (ValueError, TypeError):
             return request_failure()
-        except BaseException as exc:
+        except Exception as exc:
             return operation_failure(exc)
         return _authority_payload(durable=durable, gateway=service.ephemeral_metrics())
 
@@ -1561,7 +1565,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             _, sid, did = _require_sse_session_control(service, body)
             token = _identifier(body.get("lease_token"), "lease_token", 512)
             result = await service.ack_for_session(sid, did, token, now=_utc_now())
-        except BaseException as exc:
+        except Exception as exc:
             return operation_failure(exc)
         return _authority_payload(**dict(result))
 
@@ -1580,7 +1584,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             if reason is not None and not isinstance(reason, Mapping):
                 raise ValueError("reason must be an object")
             result = await service.nack_for_session(sid, did, token, now=_utc_now(), reason=reason)
-        except BaseException as exc:
+        except Exception as exc:
             return operation_failure(exc)
         return _authority_payload(**dict(result))
 

@@ -1074,8 +1074,8 @@ class Databento:
                     client.terminate()
                     if hasattr(client, "block_for_close"):
                         client.block_for_close(timeout=5.0)
-                except Exception:
-                    raise stop_ex
+                except Exception as terminate_ex:
+                    raise stop_ex from terminate_ex
 
     def _stop_depth_unlocked(self, symbol: Optional[str] = None) -> None:
         if symbol is None:
@@ -1449,8 +1449,8 @@ class Databento:
                     client.terminate()
                     if hasattr(client, "block_for_close"):
                         client.block_for_close(timeout=5.0)
-                except Exception:
-                    raise stop_ex
+                except Exception as terminate_ex:
+                    raise stop_ex from terminate_ex
 
     def stop_live(self, symbol: Optional[str] = None) -> None:
         with self._session_lock:
@@ -1609,8 +1609,8 @@ class Databento:
                     client.terminate()
                     if hasattr(client, "block_for_close"):
                         client.block_for_close(timeout=5.0)
-                except Exception:
-                    raise stop_ex
+                except Exception as terminate_ex:
+                    raise stop_ex from terminate_ex
         if error:
             raise RuntimeError(error[0])
         if not completed:

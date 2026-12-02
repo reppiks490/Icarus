@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Mapping
 import hashlib
 import json
+import logging
 import math
 import os
 import threading
@@ -20,6 +21,7 @@ import time
 import uuid
 
 
+LOG = logging.getLogger(__name__)
 SCHEMA_VERSION = "icarus-scientific-commissioning-v1"
 LEDGER_SCHEMA = "icarus-commissioning-ledger-v1"
 EPS = 1e-12
@@ -669,8 +671,11 @@ class CommissioningEngine:
         # wait one full cadence. Sampling errors remain non-fatal and shadow-only.
         try:
             self.tick()
-        except Exception:
-            pass
+        except Exception as ex:
+            # The first pass is opportunistic: a cold/missing dependency must
+            # not abort startup, but a silent failure would hide a broken
+            # commissioning loop forever, so leave one diagnosable line.
+            LOG.debug("initial commissioning pass failed (%s)", type(ex).__name__)
         with self._lock:
             # close() may run while the immediate commissioning pass is in
             # progress. Do not create a sampler after that shutdown request.

@@ -24,7 +24,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from typing import Deque, Iterable, List, Optional
+from typing import Deque, List, Optional
 
 from ..microstructure import TradeEvent
 from ..pine.timeframe import Bar

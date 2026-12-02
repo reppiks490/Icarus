@@ -99,7 +99,10 @@ def test_research_rejects_linked_private_state_before_native_open(tmp_path):
     outside.mkdir()
     private = tmp_path / "cc1"
     private.mkdir()
-    (private / "research").symlink_to(outside, target_is_directory=True)
+    try:
+        (private / "research").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks need a Windows privilege this runner does not hold")
     with pytest.raises(WorkspaceAPIError, match="symlink"):
         WorkspaceResearchEngines(SimpleNamespace(root=private, port=object()))
     assert list(outside.iterdir()) == []

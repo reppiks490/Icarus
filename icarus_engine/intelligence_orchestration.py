@@ -84,7 +84,8 @@ def decompose_work(
     base = hashlib.sha256(_canonical([parent.work_id, plan_id]).encode("utf-8")).hexdigest()
     children = []
     for index, material in enumerate(normalized):
-        assert material is not None
+        if material is None:  # narrowed by the validation above; explicit for -O
+            raise ValueError("decomposition entry must not be empty")
         request = WorkRequest(
             requester_principal=actor_principal,
             requester_kind=actor_kind,

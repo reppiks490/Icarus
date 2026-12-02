@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from .assets import REGISTRY, resolve
 from .feeds.databento import Databento
 
 
+LOG = logging.getLogger(__name__)
 SCHEMA = "icarus-databento-corpus-v1"
 
 
@@ -156,8 +158,10 @@ def build_databento_corpus(
     finally:
         try:
             feed.close()
-        except Exception:
-            pass
+        except Exception as ex:
+            # Cleanup only: the manifest is already built, but a close failure
+            # should still be visible at debug level instead of vanishing.
+            LOG.debug("corpus feed close failed (%s)", type(ex).__name__)
 
     manifest["ok_count"] = sum(1 for row in manifest["assets"].values() if row.get("status") == "OK")
     manifest["error_count"] = len(manifest["assets"]) - manifest["ok_count"]

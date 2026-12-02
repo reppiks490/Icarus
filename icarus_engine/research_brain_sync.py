@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import threading
@@ -21,6 +22,8 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 from .brain import REQUIRED_CANDIDATE_GATES, record_brain_event
+
+LOG = logging.getLogger(__name__)
 
 _TERMINAL = {"complete", "no_candidate", "cancelled", "time_limit", "error", "interrupted"}
 
@@ -372,8 +375,8 @@ class BrainResearchSync:
         while not self._stop.is_set():
             try:
                 self.sync_once()
-            except Exception:
-                pass
+            except Exception as ex:
+                LOG.warning("brain research sync pass failed (%s)", type(ex).__name__)
             self._stop.wait(self.interval_seconds)
 
     def start(self) -> None:

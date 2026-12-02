@@ -1576,7 +1576,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(503, {"error": "catalog history unavailable"})
             if p.path == "/api/prop-firm-catalog":
                 try:
-                    catalog = json.loads((html_path.parent / "propfirm-rules.json").read_text())
+                    catalog = json.loads((html_path.parent / "propfirm-rules.json").read_text(encoding="utf-8"))
                     return self._json(200, {"firms": catalog.get("firms", []),
                         "topstep_configuration_phase": "LATER", "execution_authorized": False,
                         "scope": "Public official-source metadata only; no private account state"})

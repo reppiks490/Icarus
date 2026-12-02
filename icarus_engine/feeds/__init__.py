@@ -79,7 +79,11 @@ class Coinbase:
 
     def candles(self, product: str, granularity: int, start_ts: int, end_ts: int) -> List[Bar]:
         """All candles with open time in [start_ts, end_ts), ascending. Empty minutes are absent."""
-        assert granularity in self.GRANULARITIES, granularity
+        if granularity not in self.GRANULARITIES:
+            raise ValueError(
+                f"unsupported Coinbase granularity {granularity}; "
+                f"expected one of {self.GRANULARITIES}"
+            )
         out: Dict[int, Bar] = {}
         span = granularity * 300                         # 300 candles per request
         t0 = int(start_ts) - (int(start_ts) % granularity)

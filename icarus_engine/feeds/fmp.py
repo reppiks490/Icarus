@@ -6,7 +6,7 @@ bars outside Pulse.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time as wall_time
+from datetime import datetime, time as wall_time
 import json
 import os
 from typing import Any

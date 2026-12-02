@@ -234,7 +234,7 @@ def cmd_ingest_bars(args: argparse.Namespace) -> int:
         from zoneinfo import ZoneInfo
         tz = ZoneInfo(args.tz)
     except Exception:
-        raise SystemExit(f"unknown timezone {args.tz!r}")
+        raise SystemExit(f"unknown timezone {args.tz!r}") from None
     try:
         bars = parse_ohlcv_csv(read_text_csv(args.file), tz=tz)
     except (ValueError, OSError) as ex:

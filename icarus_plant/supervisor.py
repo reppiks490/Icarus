@@ -7,6 +7,7 @@ Health is GET /healthz on loopback. The engine binds 127.0.0.1 on purpose
 from __future__ import annotations
 
 import json
+import logging
 import os
 import signal
 import subprocess
@@ -268,18 +269,24 @@ class Plant:
                 if drop:
                     try:
                         ingest_drop(self.root)
-                    except Exception:
-                        pass
+                    except Exception as ex:
+                        logging.getLogger(__name__).warning(
+                            "drop ingest failed (%s)", type(ex).__name__
+                        )
                     if downloads:
                         try:
                             ingest_downloads(self.root)
-                        except Exception:
-                            pass
+                        except Exception as ex:
+                            logging.getLogger(__name__).warning(
+                                "downloads ingest failed (%s)", type(ex).__name__
+                            )
                 self.reap_and_restart()
                 try:
                     write_status(self.root, self.status())
-                except Exception:
-                    pass
+                except Exception as ex:
+                    logging.getLogger(__name__).debug(
+                        "plant status write failed (%s)", type(ex).__name__
+                    )
                 time.sleep(poll)
         except KeyboardInterrupt:
             pass

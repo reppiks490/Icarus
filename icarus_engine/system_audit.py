@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import threading
@@ -833,9 +834,11 @@ class LoopIntelligenceSync:
         while not self._stop.is_set():
             try:
                 self.sync_once()
-            except Exception:
+            except Exception as ex:
                 # The trading engine must never fail because observability synchronization failed.
-                pass
+                logging.getLogger(__name__).debug(
+                    "system audit sync iteration failed (%s)", type(ex).__name__
+                )
             if self._stop.wait(self.interval_seconds):
                 break
 

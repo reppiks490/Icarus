@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import sqlite3
 import threading
@@ -20,6 +21,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
+
+LOG = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "icarus-ascendancy-autopilot-v1"
 CYCLE_SCHEMA_VERSION = "icarus-ascendancy-autopilot-cycle-v1"
@@ -275,11 +278,11 @@ class GovernorAutopilot:
         while not self._stop.is_set():
             try:
                 self.run_cycle()
-            except Exception:
+            except Exception as ex:
                 # run_cycle itself records ordinary failures. This guard is only
                 # for an unexpected persistence/runtime failure; the worker must
                 # remain fail-closed rather than die into an unknown state.
-                pass
+                LOG.warning("ascendancy autopilot cycle failed (%s)", type(ex).__name__)
             self._stop.wait(self.interval_seconds)
 
     def start(self) -> None:

@@ -8,15 +8,19 @@ from icarus_plant.drop import is_candidate_export
 from icarus_plant.layout import ensure, plant_root, repo_root
 
 def _run(cmd, cwd=None):
-    return subprocess.run(cmd, cwd=cwd, check=True, **background_kwargs())
+    # Fixed argv list, no shell. The timeout keeps a stalled git transport from
+    # pinning the batch ingest forever.
+    return subprocess.run(cmd, cwd=cwd, check=True, timeout=600, **background_kwargs())
 
 def fetch_repo(dest: Path):
     dest = Path(dest)
+    if str(dest).startswith("-"):
+        raise ValueError("repository destination must not look like a git option")
     if (dest / ".git").is_dir():
         _run(["git", "-C", str(dest), "pull", "--ff-only"])
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    _run(["git", "clone", "--depth", "1", CSV_REPO, str(dest)])
+    _run(["git", "clone", "--depth", "1", "--", CSV_REPO, str(dest)])
     return dest
 
 def _classify(name: str) -> str:

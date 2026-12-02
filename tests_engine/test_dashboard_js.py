@@ -627,7 +627,7 @@ def test_learning_dashboard_surfaces_shadow_recalibration():
 def test_every_advertised_dashboard_command_has_a_ui_dispatch_case():
     dashboard = (REPO / "icarus_engine/dashboard.html").read_text(encoding="utf-8")
     server = (REPO / "icarus_engine/server.py").read_text(encoding="utf-8")
-    command_block = re.search(r"COMMANDS\s*=\s*\[(.*?)\]\s*\n\s*def serve", server, flags=re.DOTALL)
+    command_block = re.search(r"COMMANDS\s*=\s*\[(.*?)\n\]", server, flags=re.DOTALL)
     assert command_block, "server COMMANDS registry was not found"
     advertised = set(re.findall(r'"id": "([^"]+)"', command_block.group(1)))
     dispatcher = re.search(

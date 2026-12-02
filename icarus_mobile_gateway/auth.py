@@ -45,7 +45,7 @@ def load_or_create_key(path: str | os.PathLike[str]) -> bytes:
     except FileExistsError:
         raw = target.read_bytes()
         if len(raw) < 32:
-            raise AuthError("mobile gateway signing key is invalid")
+            raise AuthError("mobile gateway signing key is invalid") from None
         return raw
     raw = secrets.token_bytes(32)
     try:

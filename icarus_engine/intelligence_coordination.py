@@ -59,7 +59,7 @@ class CapabilityPresenceRegistry:
 
     @staticmethod
     def _capabilities(values: Iterable[str]) -> tuple[str, ...]:
-        if isinstance(values, (str, bytes)):
+        if values is None or isinstance(values, (str, bytes)):
             raise ValueError("capabilities must be a collection")
         items = tuple(values)
         if len(items) > 32:

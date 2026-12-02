@@ -22,11 +22,14 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import logging
 import math
 import statistics
 import threading
 import time
 from typing import Any, Deque, Iterable, Mapping, Sequence
+
+LOG = logging.getLogger(__name__)
 
 from .psi_evidence import PsiEvidenceLedger
 
@@ -519,7 +522,8 @@ class PossibilityEngine:
                     close_ts = max(close_ts, candidate_close)
                 nxt = cal.next_open(close_ts)
                 return None if nxt is None else int(nxt)
-            except Exception:
+            except Exception as ex:
+                LOG.debug("calendar next-open alignment failed (%s)", type(ex).__name__)
                 return None
 
         try:
@@ -534,7 +538,8 @@ class PossibilityEngine:
             else:
                 nxt = cal.next_open(probe)
                 first_open = None if nxt is None else int(nxt)
-        except Exception:
+        except Exception as ex:
+            LOG.debug("calendar first-open lookup failed (%s)", type(ex).__name__)
             return None
         if first_open is None or not cal.intraday_open(first_open):
             return None
@@ -543,14 +548,16 @@ class PossibilityEngine:
         for _ in range(max(0, int(horizon_steps) - 1)):
             try:
                 close_ts = int(cal.bucket_end(target_open, chart_minutes))
-            except Exception:
+            except Exception as ex:
+                LOG.debug("calendar bucket-end lookup failed (%s)", type(ex).__name__)
                 return None
             target_open = next_bar_open_after(close_ts)
             if target_open is None or not cal.intraday_open(target_open):
                 return None
         try:
             target_close = int(cal.bucket_end(target_open, chart_minutes))
-        except Exception:
+        except Exception as ex:
+            LOG.debug("calendar target-close lookup failed (%s)", type(ex).__name__)
             return None
         if target_close <= target_open or target_close <= emitted_epoch:
             return None
@@ -767,7 +774,8 @@ class PossibilityEngine:
                 else:
                     bars = list(getattr(runner, "bars", ()) or ())
                     overlays = list(getattr(runner, "overlays", ()) or ())
-            except Exception:
+            except Exception as ex:
+                LOG.debug("runner overlay read failed (%s)", type(ex).__name__)
                 continue
             if len(bars) < 2:
                 continue
@@ -1096,7 +1104,6 @@ class PossibilityEngine:
                         if bid_size > 0 or ask_size > 0:
                             observed_levels += 1
                     weighted_total = weighted_bid + weighted_ask
-                    raw_total = raw_bid + raw_ask
                     if weighted_total > 0:
                         queue = _clamp((weighted_bid - weighted_ask) / weighted_total)
                         depth_coverage = observed_levels / 10.0

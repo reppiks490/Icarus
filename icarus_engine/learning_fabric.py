@@ -10,6 +10,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -24,6 +25,8 @@ from .code_provenance import local_code_provenance
 from .trainers.calibrate import isotonic_fit, isotonic_apply
 from .trainers.integrity import PARSER as OHLC_PARSER, inspect_ohlc
 from .trainers.run import train_file, train_xgb_file
+
+LOG = logging.getLogger(__name__)
 
 
 _SCHEMA = "icarus-learning-fabric-v1"
@@ -3528,7 +3531,8 @@ class LearningFabric:
                     if str(getattr(candidate, "symbol", "") or "").strip().upper() == symbol:
                         runner = candidate
                         break
-            except Exception:
+            except Exception as ex:
+                LOG.debug("runner lookup failed (%s)", type(ex).__name__)
                 return None
         if runner is None:
             return None
@@ -3541,7 +3545,8 @@ class LearningFabric:
             try:
                 if int(cal.bucket_end(target_open, chart_minutes)) != target_close:
                     return None
-            except Exception:
+            except Exception as ex:
+                LOG.debug("calendar alignment failed (%s)", type(ex).__name__)
                 return None
 
         try:
@@ -3553,7 +3558,8 @@ class LearningFabric:
             else:
                 bars = list(getattr(runner, "bars", ()) or ())
                 overlays = list(getattr(runner, "overlays", ()) or ())
-        except Exception:
+        except Exception as ex:
+            LOG.debug("runner state read failed (%s)", type(ex).__name__)
             return None
 
         bar_present = any(
@@ -4871,8 +4877,8 @@ class LearningFabric:
             if self._config["enabled"]:
                 try:
                     self.run_cycle()
-                except Exception:
-                    pass
+                except Exception as ex:
+                    LOG.warning("learning fabric cycle failed (%s)", type(ex).__name__)
             if self._stop.wait(self._config["cycle_seconds"]):
                 break
 

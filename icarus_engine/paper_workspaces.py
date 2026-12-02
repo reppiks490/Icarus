@@ -642,9 +642,11 @@ class PaperWorkspaceManager:
                         fh.write(original)
                         fh.flush()
                         os.fsync(fh.fileno())
-                except FileExistsError:
+                except FileExistsError as error:
                     if backup.read_bytes() != original:
-                        raise ValueError("workspace migration backup conflicts with the original record")
+                        raise ValueError(
+                            "workspace migration backup conflicts with the original record"
+                        ) from error
         tmp = path.with_suffix(".json.tmp")
         with tmp.open("w", encoding="utf-8") as fh:
             json.dump(profile, fh, indent=2, sort_keys=True)

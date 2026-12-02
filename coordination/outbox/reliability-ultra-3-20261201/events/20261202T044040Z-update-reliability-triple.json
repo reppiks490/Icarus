@@ -1,0 +1,89 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T044040Z-update-reliability-ultra3-triple",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-02T04:40:40Z",
+  "type": "UPDATE",
+  "phase": "reliability-triple-analysis",
+  "summary": "Whole-repository triple analysis (mechanical, semantic, adversarial) across 268 Python files / ~86k LOC. Repaired 8 crash/wrong-answer paths (NameError, malformed-feed KeyError, as_of claims leak, zero/NaN timeframe, sub-floor horizon, None match, four -O assertions), 40 locale-dependent text-IO sites (Windows cp1252), 3 SQL-identifier boundaries, archive intake timeouts/argument injection, 7 exception chains and swallowed-cleanup transparency. 48 new tests in 9 files; two false/unsupported test contracts repaired. No broker arming, live restart, provider collection or merge.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/runtime.py",
+    "icarus_engine/intelligence_feed.py",
+    "icarus_engine/intelligence_coordination.py",
+    "icarus_engine/qualification/operator_duration.py",
+    "icarus_engine/intelligence_orchestration.py",
+    "icarus_engine/feeds/__init__.py",
+    "icarus_engine/brain_sync.py",
+    "icarus_engine/discovery_registry/store.py",
+    "icarus_engine/apex/store.py",
+    "icarus_engine/failure/losers.py",
+    "icarus_engine/unzip_batches.py",
+    "icarus_engine/account_connections.py",
+    "icarus_engine/process_identity.py",
+    "icarus_engine/server.py",
+    "icarus_engine/audit/run.py",
+    "icarus_engine/trainers/artifact.py",
+    "icarus_engine/trainers/run.py",
+    "icarus_engine/intelligence_gateway.py",
+    "icarus_engine/learning_fabric.py",
+    "icarus_engine/research_brain_sync.py",
+    "icarus_engine/engine_control.py",
+    "icarus_engine/ascendancy/autopilot.py",
+    "icarus_engine/possibility.py",
+    "icarus_mobile_gateway/auth.py",
+    "tests_engine/test_code_hygiene.py",
+    "tests_engine/test_coverage_intelligence_feed.py",
+    "tests_engine/test_coverage_operator_duration.py",
+    "tests_engine/test_coverage_intelligence_coordination.py",
+    "tests_engine/test_coverage_intelligence_time.py",
+    "tests_engine/test_feed_boundary_edges.py",
+    "tests_engine/test_text_io_encoding.py",
+    "tests_engine/test_sql_identifier_boundaries.py",
+    "tests_engine/test_exception_transparency.py",
+    "tests_engine/test_dashboard_js.py",
+    "tests_engine/test_workspace_research_panels.py",
+    "docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/runtime.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/intelligence_feed.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/operator_duration.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/account_connections.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/server.py"
+    }
+  ],
+  "dependencies": [
+    "branch:freebuff/4b49acd7fe3c1274dd3f3872"
+  ],
+  "evidence": [
+    "Static: 298 initial findings; after repair zero F821, B023, B904 and S101 in the three production packages. Remaining 75 B905, 32 F401, 30 reviewed S608, 27 S310, 12 S603, 11 S110 documented as deferred with reasons.",
+    "Text IO: AST scan found 0 remaining bare text open and 0 read_text/write_text without encoding (was 40); tests_engine/test_code_hygiene.py enforces this repo-wide, plus no bare except and no eval/exec/pickle.",
+    "Feed: a truncated forecast row is now an explicit MALFORMED_FORECAST_ROW entry while the rest of the feed projects; returned claims respect as_of so the payload matches claim_count.",
+    "Duration: HOLD.bars rejects 0, negative, NaN, Inf, string and None timeframes with ValueError; a 30m chart can no longer ask below the hold floor (max(floor, target // 2)).",
+    "Coordination: match(None) raises ValueError instead of TypeError.",
+    "Windows locale: a child process with PYTHONUTF8=0 round-trips 'caf\u00e9\u2013NQ session' through restart_defaults and paper_workspaces.",
+    "Dashboard contract: the advertised-command test previously matched def serve_forever and counted args_example ids (event-id, loop-id) as commands; it now reads the real COMMANDS block and passes without hiding any dead command.",
+    "48 new tests in 9 files; 34 coverage tests pass, 4 hygiene tests pass, 101 JS/panel tests pass with 1 documented symlink-privilege skip, 174 account/connection tests pass once cryptography is installed.",
+    "Every guard was checked non-vacuously (guard removed -> regression fails -> restore -> sha256), and docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md records method, evidence and residual risks."
+  ],
+  "next_action": "Lead: release the test.yml reservation for H1 so the nine new test files run on the Windows job; forward this outbox to the canonical bus once a push credential exists. Owner decisions remain for H2/H3/H4. Next sweep: zip(strict=True) per module.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

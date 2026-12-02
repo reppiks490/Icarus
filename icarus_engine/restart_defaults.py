@@ -313,9 +313,9 @@ def prepare_current(root, *, port=8791, profile="nq", preset=DEFAULT_PRESET,
             # PID identity and exclusive bind check distinguish that case from
             # a live/unresponsive listener before saved settings are accepted.
             ensure_stopped(root, port)
-        except ValueError:
+        except ValueError as error:
             if isinstance(connect_error, TimeoutError):
-                raise connect_error
+                raise connect_error from error
             raise
         source_originals = {}
         baseline = _saved_baseline(root, profile, preset, source_originals)

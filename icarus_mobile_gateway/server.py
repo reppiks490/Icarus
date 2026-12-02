@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import hmac
-import os
 import json
+import logging
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -105,8 +106,10 @@ class SnapshotCache:
             if changed and prior_payload is not None and self.on_change:
                 try:
                     self.on_change(prior_payload, payload)
-                except Exception:
-                    pass
+                except Exception as ex:
+                    logging.getLogger(__name__).warning(
+                        "snapshot notification callback failed (%s)", type(ex).__name__
+                    )
             self._stop.wait(self.interval)
 
     def current(self) -> dict[str, Any]:
@@ -283,8 +286,10 @@ def make_server(
                 try:
                     health = self.ctx.upstream.health()
                     upstream_ok = bool(isinstance(health, dict) and health.get("ok"))
-                except Exception:
-                    pass
+                except Exception as ex:
+                    logging.getLogger(__name__).debug(
+                        "upstream health probe failed (%s)", type(ex).__name__
+                    )
                 return self._json(200, {
                     "ok": True,
                     "gateway": "icarus-mobile",

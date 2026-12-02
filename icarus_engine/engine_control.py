@@ -12,12 +12,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Mapping
 import json
+import logging
 import math
 import re
 import threading
 import uuid
 
 from .system_audit import append_system_event, load_repository_audit
+
+LOG = logging.getLogger(__name__)
 
 
 def _utc_now() -> str:
@@ -263,10 +266,10 @@ class EngineControlPlane:
                 })
                 try:
                     append_system_event(self.base_dir, failed)
-                except Exception:
+                except Exception as ex:
                     # The pre-mutation intent remains durable even if finalization
                     # cannot update it; do not hide the real command exception.
-                    pass
+                    LOG.debug("engine-control failure receipt could not be recorded (%s)", type(ex).__name__)
                 raise
 
             finished = _utc_now()
