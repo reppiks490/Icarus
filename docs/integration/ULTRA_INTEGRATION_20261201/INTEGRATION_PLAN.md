@@ -178,7 +178,7 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 
 **Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the HEAD ancestry:
 4,828 commits from `312ff258` to `3b5eb8b`, nine author identities, 325 merges, zero tags, 72 days.
-`git rev-list --all` sees 4,908; the 80 commits outside HEAD are named in `HISTORY.md` §6. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
+`git rev-list --all` saw 4,908 at the report snapshot; the 80 commits outside HEAD are named in `HISTORY.md` §6. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
 compile `active: 1, terminal: 2, stale: 0` (`56 / 4 / 2` with LEAD).
 
 ## 11. Repository lineage (`312ff258` → `3b5eb8b`)
@@ -191,7 +191,7 @@ whole HEAD ancestry, not the December campaign.
   in six engine modules; “paper ≠ broker” was added the next day. The boundary this packet enforces is
   the oldest invariant in the repository.
 - **The operator runtime is frozen at 2026-10-25.** `README.md` and `START_HERE.md` pin the paper release
-  to `a21507b8`; **1,490 commits and 2,902 added files** have landed since, with **0 tags** and the root
+  to `a21507b8`; **1,490 commits and 2,902 added files** have landed through `3b5eb8b`, with **0 tags** and the root
   docs last touched 48 minutes after the pin (`344d06a7`), not since. The post-pin history is 97% provider receipts. `HEAD` is the research head, not the
   running release; the campaign audits that research head.
 - **The repository is mostly evidence.** 4,984 of 6,085 files (81.9%) and 2,644 of 4,828 commits (54.8%)

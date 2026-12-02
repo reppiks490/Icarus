@@ -46,8 +46,8 @@ Measured at the `2026-12-02T04:02:49Z` snapshot in
 compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **56 / 4 / 2**,
 `active: 2, terminal: 2, stale: 1`. (These splits are the repository's `compile_reservations`; the canonical
 `coordination_fabric` is unavailable here, so re-check before relay.) The full repository lineage behind these pins is in
-`docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.md`: 4,828 commits, zero tags, and a runtime pin
-(`a21507b8`, 2026-10-25) that is 1,490 commits behind `HEAD`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
+`docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.md`: 4,828 commits through `3b5eb8b`, zero tags, and a runtime pin
+(`a21507b8`, 2026-10-25) that is 1,490 commits behind the measured `3b5eb8b` head. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
 RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it
 active, while role receipts call all three terminal because no later `CLAIM`/`PLAN` reopened them and each
 summary is `complete`. The warning gate is session-terminality aware: a finished lane's handoff or change

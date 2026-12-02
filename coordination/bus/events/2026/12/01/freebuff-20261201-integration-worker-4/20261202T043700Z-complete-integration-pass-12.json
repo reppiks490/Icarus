@@ -25,7 +25,7 @@
   "evidence": [
     "65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
     "HISTORY.md: 4,828 commits, 9 authors, 325 merges, 0 tags, 81.9% automation files",
-    "release gap: 1,490 commits after a21507b8, no tags; README/START_HERE last touched 344d06a7 on 2026-10-25, no later change",
+    "release gap: 1,490 commits after a21507b8 through 3b5eb8b, no tags; README/START_HERE last touched 344d06a7 on 2026-10-25, no later change",
     "revert timeline verified: 34 seconds, same author, branch d1f56d0e descends from 6c377c33",
     "report exit 0 over 44 events/3 sessions/2 summaries; receipt regenerated with heads",
     "44/3/2 valid, compile active 1/terminal 2/stale 0; with LEAD 56/4/2 active 2/terminal 2/stale 1"

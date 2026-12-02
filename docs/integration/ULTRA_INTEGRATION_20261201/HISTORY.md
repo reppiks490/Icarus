@@ -3,7 +3,8 @@
 Scope: the **HEAD ancestry** of `reppiks490/Icarus` in this worktree, measured at `3b5eb8b`,
 2026-09-20T07:54:55Z to
 2026-12-02T04:41:04Z — **4,828 commits across 72 days 20 hours**. This is not `git rev-list --all`:
-that sees **4,908** commits, because four non-HEAD lane branches and Freebuff landing refs carry 80
+that saw **4,908** commits at the report snapshot, because four non-HEAD lane branches and Freebuff
+landing refs carry 80
 commits outside this line; they are excluded and named in §6. This is a quantitative and
 commit-level lineage, not a line-by-line review of 4.8k commits and not an audit of the Engine
 repository. Every number below is reproduced by a command in §7 or by `HISTORY.json`.
@@ -141,8 +142,8 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 ## 6. Limits
 
 - I did not review 4,828 diffs line by line; the report is commit-level and quantitative.
-- Scope is HEAD ancestry only. `git rev-list --all` sees 4,908: 80 commits outside HEAD on four lane
-  branches and Freebuff landing refs. Their diffs are not audited here; lane work reaches the packet
+- Scope is HEAD ancestry only. `git rev-list --all` saw 4,908 at the report snapshot: 80 commits
+  outside HEAD on four lane branches and Freebuff landing refs. Their diffs are not audited here; lane work reaches the packet
   only through the bus mirrors.
 - The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
@@ -155,8 +156,8 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 
 ## 7. Reproduction
 
-Run at `3b5eb8b`; the docs-only correction commit that carries this text is deliberately outside the
-measured line, so `HEAD` is one commit and one file-set larger than the snapshot below.
+Run at `3b5eb8b`; the docs-only correction commits that carry this text are deliberately outside the
+measured line. They change no tracked paths, so `HEAD` is later in commit count but not in tree breadth.
 
 ```bash
 git rev-list --count HEAD

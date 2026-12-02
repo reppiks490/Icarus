@@ -45,7 +45,7 @@
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:41d8f29837c4a56226072610c643df645a6afea5cab3ea5ce0223fdf24c4410b",
+    "record_digest": "sha256:b7f8d9388613ed7bcc5137505b7084bbef7f22c44b6bb2ec277b05045d1232b7",
     "root": "coordination\\bus",
     "roots": [
       "coordination\\bus",
@@ -54,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:81e42dfb69e543c85d5a8435248e9496fb1a36ffad0218f11a0aa7206684d63a",
+  "packet_digest": "sha256:953e7283f5ed9a64c45f75ea74e1fc73e54cf5bed3a93a737269adf79d27045b",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -357,7 +357,7 @@
         "[summary 2026-12-02T04:37:00Z] first commit 312ff258: 164 files, 29,899 insertions, 83 pyc, execution_authorized=false in six engine modules",
         "[summary 2026-12-02T04:37:00Z] origin survival: 75/81 source files, all origin tests and all 14 bridge sources",
         "[summary 2026-12-02T04:37:00Z] automation_intelligence: 4,984/6,085 files (81.9%), 2,644/4,828 commits (54.8%), 5.8 MB",
-        "[summary 2026-12-02T04:37:00Z] operator pin a21507b8 (2026-10-25): 1,490 commits and 2,902 added files behind; README/START_HERE last touched 344d06a7 48 minutes after the pin, no later change; 0 tags",
+        "[summary 2026-12-02T04:37:00Z] operator pin a21507b8 (2026-10-25): 1,490 commits and 2,902 added files behind through 3b5eb8b; README/START_HERE last touched 344d06a7 48 minutes after the pin, no later change; 0 tags",
         "[summary 2026-12-02T04:37:00Z] last merge 5a6adddd 2026-10-25; November 1,130/1,131 commits are github-actions",
         "[summary 2026-12-02T04:37:00Z] DATA revert: 6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33, not the revert",
         "[summary 2026-12-02T04:37:00Z] 259 and 29 reproduced at 47c1ab68/fb01bbf5; DATA 10 conflicts unchanged",
@@ -469,13 +469,13 @@
         "[2026-12-02T04:35:00Z UPDATE] first commit 312ff258: 164 files, 29899 insertions, 83 pyc, execution_authorized=false in six engine modules",
         "[2026-12-02T04:35:00Z UPDATE] origin survival: 75/81 source files, all origin tests, all 14 bridge sources; 6 deleted paths (5 .bak + contracts.py)",
         "[2026-12-02T04:35:00Z UPDATE] automation_intelligence: 4,984 files, 2,644 commits, 5.8 MB; mcp 2,519 / provider 2,415 / catalog 49",
-        "[2026-12-02T04:35:00Z UPDATE] a21507b8 pin: 1,490 commits and 2,902 added files behind; README/START_HERE last touched 344d06a7, 48 minutes after the pin",
+        "[2026-12-02T04:35:00Z UPDATE] a21507b8 pin: 1,490 commits and 2,902 added files behind through 3b5eb8b; README/START_HERE last touched 344d06a7, 48 minutes after the pin",
         "[2026-12-02T04:35:00Z UPDATE] last merge 5a6adddd 2026-10-25; November 1,130/1,131 bot commits",
         "[2026-12-02T04:35:00Z UPDATE] 6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33",
         "[2026-12-02T04:35:00Z UPDATE] HISTORY.md and HISTORY.json added with reproduction commands",
         "[2026-12-02T04:37:00Z COMPLETE] 65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "[2026-12-02T04:37:00Z COMPLETE] HISTORY.md: 4,828 commits, 9 authors, 325 merges, 0 tags, 81.9% automation files",
-        "[2026-12-02T04:37:00Z COMPLETE] release gap: 1,490 commits after a21507b8, no tags; README/START_HERE last touched 344d06a7 on 2026-10-25, no later change",
+        "[2026-12-02T04:37:00Z COMPLETE] release gap: 1,490 commits after a21507b8 through 3b5eb8b, no tags; README/START_HERE last touched 344d06a7 on 2026-10-25, no later change",
         "[2026-12-02T04:37:00Z COMPLETE] revert timeline verified: 34 seconds, same author, branch d1f56d0e descends from 6c377c33",
         "[2026-12-02T04:37:00Z COMPLETE] report exit 0 over 44 events/3 sessions/2 summaries; receipt regenerated with heads",
         "[2026-12-02T04:37:00Z COMPLETE] 44/3/2 valid, compile active 1/terminal 2/stale 0; with LEAD 56/4/2 active 2/terminal 2/stale 1"

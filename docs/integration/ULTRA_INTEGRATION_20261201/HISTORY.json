@@ -346,19 +346,14 @@
     "all_refs_commits": 4908,
     "outside_head_commits": 80,
     "note": "four non-HEAD lane branches and Freebuff landing refs; excluded from this report",
-    "branch_extra_commits": {
-      "complete-all-icarus-goals": 20,
-      "icarus-data-readiness-audit": 13,
-      "icarus-reliability-audit-and-claim": 10,
-      "icarus-science-worker-audit-guidelines": 32
-    },
-    "measured_at_commit": "3b5eb8b"
+    "measured_at_commit": "3b5eb8b",
+    "observed": "3b5eb8b report snapshot"
   },
   "delivery": {
     "state": "local",
     "commit": "3b5eb8b",
     "remote_tip": "aeca2879",
-    "note": "report commit was local; a later docs-only audit-correction commit is also local because the authenticated push transport was unavailable"
+    "note": "report commit was local; later docs-only audit-correction commits are also local because the authenticated push transport was unavailable"
   },
   "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations"
 }
