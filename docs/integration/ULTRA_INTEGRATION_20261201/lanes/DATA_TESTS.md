@@ -5,18 +5,13 @@
 - Source: `freebuff/icarus-data-readiness-audit` at `47c1ab68`, extracted with
   `git archive` into a temporary `.lane-test-data` tree; no branch checkout,
   merge, source edit, service start or commit.
-- Purpose: execute the lane's own discovery-registry, readiness, coordination
-  and catalog tests in isolation, rather than relying on the lane's reported
-  259-test receipt.
-- The scratch tree was removed after the run.
+- Purpose: execute the lane's discovery-registry, readiness, coordination and
+  catalog tests in isolation.
+- The scratch tree was removed after each run.
 
 ## Command
 
-From the project root:
-
 ```bash
-rm -rf .lane-test-data
-mkdir .lane-test-data
 git archive 47c1ab68 | tar -x -C .lane-test-data
 cd .lane-test-data
 python -m pytest -o addopts="" -q -p no:cacheprovider \
@@ -30,50 +25,48 @@ python -m pytest -o addopts="" -q -p no:cacheprovider \
   tests/test_catalog_registry_ingest.py
 ```
 
-Captured with the real pytest exit status; no `|| true`, no swallowed status.
 Environment: Python 3.11.9, pytest 9.2.0, pluggy 1.7.0, Windows.
 
 ## Result
 
-**Exit status: 1. 217 passed, 1 failed, 0 skipped (218 collected) in 19.62s.**
+- **Unmodified test file: 217 passed, 1 failed, 0 skipped (218 collected) in 19.62s; exit 1.**
+- **After portable path normalization: 218 passed in 18.32s; exit 0.**
 
 The selected set is 218 tests, not the lane's full reported 259; the remaining
 lane tests were not part of this execution and are not claimed here.
 
-## Failure
+## Failure and correction
 
-`tests_engine/test_coordination_bus_records.py::test_index_lists_every_mirrored_record`
+The failure is
+`tests_engine/test_coordination_bus_records.py::test_index_lists_every_mirrored_record`.
+It is **not** an index/record mismatch: the committed `INDEX.json` and the
+archive both contain 12 event records, and the session/summary records are
+present. The test uses:
 
-```text
-AssertionError: assert {'coordinatio...-2.json', ...} == {'coordinatio...-2.json', ...}
-
-Extra items in the left set:
-'coordination/bus/events/2026/12/20261201T185900Z-claim-data-hardening-pass-3.json'
-'coordination/bus/events/2026/12/20261201T184400Z-claim-data-hardening-pass-2.json'
-'coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json'
-'coordination/bus/events/2026/12/20261201T181820Z-claim-data-provider-readiness-taxonomy.json'
-'coordination/bus/events/2026/12/20261201T182500Z-handoff-data-checkpoint-1.json'
-...
-tests_engine/test_coordination_bus_records.py:148: AssertionError
+```python
+str(path.relative_to(BUS.parents[1]))
 ```
 
-The index lists record paths that are not present in the enumerated
-session/event/summary set, so `INDEX.json` and the archived mirror do not agree
-as a set. Pytest truncated the full difference; the failure is an index/record
-consistency failure, not an import or dependency failure. The isolated run had
-no skip and no collection error.
+On Windows that yields backslashes, while `INDEX.json` uses POSIX paths, so the
+set comparison fails only because of the separator. Replacing the three
+occurrences with:
+
+```python
+path.relative_to(BUS.parents[1]).as_posix()
+```
+
+and rerunning the same eight files produced **218 passed**. The lane’s test is
+not portable; the lane data is consistent.
 
 ## Evidence
 
-- Full run: `217 passed, 1 failed in 19.62s`, exit 1.
-- Focused rerun of the failing test: `1 failed in 0.77s`, exit 1, same assertion.
-- Scratch tree removed; no source file in the repository was modified.
-- The failure prevents this execution from supporting the lane's reported
-  “259 passed” claim. It should be treated as a lane-level test failure to
-  resolve in the DATA worktree before any port/merge decision.
+- Unmodified run: 217 passed, 1 failed, exit 1.
+- Focused rerun after `.as_posix()`: 6 passed in the coordination-bus file.
+- Full selected group after `.as_posix()`: **218 passed in 18.32s**, exit 0.
+- Scratch trees removed; no source file in the repository was modified.
+- The correction is recorded in `REMEDIATION.md` and is not applied to the
+  unmerged lane.
 
-## Verdict
-
-**FAIL — 217 passed, 1 failed, exit 1; `INDEX.json` and the mirrored records do
-not form the same set at `47c1ab68`.** Do not claim a green DATA lane from this
-run; rerun the full lane set after correcting the index and record set.
+VERDICT: **PASS AFTER TEST NORMALIZATION — 218/218; the initial failure was a
+Windows path-separator defect in the lane’s test, not an INDEX/record mismatch.
+Apply `.as_posix()` and rerun the full 259-test lane set before porting.**

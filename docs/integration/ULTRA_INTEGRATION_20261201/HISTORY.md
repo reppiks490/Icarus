@@ -150,7 +150,7 @@ instance of the timestamp hygiene problem the integration audit already flags fo
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
 - The pass-12 bus records carry `corrected_at_utc: 2026-12-02T04:50:00Z`, because their lineage content
   was corrected after `3b5eb8b`; the original `at_utc` is retained. The receipt is generated at
-  `05:38:00Z`, after that correction and after the ref snapshot. The pass-12 summary carries
+  `06:08:00Z`, after that correction and after the ref snapshot. The pass-12 summary carries
   `corrected_at_utc: 2026-12-02T05:38:00Z`, so its `04:37Z` completion label is not read as a
   claim that the ref snapshot existed then.
 - `Icarus-engine` is unreachable here, so no Engine-side file, manifest, provider receipt or freshness
@@ -218,17 +218,19 @@ The five cloud-landing commits are `39c256ad` plus four empty markers (`e2f1d9cd
 `31411056`, `13d3a473`). `39c256ad` is a child of the LEAD tip and adds 86 files (+13,033 / −295),
 including `artifacts/ICARUS-desktop-0.1.0-win-x64.zip` and alternate root docs. It is a transport
 snapshot, not lane work; do not merge it as source. The merge/port/archive decision is owner action
-A14 and handoff L10.
+A14 and handoff L10. The receipt role now exposes the RELIABILITY session's `status: active`
+alongside `terminality.terminal: true` (basis: a `COMPLETE` not reopened by a later `CLAIM`/`PLAN`),
+so the separate session label is visible rather than silently rewritten.
 
 Run `python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json`
 before using this table. It exits 0 while the refs match this snapshot and names the branch and field
 that moved otherwise; re-snapshot rather than copying a stale row forward.
 
-**Live drift after the snapshot.** A check at `2026-12-02T05:52:38Z` found **88** commits outside
-HEAD: **81 lane + 5 cloud + 2 other**, with RELIABILITY at `a5d64e26` (16 commits, 116 files).
-`a5d64e26` fixes the post-read body cap but still uses the broken `127.*` loopback prefix; two
-unrelated refs (`030ed5e9`, `d1cdc346`) are not lane or cloud work. This table remains the
-`05:32:05Z` snapshot; the live check is deliberately nonzero rather than silently updating it.
+**The refs are active after this snapshot.** Later lane commits and unrelated refs have appeared;
+the exact count is not copied here because it changes during the review. This table and §9 are the
+`05:32:05Z` snapshot, not a claim about the present. Run `refs --check` for the current delta; a
+nonzero result is the detector working, and any lane that moved needs a new review before a port.
+The later `a5d64e26` body-cap fix is outside this snapshot; the `127.*` loopback prefix remains.
 
 ## 9. Lane-level review
 
@@ -243,22 +245,24 @@ cross-check.
   merge authorization.
 - **DATA** is a fail-closed discovery-registry/readiness/licensing hardening unit (6 engine, 8 test
   files). Readiness is not authentication or rights; all 11 licence entries remain outstanding; the
-  10/10 receipt-to-catalog counts are accounting evidence, not vendor source pins. A selected
-  218-test run produced 217 passed and one `INDEX.json`/record consistency failure.
+  10/10 receipt-to-catalog counts are accounting evidence, not vendor source pins. The initial
+  218-test run's one failure was a Windows path-separator assertion; after `.as_posix()` the group
+  is **218 passed**. The test fix is not applied to the lane.
 - **RELIABILITY** is the security/boundary core (42 engine, 25 test files, 16 workflows) plus the
   `6cd1a777` bridge-ingress delta. No live authority is added, but `_is_loopback()` accepts any
   `127.*` hostname and the 64 KiB body cap is post-read; both are material before treating the public
   bind guard as reliable. A selected 11-file run passed 95 tests, and the probe confirmed
   `127.evil.example` is treated as loopback.
 - **SCIENCE** is a plausible, test-defined qualification/replay hardening unit (17 engine, 10 test
-  files), but a selected 276-test run produced 273 passed and one fail-open: `paired_test` returns
-  p=0 for a constant difference. Its 262/304-test claims have no canonical summary and SCI-C2,
-  SCI-S4 and SCI-R2 remain open.
+  files). Its initial selected run produced 273 passed and one fail-open: `paired_test` returned p=0
+  for a constant difference. An exact-constant branch was verified in a scratch copy; the full
+  selected set became **274 passed, 2 skipped**. Its 262/304-test claims have no canonical summary
+  and SCI-C2, SCI-S4 and SCI-R2 remain open.
 
 All four lane tips are non-ancestors. The four overlaps are pair-only and Git-merge-clean at these
 tips, but no combined REL/SCI test run exists. Selected lane groups were executed separately:
-RELIABILITY 95/95, DATA 217/218, SCIENCE 273/276; failures and proposed fixes are in
-`lanes/TEST_RESULTS.md` and `lanes/REMEDIATION.md`. No lane adds live broker arming, true execution
+RELIABILITY 95/95, DATA 218/218 after test normalization, SCIENCE 274/276 after the exact-constant
+fix; evidence and proposed fixes are in `lanes/TEST_RESULTS.md` and `lanes/REMEDIATION.md`. No lane adds live broker arming, true execution
 authority, a real credential value or a destructive data migration. The cloud snapshot `39c256ad`
 is a 86-file transport artifact with a 146.1 MiB ZIP and must not be merged as source. Nothing in
 this section authorizes a merge, restart or live execution.

@@ -23,7 +23,7 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-02T05:38:00Z",
+  "generated_at_utc": "2026-12-02T06:08:00Z",
   "heads": {
     "heads": {
       "data": "47c1ab681d6545c393ebdc01977458cb5c742fb3",
@@ -54,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:2ffda9fdaa9ec26bf8f94967dc6f2049dc3ff513d38b5af74070182b4be58011",
+  "packet_digest": "sha256:99a3e9f47fb9219e01b302ccbc3deac2778640394c04f6fe121473143cfb14e3",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -344,8 +344,14 @@
       "result": "complete",
       "role": "DATA",
       "session_id": "freebuff-20261201-data-worker-1",
+      "session_status": "complete",
       "status": "TERMINAL",
-      "superseded_sessions": []
+      "superseded_sessions": [],
+      "terminality": {
+        "basis": "terminal event/summary not reopened by a later CLAIM or PLAN",
+        "latest_type": "COMPLETE",
+        "terminal": true
+      }
     },
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
@@ -485,8 +491,14 @@
       "result": "complete",
       "role": "INTEGRATION",
       "session_id": "freebuff-20261201-integration-worker-4",
+      "session_status": "complete",
       "status": "TERMINAL",
-      "superseded_sessions": []
+      "superseded_sessions": [],
+      "terminality": {
+        "basis": "terminal event/summary not reopened by a later CLAIM or PLAN",
+        "latest_type": "COMPLETE",
+        "terminal": true
+      }
     },
     "RELIABILITY": {
       "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
@@ -566,8 +578,14 @@
       "result": "update",
       "role": "RELIABILITY",
       "session_id": "freebuff-20261201-reliability-ultra3",
+      "session_status": "active",
       "status": "TERMINAL",
-      "superseded_sessions": []
+      "superseded_sessions": [],
+      "terminality": {
+        "basis": "terminal event/summary not reopened by a later CLAIM or PLAN",
+        "latest_type": "UPDATE",
+        "terminal": true
+      }
     },
     "SCIENCE": {
       "detail": "no session record names this role in the local mirror",

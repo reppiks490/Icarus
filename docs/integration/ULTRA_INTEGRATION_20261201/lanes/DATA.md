@@ -1,8 +1,9 @@
 # DATA lane review — `freebuff/icarus-data-readiness-audit`
 
 Audited branch tip: `47c1ab68` against the measured lineage head `3b5eb8b`.
-Selected test update: 217/218 passed; the index/record consistency failure is
-recorded in `DATA_TESTS.md` and `TEST_RESULTS.md`.
+Selected test update: 218/218 passed after the Windows path assertion was
+normalized with `.as_posix()`. The initial failure was test portability, not an
+index/record mismatch; see `DATA_TESTS.md`.
 Scope: **13 commits, 30 paths, +3,062 / −75** (`git diff --shortstat 3b5eb8b...47c1ab68`).
 All 13 commits are by `Buffy (Freebuff)`, between `2026-12-01T18:29:04Z` and
 `2026-12-02T03:58:38Z`. This is a diff and committed-evidence review, not a

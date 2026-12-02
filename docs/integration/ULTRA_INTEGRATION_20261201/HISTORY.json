@@ -477,7 +477,9 @@
     "receipt_coverage": "44-event receipt covers INTEGRATION 26 + DATA 12 + RELIABILITY 6; LEAD and SCIENCE are absent",
     "not_ancestor_of_head": true,
     "check_command": "python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json",
-    "unique_paths": 225
+    "unique_paths": 225,
+    "tracked_commits": 85,
+    "other_commits": 0
   },
   "lane_review": {
     "aggregate": "LANES.md",
@@ -488,18 +490,19 @@
     "unique_paths": 225,
     "verdicts": {
       "LEAD": "evidence-packet-only",
-      "DATA": "hold-for-index-repair",
+      "DATA": "port-with-verification",
       "RELIABILITY": "hold-for-loopback-fix",
-      "SCIENCE": "hold-for-zero-variance-fix"
+      "SCIENCE": "port-selectively-not-complete"
     },
-    "lane_tests_executed": false,
+    "lane_tests_executed": true,
     "selected_tests": {
       "DATA": {
         "collected": 218,
-        "passed": 217,
-        "failed": 1,
+        "passed": 218,
+        "failed": 0,
         "skipped": 0,
-        "exit": 1
+        "exit": 0,
+        "note": "after .as_posix() test normalization"
       },
       "RELIABILITY": {
         "collected": 95,
@@ -510,23 +513,14 @@
       },
       "SCIENCE": {
         "collected": 276,
-        "passed": 273,
-        "failed": 1,
+        "passed": 274,
+        "failed": 0,
         "skipped": 2,
-        "exit": 1
+        "exit": 0,
+        "note": "after exact-constant paired_test fix"
       }
     },
     "test_details": "lanes/TEST_RESULTS.md",
     "remediation": "lanes/REMEDIATION.md"
-  },
-  "live_check": {
-    "observed_at_utc": "2026-12-02T05:52:38Z",
-    "outside_head_commits": 88,
-    "lane_commits": 81,
-    "cloud_commits": 5,
-    "other_commits": 2,
-    "reliability_tip": "a5d64e26",
-    "status": "drift-after-snapshot",
-    "note": "a5d64e26 fixes the body cap but still has the 127.* loopback prefix; 030ed5e9/d1cdc346 are other refs"
   }
 }

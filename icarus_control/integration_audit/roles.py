@@ -78,6 +78,14 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
                         evidence.append(tagged)
         latest_type = (latest or {}).get("type")
         terminal = session_is_terminal(session_events, summary)
+        session_status = session.get("status")
+        if not session_status:
+            if summary and terminal:
+                session_status = "complete"
+            elif latest_type in {"CLAIM", "PLAN", "UPDATE"}:
+                session_status = "active"
+            else:
+                session_status = "complete" if terminal else "open"
         handoffs = [
             {
                 "event_id": doc.get("event_id"),
@@ -90,6 +98,16 @@ def role_receipts(mirror: Mapping[str, Any], roles: Iterable[str] = ROLES) -> di
         by_role[role] = {
             "role": role,
             "status": "TERMINAL" if terminal else "OPEN",
+            "session_status": session_status,
+            "terminality": {
+                "terminal": terminal,
+                "latest_type": latest_type,
+                "basis": (
+                    "terminal event/summary not reopened by a later CLAIM or PLAN"
+                    if terminal
+                    else "no terminal event or summary"
+                ),
+            },
             "session_id": sid,
             "branch": session.get("branch"),
             "result": (summary or {}).get("result") or (latest_type or "").lower() or None,

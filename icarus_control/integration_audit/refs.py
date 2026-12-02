@@ -166,6 +166,7 @@ def snapshot_refs(root: str | Path = ".", base: str = "HEAD") -> dict[str, Any]:
     cloud = _cloud_landing(root, branch_tips)
     outside = len([line for line in _git(root, "rev-list", "--all", "--not", "HEAD").splitlines() if line])
     all_refs = _count(root, "rev-list", "--count", "--all")
+    tracked = lane_commits + len(cloud["commits"])
     return {
         "observed_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "head": head,
@@ -174,6 +175,8 @@ def snapshot_refs(root: str | Path = ".", base: str = "HEAD") -> dict[str, Any]:
             "commits": outside,
             "lane_commits": lane_commits,
             "cloud_commits": len(cloud["commits"]),
+            "tracked_commits": tracked,
+            "other_commits": max(0, outside - tracked),
             "file_changes": file_changes,
             "insertions": insertions,
             "deletions": deletions,

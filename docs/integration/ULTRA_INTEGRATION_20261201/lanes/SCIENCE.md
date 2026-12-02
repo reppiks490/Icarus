@@ -1,8 +1,8 @@
 # SCIENCE lane audit — `freebuff/icarus-science-worker-audit-guidelines`
 
-Selected test update: 273 passed, 1 failed, 2 skipped at `0b42dcaf`; the
-zero-variance fail-open is recorded in `SCIENCE_TESTS.md` and
-`TEST_RESULTS.md`.
+Selected test update: the initial run was 273 passed, 1 failed, 2 skipped; after
+the exact-constant `paired_test` fix in a scratch copy, 274 passed, 0 failed,
+2 skipped. See `SCIENCE_TESTS.md`.
 
 ## Scope
 
