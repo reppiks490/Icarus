@@ -20,7 +20,7 @@ restart, no trading-authority change, no provider collection, no merge. Reserved
 |---|---|---|
 | Mechanical | `ruff` bugbear/pyflakes/bandit/refactor selections plus AST scans for locale-dependent IO, bare `except`, `eval/exec/pickle`, missing subprocess timeouts | 604 files, 298 initial findings |
 | Semantic | Money/credential/state boundaries: SQL identifiers, token canonicalisation, text encodings on the owner's Windows host (cp1252 default), exception transparency, swallowed errors, crash/restart edges | ~70 hand-read production modules, all `S608` SQL sites, all `S110` sites, every text-IO site in non-test code |
-| Adversarial | Tests for previously untested leaf modules, probing zero/negative/None/malformed boundaries; churn-weighted review of the three hottest files | 9 new test files, 62 new tests |
+| Adversarial | Tests for previously untested leaf modules, probing zero/negative/None/malformed boundaries; churn-weighted review of the three hottest files | 9 new test files, 65 new tests |
 
 Churn hotspots, highest regression risk, all touched this pass: `icarus_engine/server.py` (141
 recent commits), `icarus_engine/learning_fabric.py` (60), `icarus_engine/runtime.py` (58).
@@ -37,6 +37,7 @@ recent commits), `icarus_engine/learning_fabric.py` (60), `icarus_engine/runtime
 | `HOLD.bars(0)` divided by zero; negative/NaN/Inf/string timeframes were accepted | `_positive_minutes` validation raises `ValueError` for every non-positive/non-finite/non-numeric timeframe |
 | A 30-minute chart could ask about a hold shorter than the configured floor (`round(target/2)`) | horizon floor is `max(floor, target // 2)` |
 | `intelligence_coordination.match(None)` raised `TypeError` | explicit `ValueError` |
+| Event forecasts encoded P(true) as confidence for both stances, so a false event was weighted 0.7 instead of 0.3 | negative-stance confidence is now `1 - p`, matching the learning fabric |
 | Production `assert`s vanished under `python -O`: feeds registry, brain sync, discovery registry, decomposition, bridge tunnel reader | replaced with explicit `ValueError`/guards; hygiene test enforces zero production asserts |
 | Late-binding closures in `events/calendar.py` could emit the last loop value | bound as default arguments (`B023` now zero) |
 
@@ -86,8 +87,8 @@ restart-defaults and paper-workspace helpers.
 Executed on the Windows host with `.venv/Scripts/python.exe` (Python 3.11):
 
 ```
-26 passed   new feed + hygiene suites (feed: 21, hygiene: 4, plus duration/coordination groups)
-62 tests    in the 9 new files (collected)
+29 passed   new feed + hygiene suites (feed: 25, hygiene: 4)
+65 tests    in the 9 new files (collected)
 101 passed, 1 skipped   test_dashboard_js.py + test_workspace_research_panels.py
 174 passed              test_account_connections.py (+ panels, dashboard groups)
 832 passed, 4 failed, 5 skipped   consolidated runtime/feed/SQL/exception/plant/bridge suites

@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T04:40:40Z",
   "type": "UPDATE",
   "phase": "reliability-triple-analysis",
-  "summary": "Whole-repository triple analysis (mechanical, semantic, adversarial) across 268 Python files / ~86k LOC. Repaired 8 crash/wrong-answer paths (NameError, malformed-feed KeyError, as_of claims leak, zero/NaN timeframe, sub-floor horizon, None match, four -O assertions), 7 production + 13 tools/studies text-IO sites (Windows cp1252), 3 SQL-identifier boundaries, archive intake timeouts/argument injection, 7 exception chains and swallowed-cleanup transparency. 62 new tests in 9 files; two false/unsupported test contracts repaired. No broker arming, live restart, provider collection or merge.",
+  "summary": "Whole-repository triple analysis (mechanical, semantic, adversarial) across 268 Python files / ~86k LOC. Repaired 8 crash/wrong-answer paths (NameError, malformed-feed KeyError, as_of claims leak, zero/NaN timeframe, sub-floor horizon, None match, four -O assertions), 7 production + 13 tools/studies text-IO sites (Windows cp1252), 3 SQL-identifier boundaries, archive intake timeouts/argument injection, 7 exception chains and swallowed-cleanup transparency. 65 new tests in 9 files; two false/unsupported test contracts repaired. No broker arming, live restart, provider collection or merge.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -86,9 +86,10 @@
     "Coordination: match(None) raises ValueError instead of TypeError.",
     "Windows locale: a child process with PYTHONUTF8=0 round-trips 'café–NQ session' through restart_defaults and paper_workspaces.",
     "Dashboard contract: the advertised-command test previously matched def serve_forever and counted args_example ids (event-id, loop-id) as commands; it now reads the real COMMANDS block and passes without hiding any dead command.",
-    "62 new tests in 9 files; the consolidated runtime/feed/SQL/exception/plant/bridge run is 832 passed, 4 environment-only failures (python3.10 tzdata x2, Databento SDK, python-dotenv), 5 skipped; 101 JS/panel tests pass with 1 documented symlink-privilege skip; 174 account/connection tests pass with optional cryptography installed.",
+    "65 new tests in 9 files; the consolidated runtime/feed/SQL/exception/plant/bridge run is 832 passed, 4 environment-only failures (python3.10 tzdata x2, Databento SDK, python-dotenv), 5 skipped; 101 JS/panel tests pass with 1 documented symlink-privilege skip; 174 account/connection tests pass with optional cryptography installed.",
     "Every guard was checked non-vacuously (guard removed -> regression fails -> restore -> sha256), and docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md records method, evidence and residual risks.",
-    "Whole-tracked-tree static pass: bridge had one removable assert (tunnel stdout guard) and two B904 exception chains; tools/studies had 13 locale-dependent text-IO calls -- all fixed. After repair every non-test tree has zero F821, B023, B904 and S101."
+    "Whole-tracked-tree static pass: bridge had one removable assert (tunnel stdout guard) and two B904 exception chains; tools/studies had 13 locale-dependent text-IO calls -- all fixed. After repair every non-test tree has zero F821, B023, B904 and S101.",
+    "Event confidence: the adapter now encodes P(true) for both stances -- a false event with p=0.7 contributes stance -1.0 at confidence 0.3, matching learning_fabric's scoring, with true/false regressions. Class rows are validated for in-range label mass and prediction membership, so the feed no longer projects rows the fabric would reject."
   ],
   "next_action": "Lead: release the test.yml reservation for H1 so the nine new test files run on the Windows job; forward this outbox to the canonical bus once a push credential exists. Owner decisions remain for H2/H3/H4. Next sweep: zip(strict=True) per module.",
   "coordination_mode": "independent",

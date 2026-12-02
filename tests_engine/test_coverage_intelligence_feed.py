@@ -93,7 +93,7 @@ def test_receipt_before_emission_is_rejected_as_causally_impossible():
 def test_class_cardinality_and_spine_contract_limits_are_reported():
     too_many = {f"c{i:02d}": 1.0 / 65 for i in range(65)}
     result = forecast_spine(
-        [_row(_prediction(target="class", probabilities=too_many))],
+        [_row(_prediction(target="class", prediction="c00", probabilities=too_many))],
         as_of=None, window_limited=False,
     )
     assert _reasons(result) == ["CLASS_CARDINALITY_EXCEEDS_64"]
@@ -152,6 +152,8 @@ def test_malformed_forecast_rows_are_reported_not_raised():
     {"evidence_ids": [123]},
     {"target": "mystery"},
     {"target": "class", "probabilities": {}},
+    {"target": "class", "prediction": "absent"},
+    {"target": "class", "probabilities": {"up": 1.5, "down": 0.0}},
     {"target": "direction", "prediction": ["up"]},
     {"asset": None},
 ])
@@ -168,6 +170,18 @@ def test_invalid_recorded_at_is_reported_not_raised():
     result = forecast_spine([_row(recorded="not-a-time")], as_of=None, window_limited=False)
     assert result["claims"] == []
     assert _reasons(result) == ["MALFORMED_FORECAST_ROW"]
+
+
+def test_event_probability_is_p_true_for_both_stances():
+    # The fabric scores event probability as P(true); a false event must carry
+    # 1 - p of confidence in its negative stance, or consensus is double-counted.
+    true = forecast_spine([_row(_prediction(target="event", prediction=True, probability=0.8))],
+                          as_of=None, window_limited=False)["claims"][0]
+    assert (true["stance"], true["confidence"]) == pytest.approx((1.0, 0.8))
+    false = forecast_spine([_row(_prediction(target="event", prediction=False, probability=0.7))],
+                           as_of=None, window_limited=False)["claims"][0]
+    assert false["stance"] == -1.0
+    assert false["confidence"] == pytest.approx(0.3)
 
 
 def test_projected_count_counts_rows_that_produced_claims():

@@ -67,16 +67,18 @@ def _malformed(pred: Any, row: Any) -> str | None:
     if not isinstance(labels, Mapping):
         return "MALFORMED_FORECAST_ROW"
     if any(not isinstance(key, str) or not _finite_number(value)
-           for key, value in labels.items()):
+           or not 0.0 <= float(value) <= 1.0 for key, value in labels.items()):
         return "MALFORMED_FORECAST_ROW"
     target = pred["target"]
+    probability = pred["probability"]
+    if not _finite_number(probability) or not 0.0 <= float(probability) <= 1.0:
+        return "MALFORMED_FORECAST_ROW"
     if target == "class":
         if not labels or sum(float(value) for value in labels.values()) <= 0:
             return "MALFORMED_FORECAST_ROW"
-    else:
-        probability = pred["probability"]
-        if not _finite_number(probability) or not 0.0 <= float(probability) <= 1.0:
+        if pred["prediction"] not in labels:
             return "MALFORMED_FORECAST_ROW"
+    else:
         if target == "direction":
             if (not isinstance(pred["prediction"], str)
                     or pred["prediction"] not in {"up", "down", "flat"}):
@@ -134,9 +136,16 @@ def forecast_spine(rows: Sequence[Mapping[str, Any]], *, as_of: str,
                 propositions = [(label, 2 * probability - 1, probability)
                                 for label, probability in sorted(labels.items())]
             else:
-                stance = ({"up": 1.0, "down": -1.0, "flat": 0.0}[pred["prediction"]]
-                          if target == "direction" else (1.0 if pred["prediction"] else -1.0))
-                propositions = [("", stance, pred["probability"])]
+                if target == "direction":
+                    stance = {"up": 1.0, "down": -1.0, "flat": 0.0}[pred["prediction"]]
+                    confidence = pred["probability"]
+                else:
+                    # Event probability is P(true): a false event's confidence in
+                    # its negative stance is 1 - p, matching the learning fabric.
+                    stance = 1.0 if pred["prediction"] else -1.0
+                    confidence = (pred["probability"] if pred["prediction"]
+                                  else 1.0 - pred["probability"])
+                propositions = [("", stance, confidence)]
             row_claims = []
             for label, stance, confidence in propositions:
                 claim = IntelligenceClaim(
