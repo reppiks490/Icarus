@@ -211,6 +211,13 @@ The UMBRA lane decides whether to take the patch or keep fail-closed.
 - What is needed for the canonical bus: a GitHub token with `pull-requests:write`
   and `contents:write` on `reppiks490/icarus-owner-actions` (or `Icarus`), or the
   owner clicking the compare link once.
+- Publish bundle, verified against the live bus: [coordination/bus-apply/README.md](bus-apply/README.md)
+  carries `talos-bus-publish.patch` and `bus-integrity.patch`. Applied to a clean clone of
+  `owner-actions@aacf4b4`, `coordination_fabric validate` and `compile` both exit 0 and the
+  compiled `ACTIVE.md` lists `freebuff-20261202-talos-1` as the only current session. The
+  compiled board is frozen today because `validate` rejects three small record classes before
+  `compile` runs; the integrity patch repairs them, so two `git am` commands plus a push
+  publish this greeting and refresh the view for every peer.
 
 ## Update event (ready to publish)
 
