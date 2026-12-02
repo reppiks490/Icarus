@@ -6,6 +6,7 @@ history tree no matter what path it declares.
 """
 from __future__ import annotations
 
+import io
 import zipfile
 from pathlib import Path
 
@@ -72,3 +73,36 @@ def test_an_entry_over_the_extraction_budget_is_never_written(tmp_path, plant, m
     assert report["batches"][0]["ok"] is False
     assert "budget" in report["batches"][0]["error"]
     assert not (plant / "execution" / "CME_NQ.csv").exists()
+
+
+def test_a_corrupt_entry_does_not_leave_a_conflicting_partial_file(tmp_path, plant, monkeypatch):
+    source = tmp_path / "src"
+    source.mkdir()
+    monkeypatch.setattr(uz, "BATCHES", ["bad-entry.zip"])
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("CME_NQ.csv", "header\n" + "x" * 2000)
+    damaged = bytearray(buffer.getvalue())
+    central = damaged.rfind(b"PK\x01\x02")
+    damaged[central + 16] ^= 0xFF  # corrupt the central-directory CRC
+    (source / "bad-entry.zip").write_bytes(damaged)
+
+    report = uz.unzip_batches(source)
+    assert report["batches"][0]["ok"] is False
+    assert "BadZipFile" in report["batches"][0]["error"]
+    assert not (plant / "execution" / "CME_NQ.csv").exists()
+
+
+def test_the_total_extraction_budget_stops_later_entries(tmp_path, plant, monkeypatch):
+    source = tmp_path / "src"
+    source.mkdir()
+    monkeypatch.setattr(uz, "BATCHES", ["two.zip"])
+    monkeypatch.setattr(uz, "MAX_ENTRY_BYTES", 1024)
+    monkeypatch.setattr(uz, "MAX_TOTAL_BYTES", 8)
+    _zip(source / "two.zip", {"CME_NQ.csv": "123456", "CME_ES.csv": "123456"})
+
+    report = uz.unzip_batches(source)
+    assert report["batches"][0]["ok"] is False
+    assert "budget" in report["batches"][0]["error"]
+    assert (plant / "execution" / "CME_NQ.csv").is_file()
+    assert not (plant / "execution" / "CME_ES.csv").exists()

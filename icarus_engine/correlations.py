@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode
 
 from .assets import REGISTRY
 from .advisory import _iso
-from .research import return_correlation
+from .research import return_correlation, validate_return_points
 
 
 def _snapshot(sources, ticker):
@@ -40,11 +40,13 @@ def _snapshot(sources, ticker):
         if isinstance(close, bool):
             raise ValueError("invalid close")
         price = float(close)
-        # return_correlation validates finite positive prices before computation.
         points.append((ts + 3600, received // 10**9, price))
     if not points:
         raise ValueError("no completed hourly observations on the feed clock")
     points.sort()
+    # Validate before _record: removing the old self-correlation call must not
+    # let a bad close reach the evidence ledger and fail only on the next read.
+    validate_return_points(points, as_of=received // 10**9)
     record = sources._record("yahoo-dxy", "prices", ticker, ticker + ":hourly:" + str(points[-1][0]),
         url, received, {"ticker": ticker, "interval_seconds": 3600,
                        "closes": [[t, price] for t, _, price in points]},

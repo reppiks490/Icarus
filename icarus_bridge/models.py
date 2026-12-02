@@ -141,6 +141,15 @@ class Alert:
         }
 
 
+def _secret_matches(got: str, expected: str) -> bool:
+    try:
+        return hmac.compare_digest(got.encode("utf-8"), expected.encode("utf-8"))
+    except UnicodeEncodeError:
+        # A JSON body can carry a lone surrogate; that is a malformed secret,
+        # not a 500 from the unauthenticated webhook path.
+        return False
+
+
 def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     """Parse a webhook body. Raises AlertParseError with a human-readable hint."""
     text = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
@@ -178,7 +187,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":
         got = str(data.get("secret", ""))
-        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
+        if not _secret_matches(got, expected_secret):
             raise AlertParseError("bad or missing secret")
 
     a = Alert(

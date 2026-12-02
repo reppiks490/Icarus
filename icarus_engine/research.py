@@ -461,6 +461,28 @@ def run_search(asset: str, grid: dict, windows: Windows, evaluate: Callable,
     return finish("complete")
 
 
+def validate_return_points(rows: Sequence[tuple], *, as_of: int) -> dict[int, float]:
+    """Validate and index bounded (observation, receipt, close) rows.
+
+    Callers that persist evidence must run this before ``_record``; the same
+    checks back ``return_correlation`` so an invalid row can never be written
+    and only discovered on a later computation.
+    """
+    _integer(as_of, "as_of")
+    points: dict[int, float] = {}
+    for observed, received, price in rows:
+        _integer(observed, "observation_at")
+        _integer(received, "received_at")
+        _number(price, "close", 0.000000000001)
+        if received < observed:
+            raise ValueError("receipt precedes observation")
+        if observed <= as_of and received <= as_of:
+            if observed in points:
+                raise ValueError("duplicate observation; select a point-in-time revision first")
+            points[observed] = price
+    return points
+
+
 def return_correlation(left: Sequence[tuple], right: Sequence[tuple], *, as_of: int, min_pairs=20):
     """Pearson correlation of simple returns over identical observed intervals.
 
@@ -471,17 +493,7 @@ def return_correlation(left: Sequence[tuple], right: Sequence[tuple], *, as_of: 
     _integer(as_of, "as_of")
     _integer(min_pairs, "min_pairs", 2)
     def returns(rows):
-        points = {}
-        for observed, received, price in rows:
-            _integer(observed, "observation_at")
-            _integer(received, "received_at")
-            _number(price, "close", 0.000000000001)
-            if received < observed:
-                raise ValueError("receipt precedes observation")
-            if observed <= as_of and received <= as_of:
-                if observed in points:
-                    raise ValueError("duplicate observation; select a point-in-time revision first")
-                points[observed] = price
+        points = validate_return_points(rows, as_of=as_of)
         times = sorted(points)
         return {(a, b): points[b] / points[a] - 1 for a, b in zip(times, times[1:])}
     l, r = returns(left), returns(right)

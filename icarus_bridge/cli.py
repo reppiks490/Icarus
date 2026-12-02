@@ -20,7 +20,7 @@ from typing import Optional
 
 from icarus_engine import brand
 from icarus_engine.process_launch import background_kwargs
-from .config import Settings
+from .config import DEFAULT_SECRETS, Settings
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -104,9 +104,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print(f"\nICARUS Bridge  mode={cfg.execution_mode}  broker={getattr(app.state.broker, 'name', '?')}  port={cfg.port}")
     print(f"  dashboard : http://127.0.0.1:{cfg.port}/")
     print(f"  webhook   : http://127.0.0.1:{cfg.port}/webhook  (local - TradingView needs the tunnel URL below)")
-    if cfg.webhook_secret in ("", "change-me"):
+    if "WEBHOOK_SECRET" in cfg.default_secrets():
         print("  [!] WEBHOOK_SECRET is the default - set a real one in .env before exposing this")
-    if cfg.admin_token in ("", "change-me-too"):
+    if "ADMIN_TOKEN" in cfg.default_secrets():
         print("  [!] ADMIN_TOKEN is the default - set a real one in .env")
 
     def on_url(url: str) -> None:
@@ -144,9 +144,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     # config
     check("EXECUTION_MODE", True, cfg.execution_mode)
-    _DEFAULT = ("", "change-me", "change-me-too", "replace-me", "replace-me-too")
-    check("WEBHOOK_SECRET set", cfg.webhook_secret not in _DEFAULT, "default value - change it", warn=True)
-    check("ADMIN_TOKEN set", cfg.admin_token not in _DEFAULT, "default value - change it", warn=True)
+    check("WEBHOOK_SECRET set", cfg.webhook_secret not in DEFAULT_SECRETS, "default value - change it", warn=True)
+    check("ADMIN_TOKEN set", cfg.admin_token not in DEFAULT_SECRETS, "default value - change it", warn=True)
     check("Alpaca keys present", bool(cfg.alpaca_api_key and cfg.alpaca_secret_key),
           "ALPACA_API_KEY / ALPACA_SECRET_KEY missing in .env", warn=(cfg.execution_mode == "shadow"))
     check("symbol map has NQ1!", "NQ1!" in cfg.symbol_map, str(cfg.symbol_map.get("NQ1!")))

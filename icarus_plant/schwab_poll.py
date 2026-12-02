@@ -15,8 +15,15 @@ def _log(root, line: str):
 
 
 def _safe_symbol(symbol) -> str:
-    value = str(symbol or "")
-    return value if re.fullmatch(r"[A-Za-z0-9._!-]{1,32}", value) and ".." not in value else ""
+    value = str(symbol or "").strip()
+    # Schwab futures symbols are routed as /NQ, /ES, ...; equities may be
+    # $SPX or ^VIX. Preserve the route marker in the CSV but use a leading
+    # underscore in the filename so a slash can never traverse the tree.
+    prefix = "_" if value[:1] in ("/", "$", "^") else ""
+    body = value[1:] if prefix else value
+    if not body or ".." in body or not re.fullmatch(r"[A-Za-z0-9._!-]{1,31}", body):
+        return ""
+    return prefix + body
 
 def _append_quote(dest: Path, sym: str, payload: dict) -> bool:
     q = payload.get("quote") or {}
@@ -55,10 +62,10 @@ def poll_once(root=None):
             skipped.append(str(sym))
             continue
         dest = out_dir / f"{safe}_quote.csv"
-        if _append_quote(dest, safe, payload):
+        if _append_quote(dest, str(sym), payload):
             wrote.append(str(dest))
         else:
-            skipped.append(safe)
+            skipped.append(str(sym))
     return {"wrote": wrote, "n": len(wrote), "skipped": skipped, "errors": errors, "orders": "locked"}
 
 def main(argv=None):

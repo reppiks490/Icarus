@@ -3,7 +3,10 @@ import json
 import time
 from urllib.parse import unquote, urlsplit
 
+import pytest
+
 from icarus_engine.advisory import AdvisoryLedger
+from icarus_engine.correlations import _snapshot
 from icarus_engine.market_sources import MarketSources
 
 
@@ -60,4 +63,19 @@ def test_instrument_mismatch_is_not_recorded(tmp_path, monkeypatch):
     monkeypatch.setattr(sources, "_fetch", lambda *a, **kw: (
         json.dumps({"chart": {"result": [{"meta": {"symbol": "OTHER"}}]}}).encode(), {}, time.time_ns()))
     assert "instrument mismatch" in sources.collect("yahoo-dxy", {"assets": ["NQ"]})["error"]
+    assert sources.records()["records"] == []
+
+
+def test_invalid_close_is_rejected_before_the_ledger_record(tmp_path, monkeypatch):
+    sources = MarketSources(tmp_path, None)
+    now = int(time.time())
+    base = now // 3600 * 3600 - 50 * 3600
+    def fetch(url, headers=None):
+        result = {"meta": {"symbol": "NQ=F", "regularMarketTime": base + 49 * 3600 + 100},
+                  "timestamp": [base + i * 3600 for i in range(50)],
+                  "indicators": {"quote": [{"close": [100.0 + i for i in range(48)] + [-1.0, 149.0]}]}}
+        return json.dumps({"chart": {"result": [result]}}).encode(), {}, time.time_ns()
+    monkeypatch.setattr(sources, "_fetch", fetch)
+    with pytest.raises(ValueError, match="close"):
+        _snapshot(sources, "NQ=F")
     assert sources.records()["records"] == []

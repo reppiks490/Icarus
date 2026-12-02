@@ -12,14 +12,19 @@ full history and to the day-one live ingress. Branch `freebuff/icarus-reliabilit
   `icarus_engine/experience-ui.css` (127), `tests_engine/test_dashboard_js.py` (101).
 - **Day-one code still running:** `icarus_bridge/executor.py`, `journal.py`, `models.py` and
   `mapping.py` had not been modified since the first commit; `webhook.py` had only a rename.
-  The bridge is 3,334 lines, accepts public TradingView webhooks, and had **zero HTTP-level
+  The bridge is 3,463 lines, accepts public TradingView webhooks, and had **zero HTTP-level
   tests**.
 - **Day-one bug preserved verbatim:** `icarus_engine/correlations.py` called
-  `return_correlation(points, points, ...)` and discarded the result on every snapshot — a
-  pointless self-correlation validation left in since `312ff258`. Removed.
+  `return_correlation(points, points, ...)` and discarded the result on every snapshot. That
+  call was the only validation before the price record, so removing it alone would have let a
+  bad close reach the ledger; the points are now validated explicitly before `_record`.
 - **19 production modules had no direct test reference**, including `unzip_batches.py`,
   `plant/schwab_poll.py`, `intelligence_orchestration.py`, `trainers/logit.py` and the entire
-  `icarus_bridge/preview.py`. The most safety-relevant of these now have tests.
+  `icarus_bridge/preview.py`. Five areas — bridge ingress, archive extraction, the Schwab
+  poller, decomposition/councils and the logistic trainer — now have tests; `preview.py`,
+  `alpaca_broker.py`, `feeds/events.py`/`vintage.py`, `pantheon/kernel.py`/`aether.py`,
+  `intuition_omega/{calibration,episodic,providers}.py`, `plant/guide.py`,
+  `workspace_config.py` and `ascendancy/contract_worker.py` remain unmeasured.
 - No meaningful `TODO`/`FIXME` backlog: grep hits were words such as "temporary file" and
   "placeholder rows", not deferred work markers.
 
@@ -36,26 +41,30 @@ Repairs:
 | IP allowlist trusted `X-Forwarded-For` from any client, so an attacker could spoof an allowlisted address | forwarding headers are ignored unless `TRUST_PROXY_HEADERS=true` (new setting, documented in `.env.example`) |
 | Webhook parse errors journaled the first 300 bytes of the body, including the webhook secret | logs now record only the error and body length |
 | Admin token parsing used substring replacement and plain `!=` | strict single `Bearer` scheme, case-insensitive, constant-time `hmac.compare_digest`; webhook secret comparison hardened the same way |
-| Unbounded request bodies on the tunnel | 64 KiB cap on webhook and admin bodies, with `413` |
-| Settings accepted negative position/loss limits, zero leverage, invalid port/mode | `Settings.validate()` rejects them; invalid `EXECUTION_MODE` no longer silently becomes `mirror` |
+| Unbounded request bodies on the tunnel | 64 KiB cap on webhook and admin bodies, with `413`; bodies are consumed through `request.stream()` so a chunked request cannot buffer without bound |
+| Settings accepted negative position/loss limits, zero leverage, invalid port/mode, and non-finite TP/SL defaults | `Settings.validate()` rejects them; invalid `EXECUTION_MODE` no longer silently becomes `mirror` |
 | Equity sampler swallowed all broker failures and started in every app instance | failures log at DEBUG; `create_app(..., start_sampler=False)` for tests |
 | Journal `update_order` built SQL from arbitrary keyword names; negative `limit` meant "all rows" | field allowlist and `1..1000` limit clamp |
 | Malformed bracket ratios from TradingView meta raised inside the trade path | `_ratio` falls back to the strategy default |
 | Stop replacement swallowed broker errors | logged at DEBUG before cancel/resubmit fallback |
 
 New `tests_engine/test_bridge_ingress.py` exercises the actual FastAPI app: auth schemes,
-allowlist spoofing, secret redaction, oversized bodies, shadow execution, duplicate suppression,
-admin body typing, journal allowlist/limits, and settings bounds.
+allowlist spoofing, secret redaction, Content-Length and chunked oversized bodies, surrogate
+secrets, shadow execution, duplicate suppression, admin body typing, journal allowlist/limits,
+and settings bounds.
 
 ## 3. Archive and poller boundaries
 
 - `unzip_batches.py` now bounds each entry at 512 MiB and each run at 2 GiB, deletes partial
   entries on truncation, contains path declarations to a basename, reports size conflicts for
   repeated filenames instead of silently keeping the first, and turns a corrupt archive into a
-  per-batch error rather than aborting every later batch. Three regressions cover all of it.
+  per-batch error rather than aborting every later batch. Five regressions cover containment,
+  conflicts, a wholly corrupt archive, a corrupt CRC that must not leave a partial target, and
+  the total budget.
 - `plant/schwab_poll.py` now rejects symbols that could escape the history directory, rejects
   non-finite/non-positive quotes instead of writing fake rows, and stamps logs in real UTC rather
-  than local time with a `Z` suffix. Two regressions.
+  than local time with a `Z` suffix, while preserving `/NQ`, `/ES`, `$SPX.X` and `^VIX` as
+  filename-safe symbols. Three regressions, including the default futures list.
 
 ## 4. New contract tests for previously unmeasured modules
 
@@ -63,15 +72,15 @@ admin body typing, journal allowlist/limits, and settings bounds.
   (quorum, dissent preservation, duplicate/outsider/blank-claim conflicts). 3 tests.
 - `trainers/logit.py`: minimum sample, shape, probability range, determinism of the Newton fit.
   3 tests.
-- `correlations.py` already had integration coverage; the dead self-call removal is covered by
-  that suite.
+- `correlations.py`: a new invalid-close regression proves validation runs before the ledger
+  record, so removing the discarded self-correlation did not weaken evidence integrity.
 
 ## 5. Verification
 
 ```
-171 passed, 4 skipped   bridge, plant, archive, poller, orchestration, logit, market suites
-29 passed               bridge ingress + hygiene (after the final changes)
+228 passed, 4 skipped   bridge, plant, archive, poller, correlations, research, orchestration, logit, market suites
 69 tests                previous wave's new tests remain green
+28 new tests            this wave: ingress/archive/poller/correlations/orchestration/logit
 ```
 
 `ruff --select F821,B023,B904,S101` across all six non-test trees: **clean**. Remaining

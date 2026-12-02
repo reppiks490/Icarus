@@ -8,15 +8,17 @@ redacted parse-error logs, and duplicate suppression on the actual endpoints.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from icarus_bridge.config import Settings
 from icarus_bridge.executor import _ratio
 from icarus_bridge.journal import Journal
-from icarus_bridge.webhook import MAX_BODY_BYTES, create_app
+from icarus_bridge.webhook import MAX_BODY_BYTES, _body, create_app
 
 from icarus_bridge.brokers.shadow import ShadowBroker
 
@@ -74,6 +76,10 @@ def test_settings_default_to_loopback_and_reject_inverted_limits():
         {"max_position_shares": -1},
         {"daily_loss_limit_usd": -5},
         {"dedup_window_sec": -1},
+        {"default_tp1_pts": 0},
+        {"default_tp2_pts": float("inf")},
+        {"default_sl_pts": float("nan")},
+        {"default_sl_pts": -1},
         {"execution_mode": "mystery"},
         {"sizing_mode": "mystery"},
     ):
@@ -134,6 +140,40 @@ def test_oversized_bodies_are_rejected_before_parsing(tmp_path):
     assert client.post("/webhook", content=body).status_code == 413
 
 
+def test_chunked_bodies_are_bounded_without_content_length(tmp_path):
+    client, _journal = _client(tmp_path)
+
+    def chunks():
+        for _ in range(MAX_BODY_BYTES // 4096 + 4):
+            yield b"x" * 4096
+
+    assert client.post("/webhook", content=chunks()).status_code == 413
+
+
+def test_body_stream_stops_once_the_cap_is_crossed():
+    class FakeRequest:
+        headers = {}
+        chunks_read = 0
+
+        async def stream(self):
+            for _ in range(100):
+                self.chunks_read += 1
+                yield b"x" * 1024
+
+    request = FakeRequest()
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(_body(request))
+    assert error.value.status_code == 413
+    assert request.chunks_read <= MAX_BODY_BYTES // 1024 + 1
+
+
+def test_surrogate_secret_is_a_parse_error_not_a_server_error(tmp_path):
+    client, _journal = _client(tmp_path)
+    body = b'{"event":"order_fill","ticker":"NQ1!","secret":"\\ud800"}'
+    response = client.post("/webhook", content=body)
+    assert response.status_code == 200 and response.json()["ok"] is False
+
+
 def test_shadow_alert_executes_once_then_deduplicates(tmp_path):
     client, journal = _client(tmp_path)
     first = client.post("/webhook", json=_alert())
@@ -156,7 +196,10 @@ def test_journal_rejects_unknown_order_fields_and_clamps_limits(tmp_path):
     journal = Journal(str(tmp_path / "journal.db"))
     with pytest.raises(ValueError, match="unknown order field"):
         journal.update_order(1, evil="x")
-    assert journal.recent_alerts(-5) == []
+    journal.add_alert({"event": "test"}, None, "received")
+    journal.add_alert({"event": "test"}, None, "received")
+    assert len(journal.recent_alerts(-5)) == 1
+    assert len(journal.recent_alerts(0)) == 1
 
 
 def test_malformed_bracket_ratio_falls_back_to_the_strategy_default():

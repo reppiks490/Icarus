@@ -77,6 +77,10 @@ def _symbol_map(v: str | None) -> Dict[str, str]:
     return out
 
 
+
+DEFAULT_SECRETS = frozenset({"", "change-me", "change-me-too", "replace-me", "replace-me-too"})
+
+
 @dataclass
 class Settings:
     # ── Alpaca ──
@@ -170,19 +174,23 @@ class Settings:
             value = getattr(self, name)
             if not math.isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be finite and non-negative")
+        for name in ("default_tp1_pts", "default_tp2_pts", "default_sl_pts"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
 
     def default_secrets(self) -> tuple[str, ...]:
         """Secrets that are public in the repository and must never face the internet."""
-        known = ("", "change-me", "change-me-too", "replace-me", "replace-me-too")
         return tuple(name for name, value in (("WEBHOOK_SECRET", self.webhook_secret),
                                               ("ADMIN_TOKEN", self.admin_token))
-                     if value in known)
+                     if value in DEFAULT_SECRETS)
 
     def public_dict(self) -> dict:
         """Config view safe to show in the dashboard / MCP (no secrets)."""
         d = self.__dict__.copy()
         d["alpaca_api_key"] = ("set" if self.alpaca_api_key else "MISSING")
         d["alpaca_secret_key"] = ("set" if self.alpaca_secret_key else "MISSING")
-        d["webhook_secret"] = ("set" if self.webhook_secret not in ("", "change-me") else "DEFAULT — change it")
-        d["admin_token"] = ("set" if self.admin_token not in ("", "change-me-too") else "DEFAULT — change it")
+        defaults = set(self.default_secrets())
+        d["webhook_secret"] = "DEFAULT — change it" if "WEBHOOK_SECRET" in defaults else "set"
+        d["admin_token"] = "DEFAULT — change it" if "ADMIN_TOKEN" in defaults else "set"
         return d

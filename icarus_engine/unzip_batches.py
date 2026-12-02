@@ -70,20 +70,23 @@ def unzip_batches(src: Path, plant=None):
                             rec["conflicts"].append(base)
                         continue
                     written = 0
-                    with zf.open(info) as src_f, target.open("wb") as out:
-                        while True:
-                            chunk = src_f.read(1024 * 1024)
-                            if not chunk:
-                                break
-                            written += len(chunk)
-                            if written > MAX_ENTRY_BYTES:
-                                out.close()
-                                target.unlink(missing_ok=True)
-                                rec["error"] = f"archive entry {base!r} exceeds the extraction budget"
-                                break
-                            out.write(chunk)
-                    if rec["error"]:
-                        break
+                    try:
+                        with zf.open(info) as src_f, target.open("wb") as out:
+                            while True:
+                                chunk = src_f.read(1024 * 1024)
+                                if not chunk:
+                                    break
+                                if (written + len(chunk) > MAX_ENTRY_BYTES
+                                        or total_bytes + written + len(chunk) > MAX_TOTAL_BYTES):
+                                    raise ValueError(
+                                        f"archive entry {base!r} exceeds the extraction budget")
+                                out.write(chunk)
+                                written += len(chunk)
+                    except Exception:
+                        # A corrupt CRC or a budget failure must not leave a
+                        # partial target that a later run treats as a conflict.
+                        target.unlink(missing_ok=True)
+                        raise
                     total_bytes += written
                     rec["files"] += 1
             rec["ok"] = rec["error"] is None

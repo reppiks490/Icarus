@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T05:28:48Z",
   "type": "UPDATE",
   "phase": "reliability-history-expansion",
-  "summary": "Expanded from the production-runtime pass to the whole repository history and the day-one live ingress. Reviewed 4,827 commits since 312ff258 (2026-09-20), identified day-one bridge code with zero HTTP tests, and hardened the public webhook/admin surface: loopback default, no tunnel/default secrets, spoof-proof allowlist, secret redaction, strict constant-time bearer auth, bounded bodies, validated settings and journal fields. Also bounded ZIP extraction (bomb/corrupt/conflict), contained the Schwab poller, removed a day-one redundant correlation call, and added 21 tests for previously unmeasured modules. No broker arming, live restart, provider collection or merge.",
+  "summary": "Expanded from the production-runtime pass to the whole repository history and the day-one live ingress. Reviewed 4,827 commits since 312ff258 (2026-09-20), identified day-one bridge code with zero HTTP tests, and hardened the public webhook/admin surface: loopback default, no tunnel/default secrets, spoof-proof allowlist, secret redaction, strict constant-time bearer auth, bounded bodies, validated settings and journal fields. Also bounded ZIP extraction (bomb/corrupt/conflict), contained the Schwab poller, removed a day-one redundant correlation call, and added 28 tests for previously unmeasured modules. No broker arming, live restart, provider collection or merge.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -52,11 +52,11 @@
   "evidence": [
     "History: first commit 312ff258 on 2026-09-20; 4,827 commits by 2026-12-01; peak week W40 with 1,267 commits. icarus_bridge/executor.py, journal.py, models.py and mapping.py are unchanged since the first commit, and the bridge had no HTTP tests.",
     "Ingress: default host moved from 0.0.0.0 to 127.0.0.1; serve defaults to --tunnel none; create_app refuses a non-loopback bind or any tunnel with default secrets; X-Forwarded-For is ignored unless TRUST_PROXY_HEADERS=1; webhook parse-error logs no longer include the payload/secret; bearer parsing is strict and compared with hmac.compare_digest; bodies are capped at 64 KiB; settings and journal order fields are validated.",
-    "Bridge tests: 10 HTTP-level tests exercise auth, allowlist spoofing, secret redaction, oversize bodies, shadow execution, duplicate suppression, admin body typing and journal limits.",
-    "Archive: ZIP entries are capped at 512 MiB and 2 GiB per run, partial files are removed, path declarations cannot escape, size conflicts are reported, and corrupt archives no longer abort later batches; 3 tests.",
-    "Poller: symbols with separators or parent references are skipped, non-finite/non-positive quotes produce no row, and logs use real UTC; 2 tests.",
-    "New modules: intelligence_orchestration decomposition/council contracts (3 tests) and trainers/logit determinism/shape (3 tests). correlations.py's day-one self-correlation call was removed.",
-    "Verification: 171 passed / 4 skipped across bridge, plant, archive, poller, orchestration, logit and market suites; 29 passed in the bridge+hygiene recheck; ruff has zero F821/B023/B904/S101 in all six non-test trees.",
+    "Bridge tests: 13 HTTP-level tests exercise auth, allowlist spoofing, secret redaction, oversize bodies, shadow execution, duplicate suppression, admin body typing and journal limits.",
+    "Archive: ZIP entries are capped at 512 MiB and 2 GiB per run, partial files are removed, path declarations cannot escape, size conflicts are reported, and corrupt archives no longer abort later batches, a corrupt entry cannot leave a partial target, and the total budget is enforced; 5 tests.",
+    "Poller: symbols with separators or parent references are skipped, non-finite/non-positive quotes produce no row, logs use real UTC, and /NQ, /ES, $SPX.X and ^VIX stay filename-safe; 3 tests.",
+    "New modules: intelligence_orchestration decomposition/council contracts (3 tests), trainers/logit determinism/shape (3 tests), and a correlation invalid-close regression proving validation precedes the ledger record. The discarded self-correlation is gone.",
+    "Verification: 228 passed / 4 skipped across bridge, plant, archive, poller, correlations, research, orchestration, logit and market suites; 25 passed in the ingress/archive/poller recheck; ruff has zero F821/B023/B904/S101 in all six non-test trees.",
     "Detail: docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md; no remote is configured, so commits remain local."
   ],
   "next_action": "Owner/live verification: exercise the real ngrok/cloudflared round trip with non-default secrets and TRUST_PROXY_HEADERS set only behind the tunnel. Remaining deferred classes: 17 S110 cleanups, 81 zip(strict), 34 unused imports, 32 reviewed dynamic SQL, 32 S310, 14 S603, 248 test-only IO sites. H1 Windows CI matrix still reserved.",
