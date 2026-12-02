@@ -17,7 +17,7 @@ def _prediction(**overrides):
         "producer": "experiment-alpha",
         "source_commit": "a" * 40,
         "target": "direction",
-        "reference_value": "close",
+        "reference_value": 24700.0,
         "metadata": {"model": "m1"},
         "probabilities": {"up": 0.6, "down": 0.4},
         "emitted_at": "2026-01-01T00:00:00Z",
@@ -153,8 +153,12 @@ def test_malformed_forecast_rows_are_reported_not_raised():
     {"target": "mystery"},
     {"target": "class", "probabilities": {}},
     {"target": "class", "prediction": "absent"},
+    {"target": "class", "prediction": ["up"]},
+    {"target": "class", "prediction": 1},
     {"target": "class", "probabilities": {"up": 1.5, "down": 0.0}},
+    {"target": "class", "probabilities": {"up": 1.0}},
     {"target": "direction", "prediction": ["up"]},
+    {"target": "direction", "reference_value": "close"},
     {"asset": None},
 ])
 def test_malformed_values_are_reported_not_raised(patch):

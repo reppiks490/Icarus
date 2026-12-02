@@ -74,16 +74,17 @@ def _malformed(pred: Any, row: Any) -> str | None:
     if not _finite_number(probability) or not 0.0 <= float(probability) <= 1.0:
         return "MALFORMED_FORECAST_ROW"
     if target == "class":
-        if not labels or sum(float(value) for value in labels.values()) <= 0:
+        if len(labels) < 2 or sum(float(value) for value in labels.values()) <= 0:
             return "MALFORMED_FORECAST_ROW"
-        if pred["prediction"] not in labels:
+        if (not isinstance(pred["prediction"], str)
+                or pred["prediction"] not in labels):
             return "MALFORMED_FORECAST_ROW"
     else:
         if target == "direction":
             if (not isinstance(pred["prediction"], str)
                     or pred["prediction"] not in {"up", "down", "flat"}):
                 return "MALFORMED_FORECAST_ROW"
-            if pred["reference_value"] is None:
+            if not _finite_number(pred["reference_value"]):
                 return "MALFORMED_FORECAST_ROW"
         elif target == "event" and type(pred["prediction"]) is not bool:
             return "MALFORMED_FORECAST_ROW"

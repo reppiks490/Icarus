@@ -20,7 +20,7 @@ restart, no trading-authority change, no provider collection, no merge. Reserved
 |---|---|---|
 | Mechanical | `ruff` bugbear/pyflakes/bandit/refactor selections plus AST scans for locale-dependent IO, bare `except`, `eval/exec/pickle`, missing subprocess timeouts | 604 files, 298 initial findings |
 | Semantic | Money/credential/state boundaries: SQL identifiers, token canonicalisation, text encodings on the owner's Windows host (cp1252 default), exception transparency, swallowed errors, crash/restart edges | ~70 hand-read production modules, all `S608` SQL sites, all `S110` sites, every text-IO site in non-test code |
-| Adversarial | Tests for previously untested leaf modules, probing zero/negative/None/malformed boundaries; churn-weighted review of the three hottest files | 9 new test files, 65 new tests |
+| Adversarial | Tests for previously untested leaf modules, probing zero/negative/None/malformed boundaries; churn-weighted review of the three hottest files | 9 new test files, 69 new tests |
 
 Churn hotspots, highest regression risk, all touched this pass: `icarus_engine/server.py` (141
 recent commits), `icarus_engine/learning_fabric.py` (60), `icarus_engine/runtime.py` (58).
@@ -87,18 +87,18 @@ restart-defaults and paper-workspace helpers.
 Executed on the Windows host with `.venv/Scripts/python.exe` (Python 3.11):
 
 ```
-29 passed   new feed + hygiene suites (feed: 25, hygiene: 4)
-65 tests    in the 9 new files (collected)
+33 passed   new feed + hygiene suites (feed: 29, hygiene: 4)
+69 tests    in the 9 new files (collected)
 101 passed, 1 skipped   test_dashboard_js.py + test_workspace_research_panels.py
 174 passed              test_account_connections.py (+ panels, dashboard groups)
-832 passed, 4 failed, 5 skipped   consolidated runtime/feed/SQL/exception/plant/bridge suites
+840 passed, 3 failed, 5 skipped   consolidated runtime/feed/SQL/exception/plant/bridge suites
 ```
 
-The 4 consolidated failures are environment-only: two restart-defaults tests need the
-`python3.10` binary with tzdata (this host's 3.10 cannot see `America/New_York`), one
-Databento doctor test needs the Databento SDK, and one bridge `.env` test needs the optional
-`python-dotenv` package. All four pass once the corresponding tool is installed. The three
-encrypted-store tests likewise pass once optional `cryptography` is installed.
+The 3 consolidated failures are environment-only: two restart-defaults tests need the
+`python3.10` binary with tzdata (this host's 3.10 cannot see `America/New_York`) and one
+Databento doctor test needs the Databento SDK. The bridge `.env` test and the three
+encrypted-store tests pass once the optional `python-dotenv` and `cryptography` packages are
+installed (both were installed for this run).
 
 `ruff --select E9,F,B,PLE,PLW,S`: **zero** `F821`, `B023`, `B904`, `S101` in every non-test
 tree. Remaining findings are the reviewed/deferred classes below.
