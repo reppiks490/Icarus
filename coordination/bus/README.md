@@ -41,11 +41,15 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured at the current heads: **35 events / 3 sessions / 2 summaries, valid**; compile `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **47 / 4 / 2** and `active: 3, terminal: 1, stale: 2` at this clock (the LEAD lane's last event is
-`2026-12-01T23:50Z`, past its four-hour window). `active` is not unfinished work: DATA posted a pass-4 `UPDATE` after
-its `COMPLETE`, RELIABILITY's handoffs follow its `COMPLETE`, and the LEAD lane is open but stale. The
-fabric has no "complete plus later record" state; role receipts still call DATA and RELIABILITY terminal
-because no later `CLAIM`/`PLAN` reopened them and their summaries are `complete`.
+Measured at the `2026-12-02T04:02:49Z` snapshot in
+`docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json`: **40 events / 3 sessions / 2 summaries, valid**;
+compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **52 / 4 / 2**,
+`active: 2, terminal: 2, stale: 1`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
+RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it
+active, while role receipts call all three terminal because no later `CLAIM`/`PLAN` reopened them and each
+summary is `complete`. The LEAD lane's last event is `23:50Z`, past its four-hour window. The fabric has no
+"complete plus later record" state. A head listed here is a snapshot, not a promise: re-run `git ls-remote`
+before merging.
 
 Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are
 `UNREADABLE`, never `VALID`):
@@ -66,13 +70,13 @@ it still compiles as `active` in the canonical fabric. A summary does not make a
 
 ## Measured merge incompatibilities
 
-Merging DATA `cdfd76f6` into `f4a239dc` produces **10 conflict paths** (3 modify/delete, 7 content); the
-count is unchanged from `7509fbe`. A merged tree with all three lanes also fails three assertions in the
+Merging DATA `47c1ab68` into `f4a239dc` produces **10 conflict paths** (3 modify/delete, 7 content); the
+count is unchanged from `7509fbe` through four DATA passes. A merged tree with all three lanes also fails three assertions in the
 DATA lane's own `tests_engine/test_coordination_bus_records.py` even though every record validates
 (`3 failed, 3 passed`):
 
 1. **Index shape.** `INDEX.json` is `icarus-coordination-index-v1`, single-session (DATA's current file lists
-   10 events and no sessions), and `test_index_lists_every_mirrored_record` asserts `listed == actual` over
+   12 events and no sessions), and `test_index_lists_every_mirrored_record` asserts `listed == actual` over
    every record.
 2. **Session extras.** `test_session_records_are_valid` requires `publication_channel` and `canonical_bus`,
    which the canonical session schema does not define; RELIABILITY's `session.json` omits them.

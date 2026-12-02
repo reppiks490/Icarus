@@ -1,0 +1,44 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T041200Z-complete-integration-pass-10",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T04:12:00Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-10",
+  "summary": "INTEGRATION pass 10 terminal. Both moving lanes re-pinned at a recorded 04:02Z snapshot: DATA 47c1ab68 (259, 12 events, 10 conflicts unchanged) and RELIABILITY fb01bbf5 (29, 6 events, H5 closed). The warning rule no longer false-fails a terminal change list, and null authority declarations are listed rather than silently skipped. 63 tests; report exits 0 over 40 events/3 sessions/2 summaries; receipt regenerated; stages re-validated.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "63 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "259 and 29 reproduced at the snapshot heads; DATA 10 conflicts re-verified",
+    "report exit 0 over 40 events/3 sessions/2 summaries; receipt regenerated",
+    "canonical stages re-validated; collisions 0",
+    "HEADS.json records the external head snapshot and its observation time"
+  ],
+  "next_action": "Lead re-reads the snapshot and the pass-10 packet, decides A2/A10/A11, and relays once the canonical tree is repaired or the relay is scoped.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

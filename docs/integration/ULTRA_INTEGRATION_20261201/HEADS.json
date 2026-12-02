@@ -1,0 +1,13 @@
+{
+  "schema_version": "icarus-integration-heads-v1",
+  "observed_at_utc": "2026-12-02T04:02:49Z",
+  "source": "git ls-remote origin refs/heads/main refs/heads/freebuff/*",
+  "note": "External lane heads only. This packet's own branch moves with each pass, and any lane may move after this snapshot; re-run the snapshot before a merge rather than treating these as permanent.",
+  "heads": {
+    "main": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
+    "data": "47c1ab681d6545c393ebdc01977458cb5c742fb3",
+    "reliability": "fb01bbf502e20db212985cae4b18e32d0e5c2404",
+    "lead": "31d0109109768684c56cd2612e6052287c96f3fe",
+    "talos": "dd267ba9544bd031f6e7d5449c750ad2b343a541"
+  }
+}

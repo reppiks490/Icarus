@@ -429,14 +429,12 @@ def authority_declarations(mirror: Mapping[str, Any]) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     for kind, label in (("sessions", "session"), ("summaries", "summary")):
         for sid, doc in sorted((mirror.get(kind) or {}).items()):
-            value = doc.get("execution_authorized", None)
-            if value is not None and value is not False:
-                found.append({"record": f"{label} {sid}", "value": value})
+            if "execution_authorized" in doc and doc["execution_authorized"] is not False:
+                found.append({"record": f"{label} {sid}", "value": doc["execution_authorized"]})
     for item in mirror.get("events") or []:
         doc = item.get("doc") or {}
-        value = doc.get("execution_authorized", None)
-        if value is not None and value is not False:
-            found.append({"record": f"event {doc.get('event_id')}", "value": value})
+        if "execution_authorized" in doc and doc["execution_authorized"] is not False:
+            found.append({"record": f"event {doc.get('event_id')}", "value": doc["execution_authorized"]})
     return found
 
 def mirror_warnings(mirror: Mapping[str, Any]) -> list[str]:
@@ -444,6 +442,10 @@ def mirror_warnings(mirror: Mapping[str, Any]) -> list[str]:
     warnings: list[str] = []
     for item in mirror.get("events") or []:
         doc = item.get("doc") or {}
+        # A terminal record's paths are a change list, not a reservation; only a
+        # non-terminal record can still be claiming those paths.
+        if doc.get("type") in TERMINAL_TYPES or doc.get("type") == "RELEASE":
+            continue
         if (doc.get("paths") or []) and not (doc.get("targets") or []):
             warnings.append(
                 f"{doc.get('event_id')}: paths declared without targets; "

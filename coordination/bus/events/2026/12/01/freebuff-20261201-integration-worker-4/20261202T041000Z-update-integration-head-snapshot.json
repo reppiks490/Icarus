@@ -1,0 +1,57 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T041000Z-update-integration-head-snapshot",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T04:10:00Z",
+  "type": "UPDATE",
+  "phase": "integration-pass-10-head-snapshot",
+  "summary": "Pass 10 re-pins both moving lanes at a recorded snapshot (2026-12-02T04:02:49Z): DATA 47c1ab68 with 259 passed and 12 bus events; RELIABILITY fb01bbf5 with 29 passed on the four-file set and 6 outbox events, including a future-dated UPDATE at 04:30Z. DATA still produces 10 conflict paths against f4a239dc. The paths-without-targets warning now applies only to non-terminal reserving events, so a terminal change list cannot false-fail; authority declarations now list every non-false value including null, matching validation. 63 tests.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "259 passed: DATA four-target suite at freebuff/4b0cdcfc958932111f212294@47c1ab68 (12 bus events, pass-5 summary)",
+    "29 passed: RELIABILITY four-file set at freebuff/4b49acd7fe3c1274dd3f3872@fb01bbf5 (6 outbox events)",
+    "head snapshot 2026-12-02T04:02:49Z recorded in docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json",
+    "DATA 47c1ab68 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
+    "RELIABILITY's 20261202T043000Z UPDATE is future-dated against the 04:02Z snapshot; it closes H5 and asks for the test.yml reservation to be released",
+    "63 tests: paths-only warning narrowed to non-terminal reserving events; terminal change lists no longer warn; null authority now listed"
+  ],
+  "next_action": "Regenerate the receipt over the 40-event union, verify the stage, and run the third audit.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

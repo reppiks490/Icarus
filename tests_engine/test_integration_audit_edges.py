@@ -435,6 +435,32 @@ def test_execution_authorized_true_is_invalid_and_fails_report(tmp_path: Path, c
     capsys.readouterr()
     assert main(["report", "--mirror", str(bad), "--now", "2026-12-01T19:00:00Z"]) == 1
 
+    # A null declaration is rejected by the validator and must also be listed:
+    # the two paths cannot disagree about what counts as a violation.
+    null_root = tmp_path / "bad-null"
+    _completed_lane(null_root)
+    null_session = null_root / "sessions/freebuff-20261201-integration-worker-4.json"
+    doc = json.loads(null_session.read_text(encoding="utf-8"))
+    doc["execution_authorized"] = None
+    null_session.write_text(json.dumps(doc), encoding="utf-8")
+    assert any("execution_authorized must be false" in error
+               for error in validate_mirror(load_mirror(null_root)))
+    assert audit(null_root, now=NOW)["authority_violations"][0]["value"] is None
+
+
+def test_terminal_paths_without_targets_is_not_a_reservation_warning(tmp_path: Path) -> None:
+    sid = _completed_lane(tmp_path)
+    complete = tmp_path / f"events/2026/12/01/{sid}/20261201T183000Z-complete.json"
+    doc = json.loads(complete.read_text(encoding="utf-8"))
+    doc["paths"] = ["src/changed.py"]
+    complete.write_text(json.dumps(doc), encoding="utf-8")
+
+    loaded = load_mirror(tmp_path)
+    assert validate_mirror(loaded) == []
+    # The COMPLETE's paths are a change list, not a live reservation.
+    assert mirror_warnings(loaded) == []
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z"]) == 0
+
 
 def test_paths_without_targets_warns_and_fails_report(tmp_path: Path) -> None:
     _completed_lane(tmp_path, paths_only=True)

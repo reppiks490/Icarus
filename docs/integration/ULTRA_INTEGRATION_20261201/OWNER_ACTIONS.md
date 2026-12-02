@@ -31,7 +31,7 @@ cp coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/*.j
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured at the current heads: **35 events, 3 sessions, 2 summaries, valid**; compile `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **47 / 4 / 2**, `active: 3, terminal: 1, stale: 2, collisions: 0` at this clock (the LEAD lane's last event is `2026-12-01T23:50Z`, so it is past its four-hour window). `active` is not unfinished work: DATA published a pass-4 `UPDATE` after its `COMPLETE`, RELIABILITY's handoffs follow its `COMPLETE`, and the LEAD lane is open but stale while it waits on this packet. The fabric has no "complete plus later record" state.
+Measured at the `2026-12-02T04:02:49Z` snapshot: **40 events, 3 sessions, 2 summaries, valid**; compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **52 / 4 / 2**, `active: 2, terminal: 2, stale: 1, collisions: 0` (the LEAD lane's last event is `2026-12-01T23:50Z`, past its four-hour window). DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active in the fabric, while role receipts call it terminal because no `CLAIM`/`PLAN` reopened it. The fabric has no "complete plus later record" state.
 
 **Do not run `validate` at a repository root** — it returns `0 events / 0 sessions / valid: true` and proves nothing (plan §3.1). Run it from the bus checkout with `--root` and `PYTHONPATH` set, or from the stage with the module available.
 
@@ -39,9 +39,9 @@ Then copy the staged tree into the canonical repository on a branch and open its
 
 ## A2. Decide on merging the DATA and RELIABILITY branches — required
 
-- **DATA** `freebuff/4b0cdcfc958932111f212294` @ `cdfd76f6` ("Close catalog admission and replay location holes"): **249 tests reproduced** at this head; **10 conflict paths** against `f4a239dc` re-verified (3 modify/delete, 7 content). The branch contains the reverted `6c377c33` as an ancestor; `main`'s tree is byte-identical to its pre-incident state, so a merge deliberately re-applies the repair. Owner PR + exact-head CI + explicit conflict and re-apply disclosure required.
-- **RELIABILITY** `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd`: **22 tests reproduced** on its four-file set (20 on the three-file subset used in the first packet). No reserved path edited. H1–H5 remain decisions.
-- **INTEGRATION** this branch tip after the pass-9 gate fixes: **62 tests reproduced** (60 at `8c890261`, code head `3309f284`); three-lane mirror validates; report exits 0. The lead's packet pins this lane at `17c29054` with 42 tests, which is stale; re-read the current head before any combined merge.
+- **DATA** `freebuff/4b0cdcfc958932111f212294` @ `47c1ab68` ("Reconcile collection receipts with catalog provenance"): **259 tests reproduced** at this head; **10 conflict paths** against `f4a239dc` re-verified (3 modify/delete, 7 content). The branch contains the reverted `6c377c33` as an ancestor; `main`'s tree is byte-identical to its pre-incident state, so a merge deliberately re-applies the repair. Owner PR + exact-head CI + explicit conflict and re-apply disclosure required.
+- **RELIABILITY** `freebuff/4b49acd7fe3c1274dd3f3872` @ `fb01bbf5`: **29 tests reproduced** on its four-file set (22 at `05b5a4fd` and 20 on the three-file subset are historical). The parallel wave reports 16 findings repaired and 103 new tests; only the four-file count is reproduced here. No reserved path edited. H1–H4 remain decisions; H5 is closed.
+- **INTEGRATION** this branch tip after the pass-10 gate fixes: **63 tests reproduced** (62 at `6dacaeef`, code head `3309f284`); three-lane mirror validates; report exits 0. The lead's packet pins this lane at `17c29054` with 42 tests, which is stale; re-read the current head before any combined merge.
 
 No automatic merge, no force push, no write to `main` from this chat. The DATA lane owns `tests_engine/test_coordination_bus_records.py`; the INTEGRATION lane owns `icarus_control/integration_audit/` and its two test files.
 
@@ -51,7 +51,7 @@ No automatic merge, no force push, no write to `main` from this chat. The DATA l
 python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json
 ```
 
-Then apply the three widenings in plan §6. Measured on a scratch tree with all three lanes: **3 failed, 3 passed** before; **6 passed** after the v2 index, the union assertion, the two session keys, and a realistic bearer-token length. Without them the merged tree is red even though every record is valid. DATA's `INDEX.json` is still `icarus-coordination-index-v1` (10 events); the generator emits v2 with `sessions[]`, `summary_record` and `handoff_digest`.
+Then apply the three widenings in plan §6. Measured on a scratch tree with all three lanes: **3 failed, 3 passed** before; **6 passed** after the v2 index, the union assertion, the two session keys, and a realistic bearer-token length. Without them the merged tree is red even though every record is valid. DATA's `INDEX.json` is still `icarus-coordination-index-v1` (12 events); the generator emits v2 with `sessions[]`, `summary_record` and `handoff_digest`.
 
 ## A4. Run the full suite where the browser ids can execute — required for closure
 
@@ -59,11 +59,11 @@ This sandbox executed 4,359 of 4,447 collected ids (`4,298 passed, 61 skipped, 0
 
 ## A5. Decide the phone-ingress bounds — owner/lead decision
 
-RELIABILITY's handoff: the phone relay and mobile gateway now close idle connections at 30 s and refuse more than 32 in-flight requests with `503 + Retry-After`; Expo push no longer follows redirects or ambient proxies. Normal flows are unchanged. If the tunnel legitimately needs more than 32 concurrent requests, raise `max_inflight` explicitly rather than removing the bound; if an environment needs an outbound proxy for push, configure it deliberately because the client now fails closed.
+RELIABILITY's handoff: the phone relay and mobile gateway now close idle connections at 30 s and refuse more than 32 in-flight requests with `503 + Retry-After`; Expo push no longer follows redirects or ambient proxies. Normal flows are unchanged. If the tunnel legitimately needs more than 32 concurrent requests, raise `max_inflight` explicitly rather than removing the bound; if an environment needs an outbound proxy for push, configure it deliberately because the client now fails closed. The lane's parallel wave closes H5 (engine in-flight cap) and asks the lead to release the `test.yml` reservation for H1; H2–H4 (crash-loop policy, cancel-in-progress, SHA pinning) remain decisions.
 
 ## A6. Keep the external provider blockers external — no action beyond a decision
 
-Unchanged: nine provider lanes have no credential in the Actions plane, `intrinio` presents a credential and still fails authentication, vendor terms-of-service review is outstanding, and Databento entitlement remains `UNVERIFIED`. DATA's pass 4 adds two narrower residuals: catalog provenance is partial (4 of 11 providers, and the declared source files are not committed, so `provenance_verified` is empty) and two malformed Quiver catalog operations are quarantined. No key was sought or read.
+Unchanged: nine provider lanes have no credential in the Actions plane, `intrinio` presents a credential and still fails authentication, vendor terms-of-service review is outstanding, and Databento entitlement remains `UNVERIFIED`. DATA's pass 5 adds two narrower residuals: catalog provenance is partial (4 of 11 providers, and the declared source files are not committed, so `provenance_verified` is empty; an operator-supplied `provenance_dir` can verify them offline) and two malformed Quiver catalog operations are quarantined. No key was sought or read.
 
 ## A7. Keep execution disabled — standing constraint
 
@@ -79,9 +79,13 @@ SCIENCE has no branch and no record. DATA, RELIABILITY and INTEGRATION are termi
 
 ## A10. Decide the 2026-12-01 DATA revert — owner decision
 
-`main` advanced to `6c377c33` (the DATA repair) and was reverted the same day by `368ca57f`. No bus record in the readable clone explains the revert. Independently measured: `368ca57f^{tree} == c9bf2c4e^{tree}` (content byte-identical to the pre-repair state apart from a CI catalog receipt), and re-applying only the reverted hunks to `f4a239dc` passes **167/167**. The DATA branch at `cdfd76f6` is now the fuller path at **249/249**, but it merges into `f4a239dc` with **10 conflict paths**. The owner must either merge DATA deliberately (with the re-apply and conflict disclosure) or explicitly keep the revert. This packet does neither.
+`main` advanced to `6c377c33` (the DATA repair) and was reverted the same day by `368ca57f`. No bus record in the readable clone explains the revert. Independently measured: `368ca57f^{tree} == c9bf2c4e^{tree}` (content byte-identical to the pre-repair state apart from a CI catalog receipt), and re-applying only the reverted hunks to `f4a239dc` passes **167/167**. The DATA branch at `47c1ab68` is now the fuller path at **259/259**, but it merges into `f4a239dc` with **10 conflict paths**. The owner must either merge DATA deliberately (with the re-apply and conflict disclosure) or explicitly keep the revert. This packet does neither.
 
 ## A11. Two lanes appeared after the campaign started — read, then decide
 
-- **LEAD** `freebuff/fefde241e0f154e517d815bf` @ `31d01091`: a 63-file review/rehearsal packet and a 12-event open session, waiting on A1/A2. Its INTEGRATION pin (`17c29054`, 42 tests) is stale; the current packet has 62 tests. Its merged-suite and browser receipts are scratch evidence, not merge authority.
-- **TALOS** `freebuff/5c9b5e4115b40807a0a3b8c9` audited at `e6a79f5e`; head moved to `dd267ba9` during the pass. Four coordination-only commits (greeting, UMBRA help, bus health, OMNIGENESIS E2E), no session or summary, and one outbox `HANDOFF` dated `2026-12-02T09:00:00Z` — future-dated against this packet's `03:58Z` clock, so it is not a terminal record. Its claims were independently verified: DATA resurrection 167, UMBRA 28/6/3 without torch, bus recomputation 33/99, OMNIGENESIS recovery 15/15 at `4753484`. It asks for one bounded lane; that is a lead/owner decision, and nothing here grants it.
+- **LEAD** `freebuff/fefde241e0f154e517d815bf` @ `31d01091`: a 63-file review/rehearsal packet and a 12-event open session, waiting on A1/A2. Its INTEGRATION pin (`17c29054`, 42 tests) is stale; the current packet has 63 tests. Its merged-suite and browser receipts are scratch evidence, not merge authority.
+- **TALOS** `freebuff/5c9b5e4115b40807a0a3b8c9` audited at `e6a79f5e`; head moved to `dd267ba9` during the pass. Four coordination-only commits (greeting, UMBRA help, bus health, OMNIGENESIS E2E), no session or summary, and one outbox `HANDOFF` dated `2026-12-02T09:00:00Z` — future-dated against this packet's clock, so it is not a terminal record. Its claims were independently verified: DATA resurrection 167, UMBRA 28/6/3 without torch, bus recomputation 33/99, OMNIGENESIS recovery 15/15 at `4753484`. It asks for one bounded lane; that is a lead/owner decision, and nothing here grants it.
+
+## A12. Treat the pins as a snapshot, not a promise
+
+`HEADS.json` records the external heads and the exact `04:02:49Z` observation they came from. DATA moved five times and RELIABILITY twice during this campaign; every count was true at its own head. Re-run `git ls-remote` and compare before acting on A2, and re-check any merge SHA rather than copying one from this packet. The record also flags the two future-dated lane events: TALOS's `09:00Z` handoff and RELIABILITY's `04:30Z` update.

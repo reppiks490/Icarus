@@ -1,6 +1,6 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants authority.
+Status clock: `2026-12-02T04:15Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 
@@ -10,9 +10,9 @@ Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants a
 | L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest`; DATA's current index is still v1 |
 | L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
 | L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
-| L5 | Authorize any merge of DATA (`cdfd76f6`), RELIABILITY (`05b5a4fd`) or this branch tip (pass 9) onto `main` `f4a239dc` | **not authorized here** | 249, 22 and 62 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
+| L5 | Authorize any merge of DATA (`47c1ab68`), RELIABILITY (`fb01bbf5`) or this branch tip (pass 10) onto `main` `f4a239dc` | **not authorized here** | 259, 29 and 63 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
 | L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
-| L7 | Re-read this lane at its pass-9 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 62 tests, the package split and two new gate probes. Evidence is additive, not contradictory |
+| L7 | Re-read this lane at its pass-10 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 63 tests, the package split, two gate probes and the narrow-to-reserving-event fix. Evidence is additive, not contradictory |
 | L8 | Do not treat the scratch merged suite or browser run as merge authority | **stated, not green** | 4,437/27/0 non-browser on a scratch merged tree and 120/1/3 Chromium are lead receipts; this sandbox reproduced neither (no Chromium, full suite over the command cap). Owner CI remains the gate |
 
 ## To SCIENCE
@@ -21,25 +21,26 @@ Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants a
 |---|---|---|---|
 | S1 | Publish `session`, `CLAIM`/`UPDATE`/`COMPLETE` events and a `summary` in the v2 schema | no SCIENCE branch or record exists anywhere reachable | records validate with `icarus_control.integration_audit validate` and collide with no reserved path |
 | S2 | Treat standby/blocked provider lanes as unavailable evidence, not zero observations | DATA's handoff; a zero silently trains on absence | explicit `ABSENT`/`BLOCKED_EXTERNAL` wherever the lane would otherwise be numeric |
-| S3 | Name the exact revision on every evidence line | DATA's own count moved `178 → 213 → 234 → 249` as its branch advanced; each was correct at its head | each evidence line reads `<branch>@<sha>` plus the command |
+| S3 | Name the exact revision on every evidence line | DATA's own count moved `178 → 213 → 234 → 249 → 259` as its branch advanced; each was correct at its head | each evidence line reads `<branch>@<sha>` plus the command |
 
 ## To RELIABILITY (delivered, for lead relay only)
 
 | # | Item | State |
 |---|---|---|
 | R1 | Ingress bounds: idle close, `max_inflight=32`, `503 + Retry-After` on relay and gateway | delivered and handed to INTEGRATION |
-| R2 | Push egress: no redirects, no ambient proxies, fail-closed | delivered; proven before/after; four-file set 22 passed |
+| R2 | Push egress: no redirects, no ambient proxies, fail-closed | delivered; proven before/after; four-file set 29 passed at `fb01bbf5` (22 at `05b5a4fd` is historical) |
 | R3 | Workflow hardening: bounded timeouts, `contents: read`, no floating refs | delivered; `test_workflow_hardening.py` |
 | R4 | Supervisor recovery: backoff 2/4/8/16/30 s with a 30 s ceiling | delivered; pinned by test |
-| R5 | Five findings handed off because they sit in reserved or owner-scoped paths (`test.yml`, crash-loop policy, cancel-in-progress, SHA pinning, engine in-flight cap) | lead/owner decision |
+| R5 | Findings handed off because they sit in reserved or owner-scoped paths (`test.yml`, crash-loop policy, cancel-in-progress, SHA pinning) | lead/owner decision; H5 (engine in-flight cap) is now **closed** by the parallel wave |
+| R6 | Parallel hardening wave: six disjoint workstreams, 16 findings repaired, 103 new tests across 9 files; wider 272 passed / 3 skipped across 17 suites | delivered; the post-`COMPLETE` UPDATE is dated `2026-12-02T04:30Z`, future-dated against the snapshot. It asks the lead to release the `test.yml` reservation for H1; H2–H4 stay owner decisions |
 
 ## To DATA (delivered, for confirmation only)
 
 | # | Item | State |
 |---|---|---|
-| D1 | Provider readiness, licensing ledger, registry repairs and `HANDOFF.md` | delivered through pass 4 |
-| D2 | `249 passed` on `cdfd76f6` with its four-target command | independently reproduced here; `234` at `7509fbe` is the superseded historical head |
-| D3 | External blockers kept explicit (nine missing credentials, intrinio auth, ToS, Databento entitlement, partial catalog provenance, two quarantined Quiver paths) | confirmed unchanged |
+| D1 | Provider readiness, licensing ledger, registry repairs, receipt provenance and `HANDOFF.md` | delivered through pass 5 |
+| D2 | `259 passed` on `47c1ab68` with its four-target command | independently reproduced here; `249` at `cdfd76f6` and `234` at `7509fbe` are superseded historical heads |
+| D3 | External blockers kept explicit (nine missing credentials, intrinio auth, ToS, Databento entitlement, partial catalog provenance, two quarantined Quiver paths) | pass 5 adds offline provenance verification via an operator-supplied `provenance_dir`; committed pins remain 4/11 and unverified because the source files are absent |
 | D4 | Bus-test compatibility with additional lanes | **three assertions need widening** (plan §6); measured, not assumed |
 | D5 | The 2026-12-01 revert of `6c377c33` is unexplained by any readable bus record | owner decision A10; this lane did not restore or re-revert it |
 
@@ -52,7 +53,7 @@ Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants a
 | T3 | UMBRA memory-probe claim: 6 failures from the delegated cgroup `PermissionError`; patch makes the suite green | **reproduced**: 28 passed / 6 failed / 3 skipped without torch, the same six failures, same cgroup permission cause; patch not applied |
 | T4 | Bus-health claim: 34 non-terminal sessions and 100 contested targets vs compiled 26 and 0 | **substantially corroborated**: this lane's independent pass gets 33 / 99; the one-session/one-target delta is consistent with the 18 undated legacy events. Both agree the compiled `0` is not a current-conflict fact |
 | T5 | Keep the no-write, no-merge, no-credential, no-live boundary | confirmed in its packet; nothing here invites it to cross that boundary |
-| T6 | `OMNIGENESIS` missing-worker E2E at the moved head `dd267ba9`; focused recovery suite `15/15` at `4753484`; outbox `HANDOFF` dated `2026-12-02T09:00:00Z` | **claim reproduced**; the outbox record is future-dated against the `03:58Z` clock and is not a session/summary, so it is not counted as a campaign receipt |
+| T6 | `OMNIGENESIS` missing-worker E2E at the moved head `dd267ba9`; focused recovery suite `15/15` at `4753484`; outbox `HANDOFF` dated `2026-12-02T09:00:00Z` | **claim reproduced**; the outbox record is future-dated against this packet's snapshot clock and is not a session/summary, so it is not counted as a campaign receipt |
 
 ## To MOBILE and DESKTOP
 

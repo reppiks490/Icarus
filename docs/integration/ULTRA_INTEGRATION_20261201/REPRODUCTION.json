@@ -43,7 +43,7 @@
   },
   {
     "kind": "external_claim",
-    "claim": "DATA pass 4 (current head): 249 passed across discovery registry, provider readiness, bus records and catalog ingest",
+    "claim": "DATA pass 4 (historical head): 249 passed across discovery registry, provider readiness, bus records and catalog ingest",
     "lane": "DATA",
     "revision": "freebuff/4b0cdcfc958932111f212294@cdfd76f6",
     "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
@@ -53,7 +53,21 @@
     "skipped": 0,
     "expected_passed": 249,
     "matches": true,
-    "note": "Current head: closes catalog admission and replay-location holes. Reproduced on a fresh detached worktree; the lane's pass-4 event and summary claim the same count."
+    "note": "Historical head; superseded by pass 5 at 47c1ab68. Reproduced on a fresh detached worktree; the lane's pass-4 event and summary claim the same count."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "DATA pass 5 (snapshot head): 259 passed across discovery registry, provider readiness, bus records and catalog ingest",
+    "lane": "DATA",
+    "revision": "freebuff/4b0cdcfc958932111f212294@47c1ab681d6545c393ebdc01977458cb5c742fb3",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 259,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 259,
+    "matches": true,
+    "note": "Snapshot head observed at 2026-12-02T04:02:49Z. Adds receipt-to-catalog provenance and offline source-pin verification; 12 bus events and a pass-5 summary. Reproduced on a fresh detached worktree."
   },
   {
     "kind": "baseline",
@@ -116,7 +130,21 @@
     "skipped": 0,
     "expected_passed": 22,
     "matches": true,
-    "note": "Wider four-file set; the first packet's 20 was the same run without tests_engine/test_push_egress.py. Re-run at 05b5a4fd in 10.67s."
+    "note": "Historical head; superseded by 29 at fb01bbf5. The first packet's 20 was the same run without tests_engine/test_push_egress.py."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "RELIABILITY regression set after the parallel wave: 29 passed",
+    "lane": "RELIABILITY",
+    "revision": "freebuff/4b49acd7fe3c1274dd3f3872@fb01bbf502e20db212985cae4b18e32d0e5c2404",
+    "command": "pytest tests_engine/test_ingress_resource_guards.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_workflow_hardening.py tests_engine/test_push_egress.py",
+    "exit_code": 0,
+    "passed": 29,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 29,
+    "matches": true,
+    "note": "Snapshot head observed at 2026-12-02T04:02:49Z; six outbox events, including a future-dated 04:30Z UPDATE that closes H5. The lane also reports 272 passed / 3 skipped across its wider 17-suite security set, not reproduced here."
   },
   {
     "kind": "baseline",
