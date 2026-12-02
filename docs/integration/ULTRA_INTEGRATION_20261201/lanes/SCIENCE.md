@@ -1,5 +1,9 @@
 # SCIENCE lane audit — `freebuff/icarus-science-worker-audit-guidelines`
 
+Selected test update: 273 passed, 1 failed, 2 skipped at `0b42dcaf`; the
+zero-variance fail-open is recorded in `SCIENCE_TESTS.md` and
+`TEST_RESULTS.md`.
+
 ## Scope
 
 - Repository: `reppiks490/Icarus`

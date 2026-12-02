@@ -488,10 +488,45 @@
     "unique_paths": 225,
     "verdicts": {
       "LEAD": "evidence-packet-only",
-      "DATA": "port-with-verification",
-      "RELIABILITY": "hold-for-fix-and-lane-tests",
-      "SCIENCE": "port-selectively-not-complete"
+      "DATA": "hold-for-index-repair",
+      "RELIABILITY": "hold-for-loopback-fix",
+      "SCIENCE": "hold-for-zero-variance-fix"
     },
-    "lane_tests_executed": false
+    "lane_tests_executed": false,
+    "selected_tests": {
+      "DATA": {
+        "collected": 218,
+        "passed": 217,
+        "failed": 1,
+        "skipped": 0,
+        "exit": 1
+      },
+      "RELIABILITY": {
+        "collected": 95,
+        "passed": 95,
+        "failed": 0,
+        "skipped": 0,
+        "exit": 0
+      },
+      "SCIENCE": {
+        "collected": 276,
+        "passed": 273,
+        "failed": 1,
+        "skipped": 2,
+        "exit": 1
+      }
+    },
+    "test_details": "lanes/TEST_RESULTS.md",
+    "remediation": "lanes/REMEDIATION.md"
+  },
+  "live_check": {
+    "observed_at_utc": "2026-12-02T05:52:38Z",
+    "outside_head_commits": 88,
+    "lane_commits": 81,
+    "cloud_commits": 5,
+    "other_commits": 2,
+    "reliability_tip": "a5d64e26",
+    "status": "drift-after-snapshot",
+    "note": "a5d64e26 fixes the body cap but still has the 127.* loopback prefix; 030ed5e9/d1cdc346 are other refs"
   }
 }

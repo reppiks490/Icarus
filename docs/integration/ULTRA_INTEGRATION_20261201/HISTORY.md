@@ -224,9 +224,15 @@ Run `python -m icarus_control.integration_audit refs --check docs/integration/UL
 before using this table. It exits 0 while the refs match this snapshot and names the branch and field
 that moved otherwise; re-snapshot rather than copying a stale row forward.
 
+**Live drift after the snapshot.** A check at `2026-12-02T05:52:38Z` found **88** commits outside
+HEAD: **81 lane + 5 cloud + 2 other**, with RELIABILITY at `a5d64e26` (16 commits, 116 files).
+`a5d64e26` fixes the post-read body cap but still uses the broken `127.*` loopback prefix; two
+unrelated refs (`030ed5e9`, `d1cdc346`) are not lane or cloud work. This table remains the
+`05:32:05Z` snapshot; the live check is deliberately nonzero rather than silently updating it.
+
 ## 9. Lane-level review
 
-The 85 outside-HEAD refs now have a file/commit review, not only a ref inventory. The aggregate is
+The 85 out-of-HEAD commits now have a file/commit review, not only a ref inventory. The aggregate is
 [`LANES.md`](LANES.md), with machine facts in [`LANES.json`](LANES.json) and detailed reports under
 `lanes/`: LEAD, DATA, RELIABILITY, a RELIABILITY delta for `6cd1a777`, SCIENCE, and an independent
 cross-check.
@@ -237,17 +243,22 @@ cross-check.
   merge authorization.
 - **DATA** is a fail-closed discovery-registry/readiness/licensing hardening unit (6 engine, 8 test
   files). Readiness is not authentication or rights; all 11 licence entries remain outstanding; the
-  10/10 receipt-to-catalog counts are accounting evidence, not vendor source pins.
+  10/10 receipt-to-catalog counts are accounting evidence, not vendor source pins. A selected
+  218-test run produced 217 passed and one `INDEX.json`/record consistency failure.
 - **RELIABILITY** is the security/boundary core (42 engine, 25 test files, 16 workflows) plus the
   `6cd1a777` bridge-ingress delta. No live authority is added, but `_is_loopback()` accepts any
   `127.*` hostname and the 64 KiB body cap is post-read; both are material before treating the public
-  bind guard as reliable.
+  bind guard as reliable. A selected 11-file run passed 95 tests, and the probe confirmed
+  `127.evil.example` is treated as loopback.
 - **SCIENCE** is a plausible, test-defined qualification/replay hardening unit (17 engine, 10 test
-  files), but its 262/304-test claims have no canonical summary and SCI-C2, SCI-S4 and SCI-R2 remain
-  open.
+  files), but a selected 276-test run produced 273 passed and one fail-open: `paired_test` returns
+  p=0 for a constant difference. Its 262/304-test claims have no canonical summary and SCI-C2,
+  SCI-S4 and SCI-R2 remain open.
 
 All four lane tips are non-ancestors. The four overlaps are pair-only and Git-merge-clean at these
-tips, but no combined REL/SCI test run exists. No lane adds live broker arming, true execution
+tips, but no combined REL/SCI test run exists. Selected lane groups were executed separately:
+RELIABILITY 95/95, DATA 217/218, SCIENCE 273/276; failures and proposed fixes are in
+`lanes/TEST_RESULTS.md` and `lanes/REMEDIATION.md`. No lane adds live broker arming, true execution
 authority, a real credential value or a destructive data migration. The cloud snapshot `39c256ad`
 is a 86-file transport artifact with a 146.1 MiB ZIP and must not be merged as source. Nothing in
 this section authorizes a merge, restart or live execution.

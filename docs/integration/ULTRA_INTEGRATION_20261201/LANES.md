@@ -13,14 +13,22 @@ recomputes the numbers independently.
 The four lanes change **229 path-instances across 225 unique paths**
 (+14,743/−443). Four paths are changed by two lanes each and none by three.
 All four lane tips are non-ancestors of `3b5eb8b`; the cloud snapshot is a
-transport artifact, not lane work.
+transport artifact, not lane work. Selected lane test groups were also run from
+archived tips: RELIABILITY 95/95 passed, DATA 217/218, SCIENCE 273/276. The
+detailed evidence and failures are in `lanes/TEST_RESULTS.md`.
+
+**Live drift:** at `05:52:38Z` the refs had moved to **88 outside HEAD = 81 lane
++ 5 cloud + 2 other**. RELIABILITY is now `a5d64e26` (16 commits, 116 files); it
+fixes the body cap but still has the `127.*` guard. The table below remains the
+`05:32:05Z` snapshot; `a5d64e26` and the two other refs are not part of this
+review or its test counts.
 
 | Lane | Tip | Commits | Files | Insertions / deletions | Main areas | Verdict |
 |---|---|---:|---:|---:|---|---|
 | LEAD | `31d01091` | 20 | 28 | +2,522 / 0 | coordination 28 | **Evidence packet only.** No source, execution or credential change; future-dated acceptance clocks and a publication pin one commit behind the tip. |
-| DATA | `47c1ab68` | 13 | 30 | +3,062 / −75 | engine 6, tests 8, coordination 13, docs/config 3 | **Port with verification.** Fail-closed catalog/link/licensing readiness; all 11 licence entries remain outstanding; lane tests not run. |
-| RELIABILITY | `6cd1a777` | 15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, bridge 7, coordination 10, other 14 | **Hold for fixes and lane tests.** Strong security/boundary core; `127.*` loopback guard and post-read body cap are material gaps. |
-| SCIENCE | `0b42dcaf` | 32 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | **Port selectively, not complete.** Code/test definitions are plausible; no canonical summary; SCI-C2/S4/R2 remain open. |
+| DATA | `47c1ab68` | 13 | 30 | +3,062 / −75 | engine 6, tests 8, coordination 13, docs/config 3 | **Hold for index repair.** Fail-closed catalog/link/licensing readiness; 217/218 selected tests passed; `INDEX.json` and the record set disagree. |
+| RELIABILITY | `6cd1a777` | 15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, bridge 7, coordination 10, other 14 | **Hold for guard fix and full suite.** 95 selected tests passed; `127.evil.example` is confirmed as loopback; body/ZIP bounds remain. |
+| SCIENCE | `0b42dcaf` | 32 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | **Hold for zero-variance fix.** 273/276 selected tests passed; `paired_test` returns p=0 for a constant difference; no canonical summary; SCI-C2/S4/R2 open. |
 | **Lane total** | | **80** | **229 path-instances / 225 unique** | **+14,743 / −443** | | **No lane is merge-authorized.** |
 | Cloud | `39c256ad` | 1 | 86 | +13,033 / −295 | 4 binaries | Transport snapshot only; do not merge as source. |
 
@@ -59,11 +67,14 @@ transport artifact, not lane work.
   independently (10/10), but the endpoint catalog’s vendor source pins are not
   committed; `provenance_verified` remains empty.
 - The lane’s 259-test claim and the provider/credential observations are
-  receipt-level evidence, not live probes. The local bus mirror is not a
+  receipt-level evidence, not live probes. A selected 218-test run produced
+  217 passed and 1 failed: `INDEX.json` lists event paths absent from the
+  archived record set (`DATA_TESTS.md`). The local bus mirror is not a
   canonical-bus publication.
-- **Decision:** port the engine/config/tests as a reviewed unit after a lane
-  worktree run and conflict resolution against RELIABILITY/SCIENCE; archive the
-  local bus and keep all external rights/entitlement blockers explicit.
+- **Decision:** hold the port until `INDEX.json` and the record set agree; then
+  port the engine/config/tests as a reviewed unit after the full lane run and
+  conflict resolution against RELIABILITY/SCIENCE; archive the local bus and
+  keep all external rights/entitlement blockers explicit.
 
 ### RELIABILITY — boundaries, ingress and workflow hardening
 
@@ -85,11 +96,13 @@ transport artifact, not lane work.
 - No broker arming, execution-authority change, workflow write escalation,
   real credential value or destructive data migration was introduced. Existing
   write-capable provider workflows remain a pre-existing owner surface.
-- No lane tests or CI were executed here; the 20+ test files are mapped to the
-  changed behaviors, not green results.
-- **Decision:** hold for lane tests and fix `_is_loopback` before treating the
-  public-bind guard as reliable; port the security/boundary core, not the branch
-  wholesale. Keep `TRUST_PROXY_HEADERS=false` by default.
+- A selected 11-file run (95 tests) passed (`RELIABILITY_TESTS.md`). The
+  running suite does not cover the DNS-looking `127.*` case; the direct probe
+  confirmed `_is_loopback("127.evil.example") is True`. No CI, live tunnel or
+  Windows matrix was run.
+- **Decision:** hold for the `_is_loopback` fix and the full lane suite before
+  treating the public-bind guard as reliable; then port the security/boundary
+  core, not the branch wholesale. Keep `TRUST_PROXY_HEADERS=false` by default.
 
 ### SCIENCE — qualification, replay and evidence scope
 
@@ -97,16 +110,19 @@ transport artifact, not lane work.
   replay, asset-scoped events, label-availability purging, holdout containment,
   significance clustering and tape asset checks. Ten test files add 50 test
   functions.
-- The code/test pairing is direct for the headline fixes, but no lane test was
-  executed here. The claimed 262/304-test runs are self-filed prose; there is
-  no canonical SCIENCE session, summary or receipt.
+- A selected 10-file run produced 273 passed, 1 failed and 2 skipped
+  (`SCIENCE_TESTS.md`). The failure is `test_constant_loss_differences_are_not_certainty`:
+  `paired_test([-0.1]*10)` returns p=0 instead of 1 because of residual
+  floating-point variance. The claimed 262/304-test runs are self-filed prose;
+  there is no canonical SCIENCE session, summary or receipt.
 - Explicitly open: SCI-C2/CAN-02 nested candidate selection, SCI-S4
   multiple-testing control, SCI-R2 declared-versus-engine replay authenticity,
   and eight skipped PyTorch deep-challenger cases.
 - No live broker arming or execution authority change. Qualification is still
   not a profitability or exchange-parity claim.
-- **Decision:** port selectively with fresh focused suites and a canonical
-  summary; do not describe SCIENCE as complete.
+- **Decision:** hold until the `paired_test` zero-variance fix passes the full
+  suite; then port selectively with a canonical summary. Do not describe SCIENCE
+  as complete.
 
 ## Cross-cutting checks
 
@@ -128,17 +144,22 @@ transport artifact, not lane work.
   is `active` in its session view but `TERMINAL` in the role view. “DATA/REL
   only” is shorthand and must not be used literally.
 - **Tests:** the integration-audit suite is **69 passed** on this branch (65
-  pass-12 tests plus 4 hermetic `refs` tests). No lane code was executed.
+  pass-12 tests plus 4 hermetic `refs` tests). Selected lane groups were
+  executed from archived tips: RELIABILITY 95/95, DATA 217/218, SCIENCE
+  273/276. Full lane suites and CI were not executed.
 
 ## Disposition
 
 | Lane | Disposition | Required before merge/port |
 |---|---|---|
 | LEAD | Archive or keep as owner evidence packet | Correct future-dated clocks and publication pin; reproduce or explicitly accept scratch/browser receipts |
-| DATA | Port with verification | Run the 259-test group in a lane worktree; resolve the four shared paths; keep rights/entitlement/provenance blockers explicit |
-| RELIABILITY | Hold, then port the security subset | Fix `_is_loopback`; test a DNS-looking `127.*` host; improve streaming body cap and ZIP exception/ratio bounds; run lane tests and CI |
-| SCIENCE | Port selectively | Run focused suites; publish a canonical SCIENCE summary; keep C2/S4/R2 open; do not claim complete |
+| DATA | Hold, then port with verification | Repair `INDEX.json`/record consistency; rerun the 218-test selected group and full lane suite; resolve shared paths; keep rights/entitlement/provenance blockers explicit |
+| RELIABILITY | Hold, then port the security subset | Fix `_is_loopback` and add `127.evil.example` / `127.0.0.999` regressions; improve streaming body cap and ZIP exception/ratio bounds; run the full 25-file suite and CI |
+| SCIENCE | Hold, then port selectively | Fix the `paired_test` zero-variance tolerance and rerun the full suite; publish a canonical SCIENCE summary; keep C2/S4/R2 open; do not claim complete |
 | Cloud | Archive as transport evidence | Never merge the desktop ZIP or alternate docs as source |
 
 Nothing in this review changes the execution boundary: live broker arming is
 disabled, `execution_authorized=false`, and no merge or restart is authorized.
+
+Selected test evidence: `lanes/TEST_RESULTS.md`; proposed but unapplied
+remediation: `lanes/REMEDIATION.md`.

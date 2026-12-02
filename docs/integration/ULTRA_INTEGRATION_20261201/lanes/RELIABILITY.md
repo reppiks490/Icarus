@@ -1,5 +1,9 @@
 # RELIABILITY lane review — `3b5eb8b...360e9e78`
 
+Selected test update: 95 tests passed at `6cd1a777`; the direct probe confirms
+`_is_loopback("127.evil.example") is True`. See `RELIABILITY_TESTS.md` and
+`RELIABILITY_DELTA.md`.
+
 ## Scope
 
 - Repository: `reppiks490/Icarus`, worktree branch `freebuff/icarus-reliability-audit-and-claim`.

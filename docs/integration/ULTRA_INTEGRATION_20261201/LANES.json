@@ -33,9 +33,9 @@
       "files": 30,
       "insertions": 3062,
       "deletions": 75,
-      "verdict": "port-with-verification",
+      "verdict": "hold-for-index-repair",
       "authority_change": false,
-      "lane_tests_executed": false
+      "lane_tests_executed": true
     },
     {
       "name": "RELIABILITY",
@@ -44,9 +44,9 @@
       "files": 114,
       "insertions": 5619,
       "deletions": 278,
-      "verdict": "hold-for-fix-and-lane-tests",
+      "verdict": "hold-for-loopback-fix",
       "authority_change": false,
-      "lane_tests_executed": false
+      "lane_tests_executed": true
     },
     {
       "name": "SCIENCE",
@@ -55,9 +55,9 @@
       "files": 57,
       "insertions": 3540,
       "deletions": 140,
-      "verdict": "port-selectively-not-complete",
+      "verdict": "hold-for-zero-variance-fix",
       "authority_change": false,
-      "lane_tests_executed": false
+      "lane_tests_executed": true
     }
   ],
   "cloud": {
@@ -83,15 +83,58 @@
       "DATA": 12,
       "RELIABILITY": 6
     },
-    "absent_roles": ["LEAD", "SCIENCE"]
+    "absent_roles": [
+      "LEAD",
+      "SCIENCE"
+    ]
   },
   "tests": {
     "integration_packet_passed": 69,
-    "lane_tests_executed": false
+    "lane_tests_executed": true,
+    "full_lane_suites": false,
+    "selected": {
+      "DATA": {
+        "files": 8,
+        "collected": 218,
+        "passed": 217,
+        "failed": 1,
+        "skipped": 0,
+        "exit": 1
+      },
+      "RELIABILITY": {
+        "files": 11,
+        "collected": 95,
+        "passed": 95,
+        "failed": 0,
+        "skipped": 0,
+        "exit": 0
+      },
+      "SCIENCE": {
+        "files": 10,
+        "collected": 276,
+        "passed": 273,
+        "failed": 1,
+        "skipped": 2,
+        "exit": 1
+      }
+    },
+    "details": "lanes/TEST_RESULTS.md",
+    "remediation": "lanes/REMEDIATION.md",
+    "observed_at_utc": "2026-12-02T05:51:33Z"
   },
   "authority": {
     "execution_authorized": false,
     "merge_authorized": false,
     "live_broker_arming": false
+  },
+  "live_check": {
+    "observed_at_utc": "2026-12-02T05:52:38Z",
+    "outside_head_commits": 88,
+    "lane_commits": 81,
+    "cloud_commits": 5,
+    "other_commits": 2,
+    "reliability_tip": "a5d64e26",
+    "status": "drift-after-snapshot",
+    "note": "a5d64e26 fixes the body cap but still has the 127.* loopback prefix; 030ed5e9/d1cdc346 are other refs"
   }
 }
