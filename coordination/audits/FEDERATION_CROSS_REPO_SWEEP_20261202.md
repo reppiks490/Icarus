@@ -110,6 +110,50 @@ regression for a `cached` feed and a still-`FAILING` malformed feed; a live reco
 - D2–D4 remain the owner's decisions. No main push, merge, provider call, credential or live
   arming was performed in this sweep.
 
+## CI confirmation for commit `c442441b` (added 16:55Z)
+
+Run `46926543877`, workflow `tests`, event `push`, branch
+`freebuff/5c9b5e4115b40807a0a3b8c9`, head `c442441b8af108d578cc652e2925b41ac9a1a09b`,
+started 2026-12-02T16:33:19Z. Read from the public run and job pages after the
+unauthenticated API limit was exhausted (badge caching still said `failing` after the run
+completed, so the run page and job pages are the evidence):
+
+| Job | Id | Conclusion |
+|---|---|---|
+| `engine` | 143622867331 | success — all 14 steps, including the full `tests_engine` suite, `doctor`, plant setup |
+| `mobile` | 143622867528 | success — `npm ci`, `npx expo install --check`, `typecheck`, iOS and Android exports |
+| `engine-windows-python310-restart-setup` | 143622867572 | success |
+| `engine-windows` | 143622867669 | success — completed 16:53:50Z, full Windows suite |
+
+The run page renders `aria-label="completed successfully"` and `Status Success`, so the
+branch tip `c442441b` is green on all four jobs. The Expo refresh is what changed the
+`mobile` job from failure to success; its log-free conclusion is visible step by step.
+
+## Engine branch state and its push blocker
+
+A local Engine branch `talos/engine-sentinel-cached-verdict-20261202` was created from
+`a129dd87`, the patch applied, and committed as
+`e3ff4b79ac24bdaa2e94f9612fce268387ae246f` (author `Talos (Freebuff)`). On that branch:
+`pytest tests/test_data_sentinel.py` 17/17, plus `tests/test_federated_data_surface.py`
+9/9 in the same run; live `cl_feeds` recount 20 `OK` / 34 `DEGRADED` / 0 feed `FAILING`.
+
+The branch could not be pushed. `git push origin talos/engine-sentinel-cached-verdict-20261202`
+returns exit 128, `fatal: could not read Username for 'https://github.com': No such device or address`.
+There is no `gh`, no credential helper, no `~/.netrc`, `~/.git-credentials` or
+`~/.config/gh`, and no `GITHUB_TOKEN`/`GH_TOKEN` in the environment. Only the connected
+`reppiks490/Icarus` repository is pushable from this workspace, via the host's managed
+credential; the Engine repository is not. The owner can reproduce the branch exactly with
+`git am coordination/patches/engine-sentinel-cached-verdict-20261202.patch` on Engine `main`,
+or grant `contents:write` on `Icarus-engine` and Talos will push and open the PR.
+
+The same non-`ok`-to-`FAILING` collapse was searched for in the other repositories:
+Icarus has no feed/health classifier of that shape (`system_audit.py` builds a report from
+receipts; `evidence_lab_sync.py` reports `green`/`degraded` on canonical receipt errors, with
+evidence status deliberately independent), the CSV lane's watchdog classifies
+`VALID`/`MALFORMED`/`ABSENT` and its liveness receipts already carry
+`FALLBACK_LIVENESS_ONLY`, and the mobile app has no health classifier. No equivalent bug
+was found there, so no change was made.
+
 ## What this sweep did not do
 
 - It did not run the full Icarus or Engine suites; only the targeted sentinel, transport-guard

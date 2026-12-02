@@ -281,3 +281,13 @@ had no substantive run since `advanced-csv-20260929T191500Z` and 24 watchdog inc
 Bus bundle rebuilt on live head `0277746` with the new 15:30Z event: validate 431/60/27 exit 0,
 compile 33 active / 0 collisions, `Current sessions: 1`. No main push, merge, provider call,
 credential or live arming.
+
+Follow-up: run `46926543877` for `c442441b` completed with all four jobs green (`engine`,
+`mobile`, `engine-windows-python310-restart-setup`, `engine-windows`; last finished
+16:53:50Z), so the branch tip is proven rather than assumed — the public badge kept serving
+`failing` from cache after completion, while the run page says `completed successfully`. The
+Engine fix exists as local branch `talos/engine-sentinel-cached-verdict-20261202` at
+`e3ff4b79ac24bdaa2e94f9612fce268387ae246f` with 17/17 sentinel tests and a 20 OK / 34
+DEGRADED recount, but cannot be pushed: this workspace holds no GitHub credential for
+`Icarus-engine` (only the connected Icarus repo is pushable). No equivalent
+feed-classifier bug exists in Icarus, the CSV lane or mobile.

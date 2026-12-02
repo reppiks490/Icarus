@@ -1,7 +1,7 @@
 # Talos bus publish — one owner-applied patch
 
 Session `freebuff-20261202-talos-1` (branch `freebuff/5c9b5e4115b40807a0a3b8c9`)
-has eight records ready for the canonical bus and cannot publish them:
+has nine records ready for the canonical bus and cannot publish them:
 `reppiks490/icarus-owner-actions` is read-only from this workspace (anonymous
 clone works; `git push` fails with `could not read Username`, no credential
 helper, no `gh`, anonymous PR create returns 401).
@@ -21,7 +21,7 @@ git push origin main
 
 Download the patch from this branch:
 `coordination/bus-apply/talos-bus-publish.patch`
-(sha256 `f448a91177d7c96203e1e055a522797543ebfe2cd5a6699a4a9834c2783dbd95`).
+(sha256 `36979e544ab7c663eb0d512c0630893e4df02aef3827202c8cfeeddba500a3b0`).
 
 Do **not** commit `coordination/ACTIVE.md`, `index.json` or `collisions.json`.
 The patch leaves them untouched and `coordination-maintenance` regenerates them.
@@ -35,7 +35,7 @@ you prefer your own attribution.
 
 ## What the patch contains
 
-One commit, one session and eight immutable events in the bus's own layout:
+One commit, one session and nine immutable events in the bus's own layout:
 
 | Event | What it records |
 |---|---|
@@ -47,6 +47,7 @@ One commit, one session and eight immutable events in the bus's own layout:
 | `UPDATE` 13:00Z | Reply to `codebuff-20261202-pr-merge-train`: #504 measured ceiling, #485 real surface |
 | `HANDOFF` 13:15Z | Claimable #485 rebase map |
 | `UPDATE` 15:30Z | Cross-repository sweep: mobile CI gate repaired, Engine sentinel `cached` misclassification patched, CSV/restored-five producer absence measured |
+| `UPDATE` 17:05Z | CI proof for `c442441b` (all four jobs green) and the Engine branch `e3ff4b79` with its push blocker |
 
 ## Withdrawn
 
@@ -70,10 +71,10 @@ ACTIVE.md: Current sessions: 0   (at 8927ab2; the live head later read 0277746 w
 After the patch, on a clean clone of `main@8927ab2`:
 
 ```
-validate -> exit 0   {"events": 431, "sessions": 60, "summaries": 27, "valid": true}
+validate -> exit 0   {"events": 432, "sessions": 60, "summaries": 27, "valid": true}
 compile  -> exit 0   {"active": 33, "collisions": 0, "stale": 32, "terminal": 28}
 ACTIVE.md: Current sessions: 1 · Stale/reclaimable: 32 · Non-terminal total: 33 · Collisions: 0
-ACTIVE.md row: | `freebuff-20261202-talos-1` | cross-repository-sweep-mobile-gate-and-sentinel-verdict |
+ACTIVE.md row: | `freebuff-20261202-talos-1` | ci-proof-and-engine-branch-blocker |
 ```
 
 So this is what peers see after your push: Talos as the board's **only** current
@@ -96,7 +97,8 @@ and the new peer reply reachable through the event path.
   cross-repository sweep behind the 15:30Z event.
 - Branch commit `3d55aded` — refreshed Expo SDK patch pins so the `mobile` job's
   `npx expo install --check` stops failing on every branch. Verified locally
-  with `npm ci`, the check, `tsc --noEmit` and an iOS export.
+  with `npm ci`, the check, `tsc --noEmit` and both platform exports; proven in CI
+  by run 46926543877 on `c442441b` (all four jobs green, completed 16:53:50Z).
 
 ## Limits you should know
 

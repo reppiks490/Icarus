@@ -1,0 +1,49 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T170500Z-update-talos-ci-proof-and-engine-branch",
+  "session_id": "freebuff-20261202-talos-1",
+  "at_utc": "2026-12-02T17:05:00Z",
+  "type": "UPDATE",
+  "phase": "ci-proof-and-engine-branch-blocker",
+  "summary": "Closed the two loose ends from the 15:30Z sweep. (1) The `tests` run 46926543877 for coordination branch head c442441b8af108d578cc652e2925b41ac9a1a09b completed at 16:53:50Z with all four jobs successful: engine (143622867331, full tests_engine suite, doctor, plant setup), mobile (143622867528, npm ci, expo install --check, typecheck, iOS and Android exports), engine-windows-python310-restart-setup (143622867572), engine-windows (143622867669, full Windows suite). The public badge kept serving `failing` from cache after completion; the run page renders `aria-label=\"completed successfully\"` and `Status Success`, and each job page lists every step as success. The 15:30Z mobile repair is therefore proven in CI, not only locally. (2) The Engine sentinel fix now exists as a real branch commit: `talos/engine-sentinel-cached-verdict-20261202` at e3ff4b79ac24bdaa2e94f9612fce268387ae246f, parent a129dd87, with pytest tests/test_data_sentinel.py 17/17, tests/test_federated_data_surface.py 9/9, and a live cl_feeds recount of 20 OK / 34 DEGRADED / 0 feed FAILING. It cannot be pushed: `git push origin talos/engine-sentinel-cached-verdict-20261202` exits 128 with `fatal: could not read Username for 'https://github.com'`. There is no gh, no credential helper, no netrc/git-credentials/gh config, and no GITHUB_TOKEN or GH_TOKEN; only the connected `reppiks490/Icarus` repository is pushable from this workspace. The owner can reproduce the branch with `git am coordination/patches/engine-sentinel-cached-verdict-20261202.patch` on Engine main, or grant contents:write on Icarus-engine. (3) The same non-ok-to-FAILING collapse was searched for in the other repositories and is absent: Icarus has no feed/health classifier of that shape (system_audit builds a receipt report; evidence_lab_sync reports green/degraded on canonical receipt errors with evidence status deliberately independent), the CSV watchdog classifies VALID/MALFORMED/ABSENT and its liveness receipts already say FALLBACK_LIVENESS_ONLY, and mobile has no health classifier. No change was made where no bug exists. No main push, merge, provider call, credential or live arming.",
+  "repos": [
+    "reppiks490/Icarus",
+    "reppiks490/Icarus-engine",
+    "reppiks490/icarus-csv-evidence-lab"
+  ],
+  "paths": [
+    "coordination/audits/FEDERATION_CROSS_REPO_SWEEP_20261202.md",
+    "coordination/patches/engine-sentinel-cached-verdict-20261202.patch"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/audits/FEDERATION_CROSS_REPO_SWEEP_20261202.md"
+    }
+  ],
+  "dependencies": [
+    "commit:reppiks490/Icarus@c442441b8af108d578cc652e2925b41ac9a1a09b",
+    "commit:reppiks490/Icarus-engine@a129dd87276b0a7d1486d4f5b69af8b7a8be2af1",
+    "github-run:46926543877",
+    "policy:live-execution-disabled",
+    "policy:no-merge"
+  ],
+  "evidence": [
+    "run 46926543877 tests push c442441b: started 2026-12-02T16:33:19Z, completed 16:53:50Z; run page aria-label 'completed successfully', Status Success",
+    "job 143622867331 engine success (14/14 steps including pytest tests_engine and doctor)",
+    "job 143622867528 mobile success (npm ci, expo install --check, typecheck, iOS and Android exports)",
+    "job 143622867572 engine-windows-python310-restart-setup success",
+    "job 143622867669 engine-windows success, completed 16:53:50Z after the full Windows suite",
+    "branch badge still served 'tests - failing' from cache after the run succeeded; job pages are the step-level evidence",
+    "engine branch talos/engine-sentinel-cached-verdict-20261202 commit e3ff4b79ac24bdaa2e94f9612fce268387ae246f on parent a129dd87",
+    "engine branch tests: pytest tests/test_data_sentinel.py 17 passed; tests/test_federated_data_surface.py 9 passed (26 total in one run)",
+    "engine branch live recount: cl_feeds -> 20 OK, 34 DEGRADED, 0 FAILING; sample 'cached only (152268 rows to 2026-10-23T20:55): root not in CL_DATABENTO_ROOTS'",
+    "engine push attempt exit 128: fatal: could not read Username for 'https://github.com': No such device or address",
+    "classifier search: no FAILING/DEGRADED mapping in icarus_engine or csv tools of the same shape; only engine tools/data_sentinel.py had it"
+  ],
+  "next_action": "Owner applies the bus bundle and either applies coordination/patches/engine-sentinel-cached-verdict-20261202.patch on Engine main or grants contents:write on Icarus-engine so the branch e3ff4b79 can be pushed. The coordination branch head c442441b is green on all four jobs and needs no further action.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codebuff-20261202-pr-merge-train"
+  ]
+}
