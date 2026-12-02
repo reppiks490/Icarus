@@ -342,12 +342,17 @@
     "git log -1 --format='%h %aI' -- README.md"
   ],
   "scope": {
-    "kind": "HEAD ancestry",
-    "all_refs_commits": 4908,
-    "outside_head_commits": 80,
-    "note": "four non-HEAD lane branches and Freebuff landing refs; excluded from this report",
+    "kind": "HEAD ancestry plus a timestamped out-of-HEAD ref snapshot",
+    "all_refs_commits": 4914,
+    "outside_head_commits": 82,
+    "note": "HEAD ancestry is measured at 3b5eb8b; the 82 out-of-HEAD commits are a separate timestamped ref snapshot in outside_head, not excluded. head/commits/file counts stay at the measured 3b5eb8b line.",
     "measured_at_commit": "3b5eb8b",
-    "observed": "3b5eb8b report snapshot"
+    "observed": "HEAD ancestry at 3b5eb8b; refs at 2026-12-02T05:05:08Z",
+    "head_base": "3b5eb8b",
+    "head_ancestry_commits": 4828,
+    "local_head_commits": 4832,
+    "refs_observed_at_utc": "2026-12-02T05:05:08Z",
+    "local_head_at_snapshot": "248876268d810d922a9bc5ea76e7a05633f5b621"
   },
   "delivery": {
     "state": "local",
@@ -357,13 +362,13 @@
   },
   "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations",
   "outside_head": {
-    "commits": 80,
-    "lane_commits": 75,
+    "commits": 82,
+    "lane_commits": 77,
     "cloud_commits": 5,
-    "branch_commits_sum": 75,
-    "file_changes": 209,
-    "insertions": 13732,
-    "deletions": 390,
+    "branch_commits_sum": 77,
+    "file_changes": 215,
+    "insertions": 13923,
+    "deletions": 443,
     "overlaps": {
       "data_reliability": 1,
       "reliability_science": 3
@@ -374,7 +379,7 @@
         "ref": "freebuff/complete-all-icarus-goals",
         "tip": "31d01091",
         "ahead": 20,
-        "behind": 29,
+        "behind": 26,
         "authors": {
           "Buffy (Freebuff)": 20
         },
@@ -391,7 +396,7 @@
         "ref": "freebuff/icarus-data-readiness-audit",
         "tip": "47c1ab68",
         "ahead": 13,
-        "behind": 17,
+        "behind": 14,
         "authors": {
           "Buffy (Freebuff)": 13
         },
@@ -411,33 +416,36 @@
       {
         "name": "RELIABILITY",
         "ref": "freebuff/icarus-reliability-audit-and-claim",
-        "tip": "e7a20bda",
-        "ahead": 10,
-        "behind": 18,
+        "tip": "f6dc8f8a",
+        "ahead": 12,
+        "behind": 15,
         "authors": {
           "Buffy (Codebuff)": 8,
-          "reppiks490": 2
+          "reppiks490": 4
         },
-        "files_changed": 94,
-        "insertions": 4608,
-        "deletions": 175,
+        "files_changed": 100,
+        "insertions": 4799,
+        "deletions": 228,
         "areas": {
           "icarus_engine": 41,
           "tests_engine": 20,
           ".github": 16,
           "coordination": 9,
           "icarus_mobile_gateway": 4,
+          "tools": 2,
+          "studies": 2,
           "icarus_plant": 2,
+          "icarus_bridge": 2,
           "docs": 2
         },
-        "theme": "ingress/egress, CI guards, relay aborts and refusal paths"
+        "theme": "ingress/egress, CI guards, relay aborts, refusal paths, triple-analysis closeout"
       },
       {
         "name": "SCIENCE",
         "ref": "freebuff/icarus-science-worker-audit-guidelines",
         "tip": "0b42dcaf",
         "ahead": 32,
-        "behind": 18,
+        "behind": 15,
         "authors": {
           "Freebuff SCIENCE": 32
         },

@@ -1,13 +1,12 @@
 # Icarus lineage — `312ff258` to `3b5eb8b`
 
 Scope: the **HEAD ancestry** of `reppiks490/Icarus` in this worktree, measured at `3b5eb8b`,
-2026-09-20T07:54:55Z to
-2026-12-02T04:41:04Z — **4,828 commits across 72 days 20 hours**. This is not `git rev-list --all`:
-that saw **4,908** commits at the report snapshot, because four non-HEAD lane branches and Freebuff
-landing refs carry 80
-commits outside this line; they are excluded and named in §6. This is a quantitative and
-commit-level lineage, not a line-by-line review of 4.8k commits and not an audit of the Engine
-repository. Every structural count below is reproduced by §7; era and provider splits are recorded, not
+2026-09-20T07:54:55Z to 2026-12-02T04:41:04Z — **4,828 commits across 72 days 20 hours**. This is
+not `git rev-list --all`: at **2026-12-02T05:05:08Z** that saw **4,914**. At that snapshot, four
+later docs/index correction commits had brought local HEAD to **4,832**; §8 snapshots the **82** commits outside that HEAD
+(77 lane + 5 cloud). The lineage counts remain measured at `3b5eb8b`; the ref snapshot is a separate
+clock. This is a quantitative and commit-level lineage, not a line-by-line review of 4.8k commits and
+not an audit of the Engine repository. Every structural count below is reproduced by §7; era and provider splits are recorded, not
 independently regenerated, in `HISTORY.json`.
 
 `reppiks490/Icarus-engine` is **not reachable from this worktree** (no remote configured; anonymous
@@ -143,9 +142,10 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 ## 6. Limits
 
 - I did not review 4,828 diffs line by line; the report is commit-level and quantitative.
-- Scope is HEAD ancestry only. `git rev-list --all` saw 4,908 at the report snapshot: 80 commits
-  outside HEAD on four lane branches and Freebuff landing refs. §8 summarizes them by ref; their diffs
-  are not reviewed line by line, and lane work reaches the packet only through the bus mirrors.
+- Scope is HEAD ancestry only. At `2026-12-02T05:05:08Z`, `git rev-list --all` saw 4,914 while local
+  HEAD was 4,832: 82 commits outside HEAD (77 lane + 5 cloud) on four lane branches and Freebuff
+  landing refs. §8 snapshots them by ref; their diffs are not reviewed line by line, and lane work
+  reaches the packet only through the bus mirrors.
 - The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
 - The pass-12 bus records carry `corrected_at_utc: 2026-12-02T04:50:00Z`, because their lineage content
@@ -192,19 +192,21 @@ git ls-tree -r --name-only "$REV" | wc -l
 
 `HISTORY.json` carries the same facts in machine-readable form; `INTEGRATION_PLAN.md` §11 links here.
 
-## 8. The 80 commits outside HEAD
+## 8. The 82 commits outside HEAD
 
-`git rev-list --all` saw **4,908** at the report snapshot, 80 more than HEAD. None of the four lane
-tips is an ancestor of HEAD. The 80 split into **75 lane commits** and **5 cloud-landing commits**:
+At **2026-12-02T05:05:08Z**, `git rev-list --all` saw **4,914** while local HEAD was **4,832**, so
+**82** commits were outside HEAD. None of the four lane tips is an ancestor. The 82 split into
+**77 lane commits** and **5 cloud-landing commits**. Ahead/behind is measured against the lineage head
+`3b5eb8b`; the refs themselves are observed at the timestamp above.
 
-| Ref | Tip | Ahead / behind | Files vs merge-base | Insertions / deletions | Main areas | What it contains |
+| Ref | Tip | Ahead / behind `3b5eb8b` | Files vs merge-base | Insertions / deletions | Main areas | What it contains |
 |---|---|---:|---:|---:|---|---|
-| LEAD `freebuff/complete-all-icarus-goals` | `31d01091` | +20 / −29 | 28 | +2,522 / 0 | coordination 28 | five-chat lead charter, relay and browser receipts, G3 reconciliation |
-| DATA `freebuff/icarus-data-readiness-audit` | `47c1ab68` | +13 / −17 | 30 | +3,062 / −75 | engine 6, tests 7, coordination 13, docs 2 | provider readiness, licensing/ToS evidence, catalog provenance |
-| RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `e7a20bda` | +10 / −18 | 94 | +4,608 / −175 | engine 41, tests 20, workflows 16, coordination 9 | ingress/egress, CI guards, relay aborts and refusal paths |
-| SCIENCE `freebuff/icarus-science-worker-audit-guidelines` | `0b42dcaf` | +32 / −18 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | model replay, gate classification, significance clustering, evidence scope |
+| LEAD `freebuff/complete-all-icarus-goals` | `31d01091` | +20 / −26 | 28 | +2,522 / 0 | coordination 28 | five-chat lead charter, relay and browser receipts, G3 reconciliation |
+| DATA `freebuff/icarus-data-readiness-audit` | `47c1ab68` | +13 / −14 | 30 | +3,062 / −75 | engine 6, tests 7, coordination 13, docs 2 | provider readiness, licensing/ToS evidence, catalog provenance |
+| RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `f6dc8f8a` | +12 / −15 | 100 | +4,799 / −228 | engine 41, tests 20, workflows 16, coordination 9, gateway 4, other 10 | ingress/egress, CI guards, relay aborts, refusal paths, triple-analysis closeout |
+| SCIENCE `freebuff/icarus-science-worker-audit-guidelines` | `0b42dcaf` | +32 / −15 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | model replay, gate classification, significance clustering, evidence scope |
 
-The four branches make **209 file changes** in total (+13,732 / −390), with four paths overlapping
+The four branches make **215 file changes** in total (+13,923 / −443), with four paths overlapping
 between DATA/RELIABILITY or RELIABILITY/SCIENCE and none overlapping LEAD. They are lane work, not
 history: the 44-event receipt mirrors DATA and RELIABILITY, but not LEAD or SCIENCE, and SCIENCE never
 published a summary. HEAD’s 65-test packet does not exercise their code.
