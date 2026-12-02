@@ -3,6 +3,8 @@
 Worker: INTEGRATION worker 4 of 4 (session `freebuff-20261201-integration-worker-4`).
 Branch: `freebuff/ec5684fd0f1022bdd8ab016d` (never `main`).
 Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3`. Remote `main` then advanced to `f4a239dc12b1e056e1d06f4c03aba898c890072a` — one intervening commit, `research: refresh discovery catalogs catalog-registry-46765911186-1 [skip ci]`, which adds one catalog receipt JSON and changes no source, test, config or coordination path. `368ca57f` is an ancestor of `f4a239dc`; this branch merges into the new head cleanly (scratch worktree, zero conflicted paths) because every file here is an addition.
+Status clock: `2026-12-02T03:40Z`. Three heads moved after the first packet: DATA advanced `7509fbe → cdfd76f6`, and two lanes outside the four campaign roles appeared (LEAD `31d01091`, TALOS `e6a79f5e`). §10 records the delta and every re-reproduction; the pins in this section are the current ones.
+
 Method: offline reads, independent test execution, and the canonical bus validator. No provider request, no credential read, no runtime start/restart, no broker/live path, no merge, and no push to `main`.
 
 `execution_authorized=false` throughout. Nothing in this packet qualifies a provider, a feed, a model, a strategy or a trade.
@@ -11,12 +13,12 @@ Method: offline reads, independent test execution, and the canonical bus validat
 
 | Role | Record | Evidence | Status |
 |---|---|---|---|
-| DATA | `freebuff-20261201-data-worker-1`, branch `freebuff/4b0cdcfc958932111f212294` @ `7509fbe` | `docs/audits/DATA_PROVIDER_READINESS_20261201.md`, `config/provider_licensing.json`, `coordination/bus/HANDOFF.md`, 9 mirrored events, summary | **PRESENT, reproduced** |
+| DATA | `freebuff-20261201-data-worker-1`, branch `freebuff/4b0cdcfc958932111f212294` @ `cdfd76f6` ("Close catalog admission and replay location holes") | `docs/audits/DATA_PROVIDER_READINESS_20261201.md`, `config/provider_licensing.json`, `coordination/bus/HANDOFF.md`, 10 mirrored events (pass-4 `UPDATE`), updated summary | **PRESENT, reproduced at 249** |
 | RELIABILITY | `freebuff-20261201-reliability-ultra3`, branch `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd` | `coordination/outbox/reliability-ultra-3-20261201/` (session + 5 events, one `COMPLETE`, three handoffs), `docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md` | **PRESENT, reproduced** |
 | SCIENCE | — | — | **ABSENT** (`UNKNOWN`, not failure) |
 | INTEGRATION | this session | this directory, `coordination/bus/` records, `icarus_control/integration_audit.py` | **PRESENT** |
 
-No SCIENCE branch exists on `origin`; only three `freebuff/*` branches do (DATA, RELIABILITY, this one). SCIENCE is recorded as `ABSENT`, never as passing and never as "zero findings".
+No SCIENCE branch exists on `origin`. `git ls-remote` shows five `freebuff/*` heads — DATA, RELIABILITY, this one, LEAD and TALOS — but only the first three are campaign roles. SCIENCE is recorded as `ABSENT`, never as passing and never as "zero findings". LEAD and TALOS are audited read-only in §10; neither changes the four-role receipt.
 
 ## 2. Independent reproduction (not a re-read of a claim)
 
@@ -24,16 +26,19 @@ No SCIENCE branch exists on `origin`; only three `freebuff/*` branches do (DATA,
 |---|---|---|---|---|
 | DATA pass 1: `178 passed` | `d1f56d0e` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `178 passed` | **matched that head** |
 | DATA pass 2: `213 passed` | `41737dbf` | `pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py` | `213 passed` | **matched that head** |
-| DATA pass 3: `234 passed` | `7509fbe` | same four-target command as pass 2 | `234 passed` | **matches current head** |
+| DATA pass 3: `234 passed` | `7509fbe` | same four-target command as pass 2 | `234 passed` | **matched that head; superseded** |
+| DATA pass 4 (current): `249 passed` | `cdfd76f6` | same four-target command as pass 2 | `249 passed` | **matches current head** |
 | Same discovery scope on `main` | `368ca57f` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `136 passed` | expected: the repair is reverted on `main` |
 | Same discovery scope on new `main` | `f4a239dc` | same command | `136 passed` | **matches**; DATA and RELIABILITY are still not merged |
-| Integration audit suite (this branch head) | `ff8475d3` plus the follow-up fixes on this branch | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `60 passed` | **matches** |
-| RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matches** |
+| Reverted DATA repair on current `main` | `f4a239dc` + the `6c377c33` hunks (derived worktree, not a branch head) | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `167 passed` | **matches TALOS's resurrection audit** |
+| Integration audit suite (this branch head) | `3309f284` | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `60 passed` | **matches** |
+| RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards (three-file subset) | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matches** |
+| RELIABILITY regression set incl. push egress | `05b5a4fd` | the same three files plus `tests_engine/test_push_egress.py` | `22 passed` | **matches** |
 | Full engine suite, `main` | `368ca57f` | `pytest tests_engine` in six file chunks plus slow files individually | **4,298 passed, 61 skipped, 0 failed, 111 subtests** over 4,359 of 4,447 collected ids | see §2.1 |
 
 The full-suite row describes the code at `368ca57f`; `f4a239dc` adds one data receipt and no executable file, so the baseline applies unchanged there. The DATA four-target command cannot run on `main` at all — `tests_engine/test_provider_readiness.py` and `tests_engine/test_coordination_bus_records.py` exist only on the DATA branch.
 
-The DATA count moved `178 → 213 → 234` within the hour, each time with a matching branch head. Each number was correct **at the revision it was run on**; no lane published a false count. The lesson is structural, not accusatory: an evidence line that names a target file set but not a revision drifts silently. `REPRODUCTION.json` keeps all three heads so the drift itself is auditable.
+The DATA count moved `178 → 213 → 234 → 249` across the campaign, each time with a matching branch head. Each number was correct **at the revision it was run on**; no lane published a false count. The `167` row is a derived tree (`f4a239dc` plus only the reverted commit's hunks), not a branch head; it proves the reverted repair's tests pass on current `main`, not that the revert should be undone. The lesson is structural, not accusatory: an evidence line that names a target file set but not a revision drifts silently. `REPRODUCTION.json` keeps all three heads so the drift itself is auditable.
 
 Environment: Python 3.12.3, pytest 9.2.0, `tzdata`, `openpyxl`, `fastapi`, `httpx`, `mcp`, `cryptography`, `xgboost 3.4.1`, `databento 0.91.0`. No `torch`, no Playwright/Chromium.
 
@@ -54,8 +59,12 @@ Environment: Python 3.12.3, pytest 9.2.0, `tzdata`, `openpyxl`, `fastapi`, `http
    - `test_mirrored_records_carry_no_credential_material` — its bearer regex matches the *prose* `Authorization: Bearer push-secret` in RELIABILITY's evidence, which describes a redaction test rather than containing a credential. The regex is `{8,}` characters; a realistic token is far longer.
 4. **Trailing-slash reservations never collide in the canonical fabric.** A path written as `icarus_engine/umbra_lab/` is compared verbatim, so it cannot overlap `icarus_engine/umbra_lab/x.py`. The auditor normalizes trailing separators first, which can only surface more conflicts.
 5. **Extra keys are tolerated** by both validators, but the DATA test requires `publication_channel`, `canonical_bus`, `goal_result`, `residual_blockers` and `execution_authorized`. Keep them.
-6. **A completed lane that hands work off afterwards still compiles as `active`.** RELIABILITY's `COMPLETE` is at `19:05:00Z` and its three handoffs follow at `19:06–19:08`; the canonical compile uses the latest event, so the staged union reports `active: 1, terminal: 2`. The lane is finished — the handoffs are part of finishing. Role receipts here treat "terminal event followed only by handoffs" as terminal (and a later `CLAIM`/`PLAN` reopens it, which is pinned by a test). Do not read `active: 1` as unfinished work; do read it as "the fabric cannot express completion-plus-handoff".
-7. **The canonical bus tree does not pass its own validator, so the views are stale.** The checked-out canonical repo holds 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`, `index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation and omit every November record. `python -m coordination_fabric validate` and `compile` both abort on the full tree with `ValueError: unqualified paths require exactly one repo` for `coordination/events/2026/10/25/codex-20261025-icarus-licensing/20261025T164210Z-complete-licensing.json` (11 `repos`, unqualified `paths`, empty `targets`). The local validator counts 33 record-shape errors, starting with `icarus2-20261020-federation-integration` events `009`–`014`, which carry no `schema_version`. The maintenance workflow validates the whole tree and pushes to `main`, so **no relay PR can publish until those legacy records are repaired or the relay is scoped** — a second, independent blocker beside the missing credential.
+6. **A completed lane that hands work off afterwards still compiles as `active`.** RELIABILITY's `COMPLETE` is at `19:05:00Z` and its three handoffs follow at `19:06–19:08`, and DATA published a pass-4 `UPDATE` after its `COMPLETE`; the canonical compile uses the latest event, so the current union reports `active: 2, terminal: 1`. Both lanes are finished — the handoffs and the update are part of finishing. Role receipts here treat a terminal event followed only by non-`CLAIM`/`PLAN` records as terminal (and a later `CLAIM`/`PLAN` reopens it, which is pinned by a test). Do not read `active: 2` as unfinished work; do read it as "the fabric cannot express completion-plus-later-record".
+7. **The canonical bus tree does not pass its own validator, so the views are stale.** The checked-out canonical repo holds 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`, `index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation and omit every November record. `python -m coordination_fabric validate` and `compile` both abort on the full tree with `ValueError: unqualified paths require exactly one repo` for `coordination/events/2026/10/25/codex-20261025-icarus-licensing/20261025T164210Z-complete-licensing.json` (11 `repos`, unqualified `paths`, empty `targets`). The local validator counts 33 record-shape errors, starting with `icarus2-20261020-federation-integration` events `009`–`014`, which carry no `schema_version`.    The maintenance workflow validates the whole tree and pushes to `main`, so **no relay PR can publish until those legacy records are repaired or the relay is scoped** — a second, independent blocker beside the missing credential.
+
+   An independent recomputation from the 420 immutable event files (402 with a parseable `at_utc`) finds **26 terminal / 33 non-terminal** sessions, not the compiled `26` non-terminal, and **99 distinct targets held by more than one non-terminal session** against `collisions.json`'s `0`. TALOS's separate pass measured `34` / `100`; the one-session, one-target delta is consistent with the 18 undated legacy events, which are themselves part of the schema drift. The hottest paths agree exactly (`dashboard.html`, `server.py`, `world-immersion.js` at six sessions each).
+
+   With current heads the staged campaign union validates at **33 events / 3 sessions / 2 summaries**; compile reports `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **45 / 4 / 2** and `active: 3, terminal: 1, stale: 1, collisions: 0`. `active: 2` is not unfinished work: DATA published a pass-4 `UPDATE` after its `COMPLETE`, and RELIABILITY's three handoffs follow its `COMPLETE`; the fabric has no "complete plus later record" state. Role receipts still call both terminal — DATA's summary is `complete` at `2026-12-02T02:57:30Z` and no later `CLAIM`/`PLAN` reopened it.
 
 ## 4. Conflict detection
 
@@ -68,7 +77,7 @@ Live reservations are compiled with the bus's own rules (latest event replaces, 
 | INTEGRATION (this) | `icarus_control/integration_audit.py`, `tests_engine/test_integration_audit.py`, `docs/integration/ULTRA_INTEGRATION_20261201/`, `coordination/bus/{sessions,summaries}/…integration-worker-4.json`, `coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/`, `coordination/bus/README.md` |
 | MOBILE / DESKTOP | not touched by this lane, not duplicated |
 
-**Verdict: live CLEAR, lifetime CLEAR.** No file path is claimed by two lanes; the only shared directory is `coordination/bus/`, where each lane owns distinct files. This is measured on the staged three-lane subset, using the bus's own rules. It is **not** a full-bus fact: the canonical `collisions.json` view is stale (`2026-10-25T16:41:50Z`), omits all November sessions, and the current canonical tree does not validate at all (§3.7), so reservations declared by 33 malformed legacy events cannot be evaluated by either compiler. The only legacy reservations named in `ACTIVE.md` that could matter are `pyproject.toml` and `.github/workflows/test.yml` (`icarus2-20261020-federation-integration`), and neither is touched by this lane or the two it audits.
+**Verdict: live CLEAR, lifetime CLEAR.** No file path is claimed by two lanes; the only shared directory is `coordination/bus/`, where each lane owns distinct files. This is measured on the staged three-lane subset, using the bus's own rules. It is **not** a full-bus fact: the canonical `collisions.json` view is stale (`2026-10-25T16:41:50Z`), omits all November sessions, and the current canonical tree does not validate at all (§3.7), so reservations declared by 33 malformed legacy events cannot be evaluated by either compiler. Run over the canonical coordination directory, this auditor reports **75 lifetime collision entries across its 56 sessions** (historical overlap, including terminal lanes) and exits 1; the compiled `0` is therefore not a current-conflict fact, although the four-lane campaign subset is CLEAR. The only legacy reservations named in `ACTIVE.md` that could matter are `pyproject.toml` and `.github/workflows/test.yml` (`icarus2-20261020-federation-integration`), and neither is touched by this lane or the two it audits.
 
 Two non-path conflicts remain, owned elsewhere:
 
@@ -87,7 +96,7 @@ Two non-path conflicts remain, owned elsewhere:
 
 ## 6. Measured merge incompatibility and its verified remediation
 
-Scratch tree: DATA's current `coordination/bus` (v1 index + `HANDOFF.md`), this lane's four record types, RELIABILITY's five outbox events and session. DATA's own `tests_engine/test_coordination_bus_records.py`, unmodified: **3 failed, 3 passed**. After regenerating the index with the command below and patching the test in the scratch copy only: **6 passed**.
+Scratch tree: DATA's current `coordination/bus` (v1 index + `HANDOFF.md`), this lane's four record types, RELIABILITY's five outbox events and session. DATA's own `tests_engine/test_coordination_bus_records.py`, unmodified: **3 failed, 3 passed**. Re-verified at DATA `cdfd76f6` against `f4a239dc`: the branch still produces **10 conflict paths** (3 modify/delete, 7 content), so pass 4 did not change the merge blocker. After regenerating the index with the command below and patching the test in the scratch copy only: **6 passed**.
 
 ```bash
 python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json
@@ -137,6 +146,22 @@ python -m icarus_control.integration_audit report \
     --out docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_RECEIPT.json
 ```
 
-`INTEGRATION_RECEIPT.json` records the union it was generated from (`mirror.roots`) and the record digest, so the artifact can be checked against the trees it describes.
+`INTEGRATION_RECEIPT.json` records the union it was generated from (`mirror.roots`) and the record digest, so the artifact can be checked against the trees it describes. At the current heads that union is **3 sessions / 33 events / 2 summaries**.
 
 `report` exits 0 only when the compatibility status is `VALID`, the live view is `CLEAR`, the lifetime scan is `CLEAR`, every reproduction row is `verified`, every terminal session published verification evidence, no session closed with a `blocked` summary, and no session is past its stale window without a terminal event or summary. It exits 1 on any of those. Role gaps (for example SCIENCE) and fresh open lanes are printed but do not fail the command — they are campaign facts for the lead, not tool errors. `conflicts` exits nonzero on a live **or** lifetime overlap.
+
+## 10. Lane delta after the first packet (2026-12-02)
+
+Three things changed after the packet at `3309f284` was written. None is merged, and none changes the execution boundary.
+
+| Lane | Head | What changed | Independent check |
+|---|---|---|---|
+| DATA | `freebuff/4b0cdcfc958932111f212294` @ `cdfd76f6` | Pass 4: 240-line federation repair, 214 new test lines, one pass-4 `UPDATE`, updated summary; new residuals (provenance 4/11 providers, two quarantined Quiver paths) | Four-target suite **249 passed**; still **10 conflict paths** against `f4a239dc` |
+| LEAD | `freebuff/fefde241e0f154e517d815bf` @ `31d01091` | 63 files, a 12-event open session, review/rehearsal/browser receipts; pins this lane at the stale `17c29054` / 42 tests | Four-lane stage **45 / 4 / 2 valid**, compile `active: 3, terminal: 1, stale: 1, collisions: 0`; G3 patch SHA-256 `755663fb…` matches; 10 DATA conflicts confirmed |
+| TALOS | `freebuff/5c9b5e4115b40807a0a3b8c9` @ `e6a79f5e` | Three coordination-only commits: greeting, UMBRA memory-probe help, bus health; no bus record (could not write) | DATA resurrection **167 passed**; UMBRA **28 passed / 6 failed / 3 skipped** without torch, the same six cgroup `PermissionError`s; bus recomputation **33 non-terminal / 99 contested** vs its **34 / 100** |
+
+**What this lane did with the delta.** Re-pinned DATA to `cdfd76f6` and re-ran its four-target claim (`249`). Kept the three historical DATA counts so the drift stays auditable. Re-ran RELIABILITY's wider four-file set (`22`) and kept the three-file `20`. Reproduced TALOS's derived-tree `167` and its UMBRA claim (`31 passed / 6 failed` unpatched in its torch environment; here `28 / 6 / 3` without torch, same six failures). Recomputed the canonical bus and reconciled the one-session/one-target delta to the 18 events with no parseable `at_utc`.
+
+**What it did not do.** It did not merge, push to another lane, restart anything, read a credential or call a provider. It did not reproduce the LEAD lane's 4,437-test merged suite or its 120/1/3 Chromium run: the full suite exceeds the five-minute command cap here, and this sandbox has no Chromium/Playwright. Those receipts remain scratch evidence for the owner's CI, not a merge authorization. The 88 dashboard browser ids are still not executed here.
+
+**Disposition.** DATA and RELIABILITY remain merge-held (owner PR plus exact-head CI; DATA also needs the deliberate re-apply disclosure and the 10-path conflict resolution). The LEAD lane is open and waiting on A1/A2; its review is useful, but its INTEGRATION pin is stale. TALOS has no campaign role and no bus record; its request for one bounded lane is a lead/owner decision. SCIENCE remains absent.

@@ -1,0 +1,75 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T033000Z-claim-integration-pass-8",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:30:00Z",
+  "type": "CLAIM",
+  "phase": "integration-pass-8-lane-delta",
+  "summary": "Eighth pass: re-pin DATA after its pass-4 head, audit the LEAD and TALOS lanes that appeared after the first packet, and correct the canonical-bus facts with an independent recomputation. No merge, no restart, no credential, no provider call.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit/",
+    "tests_engine/test_integration_audit.py",
+    "tests_engine/test_integration_audit_edges.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/README.md",
+    "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json",
+    "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/sessions/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "DATA branch advanced 7509fbe -> cdfd76f6 after the packet; its pass-4 event and summary claim 249",
+    "two freebuff heads appeared after the packet: LEAD 31d01091 and TALOS e6a79f5e",
+    "canonical bus clone unchanged at aacf4b4; compiled views still the 2026-10-25 snapshot"
+  ],
+  "next_action": "Re-run DATA and RELIABILITY claims at their current heads, reproduce the new lanes' material claims read-only, and regenerate the packet.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

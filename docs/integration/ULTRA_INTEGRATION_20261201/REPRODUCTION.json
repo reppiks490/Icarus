@@ -11,7 +11,7 @@
     "skipped": 0,
     "expected_passed": 178,
     "matches": true,
-    "note": "Reproduced on a detached worktree of the lane branch before its final pass."
+    "note": "Reproduced on a detached worktree of the lane branch before its final pass. Historical row."
   },
   {
     "kind": "external_claim",
@@ -25,7 +25,7 @@
     "skipped": 0,
     "expected_passed": 213,
     "matches": true,
-    "note": "Exact final-head claim; the summary's own evidence line names the same four targets."
+    "note": "Exact final-head claim; the summary's own evidence line names the same four targets. Historical row."
   },
   {
     "kind": "external_claim",
@@ -39,7 +39,21 @@
     "skipped": 0,
     "expected_passed": 234,
     "matches": true,
-    "note": "Current head. The same command returned 213 at 41737dbf and 178 at d1f56d0e; every count matched the head it ran on, which is why evidence lines must name a revision."
+    "note": "Superseded by pass 4 at cdfd76f6. The same command returned 213 at 41737dbf and 178 at d1f56d0e; every count matched the head it ran on, which is why evidence lines must name a revision."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "DATA pass 4 (current head): 249 passed across discovery registry, provider readiness, bus records and catalog ingest",
+    "lane": "DATA",
+    "revision": "freebuff/4b0cdcfc958932111f212294@cdfd76f6",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 249,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 249,
+    "matches": true,
+    "note": "Current head: closes catalog admission and replay-location holes. Reproduced on a fresh detached worktree; the lane's pass-4 event and summary claim the same count."
   },
   {
     "kind": "baseline",
@@ -78,7 +92,7 @@
   },
   {
     "kind": "external_claim",
-    "claim": "RELIABILITY regression set: workflow hardening, supervisor recovery and ingress guards",
+    "claim": "RELIABILITY regression set: workflow hardening, supervisor recovery and ingress guards (three-file subset)",
     "lane": "RELIABILITY",
     "revision": "freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
     "command": "pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py",
@@ -88,10 +102,24 @@
     "skipped": 0,
     "expected_passed": 20,
     "matches": true,
-    "note": "Run in a worktree of the reliability branch with the same venv; 20 passed in 7.88s."
+    "note": "Run in a worktree of the reliability branch with the same venv; 20 passed in 7.88s. The wider four-file set below is the complete claim."
   },
   {
     "kind": "external_claim",
+    "claim": "RELIABILITY regression set including push egress: 22 passed",
+    "lane": "RELIABILITY",
+    "revision": "freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
+    "command": "pytest tests_engine/test_ingress_resource_guards.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_workflow_hardening.py tests_engine/test_push_egress.py",
+    "exit_code": 0,
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 22,
+    "matches": true,
+    "note": "Wider four-file set; the first packet's 20 was the same run without tests_engine/test_push_egress.py. Re-run at 05b5a4fd in 10.67s."
+  },
+  {
+    "kind": "baseline",
     "claim": "Same discovery scope on the advanced main head, one catalog receipt past the pinned base",
     "lane": "main",
     "revision": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
@@ -103,5 +131,19 @@
     "expected_passed": 136,
     "matches": true,
     "note": "368ca57f is an ancestor; the only intervening commit adds one catalog receipt JSON. DATA and RELIABILITY content are still absent from main."
+  },
+  {
+    "kind": "derived_tree",
+    "claim": "The reverted DATA repair passes on current main when only its hunks are re-applied",
+    "lane": "main+6c377c33",
+    "revision": "f4a239dc + 6c377c33 (derived worktree; not a branch head)",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 167,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 167,
+    "matches": true,
+    "note": "git cherry-pick -n 6c377c33 onto f4a239dc reproduces TALOS's resurrection audit exactly. This is evidence about the revert, not authorization to restore it; the current DATA branch is the fuller path."
   }
 ]

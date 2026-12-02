@@ -1,0 +1,47 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T033100Z-update-integration-lane-delta",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:31:00Z",
+  "type": "UPDATE",
+  "phase": "integration-pass-8-findings",
+  "summary": "Pass-8 findings: DATA 249 at cdfd76f6; RELIABILITY 22 on its four-file set; the reverted DATA repair still passes 167/167 on f4a239dc; TALOS's UMBRA 31/6 claim reproduces as 28 passed/6 failed/3 skipped without torch, same six cgroup failures; the LEAD lane still produces 10 DATA conflict paths and its G3 patch hash matches; the canonical bus has 33 non-terminal sessions and 99 contested targets against the compiled 26 and 0. Staged campaign union is 33 events/3 sessions/2 summaries (45/4/2 with LEAD), both valid, collisions 0.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "249 passed: DATA four-target suite at freebuff/4b0cdcfc958932111f212294@cdfd76f6",
+    "22 passed: RELIABILITY four-file regression set at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (20 on the three-file subset)",
+    "167 passed: f4a239dc + only 6c377c33 hunks, reproducing TALOS's derived-tree resurrection claim",
+    "28 passed/6 failed/3 skipped: UMBRA five-file suite at 06fbb2a3 without torch; all six failures are the same delegated-cgroup PermissionError",
+    "10 conflict paths: DATA cdfd76f6 -> f4a239dc (3 modify/delete, 7 content)",
+    "G3 patch SHA-256 755663fb... matches the LEAD lane's claim",
+    "canonical bus: 402/420 events parseable; 26 terminal/33 non-terminal sessions; 449 distinct non-terminal targets, 99 contested; hottest paths 6 sessions each",
+    "canonical stage: 33 events/3 sessions/2 summaries valid, active 2/terminal 1/stale 1/collisions 0; with LEAD 45/4/2, active 3/terminal 1/stale 1"
+  ],
+  "next_action": "Fold the delta into the plan, reproduction table, owner actions and handoffs, regenerate the receipt, and rerun the gate.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

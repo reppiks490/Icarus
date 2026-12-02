@@ -19,6 +19,10 @@ coordination/outbox/<lane-label>/                  # RELIABILITY lane
   session.json
   events/*.json
   README.md
+
+coordination/lead-20261201/bus/                    # LEAD lane (its own branch)
+  sessions/<session_id>.json
+  events/YYYY/MM/DD/<session_id>/…
 ```
 
 All three shapes carry the same v2 records. `icarus_control.integration_audit` reads all of them; anything
@@ -37,8 +41,11 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured for the three-lane union: `{"events": 29, "sessions": 3, "summaries": 2, "valid": true}`,
-`active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs.
+Measured at the current heads: **33 events / 3 sessions / 2 summaries, valid**; compile `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **45 / 4 / 2** and
+`active: 3, terminal: 1, stale: 1`. `active` is not unfinished work: DATA posted a pass-4 `UPDATE` after
+its `COMPLETE`, RELIABILITY's handoffs follow its `COMPLETE`, and the LEAD lane is deliberately open. The
+fabric has no "complete plus later record" state; role receipts still call DATA and RELIABILITY terminal
+because no later `CLAIM`/`PLAN` reopened them and their summaries are `complete`.
 
 Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are
 `UNREADABLE`, never `VALID`):
@@ -52,17 +59,20 @@ python -m icarus_control.integration_audit report    --mirror coordination/bus  
                                                                                    # summary, and no stale non-terminal session
 ```
 
-A completed lane whose `COMPLETE` is followed only by handoffs is terminal for role receipts; it still
-compiles as `active` in the canonical fabric. A summary does not make a lane terminal if a later
+A completed lane whose `COMPLETE` is followed only by handoffs or an `UPDATE` is terminal for role receipts;
+it still compiles as `active` in the canonical fabric. A summary does not make a lane terminal if a later
 `CLAIM`/`PLAN` reopened it. Reproduction rows with no counts are `unverifiable`, never verified.
 
 ## Measured merge incompatibilities
 
-A merged tree with all three lanes fails three assertions in the DATA lane's own
-`tests_engine/test_coordination_bus_records.py` even though every record validates (`3 failed, 3 passed`):
+Merging DATA `cdfd76f6` into `f4a239dc` produces **10 conflict paths** (3 modify/delete, 7 content); the
+count is unchanged from `7509fbe`. A merged tree with all three lanes also fails three assertions in the
+DATA lane's own `tests_engine/test_coordination_bus_records.py` even though every record validates
+(`3 failed, 3 passed`):
 
-1. **Index shape.** `INDEX.json` is `icarus-coordination-index-v1`, single-session, and
-   `test_index_lists_every_mirrored_record` asserts `listed == actual` over every record.
+1. **Index shape.** `INDEX.json` is `icarus-coordination-index-v1`, single-session (DATA's current file lists
+   10 events and no sessions), and `test_index_lists_every_mirrored_record` asserts `listed == actual` over
+   every record.
 2. **Session extras.** `test_session_records_are_valid` requires `publication_channel` and `canonical_bus`,
    which the canonical session schema does not define; RELIABILITY's `session.json` omits them.
 3. **Secret regex false positive.** `test_mirrored_records_carry_no_credential_material` matches the prose
@@ -84,9 +94,15 @@ test file passes `6 passed`. The widenings are in
 Measured on the canonical clone: it holds 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`,
 `index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation. `validate` and
 `compile` abort on a legacy licensing event that lists 11 `repos` with unqualified `paths` and empty
-`targets`, and 33 legacy records lack required shape. The maintenance workflow validates the whole tree
-before pushing, so any relay must first repair or scope those records. The union in this packet was
-validated against a staged subset, not against the canonical tree as it stands.
+`targets`, and 33 legacy records lack required shape. Recomputed from the immutable events (402 of 420
+carry a parseable `at_utc`), **33 sessions are non-terminal** and **99 distinct targets are held by more
+than one non-terminal session**, against the compiled `26` and `0`; the hottest paths are
+`icarus_engine/dashboard.html`, `server.py` and `world-immersion.js` at six sessions each. TALOS measured
+34 / 100; the delta is consistent with the 18 undated legacy events. Run over the canonical coordination
+directory, this auditor reports **75 lifetime collision entries across 56 sessions** and exits 1. The
+maintenance workflow validates the whole tree before pushing, so any relay must first repair or scope those
+records. The union in this packet was validated against a staged subset, not against the canonical tree as
+it stands.
 
 Point the auditor at the coordination directory, not the repository root:
 `--mirror /path/to/icarus-owner-actions/coordination`.

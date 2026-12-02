@@ -1,0 +1,39 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T033200Z-complete-integration-pass-8",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:32:00Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-8",
+  "summary": "INTEGRATION pass 8 terminal. DATA re-pinned to cdfd76f6 (249) with 10 conflicts unchanged; RELIABILITY 22; derived resurrection 167; LEAD and TALOS audited read-only; canonical bus recomputed to 33 non-terminal/99 contested; campaign union 33 events/3 sessions/2 summaries valid, live and lifetime CLEAR; report exits 0; DATA/RELIABILITY/INTEGRATION terminal, SCIENCE absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "report exit 0 over the three lanes; receipt regenerated over 33 events/3 sessions/2 summaries",
+    "plan section 10 and owner actions A10/A11 record the DATA revert, the two new lanes and the stale LEAD pin",
+    "canonical staged union valid at 33/3/2 and 45/4/2 with LEAD; collisions 0 in both"
+  ],
+  "next_action": "Lead re-reads this branch at 3309f284, decides A2/A10/A11 with the owner, and relays the union once the canonical tree is repaired or the relay is scoped.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}
