@@ -1,6 +1,6 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-02T04:55Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
+Status clock: `2026-12-02T05:10Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 
@@ -15,7 +15,7 @@ Status clock: `2026-12-02T04:55Z`. Base `main` `f4a239dc`. Pins refer to the `20
 | L7 | Re-read this lane at its pass-12 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 65 tests, the package split, three gate probes and the session-terminality warning fix. Evidence is additive, not contradictory |
 | L8 | Do not treat the scratch merged suite or browser run as merge authority | **stated, not green** | 4,437/27/0 non-browser on a scratch merged tree and 120/1/3 Chromium are lead receipts; this sandbox reproduced neither (no Chromium, full suite over the command cap). Owner CI remains the gate |
 | L9 | Do not describe `HEAD` as the running release | **lineage fact** | `README.md`/`START_HERE.md` pin `a21507b8` (2026-10-25); **1,490 commits** and 2,902 added files through `3b5eb8b`, zero tags, root docs last touched `344d06a7` 48 minutes after the pin. Read `HISTORY.md` §4.1 and decide A13 |
-| L10 | Do not merge/port the four lane branches or the cloud snapshot without lane-specific verification | **unmerged work** | At `05:05:08Z`, 82 commits outside local HEAD: LEAD +20, DATA +13, RELIABILITY +12 (`f6dc8f8a`), SCIENCE +32; 215 branch-file changes (+13,923/−443); the 44-event receipt covers DATA/RELIABILITY only; `39c256ad` adds an 86-file desktop snapshot. See `HISTORY.md` §8 and A14 |
+| L10 | Do not merge/port the four lane branches or the cloud snapshot without lane-specific verification | **unmerged work** | At `05:10:18Z`, 83 commits outside local HEAD: LEAD +20, DATA +13, RELIABILITY +13 (`4430b009`), SCIENCE +32; 215 branch-file changes (+13,948/−443); the 44-event receipt covers DATA/RELIABILITY only; `39c256ad` adds an 86-file desktop snapshot. See `HISTORY.md` §8 and A14 |
 
 ## To SCIENCE
 

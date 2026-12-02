@@ -3,7 +3,7 @@
 Worker: INTEGRATION worker 4 of 4 (session `freebuff-20261201-integration-worker-4`).
 Branch: `freebuff/ec5684fd0f1022bdd8ab016d` (never `main`).
 Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3`. Remote `main` then advanced to `f4a239dc12b1e056e1d06f4c03aba898c890072a` — one intervening commit, `research: refresh discovery catalogs catalog-registry-46765911186-1 [skip ci]`, which adds one catalog receipt JSON and changes no source, test, config or coordination path. `368ca57f` is an ancestor of `f4a239dc`; this branch merges into the new head cleanly (scratch worktree, zero conflicted paths) because every file here is an addition.
-Status clock: `2026-12-02T04:55Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
+Status clock: `2026-12-02T05:10Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
 
 Method: offline reads, independent test execution, and the canonical bus validator. No provider request, no credential read, no runtime start/restart, no broker/live path, no merge, and no push to `main`.
 
@@ -178,7 +178,7 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 
 **Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the HEAD ancestry:
 4,828 commits from `312ff258` to `3b5eb8b`, nine author identities, 325 merges, zero tags, 72 days.
-At `2026-12-02T05:05:08Z` the ref snapshot saw `git rev-list --all` = 4,914 against local HEAD 4,832: **82 commits outside HEAD** (77 lane + 5 cloud), summarized in `HISTORY.md` §8. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
+At `2026-12-02T05:10:18Z` the ref snapshot saw `git rev-list --all` = 4,916 against local HEAD 4,833: **83 commits outside HEAD** (78 lane + 5 cloud), summarized in `HISTORY.md` §8. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
 compile `active: 1, terminal: 2, stale: 0` (`56 / 4 / 2` with LEAD).
 
 ## 11. Repository lineage (`312ff258` → `3b5eb8b`)
@@ -197,7 +197,7 @@ whole HEAD ancestry, not the December campaign.
 - **The repository is mostly evidence.** 4,984 of 6,085 files (81.9%) and 2,644 of 4,828 commits (54.8%)
   live under `automation_intelligence/`; November is 1,130/1,131 github-actions commits. A file or commit
   count about “Icarus” is an evidence-plane count unless the runtime surface is named.
-- **HEAD is not the union.** At the `05:05:08Z` ref snapshot, 82 commits sit outside local HEAD. Four lane tips are not ancestors of `3b5eb8b`: LEAD `31d01091` (+20 commits, 28 coordination files), DATA `47c1ab68` (+13, 30 files/6 engine), RELIABILITY `f6dc8f8a` (+12, 100 files/41 engine/16 workflows) and SCIENCE `0b42dcaf` (+32, 57 files/17 engine). Together they are 77 commits and 215 branch-file changes (+13,923/−443). Five cloud-landing commits add one 86-file desktop snapshot and four empty markers. The 44-event receipt mirrors DATA/RELIABILITY, not LEAD/SCIENCE. See `HISTORY.md` §8, A14 and L10.
+- **HEAD is not the union.** At the `05:10:18Z` ref snapshot, 83 commits sit outside local HEAD. Four lane tips are not ancestors of `3b5eb8b`: LEAD `31d01091` (+20 commits, 28 coordination files), DATA `47c1ab68` (+13, 30 files/6 engine), RELIABILITY `4430b009` (+13, 100 files/41 engine/16 workflows) and SCIENCE `0b42dcaf` (+32, 57 files/17 engine). Together they are 78 commits and 215 branch-file changes (+13,948/−443). Five cloud-landing commits add one 86-file desktop snapshot and four empty markers. The 44-event receipt mirrors DATA/RELIABILITY, not LEAD/SCIENCE. See `HISTORY.md` §8, A14 and L10. `python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json` is the drift detector; a nonzero exit means a lane moved and the snapshot must be refreshed.
 - **The DATA revert was a 34-second relocation.** `6c377c33` landed at 18:22:57Z and `368ca57f` reverted it
   at 18:23:31Z, same author, no reason recorded. `d1f56d0e` descends from `6c377c33`, not from the revert,
   so the repair was moved off `main` and then rebuilt on the DATA branch to 259 tests — it was not

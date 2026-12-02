@@ -10,6 +10,7 @@ from typing import Any, Iterable, Mapping
 
 from ..canonical import CanonicalizationError, load_json, sha256_digest
 from .index import build_index
+from .refs import check_refs, snapshot_refs
 from .records import (
     DEFAULT_MIRROR,
     ROLES,
@@ -291,6 +292,30 @@ def cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_refs(args: argparse.Namespace) -> int:
+    if args.check:
+        document = load_json(Path(args.check))
+        if not isinstance(document, dict):
+            raise ValueError("--check must contain a JSON object")
+        problems = check_refs(Path("."), document, args.base)
+        print(json.dumps({
+            "ok": not problems,
+            "check": args.check,
+            "issues": problems,
+        }, sort_keys=True, indent=2))
+        return 1 if problems else 0
+    snapshot = snapshot_refs(Path("."), args.base or "HEAD")
+    payload = json.dumps(snapshot, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+    if args.out:
+        target = Path(args.out)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(payload, encoding="utf-8")
+        print(f"wrote {target} ({snapshot['outside_head']['commits']} outside HEAD)")
+    else:
+        print(payload, end="")
+    return 0
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     reproduction: list[Mapping[str, Any]] = []
     if args.reproduction:
@@ -368,6 +393,12 @@ def build_parser() -> argparse.ArgumentParser:
     index = sub.add_parser("index", parents=[common], help="build a multi-session mirror index")
     index.add_argument("--out", default=None)
     index.set_defaults(fn=cmd_index)
+
+    refs = sub.add_parser("refs", help="snapshot or check refs outside HEAD")
+    refs.add_argument("--base", default=None, help="base revision for ahead/behind (default HEAD)")
+    refs.add_argument("--check", default=None, help="compare a HISTORY.json snapshot and exit 1 on drift")
+    refs.add_argument("--out", default=None)
+    refs.set_defaults(fn=cmd_refs)
 
     report = sub.add_parser("report", parents=[common], help="write the integration packet")
     report.add_argument("--out", default=None)

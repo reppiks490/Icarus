@@ -37,6 +37,7 @@ from .records import (
     mirror_warnings,
     validate_mirror,
 )
+from .refs import check_refs, snapshot_refs
 from .reservations import compile_reservations, find_conflicts
 from .roles import role_receipts
 
@@ -56,6 +57,7 @@ __all__ = [
     "authority_declarations",
     "build_index",
     "build_parser",
+    "check_refs",
     "cmd_conflicts",
     "cmd_index",
     "cmd_report",
@@ -68,5 +70,6 @@ __all__ = [
     "mirror_warnings",
     "parse_now",
     "role_receipts",
+    "snapshot_refs",
     "validate_mirror",
 ]

@@ -343,16 +343,16 @@
   ],
   "scope": {
     "kind": "HEAD ancestry plus a timestamped out-of-HEAD ref snapshot",
-    "all_refs_commits": 4914,
-    "outside_head_commits": 82,
-    "note": "HEAD ancestry is measured at 3b5eb8b; the 82 out-of-HEAD commits are a separate timestamped ref snapshot in outside_head, not excluded. head/commits/file counts stay at the measured 3b5eb8b line.",
+    "all_refs_commits": 4916,
+    "outside_head_commits": 83,
+    "note": "HEAD ancestry is measured at 3b5eb8b; the 83 out-of-HEAD commits are a separate timestamped ref snapshot in outside_head, not excluded",
     "measured_at_commit": "3b5eb8b",
-    "observed": "HEAD ancestry at 3b5eb8b; refs at 2026-12-02T05:05:08Z",
+    "observed": "HEAD ancestry at 3b5eb8b; refs at 2026-12-02T05:10:18Z",
     "head_base": "3b5eb8b",
     "head_ancestry_commits": 4828,
-    "local_head_commits": 4832,
-    "refs_observed_at_utc": "2026-12-02T05:05:08Z",
-    "local_head_at_snapshot": "248876268d810d922a9bc5ea76e7a05633f5b621"
+    "local_head_commits": 4833,
+    "refs_observed_at_utc": "2026-12-02T05:10:18Z",
+    "local_head_at_snapshot": "13d6bc0ebf2974caed18a69ce0e2157d099821dc"
   },
   "delivery": {
     "state": "local",
@@ -362,12 +362,12 @@
   },
   "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations",
   "outside_head": {
-    "commits": 82,
-    "lane_commits": 77,
+    "commits": 83,
+    "lane_commits": 78,
     "cloud_commits": 5,
-    "branch_commits_sum": 77,
+    "branch_commits_sum": 78,
     "file_changes": 215,
-    "insertions": 13923,
+    "insertions": 13948,
     "deletions": 443,
     "overlaps": {
       "data_reliability": 1,
@@ -416,15 +416,15 @@
       {
         "name": "RELIABILITY",
         "ref": "freebuff/icarus-reliability-audit-and-claim",
-        "tip": "f6dc8f8a",
-        "ahead": 12,
+        "tip": "4430b009",
+        "ahead": 13,
         "behind": 15,
         "authors": {
           "Buffy (Codebuff)": 8,
-          "reppiks490": 4
+          "reppiks490": 5
         },
         "files_changed": 100,
-        "insertions": 4799,
+        "insertions": 4824,
         "deletions": 228,
         "areas": {
           "icarus_engine": 41,
@@ -475,6 +475,7 @@
       "note": "transport snapshot, including a desktop ZIP and alternate docs; not lane work"
     },
     "receipt_coverage": "44-event receipt mirrors DATA and RELIABILITY; LEAD and SCIENCE are absent",
-    "not_ancestor_of_head": true
+    "not_ancestor_of_head": true,
+    "check_command": "python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json"
   }
 }
