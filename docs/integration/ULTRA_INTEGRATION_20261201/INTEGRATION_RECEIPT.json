@@ -1,4 +1,5 @@
 {
+  "authority_violations": [],
   "blocked_sessions": [],
   "compatibility": {
     "checked": [
@@ -22,16 +23,16 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-02T03:40:00Z",
+  "generated_at_utc": "2026-12-02T03:58:00Z",
   "incomplete_sessions": [],
   "mirror": {
     "counts": {
-      "events": 33,
+      "events": 35,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:f47ad63b84eeb042d47d1816a0abd7eb4c4e28cdf9a2380ed217896c01b95ead",
+    "record_digest": "sha256:d3075dd25dfa6d7526725303ecb9f16dd993e09261f95956e7549b23685b5431",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -40,7 +41,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:95d4755603e4e7f4578eb8c588c7b64c72ccae48d13fa6841c23e5a388085949",
+  "packet_digest": "sha256:1d37358fb39837086b4812c951c6798d141eec3ffb881b55bab9f7b34da6b2ff",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -292,18 +293,20 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 18,
+      "event_count": 20,
       "evidence": [
-        "[summary 2026-12-02T03:32:00Z] 60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
-        "[summary 2026-12-02T03:32:00Z] 249 passed reproduced at freebuff/4b0cdcfc958932111f212294@cdfd76f6; 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
-        "[summary 2026-12-02T03:32:00Z] 22 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (20 on the three-file subset)",
-        "[summary 2026-12-02T03:32:00Z] 167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
-        "[summary 2026-12-02T03:32:00Z] 28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
-        "[summary 2026-12-02T03:32:00Z] DATA cdfd76f6 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
-        "[summary 2026-12-02T03:32:00Z] canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
-        "[summary 2026-12-02T03:32:00Z] staged campaign union: 3 sessions, 33 events, 2 summaries, valid, live and lifetime CLEAR; with the LEAD lane 4/45/2 and compile collisions 0",
-        "[summary 2026-12-02T03:32:00Z] main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
-        "[summary 2026-12-02T03:32:00Z] report exit 0 at 2026-12-02T03:40Z over the three lanes; receipt regenerated",
+        "[summary 2026-12-02T03:52:00Z] 62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[summary 2026-12-02T03:52:00Z] new probes: execution_authorized=true in session/event/summary is INVALID and report exits 1; paths without targets warns and report exits 1",
+        "[summary 2026-12-02T03:52:00Z] 249 passed reproduced at freebuff/4b0cdcfc958932111f212294@cdfd76f6; 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
+        "[summary 2026-12-02T03:52:00Z] 22 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (20 on the three-file subset)",
+        "[summary 2026-12-02T03:52:00Z] 167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
+        "[summary 2026-12-02T03:52:00Z] 28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
+        "[summary 2026-12-02T03:52:00Z] 15 passed: OMNIGENESIS recovery suite at 4753484, the head TALOS cites for its pass-9 E2E",
+        "[summary 2026-12-02T03:52:00Z] DATA cdfd76f6 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
+        "[summary 2026-12-02T03:52:00Z] canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
+        "[summary 2026-12-02T03:52:00Z] staged campaign union: 3 sessions, 35 events, 2 summaries, valid, live and lifetime CLEAR; with the LEAD lane 4/47/2 and compile collisions 0",
+        "[summary 2026-12-02T03:52:00Z] main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
+        "[summary 2026-12-02T03:52:00Z] report exit 0 at 2026-12-02T03:58Z over the three lanes; receipt regenerated",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "[2026-12-01T19:23:10Z CLAIM] DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -374,7 +377,18 @@
         "[2026-12-02T03:32:00Z COMPLETE] 60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "[2026-12-02T03:32:00Z COMPLETE] report exit 0 over the three lanes; receipt regenerated over 33 events/3 sessions/2 summaries",
         "[2026-12-02T03:32:00Z COMPLETE] plan section 10 and owner actions A10/A11 record the DATA revert, the two new lanes and the stale LEAD pin",
-        "[2026-12-02T03:32:00Z COMPLETE] canonical staged union valid at 33/3/2 and 45/4/2 with LEAD; collisions 0 in both"
+        "[2026-12-02T03:32:00Z COMPLETE] canonical staged union valid at 33/3/2 and 45/4/2 with LEAD; collisions 0 in both",
+        "[2026-12-02T03:50:00Z UPDATE] audit probe closed: execution_authorized=true in a session, event or summary makes compatibility INVALID, fills authority_violations and exits report 1",
+        "[2026-12-02T03:50:00Z UPDATE] audit probe closed: paths without targets emits a warning and report exits 1; lifetime stays CLEAR, which is exactly the evasion the warning gate blocks",
+        "[2026-12-02T03:50:00Z UPDATE] 62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[2026-12-02T03:50:00Z UPDATE] TALOS head dd267ba9 adds an OMNIGENESIS missing-worker E2E; tests_engine/test_omnigenesis_constellation_recovery.py at 4753484: 15 passed in 1.89s",
+        "[2026-12-02T03:50:00Z UPDATE] TALOS outbox HANDOFF at_utc 2026-12-02T09:00:00Z is future-dated against the 03:58Z audit clock; no session or summary accompanies it",
+        "[2026-12-02T03:50:00Z UPDATE] docs corrected: package directory not deleted module file; four historical DATA heads; current head labels",
+        "[2026-12-02T03:52:00Z COMPLETE] 62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[2026-12-02T03:52:00Z COMPLETE] report exit 0 over the three lanes; receipt regenerated over 35 events/3 sessions/2 summaries",
+        "[2026-12-02T03:52:00Z COMPLETE] new probes: execution authority true is INVALID and exits 1; paths without targets warns and exits 1",
+        "[2026-12-02T03:52:00Z COMPLETE] canonical stage re-checked after the pass-9 records: 3 sessions and, with LEAD, 4 sessions; collisions 0",
+        "[2026-12-02T03:52:00Z COMPLETE] docs corrected: package path, four DATA heads, pass-9 head labels"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
@@ -633,7 +647,7 @@
           "repo": "reppiks490/Icarus"
         }
       ],
-      "last_event_at_utc": "2026-12-02T03:32:00Z",
+      "last_event_at_utc": "2026-12-02T03:52:00Z",
       "latest_type": "COMPLETE",
       "lifetime_mode": "independent",
       "reserved_targets": [],

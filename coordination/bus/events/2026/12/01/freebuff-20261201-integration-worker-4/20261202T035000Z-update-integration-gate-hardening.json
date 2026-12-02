@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T035000Z-update-integration-gate-hardening",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:50:00Z",
+  "type": "UPDATE",
+  "phase": "integration-pass-9-gate-hardening",
+  "summary": "Post-audit gate hardening: a lane record that declares execution_authorized other than false is now INVALID and listed under authority_violations; any compatibility warning is exit-failing, so a reservation written as paths without targets can no longer read as lifetime CLEAR. Two probes added (62 tests). TALOS re-pinned at dd267ba9: its OMNIGENESIS recovery claim reproduces 15/15 at 4753484, and its outbox HANDOFF is future-dated at 2026-12-02T09:00:00Z and is not a session/summary.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "audit probe closed: execution_authorized=true in a session, event or summary makes compatibility INVALID, fills authority_violations and exits report 1",
+    "audit probe closed: paths without targets emits a warning and report exits 1; lifetime stays CLEAR, which is exactly the evasion the warning gate blocks",
+    "62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "TALOS head dd267ba9 adds an OMNIGENESIS missing-worker E2E; tests_engine/test_omnigenesis_constellation_recovery.py at 4753484: 15 passed in 1.89s",
+    "TALOS outbox HANDOFF at_utc 2026-12-02T09:00:00Z is future-dated against the 03:58Z audit clock; no session or summary accompanies it",
+    "docs corrected: package directory not deleted module file; four historical DATA heads; current head labels"
+  ],
+  "next_action": "Regenerate the receipt, verify both probes and the current stage counts, then re-audit.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

@@ -70,6 +70,14 @@ def _safe_string_list(value: Any, label: str) -> list[str]:
     return list(value)
 
 
+def _require_execution_disabled(doc: Mapping[str, Any]) -> None:
+    """A lane may carry the flag, but only as false; the audit grants no authority."""
+    if "execution_authorized" in doc and doc["execution_authorized"] is not False:
+        raise ValueError(
+            f"execution_authorized must be false, not {doc['execution_authorized']!r}"
+        )
+
+
 def _overlap(left: str, right: str) -> bool:
     """Ancestor-directory reservation on normalized paths.
 
@@ -332,6 +340,7 @@ def validate_mirror(mirror: Mapping[str, Any]) -> list[str]:
             _safe_repo(doc.get("home_repo"), "home_repo")
             _safe_string_list(doc.get("capabilities"), "capabilities")
             _safe_string_list(doc.get("initial_dependencies"), "initial_dependencies")
+            _require_execution_disabled(doc)
         except ValueError as exc:
             errors.append(f"{label}: {exc}")
 
@@ -360,6 +369,7 @@ def validate_mirror(mirror: Mapping[str, Any]) -> list[str]:
                 raise ValueError("duplicate repositories in repos")
             for field in ("dependencies", "evidence", "cooperates_with"):
                 _safe_string_list(doc.get(field), field)
+            _require_execution_disabled(doc)
             paths = doc.get("paths") or []
             if not isinstance(paths, list):
                 raise ValueError("paths must be a list")
@@ -407,10 +417,27 @@ def validate_mirror(mirror: Mapping[str, Any]) -> list[str]:
             if doc.get("result") not in SUMMARY_RESULTS:
                 raise ValueError(f"invalid summary result {doc.get('result')!r}")
             _safe_string_list(doc.get("evidence"), "evidence")
+            _require_execution_disabled(doc)
         except ValueError as exc:
             errors.append(f"{label}: {exc}")
 
     return errors
+
+
+def authority_declarations(mirror: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """List every record that declares execution authority other than false."""
+    found: list[dict[str, Any]] = []
+    for kind, label in (("sessions", "session"), ("summaries", "summary")):
+        for sid, doc in sorted((mirror.get(kind) or {}).items()):
+            value = doc.get("execution_authorized", None)
+            if value is not None and value is not False:
+                found.append({"record": f"{label} {sid}", "value": value})
+    for item in mirror.get("events") or []:
+        doc = item.get("doc") or {}
+        value = doc.get("execution_authorized", None)
+        if value is not None and value is not False:
+            found.append({"record": f"event {doc.get('event_id')}", "value": value})
+    return found
 
 def mirror_warnings(mirror: Mapping[str, Any]) -> list[str]:
     """Record shapes that are legal but weaker than they look."""

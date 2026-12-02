@@ -19,6 +19,7 @@ from icarus_control.integration_audit import (
     find_conflicts,
     load_mirror,
     main,
+    mirror_warnings,
     role_receipts,
     validate_mirror,
 )
@@ -395,3 +396,57 @@ def test_reproduction_verdict_requires_both_counts(tmp_path: Path) -> None:
     verdicts = [row["verdict"] for row in packet["reproduction"]]
     assert verdicts == ["verified", "unverifiable", "mismatch"]
     assert len(packet["reproduction_failures"]) == 2
+
+
+def _completed_lane(root: Path, *, paths_only: bool = False) -> str:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(root, sid)
+    if paths_only:
+        _event(root, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+               paths=["icarus_engine/whole_directory/"])
+    else:
+        _event(root, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+               targets=[_target("docs/integration/")])
+    _event(root, sid, "20261201T183000Z-complete", "COMPLETE", "2026-12-01T18:30:00Z")
+    _summary(root, sid, completed="2026-12-01T18:30:00Z")
+    return sid
+
+
+def test_execution_authorized_true_is_invalid_and_fails_report(tmp_path: Path, capsys) -> None:
+    clean = tmp_path / "clean"
+    _completed_lane(clean)
+    assert validate_mirror(load_mirror(clean)) == []
+    assert main(["report", "--mirror", str(clean), "--now", "2026-12-01T19:00:00Z"]) == 0
+
+    for kind in ("sessions", "events", "summaries"):
+        root = tmp_path / f"bad-{kind}"
+        _completed_lane(root)
+        for path in (root / kind).rglob("*.json"):
+            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc["execution_authorized"] = True
+            path.write_text(json.dumps(doc), encoding="utf-8")
+        errors = validate_mirror(load_mirror(root))
+        assert any("execution_authorized must be false" in error for error in errors), kind
+
+    bad = tmp_path / "bad-events"
+    packet = audit(bad, now=NOW)
+    assert packet["compatibility"]["status"] == "INVALID"
+    assert any(item["record"].startswith("event ") for item in packet["authority_violations"])
+    capsys.readouterr()
+    assert main(["report", "--mirror", str(bad), "--now", "2026-12-01T19:00:00Z"]) == 1
+
+
+def test_paths_without_targets_warns_and_fails_report(tmp_path: Path) -> None:
+    _completed_lane(tmp_path, paths_only=True)
+    loaded = load_mirror(tmp_path)
+    assert validate_mirror(loaded) == []
+    warnings = mirror_warnings(loaded)
+    assert any("paths declared without targets" in warning for warning in warnings)
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["compatibility"]["status"] == "VALID"
+    assert packet["compatibility"]["warnings"] == warnings
+    # The lifetime scan is CLEAR precisely because paths-only reservations are
+    # invisible to it; the warning gate is what stops that reading as success.
+    assert packet["conflicts"]["lifetime_status"] == "CLEAR"
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z"]) == 1

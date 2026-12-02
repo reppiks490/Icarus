@@ -10,9 +10,9 @@ Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants a
 | L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest`; DATA's current index is still v1 |
 | L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
 | L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
-| L5 | Authorize any merge of DATA (`cdfd76f6`), RELIABILITY (`05b5a4fd`) or this branch (`3309f284`) onto `main` `f4a239dc` | **not authorized here** | 249, 22 and 60 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
+| L5 | Authorize any merge of DATA (`cdfd76f6`), RELIABILITY (`05b5a4fd`) or this branch tip (pass 9) onto `main` `f4a239dc` | **not authorized here** | 249, 22 and 62 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
 | L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
-| L7 | Re-read this lane at `3309f284` before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current head has 60 tests and the package split. Evidence is additive, not contradictory |
+| L7 | Re-read this lane at its pass-9 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 62 tests, the package split and two new gate probes. Evidence is additive, not contradictory |
 | L8 | Do not treat the scratch merged suite or browser run as merge authority | **stated, not green** | 4,437/27/0 non-browser on a scratch merged tree and 120/1/3 Chromium are lead receipts; this sandbox reproduced neither (no Chromium, full suite over the command cap). Owner CI remains the gate |
 
 ## To SCIENCE
@@ -52,6 +52,7 @@ Status clock: `2026-12-02T03:40Z`. Base `main` `f4a239dc`. Nothing here grants a
 | T3 | UMBRA memory-probe claim: 6 failures from the delegated cgroup `PermissionError`; patch makes the suite green | **reproduced**: 28 passed / 6 failed / 3 skipped without torch, the same six failures, same cgroup permission cause; patch not applied |
 | T4 | Bus-health claim: 34 non-terminal sessions and 100 contested targets vs compiled 26 and 0 | **substantially corroborated**: this lane's independent pass gets 33 / 99; the one-session/one-target delta is consistent with the 18 undated legacy events. Both agree the compiled `0` is not a current-conflict fact |
 | T5 | Keep the no-write, no-merge, no-credential, no-live boundary | confirmed in its packet; nothing here invites it to cross that boundary |
+| T6 | `OMNIGENESIS` missing-worker E2E at the moved head `dd267ba9`; focused recovery suite `15/15` at `4753484`; outbox `HANDOFF` dated `2026-12-02T09:00:00Z` | **claim reproduced**; the outbox record is future-dated against the `03:58Z` clock and is not a session/summary, so it is not counted as a campaign receipt |
 
 ## To MOBILE and DESKTOP
 

@@ -15,6 +15,7 @@ from .records import (
     ROLES,
     SCHEMA_VERSION,
     _stamp,
+    authority_declarations,
     load_mirror,
     mirror_warnings,
     session_has_evidence,
@@ -73,6 +74,7 @@ def audit(
     # lifetime scan repeats the check over every target a session ever declared.
     lifetime = find_conflicts(rows, lifetime=True)
     warnings = mirror_warnings(loaded)
+    authority = authority_declarations(loaded)
     role_view = role_receipts(loaded, roles)
     assurance = [entry for entry in role_view.values() if entry["status"] == "ABSENT"]
     events_by_session: dict[str, list[Mapping[str, Any]]] = {}
@@ -170,6 +172,7 @@ def audit(
         "incomplete_sessions": incomplete,
         "unevidenced_sessions": unevidenced,
         "blocked_sessions": blocked,
+        "authority_violations": authority,
         "reproduction": reproduction_rows,
         "reproduction_failures": mismatched,
         "execution_authorized": False,
@@ -210,6 +213,8 @@ def _print_packet(packet: Mapping[str, Any], fmt: str) -> None:
         print(f"unevidenced {sid} is terminal but published no verification evidence")
     for sid in packet.get("blocked_sessions") or []:
         print(f"blocked     {sid} closed with a blocked summary, not a clean finish")
+    for violation in packet.get("authority_violations") or []:
+        print(f"authority   {violation['record']} declares execution_authorized={violation['value']!r}")
     if packet["reproduction"]:
         print("reproduction")
         for item in packet["reproduction"]:
@@ -302,13 +307,17 @@ def cmd_report(args: argparse.Namespace) -> int:
         )
     _print_packet(packet, args.format)
     # The exit status must reflect every check the packet prints, not just schema
-    # compatibility: a live conflict, a lifetime overlap or a failed reproduction
-    # is a failed audit. Role gaps are reported, not exit-failing, because an
-    # absent lane is a campaign fact the lead must decide about, not a tool error.
+    # compatibility: a live conflict, a lifetime overlap, a failed reproduction,
+    # a reservation written only as ``paths`` (which the lifetime scan cannot see)
+    # or a record that claims execution authority is a failed audit. Role gaps are
+    # reported, not exit-failing, because an absent lane is a campaign fact the
+    # lead must decide about, not a tool error.
     failed = (
         packet["compatibility"]["status"] != "VALID"
         or packet["conflicts"]["status"] == "OPEN"
         or packet["conflicts"]["lifetime_status"] == "OVERLAP"
+        or bool(packet["compatibility"].get("warnings"))
+        or bool(packet["authority_violations"])
         or bool(packet["reproduction_failures"])
         or bool(packet["incomplete_sessions"])
         or bool(packet["unevidenced_sessions"])

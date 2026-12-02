@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T035200Z-complete-integration-pass-9",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T03:52:00Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-9",
+  "summary": "INTEGRATION pass 9 terminal. Both audited false-green paths are closed with probes: authority declarations other than false are INVALID, and warnings (including paths without targets) are exit-failing. 62 tests pass; report exits 0 over 35 events/3 sessions/2 summaries; TALOS re-pinned at dd267ba9 with OMNIGENESIS 15/15 reproduced and a future-dated outbox handoff noted; stale path and head references corrected.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "report exit 0 over the three lanes; receipt regenerated over 35 events/3 sessions/2 summaries",
+    "new probes: execution authority true is INVALID and exits 1; paths without targets warns and exits 1",
+    "canonical stage re-checked after the pass-9 records: 3 sessions and, with LEAD, 4 sessions; collisions 0",
+    "docs corrected: package path, four DATA heads, pass-9 head labels"
+  ],
+  "next_action": "Lead re-reads this branch tip, decides A2/A10/A11 with the owner, and relays the union once the canonical tree is repaired or the relay is scoped.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

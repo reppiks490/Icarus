@@ -41,9 +41,9 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured at the current heads: **33 events / 3 sessions / 2 summaries, valid**; compile `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **45 / 4 / 2** and
-`active: 3, terminal: 1, stale: 1`. `active` is not unfinished work: DATA posted a pass-4 `UPDATE` after
-its `COMPLETE`, RELIABILITY's handoffs follow its `COMPLETE`, and the LEAD lane is deliberately open. The
+Measured at the current heads: **35 events / 3 sessions / 2 summaries, valid**; compile `active: 2, terminal: 1, stale: 1, collisions: 0`. Adding the LEAD lane gives **47 / 4 / 2** and `active: 3, terminal: 1, stale: 2` at this clock (the LEAD lane's last event is
+`2026-12-01T23:50Z`, past its four-hour window). `active` is not unfinished work: DATA posted a pass-4 `UPDATE` after
+its `COMPLETE`, RELIABILITY's handoffs follow its `COMPLETE`, and the LEAD lane is open but stale. The
 fabric has no "complete plus later record" state; role receipts still call DATA and RELIABILITY terminal
 because no later `CLAIM`/`PLAN` reopened them and their summaries are `complete`.
 
@@ -54,7 +54,8 @@ Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records w
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
 python -m icarus_control.integration_audit conflicts --mirror coordination/bus   # nonzero on live OR lifetime overlap
 python -m icarus_control.integration_audit report    --mirror coordination/bus   # nonzero unless VALID, live CLEAR,
-                                                                                   # lifetime CLEAR, all reproductions verified,
+                                                                                   # lifetime CLEAR, no warnings or authority
+                                                                                   # violations, all reproductions verified,
                                                                                    # every terminal session evidenced, no blocked
                                                                                    # summary, and no stale non-terminal session
 ```

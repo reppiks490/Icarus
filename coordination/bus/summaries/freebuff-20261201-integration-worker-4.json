@@ -1,22 +1,24 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-integration-worker-4",
-  "completed_at_utc": "2026-12-02T03:32:00Z",
+  "completed_at_utc": "2026-12-02T03:52:00Z",
   "result": "complete",
   "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Integration audit delivered across eight passes with the whole campaign in view: DATA re-pinned at cdfd76f6 with 249 tests reproduced, RELIABILITY's four-file 22 reproduced, the reverted DATA repair's 167/167 reproduced on current main, the new LEAD and TALOS lanes audited read-only, and the canonical bus recomputed from immutable events (33 non-terminal sessions, 99 contested targets) against its stale compiled view (26, 0). Lifetime conflicts remain CLEAR on the campaign subset; both canonical-bus blockers stand: no credential and a tree that fails its own validator. SCIENCE never published, so the campaign is incomplete rather than green.",
+  "goal_result": "Integration audit delivered across nine passes with the whole campaign in view: DATA re-pinned at cdfd76f6 with 249 tests reproduced, RELIABILITY's four-file 22 reproduced, the reverted DATA repair's 167/167 reproduced on current main, the new LEAD and TALOS lanes audited read-only, and the canonical bus recomputed from immutable events (33 non-terminal sessions, 99 contested targets) against its stale compiled view (26, 0). Two audited false-green paths are closed: a record that declares execution_authorized other than false is INVALID, and compatibility warnings are exit-failing so paths-only reservations cannot evade the lifetime scan. Lifetime conflicts remain CLEAR on the campaign subset; both canonical-bus blockers stand: no credential and a tree that fails its own validator. SCIENCE never published, so the campaign is incomplete rather than green.",
   "evidence": [
-    "60 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "62 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "new probes: execution_authorized=true in session/event/summary is INVALID and report exits 1; paths without targets warns and report exits 1",
     "249 passed reproduced at freebuff/4b0cdcfc958932111f212294@cdfd76f6; 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
     "22 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (20 on the three-file subset)",
     "167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
     "28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
+    "15 passed: OMNIGENESIS recovery suite at 4753484, the head TALOS cites for its pass-9 E2E",
     "DATA cdfd76f6 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
     "canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
-    "staged campaign union: 3 sessions, 33 events, 2 summaries, valid, live and lifetime CLEAR; with the LEAD lane 4/45/2 and compile collisions 0",
+    "staged campaign union: 3 sessions, 35 events, 2 summaries, valid, live and lifetime CLEAR; with the LEAD lane 4/47/2 and compile collisions 0",
     "main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
-    "report exit 0 at 2026-12-02T03:40Z over the three lanes; receipt regenerated"
+    "report exit 0 at 2026-12-02T03:58Z over the three lanes; receipt regenerated"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",
@@ -25,6 +27,7 @@
     "SCIENCE receipt absent (UNKNOWN, not green)",
     "88 dashboard-browser ids need Chromium and were not executed here",
     "the LEAD lane's merged-suite and Chromium receipts were not reproduced here (no Chromium, full suite over the command cap)",
+    "TALOS has no session or summary; its outbox HANDOFF is future-dated at 2026-12-02T09:00:00Z and is not counted as a campaign receipt",
     "nine provider credential gaps, intrinio authentication failure, ToS, Databento entitlement and partial catalog provenance stay external"
   ],
   "execution_authorized": false
