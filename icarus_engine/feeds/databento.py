@@ -33,6 +33,22 @@ from datetime import datetime, timezone
 from typing import Any, Deque, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from ..pine.timeframe import Bar
+from .errors import (
+    FeedClosedError,
+    FeedConfigError,
+    FeedCredentialError,
+    FeedDataError,
+    FeedDependencyError,
+    FeedError,
+    FeedIntegrityError,
+    FeedTimeoutError,
+    FeedUnavailableError,
+    classify_feed_error,
+    feed_boundary,
+)
+from .fidelity import schema_fidelity
+
+_DATABENTO_SCHEMAS = ("ohlcv-1s", "ohlcv-1m", "ohlcv-1h", "ohlcv-1d", "trades", "mbp-10", "mbo")
 
 _DATASET = "GLBX.MDP3"
 _NATIVE_SCHEMAS = {
@@ -87,14 +103,20 @@ class Databento:
         self.dataset = (dataset or os.environ.get("DATABENTO_DATASET") or _DATASET).strip()
         self.roll_rule = (roll_rule or os.environ.get("DATABENTO_ROLL_RULE") or "v").strip().lower()
         if self.dataset != _DATASET:
-            raise ValueError(f"Databento CME futures adapter requires {_DATASET}, got {self.dataset!r}")
+            raise FeedConfigError(
+                f"Databento CME futures adapter requires {_DATASET}, got {self.dataset!r}",
+                provider="databento",
+                context={"dataset": self.dataset},
+            )
         if self.roll_rule not in ("v", "n", "c"):
-            raise ValueError("DATABENTO_ROLL_RULE must be v, n, or c")
+            raise FeedConfigError("DATABENTO_ROLL_RULE must be v, n, or c", provider="databento")
         self._sdk = sdk or self._load_sdk()
         if not self.api_key and historical is None:
-            raise RuntimeError(
+            raise FeedCredentialError(
                 "Databento feed requires DATABENTO_API_KEY (or api_key=...). "
-                "Install the SDK with: pip install -e '.[databento]'"
+                "Install the SDK with: pip install -e '.[databento]'",
+                provider="databento",
+                context={"env": "DATABENTO_API_KEY"},
             )
         self._historical = historical if historical is not None else self._sdk.Historical(self.api_key)
         self._live_factory = live_factory or (lambda: self._sdk.Live(
@@ -169,7 +191,7 @@ class Databento:
     def _ensure_open(self) -> None:
         with self._lock:
             if self._closed:
-                raise RuntimeError("Databento adapter is closed")
+                raise FeedClosedError("Databento adapter is closed", provider="databento")
 
     @staticmethod
     def _load_sdk():
@@ -177,8 +199,9 @@ class Databento:
             import databento as db  # type: ignore
             return db
         except Exception as ex:
-            raise RuntimeError(
-                "Databento SDK is not installed. Install ICARUS with: pip install -e '.[databento]'"
+            raise FeedDependencyError(
+                "Databento SDK is not installed. Install ICARUS with: pip install -e '.[databento]'",
+                provider="databento",
             ) from ex
 
     @staticmethod
@@ -189,10 +212,18 @@ class Databento:
         from ..assets import resolve
         spec = resolve(str(symbol))
         if spec.kind != "futures":
-            raise ValueError(f"Databento GLBX adapter only accepts registered futures, got {symbol!r}")
+            raise FeedConfigError(
+                f"Databento GLBX adapter only accepts registered futures, got {symbol!r}",
+                provider="databento",
+                context={"symbol": symbol},
+            )
         ticker = str(spec.ticker).upper()
         if not ticker.endswith("=F"):
-            raise ValueError(f"{spec.symbol}: Databento futures identity must use a continuous provider ticker")
+            raise FeedConfigError(
+                f"{spec.symbol}: Databento futures identity must use a continuous provider ticker",
+                provider="databento",
+                context={"ticker": spec.ticker},
+            )
         return ticker[:-2]
 
     @classmethod
@@ -200,21 +231,37 @@ class Databento:
         """Databento continuous front contract using c/n/v smart symbology."""
         rule = (roll_rule or os.environ.get("DATABENTO_ROLL_RULE") or "v").strip().lower()
         if rule not in ("v", "n", "c"):
-            raise ValueError("Databento continuous roll rule must be v, n, or c")
+            raise FeedConfigError(
+                "Databento continuous roll rule must be v, n, or c",
+                provider="databento",
+            )
         return f"{cls.root(symbol)}.{rule}.0"
 
     @classmethod
     def parent_symbol(cls, symbol: str) -> str:
         return f"{cls.root(symbol)}.FUT"
 
-    def capabilities(self) -> Dict[str, Any]:
-        rule_name = {"v": "volume_front", "n": "open_interest_front", "c": "calendar_front"}[self.roll_rule]
+    @classmethod
+    def capabilities(cls, dataset: Optional[str] = None, roll_rule: Optional[str] = None) -> Dict[str, Any]:
+        """Declared schema capabilities; callable without a key and without a request."""
+        dataset_name = (dataset or os.environ.get("DATABENTO_DATASET") or _DATASET).strip()
+        if dataset_name != _DATASET:
+            raise FeedConfigError(
+                f"Databento CME futures adapter requires {_DATASET}, got {dataset_name!r}",
+                provider="databento",
+                context={"dataset": dataset_name},
+            )
+        rule = (roll_rule or os.environ.get("DATABENTO_ROLL_RULE") or "v").strip().lower()
+        if rule not in ("v", "n", "c"):
+            raise FeedConfigError("DATABENTO_ROLL_RULE must be v, n, or c", provider="databento")
+        rule_name = {"v": "volume_front", "n": "open_interest_front", "c": "calendar_front"}[rule]
         return {
             "provider": "databento",
-            "dataset": self.dataset,
+            "kind": "schema",
+            "dataset": dataset_name,
             "continuous_futures": True,
             "continuous_rule": rule_name,
-            "continuous_rule_code": self.roll_rule,
+            "continuous_rule_code": rule,
             "live_session_model": "shared_core_plus_schema_isolated_depth_per_dataset",
             "persistent_live_sessions_max": 3,
             "snapshot_sessions_serialized": True,
@@ -233,7 +280,8 @@ class Databento:
             "mbp_10": True,
             "mbo": True,
             "mbo_snapshot": True,
-            "schemas": ["ohlcv-1s", "ohlcv-1m", "ohlcv-1h", "ohlcv-1d", "trades", "mbp-10", "mbo"],
+            "schemas": list(_DATABENTO_SCHEMAS),
+            "schema_fidelity": schema_fidelity(_DATABENTO_SCHEMAS),
         }
 
     @staticmethod
@@ -283,7 +331,11 @@ class Databento:
     def _price(cls, record: Any, field: str) -> float:
         x = cls._optional_price(record, field)
         if x is None:
-            raise ValueError(f"undefined/invalid Databento {field}={getattr(record, field, None)!r}")
+            raise FeedDataError(
+                f"undefined/invalid Databento {field}={getattr(record, field, None)!r}",
+                provider="databento",
+                context={"field": field},
+            )
         return x
 
     @staticmethod
@@ -476,7 +528,7 @@ class Databento:
     def _schema_for(granularity: int) -> Tuple[int, str]:
         g = int(granularity)
         if g <= 0:
-            raise ValueError("granularity must be positive seconds")
+            raise FeedConfigError("granularity must be positive seconds", provider="databento")
         if g in _NATIVE_SCHEMAS:
             return g, _NATIVE_SCHEMAS[g]
         if g < 60:
@@ -487,7 +539,11 @@ class Databento:
             return 3600, "ohlcv-1h"
         if g % 86400 == 0:
             return 86400, "ohlcv-1d"
-        raise ValueError(f"Databento cannot losslessly aggregate OHLCV to {g}s")
+        raise FeedConfigError(
+            f"Databento cannot losslessly aggregate OHLCV to {g}s",
+            provider="databento",
+            context={"granularity": g},
+        )
 
     @staticmethod
     def _aggregate(bars: Iterable[Bar], seconds: int) -> List[Bar]:
@@ -512,14 +568,24 @@ class Databento:
 
     def _get_range(self, symbol: str, schema: str, start_ts: int, end_ts: int):
         self.requests += 1
-        return self._historical.timeseries.get_range(
-            dataset=self.dataset,
-            schema=schema,
-            symbols=self.continuous_symbol(symbol, self.roll_rule),
-            stype_in="continuous",
-            start=self._iso(start_ts),
-            end=self._iso(end_ts),
-        )
+        try:
+            return self._historical.timeseries.get_range(
+                dataset=self.dataset,
+                schema=schema,
+                symbols=self.continuous_symbol(symbol, self.roll_rule),
+                stype_in="continuous",
+                start=self._iso(start_ts),
+                end=self._iso(end_ts),
+            )
+        except FeedError:
+            raise
+        except Exception as ex:
+            raise classify_feed_error(
+                ex,
+                provider="databento",
+                detail=f"Databento {schema} history request failed: {type(ex).__name__}: {ex}",
+                context={"symbol": str(symbol), "schema": schema},
+            ) from ex
 
     def _session_bars(self, symbol: str, minutes: int, start_ts: int, end_ts: int) -> List[Bar]:
         """Build CME-session daily/weekly bars from UTC-hourly Databento records."""
@@ -527,7 +593,10 @@ class Databento:
         from ..calendar import get_calendar
 
         if int(minutes) < 1440:
-            raise ValueError("session bars require a daily-or-higher timeframe")
+            raise FeedConfigError(
+                "session bars require a daily-or-higher timeframe",
+                provider="databento",
+            )
         spec = resolve(str(symbol))
         cal = get_calendar(spec.calendar, spec.anchor_et, session=spec.session, group=spec.group)
         start = max(int(start_ts), self.HISTORICAL_START_TS)
@@ -556,7 +625,11 @@ class Databento:
         if g in (86400, 7 * 86400):
             return self._session_bars(symbol, g // 60, int(start_ts), int(end_ts))
         if g > 86400:
-            raise ValueError(f"Databento session-aligned higher timeframe {g}s is unsupported; use 1D or 1W")
+            raise FeedConfigError(
+                f"Databento session-aligned higher timeframe {g}s is unsupported; use 1D or 1W",
+                provider="databento",
+                context={"granularity": g},
+            )
         start = max(int(start_ts), self.HISTORICAL_START_TS)
         end = int(end_ts)
         if end <= start:
@@ -580,7 +653,11 @@ class Databento:
         for spec in REGISTRY.values():
             if spec.kind == "futures" and self.root(spec.ticker) == root:
                 return spec.mintick
-        raise ValueError(f"tick size for {symbol} unknown - add it to assets.REGISTRY")
+        raise FeedConfigError(
+            f"tick size for {symbol} unknown - add it to assets.REGISTRY",
+            provider="databento",
+            context={"symbol": symbol},
+        )
 
     def meta(self, symbol: str) -> Dict[str, Any]:
         key = str(symbol)
@@ -931,9 +1008,13 @@ class Databento:
             err = self._depth_errors.get(key)
             broken = schema in self._depth_broken
         if err:
-            raise RuntimeError(err)
+            raise FeedUnavailableError(err, provider="databento")
         if broken:
-            raise RuntimeError(f"Databento {schema} depth session is in a fatal/integrity error state")
+            raise FeedIntegrityError(
+                f"Databento {schema} depth session is in a fatal/integrity error state",
+                provider="databento",
+                context={"schema": schema},
+            )
 
     def _record_depth_reconnect_all(self, schema: str, previous: Any, resumed: Any) -> None:
         previous_ts = self._timestamp_sec(previous)
@@ -960,7 +1041,7 @@ class Databento:
         start_ts: Optional[int] = None,
     ) -> Any:
         if schema not in ("mbp-10", "mbo"):
-            raise ValueError("schema must be 'mbp-10' or 'mbo'")
+            raise FeedConfigError("schema must be 'mbp-10' or 'mbo'", provider="databento")
         self._ensure_open()
         keys = [(str(symbol), self.continuous_symbol(symbol, self.roll_rule)) for symbol in symbols]
         if not keys:
@@ -983,7 +1064,11 @@ class Databento:
                          if self._depth_errors.get((key, schema))),
                         None,
                     )
-                    raise RuntimeError(detail or f"Databento {schema} depth session is in a fatal error state")
+                    raise FeedUnavailableError(
+                        detail or f"Databento {schema} depth session is in a fatal error state",
+                        provider="databento",
+                        context={"schema": schema},
+                    )
                 client = self._depth_live.get(schema)
                 if client is None:
                     client = self._live_factory()
@@ -1159,7 +1244,12 @@ class Databento:
                     for key in active:
                         self._depth_errors[(key, schema)] = message
                         self._depth_ready[(key, schema)].set()
-                raise
+                raise classify_feed_error(
+                    ex,
+                    provider="databento",
+                    detail=message,
+                    context={"schema": schema},
+                ) from ex
 
     def _refresh_depth_live(self, *, start_ts: Optional[int] = None) -> None:
         with self._depth_session_lock:
@@ -1178,9 +1268,12 @@ class Databento:
             err = self._errors.get(str(symbol))
             broken = self._core_broken
         if err:
-            raise RuntimeError(err)
+            raise FeedUnavailableError(err, provider="databento")
         if broken:
-            raise RuntimeError("Databento core live session is in a fatal/integrity error state")
+            raise FeedIntegrityError(
+                "Databento core live session is in a fatal/integrity error state",
+                provider="databento",
+            )
 
     def _record_reconnect(self, symbol: str, previous: Any, resumed: Any) -> None:
         row = {"previous": str(previous), "resumed": str(resumed)}
@@ -1207,7 +1300,7 @@ class Databento:
         """
         desired = {str(s) for s in schemas if str(s) not in ("mbp-10", "mbo")}
         if include_depth and include_depth not in ("mbp-10", "mbo"):
-            raise ValueError("include_depth must be 'mbp-10' or 'mbo'")
+            raise FeedConfigError("include_depth must be 'mbp-10' or 'mbo'", provider="databento")
         keys = [(str(symbol), self.continuous_symbol(symbol, self.roll_rule)) for symbol in symbols]
         with self._lock:
             for key, _ in keys:
@@ -1253,7 +1346,7 @@ class Databento:
                     client.start()
                     self._shared_started = True
                 return client
-            except Exception:
+            except Exception as ex:
                 # Before a session has started, any subscribe/start failure leaves the
                 # client construction ambiguous. Discard it atomically so the next
                 # attempt begins from a fresh Live client instead of reusing poison state.
@@ -1273,7 +1366,12 @@ class Databento:
                     self._ready.clear()
                     self._core_ready.clear()
                     self._errors.clear()
-                raise
+                raise classify_feed_error(
+                    ex,
+                    provider="databento",
+                    detail=f"Databento live subscription failed: {type(ex).__name__}: {ex}",
+                    context={"symbols": ",".join(str(symbol) for symbol in symbols)},
+                ) from ex
 
     def prepare_live(
         self,
@@ -1297,11 +1395,29 @@ class Databento:
                 start = retry_from if retry_from is not None else max(0, int(time.time()) - 300)
                 if start >= int(time.time()) - 23 * 3600:
                     self._refresh_core_live(retry_symbols, start_ts=start)
-            client = self._prepare_live_unlocked(
-                symbols, schemas=schemas, start_ts=start_ts, include_depth=None
-            )
+            try:
+                client = self._prepare_live_unlocked(
+                    symbols, schemas=schemas, start_ts=start_ts, include_depth=None
+                )
+            except FeedError:
+                raise
+            except Exception as ex:
+                raise classify_feed_error(
+                    ex,
+                    provider="databento",
+                    detail=f"Databento prepare_live failed: {type(ex).__name__}: {ex}",
+                ) from ex
         if include_depth:
-            self._prepare_depth_live(symbols, include_depth, start_ts=start_ts)
+            try:
+                self._prepare_depth_live(symbols, include_depth, start_ts=start_ts)
+            except FeedError:
+                raise
+            except Exception as ex:
+                raise classify_feed_error(
+                    ex,
+                    provider="databento",
+                    detail=f"Databento depth prepare failed: {type(ex).__name__}: {ex}",
+                ) from ex
         return client
 
     def _refresh_core_live(self, symbols: Sequence[str], *, start_ts: Optional[int] = None) -> Any:
@@ -1351,7 +1467,7 @@ class Databento:
                     client.start()
                     self._shared_started = True
                 return client
-            except Exception:
+            except Exception as ex:
                 try:
                     if hasattr(client, "terminate"):
                         client.terminate()
@@ -1371,7 +1487,12 @@ class Databento:
                     self._ready.clear()
                     self._core_ready.clear()
                     self._errors.clear()
-                raise
+                raise classify_feed_error(
+                    ex,
+                    provider="databento",
+                    detail=f"Databento core live refresh failed: {type(ex).__name__}: {ex}",
+                    context={"symbols": ",".join(str(symbol) for symbol in symbols)},
+                ) from ex
 
     def refresh_live(self, symbols: Sequence[str], *, start_ts: Optional[int] = None) -> Any:
         core = self._refresh_core_live(symbols, start_ts=start_ts)
@@ -1453,10 +1574,11 @@ class Databento:
                     raise stop_ex
 
     def stop_live(self, symbol: Optional[str] = None) -> None:
-        with self._session_lock:
-            self._stop_live_unlocked(symbol)
-        with self._depth_session_lock:
-            self._stop_depth_unlocked(symbol)
+        with feed_boundary("databento"):
+            with self._session_lock:
+                self._stop_live_unlocked(symbol)
+            with self._depth_session_lock:
+                self._stop_depth_unlocked(symbol)
 
     def close(self) -> None:
         """Terminal adapter shutdown used by the ICARUS plant.
@@ -1465,10 +1587,11 @@ class Databento:
         """
         with self._lock:
             self._closed = True
-        with self._session_lock:
-            self._stop_live_unlocked()
-        with self._depth_session_lock:
-            self._stop_depth_unlocked()
+        with feed_boundary("databento"):
+            with self._session_lock:
+                self._stop_live_unlocked()
+            with self._depth_session_lock:
+                self._stop_depth_unlocked()
 
     def recent_ex(
         self,
@@ -1477,7 +1600,7 @@ class Databento:
         since_ts: Optional[int] = None,
     ) -> Tuple[List[Bar], int, Optional[float]]:
         if int(granularity) < 1:
-            raise ValueError("granularity must be >= 1 second")
+            raise FeedConfigError("granularity must be >= 1 second", provider="databento")
         now = int(time.time())
         start = max(now - 23 * 3600, int(since_ts or (now - 900)) - 120)
         self.start_live(symbol, start_ts=start)
@@ -1525,9 +1648,10 @@ class Databento:
 
     def depth_events(self, symbol: str, *, schema: str = "mbp-10", limit: int = 2000) -> List[Dict[str, Any]]:
         if schema not in ("mbp-10", "mbo"):
-            raise ValueError("schema must be 'mbp-10' or 'mbo'")
+            raise FeedConfigError("schema must be 'mbp-10' or 'mbo'", provider="databento")
         key = str(symbol)
-        self._prepare_depth_live([key], schema)
+        with feed_boundary("databento"):
+            self._prepare_depth_live([key], schema)
         with self._lock:
             ready = self._depth_ready[(key, schema)]
         if not ready.is_set():
@@ -1545,9 +1669,10 @@ class Databento:
     def mbo_snapshot(self, symbol: str, timeout: float = 5.0) -> List[Dict[str, Any]]:
         """Return a live MBO snapshot. Databento marks the final snapshot record F_LAST."""
         self._ensure_open()
-        with self._snapshot_lock:
-            self._ensure_open()
-            return self._mbo_snapshot_locked(symbol, timeout)
+        with feed_boundary("databento"):
+            with self._snapshot_lock:
+                self._ensure_open()
+                return self._mbo_snapshot_locked(symbol, timeout)
 
     def _mbo_snapshot_locked(self, symbol: str, timeout: float) -> List[Dict[str, Any]]:
         # Snapshot requests use a temporary fourth session at peak (core + MBP-10 +
@@ -1555,7 +1680,10 @@ class Databento:
         # multiply sessions or race close/timeout handling.
         last_flag = int(getattr(getattr(self._sdk, "RecordFlags", object), "F_LAST", 0) or 0)
         if not last_flag:
-            raise RuntimeError("Databento SDK does not expose RecordFlags.F_LAST; cannot verify MBO snapshot completeness")
+            raise FeedDependencyError(
+                "Databento SDK does not expose RecordFlags.F_LAST; cannot verify MBO snapshot completeness",
+                provider="databento",
+            )
 
         client = self._live_factory()
         done = threading.Event()
@@ -1612,7 +1740,11 @@ class Databento:
                 except Exception:
                     raise stop_ex
         if error:
-            raise RuntimeError(error[0])
+            raise FeedUnavailableError(error[0], provider="databento")
         if not completed:
-            raise TimeoutError(f"Databento MBO snapshot timed out for {symbol}")
+            raise FeedTimeoutError(
+                f"Databento MBO snapshot timed out for {symbol}",
+                provider="databento",
+                context={"symbol": symbol},
+            )
         return rows

@@ -1204,7 +1204,7 @@ def test_runner_summary_reflects_databento_transport_health():
         assert summary["feed_health"]["core_session_ok"] is False
         assert summary["feed_health"]["core_error_code"] == 5
         assert "invalid core subscription" in summary["feed_health"]["live_error"]
-        assert summary["feed_capabilities"]["depth_schema_isolation"] is True
+        assert feed.capabilities()["depth_schema_isolation"] is True
     finally:
         journal.con.close()
 

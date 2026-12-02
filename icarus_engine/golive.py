@@ -97,7 +97,7 @@ def from_status(
             "id": "tape",
             "ok": bool(nq.get("price") or hist_1m),
             "level": "warn" if not (nq.get("price") or hist_1m) else "ok",
-            "detail": identity + (f" · history {os.path.basename(hist_1m)} {hist_min}m" if hist_1m else " · no NQ CSV in history/"),
+            "detail": identity + (f" · history {os.path.basename(hist_1m)} {hist_min}m" if hist_1m else " · no usable NQ CSV in history/"),
         },
         {
             "id": "session_rth",

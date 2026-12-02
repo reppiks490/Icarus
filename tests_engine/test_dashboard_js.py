@@ -47,6 +47,8 @@ NODE = shutil.which("node")
         "icarus_engine/world-cinema.js",
         "icarus_engine/world-aura.js",
         "icarus_engine/world-immersion.js",
+        "icarus_engine/pepe-sprites.js",
+        "icarus_engine/pepe-ascension.js",
     ],
 )
 def test_dashboard_javascript_parses(rel, tmp_path):

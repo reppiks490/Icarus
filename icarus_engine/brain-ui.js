@@ -58,6 +58,10 @@
     const reliabilityRows = reliability.sources || [];
     const measuredReliability = reliabilityRows.filter(r => r.measurement_status === "MEASURED").length;
     const qualificationRows = qualification.candidates || [];
+    const evidenceIngest = b.evidence_ingest || {};
+    const evidenceMeasured = evidenceIngest.schema_version === "icarus-brain-evidence-ingest-status-v1" &&
+      ["event_count", "verified_count", "blocked_count"].every(k => typeof evidenceIngest[k] === "number" && Number.isFinite(evidenceIngest[k]));
+    const blockedEvidenceAssets = (evidenceIngest.assets || []).filter(r => r.status !== "verified").map(r => r.asset).join(", ");
     const peerLanes = sync.peer_lanes || [];
     const roundtripAck = sync.peer_roundtrip_ack || {};
     const peerLaneRows = peerLanes.map(l => `<tr><td><b>${h(l.title||l.name||"")}</b><div class="small muted">${h(l.name||"")}</div></td><td><span class="chip ${statusClass(l.evidence_status)}">${h(l.evidence_status||"UNKNOWN")}</span></td><td>${h(l.run_id||"—")}</td><td>${l.worker_execution_observed===true?"OBSERVED":l.worker_execution_observed===false?"NOT OBSERVED":"UNMEASURED"}</td><td class="${l.contract_binding_verified?"brain-good":"brain-warn"}">${h(l.contract_binding_status||"UNVERIFIED")}<div class="small muted">${h(l.source_witness_status||"UNVERIFIED")} · blobs ${num(l.source_witness_blob_count)}</div></td><td class="${l.substantive_research_evidence?"brain-good":"muted"}">${l.substantive_research_evidence?"YES":"NO"}</td></tr>`).join("");
@@ -151,6 +155,7 @@
             <div class="tile"><div class="k">CSV durability closure</div><div class="v ${evidenceLab.finalization_pointer_matches_heartbeat===false||evidenceLab.heartbeat_finalization_blob_matches===false?"brain-warn":"brain-good"}">${evidenceLab.finalization_pointer_matches_heartbeat===false||evidenceLab.heartbeat_finalization_blob_matches===false?"MISMATCH":evidenceLab.finalization_pointer_matches_heartbeat===true?"COHERENT":"UNSET"}</div><div class="small muted">finalization ↔ heartbeat · latest compatibility mirror lag ${evidenceLab.compatibility_pointer_lag===true?"YES":evidenceLab.compatibility_pointer_lag===false?"NO":"UNSET"} · evidence authority stays EVIDENCE_STATUS</div></div>
             <div class="tile"><div class="k">Research → Brain</div><div class="v ${statusClass(researchSync.status)}">${h(String(researchSync.status||'not configured').toUpperCase())}</div><div class="small muted">candidates ${num(researchSync.candidates_recorded)} · negatives ${num(researchSync.negative_results_recorded)}</div></div>
             <div class="tile"><div class="k">Revision-blocked studies</div><div class="v tnum">${num(researchSync.blocked_revision_count)}</div><div class="small muted">candidate admission fails closed without exact clean source revision</div></div>
+            <div class="tile"><div class="k">Evidence ingestion</div><div class="v ${!evidenceMeasured?'muted':evidenceIngest.blocked_count>0?'brain-warn':'brain-good'}">${evidenceMeasured?num(evidenceIngest.event_count):"UNMEASURED"}</div><div class="small muted">${evidenceMeasured?`verified ${num(evidenceIngest.verified_count)} · blocked ${num(evidenceIngest.blocked_count)}${blockedEvidenceAssets? ' · '+h(blockedEvidenceAssets):''}`:"no evidence-ingest snapshot in this response"}</div></div>
             <div class="tile"><div class="k">Local incubator</div><div class="v tnum">${num(inc.proposal_count)}</div><div class="small muted">review required ${num(inc.review_required)}</div></div>
             <div class="tile"><div class="k">Independently approved</div><div class="v tnum">${num(inc.approved)}</div><div class="small muted">paper activation still gated</div></div>
           </div>

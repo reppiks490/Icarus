@@ -144,15 +144,20 @@ def test_recovered_feed_fault_keeps_cumulative_count_without_blocking_rollback(s
     monkeypatch.setattr(runner.feed, "recent_ex", fail)
     runner.poll()
     assert runner.errors == 1 and runner.last_error == runner.feed_error == "test timeout"
+    assert runner.feed_failure["code"] == "feed_timeout"
+    assert runner.feed_failure["provider"] == runner.spec.feed
+    assert runner._summary()["feed_failure"]["code"] == "feed_timeout"
     assert store.rollback("NQ", "during-fault", adapter.boundary)["status"] == "rejected"
     monkeypatch.setattr(runner.feed, "recent_ex", lambda *a, **kw: ([], 4800, 100))
     runner.poll()
     assert runner.errors == 1 and runner.feed_error == runner.last_error == ""
+    assert runner.feed_failure is None
     assert store.rollback("NQ", "after-fault", adapter.boundary)["status"] == "rolled_back"
     runner.runtime_error = runner.last_error = "strategy error still unresolved"
     runner._feed_failed("another timeout")
     runner.poll()
     assert runner.errors == 2 and runner.last_error == "strategy error still unresolved"
+    assert runner.feed_failure is None
 
 
 def test_failed_commit_restores_exact_runner_references_and_points(setup, monkeypatch):

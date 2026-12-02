@@ -8,6 +8,10 @@ must not disappear when a later loop changes direction.
 - `MULTIPLE_TESTING_STATUS=UNCONTROLLED`
 - `execution_authorized=false`
 - Pinned repo baseline: `007e70189945b8e112904cf92b2b1a12e43792d6`
+- Convergence freeze: 2026-12-01, `ATTEMPTS_BEFORE=31`, `ATTEMPTS_ADDED=0`,
+  `ATTEMPTS_AFTER=31`. Inbox build-loop checkpoints were preserved as non-S3
+  evidence and deliberately not counted as market trials. See
+  [2026-12-01_CROSS_LOOP_CONVERGENCE.md](../handoffs/convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md).
 
 ## Recorded attempt IDs
 - `S3-TSMOM-001`

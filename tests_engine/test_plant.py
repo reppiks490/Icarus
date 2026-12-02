@@ -214,6 +214,11 @@ def test_portfolio_file_mode_uses_historyhub(tmp_path, monkeypatch):
     assert r.cfg.base_dir == str(tmp_path)
     assert r.feed is port.feeds["yahoo"]
     assert not hasattr(r, "roller")
+    caps = port.feeds["yahoo"].capabilities("NQ")
+    assert caps["status"] == "ACTIVE"
+    assert caps["scope"] == "symbol" and caps["symbols"] == ["NQ"]
+    assert caps["finest_granularity_minutes"] == 1
+    assert caps["capabilities"]["book_depth"] is False
 
 
 def test_file_mode_rewarm_when_csv_arrives_after_start(tmp_path, monkeypatch):

@@ -108,7 +108,15 @@ The runtime branch adds a dependency-free verifier package, `icarus_control`, wi
 icarus-control digest FILE
 icarus-control validate-receipt FILE
 icarus-control validate-cycle DIRECTORY
+icarus-control state-index FILE
 ```
+
+`state-index` validates the compact `state.json` pointer layer against the same
+contract as `coordination/schemas/state-index.schema.json` (constants, required
+keys, no unknown keys, non-blank pointers, timezone-aware `updated_at`). The
+validator is hand-written and does not load the schema file; a parity test pins
+the two together. It is a fail-closed contract check, not a research or
+authority claim.
 
 This verifier is intentionally narrower than the scheduler. It validates deterministic receipt canonicalization, SHA-256 receipt links, exact policy/schema identity, same-cycle policy epoch, pinned repository snapshots, stage order, maturity ceilings, claim dependency closure, material conflict state, evidence-lineage DAG structure, S4 oracle provenance fields, and the invariant `execution_authorized=false`.
 

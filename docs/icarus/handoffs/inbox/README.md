@@ -45,3 +45,11 @@ Unknown values remain explicitly unknown.
 6. Do not let a later loop silently increase execution authority.
 
 See `../INBOX_PROTOCOL.md` for the full contract.
+
+## Reconciled
+
+All handoffs in this directory were reconciled on 2026-12-01. The dated record,
+with claim dispositions, revision/evidence conflicts, and the S3 freeze, is
+[../convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md](../convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md).
+New handoffs still land here as immutable first-pass files; do not edit the
+2026-12-01 record to absorb them.

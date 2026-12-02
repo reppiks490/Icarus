@@ -293,3 +293,30 @@ def test_a_relative_ledger_setting_is_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("ICARUS_LEDGER", "relative/ledger.sqlite3")
     with pytest.raises(ValueError, match="absolute"):
         ledger.canonical()
+
+
+# ---- Audit-side temporal integrity: macro flags read released events only ------------------------------
+
+def test_audit_macro_flag_reads_only_events_released_by_the_decision():
+    """score_pair's macro term must come from event_features_asof, not the 20h post-hoc window.
+
+    HANDOFF_LOG 2026-09-27 flagged the audit-side macro window as still wide. The strict-lead
+    pairing now stamps each pair with events released by its decision time; this pins that so a
+    later refactor cannot silently reintroduce look-ahead into the swap evidence.
+    """
+    from icarus_engine.audit.lead import pairs
+
+    ex = _bars([100 + i for i in range(12)])
+    cand = _bars([100 + i for i in range(12)])
+    decision = ex[2]["ts"]
+    released = [{"ts": decision, "name": "FOMC decision", "kind": "fomc", "surprise": None}]
+    future = [{"ts": decision + 3600, "name": "FOMC decision", "kind": "fomc", "surprise": None}]
+
+    first_future = pairs(ex, cand, future, "NQ", floored=False)[0]
+    first_released = pairs(ex, cand, released, "NQ", floored=False)[0]
+    # Pin the row the assertion is about: if the first pair stops landing on the decision
+    # timestamp, the macro flags would come from a different event window and this test
+    # could pass vacuously.
+    assert first_future["ts"] == decision and first_released["ts"] == decision
+    assert first_future["macro"] is False
+    assert first_released["macro"] is True

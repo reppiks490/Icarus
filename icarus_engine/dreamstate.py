@@ -150,6 +150,9 @@ class DreamstateLab:
                 CREATE INDEX IF NOT EXISTS idx_dreamstate_stage ON candidates(stage, updated_at);
                 """
             )
+            columns = {row[1] for row in con.execute("PRAGMA table_info(candidates)")}
+            if "multiple_testing_receipt_sha256" not in columns:
+                con.execute("ALTER TABLE candidates ADD COLUMN multiple_testing_receipt_sha256 TEXT")
 
     @staticmethod
     def _bounded_number(value: Any, name: str, low: float, high: float) -> float:
@@ -679,7 +682,8 @@ class DreamstateLab:
         self,
         candidate: Mapping[str, Any],
         updates: Mapping[str, Any],
-    ) -> None:
+        payload: Mapping[str, Any],
+    ) -> str | None:
         signal = candidate.get("source_signal") if isinstance(candidate.get("source_signal"), Mapping) else {}
         contract_complete = bool(signal.get("comparison_contract_complete"))
         q_value = signal.get("q_value")
@@ -694,6 +698,31 @@ class DreamstateLab:
             contract = signal.get("comparison_contract") if isinstance(signal.get("comparison_contract"), Mapping) else {}
             if not contract_complete or not str(contract.get("cost_model_id") or ""):
                 raise ValueError("costs_slippage_latency gate requires a complete cost-bound comparison contract")
+        if updates.get("multiple_testing") is not True:
+            return None
+        source_receipt = payload.get("multiple_testing_receipt")
+        if not isinstance(source_receipt, Mapping) or set(source_receipt) != {"receipt_sha256"}:
+            raise ValueError(
+                "multiple_testing gate requires multiple_testing_receipt with exactly receipt_sha256"
+            )
+        from .qualification.attempts import AttemptLedgerError, verify_gate_receipt
+
+        try:
+            verified = verify_gate_receipt(
+                self.base_dir,
+                str(source_receipt["receipt_sha256"]),
+                candidate_id=str(candidate["candidate_id"]),
+                candidate_source_repo="reppiks490/Icarus",
+                candidate_source_commit=str(candidate["source_commit"]),
+            )
+        except AttemptLedgerError as exc:
+            raise ValueError(f"multiple_testing gate receipt is not valid for this candidate: {exc}") from exc
+        receipt_family = str((verified.get("result") or {}).get("family") or "")
+        if receipt_family.lower() != str(candidate["family_id"]).lower():
+            raise ValueError(
+                "multiple_testing gate receipt covers a different search family than this candidate"
+            )
+        return str(verified["result"]["receipt_sha256"])
 
     def evaluate(self, candidate_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         candidate_id = _text(candidate_id, "candidate_id", 96)
@@ -723,7 +752,9 @@ class DreamstateLab:
 
         current_candidate = dict(candidate)
         current_candidate["source_signal"] = current_source
-        self._validate_gate_preconditions(current_candidate, updates)
+        receipt_sha = self._validate_gate_preconditions(current_candidate, updates, payload)
+        if receipt_sha is not None:
+            evidence = evidence + ["multiple_testing gate receipt: " + receipt_sha]
 
         with _LOCK, self._connect() as con:
             row = con.execute("SELECT * FROM candidates WHERE candidate_id=?", (candidate_id,)).fetchone()
@@ -741,6 +772,9 @@ class DreamstateLab:
                 validation[gate] = value
             prior_evidence = json.loads(row["evidence_json"])
             merged_evidence = list(dict.fromkeys((prior_evidence + evidence)[-128:]))
+            stored_receipt = row["multiple_testing_receipt_sha256"]
+            if "multiple_testing" in updates:
+                stored_receipt = receipt_sha if updates["multiple_testing"] is True else None
 
             if any(value is False for value in validation.values()):
                 stage = "rejected"
@@ -752,8 +786,9 @@ class DreamstateLab:
                 stage = "study"
 
             con.execute(
-                "UPDATE candidates SET stage=?,validation_json=?,evidence_json=?,updated_at=? WHERE candidate_id=?",
-                (stage, _json(validation, "validation"), _json(merged_evidence, "evidence"), _utc_now(), candidate_id),
+                "UPDATE candidates SET stage=?,validation_json=?,evidence_json=?,multiple_testing_receipt_sha256=?,updated_at=? "
+                "WHERE candidate_id=?",
+                (stage, _json(validation, "validation"), _json(merged_evidence, "evidence"), stored_receipt, _utc_now(), candidate_id),
             )
         candidate = self.candidate(candidate_id)
         candidate["brain_mirror"] = self._mirror_candidate(candidate)
@@ -800,6 +835,28 @@ class DreamstateLab:
             "execution_authorized": False,
             "production_decision_authorized": False,
         }
+        base["multiple_testing_receipt"] = row["multiple_testing_receipt_sha256"]
+        base["qualification_blockers"] = []
+        if base["validation"].get("multiple_testing") is True:
+            from .qualification.attempts import AttemptLedgerError, verify_gate_receipt
+
+            try:
+                if not row["multiple_testing_receipt_sha256"]:
+                    raise AttemptLedgerError("no sealed multiple_testing gate receipt is recorded")
+                verify_gate_receipt(
+                    self.base_dir,
+                    str(row["multiple_testing_receipt_sha256"]),
+                    candidate_id=str(row["candidate_id"]),
+                    candidate_source_repo="reppiks490/Icarus",
+                    candidate_source_commit=str(row["source_commit"]),
+                )
+            except AttemptLedgerError as exc:
+                base["validation"]["multiple_testing"] = False
+                base["qualification_blockers"].append(
+                    f"multiple_testing gate receipt is not current: {exc}"
+                )
+                if base["stage"] == "qualified_shadow":
+                    base["stage"] = "validated"
         base["policy_contract"] = self._policy_contract(base)
         base["search_accounting"] = self._search_accounting(base)
         return base
@@ -846,14 +903,26 @@ class DreamstateLab:
             latest = con.execute(
                 "SELECT MAX(updated_at) AS latest_updated_at,COUNT(*) AS total FROM candidates"
             ).fetchone()
+            qualified = [
+                row["candidate_id"]
+                for row in con.execute("SELECT candidate_id FROM candidates WHERE stage='qualified_shadow'").fetchall()
+            ]
         stages = {stage: 0 for stage in sorted(_ALLOWED_STAGES)}
         stages.update({row["stage"]: row["n"] for row in stage_rows})
+        downgraded = 0
+        for candidate_id in qualified:
+            view = self.candidate(candidate_id)
+            if view["stage"] != "qualified_shadow":
+                stages["qualified_shadow"] = max(0, stages["qualified_shadow"] - 1)
+                stages[view["stage"]] = stages.get(view["stage"], 0) + 1
+                downgraded += 1
         return {
             "schema_version": "icarus-dreamstate-status-v1",
             "status": "ready",
             "candidate_count": latest["total"],
             "latest_updated_at": latest["latest_updated_at"],
             "stages": stages,
+            "qualification_downgraded": downgraded,
             "execution_authorized": False,
             "production_decision_authorized": False,
         }
@@ -861,13 +930,11 @@ class DreamstateLab:
     def snapshot(self, limit: int = 200) -> dict[str, Any]:
         with _LOCK, self._connect() as con:
             rows = con.execute(
-                "SELECT candidate_id FROM candidates ORDER BY updated_at DESC LIMIT ?",
+                "SELECT candidate_id,stage FROM candidates ORDER BY updated_at DESC LIMIT ?",
                 (max(1, min(1000, int(limit))),),
             ).fetchall()
-            stage_rows = con.execute("SELECT stage,COUNT(*) AS n FROM candidates GROUP BY stage").fetchall()
         candidates = [self.candidate(row["candidate_id"]) for row in rows]
-        stages = {stage: 0 for stage in sorted(_ALLOWED_STAGES)}
-        stages.update({row["stage"]: row["n"] for row in stage_rows})
+        stages = self.status()["stages"]
         families = self._family_summaries(candidates)
         return {
             "schema_version": SCHEMA_VERSION,

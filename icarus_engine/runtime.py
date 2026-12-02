@@ -34,6 +34,7 @@ from .calendar import get_calendar
 from .emulator import Emulator, Fill
 from .shadow_twin import MirroredEmulator
 from .feeds import Coinbase, Kraken
+from .feeds.errors import feed_failure as feed_failure_record
 from .feeds.events import event_bar_to_bar, make_event_feed
 from .feeds.bars import HistoryHub, detect_granularity, file_feed_mode, find_history, parse_ohlcv_csv, read_text_csv  # Grok (xAI) — 2026-09-20
 from .feeds.databento import Databento
@@ -666,6 +667,7 @@ class AssetRunner:
         self.errors = 0
         self.last_error = ""
         self.feed_error = ""
+        self.feed_failure: Optional[Dict[str, Any]] = None
         self.runtime_error = ""
         self.last_poll_ok = 0.0
         self.warm = False
@@ -979,6 +981,7 @@ class AssetRunner:
             self.feed_time = 0.0
             self.feed_delay = 0.0
             self.feed_error = ""
+            self.feed_failure = None
             self._fills_seen = 0
             self._closed_seen = 0
             self._file_waiting = False
@@ -1212,6 +1215,7 @@ class AssetRunner:
             "recent_events": collections.deque(self.recent_events, maxlen=self.recent_events.maxlen),
             "runtime_error": self.runtime_error,
             "last_error": self.last_error,
+            "feed_failure": self.feed_failure,
         }
 
     def restore_configuration_snapshot(self, snap: Dict[str, Any]) -> None:
@@ -1281,12 +1285,15 @@ class AssetRunner:
             return 0.0
         return self.feed_delay
 
-    def _feed_failed(self, message):
+    def _feed_failed(self, message, exc: Optional[BaseException] = None):
         with self.lock:
             if self._removed:
                 return
             self.errors += 1
             self.feed_error = str(message)
+            self.feed_failure = (
+                feed_failure_record(exc, provider=self.spec.feed) if exc is not None else None
+            )
             self.last_error = self.runtime_error or self.feed_error
 
     def poll(self) -> None:
@@ -1326,9 +1333,9 @@ class AssetRunner:
                     bars = self.kraken.recent(self.spec.ticker, 1)
                     source_seconds = 60
                 except Exception as ex2:
-                    self._feed_failed(f"{ex} / {ex2}"); return
+                    self._feed_failed(f"{ex} / {ex2}", ex2); return
             else:
-                self._feed_failed(str(ex)); return
+                self._feed_failed(str(ex), ex); return
         # Provider I/O runs without the runner lock. Removal may complete while
         # that request is in flight; a retired runner must not mutate afterward.
         with self.lock:
@@ -1341,6 +1348,7 @@ class AssetRunner:
                         if self.feed_error and self.last_error == self.feed_error:
                             self.last_error = self.runtime_error
                         self.feed_error = ""
+                        self.feed_failure = None
                         return
                     self._feed_failed("feed returned no clock and no bars")
                     return
@@ -1383,6 +1391,7 @@ class AssetRunner:
             if self.feed_error and self.last_error == self.feed_error:
                 self.last_error = self.runtime_error
             self.feed_error = ""
+            self.feed_failure = None
 
     # ── admin ──
     def _cancel_pending_entries(self) -> int:
@@ -1595,7 +1604,7 @@ class AssetRunner:
         # These scalar lifecycle/error observations do not require an emulator
         # scan. Keep their receipt distinct from the older market-data view.
         row.update(paused=self.paused, errors=self.errors, last_error=self.last_error,
-                   runtime_state_observed_at=time.time())
+                   feed_failure=self.feed_failure, runtime_state_observed_at=time.time())
         for key in ("price_age", "bar_age", "poll_age"):
             age = row.get(key)
             if type(age) in (int, float) and math.isfinite(age) and age >= 0:
@@ -1662,7 +1671,7 @@ class AssetRunner:
             "provider_symbol": self.spec.ticker,
             "feed_provider": getattr(self.feed, "provider_name", None) or (
                 "databento" if type(self.feed).__name__ == "Databento" else self.spec.feed),
-            "feed_capabilities": (self.feed.capabilities() if hasattr(self.feed, "capabilities") else {}),
+
             "feed_health": self._feed_health_view(),
             "last_bar_batch_receipt": self.last_bar_batch_receipt,
             "bar_batch_receipts": list(self.bar_batch_receipts),
@@ -1678,7 +1687,7 @@ class AssetRunner:
             "preset": self.cfg.preset or self.spec.preset, "inputs_sources": self.cfg.sources or [], "pts_scale": self.pts_scale,
             "price": mark, "price_age": (time.time() - self.last_price_ts) if self.last_price_ts else None,
             "feed_delay": self._feed_delay_at(int(time.time())),
-            "warm": self.warm, "rewarming": self.rewarming, "paused": self.paused, "errors": self.errors, "last_error": self.last_error,
+            "warm": self.warm, "rewarming": self.rewarming, "paused": self.paused, "errors": self.errors, "last_error": self.last_error, "feed_failure": self.feed_failure,
             "poll_age": (time.time() - self.last_poll_ok) if self.last_poll_ok else None,
             "bar_age": (time.time() - self.last_bar_wall) if self.last_bar_wall else None,
             "bar_index": self.bar_index, "last_bar_ts": self.bars[-1].ts if self.bars else None,

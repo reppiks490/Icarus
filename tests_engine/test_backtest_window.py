@@ -5,9 +5,10 @@ import threading
 import pytest
 
 from icarus_engine import backtest
+from icarus_engine.data_contract import DataContractError
 from icarus_engine.assets import AssetSpec
 from icarus_engine.pine.timeframe import Bar
-from icarus_engine.runtime import AssetRunner, RunnerConfig
+from icarus_engine.runtime import AssetRunner, Journal, RunnerConfig
 from icarus_engine.strategy.inputs import Inputs
 
 
@@ -64,6 +65,24 @@ def replay(monkeypatch, tmp_path):
     return run
 
 
+def test_declared_data_contract_fails_before_replay_when_coverage_is_short(replay):
+    contract = {
+        "name": "chart-source-bars",
+        "required_fields": ["open", "high", "low", "close"],
+        "numeric_fields": ["open", "high", "low", "close"],
+        "min_observations": 100,
+        "timestamp_field": "timestamp",
+    }
+    with pytest.raises(DataContractError) as error:
+        replay(data_contract=contract)
+    assert error.value.to_dict()["failures"][0]["code"] == "insufficient_rows"
+
+    passing = {**contract, "min_observations": 1}
+    result, _ = replay(data_contract=passing)
+    assert result["data_contract"]["ok"] is True
+    assert result["data_contract"]["checked_rows"] == len(result["config"]["reproducibility"]["chart_bar_times"])
+
+
 def test_end_stops_replay_and_keeps_future_exit_open(replay):
     result, runner = replay(window_start=180, window_end=300)
     assert runner.seen == [0, 60, 120, 180, 240]
@@ -111,6 +130,16 @@ def test_pre_start_open_position_is_not_reported(replay):
     assert result["equity"] == [[180, 99998]]
 
 
+def test_replay_reports_sub_bar_steps_at_finer_source_granularity(replay):
+    result, _ = replay("5")
+    fidelity = result["fidelity"]
+    assert fidelity["chart_minutes"] == 5 and fidelity["finest_source_minutes"] == 1
+    assert fidelity["sub_bar_steps"] is True
+    assert fidelity["intrabar_path"] == "assumed_ohlc_legs"
+    assert fidelity["capabilities"]["sub_bar_timing"] is False
+    assert fidelity["supported_simulations"]["intrabar_stop_target"] is False
+
+
 def test_end_inside_aggregated_chart_bar_does_not_flush_it(replay):
     result, runner = replay(chart_tf="2", window_end=180)
     assert runner.seen == [0]
@@ -135,6 +164,7 @@ def test_empty_window_has_no_stale_marks_or_ranges(replay, window):
     assert result["bars"] == 0
     assert result["trades"] == result["equity"] == result["drawdown"] == result["buy_hold"] == []
     assert result["range"] == dict(start=None, end=None, first_trade=None, last_trade=None)
+    assert result["fidelity"] is None          # no simulated chart bar, no tag
 
 
 def test_zero_start_and_unbounded_replay_agree(replay):
@@ -143,6 +173,26 @@ def test_zero_start_and_unbounded_replay_agree(replay):
     for key in ("trades", "equity", "buy_hold", "summary", "range"):
         assert zero[key] == unbounded[key]
     assert unbounded["equity"][-1][1] == 100000 + sum(t["pnl"] for t in unbounded["trades"])
+
+
+def test_a_replay_with_no_chart_forming_series_carries_no_fidelity_tag(tmp_path):
+    spec = AssetSpec("TEST", "Test", "yahoo", "TEST", "crypto", 1, 1,
+                     chart_tf="5", capital=100000, commission=1, roll="none")
+    for case in ("deep", "nondivisible", "fractional"):
+        runner = AssetRunner(RunnerConfig(spec, Inputs()), Journal(":memory:"))
+        if case == "deep":
+            # Deep bars feed HTF chains; they never produce a chart bar or a fill.
+            runner.deep = {2: [(Bar(0, 100, 100, 100, 100, 1), 2)]}
+        elif case == "nondivisible":
+            # 2-minute sub-bars do not aggregate into a 5-minute chart bar.
+            runner.on_sub_bar(Bar(0, 100, 100, 100, 100, 1), 2, live=False)
+        else:
+            # A fractional granularity is not a real minute series at all.
+            runner.subbars = [(Bar(0, 100, 100, 100, 100, 1), 1.5)]
+        port = SimpleNamespace(runners={"TEST": runner}, preset_for=lambda _: None,
+                               base_dir=str(tmp_path), profile="nq", feeds={})
+        result = backtest.run_backtest(port, "TEST")
+        assert result["bars"] == 0 and result["fidelity"] is None
 
 
 def test_reversed_window_is_rejected(replay):

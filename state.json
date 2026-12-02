@@ -1,1 +1,14 @@
-{}
+{
+  "active_cycle": null,
+  "claims_manifest": "docs/icarus/research/S3_EMPIRICAL_EDGE_REGISTRY.md",
+  "config_digest": null,
+  "evidence_manifest": "docs/icarus/research/COLLECTION_ARTIFACT_INTEGRITY_2026-12-01.json",
+  "latest_handoff": "docs/icarus/handoffs/convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md",
+  "pipeline_policy_version": "icarus-control-v1",
+  "policy_epoch": null,
+  "repository_revision": "3db4db34a46c8e89b750326742b2a5fdb1422690",
+  "research_manifest": "docs/icarus/research/ATTEMPT_LEDGER.md",
+  "schema_version": "icarus-state-index-v1",
+  "updated_at": "2026-12-01T01:50:55Z",
+  "verification_manifest": "docs/icarus/GOAL_COMPLETION_STATUS_2026-12-01.md"
+}

@@ -22,11 +22,13 @@ import time
 import uuid
 from dataclasses import asdict, replace
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from .assets import normalize_chart_timeframe
+from .data_contract import require_data_contract, schema_for_source_minutes
+from .feeds.fidelity import fidelity_tag, replay_fidelity
 from .metrics import PERFORMANCE_ROWS, RISK_ROWS, TRADES_ROWS, Piece, tv_summary
 from .pine.timeframe import Bar, tf_minutes
 from .runtime import AssetRunner, Journal, RunnerConfig, _session_mode, resolve_inputs, validate_values
@@ -138,7 +140,7 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
                  security_source: Optional[str] = None, slippage_ticks: Optional[int] = None,
                  commission: Optional[float] = None, capital: Optional[float] = None, session: Optional[str] = None,
                  window_start: Optional[int] = None, window_end: Optional[int] = None, leverage: float = 50.0,
-                 progress=None) -> Dict[str, Any]:
+                 data_contract: Optional[Mapping[str, Any]] = None, progress=None) -> Dict[str, Any]:
     """Report entries from start onward using only bars completed by end.
 
     Earlier bars retain strategy/position warmup state but their trades do not
@@ -209,18 +211,50 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
         spec.session = session
     requested_chart_minutes = tf_minutes(spec.chart_tf)
     source_chart_minutes = tf_minutes(src.spec.chart_tf)
+    # The only series that can produce a chart bar: whole-minute sub-bars no
+    # coarser than the chart that divide it exactly.  One set serves both the
+    # rebuild check and the fidelity tag, so a replay cannot be approved by one
+    # rule and described by another.  Deep bars feed HTF chains and never produce
+    # a chart bar, so they are not replay evidence.
+    chart_sources = [(b, sub) for b, sub in src.subbars
+                     if type(sub) is int and 0 < sub <= requested_chart_minutes
+                     and requested_chart_minutes % sub == 0]
     if requested_chart_minutes != source_chart_minutes:
         if not src.subbars:
             raise ValueError(f"{src.spec.symbol}: no cached sub-bars are available to rebuild a {spec.chart_tf} chart")
-        compatible = [(b, int(sub)) for b, sub in src.subbars
-                      if int(sub) <= requested_chart_minutes and requested_chart_minutes % int(sub) == 0]
-        if not compatible:
-            have = sorted({int(sub) for _, sub in src.subbars})
+        if not chart_sources:
+            have = sorted({int(sub) for _, sub in src.subbars if type(sub) in (int, float)})
             raise ValueError(
                 f"{src.spec.symbol}: cached source bars {have}m cannot be losslessly rebuilt as "
                 f"{spec.chart_tf}; load 1-minute history first"
             )
-
+    source_minutes = {sub for _, sub in chart_sources}
+    contract_check = None
+    if data_contract is not None:
+        # Declare and check the source bars the replay is allowed to consume.
+        # A failed contract raises before any strategy state is built.
+        scored = [
+            (bar, sub) for bar, sub in chart_sources
+            if (window_start is None or bar.ts >= window_start)
+            and (window_end is None or bar.ts <= window_end)
+        ]
+        rows = [
+            {"timestamp": bar.ts, "open": bar.o, "high": bar.h, "low": bar.l, "close": bar.c, "volume": bar.v}
+            for bar, _ in scored
+        ]
+        finest = min((sub for _, sub in scored), default=source_chart_minutes)
+        contract_check = require_data_contract(
+            data_contract,
+            rows,
+            as_of=window_end,
+            capabilities=fidelity_tag(schema_for_source_minutes(finest))["capabilities"],
+        )
+        contract_check["scope"] = {
+            "chart_forming_bars_checked": len(rows),
+            "deep_bars_checked": 0,
+            "deep_bars_excluded": sum(len(deep_rows) for deep_rows in src.deep.values()),
+            "note": "deep bars feed HTF chains and are outside this contract unless separately checked",
+        }
     cfg = RunnerConfig(spec=spec, inputs=inp, warmup_bars=src.cfg.warmup_bars, sources=sources, profile=port.profile,
                        preset=preset_name or None, pts_ref_price=src.cfg.pts_ref_price,
                        fixed_pts_scale=src.pts_scale, mintick=src.mintick, scale_known_at=src.cfg.scale_known_at)
@@ -299,6 +333,9 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
                                  bars=(r.bar_index - t.entry_bar), entry_id=t.entry_id, lot_id=t.seq, entry_qty=t.qty_orig,
                                  entry_bar=t.entry_bar, exit_bar=-1))
     bars_n = len(path)
+    # No simulated chart bar means nothing to describe; a tag would suggest a
+    # replay that did not happen.
+    fidelity = replay_fidelity(requested_chart_minutes, source_minutes) if source_minutes and bars_n else None
     bt_start = path[0][0] if path else None
     bt_end = r.cal.bucket_end(int(path[-1][0]), r.chart_minutes) if path else None
     path_w = path
@@ -365,6 +402,8 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
             "historical_scale_asof_valid": historical_scale_asof_valid, "reproducibility": reproducibility,
         },
         "range": {"start": bt_start, "end": bt_end, "first_trade": (pieces[0].entry_ts if pieces else None), "last_trade": (pieces[-1].exit_ts if pieces else None)},
+        "fidelity": fidelity,
+        "data_contract": contract_check,
         "summary": summary, "rows": rows, "trades": trades, "equity": eq_curve, "drawdown": dd_curve, "buy_hold": bh_curve,
         "csv": trades_csv(trades), "sources": sources,
     }
@@ -436,6 +475,7 @@ def start_job(port, params: Dict[str, Any]) -> str:
                                security_source=params.get("security_source"), slippage_ticks=params.get("slippage_ticks"), commission=params.get("commission"),
                                capital=params.get("capital"), session=params.get("session"), window_start=params.get("window_start"),
                                window_end=params.get("window_end"), leverage=float(params.get("leverage") or 50.0),
+                               data_contract=params.get("data_contract"),
                                progress=lambda n: job.__setitem__("progress", n))
             job["result"] = res
             job["status"] = "done"

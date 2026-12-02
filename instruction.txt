@@ -1,3 +1,14 @@
+SUPERSEDED 2026-12-01 — do not follow the instruction below.
+
+`state.json` is now a validated control-state index (`icarus-state-index-v1`, pointer
+fields only, `active_cycle: null`). It is checked by `icarus-control state-index
+state.json` and `tests_engine/test_state_index.py`; writing raw mathematical values into
+it will fail validation and break CI. See `coordination/CURRENT_FINDINGS.md` § F2 and
+`docs/icarus/GOAL_COMPLETION_STATUS_2026-12-01.md` (H2). The original instruction is kept
+below for provenance only.
+
+---
+
 Look at our data folder. Open the first 760 CSV files (which is 95% of our data). 
 Extract the mathematical trend features and successful trading patterns. 
 Write those final mathematical values directly into the state.json file. Do not write any long text explanations or summaries. 

@@ -60,6 +60,12 @@ def test_replay_keeps_temporary_inputs_and_never_refetches_scale(source):
     assert evidence["subbars_count"] == len(r.subbars)
     for key in ("source_config_sha256", "effective_config_sha256", "subbars_sha256", "deep_sha256"):
         assert len(evidence[key]) == 64
+    fidelity = result["fidelity"]
+    assert fidelity["resolution"] == "bars_intraday" and fidelity["chart_minutes"] == 1
+    assert fidelity["sub_bar_steps"] is False
+    assert fidelity["intrabar_path"] == "assumed_ohlc_legs"
+    assert fidelity["supported_simulations"]["close_only_backtest"] is True
+    assert fidelity["supported_simulations"]["intrabar_stop_target"] is False
 
 
 def test_explicit_overrides_apply_on_top_of_frozen_base(source):

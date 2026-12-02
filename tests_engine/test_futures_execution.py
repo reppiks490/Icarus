@@ -203,6 +203,47 @@ def test_live_mode_fails_closed_without_governance(tmp_path):
                         governance_path=str(tmp_path / "missing.json"))
 
 
+def test_poll_transport_error_marks_ambiguous_and_blocks_new_risk(tmp_path, monkeypatch):
+    """A lost venue poll must not escape as an exception or leave the book looking clean."""
+    e, v = _engine(tmp_path)
+    first = e.submit(_buy(1, kind="LIMIT", price=15000.0), NOW)
+    assert first["status"] == "WORKING" and e.needs_reconcile is False
+
+    def boom():
+        raise ConnectionError("readback lost")
+
+    monkeypatch.setattr(v, "poll", boom)
+    assert e.pump() == 0
+    assert e.needs_reconcile is True
+    assert e.portfolio().ambiguous_orders == 1      # the flag is a floor, not an addition
+
+    # New risk is vetoed until reconcile(); the working order keeps its unknown state.
+    second = e.submit(_buy(1, ts="2026-10-05T14:01:00Z"), NOW)
+    assert second["status"] == "VETOED" and "AMBIGUOUS_ORDERS" in second["codes"]
+    assert e.book.orders[first["order_id"]].state == S.WORKING
+    errors = [rec for rec in e.journal.replay() if rec["kind"] == "venue_error"]
+    assert errors and errors[-1]["payload"]["action"] == "poll"
+
+
+def test_cancel_transport_fault_does_not_abort_flatten(tmp_path):
+    """A disconnect during cancel must not escape or stop the flatten loop."""
+    e, v = _engine(tmp_path)
+    first = e.submit(_buy(1, kind="LIMIT", price=15000.0), NOW)
+    assert first["status"] == "WORKING"
+    e.book.positions[SYM] = 1          # simulate an open long that must be flattened
+    v.connected = False                # every subsequent venue call raises ConnectionError
+
+    assert e.cancel(first["order_id"]) is True
+    order = e.book.orders[first["order_id"]]
+    assert order.state == S.PENDING_CANCEL          # request recorded, outcome unknown
+    assert e.needs_reconcile is True
+
+    out = e.flatten_all(NOW)                        # must not raise, must still attempt
+    assert len(out) == 1 and out[0]["status"] == "AMBIGUOUS"
+    kinds = [rec["kind"] for rec in e.journal.replay()]
+    assert "venue_error" in kinds and "timeout" in kinds
+
+
 def test_shadow_records_without_venue_and_snapshot_states(tmp_path):
     e = ExecutionEngine(None, RiskGovernor(), Journal(str(tmp_path / "j.jsonl")), mode="SHADOW")
     e.state.marks[SYM] = 20000.0

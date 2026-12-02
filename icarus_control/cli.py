@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .canonical import CanonicalizationError, load_json, receipt_digest, sha256_digest
+from .state_index import validate_state_index
 from .validation import validate_cycle, validate_receipt
 
 
@@ -65,12 +66,19 @@ def cmd_validate_cycle(args: argparse.Namespace) -> int:
     return 0 if result["status"] == "VALID" else 1
 
 
+def cmd_state_index(args: argparse.Namespace) -> int:
+    document = load_json(Path(args.file))
+    result = validate_state_index(document)
+    _print(result)
+    return 0 if result["status"] == "VALID" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="icarus-control",
         description=(
-            "Read-only verifier for ICARUS S1-S5 handoff receipts. "
-            "Never authorizes execution or trading."
+            "Read-only verifier for ICARUS control contracts: S1-S5 handoff receipts "
+            "and the compact state index. Never authorizes execution or trading."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -95,6 +103,13 @@ def build_parser() -> argparse.ArgumentParser:
     cycle.add_argument("--policy", default=str(DEFAULT_POLICY))
     cycle.add_argument("--schema", default=str(DEFAULT_SCHEMA))
     cycle.set_defaults(fn=cmd_validate_cycle)
+
+    index = sub.add_parser(
+        "state-index",
+        help="validate the compact control-state index (state.json)",
+    )
+    index.add_argument("file")
+    index.set_defaults(fn=cmd_state_index)
     return parser
 
 

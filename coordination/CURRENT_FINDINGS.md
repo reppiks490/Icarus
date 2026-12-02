@@ -55,12 +55,14 @@ The directly read `pyproject.toml` defines:
 
 ### Instruction-file observation
 
-`instruction.txt` currently instructs an agent to:
+`instruction.txt` (at inspection time) instructed an agent to:
 
 - inspect the first 760 CSV files,
 - extract mathematical trend features and successful trading patterns,
 - write final mathematical values directly into `state.json`,
 - then transition to a later phase.
+
+Superseded 2026-12-01: the file now carries a superseded banner and `state.json` is the validated pointer index described below.
 
 ## Architectural findings derived from those observations
 
@@ -88,6 +90,8 @@ The current instruction pattern asks for final values to be written directly int
 - policy epoch.
 
 Therefore this coordination package recommends making `state.json` a compact index/pointer layer rather than a dumping ground for unqualified research conclusions.
+
+**2026-12-01 status:** implemented. `state.json` carries `icarus-state-index-v1` pointers only (`active_cycle: null`) and is validated by `icarus-control state-index` plus `tests_engine/test_state_index.py`. The older `instruction.txt` that asked for direct writes is marked superseded so it cannot silently overwrite the index.
 
 ### F3 — External provider breadth should not be wired directly into strategy semantics
 

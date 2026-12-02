@@ -1087,10 +1087,14 @@ def test_dreamstate_generates_scoped_hypothesis_but_caps_authority_at_qualified_
     assert mirrored["details"]["policy_contract"]["automatic_activation"] is False
     assert mirrored["eligible_for_regime_swap"] is False
 
+    receipt = _sealed_multiple_testing_receipt(
+        tmp_path, candidate["candidate_id"], candidate["source_commit"], family=candidate["family_id"], tag="qual"
+    )
     qualified = lab.evaluate(
         candidate["candidate_id"],
         {
             "validation": {gate: True for gate in REQUIRED_GATES},
+            "multiple_testing_receipt": {"receipt_sha256": receipt["receipt_sha256"]},
             "evidence": ["independent protected evaluation fixture"],
         },
     )
@@ -1101,6 +1105,78 @@ def test_dreamstate_generates_scoped_hypothesis_but_caps_authority_at_qualified_
     mirrored = next(c for c in brain["candidates"] if c["candidate_id"] == candidate["candidate_id"])
     assert mirrored["stage"] == "qualified_shadow"
     assert mirrored["eligible_for_regime_swap"] is True
+
+
+    from icarus_engine.qualification.attempts import record_attempt
+
+    record_attempt(
+        tmp_path,
+        hypothesis_id=candidate["candidate_id"] + "-extra",
+        family=candidate["family_id"],
+        returns=[0.004, -0.003, 0.002, -0.001] * 12,
+        recorded_at="2026-11-04T00:00:00Z",
+    )
+    stale = lab.candidate(candidate["candidate_id"])
+    assert stale["validation"]["multiple_testing"] is False
+    assert stale["stage"] == "validated"
+    assert any("not current" in item for item in stale["qualification_blockers"])
+    state = lab.snapshot()
+    assert state["stages"]["qualified_shadow"] == 0
+    assert state["stages"]["validated"] == 1
+    status = lab.status()
+    assert status["stages"]["qualified_shadow"] == 0
+    assert status["stages"]["validated"] == 1
+    assert status["qualification_downgraded"] == 1
+
+
+def test_dreamstate_legacy_unbacked_multiple_testing_pass_is_downgraded(tmp_path):
+    store = ParallaxStore(tmp_path)
+    for i in range(5):
+        _record_pair(store, i)
+    lab = DreamstateLab(tmp_path, parallax=store)
+    candidate = lab.refresh(min_samples=5)["candidates"][0]
+    validation = {gate: True for gate in REQUIRED_GATES}
+    with lab._connect() as con:
+        con.execute(
+            "UPDATE candidates SET validation_json=?,stage='qualified_shadow',multiple_testing_receipt_sha256=NULL "
+            "WHERE candidate_id=?",
+            (json.dumps(validation, sort_keys=True), candidate["candidate_id"]),
+        )
+    view = lab.candidate(candidate["candidate_id"])
+    assert view["validation"]["multiple_testing"] is False
+    assert view["stage"] == "validated"
+    assert view["multiple_testing_receipt"] is None
+    assert any("no sealed" in item for item in view["qualification_blockers"])
+    status = lab.status()
+    assert status["stages"]["qualified_shadow"] == 0
+    assert status["stages"]["validated"] == 1
+    assert status["qualification_downgraded"] == 1
+
+
+def test_dreamstate_incomplete_contract_still_blocks_replay_and_cost_gates(tmp_path):
+    lab = DreamstateLab(tmp_path)
+    candidate = {
+        "candidate_id": "c" * 24,
+        "source_commit": "a" * 40,
+        "family_id": "DS-CONTRACT",
+        "source_signal": {"comparison_contract_complete": False, "q_value": 0.01},
+    }
+    with pytest.raises(ValueError, match="deterministic_replay gate requires"):
+        lab._validate_gate_preconditions(candidate, {"deterministic_replay": True}, {})
+    with pytest.raises(ValueError, match="cost-bound comparison contract"):
+        lab._validate_gate_preconditions(candidate, {"costs_slippage_latency": True}, {})
+    with pytest.raises(ValueError, match="multiple_testing gate requires"):
+        lab._validate_gate_preconditions(candidate, {"multiple_testing": True}, {})
+    complete_without_cost = {
+        **candidate,
+        "source_signal": {
+            "comparison_contract_complete": True,
+            "q_value": 0.01,
+            "comparison_contract": {},
+        },
+    }
+    with pytest.raises(ValueError, match="cost-bound comparison contract"):
+        lab._validate_gate_preconditions(complete_without_cost, {"costs_slippage_latency": True}, {})
 
 
 def test_dreamstate_builds_target_and_compound_hypotheses(tmp_path):
@@ -1262,6 +1338,33 @@ def test_dreamstate_failed_gate_is_terminal_for_candidate_revision(tmp_path):
         lab.evaluate(candidate["candidate_id"], {"validation": {"protected_holdout": True}})
 
 
+def _sealed_multiple_testing_receipt(tmp_path, candidate_id, source_commit, *, bound_id=None, family="DS-MT", tag="1"):
+    from icarus_engine.qualification.attempts import multiple_testing_gate, record_attempt
+
+    edge = [0.01, 0.012, -0.002, 0.008] * 12
+    noise = [0.004, -0.003, 0.002, -0.001] * 12
+    losing = [-0.004, 0.001, -0.006, 0.002] * 12
+    record_attempt(tmp_path, hypothesis_id=family + "-1", family=family, returns=noise,
+                   recorded_at="2026-11-01T00:00:00Z")
+    record_attempt(tmp_path, hypothesis_id=family + "-2", family=family, returns=losing,
+                   recorded_at="2026-11-02T00:00:00Z")
+    return multiple_testing_gate(
+        tmp_path,
+        hypothesis_id=(bound_id or candidate_id) + "-" + tag,
+        family=family,
+        returns=edge,
+        trial_returns=[noise, losing, edge],
+        min_dsr=0.5,
+        max_pbo=0.6,
+        partitions=6,
+        n_boot=200,
+        recorded_at="2026-11-03T00:00:00Z",
+        candidate_id=bound_id or candidate_id,
+        candidate_source_repo="reppiks490/Icarus",
+        candidate_source_commit=source_commit,
+    )
+
+
 def test_dreamstate_gate_preconditions_use_current_source_not_stale_frozen_q(tmp_path):
     store = ParallaxStore(tmp_path)
     for i in range(5):
@@ -1281,12 +1384,63 @@ def test_dreamstate_gate_preconditions_use_current_source_not_stale_frozen_q(tmp
             ),
         )
 
+    with pytest.raises(ValueError, match="multiple_testing_receipt"):
+        lab.evaluate(
+            candidate["candidate_id"],
+            {"validation": {"multiple_testing": True}, "evidence": ["current source screen is authoritative"]},
+        )
+    wrong = _sealed_multiple_testing_receipt(
+        tmp_path, candidate["candidate_id"], candidate["source_commit"],
+        bound_id="some-other-candidate", family="DS-MT-WRONG", tag="wrong",
+    )
+    with pytest.raises(ValueError, match="not valid for this candidate"):
+        lab.evaluate(
+            candidate["candidate_id"],
+            {"validation": {"multiple_testing": True},
+             "multiple_testing_receipt": {"receipt_sha256": wrong["receipt_sha256"]}},
+        )
+
+    unrelated = _sealed_multiple_testing_receipt(
+        tmp_path, candidate["candidate_id"], candidate["source_commit"], family="DS-MT-UNRELATED", tag="unrelated"
+    )
+    with pytest.raises(ValueError, match="different search family"):
+        lab.evaluate(
+            candidate["candidate_id"],
+            {"validation": {"multiple_testing": True},
+             "multiple_testing_receipt": {"receipt_sha256": unrelated["receipt_sha256"]}},
+        )
+    current = lab.candidate(candidate["candidate_id"])
+    assert current["validation"]["multiple_testing"] is None
+    assert current["stage"] == "proposed"
+
+    # A receipt in a non-multiple-testing update must not become evidence.
+    with_extra = lab.evaluate(
+        candidate["candidate_id"],
+        {
+            "validation": {"provenance": True},
+            "multiple_testing_receipt": {"receipt_sha256": "f" * 64},
+            "evidence": ["provenance-only update"],
+        },
+    )
+    assert not any("multiple_testing gate receipt" in item for item in with_extra["evidence"])
+
+    receipt = _sealed_multiple_testing_receipt(
+        tmp_path, candidate["candidate_id"], candidate["source_commit"], family=candidate["family_id"], tag="right"
+    )
     updated = lab.evaluate(
         candidate["candidate_id"],
-        {"validation": {"multiple_testing": True}, "evidence": ["current source screen is authoritative"]},
+        {
+            "validation": {"multiple_testing": True},
+            "multiple_testing_receipt": {"receipt_sha256": receipt["receipt_sha256"]},
+            "evidence": ["current source screen is authoritative"],
+        },
     )
     assert updated["validation"]["multiple_testing"] is True
     assert updated["stage"] == "study"
+    assert any(
+        item == "multiple_testing gate receipt: " + receipt["receipt_sha256"]
+        for item in updated["evidence"]
+    )
 
 
 

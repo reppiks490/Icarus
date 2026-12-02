@@ -59,7 +59,7 @@ def snapshot(runner, resource, *, schema="mbp-10", limit=200, now=None):
             if resource == "capabilities":
                 # This concrete implementation only reads static configuration;
                 # bypass instance overrides that might initiate provider work.
-                result["capabilities"] = {**Databento.capabilities(owner), "mbo_snapshot": False}
+                result["capabilities"] = {**Databento.capabilities(), "mbo_snapshot": False}
                 result.update(available=True, reason="PROVIDER_CAPABILITIES_AND_CACHED_METADATA_ONLY")
             else:
                 buffer = (owner._trades.get(key) if resource == "ticks"

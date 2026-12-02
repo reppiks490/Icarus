@@ -72,7 +72,10 @@ class ExecutionEngine:
     # ---------- state ----------
     def portfolio(self) -> PortfolioState:
         self.state.positions = dict(self.book.positions)
-        self.state.ambiguous_orders = len(self.book.ambiguous()) + (1 if self.needs_reconcile else 0)
+        # needs_reconcile means "at least one unknown", so it is a floor, not an addition:
+        # otherwise one ambiguous order would be reported twice.
+        ambiguous = len(self.book.ambiguous())
+        self.state.ambiguous_orders = max(ambiguous, 1) if self.needs_reconcile else ambiguous
         return self.state
 
     # ---------- intents ----------
@@ -94,7 +97,7 @@ class ExecutionEngine:
         self.journal.append("sent", dict(order_id=o.id))
         try:
             r = self.venue.submit(o.id, intent.symbol, intent.side, intent.qty, intent.kind, intent.price)
-        except (ConnectionError, TimeoutError):
+        except OSError:
             self.book.on_timeout(o.id)
             self.journal.append("timeout", dict(order_id=o.id))
             return dict(status="AMBIGUOUS", order_id=o.id)
@@ -118,18 +121,40 @@ class ExecutionEngine:
             )
         except (TypeError, ValueError):
             supports_client_id = False
-        if supports_client_id:
-            cancel(o.broker_id, client_id=o.id)
-        else:
-            # Keep adapters written to the original one-argument protocol usable;
-            # the broker ID remains the scoped target for those implementations.
-            cancel(o.broker_id)
+        try:
+            if supports_client_id:
+                cancel(o.broker_id, client_id=o.id)
+            else:
+                # Keep adapters written to the original one-argument protocol usable;
+                # the broker ID remains the scoped target for those implementations.
+                cancel(o.broker_id)
+        except OSError as exc:
+            # The cancel request is already recorded; its outcome is unknown. Never let a
+            # transport fault escape: flatten_all() must continue through the loop.
+            self._venue_error("cancel", exc)
+            return True
         self.pump()
         return True
 
     # ---------- venue events ----------
+    def _venue_error(self, action: str, exc: OSError) -> None:
+        """One path for a failed venue call: unknown state is recorded, never guessed."""
+        live = any(o.state in LIVE_STATES or o.state == S.AMBIGUOUS
+                   for o in self.book.orders.values())
+        self.needs_reconcile = self.needs_reconcile or live
+        self.journal.append("venue_error", dict(action=action, error=type(exc).__name__))
+
     def pump(self) -> int:
-        evs = self.venue.poll() if self.venue else []
+        if not self.venue:
+            return 0
+        try:
+            evs = self.venue.poll()
+        except OSError as exc:      # ConnectionError/TimeoutError are OSError subclasses
+            # A failed readback proves nothing about live orders. Mark the book as needing
+            # reconciliation (RiskGovernor vetoes on ambiguous_orders) and keep the orders
+            # in their unknown state rather than assuming a fill or a cancel.
+            self._venue_error("poll", exc)
+            return 0
         for ev in evs:
             self._apply(ev)
         return len(evs)

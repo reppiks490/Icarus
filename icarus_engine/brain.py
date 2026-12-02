@@ -186,6 +186,7 @@ _ALLOWED_KINDS = {
     "drift",
     "training",
     "evaluation",
+    "evidence",
 }
 _ALLOWED_STATUS = {
     "observed",
@@ -704,6 +705,45 @@ def _research_incubator(research_status: Mapping[str, Any] | None) -> dict[str, 
     }
 
 
+def _evidence_ingest_status(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize recorded `evidence` events for the operator/status surface."""
+    rows = [e for e in events if isinstance(e, Mapping) and str(e.get("kind") or "") == "evidence"]
+    latest: dict[str, dict[str, Any]] = {}
+    for event in rows:
+        details = event.get("details") if isinstance(event.get("details"), Mapping) else {}
+        asset = str(details.get("asset") or "").strip()
+        if not asset:
+            continue
+        found = str(event.get("recorded_at") or "")
+        stamp = _parse_time(event.get("recorded_at"))
+        previous = latest.get(asset)
+        if previous is None or (
+            stamp is not None and (previous["_stamp"] is None or stamp >= previous["_stamp"])
+        ):
+            latest[asset] = {
+                "asset": asset,
+                "status": str(event.get("status") or ""),
+                "recorded_at": found,
+                "computed_evidence_sha256": details.get("computed_evidence_sha256"),
+                "blockers": list(details.get("blockers") or [])[:8],
+                "_stamp": stamp,
+            }
+    assets = sorted(
+        ({key: value for key, value in row.items() if key != "_stamp"} for row in latest.values()),
+        key=lambda row: row["asset"],
+    )
+    return {
+        "schema_version": "icarus-brain-evidence-ingest-status-v1",
+        "event_count": len(rows),
+        "verified_count": sum(1 for event in rows if event.get("status") == "verified"),
+        "blocked_count": sum(1 for event in rows if event.get("status") == "blocked"),
+        "assets": assets,
+        "authority": "advisory_only",
+        "execution_authorized": False,
+        "production_decision_authorized": False,
+    }
+
+
 def brain_snapshot(
     base_dir: str | os.PathLike[str],
     *,
@@ -886,6 +926,7 @@ def brain_snapshot(
             "market_status_present": isinstance(market_status, Mapping),
         },
         "candidates": candidates,
+        "evidence_ingest": _evidence_ingest_status(events),
         "regime_routes": routes,
         "incubator": incubator,
         "remote_sync": dict(remote_sync) if isinstance(remote_sync, Mapping) else {

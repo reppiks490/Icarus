@@ -23,13 +23,19 @@ import io
 import math
 import os
 import re
+import stat
 import statistics
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Dict, Iterable, List, Optional, Tuple
 
+from functools import lru_cache
+from pathlib import Path
+
 from ..pine.timeframe import Bar
 from ..evidence.timestamps import normalize_timestamp
+from .errors import FeedDataError, FeedFileError
+from .fidelity import bar_capabilities
 
 try:
     from zoneinfo import ZoneInfo
@@ -47,13 +53,8 @@ _VOL_KEYS = ("volume", "vol", "v", "<vol>")
 _COMMON_TF = (60, 120, 180, 240, 300, 600, 900, 1200, 1800, 3600, 14400, 86400)
 
 
-def read_text_csv(path: str) -> str:
-    """Read a chart export. Handles UTF-8, BOM, UTF-16 (Excel), latin-1.
-
-    Grok (xAI) — 2026-09-20. Does not scrape; only reads a file the owner already has.
-    """
-    with open(path, "rb") as fh:
-        raw = fh.read()
+def _decode_csv_bytes(raw: bytes) -> str:
+    """Chart-export text from bytes: UTF-8, BOM, UTF-16 (Excel), or latin-1."""
     if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
         return raw.decode("utf-16")
     if raw.startswith(b"\xef\xbb\xbf"):
@@ -64,7 +65,94 @@ def read_text_csv(path: str) -> str:
         return raw.decode("latin-1")
 
 
+def read_text_csv(path: str) -> str:
+    """Read a chart export. Handles UTF-8, BOM, UTF-16 (Excel), latin-1.
+
+    Grok (xAI) — 2026-09-20. Does not scrape; only reads a file the owner already has.
+    """
+    try:
+        with open(path, "rb") as fh:
+            return _decode_csv_bytes(fh.read())
+    except UnicodeDecodeError as ex:
+        raise FeedDataError(
+            f"local CSV {path} is not decodable text: {ex}",
+            provider="local_csv",
+            context={"path": path},
+        ) from ex
+    except OSError as ex:
+        raise FeedFileError(
+            f"cannot read local CSV {path}: {ex}",
+            provider="local_csv",
+            context={"path": path},
+        ) from ex
+
+
 _HIST_NAME = re.compile(r"^(?P<symbol>.+)_(?:(?P<minutes>\d+)m|(?P<hours>\d+)h)\.csv$", re.I)
+
+
+@lru_cache(maxsize=128)
+def _file_has_usable_bar(path: str, mtime_ns: int, size: int) -> bool:
+    """True when the canonical parser accepts at least one bar, cached per file state.
+
+    Availability is a boolean question, and it must agree with serving.  This
+    therefore parses the whole file exactly as serving does; one parse per file
+    state is cheap behind the cache.  A head that happens to parse
+    while the tail is corrupt must not be reported ACTIVE: serving would then
+    raise on data that status already blessed.  Header-only, garbage and epoch-zero CSVs still accept no bar.
+    ``mtime_ns`` and ``size`` are cache keys only; the body never reads them, so keep
+    them in the signature.
+    """
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+            return bool(parse_ohlcv_csv(_decode_csv_bytes(raw)))
+    except Exception:
+        return False
+
+
+def _file_has_bars(path: str) -> bool:
+    """Regular files only: a FIFO or directory named *.csv is never opened here."""
+    try:
+        info = os.stat(path)
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    return _file_has_usable_bar(path, info.st_mtime_ns, info.st_size)
+
+
+def _history_candidate(base_dir: str, name: str) -> Optional[Tuple[str, int, str]]:
+    """(symbol, minutes, path) for a history filename, or None.
+
+    One parser for the per-symbol and corpus-wide questions, so the granularities
+    a symbol is served at and the granularities it declares cannot be read from
+    the same filename in two different ways.
+    """
+    match = _HIST_NAME.match(name)
+    if not match:
+        return None
+    hours = match.group("hours")
+    minutes = int(match.group("minutes") or int(hours) * 60)
+    if minutes <= 0:
+        return None
+    return match.group("symbol").upper(), minutes, os.path.join(base_dir, "history", name)
+
+
+def _symbol_history(base_dir: str, symbol: str) -> List[Tuple[int, str]]:
+    """Usable candidates for one symbol, finest first, from ``history/``."""
+    hist = os.path.join(base_dir, "history")
+    if not os.path.isdir(hist):
+        return []
+    found: List[Tuple[int, str]] = []
+    for name in os.listdir(hist):
+        candidate = _history_candidate(base_dir, name)
+        if candidate is None or candidate[0] != symbol.upper():
+            continue
+        minutes, path = candidate[1], candidate[2]
+        if _file_has_bars(path):
+            found.append((minutes, path))
+    found.sort()
+    return found
 
 
 def file_feed_mode() -> bool:
@@ -113,7 +201,10 @@ def parse_ohlcv_csv(text: str, *, tz=None) -> List[Bar]:
             return []
     for names in (_TIME_KEYS, _OPEN_KEYS, _HIGH_KEYS, _LOW_KEYS, _CLOSE_KEYS, _VOL_KEYS):
         if sum(c.strip().lower() in names for c in reader.fieldnames) > 1:
-            raise ValueError("ambiguous OHLC columns: " + '/'.join(names))
+            raise FeedDataError(
+                "ambiguous OHLC columns: " + '/'.join(names),
+                provider="local_csv",
+            )
     cols = {c.strip().lower(): c for c in reader.fieldnames}
     ct = _col(cols, _TIME_KEYS) or reader.fieldnames[0]
     co = _col(cols, _OPEN_KEYS)
@@ -122,30 +213,40 @@ def parse_ohlcv_csv(text: str, *, tz=None) -> List[Bar]:
     cc = _col(cols, _CLOSE_KEYS)
     cv = _col(cols, _VOL_KEYS)
     if not all((co, ch, cl, cc)):
-        raise ValueError("CSV needs open/high/low/close columns (TradingView chart export)")
+        raise FeedDataError(
+            "CSV needs open/high/low/close columns (TradingView chart export)",
+            provider="local_csv",
+        )
     out: Dict[int, Bar] = {}
     for row in reader:
         record = normalize_timestamp(row.get(ct, ""), naive_timezone=tz)
         if record is None or Decimal(record.epoch_seconds_exact) < 946684800:
             continue
         if not record.whole_second:
-            raise ValueError("subsecond bar clocks are unsupported by the integer-second feed")
+            raise FeedDataError(
+                "subsecond bar clocks are unsupported by the integer-second feed",
+                provider="local_csv",
+            )
         ts = int(record.epoch_seconds)
         try:
             o, h, l, c = float(row[co]), float(row[ch]), float(row[cl]), float(row[cc])
         except (TypeError, ValueError, KeyError) as ex:
-            raise ValueError("OHLC row contains missing or invalid prices") from ex
+            raise FeedDataError("OHLC row contains missing or invalid prices", provider="local_csv") from ex
         if not all(math.isfinite(x) and abs(x) < 1e15 for x in (o, h, l, c)) or h < l or max(o, c) > h or min(o, c) < l:
-            raise ValueError("OHLC row has nonfinite or impossible prices")
+            raise FeedDataError("OHLC row has nonfinite or impossible prices", provider="local_csv")
         try:
             v = float(row[cv] or 0.0) if cv else 0.0
         except (TypeError, ValueError) as ex:
-            raise ValueError("OHLC row has invalid volume") from ex
+            raise FeedDataError("OHLC row has invalid volume", provider="local_csv") from ex
         if not math.isfinite(v) or v < 0:
-            raise ValueError("OHLC row has invalid volume")
+            raise FeedDataError("OHLC row has invalid volume", provider="local_csv")
         bar = Bar(ts, o, h, l, c, v)
         if ts in out and out[ts] != bar:
-            raise ValueError(f"conflicting OHLC rows at timestamp {ts}")
+            raise FeedDataError(
+                f"conflicting OHLC rows at timestamp {ts}",
+                provider="local_csv",
+                context={"timestamp": ts},
+            )
         out[ts] = bar
     return [out[k] for k in sorted(out)]
 
@@ -197,30 +298,19 @@ def find_history(base_dir: str, symbol: str, chart_minutes: int) -> Tuple[Option
 
     Grok (xAI) — 2026-09-20: if neither 1m nor chart-TF exists, pick the finest
     ``history/{SYM}_{N}m.csv`` still on disk. Never invent a finer bar.
+
+    Only a file the canonical parser accepts is returned.  A header-only,
+    truncated or unparsable dump is not a corpus: warm-up, go-live's tape gate and
+    the onboarding guide must not treat its bare path as data.
     """
-    one = history_path(base_dir, symbol, 1)
-    chart = history_path(base_dir, symbol, chart_minutes)
-    if os.path.isfile(one):
-        return one, 1
-    if os.path.isfile(chart):
-        return chart, chart_minutes
-    hist = os.path.join(base_dir, "history")
-    if not os.path.isdir(hist):
-        return None, None
-    want = symbol.upper() + "_"
-    found: List[Tuple[int, str]] = []
-    for name in os.listdir(hist):
-        m = _HIST_NAME.match(name)
-        if not m or m.group("symbol").upper() != symbol.upper():
-            continue
-        path = os.path.join(hist, name)
-        if os.path.isfile(path):
-            minutes = int(m.group("minutes") or int(m.group("hours")) * 60)
-            found.append((minutes, path))
-    if not found:
-        return None, None
-    found.sort()
-    return found[0][1], found[0][0]
+    candidates = _symbol_history(base_dir, symbol)
+    for preferred in (1, int(chart_minutes)):
+        for minutes, path in candidates:
+            if minutes == preferred:
+                return path, minutes
+    if candidates:
+        return candidates[0][1], candidates[0][0]
+    return None, None
 
 
 class FileFeed:
@@ -337,23 +427,72 @@ class HistoryHub:
         self.base_dir = base_dir
         self._feeds: Dict[str, FileFeed] = {}
 
+    def capabilities(self, symbol: Optional[str] = None) -> dict:
+        """Describe the local corpus from files that actually contain bars.
+
+        A file only counts when the canonical parser accepts a bar from it, and
+        only regular files are opened.  Local chart exports carry no vendor schema
+        identity, so this reports granularities and a resolution class instead of a
+        Databento schema.  Daily-or-coarser files are ``bars_daily``; finer files
+        are ``bars_intraday``.  Ticks, trades, depth and order identity are never
+        present, so intrabar, trade-flow and queue simulations exceed it.
+
+        With ``symbol``, only that symbol's usable files are considered, so one
+        asset's CSV never makes another asset look available.
+        """
+        wanted = str(symbol).strip().upper() if symbol else None
+        granularities: set[int] = set()
+        symbols: set[str] = set()
+        if wanted:
+            for minutes, path in _symbol_history(self.base_dir, wanted):
+                granularities.add(minutes)
+                symbols.add(wanted)
+        else:
+            history = Path(self.base_dir) / "history"
+            if history.is_dir():
+                for name in os.listdir(history):
+                    candidate = _history_candidate(self.base_dir, name)
+                    if candidate is None:
+                        continue
+                    found_symbol, value, path = candidate
+                    if not _file_has_bars(path):
+                        continue
+                    granularities.add(value)
+                    symbols.add(found_symbol)
+        out = bar_capabilities(
+            "history_hub_file",
+            [value * 60 for value in sorted(granularities)],
+            transport="local_csv",
+            status="ACTIVE" if granularities else "UNAVAILABLE",
+            network=False,
+            delay="not_applicable",
+            attests="parsed local files only; no vendor schema identity, entitlement, or freshness",
+            notes="local chart exports carry no vendor schema identity",
+        )
+        out.update({"scope": "symbol" if wanted else "corpus", "symbols": sorted(symbols)})
+        return out
+
     def _feed(self, ticker: str) -> FileFeed:
         from ..assets import REGISTRY
         sym = _hub_symbol(ticker)
         spec = REGISTRY.get(sym)
         mintick = spec.mintick if spec else 0.25
-        path, _ = find_history(self.base_dir, sym, 1)
-        if path is None:
-            path, _ = find_history(self.base_dir, sym, 20)
         prev = self._feeds.get(sym)
-        if path is None:
-            return prev or FileFeed([], mintick=mintick)
-        if prev is None or prev._path != path:
-            prev = FileFeed.from_csv(path, mintick=mintick)
-            self._feeds[sym] = prev
-        else:
-            prev._maybe_reload()
-        return prev
+        candidates = _symbol_history(self.base_dir, sym)
+        for _, path in candidates:
+            if prev is not None and prev._path == path:
+                prev._maybe_reload()
+                if not prev._bars:
+                    continue
+                return prev
+            feed = FileFeed.from_csv(path, mintick=mintick)
+            if feed._bars:
+                self._feeds[sym] = feed
+                return feed
+        # Nothing on disk is servable now: never keep serving bars from a file
+        # that was truncated, replaced by garbage, or removed.
+        self._feeds.pop(sym, None)
+        return FileFeed([], mintick=mintick)
 
     def mintick(self, ticker: str) -> float:
         return self._feed(ticker).mintick(ticker)

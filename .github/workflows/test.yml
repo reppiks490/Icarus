@@ -172,3 +172,17 @@ jobs:
       - run: npm run typecheck
       - run: npx expo export --platform ios --output-dir dist-ci-ios
       - run: npx expo export --platform android --output-dir dist-ci-android
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npx electron-builder --linux dir

@@ -8,6 +8,9 @@
   icarus-engine doctor       [--json]                                                             # Grok (xAI) 2026-09-20
   icarus-engine paper-export [--out paper-trades.csv] [--live-only]                               # Grok (xAI) 2026-09-20
   icarus-engine databento-corpus --start YYYY-MM-DD [--end ...] [--minutes 5] [--assets ALL|NQ,ES,...]
+  icarus-engine evidence-record <payload.json> [--base-dir .]                  # validate + journal evidence
+  icarus-engine corpus-manifest <root> --out manifest.jsonl [--lineage FILE] [--verify]
+  icarus-engine fidelity    [--schema mbp-10] [--simulation book_pressure] | --feed file   # declared support
   icarus-engine inputs       [--profile nq|crypto] [--preset NAME]                            -> the effective inputs as JSON
   icarus-engine assets                                                                        -> the asset registry
 
@@ -335,6 +338,124 @@ def cmd_databento_corpus(args: argparse.Namespace) -> int:
     return 0 if report["ok_count"] else 2
 
 
+def _feed_capability_declaration(feed: str) -> dict:
+    """One adapter's declared capabilities; nothing here contacts a provider."""
+    if feed == "file":
+        from .feeds.bars import HistoryHub
+        return HistoryHub(_base_dir()).capabilities()
+    if feed == "yahoo":
+        from .feeds.yahoo import Yahoo
+        return Yahoo().capabilities()
+    if feed == "coinbase":
+        from .feeds import Coinbase
+        return Coinbase().capabilities()
+    if feed == "kraken":
+        from .feeds import Kraken
+        return Kraken().capabilities()
+    if feed == "fmp":
+        from .feeds.fmp import FmpHistory
+        return FmpHistory.capabilities()
+    if feed == "databento":
+        from .feeds.databento import Databento
+        return Databento.capabilities()
+    raise ValueError(f"unknown feed {feed!r}")
+
+
+def cmd_fidelity(args: argparse.Namespace) -> int:
+    """Declare what a schema or feed can support. Advisory; grants no authority."""
+    from .feeds.fidelity import FidelityError, SIMULATION_REQUIREMENTS, fidelity_tag, schema_fidelity
+
+    if args.feed:
+        try:
+            caps = _feed_capability_declaration(args.feed)
+        except (FidelityError, ValueError, RuntimeError, OSError, ImportError) as exc:
+            print(json.dumps({"ok": False, "feed": args.feed, "error": str(exc)}, sort_keys=True))
+            return 2
+        print(json.dumps(caps, indent=2, sort_keys=True))
+        declared = caps.get("status") in ("ACTIVE", "DECLARED") or caps.get("kind") == "schema"
+        return 0 if declared else 1
+    try:
+        tags = schema_fidelity(args.schema)
+    except FidelityError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, sort_keys=True))
+        return 2
+    if args.simulation:
+        feature = str(args.simulation).strip().lower()
+        if feature not in SIMULATION_REQUIREMENTS:
+            print(json.dumps({"ok": False, "error": f"unknown simulation feature {args.simulation!r}"}, sort_keys=True))
+            return 2
+        supported = {name: fidelity_tag(name, feature)["supported"] for name in tags}
+        print(json.dumps({
+            "ok": True,
+            "simulation": feature,
+            "requirements": dict(SIMULATION_REQUIREMENTS[feature]),
+            "supported_by_schema": supported,
+            "unsupported": sorted(name for name, ok in supported.items() if not ok),
+            "authority": "fidelity_tag_only",
+        }, indent=2, sort_keys=True))
+        return 0 if all(supported.values()) else 1
+    print(json.dumps({
+        "ok": True,
+        "schemas": tags,
+        "simulation_features": sorted(SIMULATION_REQUIREMENTS),
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+def _json_file(path: str, name: str):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except OSError as exc:
+        raise ValueError(f"cannot read {name}: {exc}") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{name} is not JSON") from exc
+
+
+def cmd_research_gate(args: argparse.Namespace) -> int:
+    """Record a research attempt and print search-adjusted evidence. Advisory only."""
+    from .qualification.attempts import AttemptLedgerError, multiple_testing_gate
+
+    allowed = {"market", "sample_horizon", "data_revision", "estimator", "outcome",
+               "failure_reason", "oos_status", "cost_model", "links", "recorded_at"}
+    try:
+        returns = _json_file(args.returns, "returns")
+        if not isinstance(returns, list):
+            raise ValueError("returns must be a JSON list of numbers")
+        trial_returns = None
+        if args.trial_returns:
+            trial_returns = _json_file(args.trial_returns, "trial_returns")
+            if not isinstance(trial_returns, list) or not all(isinstance(row, list) for row in trial_returns):
+                raise ValueError("trial_returns must be a JSON list of number lists")
+        metadata = _json_file(args.meta, "meta") if args.meta else {}
+        if not isinstance(metadata, dict):
+            raise ValueError("meta must be a JSON object")
+        unknown = set(metadata) - allowed
+        if unknown:
+            raise ValueError(f"meta has unknown fields {sorted(unknown)}")
+        result = multiple_testing_gate(
+            args.base_dir,
+            hypothesis_id=args.hypothesis_id,
+            family=args.family,
+            returns=returns,
+            trial_returns=trial_returns,
+            min_dsr=args.min_dsr,
+            max_pbo=args.max_pbo,
+            partitions=args.partitions,
+            n_boot=args.n_boot,
+            seed=args.seed,
+            candidate_id=args.candidate_id,
+            candidate_source_repo=args.candidate_source_repo,
+            candidate_source_commit=args.candidate_source_commit,
+            **metadata,
+        )
+    except (AttemptLedgerError, ValueError, OSError) as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, sort_keys=True))
+        return 2
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["eligible_for_research_influence"] else 1
+
+
 def cmd_parity(args: argparse.Namespace) -> int:
     from .parity import compare
     journal = Journal(args.db or ":memory:")
@@ -348,6 +469,51 @@ def cmd_parity(args: argparse.Namespace) -> int:
     for line in rep["lines"][: args.lines]:
         print("  " + line)
     return 0
+
+
+def cmd_evidence_record(args) -> int:
+    """Validate one evidence payload and append an idempotent decision event."""
+    from .brain_evidence_ingest import ingest_decision_evidence
+
+    try:
+        with open(args.file, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(json.dumps({"ok": False, "error": f"cannot read payload: {exc}"}, sort_keys=True))
+        return 2
+    try:
+        result = ingest_decision_evidence(args.base_dir, payload)
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, sort_keys=True))
+        return 2
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["ok"] else 1
+
+
+def cmd_corpus_manifest(args) -> int:
+    """Append or verify a corpus-level SHA-256 snapshot chain."""
+    from .corpus_manifest import append_snapshot, verify_manifest
+
+    try:
+        if args.verify:
+            report = verify_manifest(args.out, root=args.root)
+        else:
+            lineage = None
+            if args.lineage:
+                with open(args.lineage, encoding="utf-8") as fh:
+                    lineage = json.load(fh)
+            report = append_snapshot(
+                args.root,
+                args.out,
+                patterns=tuple(args.pattern or ("*.csv",)),
+                source_repo=args.source_repo,
+                lineage=lineage,
+            )
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "error": str(exc)}, sort_keys=True))
+        return 2
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if (report.get("ok", True)) else 1
 
 
 def main(argv: Optional[list] = None) -> int:
@@ -436,6 +602,43 @@ def main(argv: Optional[list] = None) -> int:
     c.add_argument("--roll-rule", default="v", choices=["v", "n", "c"], help="Databento continuous roll: volume/open-interest/calendar")
     c.add_argument("--out", default=None, help="output directory (default $ICARUS_HOME/corpus/databento)")
     c.set_defaults(fn=cmd_databento_corpus)
+
+    e = sub.add_parser("evidence-record", help="validate provenance-bearing Brain evidence and record a decision event")
+    e.add_argument("file", help="JSON payload with sources, regime and decision_time")
+    e.add_argument("--base-dir", default=".", help="root containing audit/brain_events.jsonl")
+    e.set_defaults(fn=cmd_evidence_record)
+
+    m = sub.add_parser("corpus-manifest", help="append/verify a corpus-level SHA-256 snapshot chain")
+    m.add_argument("root", help="corpus directory to hash")
+    m.add_argument("--out", required=True, help="append-only JSONL manifest path")
+    m.add_argument("--pattern", action="append", default=None, help="glob to include (repeatable; default *.csv)")
+    m.add_argument("--source-repo", default=None, help="provenance owner/repository")
+    m.add_argument("--lineage", default=None, help="JSON mapping of file path to source/licence/revision metadata")
+    m.add_argument("--verify", action="store_true", help="verify the existing chain and files instead of appending")
+    m.set_defaults(fn=cmd_corpus_manifest)
+
+    fi = sub.add_parser("fidelity", help="declare what a data schema or feed supports (bars vs ticks/depth); advisory only")
+    fi.add_argument("--schema", default=None, help="one schema (ohlcv-1m, trades, mbp-10, mbo, ...); default every known schema")
+    fi.add_argument("--simulation", default=None, help="check one simulation feature (book_pressure, queue_position, ...) against the schema(s)")
+    fi.add_argument("--feed", default=None, choices=["file", "databento", "yahoo", "coinbase", "kraken", "fmp"], help="print one adapter's declared capabilities instead")
+    fi.set_defaults(fn=cmd_fidelity)
+
+    rg = sub.add_parser("research-gate", help="record a research attempt and print search-adjusted evidence (DSR/PBO/bootstrap; advisory only)")
+    rg.add_argument("--hypothesis-id", required=True, help="stable attempt identity, e.g. S3-XLAG-002")
+    rg.add_argument("--family", required=True, help="trial universe the correction counts, e.g. S3-XLAG")
+    rg.add_argument("--returns", required=True, help="JSON file with the candidate's per-period returns")
+    rg.add_argument("--trial-returns", default=None, help="JSON file with every family track record in ledger order; enables PBO")
+    rg.add_argument("--meta", default=None, help="JSON object of optional ledger fields (market, estimator, data_revision, ...)")
+    rg.add_argument("--min-dsr", type=float, default=0.95, help="caller policy floor for the deflated Sharpe ratio (default 0.95)")
+    rg.add_argument("--max-pbo", type=float, default=0.5, help="caller policy ceiling for CSCV overfitting probability (default 0.5)")
+    rg.add_argument("--partitions", type=int, default=None, help="CSCV blocks; even and smaller than the track record (default: largest even divisor <= 16)")
+    rg.add_argument("--n-boot", type=int, default=2000, help="bootstrap resamples (>=100)")
+    rg.add_argument("--seed", type=int, default=0, help="deterministic bootstrap seed")
+    rg.add_argument("--candidate-id", default=None, help="bind the receipt to a qualification candidate (needs all three candidate flags)")
+    rg.add_argument("--candidate-source-repo", default=None, help="candidate source repository, owner/repository")
+    rg.add_argument("--candidate-source-commit", default=None, help="candidate exact 40-character Git SHA")
+    rg.add_argument("--base-dir", default=".", help="root holding audit/research_attempts.jsonl")
+    rg.set_defaults(fn=cmd_research_gate)
 
     args = p.parse_args(argv)
     if getattr(args, "preset", None) == "":

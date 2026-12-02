@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://icarus.local/schemas/state-index.schema.json",
   "title": "ICARUS Control State Index",
-  "description": "Proposed compact index shape for state.json. This schema does not itself modify the existing state.json.",
+  "description": "Normative compact index shape for state.json. Validation is implemented by icarus_control/state_index.py and `icarus-control state-index`; a parity test pins that implementation to this schema.",
   "type": "object",
   "additionalProperties": false,
   "required": [

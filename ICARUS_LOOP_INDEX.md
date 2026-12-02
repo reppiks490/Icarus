@@ -31,6 +31,12 @@ After all intended loop handoffs arrive, copy the convergence template to a date
 reconcile claim lineage/revisions/configurations, append all newly discovered attempts,
 then freeze the combined S3 registry before resuming new Architecture Extraction Forge work.
 
+## Convergence record
+- [2026-12-01 cross-loop convergence](docs/icarus/handoffs/convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md) —
+  all 16 inbox handoffs reconciled, S3 registry frozen at 32 claims / 31 attempts, no promotion.
+- [2026-12-01 goal completion ledger](docs/icarus/GOAL_COMPLETION_STATUS_2026-12-01.md) —
+  authoritative goal register with dispositions and remaining ICARUS-owned gaps.
+
 ## Authority hierarchy
 1. Pinned repository code and tests.
 2. Current canonical ICARUS specs/registries in this branch.

@@ -1,0 +1,201 @@
+{
+  "artifact_count": 38,
+  "artifacts": [
+    {
+      "bytes": 9591,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T0641Z.md",
+      "sha256": "acbe19de840e22be20a73d49f34483fb2556cb0a181ce906eac8b0fe8364cfc6"
+    },
+    {
+      "bytes": 11285,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1637Z.md",
+      "sha256": "6b65454fbe61589532e038756012d2d4edb1571d2a44acfdf0e8feecd6e9b706"
+    },
+    {
+      "bytes": 5694,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1655Z.md",
+      "sha256": "46b88b9cb892a8b5a17049210e409ae071072f518f757c6acde2e83b619ccd06"
+    },
+    {
+      "bytes": 13264,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1705Z.md",
+      "sha256": "59cfefae4446dcbd7cb2e8c0009312ee7736263f9d5ccf226704b7e68be7e2d7"
+    },
+    {
+      "bytes": 11653,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1710Z.md",
+      "sha256": "4f3b469638744d217d06236e550cf015b188dc840ee3f971d028703ffb9ac95d"
+    },
+    {
+      "bytes": 11507,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1725Z.md",
+      "sha256": "47ac6bc7b3d07f194561bafef23fc520961185a04a387fbb76ebb96a071d1288"
+    },
+    {
+      "bytes": 8696,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928T1740Z.md",
+      "sha256": "84d70458516155bf71f37dbc7b9d4bcb67e742c4a9853d50e1529d1ee9eec2c6"
+    },
+    {
+      "bytes": 10310,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928_GC_MGC_FIFO_ICEBERG_03.md",
+      "sha256": "70aa2517bf1da29e9012199136add3e849652bf90d4cd557499f51434992ddbd"
+    },
+    {
+      "bytes": 6565,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928_OPTA_COVERAGE_04.md",
+      "sha256": "330fd292de86c76d39312774ac5d100a1a8328e0c8e508e2031a91affb3d3a4b"
+    },
+    {
+      "bytes": 12989,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928_RANGEVOL_BVIFUTS_01.md",
+      "sha256": "90e25488442ab63ddee02278c5acd5cd5e343f6288907da8783cfe6f882826d2"
+    },
+    {
+      "bytes": 13193,
+      "path": "docs/icarus/research/aegis_challenger_forge/runs/AEGIS_CF_20260928_SESSION_RANGEVOL_02.md",
+      "sha256": "75256fa51ecc1c1e2827f67fa84fee2240133c2e9fb7156925e64c99fe667482"
+    },
+    {
+      "bytes": 13750,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T0650Z.md",
+      "sha256": "31e3c78c6df2f6d8c084020afd7840ac6c7d9a6cec0ef624b4693ba8c2f2faa3"
+    },
+    {
+      "bytes": 14142,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1642Z.md",
+      "sha256": "65de10cb7247c2fda80acb0551aac03e874eaa95f2747e3877e2eb3f751a13e8"
+    },
+    {
+      "bytes": 8416,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1653Z.md",
+      "sha256": "9b8977a32dc5a1d871122562fc2e9219d7acf684e1222e1fe0dc8d121e068d74"
+    },
+    {
+      "bytes": 5721,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1700Z.md",
+      "sha256": "bfff227e4810308dfb0bc82706c82c56561feaba4ed8d395b03a9548f8b5a6e1"
+    },
+    {
+      "bytes": 9057,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1708Z.md",
+      "sha256": "e010582c44f3a7cb998d663ead91dfe94883063e2239d5a8a023b8c8a54f1380"
+    },
+    {
+      "bytes": 7610,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1721Z.md",
+      "sha256": "92a85bc001f1b896dd3572dd246b374084584277d1effe07a215e4acff9ec46b"
+    },
+    {
+      "bytes": 5650,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1730Z.md",
+      "sha256": "2f16e85d7284c303fd11f5b05d79d87262a150b728e128c3f6fa808517a4f5a1"
+    },
+    {
+      "bytes": 3468,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1740Z.md",
+      "sha256": "03beacb1f26c5e17909736e082b92a26f493f4ddc8f03bf13865df406c4cb709"
+    },
+    {
+      "bytes": 5199,
+      "path": "docs/icarus/research/microstructure_sensor_grid/runs/MICROSTRUCTURE_20260928T1820Z.md",
+      "sha256": "5bc96adfe9847b0841c37cb505312add9a39e6ac6eb239545f75d9c317f760e8"
+    },
+    {
+      "bytes": 2077,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_AGGTRADES_1000_SUMMARY_20260928T1820Z.json",
+      "sha256": "ff1c5d874815033e47280f9cbf04e7f4969f48706a584e17399ebe0924ae7014"
+    },
+    {
+      "bytes": 2451,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_AGGTRADES_SUMMARY_20260928T1740Z.json",
+      "sha256": "0c08c7b8655e37bfe34453d9b82e1b86bbd78f0764afcdddefe86e5c6caf8599"
+    },
+    {
+      "bytes": 14645,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_BTCUSDT_AGGTRADES_RAW_20260928T1740Z.json",
+      "sha256": "5e28dd86ac7d81317c0ad60a00fed5f2e9bab7932128bfeb086ed197abb159b0"
+    },
+    {
+      "bytes": 14552,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_ETHUSDT_AGGTRADES_RAW_20260928T1740Z.json",
+      "sha256": "01700330d81a7412a48747764a2b13600592c73a93c5d1c8bf15fccba6781eea"
+    },
+    {
+      "bytes": 9898,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_OI_FUNDING_TAPE_20260928T1730Z.json",
+      "sha256": "96cbaad68c7931fc3e86a799d1e374c50b79be0e44b7f83f2d54ac20d64be312"
+    },
+    {
+      "bytes": 14570,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_SOLUSDT_AGGTRADES_RAW_20260928T1740Z.json",
+      "sha256": "0cc216811b57591e595fb7a7adc4761f9940d7dc7f6022c65069facdd3371ff8"
+    },
+    {
+      "bytes": 11694,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/BINANCE_USDM_DEPTH_FUNDING_OI_20260928T1707Z.json",
+      "sha256": "a29ed078ea9948fc5775b244aada101a76814520cb7240f4f2e23fa5eac76d5b"
+    },
+    {
+      "bytes": 8105,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CBOE_OPTIONS_ATM_20260928T1721Z.json",
+      "sha256": "43735974f976d3217f20c1166a6ae8f10f674821441378faa8114b67c49de069"
+    },
+    {
+      "bytes": 5721,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CBOE_OPTIONS_SAMEDAY_20260928T1730Z.json",
+      "sha256": "31e3f3a12c2a8ee97c3a77c1056eb5ae11055fcbe8d465d9fbe3e9db4b13f994"
+    },
+    {
+      "bytes": 1455,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CME_PRIOR_DAY_OI_20260925.csv",
+      "sha256": "eff7d951aa8d04dfc4e48f0db0aa5ef754cf7990f0cc1fd08fbc05f3da7cb6e0"
+    },
+    {
+      "bytes": 874,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CME_SETTLEMENT_20260925.csv",
+      "sha256": "0baf8cacda2d051aca39a2d7654b3abb9e266882bb23d4d160583061e210ea20"
+    },
+    {
+      "bytes": 1560,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CME_TARGET_SESSION_20260928.csv",
+      "sha256": "296078a49849e5df7264470fd0a281e388b62880bcf6424d280295933fe181e6"
+    },
+    {
+      "bytes": 4574,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CRYPTO_BOOKS_FUNDING_20260928T163645Z.json",
+      "sha256": "672bf2150a332fa23315229b1651f6ecdf9b80dfc2473cc94d3c8b335b8f8504"
+    },
+    {
+      "bytes": 49099,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CRYPTO_LINEAR_DEPTH_1M_20260928T1653Z.json",
+      "sha256": "21e1a5fe9a4d516543646aebf82d383790793512d6bad2c8bbeb060ab7cae09a"
+    },
+    {
+      "bytes": 5430,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CRYPTO_SPOT_LINEAR_INVERSE_20260928T1700Z.json",
+      "sha256": "97f2b1e4925a08b82eb1d9e6fa6efca4740756f3e749b32a3933d0ba38df78ea"
+    },
+    {
+      "bytes": 35320,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/CRYPTO_SPOT_LINEAR_INVERSE_20260928T1708Z.json",
+      "sha256": "f9227fd96c9d499a0bbf7f0ce55dde9f9c501115beaba846c858373bb328172e"
+    },
+    {
+      "bytes": 5183,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/ETF_REFERENCE_1M_20260928T1642Z.csv",
+      "sha256": "4fcd68b83e63eb3d3cca5eae538d895894fc9195c9b591427baf77b4de03115f"
+    },
+    {
+      "bytes": 4586,
+      "path": "docs/icarus/research/microstructure_sensor_grid/snapshots/ETF_REFERENCE_1M_20260928T1653Z.csv",
+      "sha256": "84a6289736a5374bbdd9a3fed9cb9a18e5ab0d5147538aada141e006dc405e8d"
+    }
+  ],
+  "authority": "RESEARCH_INTEGRITY_ONLY",
+  "baseline_revision": "3db4db34a46c8e89b750326742b2a5fdb1422690",
+  "execution_authorized": false,
+  "generated_at": "2026-12-01T01:31:10Z",
+  "schema_version": "icarus.collection-artifact-integrity.v1",
+  "scope": "Repo-witnessed collection artifacts referenced by the AEGIS Challenger Forge and Microstructure Sensor Grid state capsules."
+}

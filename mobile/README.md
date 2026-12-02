@@ -1,10 +1,17 @@
-# ICARUS Mobile
+# ICARUS for phone
 
-Native iOS/Android observer for the canonical `reppiks490/Icarus` runtime, with an explicit rate-limited backtest request and no trade-state mutations.
+Native iOS/Android observer for the canonical `reppiks490/Icarus` runtime, with an explicit rate-limited backtest request and no trade-state mutations. The desktop counterpart is [ICARUS Desktop](../desktop/README.md).
+
+> **Status 2026-12-01:** the client code and bundle exports are complete.
+> Installing on a phone is deferred by owner directive: it needs the owner's
+> linked Expo project, signing credentials, and a reachable HTTPS/private
+> gateway. A local Android debug build attempt was interrupted by a workspace
+> resource limit and produced no artifact. Nothing here is a signed or installed
+> build.
 
 ## What exists now
 
-- Expo SDK 57 / React Native 0.86 client.
+- Expo SDK 57 / React Native 0.86 client named **ICARUS**, with a dedicated app icon and Android adaptive icon.
 - Device pairing through the dedicated ICARUS mobile observation gateway.
 - Rotating per-device refresh credentials stored with Expo SecureStore.
 - Short-lived signed sessions; the phone never receives the engine admin token.
@@ -32,6 +39,18 @@ npm run start
 ```
 
 The repository CI also bundles the iOS and Android JavaScript exports.
+
+## Get it onto a phone
+
+For a quick development run, install **Expo Go** on the phone and run `npm start`, then scan the QR code while the computer and phone share a network.
+
+For an installable internal build, first link the owner's Expo project once (below), then run:
+
+```bash
+npx eas-cli@24.8.0 build --platform all --profile preview
+```
+
+EAS produces the signed install link/artifact for the owner's devices. The app cannot pair until the phone can reach the HTTPS/private gateway on port 8792.
 
 ## Pairing
 
@@ -61,7 +80,7 @@ The app can also revoke its own current credential.
 
 A usable phone build and pairing require owner-side steps that are not completed by the desktop restart:
 
-- Link `mobile/` to the owner's Expo project and add its project ID to `mobile/app.json` (currently absent).
+- Link `mobile/` to the owner's Expo project and add its project ID to `mobile/app.json` (currently absent; the app icon and identifiers are already configured).
 - Authenticate with Expo and use `EXPO_TOKEN` only as a local or CI environment secret if running EAS automation; never commit it. Current repository CI exports the iOS and Android JavaScript bundles but does not run EAS builds.
 - For a physical phone, provide a reachable HTTPS/private-network gateway hostname and pair through the read-only gateway. Keep engine port 8791 private.
 - Store distribution also needs the owner's Apple/Google developer accounts and signing credentials.

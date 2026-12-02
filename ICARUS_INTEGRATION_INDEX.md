@@ -28,8 +28,8 @@ No strategy threshold, execution rule, broker route, sizing rule, Pine behavior,
 - Canonical repository: `reppiks490/Icarus`
 - Default branch: `main`
 - Code search indexing: unavailable at inspection time; negative code-search conclusions must not be treated as exhaustive.
-- `state.json` currently contains only `{}`.
-- `instruction.txt` asks another process to inspect 760 CSV files and write mathematical values directly into `state.json`; those CSVs were not available to this ChatGPT pass, so no values were fabricated.
+- `state.json` contained only `{}` at inspection time; superseded 2026-12-01 — it now carries the validated `icarus-state-index-v1` pointer layer (see `docs/icarus/GOAL_COMPLETION_STATUS_2026-12-01.md`).
+- `instruction.txt` asked another process to inspect 760 CSV files and write mathematical values directly into `state.json`; those CSVs were not available to this ChatGPT pass, so no values were fabricated. Superseded 2026-12-01 by a banner pointing at the validated index.
 - `pyproject.toml` exposes `icarus-engine`, `icarus-bridge`, `icarus-plant`, and `icarus-train`; optional ML dependency includes XGBoost.
 - The README separates TradingView/Alpaca-paper alert handling from the Python engine and documents explicit data/parity limitations.
 

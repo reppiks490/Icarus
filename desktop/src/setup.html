@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICARUS · Connect</title>
+<style>
+  :root { color-scheme: dark; --bg:#07090f; --panel:#0c111c; --panel-2:#101827; --line:#222c40; --ink:#f2f5ff; --muted:#7f8aa5; --gold:#d8b45e; --blue:#9fb2ff; --bad:#ff8296; --good:#62d99a; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; background: radial-gradient(1100px 640px at 78% -10%, #1a2440 0%, transparent 58%), var(--bg); color:var(--ink); font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display:grid; place-items:center; padding:34px; }
+  main { width:min(660px, 100%); }
+  .brand { display:flex; align-items:center; gap:13px; margin-bottom:34px; }
+  .mark { width:46px; height:46px; border-radius:13px; border:1px solid #33405d; background:linear-gradient(150deg,#18223b,#090d16); display:grid; place-items:center; color:var(--gold); font-weight:900; font-size:21px; letter-spacing:-1px; }
+  .eyebrow { color:var(--gold); font-size:10px; font-weight:800; letter-spacing:.24em; }
+  h1 { font-size:31px; line-height:1.05; letter-spacing:-.03em; margin:3px 0 0; }
+  .lede { color:var(--muted); margin:0 0 24px; max-width:56ch; }
+  .panel { background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--line); border-radius:18px; padding:24px; box-shadow:0 24px 70px rgba(0,0,0,.34); }
+  label { display:block; color:#aeb8cf; font-size:11px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; margin:0 0 7px; }
+  input { width:100%; background:#070a11; border:1px solid #2a3550; border-radius:11px; color:var(--ink); padding:12px 13px; font:inherit; outline:none; }
+  input:focus { border-color:#677fc9; box-shadow:0 0 0 3px rgba(103,127,201,.17); }
+  .field { margin-bottom:17px; }
+  .hint { color:#66738e; font-size:11px; line-height:1.45; margin:7px 0 0; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:22px; }
+  button { font:inherit; border-radius:11px; padding:12px 18px; cursor:pointer; border:1px solid transparent; font-weight:800; }
+  .primary { background:#e5eaff; color:#10172a; flex:1; }
+  .primary:hover { background:#fff; }
+  .primary:disabled { opacity:.55; cursor:wait; }
+  .ghost { background:transparent; color:#8e9bb7; border-color:#2a3550; }
+  .status { display:none; margin-top:18px; padding:11px 13px; border-radius:10px; font-size:12px; line-height:1.5; }
+  .status.show { display:block; }
+  .status.error { background:#35131b; color:#ff9bab; border:1px solid #5b2230; }
+  .status.warn { background:#2d2412; color:#e8c987; border:1px solid #55431e; }
+  .status.ok { background:#10281d; color:#8ce3b4; border:1px solid #1f4d37; }
+  .security { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+  .security div { border:1px solid #1d2638; border-radius:10px; padding:10px 12px; color:#71809c; font-size:11px; line-height:1.45; }
+  .security b { display:block; color:#aab5cd; font-size:11px; margin-bottom:2px; }
+  .footer { color:#596680; font-size:11px; margin-top:17px; display:flex; justify-content:space-between; gap:14px; }
+  code { color:#c9d3e9; font-size:11px; }
+  @media (max-width:620px) { body { padding:20px; align-items:start; } .security { grid-template-columns:1fr; } h1 { font-size:27px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <div class="mark">I</div>
+    <div>
+      <div class="eyebrow">DIVINE PROVIDENCE</div>
+      <div style="font-weight:800; letter-spacing:.13em; font-size:13px;">ICARUS DESKTOP</div>
+    </div>
+  </div>
+
+  <h1>Connect to your engine.</h1>
+  <p class="lede">The desktop app is a window onto the ICARUS engine already running on this computer. It does not start a second engine, expose a port, or grant trading authority.</p>
+
+  <form class="panel" id="connect-form" autocomplete="off">
+    <div class="field">
+      <label for="engine-url">Engine address</label>
+      <input id="engine-url" name="engine-url" inputmode="url" spellcheck="false" placeholder="http://127.0.0.1:8791" required>
+      <p class="hint">Loopback only. Keep port 8791 private; use the mobile gateway for phone access, not this port.</p>
+    </div>
+    <div class="field">
+      <label for="access-token">Owner or viewer access token</label>
+      <input id="access-token" name="access-token" type="password" spellcheck="false" autocomplete="off" placeholder="Access token">
+      <p class="hint" id="token-hint">Stored with the operating system secure store and never written into the project.</p>
+    </div>
+
+    <div class="status" id="status" role="alert"></div>
+
+    <div class="row">
+      <button class="primary" id="connect" type="submit">CONNECT</button>
+      <button class="ghost" id="quit" type="button">QUIT</button>
+    </div>
+
+    <div class="security">
+      <div><b>Read/write boundary</b>The dashboard keeps its existing token roles. Mobile remains read-only outside the research lab.</div>
+      <div><b>In-memory session</b>The dashboard runs in an ephemeral partition; its localStorage copy of the token disappears when the app closes.</div>
+    </div>
+  </form>
+
+  <div class="footer">
+    <span>Start the engine first: <code>icarus-engine run</code> or your normal launcher.</span>
+    <span>No broker execution.</span>
+  </div>
+</main>
+
+<script>
+  const form = document.getElementById('connect-form');
+  const urlInput = document.getElementById('engine-url');
+  const tokenInput = document.getElementById('access-token');
+  const connectButton = document.getElementById('connect');
+  const status = document.getElementById('status');
+  const tokenHint = document.getElementById('token-hint');
+  let hasSavedToken = false;
+
+  function show(kind, message) {
+    status.className = 'status show ' + kind;
+    status.textContent = message;
+  }
+
+  function clearStatus() {
+    status.className = 'status';
+    status.textContent = '';
+  }
+
+  async function loadDefaults() {
+    if (!window.icarusDesktop) {
+      show('error', 'The desktop bridge is unavailable. Restart ICARUS Desktop.');
+      connectButton.disabled = true;
+      return;
+    }
+    try {
+      const defaults = await window.icarusDesktop.defaults();
+      urlInput.value = defaults.baseUrl || 'http://127.0.0.1:8791';
+      hasSavedToken = Boolean(defaults.hasSavedToken);
+      if (hasSavedToken) {
+        tokenInput.placeholder = 'Saved token — leave blank to reuse it';
+      }
+      if (!defaults.secureStore) {
+        show('warn', 'This system has no available secure store. The token will be kept only until the app closes.');
+      } else if (defaults.warning) {
+        show('warn', defaults.warning);
+      }
+      urlInput.focus();
+      urlInput.select();
+    } catch (error) {
+      show('error', error && error.message ? error.message : String(error));
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearStatus();
+    connectButton.disabled = true;
+    connectButton.textContent = 'CONNECTING…';
+    try {
+      const result = await window.icarusDesktop.connect(urlInput.value, tokenInput.value);
+      if (!result || result.ok !== true) {
+        show('error', (result && result.error) || 'The engine could not be reached.');
+        connectButton.disabled = false;
+        connectButton.textContent = 'CONNECT';
+        return;
+      }
+      if (result.warning) show('warn', result.warning);
+      else show('ok', 'Connected. Opening the dashboard…');
+      tokenInput.value = '';
+    } catch (error) {
+      show('error', error && error.message ? error.message : String(error));
+      connectButton.disabled = false;
+      connectButton.textContent = 'CONNECT';
+    }
+  });
+
+  document.getElementById('quit').addEventListener('click', () => window.icarusDesktop.quit());
+  window.icarusDesktop?.onError((message) => {
+    if (message) show('error', message);
+  });
+
+  void loadDefaults();
+</script>
+</body>
+</html>

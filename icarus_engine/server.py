@@ -399,7 +399,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         transition = None
         if candidate is not None:
             if status.get("qualification_ready") is True and candidate.get("stage") in {"validated", "qualified_shadow"}:
-                transition = record_brain_event(port.base_dir, build_shadow_promotion_event(candidate, status))
+                transition = record_brain_event(port.base_dir, build_shadow_promotion_event(candidate, status, base_dir=port.base_dir))
             elif status.get("qualification_ready") is not True and candidate.get("stage") == "qualified_shadow":
                 transition = record_brain_event(port.base_dir, build_shadow_revocation_event(candidate, status))
         return {
@@ -1454,6 +1454,30 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             q = parse_qs(p.query)
             if not self._workspace_context_ok(p.path, "GET"):
                 return
+            if p.path == "/api/pepe-ascension":
+                # Presentation-only companion state derived from real fabric
+                # events. Read-only: the endpoint never appends or mutates.
+                if not self._auth():
+                    return self._json(401, {"detail": "authentication required"})
+                if set(q) - {"after"}:
+                    return self._json(400, {"detail": "companion accepts only the after cursor"})
+                after_values = q.get("after", ["0"])
+                if len(after_values) != 1:
+                    return self._json(400, {"detail": "after must be supplied at most once"})
+                try:
+                    after_sequence = int(after_values[0])
+                    if after_sequence < 0:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    return self._json(400, {"detail": "after must be a non-negative integer"})
+                from .pepe_ascension import snapshot as pepe_snapshot
+                try:
+                    # Explicit ICARUS_FABRIC_DB wins; otherwise the conventional
+                    # repository-root fabric locations are discovered.
+                    return self._json(200, pepe_snapshot(
+                        after_sequence=after_sequence, base_dir=str(html_path.parent.parent)))
+                except (OSError, ValueError):
+                    return self._json(503, {"detail": "companion fabric unavailable"})
             if p.path == "/api/workspace-runtime":
                 if p.query:
                     return self._json(400, {"detail": "runtime power metadata accepts no selectors"})
@@ -1778,7 +1802,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._send(200, (html_path.parent / "commissioning-ui.js").read_bytes(), "text/javascript")
             if p.path in ("/worlds/divine.webp", "/worlds/void.webp", "/worlds/astral.webp"):
                 return self._send(200, (html_path.parent / p.path[1:]).read_bytes(), "image/webp")
-            if p.path in ("/experience-ui.js", "/experience-ui.css", "/world-motion.js", "/world-cinema.js", "/world-aura.js", "/reference-choreography.js", "/reference-choreography.css", "/world-immersion.js"):
+            if p.path in ("/experience-ui.js", "/experience-ui.css", "/world-motion.js", "/world-cinema.js", "/world-aura.js", "/reference-choreography.js", "/reference-choreography.css", "/world-immersion.js", "/pepe-sprites.js", "/pepe-ascension.js"):
                 ctype = "text/javascript" if p.path.endswith(".js") else "text/css"
                 return self._send(200, (html_path.parent / p.path[1:]).read_bytes(), ctype)
             if p.path.startswith("/api/config-jobs/"):

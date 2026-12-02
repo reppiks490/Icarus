@@ -1,21 +1,29 @@
 {
   "expo": {
-    "name": "ICARUS Mobile",
+    "name": "ICARUS",
     "slug": "icarus-mobile",
     "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#07090f",
     "scheme": "icarus",
+    "icon": "./assets/icon.png",
     "plugins": [
       "expo-secure-store",
       "expo-notifications"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.reppiks490.icarus.mobile"
+      "bundleIdentifier": "com.reppiks490.icarus.mobile",
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.reppiks490.icarus.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#07090f"
+      },
       "predictiveBackGestureEnabled": false
     }
   }

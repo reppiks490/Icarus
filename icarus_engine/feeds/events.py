@@ -28,6 +28,16 @@ from typing import Deque, Iterable, List, Optional
 
 from ..microstructure import TradeEvent
 from ..pine.timeframe import Bar
+from .errors import (
+    FeedConfigError,
+    FeedDataError,
+    FeedDependencyError,
+    FeedError,
+    FeedIntegrityError,
+    FeedResponseError,
+    FeedUnavailableError,
+    classify_feed_error,
+)
 
 _UA = {"User-Agent": "icarus-engine/0.1 (+paper trading event adapter)"}
 
@@ -38,40 +48,53 @@ def _iso_ns(ns: int) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%S") + f".{rem:09d}Z"
 
 
-def _price_ticks(value, mintick: float) -> int:
+def _price_ticks(value, mintick: float, *, provider: str = "events") -> int:
     if not mintick or not math.isfinite(float(mintick)) or float(mintick) <= 0:
-        raise ValueError("mintick must be positive")
+        raise FeedConfigError("mintick must be positive", provider=provider)
     try:
         q = Decimal(str(value)) / Decimal(str(mintick))
     except (InvalidOperation, ValueError) as ex:
-        raise ValueError(f"invalid trade price {value!r}") from ex
+        raise FeedDataError(f"invalid trade price {value!r}", provider=provider) from ex
     nearest = q.to_integral_value()
     if abs(q - nearest) > Decimal("0.000001"):
-        raise ValueError(f"trade price {value!r} is not aligned to mintick {mintick}")
+        raise FeedDataError(
+            f"trade price {value!r} is not aligned to mintick {mintick}",
+            provider=provider,
+            context={"mintick": mintick},
+        )
     return int(nearest)
 
 
 def _coinbase_event(product: str, row: dict, received_ns: int, mintick: float) -> TradeEvent:
-    trade_id = row.get("trade_id")
-    if type(trade_id) is not int or trade_id < 0:
-        raise ValueError("Coinbase trade_id must be a non-negative integer")
-    dt = datetime.fromisoformat(str(row.get("time", "")).replace("Z", "+00:00"))
-    if dt.tzinfo is None:
-        raise ValueError("Coinbase trade timestamp lacks timezone")
-    epoch = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
-    event_ns = (epoch.days * 86400 + epoch.seconds) * 1_000_000_000 + epoch.microseconds * 1000
-    received_ns = max(int(received_ns), event_ns)
-    qty = float(row["size"])
-    side = row.get("side")
-    if side not in ("buy", "sell"):
-        aggressor = "unknown"
-    else:
-        # Coinbase Exchange REST "side" is the maker side, so aggressor is opposite.
-        aggressor = "sell" if side == "buy" else "buy"
-    return TradeEvent(
-        "coinbase-exchange", product, trade_id, event_ns, received_ns,
-        _price_ticks(row["price"], mintick), qty, aggressor,
-    )
+    try:
+        trade_id = row.get("trade_id")
+        if type(trade_id) is not int or trade_id < 0:
+            raise FeedDataError("Coinbase trade_id must be a non-negative integer", provider="coinbase")
+        dt = datetime.fromisoformat(str(row.get("time", "")).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            raise FeedDataError("Coinbase trade timestamp lacks timezone", provider="coinbase")
+        epoch = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+        event_ns = (epoch.days * 86400 + epoch.seconds) * 1_000_000_000 + epoch.microseconds * 1000
+        received_ns = max(int(received_ns), event_ns)
+        qty = float(row["size"])
+        side = row.get("side")
+        if side not in ("buy", "sell"):
+            aggressor = "unknown"
+        else:
+            # Coinbase Exchange REST "side" is the maker side, so aggressor is opposite.
+            aggressor = "sell" if side == "buy" else "buy"
+        return TradeEvent(
+            "coinbase-exchange", product, trade_id, event_ns, received_ns,
+            _price_ticks(row["price"], mintick, provider="coinbase"), qty, aggressor,
+        )
+    except FeedError:
+        raise
+    except (KeyError, TypeError, ValueError, ArithmeticError) as ex:
+        raise FeedDataError(
+            f"Coinbase trade row is invalid: {type(ex).__name__}: {ex}",
+            provider="coinbase",
+            context={"product": product},
+        ) from ex
 
 
 class CoinbaseTradeEvents:
@@ -106,15 +129,31 @@ class CoinbaseTradeEvents:
             q["after"] = after
         url = "https://api.exchange.coinbase.com/products/" + urllib.parse.quote(self.instrument, safe="") + "/trades?" + urllib.parse.urlencode(q)
         req = urllib.request.Request(url, headers=_UA)
-        with urllib.request.urlopen(req, timeout=8) as response:
-            raw = response.read(4 * 1024 * 1024 + 1)
-            if len(raw) > 4 * 1024 * 1024:
-                raise ValueError("Coinbase trade response exceeds 4 MiB")
-            received_ns = time.time_ns()
-            rows = json.loads(raw.decode("utf-8"))
-            if not isinstance(rows, list):
-                raise ValueError("Coinbase trade response is not a list")
-            return rows, response.headers.get("CB-AFTER") or response.headers.get("cb-after"), received_ns
+        try:
+            with urllib.request.urlopen(req, timeout=8) as response:
+                raw = response.read(4 * 1024 * 1024 + 1)
+                if len(raw) > 4 * 1024 * 1024:
+                    raise FeedResponseError("Coinbase trade response exceeds 4 MiB", provider="coinbase")
+                received_ns = time.time_ns()
+                try:
+                    rows = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as ex:
+                    raise FeedResponseError(
+                        f"Coinbase trade response is not valid JSON: {type(ex).__name__}: {ex}",
+                        provider="coinbase",
+                    ) from ex
+                if not isinstance(rows, list):
+                    raise FeedResponseError("Coinbase trade response is not a list", provider="coinbase")
+                return rows, response.headers.get("CB-AFTER") or response.headers.get("cb-after"), received_ns
+        except FeedError:
+            raise
+        except Exception as ex:
+            raise classify_feed_error(
+                ex,
+                provider="coinbase",
+                detail=f"Coinbase trades request failed: {type(ex).__name__}: {ex}",
+                context={"instrument": self.instrument},
+            ) from ex
 
     def _fetch(self, max_events: int, stop_id: Optional[int]) -> List[TradeEvent]:
         fetched = {}
@@ -211,7 +250,10 @@ class DatabentoContinuousEvents:
         try:
             import databento as db  # type: ignore
         except Exception as ex:
-            raise RuntimeError("Databento SDK is not installed; install ICARUS with .[events]") from ex
+            raise FeedDependencyError(
+                "Databento SDK is not installed; install ICARUS with .[events]",
+                provider="databento",
+            ) from ex
         self._db_module = db
         return db
 
@@ -235,16 +277,26 @@ class DatabentoContinuousEvents:
         needed = ("ts_event", "ts_recv", "price", "size", "sequence")
         if not all(hasattr(rec, name) for name in needed):
             return None
-        event_ns = int(rec.ts_event)
-        received_ns = max(int(rec.ts_recv), event_ns)
-        # DBN prices are fixed-point integers at 1e-9 currency units.
-        price = Decimal(int(rec.price)) / Decimal(1_000_000_000)
-        side = str(getattr(rec, "side", "")).upper()
-        aggressor = "sell" if side in ("A", "ASK") else "buy" if side in ("B", "BID") else "unknown"
-        return TradeEvent(
-            "databento-GLBX.MDP3", self.instrument, int(rec.sequence),
-            event_ns, received_ns, _price_ticks(price, self.mintick), float(rec.size), aggressor,
-        )
+        try:
+            event_ns = int(rec.ts_event)
+            received_ns = max(int(rec.ts_recv), event_ns)
+            # DBN prices are fixed-point integers at 1e-9 currency units.
+            price = Decimal(int(rec.price)) / Decimal(1_000_000_000)
+            side = str(getattr(rec, "side", "")).upper()
+            aggressor = "sell" if side in ("A", "ASK") else "buy" if side in ("B", "BID") else "unknown"
+            return TradeEvent(
+                "databento-GLBX.MDP3", self.instrument, int(rec.sequence),
+                event_ns, received_ns,
+                _price_ticks(price, self.mintick, provider="databento"),
+                float(rec.size), aggressor,
+            )
+        except FeedError:
+            raise
+        except (KeyError, TypeError, ValueError, ArithmeticError) as ex:
+            raise FeedDataError(
+                f"Databento trade record is invalid: {type(ex).__name__}: {ex}",
+                provider="databento",
+            ) from ex
 
     def _accept(self, event: TradeEvent) -> None:
         key = (event.sequence, event.event_ns, event.price_ticks, event.quantity)
@@ -267,25 +319,43 @@ class DatabentoContinuousEvents:
         self._last_event_ns = event.event_ns
 
     def _callback(self, rec) -> None:
-        event = self._record_to_event(rec)
+        try:
+            event = self._record_to_event(rec)
+        except FeedError as ex:
+            # A malformed print is surfaced in status; it must not kill the session.
+            self._error = str(ex)
+            return
         if event is not None:
             self._accept(event)
 
     def history(self, start_ns: int, end_ns: int, *, max_events: int = 250000) -> List[TradeEvent]:
         if not self.available:
-            raise RuntimeError(self.reason)
-        db = self._db()
-        client = db.Historical(key=os.environ.get("DATABENTO_API_KEY"))
-        data = client.timeseries.get_range(
-            dataset=self.DATASET, schema="trades", stype_in="continuous",
-            symbols=[self.instrument], start=_iso_ns(start_ns), end=_iso_ns(end_ns),
-        )
-        out: Deque[TradeEvent] = collections.deque(maxlen=max(1, int(max_events)))
-        def collect(rec):
-            event = self._record_to_event(rec)
-            if event is not None:
-                out.append(event)
-        data.replay(callback=collect)
+            raise FeedUnavailableError(
+                self.reason or "Databento continuous trade feed is unavailable",
+                provider="databento",
+            )
+        try:
+            db = self._db()
+            client = db.Historical(key=os.environ.get("DATABENTO_API_KEY"))
+            data = client.timeseries.get_range(
+                dataset=self.DATASET, schema="trades", stype_in="continuous",
+                symbols=[self.instrument], start=_iso_ns(start_ns), end=_iso_ns(end_ns),
+            )
+            out: Deque[TradeEvent] = collections.deque(maxlen=max(1, int(max_events)))
+            def collect(rec):
+                event = self._record_to_event(rec)
+                if event is not None:
+                    out.append(event)
+            data.replay(callback=collect)
+        except FeedError:
+            raise
+        except Exception as ex:
+            raise classify_feed_error(
+                ex,
+                provider="databento",
+                detail=f"Databento trade history failed: {type(ex).__name__}: {ex}",
+                context={"instrument": self.instrument},
+            ) from ex
         events = list(out)
         if events:
             last = events[-1]
@@ -334,7 +404,10 @@ class DatabentoContinuousEvents:
 
     def start(self) -> None:
         if not self.available:
-            raise RuntimeError(self.reason)
+            raise FeedUnavailableError(
+                self.reason or "Databento continuous trade feed is unavailable",
+                provider="databento",
+            )
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
@@ -357,7 +430,10 @@ class DatabentoContinuousEvents:
 
     def drain(self, *, max_events: int = 50000) -> List[TradeEvent]:
         if self._overflow:
-            raise RuntimeError(self._error)
+            raise FeedIntegrityError(
+                self._error or "event queue overflow; stream halted rather than dropping trades",
+                provider="databento",
+            )
         out = []
         for _ in range(max(1, int(max_events))):
             try:
@@ -397,13 +473,19 @@ def event_bar_to_bar(raw: dict, mintick: float) -> Bar:
     """Convert an authenticated event-aggregator bar to the engine's real OHLCV Bar."""
     for key in ("start_ns", "open_ticks", "high_ticks", "low_ticks", "close_ticks", "volume"):
         if key not in raw:
-            raise ValueError(f"event bar missing {key}")
-    q = float(mintick)
-    return Bar(
-        int(raw["start_ns"]) // 1_000_000_000,
-        float(raw["open_ticks"]) * q,
-        float(raw["high_ticks"]) * q,
-        float(raw["low_ticks"]) * q,
-        float(raw["close_ticks"]) * q,
-        float(raw["volume"]),
-    )
+            raise FeedDataError(f"event bar missing {key}", provider="events")
+    try:
+        q = float(mintick)
+        return Bar(
+            int(raw["start_ns"]) // 1_000_000_000,
+            float(raw["open_ticks"]) * q,
+            float(raw["high_ticks"]) * q,
+            float(raw["low_ticks"]) * q,
+            float(raw["close_ticks"]) * q,
+            float(raw["volume"]),
+        )
+    except (KeyError, TypeError, ValueError, ArithmeticError) as ex:
+        raise FeedDataError(
+            f"event bar is invalid: {type(ex).__name__}: {ex}",
+            provider="events",
+        ) from ex

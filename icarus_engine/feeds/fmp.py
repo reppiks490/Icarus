@@ -16,6 +16,15 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from ..pine.timeframe import Bar
+from .errors import (
+    FeedConfigError,
+    FeedCredentialError,
+    FeedError,
+    FeedIntegrityError,
+    FeedResponseError,
+    classify_feed_error,
+)
+from .fidelity import bar_capabilities
 
 
 _ET = ZoneInfo("America/New_York")
@@ -36,10 +45,26 @@ class FmpHistory:
     BASE = "https://financialmodelingprep.com/stable"
     MAX_BYTES = 32 << 20
 
+    @classmethod
+    def capabilities(cls) -> dict:
+        """Declared bar-only capabilities; callable without a key and without a request."""
+        return bar_capabilities(
+            "fmp",
+            cls.GRANULARITIES,
+            transport="https_json",
+            status="DECLARED",
+            requires_configuration=("FMP_API_KEY",),
+            notes="historical equity bars for read-only probes; mapping and bar finality are not attested",
+        )
+
     def __init__(self, api_key: str | None = None, timeout: float = 15.0):
         self.api_key = (api_key or os.environ.get("FMP_API_KEY") or "").strip()
         if not self.api_key:
-            raise RuntimeError("FMP_API_KEY is required for FMP historical data")
+            raise FeedCredentialError(
+                "FMP_API_KEY is required for FMP historical data",
+                provider="fmp",
+                context={"env": "FMP_API_KEY"},
+            )
         self.timeout = timeout
         self._metadata: dict[str, dict[str, Any]] = {}
 
@@ -49,17 +74,49 @@ class FmpHistory:
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 if not response.geturl().startswith("https://"):
-                    raise RuntimeError("FMP redirected to a non-HTTPS URL")
+                    raise FeedIntegrityError(
+                        "FMP redirected to a non-HTTPS URL",
+                        provider="fmp",
+                        context={"path": path},
+                    )
                 raw = response.read(self.MAX_BYTES + 1)
                 if len(raw) > self.MAX_BYTES:
-                    raise RuntimeError("FMP response exceeds 32 MiB")
-                return json.loads(raw.decode("utf-8"))
+                    raise FeedResponseError(
+                        "FMP response exceeds 32 MiB",
+                        provider="fmp",
+                        context={"path": path},
+                    )
+                try:
+                    return json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise FeedResponseError(
+                        "FMP returned malformed JSON",
+                        provider="fmp",
+                        context={"path": path},
+                    ) from exc
+        except FeedError:
+            raise
         except HTTPError as exc:
-            raise RuntimeError(f"FMP request failed with HTTP {exc.code}") from None
+            raise classify_feed_error(
+                exc,
+                provider="fmp",
+                detail=f"FMP request failed with HTTP {exc.code}",
+                context={"path": path},
+            ) from None
         except URLError as exc:
-            raise RuntimeError(f"FMP request failed: {exc.reason}") from None
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise RuntimeError("FMP returned malformed JSON") from exc
+            raise classify_feed_error(
+                exc,
+                provider="fmp",
+                detail=f"FMP request failed: {exc.reason}",
+                context={"path": path},
+            ) from None
+        except (TimeoutError, OSError) as exc:
+            raise classify_feed_error(
+                exc,
+                provider="fmp",
+                detail=f"FMP request failed: {exc}",
+                context={"path": path},
+            ) from exc
 
     @staticmethod
     def _date(ts: int) -> str:
@@ -77,7 +134,11 @@ class FmpHistory:
 
     def candles(self, symbol: str, interval: int, start: int, end: int) -> list[Bar]:
         if interval not in self.GRANULARITIES:
-            raise ValueError(f"FMP does not support {interval}-second intervals")
+            raise FeedConfigError(
+                f"FMP does not support {interval}-second intervals",
+                provider="fmp",
+                context={"interval": interval},
+            )
         params = {"symbol": symbol, "from": self._date(start), "to": self._date(end)}
         if interval == 86400:
             path = "historical-price-eod/full"
@@ -85,11 +146,19 @@ class FmpHistory:
             path = f"historical-chart/{_INTERVAL_PATH[interval]}"
         payload = self._get(path, params)
         if not isinstance(payload, list):
-            raise RuntimeError("FMP history response is not a row list")
+            raise FeedResponseError(
+                "FMP history response is not a row list",
+                provider="fmp",
+                context={"symbol": symbol},
+            )
         bars = []
         for row in payload:
             if not isinstance(row, dict) or not isinstance(row.get("date"), str):
-                raise RuntimeError("FMP history row has no timestamp")
+                raise FeedResponseError(
+                    "FMP history row has no timestamp",
+                    provider="fmp",
+                    context={"symbol": symbol},
+                )
             try:
                 ts = self._timestamp(row["date"], interval == 86400)
                 bars.append(Bar(
@@ -98,7 +167,11 @@ class FmpHistory:
                     float(row["close"]), float(row.get("volume") or 0),
                 ))
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
-                raise RuntimeError("FMP history row has invalid timestamp or OHLCV") from exc
+                raise FeedResponseError(
+                    "FMP history row has invalid timestamp or OHLCV",
+                    provider="fmp",
+                    context={"symbol": symbol},
+                ) from exc
         bars.sort(key=lambda bar: bar.ts)
         return [bar for bar in bars if start <= bar.ts < end]
 

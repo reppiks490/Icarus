@@ -82,10 +82,10 @@ def test_detect_granularity_and_canonical_roundtrip(tmp_path):
 def test_find_history_prefers_1m(tmp_path):
     hist = tmp_path / "history"
     hist.mkdir()
-    (hist / "NQ_20m.csv").write_text("ts,open,high,low,close,volume\n1,1,1,1,1,1\n")
+    (hist / "NQ_20m.csv").write_text("ts,open,high,low,close,volume\n1759500000,1,1,1,1,1\n")
     path, minutes = find_history(str(tmp_path), "NQ", 20)
     assert minutes == 20 and path.endswith("NQ_20m.csv")
-    (hist / "NQ_1m.csv").write_text("ts,open,high,low,close,volume\n1,1,1,1,1,1\n")
+    (hist / "NQ_1m.csv").write_text("ts,open,high,low,close,volume\n1759500000,1,1,1,1,1\n")
     path, minutes = find_history(str(tmp_path), "NQ", 20)
     assert minutes == 1 and path.endswith("NQ_1m.csv")
 
@@ -206,7 +206,7 @@ def test_historyhub_reads_nq_equals_f(tmp_path):
 def test_find_history_falls_back_to_finest_other_tf(tmp_path):
     hist = tmp_path / "history"
     hist.mkdir()
-    (hist / "NQ_5m.csv").write_text("ts,open,high,low,close,volume\n1,1,1,1,1,1\n")
+    (hist / "NQ_5m.csv").write_text("ts,open,high,low,close,volume\n1759500000,1,1,1,1,1\n")
     path, minutes = find_history(str(tmp_path), "NQ", 20)
     assert minutes == 5 and path.endswith("NQ_5m.csv")
 

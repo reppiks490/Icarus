@@ -9,6 +9,16 @@ conflicted, and rejected hypotheses remain part of the research history.
 - `MULTIPLE_TESTING_STATUS=UNCONTROLLED`
 - `execution_authorized=false`
 
+## Convergence freeze
+
+- `S3_REGISTRY_FROZEN_AT=2026-12-01` (cross-loop convergence, record
+  [2026-12-01_CROSS_LOOP_CONVERGENCE.md](../handoffs/convergence/2026-12-01_CROSS_LOOP_CONVERGENCE.md);
+  working tree, effective on commit — the record carries `REPO_WRITE=UNCOMMITTED_LOCAL`)
+- Canonical counts live in that record's freeze block; this file does not restate
+  them, so they cannot drift apart.
+- No claim promoted, demoted, or re-labelled by the freeze. Future loops append
+  new rows and record their dispositions; frozen rows are not rewritten.
+
 | Claim / attempt | Family | Current status | Data | Estimator | Key result |
 |---|---|---|---|---|---|
 | `EDGE-TSMOM-001 / S3-TSMOM-001` | trend/momentum | HYPOTHESIS | PARTIAL | PARTIAL | External medium-horizon TSMOM evidence does not validate ICARUS short-horizon transforms. |
