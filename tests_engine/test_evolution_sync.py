@@ -925,3 +925,21 @@ def test_repository_native_interface_vocabulary_is_accepted(tmp_path):
         "liquidity-load",
         "cluster-bootstrap",
     } <= set(state["subsystems"])
+
+
+def test_evolution_remote_read_is_bounded(tmp_path, monkeypatch):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit=-1):
+            return b"x" * limit
+
+    monkeypatch.setattr(evolution_sync_module, "_MAX_REMOTE_RESPONSE_BYTES", 16)
+    monkeypatch.setattr(evolution_sync_module, "urlopen", lambda *args, **kwargs: Response())
+    sync = EvolutionRemoteSync(tmp_path, interval_seconds=60)
+    with pytest.raises(ValueError, match="size limit"):
+        sync._request("https://example.invalid/large", "application/json")

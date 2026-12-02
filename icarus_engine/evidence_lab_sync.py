@@ -24,6 +24,7 @@ REMOTE_REF = "main"
 REMOTE_ROOT = "automation_intelligence/advanced_csv"
 _REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
 _REQUIRED_FILES = ("icarus_consumer_contract.json", "evidence_state.json", "heartbeat.json", "latest.json", "finalization_state.json")
+_MAX_REMOTE_RECEIPT_BYTES = 8_000_000
 
 
 def _utc_now() -> str:
@@ -254,7 +255,10 @@ class EvidenceLabRemoteSync:
             headers["Authorization"] = f"Bearer {self._token}"
         req = Request(url, headers=headers)
         with urlopen(req, timeout=15) as resp:
-            return resp.read()
+            raw = resp.read(_MAX_REMOTE_RECEIPT_BYTES + 1)
+        if len(raw) > _MAX_REMOTE_RECEIPT_BYTES:
+            raise ValueError("remote receipt exceeds size limit")
+        return raw
 
     def _default_fetch_json(self, url: str) -> Any:
         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))
@@ -309,6 +313,11 @@ class EvidenceLabRemoteSync:
                 state["last_success_at"] = _utc_now()
 
                 canonical_errors = []
+                if normalized["run_status"] != "RUN_PERSISTED":
+                    canonical_errors.append(
+                        f"heartbeat RUN_STATUS is {normalized['run_status'] or 'missing'}, "
+                        "not RUN_PERSISTED"
+                    )
                 if normalized["run_status"] == "RUN_PERSISTED":
                     if normalized["current_run_id"] is None:
                         canonical_errors.append("RUN_PERSISTED heartbeat is missing RUN_ID")

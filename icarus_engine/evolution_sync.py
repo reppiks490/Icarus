@@ -27,6 +27,7 @@ REMOTE_REPOSITORY = "reppiks490/Icarus"
 REMOTE_REF = "main"
 REMOTE_ROOT = "automation_intelligence/mcp_interface/events"
 REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
+_MAX_REMOTE_RESPONSE_BYTES = 16_000_000
 
 SCHEMA_VERSION = "icarus-interface-event-v1"
 # Bump whenever deterministic interface validation semantics change. Persisted
@@ -397,7 +398,10 @@ class EvolutionRemoteSync:
             headers["Authorization"] = f"Bearer {self._token}"
         req = Request(url, headers=headers)
         with urlopen(req, timeout=15) as resp:
-            return resp.read()
+            raw = resp.read(_MAX_REMOTE_RESPONSE_BYTES + 1)
+        if len(raw) > _MAX_REMOTE_RESPONSE_BYTES:
+            raise ValueError("remote evolution response exceeds size limit")
+        return raw
 
     def _default_fetch_json(self, url: str) -> Any:
         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))

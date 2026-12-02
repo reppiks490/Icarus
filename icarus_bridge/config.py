@@ -76,6 +76,11 @@ def _symbol_map(v: str | None) -> Dict[str, str]:
     return out
 
 
+MAX_REQUEST_BODY_BYTES = 1_000_000
+DEFAULT_WEBHOOK_SECRETS = frozenset({"", "change-me", "replace-me"})
+DEFAULT_ADMIN_TOKENS = frozenset({"", "change-me", "change-me-too", "replace-me", "replace-me-too"})
+
+
 @dataclass
 class Settings:
     # ── Alpaca ──
@@ -84,7 +89,8 @@ class Settings:
     alpaca_paper: bool = True
 
     # ── HTTP ──
-    host: str = "0.0.0.0"
+    # Keep the default on loopback; exposing the bridge requires an explicit HOST.
+    host: str = "127.0.0.1"
     port: int = 8787
     webhook_secret: str = "change-me"
     admin_token: str = "change-me-too"
@@ -123,7 +129,7 @@ class Settings:
             alpaca_api_key=e("ALPACA_API_KEY", ""),
             alpaca_secret_key=e("ALPACA_SECRET_KEY", ""),
             alpaca_paper=_bool(e("ALPACA_PAPER"), True),
-            host=e("HOST", "0.0.0.0"),
+            host=e("HOST", "127.0.0.1"),
             port=_int(e("PORT"), 8787),
             webhook_secret=e("WEBHOOK_SECRET", "change-me"),
             admin_token=e("ADMIN_TOKEN", "change-me-too"),
@@ -153,11 +159,15 @@ class Settings:
             s.sizing_mode = "notional"
         return s
 
+    def uses_default_secrets(self) -> bool:
+        return (self.webhook_secret in DEFAULT_WEBHOOK_SECRETS
+                or self.admin_token in DEFAULT_ADMIN_TOKENS)
+
     def public_dict(self) -> dict:
         """Config view safe to show in the dashboard / MCP (no secrets)."""
         d = self.__dict__.copy()
         d["alpaca_api_key"] = ("set" if self.alpaca_api_key else "MISSING")
         d["alpaca_secret_key"] = ("set" if self.alpaca_secret_key else "MISSING")
-        d["webhook_secret"] = ("set" if self.webhook_secret not in ("", "change-me") else "DEFAULT — change it")
-        d["admin_token"] = ("set" if self.admin_token not in ("", "change-me-too") else "DEFAULT — change it")
+        d["webhook_secret"] = ("set" if self.webhook_secret not in DEFAULT_WEBHOOK_SECRETS else "DEFAULT — change it")
+        d["admin_token"] = ("set" if self.admin_token not in DEFAULT_ADMIN_TOKENS else "DEFAULT — change it")
         return d

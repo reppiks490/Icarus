@@ -85,7 +85,9 @@ def ingest_downloads(root: Optional[str] = None, *, dirs: Optional[List[str]] = 
             if not os.path.isfile(src):
                 continue
             try:
-                if time.time() - os.path.getmtime(src) < drop_mod._SETTLE_SEC:
+                # A zero settle window must not skip a just-written file merely
+                # because its filesystem mtime is a few ticks ahead of this clock.
+                if drop_mod._SETTLE_SEC > 0 and time.time() - os.path.getmtime(src) < drop_mod._SETTLE_SEC:
                     continue
             except OSError:
                 continue

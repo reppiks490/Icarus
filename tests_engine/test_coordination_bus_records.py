@@ -142,9 +142,9 @@ def test_index_lists_every_mirrored_record():
     assert index["publication_channel"] == "LOCAL_MIRROR_ONLY"
     assert index["session_id"] in sessions()
     listed = {index["session_record"], index["summary_record"], *index["events"]}
-    actual = {str(path.relative_to(BUS.parents[1])) for path in records("sessions")}
-    actual |= {str(path.relative_to(BUS.parents[1])) for path in records("events")}
-    actual |= {str(path.relative_to(BUS.parents[1])) for path in records("summaries")}
+    actual = {path.relative_to(BUS.parents[1]).as_posix() for path in records("sessions")}
+    actual |= {path.relative_to(BUS.parents[1]).as_posix() for path in records("events")}
+    actual |= {path.relative_to(BUS.parents[1]).as_posix() for path in records("summaries")}
     assert listed == actual
     assert [path.name for path in records("events")] == [Path(p).name for p in index["events"]]
 

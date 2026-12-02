@@ -1,0 +1,70 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T041456Z-claim-icarus-whole-repo-audit",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-02T04:14:56Z",
+  "type": "CLAIM",
+  "phase": "icarus-whole-repo-audit",
+  "summary": "Whole-repository three-pass audit and bounded hardening on isolated branch freebuff/icarus-data-readiness-audit (head 47c1ab68). Scope: inspect all 589 Python files / ~165k lines by subsystem and history, then repair only concrete weaknesses that can be tested offline. Candidate repairs under review: bridge webhook secret leakage through parse-error logs and unauthenticated plain-text events; non-constant-time admin/webhook secret checks and spoofable proxy allowlist; Journal.update_order dynamic SQL column names; CSV Evidence Lab FAILED/unknown RUN_STATUS reported as green and unbounded remote receipt reads; unbounded chart CSV ingestion. Preserve live-execution arming off, execution_authorized=false, provider ownership, no credentials, and no reserved paths. This is a LOCAL_MIRROR_ONLY record because reppiks490/icarus-owner-actions is not writable here.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/webhook.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/models.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/journal.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/evidence_lab_sync.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/feeds/bars.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_bridge.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_evidence_lab_sync.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_bars.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "repository inventory: 589 Python files, 165,615 Python lines, 4,827 commits at 47c1ab68",
+    "compileall passed for all first-party Python packages, tools and tests",
+    "full pytest suite started in background for a behavioral baseline",
+    "read-only trust/data reviews found the candidate defects listed in the summary"
+  ],
+  "next_action": "Implement each bounded repair with a focused regression, run the affected suites and full suite, then update the audit record and handoff."
+}

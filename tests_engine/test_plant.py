@@ -621,3 +621,19 @@ def test_plant_loads_databento_key_from_local_env_without_overriding_process_env
     monkeypatch.setenv("DATABENTO_API_KEY", "db-from-process")
     plant_cli._load_root_env(str(tmp_path))
     assert os.environ["DATABENTO_API_KEY"] == "db-from-process"
+
+
+def test_ingest_downloads_zero_settle_accepts_clock_ahead_mtime(tmp_path, monkeypatch):
+    import icarus_plant.downloads as downloads_mod
+
+    plant = tmp_path / "plant"
+    inbox = tmp_path / "dl"
+    inbox.mkdir()
+    plant.mkdir()
+    src = inbox / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    os.utime(src, (200.0, 200.0))
+    monkeypatch.setattr(downloads_mod.drop_mod, "_SETTLE_SEC", 0.0)
+    monkeypatch.setattr(downloads_mod.time, "time", lambda: 100.0)
+    recs = downloads_mod.ingest_downloads(str(plant), dirs=[str(inbox)])
+    assert len(recs) == 1 and recs[0]["symbol"] == "NQ"

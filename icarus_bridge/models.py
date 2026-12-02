@@ -22,6 +22,7 @@ escape quotes inside {{strategy.order.alert_message}}.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import time as _time
@@ -95,6 +96,7 @@ class Alert:
     time: str = ""
     meta: Dict[str, Any] = field(default_factory=dict)
     raw: Dict[str, Any] = field(default_factory=dict)
+    authenticated: bool = False
     received_at: float = field(default_factory=_time.time)
 
     # ── derived helpers ──
@@ -153,7 +155,8 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
             "condition, not on the STRATEGY (use 'Order fills and alert() function calls')")
 
     data: Dict[str, Any]
-    if text.startswith("{"):
+    json_payload = text.startswith("{")
+    if json_payload:
         try:
             data = json.loads(text)
         except json.JSONDecodeError as ex:
@@ -174,10 +177,13 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         # Heuristic: order-fill templates always carry an action or position field
         event = "order_fill" if ("action" in data or "position_size" in data) else "text"
 
-    # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
-    if expected_secret and event != "text":
+    # JSON events must carry the secret, including event="text": otherwise any
+    # caller could inject JSON into the operator's dashboard. A bare alert()
+    # message has no field to carry a secret, so it keeps the legacy journal-only
+    # path; enable the source-IP allowlist when the bridge is exposed.
+    if expected_secret and json_payload:
         got = str(data.get("secret", ""))
-        if got != expected_secret:
+        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
             raise AlertParseError("bad or missing secret")
 
     a = Alert(
@@ -195,6 +201,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         time=str(data.get("time", "")).strip(),
         meta=parse_meta(data.get("meta")),
         raw={k: v for k, v in data.items() if k != "secret"},
+        authenticated=bool(expected_secret and json_payload),
     )
     # stop_update / other alert() JSON: promote top-level fields into meta
     if event != "order_fill":

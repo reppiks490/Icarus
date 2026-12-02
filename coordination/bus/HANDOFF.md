@@ -1,7 +1,37 @@
-# DATA checkpoint — relay required
+# WHOLE-REPOSITORY AUDIT checkpoint — relay required (2026-12-02)
 
-Session `freebuff-20261201-data-worker-1`, branch `freebuff/4b0cdcfc958932111f212294`
-(channel **LOCAL_MIRROR_ONLY**; verify the tip with `git log -1 --oneline`).
+Session `freebuff-20261201-data-worker-1`, branch `freebuff/icarus-data-readiness-audit`
+(channel **LOCAL_MIRROR_ONLY**; the canonical `reppiks490/icarus-owner-actions`
+bus is not writable from this workspace). `git log -1 --oneline` verifies the tip.
+
+Fresh verification on this branch: **4,283 passed, 210 skipped, 0 failed** of
+4,493 collected. The optional 88-item Playwright dashboard suite is excluded
+because this machine has no Chromium and is not counted as passing. No provider
+call, credential use, live arming, merge or canonical-bus write occurred.
+
+The audit covers creation history (4,827 commits from 2026-09-20), architecture
+and trust boundaries, data/evidence invariants and test quality. Concrete
+repairs include webhook secret-log redaction and 1 MB body caps, strict
+constant-time bearer auth, forwarded-IP trust only from loopback, JSON
+text-event authentication, loopback bind plus tunnel/default-secret refusal,
+SQL column whitelisting, escaped bridge alert fields, Evidence Lab
+`RUN_STATUS` fail-closed behavior and receipt caps, Brain/Evolution receipt
+caps, chart CSV bounds, plant clock-ahead mtime handling, shared placeholder
+detection and Windows test portability. Full detail:
+`docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md`.
+
+Residual blockers: external provider credentials/entitlement/ToS, the canonical
+bus write, the unexecuted optional Playwright suite, bare plain-text alerts
+(no secret field), and the documented corpus transport trust boundary. The
+lead should relay this COMPLETE record. Execution remains unauthorized.
+
+---
+
+# Historical DATA checkpoint — superseded by the whole-repository audit above
+
+Session `freebuff-20261201-data-worker-1`, historical branch before the current
+rename to `freebuff/icarus-data-readiness-audit` (channel **LOCAL_MIRROR_ONLY**;
+verify the current tip with `git log -1 --oneline`).
 
 `reppiks490/icarus-owner-actions` is not writable from this workspace, so the
 canonical bus holds none of these records. The lead must relay this digest and

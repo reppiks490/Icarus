@@ -2086,3 +2086,23 @@ def test_provider_values_survive_verified_git_transport_into_brain_journal(tmp_p
     assert sync._sync_historical_context(state, contract) == []
     events = [event for event in brain_snapshot(tmp_path)['events'] if event.get('details',{}).get('historical_context_source')=='provider_collection']
     assert len(events) == 1
+
+
+def test_brain_remote_read_is_bounded(tmp_path, monkeypatch):
+    import icarus_engine.brain_sync as module
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit=-1):
+            return b"x" * limit
+
+    monkeypatch.setattr(module, "_MAX_REMOTE_RESPONSE_BYTES", 16)
+    monkeypatch.setattr(module, "urlopen", lambda *args, **kwargs: Response())
+    sync = BrainRemoteSync(tmp_path, interval_seconds=60)
+    with pytest.raises(ValueError, match="size limit"):
+        sync._request("https://example.invalid/large", "application/json")

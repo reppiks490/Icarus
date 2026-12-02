@@ -45,6 +45,9 @@ _LOW_KEYS = ("low", "l", "<low>")
 _CLOSE_KEYS = ("close", "c", "<close>")
 _VOL_KEYS = ("volume", "vol", "v", "<vol>")
 _COMMON_TF = (60, 120, 180, 240, 300, 600, 900, 1200, 1800, 3600, 14400, 86400)
+# A chart export is operator-supplied input; reject an accidentally huge file
+# before decoding it into memory.
+_MAX_CHART_CSV_BYTES = 64_000_000
 
 
 def read_text_csv(path: str) -> str:
@@ -53,7 +56,9 @@ def read_text_csv(path: str) -> str:
     Grok (xAI) — 2026-09-20. Does not scrape; only reads a file the owner already has.
     """
     with open(path, "rb") as fh:
-        raw = fh.read()
+        raw = fh.read(_MAX_CHART_CSV_BYTES + 1)
+    if len(raw) > _MAX_CHART_CSV_BYTES:
+        raise ValueError("chart CSV exceeds size limit")
     if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
         return raw.decode("utf-16")
     if raw.startswith(b"\xef\xbb\xbf"):

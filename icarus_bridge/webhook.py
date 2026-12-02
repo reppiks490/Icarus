@@ -20,6 +20,8 @@ server to localhost or put it behind the tunnel with the token kept private.
 """
 from __future__ import annotations
 
+import hmac
+import ipaddress
 import json
 import logging
 import threading
@@ -31,12 +33,55 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from icarus_engine import brand
-from .config import Settings
+from .config import MAX_REQUEST_BODY_BYTES, Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
 
 log = logging.getLogger("icarus_bridge")
+
+
+def _is_loopback(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host.strip().lower() == "localhost"
+
+
+def _source_ip(request: Request) -> str:
+    """Use forwarded headers only from a local trusted tunnel/proxy peer.
+
+    A remote caller can set X-Forwarded-For itself; trusting it directly would
+    let any client satisfy the TradingView IP allowlist.
+    """
+    peer = request.client.host if request.client else ""
+    if _is_loopback(peer):
+        forwarded = request.headers.get("cf-connecting-ip", "") or \
+            request.headers.get("x-forwarded-for", "")
+        candidate = forwarded.split(",", 1)[0].strip()
+        if candidate:
+            return candidate
+    return peer
+
+
+async def _bounded_body(request: Request, limit: int = MAX_REQUEST_BODY_BYTES) -> bytes:
+    """Read a request body with a hard cap before it can consume memory."""
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            length = int(declared)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid content-length") from None
+        if length < 0 or length > limit:
+            raise HTTPException(status_code=413, detail="request body too large")
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            raise HTTPException(status_code=413, detail="request body too large")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def build_broker(cfg: Settings):
@@ -85,24 +130,27 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     # ── auth ──
     def admin(authorization: str = Header(default="")) -> None:
-        tok = authorization.replace("Bearer", "", 1).strip()
-        if not cfg.admin_token or tok != cfg.admin_token:
+        scheme, _, tok = authorization.partition(" ")
+        if (scheme.lower() != "bearer" or not cfg.admin_token
+                or not hmac.compare_digest(tok.strip().encode("utf-8"),
+                                           cfg.admin_token.encode("utf-8"))):
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
     @app.post("/webhook")
     async def webhook(request: Request):
-        body = await request.body()
-        client_ip = request.client.host if request.client else ""
-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
+        src_ip = _source_ip(request)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
             raise HTTPException(status_code=403, detail="source ip not allowed")
+        body = await _bounded_body(request)
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
+            # Never journal the body: a malformed alert may still contain the
+            # shared webhook secret, and /status/public exposes the recent log.
+            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | "
+                                 f"body_len={len(body)}")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)
@@ -141,7 +189,10 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+            "alerts": [a for a in journal.recent_alerts(100)
+                       if a.get("event") != "text"
+                       or (a.get("raw") or {}).get("_authenticated")][:25],
+            "orders": journal.recent_orders(25), "log": journal.recent_log(40),
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -194,7 +245,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.post("/admin/simulate", dependencies=[Depends(admin)])
     async def simulate(request: Request):
-        body = await request.body()
+        body = await _bounded_body(request)
         try:
             alert = parse_alert(body)   # secret not required on the admin path
         except AlertParseError as ex:
@@ -222,7 +273,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
 async def _json(request: Request) -> Dict[str, Any]:
     try:
-        raw = await request.body()
+        raw = await _bounded_body(request)
         return json.loads(raw) if raw else {}
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="invalid JSON")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="invalid JSON") from None

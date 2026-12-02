@@ -158,7 +158,10 @@ def test_manifest_autodiscovery_rejects_symlinks_before_consumer_import(tmp_path
     manifest = Path(args[args.index("--vault-manifest") + 1])
     real = manifest.with_name("real-manifest.json")
     manifest.rename(real)
-    manifest.symlink_to(real)
+    try:
+        manifest.symlink_to(real)
+    except OSError:
+        pytest.skip("runner cannot create an unprivileged file symlink")
     monkeypatch.setattr(intake, "load_vault_bars", lambda *a, **k: pytest.fail("unsafe manifest discovered"))
     assert intake.main(args) == 2
     assert not private.exists() and not report.exists()

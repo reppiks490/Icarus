@@ -26,6 +26,7 @@ REMOTE_ROOT = "automation_intelligence/mcp_interface/events"
 REMOTE_CONSUMER_CONTRACT = "automation_intelligence/mcp_interface/icarus_consumer_contract.json"
 REMOTE_PRODUCER_CONTRACT = "automation_intelligence/mcp_interface/contract.json"
 REMOTE_PEER_PACKET = "automation_intelligence/interrepo/latest.json"
+_MAX_REMOTE_RESPONSE_BYTES = 16_000_000
 _REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
 _REMOTE_CONSUMER_CONTRACT_API = (
     f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_CONSUMER_CONTRACT}?ref={REMOTE_REF}"
@@ -1427,7 +1428,10 @@ class BrainRemoteSync:
             headers["Authorization"] = f"Bearer {self._token}"
         req = Request(url, headers=headers)
         with urlopen(req, timeout=15) as resp:
-            return resp.read()
+            raw = resp.read(_MAX_REMOTE_RESPONSE_BYTES + 1)
+        if len(raw) > _MAX_REMOTE_RESPONSE_BYTES:
+            raise ValueError("remote Brain response exceeds size limit")
+        return raw
 
     def _default_fetch_json(self, url: str) -> Any:
         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))

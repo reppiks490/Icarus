@@ -44,6 +44,13 @@ CREATE INDEX IF NOT EXISTS idx_orders_ts ON orders(ts);
 CREATE INDEX IF NOT EXISTS idx_log_ts ON log(ts);
 """
 
+# update_order() accepts only known mutable order columns. Building SQL from
+# arbitrary **kwargs keys would turn a future caller mistake into injection.
+_ORDER_UPDATE_COLUMNS = frozenset({
+    "symbol", "side", "qty", "kind", "limit_price", "stop_price",
+    "broker_order_id", "status", "filled_qty", "fill_price", "purpose", "note",
+})
+
 
 class Journal:
     def __init__(self, path: str = "icarus_bridge.db"):
@@ -125,6 +132,9 @@ class Journal:
     def update_order(self, order_row_id: int, **fields: Any) -> None:
         if not fields:
             return
+        unknown = set(fields) - _ORDER_UPDATE_COLUMNS
+        if unknown:
+            raise ValueError("unsupported order fields: " + ", ".join(sorted(unknown)))
         cols = ", ".join(f"{k}=?" for k in fields)
         self._exec(f"UPDATE orders SET {cols} WHERE id=?", (*fields.values(), order_row_id))
 

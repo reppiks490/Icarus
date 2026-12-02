@@ -323,3 +323,14 @@ def test_read_text_csv_utf16_and_utf8(tmp_path):
     p.write_text(text, encoding="utf-8")
     assert "open" in read_text_csv(str(p))
 
+
+def test_read_text_csv_rejects_oversized_exports_before_decoding(tmp_path, monkeypatch):
+    import pytest
+    from icarus_engine.feeds import bars
+
+    monkeypatch.setattr(bars, "_MAX_CHART_CSV_BYTES", 16)
+    p = tmp_path / "too-big.csv"
+    p.write_bytes(b"x" * 17)
+    with pytest.raises(ValueError, match="size limit"):
+        bars.read_text_csv(str(p))
+

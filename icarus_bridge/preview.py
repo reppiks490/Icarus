@@ -26,7 +26,7 @@ from urllib.parse import urlparse, parse_qs
 
 from icarus_engine import brand
 from .brokers.shadow import ShadowBroker
-from .config import Settings
+from .config import MAX_REQUEST_BODY_BYTES, Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
@@ -139,7 +139,10 @@ class Demo:
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
+            "alerts": [a for a in self.journal.recent_alerts(100)
+                       if a.get("event") != "text"
+                       or (a.get("raw") or {}).get("_authenticated")][:25],
+            "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
             "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -201,7 +204,12 @@ def serve(port: int = 8790, speed: float = 1.0, open_browser: bool = False) -> N
 
         def do_POST(self) -> None:  # noqa: N802
             p = urlparse(self.path)
-            n = int(self.headers.get("Content-Length", "0") or 0)
+            try:
+                n = int(self.headers.get("Content-Length", "0") or 0)
+            except ValueError:
+                return self._send(400, b'{"detail":"invalid content-length"}')
+            if n < 0 or n > MAX_REQUEST_BODY_BYTES:
+                return self._send(413, b'{"detail":"request body too large"}')
             body = self.rfile.read(n) if n else b""
             if p.path == "/webhook":
                 try:

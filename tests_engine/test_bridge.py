@@ -79,6 +79,88 @@ def test_parse_alert_short_signs_position_and_checks_secret():
         parse_alert(body, expected_secret="wrong")
 
 
+def test_json_text_events_require_a_secret_but_bare_alert_text_stays_legacy():
+    with pytest.raises(AlertParseError, match="secret"):
+        parse_alert('{"event":"text","text":"dashboard injection"}', expected_secret="s3cret")
+    alert = parse_alert(json.dumps({"event": "text", "text": "operator note", "secret": "s3cret"}),
+                        expected_secret="s3cret")
+    assert alert.event == "text" and alert.raw.get("secret") is None
+    legacy = parse_alert("plain TradingView alert() note", expected_secret="s3cret")
+    assert legacy.event == "text" and legacy.meta["text"] == "plain TradingView alert() note"
+
+
+def test_settings_defaults_to_loopback_bind():
+    assert Settings().host == "127.0.0.1"
+
+
+def test_journal_update_order_rejects_unknown_column_names(tmp_path):
+    from icarus_bridge.journal import Journal
+    journal = Journal(str(tmp_path / "bridge.db"))
+    try:
+        row = journal.add_order(None, "QQQ", "buy", 1, "market", "test")
+        journal.update_order(row, status="filled")
+        assert journal.recent_orders(1)[0]["status"] == "filled"
+        with pytest.raises(ValueError, match="unsupported order fields"):
+            journal.update_order(row, **{"status=1; DROP TABLE orders; --": 1})
+        assert journal.recent_orders(1)[0]["status"] == "filled"
+    finally:
+        journal.close()
+
+
+@pytest.fixture
+def bridge_client(tmp_path):
+    from fastapi.testclient import TestClient
+    from icarus_bridge.brokers.shadow import ShadowBroker
+    from icarus_bridge.journal import Journal
+    from icarus_bridge.webhook import create_app
+    journal = Journal(str(tmp_path / "bridge.db"))
+    cfg = Settings(webhook_secret="s3cret", admin_token="admin-token",
+                   execution_mode="shadow", host="127.0.0.1")
+    app = create_app(cfg, broker=ShadowBroker(), journal=journal)
+    try:
+        yield TestClient(app), journal
+    finally:
+        journal.close()
+
+
+def test_webhook_parse_errors_never_log_the_secret(bridge_client):
+    client, journal = bridge_client
+    secret = "s3cret-sentinel"
+    response = client.post("/webhook", content=(
+        '{"event":"order_fill","secret":"' + secret + '","ticker":').encode("utf-8"),
+        headers={"content-type": "application/json"})
+    assert response.status_code == 200 and response.json()["ok"] is False
+    assert all(secret not in row["msg"] for row in journal.recent_log(50))
+    public = client.get("/status/public")
+    assert public.status_code == 200 and secret not in public.text
+
+
+def test_webhook_rejects_oversized_bodies(bridge_client):
+    client, _ = bridge_client
+    response = client.post("/webhook", content=b"x" * 1_000_001)
+    assert response.status_code == 413
+
+
+def test_webhook_allowlist_ignores_spoofed_forwarded_ip(bridge_client):
+    client, journal = bridge_client
+    client.app.state.cfg.enforce_ip_allowlist = True
+    client.app.state.cfg.allowed_ips = ["52.89.214.238"]
+    # The TestClient peer is not loopback, so it cannot authorise itself by
+    # supplying TradingView's address in a proxy header.
+    response = client.post("/webhook", content=b"{}",
+                           headers={"x-forwarded-for": "52.89.214.238"})
+    assert response.status_code == 403
+    assert journal.recent_alerts(5) == []
+
+
+def test_admin_auth_uses_strict_bearer_scheme_and_constant_time_check(bridge_client):
+    client, _ = bridge_client
+    assert client.get("/status", headers={"authorization": "Token admin-token"}).status_code == 401
+    assert client.get("/status", headers={"authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/status", headers={"authorization": "bearer admin-token"}).status_code == 200
+    assert client.get("/status", headers={"authorization": "Bearer admin-token"}).status_code == 200
+
+
 def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
     plant = tmp_path / "plant"
     repo = tmp_path / "repo"
@@ -107,3 +189,50 @@ def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
     # Explicit environment remains the highest-priority operational override.
     monkeypatch.setenv("ADMIN_TOKEN", "process-admin")
     assert Settings.load().admin_token == "process-admin"
+
+
+def test_serve_refuses_non_loopback_bind_with_default_secrets(monkeypatch):
+    from types import SimpleNamespace
+    from icarus_bridge import cli
+
+    monkeypatch.setattr(cli.Settings, "load", classmethod(
+        lambda cls: Settings(host="0.0.0.0", webhook_secret="change-me", admin_token="change-me-too")))
+    args = SimpleNamespace(port=None, mode=None, tunnel="none")
+    assert cli.cmd_serve(args) == 2
+
+
+def test_bridge_dashboard_escapes_alert_controlled_fields():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "icarus_bridge/dashboard.html").read_text(encoding="utf-8")
+    assert '${a.system||a.event}' not in html
+    assert '${esc(a.system||a.event)}' in html
+    assert '${esc(a.action||a.event)}' in html
+    assert '${esc(a.status)}' in html
+    assert '${esc(o.kind)}' in html and '${esc(o.status)}' in html
+    assert '<td>${o.kind}</td>' not in html
+
+
+def test_public_dict_recognizes_every_placeholder_secret():
+    cfg = Settings(webhook_secret="replace-me", admin_token="replace-me-too")
+    view = cfg.public_dict()
+    assert view["webhook_secret"] == "DEFAULT — change it"
+    assert view["admin_token"] == "DEFAULT — change it"
+    assert cfg.uses_default_secrets() is True
+
+
+def test_admin_simulate_rejects_oversized_bodies(bridge_client):
+    client, _ = bridge_client
+    response = client.post("/admin/simulate", content=b"x" * 1_000_001,
+                           headers={"authorization": "Bearer admin-token"})
+    assert response.status_code == 413
+
+
+def test_bare_text_is_journaled_but_not_exposed_on_public_status(bridge_client):
+    client, _ = bridge_client
+    response = client.post("/webhook", content=b"operator note without a secret")
+    assert response.status_code == 200 and response.json()["status"] == "journaled"
+    public = client.get("/status/public").json()
+    assert all(a.get("event") != "text" for a in public["alerts"])
+    admin = client.get("/status", headers={"authorization": "Bearer admin-token"}).json()
+    assert any(a.get("event") == "text" for a in admin["recent_alerts"])

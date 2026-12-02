@@ -23,12 +23,15 @@
     "coordination/bus/events/2026/12/20261201T190500Z-complete-data-final-pass3.json",
     "coordination/bus/events/2026/12/20261202T025730Z-update-data-pass4-catalog-binding.json",
     "coordination/bus/events/2026/12/20261202T032630Z-claim-data-pass5-receipt-catalog-provenance.json",
-    "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json"
+    "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json",
+    "coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json",
+    "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
-    "config/provider_licensing.json"
+    "config/provider_licensing.json",
+    "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
   ],
   "handoff_digest": "coordination/bus/HANDOFF.md"
 }

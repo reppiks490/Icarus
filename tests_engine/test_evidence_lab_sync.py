@@ -172,6 +172,51 @@ def test_evidence_lab_degrades_on_canonical_finalization_heartbeat_mismatch(tmp_
     assert out["execution_authorized"] is False
 
 
+def test_evidence_lab_failed_run_status_is_not_green(tmp_path):
+    docs = _docs()
+    docs["heartbeat.json"]["RUN_STATUS"] = "FAILED"
+    urls = {name: f"https://example.invalid/{name}" for name in docs}
+    raw = {
+        name: (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
+        for name, payload in docs.items()
+    }
+    listing = [
+        {"type": "file", "name": name, "sha": _git_blob_sha(raw[name]), "url": urls[name]}
+        for name in docs
+    ]
+    sync = EvidenceLabRemoteSync(
+        tmp_path,
+        interval_seconds=30,
+        fetch_json=lambda _url: listing,
+        fetch_bytes=lambda url: next(raw[name] for name in docs if urls[name] == url),
+    )
+    out = sync.sync_once()
+    assert out["status"] == "degraded"
+    assert out["run_status"] == "FAILED"
+    assert "not RUN_PERSISTED" in out["last_error"]
+    assert out["execution_authorized"] is False
+
+
+def test_evidence_lab_remote_receipt_read_is_bounded(tmp_path, monkeypatch):
+    from icarus_engine import evidence_lab_sync as module
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit=-1):
+            return b"x" * limit
+
+    monkeypatch.setattr(module, "_MAX_REMOTE_RECEIPT_BYTES", 16)
+    monkeypatch.setattr(module, "urlopen", lambda *args, **kwargs: Response())
+    sync = EvidenceLabRemoteSync(tmp_path, interval_seconds=30)
+    with pytest.raises(ValueError, match="size limit"):
+        sync._request("https://example.invalid/large", "application/json")
+
+
 def test_evidence_lab_does_not_treat_evidence_run_lag_as_durability_failure(tmp_path):
     docs = _docs()
     docs["evidence_state.json"]["RUN_ID"] = "advanced-csv-20261002T141500Z"
