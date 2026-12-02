@@ -145,6 +145,15 @@ def _spawn_services(plant: Plant) -> int:
     return 0
 
 
+def _start_plant(plant: Plant, root: str, selected_feed: str) -> int:
+    """Spawn the services, then persist the feed choice once the start is accepted."""
+    if _spawn_services(plant) != 0:
+        return 1
+    with open(os.path.join(root, "run", "feed.txt"), "w", encoding="ascii") as fh:
+        fh.write(selected_feed + "\n")
+    return 0
+
+
 def cmd_start(args: argparse.Namespace) -> int:
     root = plant_root(args.root)
     ensure(root)
@@ -201,9 +210,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     os.environ["ICARUS_HOME"] = root
     os.environ["ICARUS_FEED"] = selected_feed
     os.makedirs(os.path.join(root, "run"), exist_ok=True)
-    with open(os.path.join(root, "run", "feed.txt"), "w", encoding="ascii") as fh:
-        fh.write(selected_feed + "\n")
-    if _spawn_services(plant) != 0:
+    if _start_plant(plant, root, selected_feed) != 0:
         return 1
     print(f"plant {root}  Ctrl+C to stop")
     print("  drop Supercharts CSVs in history/drop/ — ingested every few seconds")

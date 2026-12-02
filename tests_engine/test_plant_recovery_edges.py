@@ -301,9 +301,15 @@ def test_cli_start_refuses_an_already_running_service(tmp_path, capsys):
             name="engine", argv=[], health_url="", cwd=".", pidfile=pidfile,
         ))
 
-        assert cli._spawn_services(plant) == 1
+        feed = os.path.join(str(tmp_path), "run", "feed.txt")
+        with open(feed, "w", encoding="ascii") as fh:
+            fh.write("yahoo\n")
+
+        assert cli._start_plant(plant, str(tmp_path), "databento") == 1
         assert child.poll() is None, "refusing to start must not stop the live engine"
         assert os.path.isfile(pidfile), "refusing to start must not delete a live pidfile"
+        with open(feed, encoding="ascii") as fh:
+            assert fh.read() == "yahoo\n", "a refusal must not mutate the saved feed"
         assert "refusing to start" in capsys.readouterr().err
     finally:
         for path in (

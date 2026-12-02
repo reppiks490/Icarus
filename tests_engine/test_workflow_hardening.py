@@ -201,6 +201,9 @@ def _excludes_pull_request(block: list[str]) -> bool:
             # ``== 'pull_request'`` (including an OR with other events) does not
             # exclude PR runs, so keep looking at any later if-line.
             continue
+        if "contains(github.event_name," in text and "pull" not in text:
+            # ``contains(github.event_name, 'push')`` is equally push-only.
+            return True
         if "==" in text:
             # ``github.event_name == 'push'`` (or schedule/workflow_dispatch)
             # can never be a pull_request run.
@@ -457,6 +460,8 @@ def test_pr_exclusion_recognises_positive_non_pr_conditions():
     # job guarded that way is not PR-reachable; an equality to pull_request is.
     assert _excludes_pull_request(["    if: github.event_name == 'push'"])
     assert _excludes_pull_request(["    if: github.event_name != 'pull_request'"])
+    assert _excludes_pull_request(["    if: contains(github.event_name, 'push')"])
+    assert not _excludes_pull_request(["    if: contains(github.event_name, 'pull_request')"])
     assert not _excludes_pull_request(["    if: github.event_name == 'pull_request'"])
     assert not _excludes_pull_request([
         "    if: github.event_name == 'push' || github.event_name == 'pull_request'"

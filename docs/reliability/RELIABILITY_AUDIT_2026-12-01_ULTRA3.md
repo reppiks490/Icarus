@@ -260,8 +260,9 @@ rejected; no change there.
   token does not match. A forged sidecar on a real `sleep` child leaves it alive (test), and the
   CLI guard removes the last unverified `_kill_pid` call.
 * Crash loop stays rate-limited at 30 s but is still unbounded in attempts (H2 unchanged).
-* `icarus-plant start` refuses a live pidfile with a clean message and stops what it already
-  started, instead of letting `AlreadyRunning` escape as a traceback.
+* `icarus-plant start` refuses a live pidfile with a clean message, stops only the services that
+  call started (never the live one), and does not rewrite `run/feed.txt`, instead of letting
+  `AlreadyRunning` escape as a traceback.
 * Stop before start / twice / with corrupt pidfile, and a truncated `status.json`, are safe.
 
 ### 7.5 Token boundaries (R14 / R16)
@@ -283,8 +284,8 @@ rejected; no change there.
 * Contract grew 7 → 14 tests: PR-reachable workflows cannot hold write scopes, matrix gates must
   not fail fast, PR checkouts must not persist credentials (self-destructing `test.yml` exemption),
   and main-writing workflows must guard empty diffs. The parser now also accepts scalar/list `on:`
-  forms and treats a positive `github.event_name == 'push'` guard as non-PR, so legitimate jobs are
-  not flagged (audit-1 findings).
+  forms and treats `github.event_name == 'push'` or `contains(github.event_name, 'push')` as non-PR, so
+  legitimate jobs are not flagged (audit findings).
 
 ### 7.7 Verification run for this wave
 
