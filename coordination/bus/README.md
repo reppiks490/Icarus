@@ -37,7 +37,7 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured for the three-lane union: `{"events": 23, "sessions": 3, "summaries": 2, "valid": true}`,
+Measured for the three-lane union: `{"events": 25, "sessions": 3, "summaries": 2, "valid": true}`,
 `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs.
 
 Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are

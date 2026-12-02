@@ -39,6 +39,11 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
         declared: dict[tuple[str, str], dict[str, str]] = {}
         mode = "independent"
         cooperates: list[str] = []
+        # Cooperation declared on a claim is not withdrawn by a COMPLETE that
+        # omits the list, so the lifetime view keeps the union of every declared
+        # partner and a cooperative mode if any event declared one.
+        cooperated: list[str] = []
+        lifetime_mode = "independent"
         for item in events:
             event = item["doc"]
             if event.get("type") in TERMINAL_TYPES or event.get("type") == "RELEASE":
@@ -55,10 +60,13 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
                     declared[(target["repo"].lower(), target["path"])] = target
             if isinstance(event.get("coordination_mode"), str):
                 mode = event["coordination_mode"]
+                if mode == "cooperate":
+                    lifetime_mode = "cooperate"
             if isinstance(event.get("cooperates_with"), list):
                 cooperates = list(dict.fromkeys(event["cooperates_with"]))
-            else:
-                cooperates = list(dict.fromkeys(cooperates))
+                for name in event["cooperates_with"]:
+                    if isinstance(name, str) and name not in cooperated:
+                        cooperated.append(name)
 
         deduped = list({(target["repo"], target["path"]): target for target in reserved}.values())
         active = [] if (stale or terminal) else deduped
@@ -82,6 +90,8 @@ def compile_reservations(mirror: Mapping[str, Any], now: datetime) -> list[dict[
             "reclaimable": stale and not terminal,
             "coordination_mode": mode,
             "cooperates_with": cooperates,
+            "cooperated_with": cooperated,
+            "lifetime_mode": lifetime_mode,
             "declared_targets": list(declared.values()),
             "reserved_targets": active,
         })
@@ -103,7 +113,14 @@ def find_conflicts(
     candidates = list(rows)
     if lifetime:
         candidates = [
-            {**row, "reserved_targets": row.get("declared_targets") or []}
+            {
+                **row,
+                "reserved_targets": row.get("declared_targets") or [],
+                # A completed cooperative pair must not look like an overlap
+                # just because its COMPLETE events carried an empty list.
+                "cooperates_with": row.get("cooperated_with") or row.get("cooperates_with") or [],
+                "coordination_mode": row.get("lifetime_mode") or row.get("coordination_mode"),
+            }
             for row in candidates
         ]
         include_terminal = True

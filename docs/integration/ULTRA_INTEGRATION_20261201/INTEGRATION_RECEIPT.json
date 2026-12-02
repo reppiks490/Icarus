@@ -22,14 +22,15 @@
   },
   "execution_authorized": false,
   "generated_at_utc": "2026-12-01T21:10:00Z",
+  "incomplete_sessions": [],
   "mirror": {
     "counts": {
-      "events": 23,
+      "events": 25,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:a96dba43131078b24f1be932a95504b595afac32b01edc78703ffa05b1ca7cf2",
+    "record_digest": "sha256:be275f9b54312ee56455a8f4c7cc3a2515645facc15b04db8a562c7e7be9e9e5",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -38,7 +39,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:6b52aaba4e30fe56a7b686adbb47356f79efd7c00aaa60f2d0f4db0f56a63da3",
+  "packet_digest": "sha256:68c0ddcd01ceddf850633f39e8e0ecb0a5ae8bb13ad0b5d9a0015108ae26ee05",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -231,14 +232,14 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 9,
+      "event_count": 11,
       "evidence": [
-        "54 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "57 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
         "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
         "main f4a239dc: 136 passed on the discovery scope; 368ca57f + one catalog receipt",
         "canonical bus: 56 sessions/420 events/26 summaries on disk, views stale at 2026-10-25, validate aborts on 33 legacy records",
-        "staged union: 3 sessions, 23 events, 2 summaries, valid, collisions 0; receipt regenerated",
+        "staged union: 3 sessions, 25 events, 2 summaries, valid, collisions 0; receipt regenerated",
         "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -274,10 +275,15 @@
         "edge tests: 12 passed; combined 54 passed",
         "new main f4a239dc is 368ca57f plus one catalog receipt; branch merges cleanly, zero conflicted paths",
         "canonical bus tree fails its own validate/compile on 33 legacy records; ACTIVE/collisions remain the 2026-10-25 compilation",
+        "54 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "package split parity: packet_digest identical to the pre-split module over the real union",
         "new main f4a239dc: 136 passed on the discovery scope; merge clean",
         "canonical bus: 56 sessions/420 events/26 summaries on disk vs 2026-10-25 compiled views; validate aborts",
-        "receipt regenerated over the three lanes after the pass-4 records"
+        "receipt regenerated over the three lanes after the pass-4 records",
+        "audit probe: COMPLETE-with-empty-cooperates turned a sanctioned overlap into a false lifetime conflict",
+        "audit probe: report exited 0 over a stale, non-terminal lane",
+        "new tests: completed mutual cooperation is CLEAR; abandoned lane fails report; stale terminal lane passes",
+        "receipt regenerated over the three lanes after the pass-5 records"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
@@ -371,6 +377,12 @@
   "sessions": [
     {
       "branch": "freebuff/4b0cdcfc958932111f212294",
+      "cooperated_with": [
+        "codex-20261025-icarus-completion",
+        "role:SCIENCE",
+        "role:RELIABILITY",
+        "role:INTEGRATION"
+      ],
       "cooperates_with": [
         "codex-20261025-icarus-completion",
         "role:SCIENCE",
@@ -446,6 +458,7 @@
       ],
       "last_event_at_utc": "2026-12-01T19:05:00Z",
       "latest_type": "COMPLETE",
+      "lifetime_mode": "independent",
       "reclaimable": false,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-data-worker-1",
@@ -454,6 +467,12 @@
     },
     {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
+      "cooperated_with": [
+        "codex-20261025-icarus-completion",
+        "role:DATA",
+        "role:SCIENCE",
+        "role:RELIABILITY"
+      ],
       "cooperates_with": [
         "codex-20261025-icarus-completion",
         "role:DATA",
@@ -499,8 +518,9 @@
           "repo": "reppiks490/Icarus"
         }
       ],
-      "last_event_at_utc": "2026-12-02T02:49:02Z",
+      "last_event_at_utc": "2026-12-02T02:54:22Z",
       "latest_type": "COMPLETE",
+      "lifetime_mode": "independent",
       "reclaimable": false,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-integration-worker-4",
@@ -509,6 +529,7 @@
     },
     {
       "branch": "freebuff/4b49acd7fe3c1274dd3f3872",
+      "cooperated_with": [],
       "cooperates_with": [],
       "coordination_mode": "independent",
       "declared_targets": [
@@ -595,6 +616,7 @@
       ],
       "last_event_at_utc": "2026-12-01T19:08:00Z",
       "latest_type": "HANDOFF",
+      "lifetime_mode": "independent",
       "reclaimable": true,
       "reserved_targets": [],
       "session_id": "freebuff-20261201-reliability-ultra3",

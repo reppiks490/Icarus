@@ -27,7 +27,7 @@ No SCIENCE branch exists on `origin`; only three `freebuff/*` branches do (DATA,
 | DATA pass 3: `234 passed` | `7509fbe` | same four-target command as pass 2 | `234 passed` | **matches current head** |
 | Same discovery scope on `main` | `368ca57f` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `136 passed` | expected: the repair is reverted on `main` |
 | Same discovery scope on new `main` | `f4a239dc` | same command | `136 passed` | **matches**; DATA and RELIABILITY are still not merged |
-| Integration audit suite (this branch) | `17c29054` | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `54 passed` | **matches** |
+| Integration audit suite (this branch head) | `ff8475d3` plus the follow-up fixes on this branch | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `57 passed` | **matches** |
 | RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matches** |
 | Full engine suite, `main` | `368ca57f` | `pytest tests_engine` in six file chunks plus slow files individually | **4,298 passed, 61 skipped, 0 failed, 111 subtests** over 4,359 of 4,447 collected ids | see §2.1 |
 

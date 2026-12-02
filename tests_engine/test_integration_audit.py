@@ -605,6 +605,48 @@ def test_conflicts_cli_fails_on_lifetime_overlap(tmp_path: Path, capsys: pytest.
     assert len(payload["lifetime_items"]) == 1
 
 
+def test_completed_mutual_cooperation_is_not_a_lifetime_overlap(tmp_path: Path) -> None:
+    left = "freebuff-20261201-integration-worker-4"
+    right = "freebuff-20261201-data-worker-1"
+    _session(tmp_path, left)
+    _session(tmp_path, right, goal="DATA worker 1 of 4")
+    _event(tmp_path, left, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           targets=[_target("docs/shared/")], coordination_mode="cooperate",
+           cooperates_with=[right])
+    _event(tmp_path, right, "20261201T180600Z-claim", "CLAIM", "2026-12-01T18:06:00Z",
+           targets=[_target("docs/shared/")], coordination_mode="cooperate",
+           cooperates_with=[left])
+    _event(tmp_path, left, "20261201T180900Z-complete", "COMPLETE", "2026-12-01T18:09:00Z")
+    _event(tmp_path, right, "20261201T180910Z-complete", "COMPLETE", "2026-12-01T18:09:10Z")
+
+    packet = audit(tmp_path, now=NOW)
+    assert packet["conflicts"]["status"] == "CLEAR"
+    assert packet["conflicts"]["lifetime_status"] == "CLEAR"
+
+
+def test_report_cli_fails_on_an_abandoned_lane(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid, started="2026-12-01T10:00:00Z", stale_after=60)
+    _event(tmp_path, sid, "20261201T100500Z-claim", "CLAIM", "2026-12-01T10:05:00Z",
+           targets=[_target("docs/integration/")])
+
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+                 "--format", "json"]) == 1
+
+
+def test_report_cli_allows_a_stale_lane_whose_role_is_terminal(tmp_path: Path) -> None:
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid, started="2026-12-01T10:00:00Z", stale_after=60)
+    _event(tmp_path, sid, "20261201T100500Z-claim", "CLAIM", "2026-12-01T10:05:00Z",
+           targets=[_target("docs/integration/")])
+    _event(tmp_path, sid, "20261201T101000Z-complete", "COMPLETE", "2026-12-01T10:10:00Z")
+    _event(tmp_path, sid, "20261201T101500Z-handoff", "HANDOFF", "2026-12-01T10:15:00Z",
+           targets=[_target("docs/integration/next.md")])
+
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+                 "--format", "json"]) == 0
+
+
 def test_numberless_reproduction_row_is_unverifiable(tmp_path: Path) -> None:
     _session(tmp_path, "freebuff-20261201-integration-worker-4")
     packet = audit(tmp_path, now=NOW, reproduction=[{

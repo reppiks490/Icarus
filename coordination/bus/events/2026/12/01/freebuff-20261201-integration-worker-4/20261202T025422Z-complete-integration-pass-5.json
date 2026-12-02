@@ -1,0 +1,42 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T025422Z-complete-integration-pass-5",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T02:54:22Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-5",
+  "summary": "INTEGRATION pass 5 terminal. Lifetime cooperation is a union across a session's events, so a COMPLETE that omits the list cannot manufacture a conflict, while live cooperation still follows the latest event. Report now fails on a stale non-terminal lane and still passes a completed lane whose handoffs came after COMPLETE. 57 tests pass; union 3 sessions/25 events/2 summaries valid, lifetime CLEAR, DATA/RELIABILITY/INTEGRATION terminal, SCIENCE absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "57 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "new tests: completed mutual cooperation is CLEAR; abandoned lane fails report; stale terminal lane passes",
+    "receipt regenerated over the three lanes after the pass-5 records"
+  ],
+  "next_action": "Lead decides bus repair/scoped relay, lane merges and closure; owner actions A1/A2 updated.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

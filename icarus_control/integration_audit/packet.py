@@ -73,6 +73,19 @@ def audit(
     warnings = mirror_warnings(loaded)
     role_view = role_receipts(loaded, roles)
     assurance = [entry for entry in role_view.values() if entry["status"] == "ABSENT"]
+    terminal_sessions = {
+        entry["session_id"]
+        for entry in role_view.values()
+        if entry["status"] == "TERMINAL" and entry.get("session_id")
+    }
+    # A lane past its stale window with no terminal record is abandoned work;
+    # a stale lane whose role receipt is terminal finished and merely handed off
+    # afterwards, which is normal.
+    incomplete = [
+        row["session_id"]
+        for row in rows
+        if row.get("stale") and row["session_id"] not in terminal_sessions
+    ]
     reproduction_rows = []
     for item in reproduction:
         row = dict(item)
@@ -130,6 +143,7 @@ def audit(
         },
         "roles": role_view,
         "role_gaps": [entry["role"] for entry in assurance],
+        "incomplete_sessions": incomplete,
         "reproduction": reproduction_rows,
         "reproduction_failures": mismatched,
         "execution_authorized": False,
@@ -164,6 +178,8 @@ def _print_packet(packet: Mapping[str, Any], fmt: str) -> None:
     for role, entry in packet["roles"].items():
         handoffs = f"; {len(entry['handoffs'])} handoff(s)" if entry.get("handoffs") else ""
         print(f"role {role:<12} {entry['status']:<8} {entry['detail']}{handoffs}")
+    for sid in packet.get("incomplete_sessions") or []:
+        print(f"incomplete  {sid} is past its stale window with no terminal record")
     if packet["reproduction"]:
         print("reproduction")
         for item in packet["reproduction"]:
@@ -264,6 +280,7 @@ def cmd_report(args: argparse.Namespace) -> int:
         or packet["conflicts"]["status"] == "OPEN"
         or packet["conflicts"]["lifetime_status"] == "OVERLAP"
         or bool(packet["reproduction_failures"])
+        or bool(packet["incomplete_sessions"])
     )
     return 1 if failed else 0
 
