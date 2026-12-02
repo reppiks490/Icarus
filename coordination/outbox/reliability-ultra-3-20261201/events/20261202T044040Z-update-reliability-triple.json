@@ -70,7 +70,7 @@
     }
   ],
   "dependencies": [
-    "branch:freebuff/4b49acd7fe3c1274dd3f3872"
+    "branch:freebuff/icarus-reliability-audit-and-claim"
   ],
   "evidence": [
     "Static: 298 initial findings; after repair zero F821, B023, B904 and S101 in the three production packages. Remaining 75 B905, 32 F401, 30 reviewed S608, 27 S310, 12 S603, 11 S110 documented as deferred with reasons.",
