@@ -355,5 +355,118 @@
     "remote_tip": "aeca2879",
     "note": "report commit was local; later correction commits (index code/test, docs, bus) are also local because the authenticated push transport was unavailable"
   },
-  "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations"
+  "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations",
+  "outside_head": {
+    "commits": 80,
+    "lane_commits": 75,
+    "cloud_commits": 5,
+    "branch_commits_sum": 75,
+    "file_changes": 209,
+    "insertions": 13732,
+    "deletions": 390,
+    "overlaps": {
+      "data_reliability": 1,
+      "reliability_science": 3
+    },
+    "branches": [
+      {
+        "name": "LEAD",
+        "ref": "freebuff/complete-all-icarus-goals",
+        "tip": "31d01091",
+        "ahead": 20,
+        "behind": 29,
+        "authors": {
+          "Buffy (Freebuff)": 20
+        },
+        "files_changed": 28,
+        "insertions": 2522,
+        "deletions": 0,
+        "areas": {
+          "coordination": 28
+        },
+        "theme": "five-chat lead charter, relay/browser receipts, G3 reconciliation"
+      },
+      {
+        "name": "DATA",
+        "ref": "freebuff/icarus-data-readiness-audit",
+        "tip": "47c1ab68",
+        "ahead": 13,
+        "behind": 17,
+        "authors": {
+          "Buffy (Freebuff)": 13
+        },
+        "files_changed": 30,
+        "insertions": 3062,
+        "deletions": 75,
+        "areas": {
+          "icarus_engine": 6,
+          "tests_engine": 7,
+          "coordination": 13,
+          "docs": 2,
+          "tests": 1,
+          "config": 1
+        },
+        "theme": "provider readiness, licensing/ToS evidence, catalog provenance"
+      },
+      {
+        "name": "RELIABILITY",
+        "ref": "freebuff/icarus-reliability-audit-and-claim",
+        "tip": "e7a20bda",
+        "ahead": 10,
+        "behind": 18,
+        "authors": {
+          "Buffy (Codebuff)": 8,
+          "reppiks490": 2
+        },
+        "files_changed": 94,
+        "insertions": 4608,
+        "deletions": 175,
+        "areas": {
+          "icarus_engine": 41,
+          "tests_engine": 20,
+          ".github": 16,
+          "coordination": 9,
+          "icarus_mobile_gateway": 4,
+          "icarus_plant": 2,
+          "docs": 2
+        },
+        "theme": "ingress/egress, CI guards, relay aborts and refusal paths"
+      },
+      {
+        "name": "SCIENCE",
+        "ref": "freebuff/icarus-science-worker-audit-guidelines",
+        "tip": "0b42dcaf",
+        "ahead": 32,
+        "behind": 18,
+        "authors": {
+          "Freebuff SCIENCE": 32
+        },
+        "files_changed": 57,
+        "insertions": 3540,
+        "deletions": 140,
+        "areas": {
+          "docs": 30,
+          "icarus_engine": 17,
+          "tests_engine": 10
+        },
+        "theme": "model replay, gate classification, significance clustering, evidence scope"
+      }
+    ],
+    "cloud_landing": {
+      "snapshot_commit": "39c256ad",
+      "snapshot_parent": "31d01091",
+      "snapshot_files": 86,
+      "snapshot_insertions": 13033,
+      "snapshot_deletions": 295,
+      "empty_markers": [
+        "e2f1d9cd",
+        "15deb042",
+        "31411056",
+        "13d3a473"
+      ],
+      "note": "transport snapshot, including a desktop ZIP and alternate docs; not lane work"
+    },
+    "receipt_coverage": "44-event receipt mirrors DATA and RELIABILITY; LEAD and SCIENCE are absent",
+    "not_ancestor_of_head": true
+  }
 }

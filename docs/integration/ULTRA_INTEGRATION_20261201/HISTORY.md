@@ -144,8 +144,8 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 
 - I did not review 4,828 diffs line by line; the report is commit-level and quantitative.
 - Scope is HEAD ancestry only. `git rev-list --all` saw 4,908 at the report snapshot: 80 commits
-  outside HEAD on four lane branches and Freebuff landing refs. Their diffs are not audited here; lane work reaches the packet
-  only through the bus mirrors.
+  outside HEAD on four lane branches and Freebuff landing refs. §8 summarizes them by ref; their diffs
+  are not reviewed line by line, and lane work reaches the packet only through the bus mirrors.
 - The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
 - The pass-12 bus records carry `corrected_at_utc: 2026-12-02T04:50:00Z`, because their lineage content
@@ -191,3 +191,26 @@ git ls-tree -r --name-only "$REV" | wc -l
 ```
 
 `HISTORY.json` carries the same facts in machine-readable form; `INTEGRATION_PLAN.md` §11 links here.
+
+## 8. The 80 commits outside HEAD
+
+`git rev-list --all` saw **4,908** at the report snapshot, 80 more than HEAD. None of the four lane
+tips is an ancestor of HEAD. The 80 split into **75 lane commits** and **5 cloud-landing commits**:
+
+| Ref | Tip | Ahead / behind | Files vs merge-base | Insertions / deletions | Main areas | What it contains |
+|---|---|---:|---:|---:|---|---|
+| LEAD `freebuff/complete-all-icarus-goals` | `31d01091` | +20 / −29 | 28 | +2,522 / 0 | coordination 28 | five-chat lead charter, relay and browser receipts, G3 reconciliation |
+| DATA `freebuff/icarus-data-readiness-audit` | `47c1ab68` | +13 / −17 | 30 | +3,062 / −75 | engine 6, tests 7, coordination 13, docs 2 | provider readiness, licensing/ToS evidence, catalog provenance |
+| RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `e7a20bda` | +10 / −18 | 94 | +4,608 / −175 | engine 41, tests 20, workflows 16, coordination 9 | ingress/egress, CI guards, relay aborts and refusal paths |
+| SCIENCE `freebuff/icarus-science-worker-audit-guidelines` | `0b42dcaf` | +32 / −18 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | model replay, gate classification, significance clustering, evidence scope |
+
+The four branches make **209 file changes** in total (+13,732 / −390), with four paths overlapping
+between DATA/RELIABILITY or RELIABILITY/SCIENCE and none overlapping LEAD. They are lane work, not
+history: the 44-event receipt mirrors DATA and RELIABILITY, but not LEAD or SCIENCE, and SCIENCE never
+published a summary. HEAD’s 65-test packet does not exercise their code.
+
+The five cloud-landing commits are `39c256ad` plus four empty markers (`e2f1d9cd`, `15deb042`,
+`31411056`, `13d3a473`). `39c256ad` is a child of the LEAD tip and adds 86 files (+13,033 / −295),
+including `artifacts/ICARUS-desktop-0.1.0-win-x64.zip` and alternate root docs. It is a transport
+snapshot, not lane work; do not merge it as source. The merge/port/archive decision is owner action
+A14 and handoff L10.

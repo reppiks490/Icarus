@@ -178,7 +178,7 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 
 **Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the HEAD ancestry:
 4,828 commits from `312ff258` to `3b5eb8b`, nine author identities, 325 merges, zero tags, 72 days.
-`git rev-list --all` saw 4,908 at the report snapshot; the 80 commits outside HEAD are named in `HISTORY.md` §6. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
+`git rev-list --all` saw 4,908 at the report snapshot; the 80 commits outside HEAD are summarized in `HISTORY.md` §8. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
 compile `active: 1, terminal: 2, stale: 0` (`56 / 4 / 2` with LEAD).
 
 ## 11. Repository lineage (`312ff258` → `3b5eb8b`)
@@ -197,6 +197,7 @@ whole HEAD ancestry, not the December campaign.
 - **The repository is mostly evidence.** 4,984 of 6,085 files (81.9%) and 2,644 of 4,828 commits (54.8%)
   live under `automation_intelligence/`; November is 1,130/1,131 github-actions commits. A file or commit
   count about “Icarus” is an evidence-plane count unless the runtime surface is named.
+- **HEAD is not the union.** Four lane tips are not ancestors of `3b5eb8b`: LEAD `31d01091` (+20 commits, 28 coordination files), DATA `47c1ab68` (+13, 30 files/6 engine), RELIABILITY `e7a20bda` (+10, 94 files/41 engine/16 workflows) and SCIENCE `0b42dcaf` (+32, 57 files/17 engine). Five cloud-landing commits add one 86-file desktop snapshot and four empty markers. The 44-event receipt mirrors DATA/RELIABILITY, not LEAD/SCIENCE. See `HISTORY.md` §8, A14 and L10.
 - **The DATA revert was a 34-second relocation.** `6c377c33` landed at 18:22:57Z and `368ca57f` reverted it
   at 18:23:31Z, same author, no reason recorded. `d1f56d0e` descends from `6c377c33`, not from the revert,
   so the repair was moved off `main` and then rebuilt on the DATA branch to 259 tests — it was not
