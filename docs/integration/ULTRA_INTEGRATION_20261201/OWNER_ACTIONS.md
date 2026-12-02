@@ -31,7 +31,7 @@ cp coordination/lead-20261201/bus/events/2026/12/01/freebuff-20261201-lead-1/*.j
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured at the `2026-12-02T04:02:49Z` snapshot: **40 events, 3 sessions, 2 summaries, valid**; compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **52 / 4 / 2**, `active: 2, terminal: 2, stale: 1, collisions: 0` (the LEAD lane's last event is `2026-12-01T23:50Z`, past its four-hour window). DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active in the fabric, while role receipts call it terminal because no `CLAIM`/`PLAN` reopened it. The fabric has no "complete plus later record" state.
+Measured at the `2026-12-02T04:02:49Z` snapshot: **42 events, 3 sessions, 2 summaries, valid**; compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **54 / 4 / 2**, `active: 2, terminal: 2, stale: 1, collisions: 0` (the LEAD lane's last event is `2026-12-01T23:50Z`, past its four-hour window). DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active in the fabric, while role receipts call it terminal because no `CLAIM`/`PLAN` reopened it. The fabric has no "complete plus later record" state.
 
 **Do not run `validate` at a repository root** — it returns `0 events / 0 sessions / valid: true` and proves nothing (plan §3.1). Run it from the bus checkout with `--root` and `PYTHONPATH` set, or from the stage with the module available.
 
@@ -41,7 +41,7 @@ Then copy the staged tree into the canonical repository on a branch and open its
 
 - **DATA** `freebuff/4b0cdcfc958932111f212294` @ `47c1ab68` ("Reconcile collection receipts with catalog provenance"): **259 tests reproduced** at this head; **10 conflict paths** against `f4a239dc` re-verified (3 modify/delete, 7 content). The branch contains the reverted `6c377c33` as an ancestor; `main`'s tree is byte-identical to its pre-incident state, so a merge deliberately re-applies the repair. Owner PR + exact-head CI + explicit conflict and re-apply disclosure required.
 - **RELIABILITY** `freebuff/4b49acd7fe3c1274dd3f3872` @ `fb01bbf5`: **29 tests reproduced** on its four-file set (22 at `05b5a4fd` and 20 on the three-file subset are historical). The parallel wave reports 16 findings repaired and 103 new tests; only the four-file count is reproduced here. No reserved path edited. H1–H4 remain decisions; H5 is closed.
-- **INTEGRATION** this branch tip after the pass-10 gate fixes: **63 tests reproduced** (62 at `6dacaeef`, code head `3309f284`); three-lane mirror validates; report exits 0. The lead's packet pins this lane at `17c29054` with 42 tests, which is stale; re-read the current head before any combined merge.
+- **INTEGRATION** this branch tip after the pass-11 gate fixes: **65 tests reproduced** (63 at `28281d90`, 62 at `6dacaeef`, code head `3309f284`); three-lane mirror validates; report exits 0. The lead's packet pins this lane at `17c29054` with 42 tests, which is stale; re-read the current head before any combined merge.
 
 No automatic merge, no force push, no write to `main` from this chat. The DATA lane owns `tests_engine/test_coordination_bus_records.py`; the INTEGRATION lane owns `icarus_control/integration_audit/` and its two test files.
 
@@ -83,7 +83,7 @@ SCIENCE has no branch and no record. DATA, RELIABILITY and INTEGRATION are termi
 
 ## A11. Two lanes appeared after the campaign started — read, then decide
 
-- **LEAD** `freebuff/fefde241e0f154e517d815bf` @ `31d01091`: a 63-file review/rehearsal packet and a 12-event open session, waiting on A1/A2. Its INTEGRATION pin (`17c29054`, 42 tests) is stale; the current packet has 63 tests. Its merged-suite and browser receipts are scratch evidence, not merge authority.
+- **LEAD** `freebuff/fefde241e0f154e517d815bf` @ `31d01091`: a 63-file review/rehearsal packet and a 12-event open session, waiting on A1/A2. Its INTEGRATION pin (`17c29054`, 42 tests) is stale; the current packet has 65 tests. Its merged-suite and browser receipts are scratch evidence, not merge authority.
 - **TALOS** `freebuff/5c9b5e4115b40807a0a3b8c9` audited at `e6a79f5e`; head moved to `dd267ba9` during the pass. Four coordination-only commits (greeting, UMBRA help, bus health, OMNIGENESIS E2E), no session or summary, and one outbox `HANDOFF` dated `2026-12-02T09:00:00Z` — future-dated against this packet's clock, so it is not a terminal record. Its claims were independently verified: DATA resurrection 167, UMBRA 28/6/3 without torch, bus recomputation 33/99, OMNIGENESIS recovery 15/15 at `4753484`. It asks for one bounded lane; that is a lead/owner decision, and nothing here grants it.
 
 ## A12. Treat the pins as a snapshot, not a promise

@@ -1,0 +1,52 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T042000Z-update-integration-terminal-warning",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T04:20:00Z",
+  "type": "UPDATE",
+  "phase": "integration-pass-11-terminal-warning",
+  "summary": "Pass 11 closes the last false-red the third audit found: the paths-without-targets warning is now session-terminality aware, so a terminal lane's post-COMPLETE handoff or change list no longer fails report, while an unfinished lane's paths-only claim still does. The receipt now embeds the external head snapshot when --heads is passed, so the machine artifact records the 04:02:49Z pins and observation time rather than leaving them in Markdown only. Two stale packet counts are corrected: DATA alone stages 1/12/1 and RELIABILITY has six outbox events. 65 tests.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/summaries/freebuff-20261201-integration-worker-4.json"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "terminal session + post-COMPLETE HANDOFF with paths only: VALID, warnings empty, report exit 0",
+    "unfinished session + paths-only CLAIM: warning present, report exit 1",
+    "receipt embeds HEADS.json (observed 2026-12-02T04:02:49Z) through --heads",
+    "DATA alone 1/12/1; RELIABILITY 6 outbox events"
+  ],
+  "next_action": "Regenerate the receipt with --heads, verify 42 events, and commit the final packet.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

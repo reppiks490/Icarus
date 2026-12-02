@@ -23,16 +23,29 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-02T04:15:00Z",
+  "generated_at_utc": "2026-12-02T04:25:00Z",
+  "heads": {
+    "heads": {
+      "data": "47c1ab681d6545c393ebdc01977458cb5c742fb3",
+      "lead": "31d0109109768684c56cd2612e6052287c96f3fe",
+      "main": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
+      "reliability": "fb01bbf502e20db212985cae4b18e32d0e5c2404",
+      "talos": "dd267ba9544bd031f6e7d5449c750ad2b343a541"
+    },
+    "note": "External lane heads only. This packet's own branch moves with each pass, and any lane may move after this snapshot; re-run the snapshot before a merge rather than treating these as permanent.",
+    "observed_at_utc": "2026-12-02T04:02:49Z",
+    "schema_version": "icarus-integration-heads-v1",
+    "source": "git ls-remote origin refs/heads/main refs/heads/freebuff/*"
+  },
   "incomplete_sessions": [],
   "mirror": {
     "counts": {
-      "events": 40,
+      "events": 42,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:0715042adb8b06b1b27a1f189f45b819508587a9b6410f4c1ee1e5c78b6ef743",
+    "record_digest": "sha256:1a75f9973aa0f71d56b9c8e377ba481e0ded489e8e04f6148fee0938cd19e94e",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -41,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:14ede1bd4480041279cca0298871064e75223c297df403b617880350754c3763",
+  "packet_digest": "sha256:7c6fa06895a22f832286c175fdea63a6c7954340714d661d7f41221f364a65eb",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -337,20 +350,20 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 22,
+      "event_count": 24,
       "evidence": [
-        "[summary 2026-12-02T04:12:00Z] 63 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
-        "[summary 2026-12-02T04:12:00Z] 259 passed reproduced at freebuff/4b0cdcfc958932111f212294@47c1ab68 (pass 5, 12 bus events); 249 at cdfd76f6, 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
-        "[summary 2026-12-02T04:12:00Z] 29 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@fb01bbf5 (6 outbox events); 22 at 05b5a4fd and 20 on the three-file subset are historical",
-        "[summary 2026-12-02T04:12:00Z] 167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
-        "[summary 2026-12-02T04:12:00Z] 28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
-        "[summary 2026-12-02T04:12:00Z] 15 passed: OMNIGENESIS recovery suite at 4753484, the head TALOS cites for its pass-9 E2E",
-        "[summary 2026-12-02T04:12:00Z] DATA 47c1ab68 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
-        "[summary 2026-12-02T04:12:00Z] head snapshot at 2026-12-02T04:02:49Z recorded in docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json",
-        "[summary 2026-12-02T04:12:00Z] canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
-        "[summary 2026-12-02T04:12:00Z] staged campaign union: 3 sessions, 40 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with the LEAD lane 4/52/2 and compile active 2/terminal 2/stale 1, collisions 0",
-        "[summary 2026-12-02T04:12:00Z] main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
-        "[summary 2026-12-02T04:12:00Z] report exit 0 at 2026-12-02T04:15Z over the three lanes; receipt regenerated",
+        "[summary 2026-12-02T04:22:00Z] 65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[summary 2026-12-02T04:22:00Z] 259 passed reproduced at freebuff/4b0cdcfc958932111f212294@47c1ab68 (pass 5, 12 bus events); 249 at cdfd76f6, 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
+        "[summary 2026-12-02T04:22:00Z] 29 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@fb01bbf5 (6 outbox events); 22 at 05b5a4fd and 20 on the three-file subset are historical",
+        "[summary 2026-12-02T04:22:00Z] 167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
+        "[summary 2026-12-02T04:22:00Z] 28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
+        "[summary 2026-12-02T04:22:00Z] 15 passed: OMNIGENESIS recovery suite at 4753484, the head TALOS cites for its pass-9 E2E",
+        "[summary 2026-12-02T04:22:00Z] DATA 47c1ab68 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
+        "[summary 2026-12-02T04:22:00Z] head snapshot at 2026-12-02T04:02:49Z recorded in HEADS.json and embedded in INTEGRATION_RECEIPT.json",
+        "[summary 2026-12-02T04:22:00Z] canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
+        "[summary 2026-12-02T04:22:00Z] staged campaign union: 3 sessions, 42 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with the LEAD lane 4/54/2 and compile active 2/terminal 2/stale 1, collisions 0",
+        "[summary 2026-12-02T04:22:00Z] main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
+        "[summary 2026-12-02T04:22:00Z] report exit 0 at 2026-12-02T04:25Z over the three lanes; receipt regenerated with the head snapshot",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "[2026-12-01T19:23:10Z CLAIM] DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -443,7 +456,16 @@
         "[2026-12-02T04:12:00Z COMPLETE] 259 and 29 reproduced at the snapshot heads; DATA 10 conflicts re-verified",
         "[2026-12-02T04:12:00Z COMPLETE] report exit 0 over 40 events/3 sessions/2 summaries; receipt regenerated",
         "[2026-12-02T04:12:00Z COMPLETE] canonical stages re-validated; collisions 0",
-        "[2026-12-02T04:12:00Z COMPLETE] HEADS.json records the external head snapshot and its observation time"
+        "[2026-12-02T04:12:00Z COMPLETE] HEADS.json records the external head snapshot and its observation time",
+        "[2026-12-02T04:20:00Z UPDATE] 65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[2026-12-02T04:20:00Z UPDATE] terminal session + post-COMPLETE HANDOFF with paths only: VALID, warnings empty, report exit 0",
+        "[2026-12-02T04:20:00Z UPDATE] unfinished session + paths-only CLAIM: warning present, report exit 1",
+        "[2026-12-02T04:20:00Z UPDATE] receipt embeds HEADS.json (observed 2026-12-02T04:02:49Z) through --heads",
+        "[2026-12-02T04:20:00Z UPDATE] DATA alone 1/12/1; RELIABILITY 6 outbox events",
+        "[2026-12-02T04:22:00Z COMPLETE] 65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+        "[2026-12-02T04:22:00Z COMPLETE] report exit 0 over 42 events/3 sessions/2 summaries; receipt regenerated with heads",
+        "[2026-12-02T04:22:00Z COMPLETE] 42/3/2 valid, compile active 1/terminal 2/stale 0; with LEAD 54/4/2 active 2/terminal 2/stale 1",
+        "[2026-12-02T04:22:00Z COMPLETE] DATA 47c1ab68/259 and RELIABILITY fb01bbf5/29 reproduced; DATA 10 conflicts unchanged"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
@@ -687,7 +709,7 @@
           "repo": "reppiks490/Icarus"
         }
       ],
-      "last_event_at_utc": "2026-12-02T04:12:00Z",
+      "last_event_at_utc": "2026-12-02T04:22:00Z",
       "latest_type": "COMPLETE",
       "lifetime_mode": "independent",
       "reserved_targets": [],

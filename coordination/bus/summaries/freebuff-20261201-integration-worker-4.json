@@ -1,24 +1,24 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-integration-worker-4",
-  "completed_at_utc": "2026-12-02T04:12:00Z",
+  "completed_at_utc": "2026-12-02T04:22:00Z",
   "result": "complete",
   "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Integration audit delivered across ten passes with the whole campaign in view. Pins refer to a recorded 2026-12-02T04:02:49Z head snapshot: DATA 47c1ab68 with 259 tests reproduced (12 bus events, pass-5 receipt/provenance), RELIABILITY fb01bbf5 with 29 reproduced (6 outbox events, H5 closed), the reverted DATA repair's 167/167 reproduced on current main, LEAD and TALOS audited read-only, and the canonical bus recomputed from immutable events (33 non-terminal sessions, 99 contested targets) against its stale compiled view (26, 0). Two false-green paths are closed: a record that declares execution_authorized other than false is INVALID, and compatibility warnings are exit-failing. Pass 10 narrowed the warning to non-terminal reserving events so a terminal change list cannot false-fail, and lists null authority declarations instead of skipping them. Lifetime conflicts remain CLEAR on the campaign subset; both canonical-bus blockers stand: no credential and a tree that fails its own validator. SCIENCE never published, so the campaign is incomplete rather than green.",
+  "goal_result": "Integration audit delivered across eleven passes. Pins refer to a recorded 2026-12-02T04:02:49Z head snapshot embedded in the receipt: DATA 47c1ab68 with 259 tests reproduced (12 bus events, pass-5 receipt/provenance), RELIABILITY fb01bbf5 with 29 reproduced (6 outbox events, H5 closed), the reverted DATA repair's 167/167 reproduced on current main, LEAD and TALOS audited read-only, and the canonical bus recomputed from immutable events (33 non-terminal sessions, 99 contested targets) against its stale compiled view (26, 0). False-green paths are closed: non-false execution authority is INVALID and listed, compatibility warnings are exit-failing, and the paths-without-targets warning now applies only to unfinished sessions so a finished lane's handoff or change list cannot false-fail. Lifetime conflicts remain CLEAR on the campaign subset; both canonical-bus blockers stand: no credential and a tree that fails its own validator. SCIENCE never published, so the campaign is incomplete rather than green.",
   "evidence": [
-    "63 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
     "259 passed reproduced at freebuff/4b0cdcfc958932111f212294@47c1ab68 (pass 5, 12 bus events); 249 at cdfd76f6, 234 at 7509fbe, 213 at 41737dbf, 178 at d1f56d0e are historical",
     "29 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@fb01bbf5 (6 outbox events); 22 at 05b5a4fd and 20 on the three-file subset are historical",
     "167 passed on f4a239dc + only the 6c377c33 hunks, reproducing the reverted repair on current main",
     "28 passed/6 failed/3 skipped on the UMBRA five-file suite at 06fbb2a3 without torch; the six failures are the same cgroup PermissionError TALOS reported",
     "15 passed: OMNIGENESIS recovery suite at 4753484, the head TALOS cites for its pass-9 E2E",
     "DATA 47c1ab68 -> f4a239dc still has 10 conflict paths (3 modify/delete, 7 content)",
-    "head snapshot at 2026-12-02T04:02:49Z recorded in docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json",
+    "head snapshot at 2026-12-02T04:02:49Z recorded in HEADS.json and embedded in INTEGRATION_RECEIPT.json",
     "canonical bus: 56 sessions/420 events/26 summaries on disk; 402 events parseable, 33 non-terminal sessions and 99 contested targets recomputed; views stale at 2026-10-25",
-    "staged campaign union: 3 sessions, 40 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with the LEAD lane 4/52/2 and compile active 2/terminal 2/stale 1, collisions 0",
+    "staged campaign union: 3 sessions, 42 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with the LEAD lane 4/54/2 and compile active 2/terminal 2/stale 1, collisions 0",
     "main f4a239dc: 136 passed on the discovery scope; this branch merges into it cleanly (0 conflicts)",
-    "report exit 0 at 2026-12-02T04:15Z over the three lanes; receipt regenerated"
+    "report exit 0 at 2026-12-02T04:25Z over the three lanes; receipt regenerated with the head snapshot"
   ],
   "residual_blockers": [
     "canonical bus reppiks490/icarus-owner-actions is not writable here; records are a validated local mirror",

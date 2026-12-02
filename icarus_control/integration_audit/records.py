@@ -440,11 +440,26 @@ def authority_declarations(mirror: Mapping[str, Any]) -> list[dict[str, Any]]:
 def mirror_warnings(mirror: Mapping[str, Any]) -> list[str]:
     """Record shapes that are legal but weaker than they look."""
     warnings: list[str] = []
+    events_by_session: dict[str, list[Mapping[str, Any]]] = {}
     for item in mirror.get("events") or []:
         doc = item.get("doc") or {}
-        # A terminal record's paths are a change list, not a reservation; only a
-        # non-terminal record can still be claiming those paths.
+        sid = doc.get("session_id")
+        if isinstance(sid, str):
+            events_by_session.setdefault(sid, []).append(doc)
+    summaries = mirror.get("summaries") or {}
+    # A finished lane's paths are a change list, not a live reservation, even
+    # when the record is a post-COMPLETE handoff. Only an unfinished session can
+    # still be claiming paths it never expressed as targets.
+    terminal = {
+        sid: session_is_terminal(events, summaries.get(sid))
+        for sid, events in events_by_session.items()
+    }
+    for item in mirror.get("events") or []:
+        doc = item.get("doc") or {}
         if doc.get("type") in TERMINAL_TYPES or doc.get("type") == "RELEASE":
+            continue
+        sid = doc.get("session_id")
+        if isinstance(sid, str) and terminal.get(sid):
             continue
         if (doc.get("paths") or []) and not (doc.get("targets") or []):
             warnings.append(

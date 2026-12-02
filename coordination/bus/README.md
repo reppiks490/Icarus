@@ -42,12 +42,13 @@ cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordin
 ```
 
 Measured at the `2026-12-02T04:02:49Z` snapshot in
-`docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json`: **40 events / 3 sessions / 2 summaries, valid**;
-compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **52 / 4 / 2**,
+`docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json`: **42 events / 3 sessions / 2 summaries, valid**;
+compile `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **54 / 4 / 2**,
 `active: 2, terminal: 2, stale: 1`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal in the fabric;
 RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it
 active, while role receipts call all three terminal because no later `CLAIM`/`PLAN` reopened them and each
-summary is `complete`. The LEAD lane's last event is `23:50Z`, past its four-hour window. The fabric has no
+summary is `complete`. The warning gate is session-terminality aware: a finished lane's handoff or change
+list is not a weak reservation; an unfinished lane's `paths`-only reservation still warns. The LEAD lane's last event is `23:50Z`, past its four-hour window. The fabric has no
 "complete plus later record" state. A head listed here is a snapshot, not a promise: re-run `git ls-remote`
 before merging.
 

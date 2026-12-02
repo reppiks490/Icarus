@@ -462,8 +462,41 @@ def test_terminal_paths_without_targets_is_not_a_reservation_warning(tmp_path: P
     assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z"]) == 0
 
 
+def test_terminal_handoff_paths_without_targets_is_not_a_reservation_warning(tmp_path: Path) -> None:
+    sid = _completed_lane(tmp_path)
+    _event(tmp_path, sid, "20261201T183100Z-handoff", "HANDOFF", "2026-12-01T18:31:00Z",
+           paths=["src/changed.py"])
+
+    loaded = load_mirror(tmp_path)
+    assert validate_mirror(loaded) == []
+    # A terminal session's handoff is a change list, not a live reservation.
+    assert mirror_warnings(loaded) == []
+    assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z"]) == 0
+
+
+def test_report_embeds_head_snapshot(tmp_path: Path) -> None:
+    _completed_lane(tmp_path)
+    heads = tmp_path / "heads.json"
+    heads.write_text(json.dumps({
+        "observed_at_utc": "2026-12-01T18:40:00Z",
+        "heads": {"main": "abc123"},
+    }), encoding="utf-8")
+    out = tmp_path / "packet.json"
+    assert main([
+        "report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z",
+        "--heads", str(heads), "--out", str(out),
+    ]) == 0
+    packet = json.loads(out.read_text(encoding="utf-8"))
+    assert packet["heads"]["heads"]["main"] == "abc123"
+
+
 def test_paths_without_targets_warns_and_fails_report(tmp_path: Path) -> None:
-    _completed_lane(tmp_path, paths_only=True)
+    # An unfinished lane is the case that can still be claiming paths; a finished
+    # lane's paths are a change list and are covered by the terminal tests above.
+    sid = "freebuff-20261201-integration-worker-4"
+    _session(tmp_path, sid)
+    _event(tmp_path, sid, "20261201T180500Z-claim", "CLAIM", "2026-12-01T18:05:00Z",
+           paths=["icarus_engine/whole_directory/"])
     loaded = load_mirror(tmp_path)
     assert validate_mirror(loaded) == []
     warnings = mirror_warnings(loaded)

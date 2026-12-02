@@ -1,0 +1,43 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T042200Z-complete-integration-pass-11",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T04:22:00Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-11",
+  "summary": "INTEGRATION pass 11 terminal. The warning gate now distinguishes a finished lane's change list from an unfinished lane's weak reservation, the receipt carries the 04:02:49Z head snapshot, and the two stale packet counts are corrected. 65 tests; report exits 0 over 42 events/3 sessions/2 summaries; receipt regenerated with heads; stages re-validated.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "65 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "report exit 0 over 42 events/3 sessions/2 summaries; receipt regenerated with heads",
+    "42/3/2 valid, compile active 1/terminal 2/stale 0; with LEAD 54/4/2 active 2/terminal 2/stale 1",
+    "DATA 47c1ab68/259 and RELIABILITY fb01bbf5/29 reproduced; DATA 10 conflicts unchanged"
+  ],
+  "next_action": "Lead reads the snapshot and the pass-11 packet; canonical publication still needs the owner credential and the 33-record repair or a scoped relay.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

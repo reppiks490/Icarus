@@ -63,6 +63,7 @@ def audit(
     roles: Iterable[str] = ROLES,
     reproduction: Iterable[Mapping[str, Any]] = (),
     now: datetime | None = None,
+    heads: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Produce the integration packet: compatibility, conflicts, roles, reproduction."""
     moment = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -182,6 +183,10 @@ def audit(
             "does not substitute for the canonical bus compile."
         ),
     }
+    if heads is not None:
+        # The external head snapshot belongs in the machine artifact, not only in
+        # the Markdown, so a reader of the receipt can see what "current" meant.
+        packet["heads"] = dict(heads)
     packet["packet_digest"] = sha256_digest(packet)
     return packet
 
@@ -293,10 +298,17 @@ def cmd_report(args: argparse.Namespace) -> int:
         if not isinstance(value, list):
             raise ValueError("--reproduction must contain a JSON array")
         reproduction = value
+    heads = None
+    if args.heads:
+        value = load_json(Path(args.heads))
+        if not isinstance(value, dict):
+            raise ValueError("--heads must contain a JSON object")
+        heads = value
     packet = audit(
         _mirrors(args),
         reproduction=reproduction,
         now=parse_now(args.now),
+        heads=heads,
     )
     if args.out:
         target = Path(args.out)
@@ -360,6 +372,7 @@ def build_parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", parents=[common], help="write the integration packet")
     report.add_argument("--out", default=None)
     report.add_argument("--reproduction", default=None, help="JSON array of reproduction receipts")
+    report.add_argument("--heads", default=None, help="JSON object of external head pins to embed")
     report.add_argument("--format", choices=("text", "json"), default="text")
     report.set_defaults(fn=cmd_report)
     return parser
