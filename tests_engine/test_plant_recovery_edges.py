@@ -281,3 +281,26 @@ def test_cli_stop_refuses_a_reused_pid(tmp_path):
     finally:
         child.terminate()
         child.wait(timeout=5)
+
+
+def test_cli_start_refuses_an_already_running_service(capsys):
+    # Plant.spawn raises AlreadyRunning for a live pidfile; the CLI must report
+    # that refusal and stop what it already started instead of printing a
+    # traceback. Exercised through the helper that cmd_start uses.
+    from icarus_plant import cli
+
+    class _FakePlant:
+        def __init__(self) -> None:
+            self.services = {"engine": object()}
+            self.stopped = False
+
+        def spawn(self, _svc) -> None:
+            raise supervisor.AlreadyRunning("engine is already running as pid 4242")
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    plant = _FakePlant()
+    assert cli._spawn_services(plant) == 1
+    assert plant.stopped is True
+    assert "refusing to start" in capsys.readouterr().err

@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T04:30:00Z",
   "type": "UPDATE",
   "phase": "reliability-parallel-hardening",
-  "summary": "Parallel continuation of the reliability audit: six disjoint workstreams (relay request boundaries, engine in-flight cap, CSV path containment, plant recovery edges, token boundaries, CI semantics) repaired seven further gaps (R10-R16, H5 closed) with 77 additional fail-closed regressions. Total across both waves: 16 findings repaired, 99 new tests in 9 files. No live restart, trading authority, provider collection or merge.",
+  "summary": "Parallel continuation of the reliability audit: six disjoint workstreams (relay request boundaries, engine in-flight cap, CSV path containment, plant recovery edges, token boundaries, CI semantics) repaired seven further gaps (R10-R16, H5 closed) with 81 additional fail-closed regressions. Total across both waves: 16 findings repaired, 103 new tests in 9 files. No live restart, trading authority, provider collection or merge.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -94,10 +94,11 @@
     "R12 fixed: csv_access.list_csvs no longer lists a symlinked file that resolves outside the authorised root; malformed roots return [] instead of raising. 23 regressions.",
     "R13 fixed: plant spawn refuses a live pidfile, concurrent reap_and_restart spawns once, and stop (supervisor and CLI) refuses a PID whose birth token does not match; a real sleep child with a forged sidecar survives. 9 regressions.",
     "R14/R16 fixed: session tokens accept only canonical base64; non-ASCII Authorization is 401; duplicate Authorization and scheme casing are handled per RFC-7235; corrupt devices.json returns a clean 503 instead of a dropped connection. 14 regressions.",
-    "R15 fixed: no-op provider persistence no longer fails, both multi-OS matrices use fail-fast: false, and 15 checkouts on 13 PR-reachable workflows disable credential persistence. Contract grew to 11 tests.",
-    "Verification: consolidated 269 passed / 3 skipped across 17 security, recovery and ingress suites; 290 passed / 2 skipped across adjacent engine/gateway suites; all 20 workflows parse under PyYAML.",
+    "R15 fixed: no-op provider persistence no longer fails, both multi-OS matrices use fail-fast: false, and 15 checkouts on 13 PR-reachable workflows disable credential persistence. Contract grew to 14 tests.",
+    "Verification: consolidated 272 passed / 3 skipped across 17 security, recovery and ingress suites; 290 passed / 2 skipped across adjacent engine/gateway suites; all 20 workflows parse under PyYAML.",
     "Every fix was checked non-vacuously by removing only that guard and watching its regression fail, then restoring the file (sha256 verified).",
-    "Detail and exact before/after outputs: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md section 7."
+    "Detail and exact before/after outputs: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md section 7.",
+    "R13/R15 audit follow-up: icarus-plant start now reports AlreadyRunning instead of a traceback, and the workflow contract accepts scalar/list on: forms and positive non-PR if: guards (3 new unit regressions)."
   ],
   "next_action": "Lead: release the test.yml reservation to apply H1 (workflow permissions + two job timeouts + Windows test-list drift for all nine new test files). Owner decisions remain for H2 (bounded crash-loop policy), H3 (cancel-in-progress on acceptance persistence) and H4 (action SHA pinning). H5 is closed. Cross-process plant locking and legacy pidfiles without .birth remain documented follow-ups.",
   "coordination_mode": "independent",

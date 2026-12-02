@@ -28,6 +28,7 @@ from .drop import ingest_drop
 from .guide import open_drop, preflight, steps, write_next_txt
 from .layout import ensure, plant_root, repo_root
 from .supervisor import (
+    AlreadyRunning,
     Plant,
     Service,
     _alive,
@@ -122,6 +123,23 @@ def cmd_ingest_drop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _spawn_services(plant: Plant) -> int:
+    """Start every service or refuse cleanly when one is already owned.
+
+    ``Plant.spawn`` raises ``AlreadyRunning`` for a live pidfile; a bare raise
+    here would surface as a CLI traceback, so stop what was started and report.
+    """
+    for svc in plant.services.values():
+        try:
+            plant.spawn(svc)
+        except AlreadyRunning as ex:
+            print(f"refusing to start: {ex}", file=sys.stderr)
+            plant.stop()
+            return 1
+        print(f"started {svc.name} pid={svc.popen.pid if svc.popen else '?'}  {svc.health_url}")
+    return 0
+
+
 def cmd_start(args: argparse.Namespace) -> int:
     root = plant_root(args.root)
     ensure(root)
@@ -180,9 +198,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     os.makedirs(os.path.join(root, "run"), exist_ok=True)
     with open(os.path.join(root, "run", "feed.txt"), "w", encoding="ascii") as fh:
         fh.write(selected_feed + "\n")
-    for svc in plant.services.values():
-        plant.spawn(svc)
-        print(f"started {svc.name} pid={svc.popen.pid if svc.popen else '?'}  {svc.health_url}")
+    if _spawn_services(plant) != 0:
+        return 1
     print(f"plant {root}  Ctrl+C to stop")
     print("  drop Supercharts CSVs in history/drop/ — ingested every few seconds")
     print("  CSVs already in Downloads/Desktop are pulled automatically (registry symbols only)")

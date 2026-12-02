@@ -121,8 +121,15 @@ def _triggers(lines: list[str]) -> set[str]:
         if _indent(line) != 0 or not stripped.startswith("on:"):
             continue
         inline = stripped[3:].strip()
-        if inline.startswith("["):
-            return {part.strip() for part in inline.strip("[]").split(",") if part.strip()}
+        if inline:
+            if inline.startswith("["):
+                return {
+                    part.strip().strip("'\"")
+                    for part in inline.strip("[]").split(",")
+                    if part.strip()
+                }
+            # ``on: pull_request`` is a valid scalar form.
+            return {inline.strip("'\"")}
         events: set[str] = set()
         for following in lines[index + 1:]:
             text = _strip_comment(following)
@@ -142,6 +149,11 @@ def _job_spans(lines: list[str]) -> list[tuple[str, int, int]]:
     )
     if start is None:
         return []
+    child_indent = next(
+        (_indent(line) for line in lines[start + 1:] if _strip_comment(line)), None
+    )
+    if child_indent is None:
+        return []
     spans: list[tuple[str, int, int]] = []
     current: str | None = None
     block_start = None
@@ -152,7 +164,7 @@ def _job_spans(lines: list[str]) -> list[tuple[str, int, int]]:
         if _indent(lines[index]) == 0:
             break
         header = _JOB.match(text)
-        if _indent(lines[index]) == 2 and header:
+        if _indent(lines[index]) == child_indent and header:
             if current is not None:
                 spans.append((current, block_start, index))
             current = header.group(2).strip("\"'")
@@ -178,12 +190,22 @@ def _checkout_steps(lines: list[str]):
 
 
 def _excludes_pull_request(block: list[str]) -> bool:
-    return any(
-        line.strip().startswith("if:")
-        and "pull_request" in line
-        and ("!=" in line or "! " in line)
-        for line in block
-    )
+    """True when a job-level ``if:`` can only run outside pull requests."""
+    for line in block:
+        text = line.strip()
+        if not text.startswith("if:") or "github.event_name" not in text:
+            continue
+        if "pull_request" in text:
+            if "!=" in text or "! " in text:
+                return True
+            # ``== 'pull_request'`` (including an OR with other events) does not
+            # exclude PR runs, so keep looking at any later if-line.
+            continue
+        if "==" in text:
+            # ``github.event_name == 'push'`` (or schedule/workflow_dispatch)
+            # can never be a pull_request run.
+            return True
+    return False
 
 
 def _permissions_entries(lines: list[str]) -> list[tuple[int, str, dict[str, str]]]:
@@ -419,3 +441,29 @@ def test_main_writing_workflows_serialize_their_pushes():
         if not any("cancel-in-progress:" in line for line in lines):
             problems.append(f"{path.name} pushes to main without an explicit cancel-in-progress policy")
     assert problems == [], "; ".join(problems)
+
+
+def test_trigger_parser_accepts_scalar_and_list_forms():
+    # ``on: pull_request`` and ``on: [push, pull_request]`` are valid YAML; a
+    # parser that only understands the block form silently sees no triggers,
+    # which used to let a write-scoped workflow pass the PR checks.
+    assert _triggers(["on: pull_request"]) == {"pull_request"}
+    assert _triggers(["on: [push, pull_request]"]) == {"push", "pull_request"}
+    assert _triggers(["on:", "  push:", "  pull_request:"]) == {"push", "pull_request"}
+
+
+def test_pr_exclusion_recognises_positive_non_pr_conditions():
+    # ``github.event_name == 'push'`` can never run on a pull request, so a
+    # job guarded that way is not PR-reachable; an equality to pull_request is.
+    assert _excludes_pull_request(["    if: github.event_name == 'push'"])
+    assert _excludes_pull_request(["    if: github.event_name != 'pull_request'"])
+    assert not _excludes_pull_request(["    if: github.event_name == 'pull_request'"])
+    assert not _excludes_pull_request([
+        "    if: github.event_name == 'push' || github.event_name == 'pull_request'"
+    ])
+
+
+def test_job_spans_follow_the_declared_child_indent():
+    # The span parser must agree with the job parser for non-2-space files.
+    lines = ["jobs:", "    build:", "        timeout-minutes: 5"]
+    assert [name for name, _start, _end in _job_spans(lines)] == ["build"]

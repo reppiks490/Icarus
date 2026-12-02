@@ -209,7 +209,7 @@ icarus_mobile_gateway/push.py` run described in §3; it needs no network and no 
 
 After the first three audit passes, six disjoint workstreams ran in parallel against the same
 branch. Each added its own regressions, and each fix was checked by removing it again and watching
-the matching test fail. Total after both waves: **99 new tests across 9 files**.
+the matching test fail. Total after both waves: **103 new tests across 9 files**.
 
 ### 7.1 Relay request boundaries (R10)
 
@@ -260,6 +260,8 @@ rejected; no change there.
   token does not match. A forged sidecar on a real `sleep` child leaves it alive (test), and the
   CLI guard removes the last unverified `_kill_pid` call.
 * Crash loop stays rate-limited at 30 s but is still unbounded in attempts (H2 unchanged).
+* `icarus-plant start` refuses a live pidfile with a clean message and stops what it already
+  started, instead of letting `AlreadyRunning` escape as a traceback.
 * Stop before start / twice / with corrupt pidfile, and a truncated `status.json`, are safe.
 
 ### 7.5 Token boundaries (R14 / R16)
@@ -278,9 +280,11 @@ rejected; no change there.
 * `config-job-contract.yml` and `windows-background-contract.yml` matrices use `fail-fast: false`.
 * 15 checkouts on 13 PR-reachable workflows set `persist-credentials: false`; the main-only
   `persist-acceptance` job keeps credentials because it pushes `HEAD:main`.
-* Contract grew 7 → 11 tests: PR-reachable workflows cannot hold write scopes, matrix gates must
+* Contract grew 7 → 14 tests: PR-reachable workflows cannot hold write scopes, matrix gates must
   not fail fast, PR checkouts must not persist credentials (self-destructing `test.yml` exemption),
-  and main-writing workflows must guard empty diffs.
+  and main-writing workflows must guard empty diffs. The parser now also accepts scalar/list `on:`
+  forms and treats a positive `github.event_name == 'push'` guard as non-PR, so legitimate jobs are
+  not flagged (audit-1 findings).
 
 ### 7.7 Verification run for this wave
 
@@ -295,7 +299,7 @@ $ TZ=UTC .venv/bin/python -m pytest \
     tests_engine/test_csv_access.py tests_engine/test_workspace_access.py \
     tests_engine/test_plant.py tests_engine/test_restart_persistence.py \
     tests_engine/test_restart_defaults.py -q
-... 269 passed, 3 skipped
+... 272 passed, 3 skipped
 ```
 
 Adjacent engine/gateway suites (server construction, workspace API, command-center routes, config
