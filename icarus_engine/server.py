@@ -57,7 +57,7 @@ import threading
 from contextlib import ExitStack
 from dataclasses import replace
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import parse_qs, urlparse
@@ -65,6 +65,7 @@ import urllib.error
 import urllib.request
 
 from . import brand
+from .bounded_http import BoundedThreadingHTTPServer
 from .assets import REGISTRY, apply_chart_config, chart_capabilities, parse_spec, pin_config, resolve, validate_chart_config
 from .backtest import JOBS, start_job
 from .parity import compare_lists, engine_trades_from_rows, read_tv_trades_text
@@ -222,8 +223,13 @@ COMMANDS = [
 ]
 
 
+# The dashboard opens several concurrent requests per tab; 64 leaves headroom
+# for a handful of tabs and internal polling while still bounding a flood.
+_ENGINE_MAX_INFLIGHT = 64
+
+
 def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: bool = True,
-          shared_dashboard: bool = True):
+          shared_dashboard: bool = True, max_inflight: int = _ENGINE_MAX_INFLIGHT):
     if type(shared_dashboard) is not bool:
         raise ValueError("shared_dashboard must be a boolean")
     html_path = Path(__file__).parent / "dashboard.html"
@@ -3525,7 +3531,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._json(500, {"detail": f"{type(ex).__name__}: {ex}"})
             self._json(404, {"error": "not found"})
 
-    class ResearchHTTPServer(ThreadingHTTPServer):
+    class ResearchHTTPServer(BoundedThreadingHTTPServer):
+        def __init__(self, server_address, handler_class, *, max_inflight: int = _ENGINE_MAX_INFLIGHT):
+            super().__init__(server_address, handler_class, max_inflight=max_inflight)
+
         def _close_background_services(self):
             closers = (
                 access_registry.close,
@@ -3585,7 +3594,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             finally:
                 super().server_close()
 
-    srv = ResearchHTTPServer(("127.0.0.1", http_port), H)
+    srv = ResearchHTTPServer(("127.0.0.1", http_port), H, max_inflight=max_inflight)
     srv.shared_dashboard = shared_dashboard
     srv.access_registry = access_registry
     srv.command_centers = command_centers
@@ -3625,8 +3634,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     srv.chronofold = chronofold
     srv.commissioning = commissioning
     # In in-process/test servers, wait for active handlers before server_close
-    # returns. Handlers can still own SQLite handles under Windows, where a
-    # temporary data directory cannot be removed until those threads finish.
+    # returns (the bounded server joins non-daemon workers). Handlers can still
+    # own SQLite handles under Windows, where a temporary data directory cannot
+    # be removed until those threads finish.
     srv.daemon_threads = bool(start)
     srv.background_workers_enabled = bool(start)
     if not start:

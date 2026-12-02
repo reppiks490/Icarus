@@ -22,9 +22,19 @@ def _b64e(raw: bytes) -> str:
 def _b64d(text: str) -> bytes:
     pad = "=" * (-len(text) % 4)
     try:
-        return base64.urlsafe_b64decode((text + pad).encode("ascii"))
+        # validate=True: base64 otherwise silently discards characters outside
+        # the alphabet, so two different token strings could decode to the same
+        # signature bytes and both verify. A token is a credential, not a
+        # permissive encoding.
+        raw = base64.b64decode((text + pad).encode("ascii"), altchars=b"-_", validate=True)
     except Exception as ex:
         raise AuthError("malformed token") from ex
+    if _b64e(raw) != text:
+        # Decoding also ignores the unused low bits of the final character and
+        # tolerates re-added padding, so several strings can map to one signature.
+        # Demand the single canonical encoding this module issues.
+        raise AuthError("malformed token")
+    return raw
 
 
 def load_or_create_key(path: str | os.PathLike[str]) -> bytes:
@@ -77,7 +87,13 @@ class SessionSigner:
         body, dot, sig_text = str(token or "").partition(".")
         if not dot or not body or not sig_text:
             raise AuthError("malformed session")
-        expected = hmac.new(self.key, body.encode("ascii"), hashlib.sha256).digest()
+        try:
+            body_bytes = body.encode("ascii")
+        except UnicodeEncodeError as ex:
+            # A header carrying non-ASCII must be rejected as a bad credential,
+            # not escape as an unhandled UnicodeEncodeError from the handler.
+            raise AuthError("malformed session") from ex
+        expected = hmac.new(self.key, body_bytes, hashlib.sha256).digest()
         supplied = _b64d(sig_text)
         if not hmac.compare_digest(expected, supplied):
             raise AuthError("invalid session signature")

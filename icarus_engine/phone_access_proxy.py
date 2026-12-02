@@ -11,8 +11,9 @@ from __future__ import annotations
 import argparse
 import http.client
 import logging
+import re
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from .bounded_http import BoundedThreadingHTTPServer, DEFAULT_MAX_INFLIGHT
 
@@ -35,8 +36,30 @@ _HOP_HEADERS = {
 }
 _PRIVATE_REQUEST_HEADERS = {
     "cookie", "origin", "referer", "cf-connecting-ip", "cf-ray",
-    "x-forwarded-for", "x-forwarded-host", "x-real-ip",
+    "forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
+    "x-original-url", "x-real-ip", "x-rewrite-url",
 }
+# A loopback Host is a literal address or ``localhost`` with an optional port.
+# Rejecting userinfo, wildcards and trailing dots keeps the check a real gate.
+_LOOPBACK_HOST = re.compile(
+    r"^(?:\[([0-9A-Fa-f:.]+)\]|([A-Za-z0-9][A-Za-z0-9.-]*))(?::([0-9]{1,5}))?$"
+)
+_SMUGGLING_SENSITIVE_HEADERS = ("content-length", "transfer-encoding", "host", "authorization")
+
+
+def _ambiguous_path(path: str) -> bool:
+    """True when path normalization could differ between relay and upstream.
+
+    The relay authorises the literal path it parsed; a percent-decoded ``..`` or
+    a backslash can make the engine resolve a different route. Refuse to forward
+    ambiguous targets instead of guessing which normal form upstream uses.
+    """
+    if re.search(r"%2f", path, re.IGNORECASE):
+        return True
+    decoded = unquote(path)
+    if "\\" in decoded:
+        return True
+    return any(segment in {".", ".."} for segment in decoded.split("/"))
 
 
 def _gateway_path(path: str) -> bool:
@@ -94,8 +117,25 @@ def create_handler(*, engine_port: int, gateway_port: int,
             LOG.info("%s %s", command, path)
 
         def _host_is_loopback(self) -> bool:
-            host = self.headers.get("Host", "").rsplit(":", 1)[0].strip("[]").lower()
-            return host in {"127.0.0.1", "localhost", "::1"}
+            match = _LOOPBACK_HOST.match(self.headers.get("Host", "").strip())
+            if not match:
+                return False
+            ipv6, name, port = match.groups()
+            if port is not None and not 1 <= int(port) <= 65535:
+                return False
+            if ipv6 is not None:
+                return ipv6 == "::1"
+            return name.lower() in {"127.0.0.1", "localhost"}
+
+        def _ambiguous_request_headers(self) -> str | None:
+            """Name the first header that makes the forwarded request ambiguous."""
+            for header in _SMUGGLING_SENSITIVE_HEADERS:
+                values = self.headers.get_all(header) or []
+                if header == "transfer-encoding" and values:
+                    return header
+                if header != "transfer-encoding" and len(values) > 1:
+                    return header
+            return None
 
         def _respond(self, status: int, payload: bytes, content_type: str = "text/plain; charset=utf-8") -> None:
             # A tunnel client can navigate away between request and answer, and
@@ -162,6 +202,12 @@ def create_handler(*, engine_port: int, gateway_port: int,
             if self.headers.get("Upgrade", "").lower() == "websocket":
                 self._respond(501, b"websocket relay is not supported")
                 return
+            ambiguous = self._ambiguous_request_headers()
+            if ambiguous is not None:
+                # Two values (or chunked framing) mean the relay and the engine
+                # could disagree about identity or body length.
+                self._respond(400, f"ambiguous {ambiguous} header".encode())
+                return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
@@ -170,11 +216,19 @@ def create_handler(*, engine_port: int, gateway_port: int,
             if length < 0 or length > _MAX_REQUEST_BYTES:
                 self._respond(413, b"request too large")
                 return
-            scheme, _, bearer = self.headers.get("Authorization", "").partition(" ")
             parsed = urlsplit(self.path)
             if parsed.path == "/_internal/access/validate":
                 self._respond(404, b"not found")
                 return
+            if not parsed.path.startswith("/") or parsed.path.startswith("//"):
+                self._respond(400, b"invalid path")
+                return
+            if _ambiguous_path(parsed.path):
+                # Validate the target before any credential decision: the relay
+                # must never authorise one path form and forward another.
+                self._respond(400, b"ambiguous path")
+                return
+            scheme, _, bearer = self.headers.get("Authorization", "").partition(" ")
             if _requires_bearer(parsed.path) and (scheme.lower() != "bearer" or not bearer.strip()):
                 self._respond(401, b"bearer token required")
                 return
@@ -190,10 +244,11 @@ def create_handler(*, engine_port: int, gateway_port: int,
                     self._respond(401, b"invalid bearer token")
                     return
 
-            if not parsed.path.startswith("/") or parsed.path.startswith("//"):
-                self._respond(400, b"invalid path")
-                return
             port = gateway_port if _gateway_path(parsed.path) else engine_port
+            # Always forward origin-form; an absolute-form target is not a path
+            # the engine routes, and forwarding it verbatim leaks the client's
+            # chosen authority into the loopback request line.
+            target = parsed.path + (f"?{parsed.query}" if parsed.query else "")
             body = self.rfile.read(length) if length else None
             headers = {
                 key: value for key, value in self.headers.items()
@@ -203,7 +258,7 @@ def create_handler(*, engine_port: int, gateway_port: int,
             headers["Connection"] = "close"
             conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
             try:
-                conn.request(self.command, self.path, body=body, headers=headers)
+                conn.request(self.command, target, body=body, headers=headers)
                 upstream = conn.getresponse()
                 payload = upstream.read(_MAX_RESPONSE_BYTES + 1)
                 status = upstream.status

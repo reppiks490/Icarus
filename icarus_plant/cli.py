@@ -32,6 +32,7 @@ from .supervisor import (
     Service,
     _alive,
     _kill_pid,
+    _pid_owned,
     _read_pid,
     default_bridge_service,
     default_engine_service,
@@ -211,6 +212,13 @@ def cmd_stop(args: argparse.Namespace) -> int:
     pf = os.path.join(root, "run", "plant.pid")
     pid = _read_pid(pf)
     if pid and _alive(pid):
+        if not _pid_owned(pf, pid):
+            print(
+                f"refusing to stop pid={pid}: its birth token does not match {pf}; "
+                "the pid may have been reused by an unrelated process.",
+                file=sys.stderr,
+            )
+            return 1
         _kill_pid(pid)
         for _ in range(40):
             if not _alive(pid):

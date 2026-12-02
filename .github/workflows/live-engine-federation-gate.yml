@@ -52,11 +52,13 @@ jobs:
       - name: Checkout canonical Icarus
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           path: icarus
 
       - name: Checkout live Icarus-engine main
         uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: reppiks490/Icarus-engine
           ref: main
           path: peer-engine

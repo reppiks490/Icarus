@@ -1,0 +1,105 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T043000Z-update-reliability-ultra3-parallel",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-02T04:30:00Z",
+  "type": "UPDATE",
+  "phase": "reliability-parallel-hardening",
+  "summary": "Parallel continuation of the reliability audit: six disjoint workstreams (relay request boundaries, engine in-flight cap, CSV path containment, plant recovery edges, token boundaries, CI semantics) repaired seven further gaps (R10-R16, H5 closed) with 77 additional fail-closed regressions. Total across both waves: 16 findings repaired, 99 new tests in 9 files. No live restart, trading authority, provider collection or merge.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/bounded_http.py",
+    "icarus_engine/server.py",
+    "icarus_engine/phone_access_proxy.py",
+    "icarus_engine/csv_access.py",
+    "icarus_engine/intelligence_gateway.py",
+    "icarus_mobile_gateway/auth.py",
+    "icarus_mobile_gateway/server.py",
+    "icarus_plant/supervisor.py",
+    "icarus_plant/cli.py",
+    "tests_engine/test_relay_request_boundaries.py",
+    "tests_engine/test_engine_server_bounds.py",
+    "tests_engine/test_path_boundary_attacks.py",
+    "tests_engine/test_plant_recovery_edges.py",
+    "tests_engine/test_auth_boundary_failclosed.py",
+    "tests_engine/test_workflow_hardening.py",
+    "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/server.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/phone_access_proxy.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/csv_access.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/intelligence_gateway.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_mobile_gateway/auth.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_mobile_gateway/server.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_plant/supervisor.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_plant/cli.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_relay_request_boundaries.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_engine_server_bounds.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_path_boundary_attacks.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_plant_recovery_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_auth_boundary_failclosed.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_workflow_hardening.py"
+    }
+  ],
+  "dependencies": [
+    "branch:freebuff/4b49acd7fe3c1274dd3f3872"
+  ],
+  "evidence": [
+    "R10 fixed: relay rejected ambiguous targets and framing before auth; pre-fix harness forwarded absolute-form targets, validated the first duplicate Authorization and forwarded the last, accepted /status/public/../admin/secret without a bearer, and accepted malformed loopback hosts. 23 regressions; 12+ fail on the old module.",
+    "R11/H5 fixed: engine ResearchHTTPServer now uses the shared bounded server (default 64); cap=2 flood returns 503 and recovers to 200, and non-daemon handlers are joined by server_close. 4 regressions.",
+    "R12 fixed: csv_access.list_csvs no longer lists a symlinked file that resolves outside the authorised root; malformed roots return [] instead of raising. 23 regressions.",
+    "R13 fixed: plant spawn refuses a live pidfile, concurrent reap_and_restart spawns once, and stop (supervisor and CLI) refuses a PID whose birth token does not match; a real sleep child with a forged sidecar survives. 9 regressions.",
+    "R14/R16 fixed: session tokens accept only canonical base64; non-ASCII Authorization is 401; duplicate Authorization and scheme casing are handled per RFC-7235; corrupt devices.json returns a clean 503 instead of a dropped connection. 14 regressions.",
+    "R15 fixed: no-op provider persistence no longer fails, both multi-OS matrices use fail-fast: false, and 15 checkouts on 13 PR-reachable workflows disable credential persistence. Contract grew to 11 tests.",
+    "Verification: consolidated 269 passed / 3 skipped across 17 security, recovery and ingress suites; 290 passed / 2 skipped across adjacent engine/gateway suites; all 20 workflows parse under PyYAML.",
+    "Every fix was checked non-vacuously by removing only that guard and watching its regression fail, then restoring the file (sha256 verified).",
+    "Detail and exact before/after outputs: docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md section 7."
+  ],
+  "next_action": "Lead: release the test.yml reservation to apply H1 (workflow permissions + two job timeouts + Windows test-list drift for all nine new test files). Owner decisions remain for H2 (bounded crash-loop policy), H3 (cancel-in-progress on acceptance persistence) and H4 (action SHA pinning). H5 is closed. Cross-process plant locking and legacy pidfiles without .birth remain documented follow-ups.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

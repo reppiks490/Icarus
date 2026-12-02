@@ -720,8 +720,26 @@ def encode_sse(event: str, payload: Mapping[str, object]) -> bytes:
 
 
 def _bearer_from_request(request: Request) -> str | None:
-    header = request.headers.get("authorization")
-    return header[7:] if header and header.startswith("Bearer ") and header[7:] else None
+    """Extract exactly one RFC 7235 bearer credential, or None.
+
+    The scheme is case-insensitive, but an ambiguous request that carries more
+    than one Authorization header is rejected rather than picking one: a proxy
+    and this app could otherwise disagree about which credential was checked.
+    """
+    headers = request.headers
+    getlist = getattr(headers, "getlist", None)
+    if callable(getlist):
+        values = getlist("authorization")
+    else:  # Minimal request-like objects used by callers and tests.
+        single = headers.get("authorization")
+        values = [] if single is None else [single]
+    if len(values) != 1 or not isinstance(values[0], str):
+        return None
+    scheme, _, token = values[0].partition(" ")
+    if scheme.lower() != "bearer":
+        return None
+    token = token.strip()
+    return token or None
 
 
 def _reject_json_constant(v: str):

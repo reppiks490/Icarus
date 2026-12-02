@@ -32,13 +32,28 @@ def _roots(explicit=None):
     for p in out:
         try:
             r = p.resolve()
-        except OSError:
-            continue
-        if r in seen or not r.is_dir():
+            if r in seen or not r.is_dir():
+                continue
+        except (OSError, ValueError):
+            # NUL bytes, over-long names and unreadable roots are not corpora.
             continue
         seen.add(r)
         uniq.append(r)
     return uniq
+
+def _contained(root: Path, path: Path) -> bool:
+    """True only when the file's real target stays inside the authorized root.
+
+    A symlink inside the root can point at any file on the machine; zip
+    extraction and synced folders are allowed to create them. Discovery must
+    not launder an outside file as an owner corpus entry, so containment is
+    checked against the resolved target, not the lexical path.
+    """
+    try:
+        target = path.resolve()
+        return os.path.commonpath([str(root), str(target)]) == str(root)
+    except (OSError, ValueError):
+        return False
 
 def _kind_of(path: Path):
     name = path.name
@@ -54,7 +69,7 @@ def list_csvs(kind="all", asset="", explicit=None):
     rows = []
     for root in _roots(explicit):
         for p in root.rglob("*.csv"):
-            if not p.is_file():
+            if not p.is_file() or not _contained(root, p):
                 continue
             if p.name.endswith(".example.csv"):
                 continue

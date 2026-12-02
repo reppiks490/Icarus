@@ -6,10 +6,15 @@ A green run means:
   * no job can occupy a runner for GitHub's six-hour default when a test, a pip
     install or an external service hangs,
   * no workflow or job can obtain a write-scoped token unless it pushes to main,
+  * no workflow reachable from a pull request can obtain a write-scoped token,
+  * no multi-OS matrix gate hides one platform's failure behind another's,
+  * no pull-request workflow leaves the checkout token in ``.git/config`` where
+    the code under test can read it,
   * no workflow is triggered by ``pull_request_target`` (which would expose
     repository secrets to fork code),
   * no action is referenced by a floating branch ref,
-  * every workflow that pushes to ``main`` serializes its pushes.
+  * every workflow that pushes to ``main`` serializes its pushes and exits
+    cleanly when the generated diff is empty (an hourly no-op is not a failure).
 
 The file is intentionally dependency-free: it is collected by the full Linux
 suite in ``.github/workflows/test.yml`` without installing PyYAML. It therefore
@@ -37,6 +42,9 @@ RESERVED_PERMISSION_EXEMPTIONS = {
 RESERVED_TIMEOUT_EXEMPTIONS = {
     ("test.yml", "engine"): "reserved by icarus2-20261020-federation-integration; see docs/reliability handoff H1",
     ("test.yml", "engine-windows"): "reserved by icarus2-20261020-federation-integration; see docs/reliability handoff H1",
+}
+RESERVED_CHECKOUT_EXEMPTIONS = {
+    "test.yml": "reserved by icarus2-20261020-federation-integration; see docs/reliability handoff H1",
 }
 
 _JOB = re.compile(r"^( *)([A-Za-z0-9_.-]+|\"[^\"]+\"|'[^']+'):\s*$")
@@ -106,6 +114,78 @@ def _jobs(lines: list[str]) -> dict[str, list[str]]:
     return jobs
 
 
+def _triggers(lines: list[str]) -> set[str]:
+    """Return the event names under the top-level ``on:`` key."""
+    for index, line in enumerate(lines):
+        stripped = _strip_comment(line)
+        if _indent(line) != 0 or not stripped.startswith("on:"):
+            continue
+        inline = stripped[3:].strip()
+        if inline.startswith("["):
+            return {part.strip() for part in inline.strip("[]").split(",") if part.strip()}
+        events: set[str] = set()
+        for following in lines[index + 1:]:
+            text = _strip_comment(following)
+            if not text:
+                continue
+            if _indent(following) == 0:
+                break
+            events.add(text.strip().split(":", 1)[0].strip())
+        return events
+    return set()
+
+
+def _job_spans(lines: list[str]) -> list[tuple[str, int, int]]:
+    """Return ``(name, start, end)`` for every job, including its line range."""
+    start = next(
+        (i for i, line in enumerate(lines) if _strip_comment(line) == "jobs:"), None
+    )
+    if start is None:
+        return []
+    spans: list[tuple[str, int, int]] = []
+    current: str | None = None
+    block_start = None
+    for index in range(start + 1, len(lines)):
+        text = _strip_comment(lines[index])
+        if not text:
+            continue
+        if _indent(lines[index]) == 0:
+            break
+        header = _JOB.match(text)
+        if _indent(lines[index]) == 2 and header:
+            if current is not None:
+                spans.append((current, block_start, index))
+            current = header.group(2).strip("\"'")
+            block_start = index
+    if current is not None:
+        spans.append((current, block_start, len(lines)))
+    return spans
+
+
+def _checkout_steps(lines: list[str]):
+    """Yield ``(index, block)`` for every ``actions/checkout`` step body."""
+    for index, line in enumerate(lines):
+        match = re.match(r"^(\s*)(-\s+)?uses:\s*actions/checkout@", _strip_comment(line))
+        if not match:
+            continue
+        step_indent = len(match.group(1)) if match.group(2) else max(0, len(match.group(1)) - 2)
+        block = []
+        for following in lines[index + 1:]:
+            if _strip_comment(following) and _indent(following) <= step_indent:
+                break
+            block.append(following)
+        yield index, block
+
+
+def _excludes_pull_request(block: list[str]) -> bool:
+    return any(
+        line.strip().startswith("if:")
+        and "pull_request" in line
+        and ("!=" in line or "! " in line)
+        for line in block
+    )
+
+
 def _permissions_entries(lines: list[str]) -> list[tuple[int, str, dict[str, str]]]:
     """Return ``(indent, inline_value, scopes)`` for every permissions declaration."""
     entries: list[tuple[int, str, dict[str, str]]] = []
@@ -151,6 +231,17 @@ def test_reserved_exemptions_are_current():
         assert not any(_JOB_TIMEOUT.match(line) for line in jobs[job]), (
             f"{name}:{job} now has a timeout; delete its stale exemption"
         )
+    for name, reason in RESERVED_CHECKOUT_EXEMPTIONS.items():
+        assert name in present, f"stale checkout exemption for a missing workflow: {name}"
+        assert reason.strip(), f"checkout exemption for {name} needs a reason"
+        lines = _lines(WORKFLOW_DIR / name)
+        if {"pull_request", "pull_request_target"} & _triggers(lines):
+            steps = [block for _index, block in _checkout_steps(lines)]
+            assert steps, f"{name} no longer checks out code; delete its stale exemption"
+            assert not all(
+                any("persist-credentials: false" in line for line in block)
+                for block in steps
+            ), f"{name} now disables checkout credential persistence; delete its stale exemption"
 
 
 def test_every_workflow_declares_least_privilege_permissions():
@@ -185,6 +276,90 @@ def test_write_scoped_tokens_exist_only_where_main_is_pushed():
         if not any(_PUSH_MAIN.search(line) for line in lines):
             problems.append(
                 f"{path.name} grants write {write_scopes} without a push to main"
+            )
+    assert problems == [], "; ".join(problems)
+
+
+def test_pull_request_workflows_cannot_reach_write_tokens():
+    problems = []
+    for path in _workflow_files():
+        lines = _lines(path)
+        if not ({"pull_request", "pull_request_target"} & _triggers(lines)):
+            continue
+        top_level = sorted({
+            name
+            for width, _inline, scopes in _permissions_entries(lines)
+            if width == 0
+            for name, access in scopes.items()
+            if access == "write"
+        })
+        if top_level:
+            problems.append(f"{path.name} grants workflow-level write {top_level} to pull requests")
+        for job, block in _jobs(lines).items():
+            writes = sorted({
+                name
+                for _width, _inline, scopes in _permissions_entries(block)
+                for name, access in scopes.items()
+                if access == "write"
+            })
+            if not writes:
+                continue
+            if not _excludes_pull_request(block):
+                problems.append(
+                    f"{path.name}:{job} can run on a pull request with write {writes}"
+                )
+    assert problems == [], "; ".join(problems)
+
+
+def test_matrix_gates_do_not_hide_failures():
+    problems = []
+    for path in _workflow_files():
+        for job, block in _jobs(_lines(path)).items():
+            if not any(_strip_comment(line).strip().startswith("matrix:") for line in block):
+                continue
+            if not any(
+                re.match(r"^\s*fail-fast:\s*false\s*$", _strip_comment(line))
+                for line in block
+            ):
+                problems.append(f"{path.name}:{job} matrix defaults to fail-fast: true")
+    assert problems == [], "matrix gates hide platform failures: " + "; ".join(problems)
+
+
+def test_pull_request_workflows_do_not_persist_checkout_credentials():
+    problems = []
+    for path in _workflow_files():
+        if path.name in RESERVED_CHECKOUT_EXEMPTIONS:
+            continue
+        lines = _lines(path)
+        if not ({"pull_request", "pull_request_target"} & _triggers(lines)):
+            continue
+        skipped: set[int] = set()
+        for _job, start, end in _job_spans(lines):
+            if _excludes_pull_request(lines[start + 1:end]):
+                skipped.update(range(start, end))
+        for index, block in _checkout_steps(lines):
+            if index in skipped:
+                continue
+            if not any("persist-credentials: false" in _strip_comment(line) for line in block):
+                problems.append(
+                    f"{path.name}:{index + 1} leaves the checkout token readable by pull-request code"
+                )
+    assert problems == [], "; ".join(problems)
+
+
+def test_main_writing_workflows_exit_cleanly_on_an_empty_diff():
+    problems = []
+    for path in _workflow_files():
+        lines = _lines(path)
+        if not any(_PUSH_MAIN.search(line) for line in lines):
+            continue
+        guarded = any(
+            "git diff --cached --quiet" in line or "git diff --quiet" in line
+            for line in lines
+        )
+        if not guarded:
+            problems.append(
+                f"{path.name} fails its main push when the generated diff is empty"
             )
     assert problems == [], "; ".join(problems)
 

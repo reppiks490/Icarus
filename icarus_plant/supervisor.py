@@ -11,6 +11,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -55,10 +56,30 @@ class Service:
     next_ok: float = 0.0
 
 
+class AlreadyRunning(RuntimeError):
+    """A live process already owns this service's pidfile."""
+
+
+# Serializes reaping inside one supervisor; the fallback covers test-built objects.
+_REAP_FALLBACK_LOCK = threading.Lock()
+
+
+def _identity_path(path: str) -> str:
+    return path + ".birth"
+
+
 def _write_pid(path: str, pid: int) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="ascii") as fh:
         fh.write(str(pid))
+    # Record the birth token so stop() never signals a reused PID.
+    token = identity(pid)
+    if isinstance(token, str) and token:
+        try:
+            with open(_identity_path(path), "w", encoding="ascii") as fh:
+                fh.write(token)
+        except OSError:
+            pass
 
 
 def _read_pid(path: str) -> Optional[int]:
@@ -66,6 +87,18 @@ def _read_pid(path: str) -> Optional[int]:
         return int(open(path, encoding="ascii").read().strip())
     except (OSError, ValueError):
         return None
+
+
+def _pid_owned(path: str, pid: int) -> bool:
+    """True when the pidfile's birth token matches; legacy pidfiles are trusted."""
+    try:
+        with open(_identity_path(path), encoding="ascii") as fh:
+            recorded = fh.read().strip()
+    except OSError:
+        return True
+    if not recorded:
+        return True
+    return str(identity(pid)) == recorded
 
 
 def _kill_pid(pid: int) -> None:
@@ -107,11 +140,18 @@ class Plant:
         ensure(self.root)
         self.services: Dict[str, Service] = {}
         self._stop = False
+        self._reap_lock = threading.Lock()
 
     def add(self, svc: Service) -> None:
         self.services[svc.name] = svc
 
     def spawn(self, svc: Service) -> None:
+        if svc.pidfile:
+            running = _read_pid(svc.pidfile)
+            if running and _alive(running) and _pid_owned(svc.pidfile, running):
+                raise AlreadyRunning(
+                    f"{svc.name} is already running as pid {running} (pidfile {svc.pidfile})"
+                )
         from icarus_engine.process_launch import background_kwargs
         env = os.environ.copy()
         env.update(svc.env)
@@ -145,20 +185,34 @@ class Plant:
             svc.last_exit = svc.popen.poll()
             svc.popen = None
         pid = _read_pid(svc.pidfile) if svc.pidfile else None
-        if pid and _alive(pid):
+        if pid and _alive(pid) and _pid_owned(svc.pidfile, pid):
             _kill_pid(pid)
-        if svc.pidfile and os.path.isfile(svc.pidfile):
-            os.remove(svc.pidfile)
+        if svc.pidfile:
+            for path in (svc.pidfile, _identity_path(svc.pidfile)):
+                try:
+                    if os.path.isfile(path):
+                        os.remove(path)
+                except OSError:
+                    pass
 
     def stop(self) -> None:
         self._stop = True
         for svc in self.services.values():
             self.stop_one(svc)
         plant_pid = os.path.join(self.root, "run", "plant.pid")
-        if os.path.isfile(plant_pid):
-            os.remove(plant_pid)
+        for path in (plant_pid, _identity_path(plant_pid)):
+            try:
+                if os.path.isfile(path):
+                    os.remove(path)
+            except OSError:
+                pass
 
     def reap_and_restart(self, now: Optional[float] = None) -> None:
+        lock = getattr(self, "_reap_lock", _REAP_FALLBACK_LOCK)
+        with lock:
+            self._reap_and_restart_locked(now)
+
+    def _reap_and_restart_locked(self, now: Optional[float]) -> None:
         now = now or time.time()
         for svc in self.services.values():
             if svc.popen is not None:
@@ -178,7 +232,11 @@ class Plant:
                 and now >= svc.next_ok
                 and svc.last_exit is not None
             ):
-                self.spawn(svc)
+                try:
+                    self.spawn(svc)
+                except AlreadyRunning:
+                    # Another owner still holds it; retry later, never duplicate.
+                    svc.next_ok = now + 30.0
 
     def status(self) -> Dict[str, object]:
         items = []

@@ -268,6 +268,14 @@ def make_server(
             return device_id
 
         def do_GET(self) -> None:  # noqa: N802
+            try:
+                return self._handle_get()
+            except (OSError, ValueError):
+                # A missing/corrupt device store must fail closed with a clean
+                # answer, never a dropped connection or a handler traceback.
+                return self._json(503, {"detail": "mobile device store unavailable"})
+
+        def _handle_get(self) -> None:
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
             if parsed.path == "/healthz":
@@ -317,6 +325,12 @@ def make_server(
                 return self._json(502, {"detail": f"gateway upstream error: {type(ex).__name__}"})
 
         def do_POST(self) -> None:  # noqa: N802
+            try:
+                return self._handle_post()
+            except (OSError, ValueError):
+                return self._json(503, {"detail": "mobile device store unavailable"})
+
+        def _handle_post(self) -> None:
             parsed = urlparse(self.path)
             try:
                 body = self._body()
