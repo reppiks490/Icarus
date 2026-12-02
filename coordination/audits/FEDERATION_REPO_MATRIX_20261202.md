@@ -16,7 +16,7 @@ land as committed patch + thin git bundle + receipt, with the restore executed f
 | repo | vis | default | pushable | default-branch CI tip | jobs (id / steps / conclusion) | failure classes | fix or health proof |
 |---|---|---|---|---|---|---|---|
 | Icarus | public | main | **yes** (`cloud_git`) | run `46929819112` on code tip `34c3c6a5` `completed/success`; branch head `ab4e8245` | `engine` 143634969716/14/success, `mobile` 143634969975/11/success, `engine-windows-python310-restart-setup` 143634969595/7/success, `engine-windows` 143634969969/13/success | cross-platform test breakage existed (Expo SDK drift) — now fixed; no health-classifier code (grep) | fix commit `3d55aded` on the coordination branch; run `46929819112` green |
-| Icarus-engine | public | main | no | main tip `a129dd87` (lane updates, no own run); last `tests` push run on main `40214054832` `completed/success` (`a063562056`); today's sentinel chain `46923502641` success (`report` 143611754525/8/success) | — | cached-verdict / feed-row FAILING collapse existed in `tools/data_sentinel.py:cl_feeds` — fixed | fix branch `e3ff4b79` (parent `a129dd87`), patch sha256 `ca9408…`, bundle sha256 `9c90e254…`; restore executed (26 tests pass) |
+| Icarus-engine | public | main | no | main tip `61069019` (“automation: v3 watchdog reconciliation”, `[skip ci]`, 17:43Z); last `tests` push run on main `40214054832` `completed/success` (`a063562056`); today's sentinel chain `46923502641` success (`report` 143611754525/8/success) | — | cached-verdict / feed-row FAILING collapse existed in `tools/data_sentinel.py:cl_feeds` — fixed | fix branch `26d38245` (parent `61069019`), patch sha256 `ca940817…`, bundle sha256 `74f6a788…`; restore from published bytes executed (26 tests pass, `{OK: 20, DEGRADED: 34}`, 0 feed FAILING); earlier `e3ff4b79` bundle still restores from its public prerequisite `a129dd87` |
 | icarus-csv-evidence-lab | public | main | no | run `46897061321` `completed/success`, tip `0c88812e` (`persist` 143516220611/11/success) | — | none: watchdog statuses are truthful (`VALID/MALFORMED/ABSENT`, no `FAILING` collapse); 17 local tests | healthy — restored clone `Ran 17 tests … OK` |
 | divine-providence | public | main | no | run `46793530473` `completed/success`, tip `c7d57c3c9` (`contract-tests` 143161770655/8, `research` 143162215262/18, `publish` 143162863311/10, all success) | — | **defect**: PR #61 loopback credential guard unmerged (default branch sends bearer to any host/proxy) | durable artifact `d8b49aee` + patch/bundle + receipt, restore executed, `12 passed` |
 | icarus-causal-router | public | main | no | run `46818857910` `completed/success`, tip `3239192f2` (`Daily deterministic drift check` 143247225789/9/success, `Scheduled assurance gate + evidence` 143247314382/5/success, 4 skipped) | — | none: no feed classifier (grep: only `min_feedback` budget code) | healthy — `Ran 50 tests … OK` |
@@ -53,7 +53,13 @@ a green default-branch run, two have a workflow that never ran on `main`, and on
   exit 0; run `46929819112` `mobile` green. Engine Windows and divine-providence Windows jobs are green after the
   merged PR #60 / the artifact below.
 
-## 4. Owner-facing open item
+## 4. Superseded Engine artifact note
+
+The Engine fix was first created on `a129dd87` (`e3ff4b79`, bundle `9c90e254…`). When `main` moved to
+`61069019`, the fix was re-created on the new tip (`26d38245`, bundle `74f6a788…`); both bundles restore, and the
+receipt records both shas.
+
+## 5. Owner-facing open item
 
 Only `contents:write` on `reppiks490/Icarus-engine`. Exact commands are in
 `coordination/engine-fix/ENGINE_FIX_RECEIPT_20261202.md`; the divine-providence artifact needs no workspace
