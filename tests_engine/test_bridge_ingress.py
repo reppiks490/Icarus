@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from icarus_bridge.config import Settings
 from icarus_bridge.executor import _ratio
 from icarus_bridge.journal import Journal
-from icarus_bridge.webhook import MAX_BODY_BYTES, _body, create_app
+from icarus_bridge.webhook import MAX_BODY_BYTES, _body, _is_loopback, create_app
 
 from icarus_bridge.brokers.shadow import ShadowBroker
 
@@ -74,6 +74,8 @@ def test_settings_default_to_loopback_and_reject_inverted_limits():
         {"leverage_factor": 0},
         {"leverage_factor": float("nan")},
         {"max_position_shares": -1},
+        {"max_position_shares": float("nan")},
+        {"max_position_shares": 400.0},
         {"daily_loss_limit_usd": -5},
         {"dedup_window_sec": -1},
         {"default_tp1_pts": 0},
@@ -97,6 +99,14 @@ def test_non_loopback_bind_refuses_default_secrets(tmp_path):
     cfg.admin_token = "real-admin"
     app = create_app(cfg, ShadowBroker(), journal, start_sampler=False)
     assert app.state.cfg.host == "0.0.0.0"
+
+
+def test_loopback_detection_rejects_hostname_lookalikes():
+    assert _is_loopback("127.0.0.1")
+    assert _is_loopback("localhost")
+    assert _is_loopback("::1") and _is_loopback("[::1]")
+    assert not _is_loopback("127.0.0.1.example.com")
+    assert not _is_loopback("10.0.0.1")
 
 
 def test_admin_auth_accepts_only_a_strict_bearer_token(tmp_path):

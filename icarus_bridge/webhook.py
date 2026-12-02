@@ -21,6 +21,7 @@ server to localhost or put it behind the tunnel with the token kept private.
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import logging
 import threading
@@ -42,8 +43,14 @@ MAX_BODY_BYTES = 64 * 1024
 
 
 def _is_loopback(host: str) -> bool:
-    host = (host or "").strip().lower()
-    return host in {"localhost", "::1", "[::1]"} or host.startswith("127.")
+    value = (host or "").strip().lower().strip("[]")
+    if value == "localhost":
+        return True
+    try:
+        # Prefix matching would accept 127.0.0.1.example.com as local.
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
 
 
 def _bearer_token(authorization: str) -> str:

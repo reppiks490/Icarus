@@ -167,8 +167,8 @@ class Settings:
             raise ValueError("PORT must be an integer in [1,65535]")
         if not math.isfinite(self.leverage_factor) or self.leverage_factor <= 0:
             raise ValueError("LEVERAGE_FACTOR must be finite and positive")
-        if self.max_position_shares < 0:
-            raise ValueError("MAX_POSITION_SHARES must not be negative")
+        if type(self.max_position_shares) is not int or self.max_position_shares < 0:
+            raise ValueError("MAX_POSITION_SHARES must be a non-negative integer")
         for name in ("notional_per_contract_usd", "fixed_shares_per_contract",
                      "risk_per_contract_usd", "daily_loss_limit_usd", "dedup_window_sec"):
             value = getattr(self, name)

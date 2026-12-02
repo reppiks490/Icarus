@@ -1,6 +1,6 @@
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
-import argparse, json, os, subprocess, zipfile
+import argparse, json, os, subprocess, zipfile, zlib
 from pathlib import Path
 from icarus_engine.spec import BATCHES, CSV_REPO
 from icarus_engine.process_launch import background_kwargs
@@ -33,6 +33,8 @@ def _classify(name: str) -> str:
 
 MAX_ENTRY_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
+ARCHIVE_ERRORS = (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError,
+                  NotImplementedError, RuntimeError, EOFError, zlib.error)
 
 
 def _extract_entry(zf, info, target: Path, *, max_entry: int, remaining_total: int) -> int:
@@ -97,7 +99,7 @@ def unzip_batches(src: Path, plant=None):
                     total_bytes += written
                     rec["files"] += 1
             rec["ok"] = rec["error"] is None
-        except Exception as ex:
+        except ARCHIVE_ERRORS as ex:
             # One malformed vendor archive must never abort every later batch;
             # zipfile also raises NotImplementedError/RuntimeError for
             # unsupported methods and encrypted entries.

@@ -112,6 +112,9 @@ def test_the_total_extraction_budget_stops_later_entries(tmp_path, plant, monkey
 @pytest.mark.parametrize("max_entry,remaining_total", [(8, 100), (100, 8)])
 def test_streamed_size_is_checked_even_when_declared_size_is_small(tmp_path, max_entry, remaining_total):
     class Reader:
+        def __init__(self):
+            self.chunks = [b"12345", b"67890"]
+
         def __enter__(self):
             return self
 
@@ -119,7 +122,7 @@ def test_streamed_size_is_checked_even_when_declared_size_is_small(tmp_path, max
             return False
 
         def read(self, _size):
-            return b"1234567890"
+            return self.chunks.pop(0) if self.chunks else b""
 
     class FakeZip:
         def open(self, _info):

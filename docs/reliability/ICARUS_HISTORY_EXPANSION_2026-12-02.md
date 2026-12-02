@@ -12,8 +12,8 @@ full history and to the day-one live ingress. Branch `freebuff/icarus-reliabilit
   `icarus_engine/experience-ui.css` (127), `tests_engine/test_dashboard_js.py` (101).
 - **Day-one code still running:** `icarus_bridge/executor.py`, `journal.py`, `models.py` and
   `mapping.py` had not been modified since the first commit; `webhook.py` had only a rename.
-  The bridge is 3,463 lines, accepts public TradingView webhooks, and had **zero HTTP-level
-  tests**.
+  The bridge package is 3,928 lines (3,470 in top-level modules), accepts public TradingView
+  webhooks, and had **zero HTTP-level tests**.
 - **Day-one bug preserved verbatim:** `icarus_engine/correlations.py` called
   `return_correlation(points, points, ...)` and discarded the result on every snapshot. That
   call was the only validation before the price record, so removing it alone would have let a
@@ -38,11 +38,11 @@ Repairs:
 |---|---|
 | Default `HOST=0.0.0.0` and default tunnel `ngrok` could expose the dashboard and admin API | host now defaults to `127.0.0.1`; `serve` uses no tunnel unless `--tunnel` is explicit |
 | Public default `change-me` / `change-me-too` secrets could face the internet through a tunnel | `create_app` refuses a non-loopback bind with default secrets; `serve` refuses any tunnel with them |
-| IP allowlist trusted `X-Forwarded-For` from any client, so an attacker could spoof an allowlisted address | forwarding headers are ignored unless `TRUST_PROXY_HEADERS=true` (new setting, documented in `.env.example`) |
+| IP allowlist trusted `X-Forwarded-For` from any client, so an attacker could spoof an allowlisted address; loopback detection also accepted `127.0.0.1.example.com` | forwarding headers are ignored unless `TRUST_PROXY_HEADERS=true` (new setting, documented in `.env.example`); loopback is exact via `ipaddress`, not a prefix |
 | Webhook parse errors journaled the first 300 bytes of the body, including the webhook secret | logs now record only the error and body length |
 | Admin token parsing used substring replacement and plain `!=` | strict single `Bearer` scheme, case-insensitive, constant-time `hmac.compare_digest`; webhook secret comparison hardened the same way |
 | Unbounded request bodies on the tunnel | 64 KiB cap on webhook and admin bodies, with `413`; bodies are consumed through `request.stream()` and rejected once the cap is crossed; one ASGI chunk may still be allocated by the server before that check, so proxy/server limits remain defense in depth |
-| Settings accepted negative position/loss limits, zero leverage, invalid port/mode, and non-finite TP/SL defaults | `Settings.validate()` rejects them; invalid `EXECUTION_MODE` no longer silently becomes `mirror` |
+| Settings accepted negative position/loss limits, zero leverage, invalid port/mode, non-finite TP/SL defaults, and NaN/float position caps | `Settings.validate()` rejects them; invalid `EXECUTION_MODE` no longer silently becomes `mirror` |
 | Equity sampler swallowed all broker failures and started in every app instance | failures log at DEBUG; `create_app(..., start_sampler=False)` for tests |
 | Journal `update_order` built SQL from arbitrary keyword names; negative `limit` meant "all rows" | field allowlist and `1..1000` limit clamp |
 | Malformed bracket ratios from TradingView meta raised inside the trade path | `_ratio` falls back to the strategy default |
@@ -79,9 +79,9 @@ and settings bounds.
 ## 5. Verification
 
 ```
-231 passed, 4 skipped   bridge, plant, archive, poller, correlations, research, orchestration, logit, market suites
+232 passed, 4 skipped   bridge, plant, archive, poller, correlations, research, orchestration, logit, market suites
 69 tests                previous wave's new tests remain green
-31 new tests            this wave: ingress/archive/poller/correlations/orchestration/logit
+32 new tests            this wave: ingress/archive/poller/correlations/orchestration/logit
 ```
 
 `ruff --select F821,B023,B904,S101` across all six non-test trees: **clean**. Remaining
