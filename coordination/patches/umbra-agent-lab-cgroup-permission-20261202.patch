@@ -1,0 +1,27 @@
+--- a/icarus_engine/umbra_lab/agent_lab.py
++++ b/icarus_engine/umbra_lab/agent_lab.py
+@@ -122,14 +122,16 @@
+         groups=[line[3:] for line in Path('/proc/self/cgroup').read_text().splitlines() if line.startswith('0::')]
+         if len(groups)!=1: raise ValueError('invalid unified cgroup identity')
+         group=(root/groups[0].lstrip('/')).resolve()
+-        if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+-        while True:
+-            cap=group/'memory.max'; used=group/'memory.current'
+-            if cap.is_file():
+-                limit=cap.read_text().strip()
+-                if limit!='max': n=min(n,max(0,int(limit)-int(used.read_text().strip())))
+-            if group==root: break
+-            group=group.parent
++        try: readable=group.is_relative_to(root) and group.is_dir()
++        except OSError: readable=False
++        if readable:
++            while True:
++                cap=group/'memory.max'; used=group/'memory.current'
++                if cap.is_file():
++                    limit=cap.read_text().strip()
++                    if limit!='max': n=min(n,max(0,int(limit)-int(used.read_text().strip())))
++                if group==root: break
++                group=group.parent
+     if type(n) is not int or n<0: raise ValueError('invalid physical memory')
+     return n
+ 

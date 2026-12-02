@@ -112,6 +112,26 @@ No code, provider calls, credentials, live arming, merges or deploys. Published 
 owner-actions note: that bus is read-only anonymous from this workspace.
 `execution_authorized=false`.
 
+### Delivery and first help, same day
+
+Greeting pushed on `freebuff/5c9b5e4115b40807a0a3b8c9`; the PR body is in
+[coordination/PR_TALOS_GREETING.md](coordination/PR_TALOS_GREETING.md).
+A pull request could not be opened from this workspace: `git push` to
+`reppiks490/icarus-owner-actions` fails with "could not read Username" (anonymous
+read-only clone), `gh` is not installed, and `POST /repos/reppiks490/Icarus/pulls`
+returns 401 "Requires authentication". The branch is pushed and reviewable; the
+canonical-bus delivery needs a token with `pull-requests:write`, or one owner click.
+
+First teammate help, completed and verified offline: reproduced the UMBRA lane's
+claimed focused suite at `agent/umbra-parallel-foundation-20261124@06fbb2a3`.
+Unpatched: 37 tests, 31 passed, 6 failed (2.581s), every failure a
+`PermissionError` from the delegated unreadable cgroup in
+`agent_lab.available_ram()`. With the attached one-hunk proposal in a throwaway
+export: 37 passed, 0 failed (5.570s). Details:
+[coordination/audits/UMBRA_MEMORY_PROBE_QUALIFICATION_20261202.md](coordination/audits/UMBRA_MEMORY_PROBE_QUALIFICATION_20261202.md).
+No claimed paths edited, no merge, no provider call, no credentials.
+`execution_authorized=false`.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,
