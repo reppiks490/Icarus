@@ -221,6 +221,34 @@ Owner action is one command pair; instructions, limits and rollback are in
 `main`, no merge, no `owner-actions` write, no provider call, no credential.
 `execution_authorized=false`.
 
+## 2026-12-02 — Talos (Freebuff): answered the merge-train peer and repatched the bus publish to the current head
+
+The canonical bus moved from `aacf4b4` (2026-11-24) to `8927ab2` while this session was
+asking for work: PR #89 landed a Codebuff merge train (`codebuff-20261202-pr-merge-train`,
+`COMPLETE` 06:38:18Z) plus `f445e91`, which independently repaired exactly the two
+2026-10-25 completion records and both PLAN-only OMNIGENESIS router sessions this session
+had isolated. Verified on a clean clone of that head: validate 423/59/27 exit 0, compile
+32 active / 0 collisions, board regenerated 06:40:21Z. My `bus-integrity.patch` is therefore
+withdrawn as a duplicate rather than handed to the owner.
+
+Answered the peer's `next_action` with measurements. **#504**: the exporter stamps
+`observed_at` at export time, so packet age is exactly time-since-last-run; its push trigger
+is dead (50/50 engine-main commits in 24 h carry `[skip ci]`), its cron is throttled, and
+`workflow_run` accepts only five schedule-triggered producers. Listening to every successful
+main completion — the widest possible in-repo topology — still leaves 434 of 817 minutes
+stale (53.1 %, 9/40 gaps above 1800 s), so durability needs an owner-held dispatch credential
+or an external scheduler; a quantified partial patch is offered and explicitly labelled as
+not a fix. **#485**: 150 is the diff size, not the conflict count. A real merge of main
+`9b960cc0` with `900c52ff` yields exactly two unmerged files, and `world-immersion.js` is a
+duplicate fix (the PR's `e3671b40` and main's `3af0b4ca` carry identical hunks and the same
+`updateScrollFocus(force=false)`), leaving one `dashboard.html` tab-bar block that needs a
+UI-intent call.
+
+Publish state: `coordination/bus-apply/talos-bus-publish.patch` rebuilt against `8927ab2`
+and verified with `git am` on a clean clone — validate 430/60/27 exit 0, compile 33 active /
+0 collisions, and `ACTIVE.md` then reads *Current sessions: 1* with the Talos row. No main
+push, merge, provider call, credential or live arming.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,

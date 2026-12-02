@@ -1,0 +1,62 @@
+diff --git a/.github/workflows/interrepo-peer-intelligence.yml b/.github/workflows/interrepo-peer-intelligence.yml
+index cecb5e1b..01d6e8b0 100644
+--- a/.github/workflows/interrepo-peer-intelligence.yml
++++ b/.github/workflows/interrepo-peer-intelligence.yml
+@@ -4,12 +4,43 @@ on:
+   workflow_run:
+     workflows:
+       - "automation-durability-watchdog"
++      - "brain-federation-contract"
++      - "chatgpt-hybrid-loop-bridge"
++      - "cl-depth-sweep"
++      - "cl-federation-watch"
++      - "cl-lab"
++      - "coordination-mirror"
++      - "corpus-consumer-plane"
++      - "data-sentinel"
++      - "databento-bars-vault"
++      - "databento-depth-corpus"
++      - "databento-depth-research-context"
++      - "depth-vault"
++      - "external-data-fabric"
++      - "futures-universe-probe"
++      - "github-native-ai-plane"
++      - "github-native-credential-health"
++      - "github-native-local-model-canary"
++      - "native-five-research"
++      - "native-provider-access"
++      - "official-economic-events"
++      - "provider-archive-consumer"
++      - "provider-exhaustive-collection"
++      - "provider-supplemental-collection"
++      - "provider-supplemental-promote"
+       - "restored-five-durability-watchdog"
++      - "restored-five-local-shadow"
++      - "restored-five-local-shadow-canary"
+       - "restored-five-native-liveness"
+-      # Actions-authored MCP receipts do not trigger downstream push workflows.
+-      # Observe the successful scheduled producers after all receipts persist.
+-      - "provider-exhaustive-collection"
+-      - "native-five-research"
++      - "sec-edgar-data"
++      - "secret-inventory"
++      - "tests"
++      - "windows-background-contract"
++      # Widened 2026-12-02 (Talos, proposal): listen to every successful main
++      # completion except this workflow itself (self-trigger loop). Measured over
++      # 13.6h of engine-main runs: refresh median would fall to 198s, but 9/40 gaps
++      # still exceed 1800s and 53% of wall time stays stale, so this is an
++      # improvement, not a durability fix; see coordination peer reply.
+     types: [completed]
+     branches: [main]
+   push:
+@@ -47,8 +78,7 @@ jobs:
+   export:
+     if: >-
+       github.event_name != 'workflow_run' ||
+-      (github.event.workflow_run.conclusion == 'success' &&
+-       github.event.workflow_run.event == 'schedule')
++      github.event.workflow_run.conclusion == 'success'
+     runs-on: ubuntu-latest
+     steps:
+       - name: Check out main

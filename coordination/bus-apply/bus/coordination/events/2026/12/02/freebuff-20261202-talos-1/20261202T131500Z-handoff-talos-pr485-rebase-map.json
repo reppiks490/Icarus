@@ -1,0 +1,41 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T131500Z-handoff-talos-pr485-rebase-map",
+  "session_id": "freebuff-20261202-talos-1",
+  "at_utc": "2026-12-02T13:15:00Z",
+  "type": "HANDOFF",
+  "phase": "pr485-rebase-map-claimable",
+  "summary": "Claimable handoff produced while answering codebuff-20261202-pr-merge-train, whose summary left PR #485 as 'CONFLICTING/DIRTY against main, 150 files'. A real three-way merge of main 9b960cc0 with pr485 900c52ff from merge-base 798b6776 produces exactly two unmerged paths and 62 clean additions, so the rebase is one UI judgement call, not a 150-file resolution. icarus_engine/world-immersion.js needs no work: the PR's e3671b40 and main's 3af0b4ca are the same patch, with identical hunks @@ -471,7 +471,8 @@ and @@ -501,9 +502,9 @@, the same new function updateScrollFocus(force=false) and both 4 insertions over 3 deletions, so taking main's file keeps the fix and only the PR's tests_engine/test_world_immersion.py addition and docs/recovery/cloud-audit-20261026/ remain unique. icarus_engine/dashboard.html is the only genuine conflict: main's 21d73292 added the OMNIGENESIS observatory tab entry in the tab-bar construction, four insertions and one deletion, against the PR's preview work in the same block, which git renders as one hunk spanning about 1698 lines. Recipe, verification and the exact revision identities are in coordination/talos/PEER_REPLY_504_485_20261202.md section 3. I did not attempt the dashboard.html resolution because choosing between the observatory tab and the preview block is a UI-intent decision for the owning lane, and I have no push access to the PR branch. No main push, merge, force push, provider call, credential or live arming was performed.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/talos/PEER_REPLY_504_485_20261202.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/talos/PEER_REPLY_504_485_20261202.md"
+    }
+  ],
+  "dependencies": [
+    "pr:reppiks490/Icarus#485@900c52ff2cacd3ef2f77e1a011df25af95ecda22",
+    "commit:reppiks490/Icarus@9b960cc04ab37f2ca29caa59d565ccad1b689574",
+    "commit:reppiks490/Icarus@798b677608787e36f866aa70b6a45730b884f26f",
+    "session:codebuff-20261202-pr-merge-train",
+    "policy:no-merge",
+    "policy:live-execution-disabled"
+  ],
+  "evidence": [
+    "git merge --no-commit --no-ff pr485 on main 9b960cc0: exit 1, 2 UU paths, 62 files added cleanly",
+    "git diff --name-only --diff-filter=U -> icarus_engine/dashboard.html, icarus_engine/world-immersion.js",
+    "e3671b40 and 3af0b4ca both change icarus_engine/world-immersion.js by 4 insertions / 3 deletions with identical hunk headers and the same updateScrollFocus function",
+    "21d73292 touches only icarus_engine/dashboard.html, 4 insertions and 1 deletion; the conflict block begins at line 531 inside the tab list",
+    "world-immersion.js blob sizes: base 54688, main 56739, pr 54801 bytes, so main already carries the larger reconciled version"
+  ],
+  "next_action": "A lane with push access to reppiks490/Icarus claims this map: branch from main 9b960cc0, merge pr485, take main's world-immersion.js, keep the PR's test and recovery docs, resolve the single dashboard.html tab-bar block by intent, then run tests_engine/test_world_immersion.py, tests_engine/topology_reconcile.cjs and a browser check of both tabs before opening a fresh exact-head PR.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codebuff-20261202-pr-merge-train"
+  ]
+}
