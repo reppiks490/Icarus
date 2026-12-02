@@ -1,0 +1,190 @@
+From d8b49aee67c4526877663bf309ab25693af71afa Mon Sep 17 00:00:00 2001
+From: David Smith <tripleogdavid.102@gmail.com>
+Date: Mon, 26 Oct 2026 22:18:48 +0000
+Subject: [PATCH] Keep engine bearer credentials on verified loopback transport
+
+---
+ src/divine_providence/engine.py      | 27 +++++++-
+ tests/test_engine_transport_guard.py | 98 ++++++++++++++++++++++++++++
+ tests/test_hub.py                    |  3 +-
+ 3 files changed, 125 insertions(+), 3 deletions(-)
+ create mode 100644 tests/test_engine_transport_guard.py
+
+diff --git a/src/divine_providence/engine.py b/src/divine_providence/engine.py
+index 2fbfb71..2f70873 100644
+--- a/src/divine_providence/engine.py
++++ b/src/divine_providence/engine.py
+@@ -17,6 +17,28 @@ import urllib.request
+ BASE = os.environ.get("ICARUS_ENGINE_URL", "http://127.0.0.1:8791").rstrip("/")
+ 
+ 
++def _loopback_origin(value: str) -> str:
++    message = "ICARUS_ENGINE_URL must be an HTTP(S) loopback origin without credentials or URL suffixes"
++    try:
++        if not isinstance(value, str) or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value):
++            raise ValueError(message)
++        parsed = urllib.parse.urlsplit(value)
++        if (parsed.scheme not in ("http", "https")
++                or parsed.hostname not in ("localhost", "127.0.0.1", "::1")
++                or parsed.username is not None or parsed.password is not None
++                or parsed.path not in ("", "/") or "?" in value or "#" in value
++                or parsed.port == 0):
++            raise ValueError(message)
++    except (TypeError, ValueError):
++        raise ValueError(message) from None
++    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
++
++
++class _NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        return None
++
++
+ def _token() -> str:
+     return os.environ.get("ICARUS_ENGINE_TOKEN", "")
+ 
+@@ -32,13 +54,14 @@ def _symbol(symbol: str) -> str:
+ 
+ def get(path: str, timeout: float = 10.0, **params) -> dict | list:
+     q = {k: v for k, v in params.items() if v is not None}
+-    url = BASE + path + ("?" + urllib.parse.urlencode(q) if q else "")
++    url = _loopback_origin(BASE) + path + ("?" + urllib.parse.urlencode(q) if q else "")
+     req = urllib.request.Request(url, headers={"Accept": "application/json"})
+     if _token() and path.startswith("/api/research"):
+         # Only the research routes need the token; unredirected so a 30x never forwards it.
+         req.add_unredirected_header("Authorization", f"Bearer {_token()}")
+     try:
+-        with urllib.request.urlopen(req, timeout=timeout) as r:
++        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
++        with opener.open(req, timeout=timeout) as r:
+             return json.loads(r.read().decode("utf-8"))
+     except urllib.error.HTTPError as ex:
+         return {"error": ex.code, "detail": ex.read().decode("utf-8", "replace")[:500]}
+diff --git a/tests/test_engine_transport_guard.py b/tests/test_engine_transport_guard.py
+new file mode 100644
+index 0000000..6467116
+--- /dev/null
++++ b/tests/test_engine_transport_guard.py
+@@ -0,0 +1,98 @@
++"""The documented loopback credential must stay on its intended local origin."""
++from contextlib import contextmanager
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from io import BytesIO
++import threading
++
++import pytest
++
++from divine_providence import engine
++
++
++@pytest.mark.parametrize('base', [
++    'https://example.com', 'http://localhost.evil.test',
++    'http://user:password@localhost:8791', 'http://localhost:8791/prefix',
++    'http://localhost:8791?query=x', 'http://localhost:8791#fragment',
++    'file:///tmp/engine', ' http://localhost:8791', 'http://localhost:0',
++    'http://localhost:65536',
++])
++def test_non_origin_or_non_loopback_base_is_rejected_before_transport(monkeypatch, base):
++    monkeypatch.setattr(engine, 'BASE', base)
++    monkeypatch.setattr(engine, '_token', lambda: 'fixture-local-token')
++    monkeypatch.setattr(engine.urllib.request, 'urlopen', lambda *a, **k: BytesIO(b'{}'))
++    with pytest.raises(ValueError):
++        engine.research()
++
++
++@contextmanager
++def _server(callback):
++    class Handler(BaseHTTPRequestHandler):
++        def do_GET(self):
++            callback(self)
++
++        def log_message(self, *args):
++            pass
++
++    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
++    thread = threading.Thread(target=server.serve_forever, daemon=True)
++    thread.start()
++    try:
++        yield f'http://127.0.0.1:{server.server_port}'
++    finally:
++        server.shutdown()
++        server.server_close()
++        thread.join(timeout=1)
++
++
++def _json(handler):
++    handler.send_response(200)
++    handler.end_headers()
++    handler.wfile.write(b'{"ok":true}')
++
++
++def test_local_engine_request_ignores_ambient_http_proxy(monkeypatch):
++    proxied, direct = [], []
++
++    def proxy(handler):
++        proxied.append(handler.headers.get('Authorization'))
++        _json(handler)
++
++    def local(handler):
++        direct.append(handler.headers.get('Authorization'))
++        _json(handler)
++
++    with _server(proxy) as proxy_url, _server(local) as origin:
++        monkeypatch.setattr(engine, 'BASE', origin)
++        monkeypatch.setattr(engine, '_token', lambda: 'fixture-local-token')
++        monkeypatch.setattr(engine.urllib.request, '_opener', None)
++        for key in ('http_proxy', 'HTTP_PROXY'):
++            monkeypatch.setenv(key, proxy_url)
++        for key in ('no_proxy', 'NO_PROXY'):
++            monkeypatch.setenv(key, '')
++        assert engine.research() == {'ok': True}
++    assert direct == ['Bearer fixture-local-token']
++    assert proxied == []
++
++
++def test_local_engine_redirect_is_returned_without_second_request(monkeypatch):
++    hops = []
++
++    def destination(handler):
++        hops.append(handler.path)
++        _json(handler)
++
++    with _server(destination) as target:
++        def redirect(handler):
++            handler.send_response(302)
++            handler.send_header('Location', target + '/capture')
++            handler.end_headers()
++
++        with _server(redirect) as origin:
++            monkeypatch.setattr(engine, 'BASE', origin)
++            monkeypatch.setattr(engine, '_token', lambda: 'fixture-local-token')
++            monkeypatch.setattr(engine.urllib.request, '_opener', None)
++            monkeypatch.setenv('no_proxy', '*')
++            monkeypatch.setenv('NO_PROXY', '*')
++            result = engine.research()
++    assert result.get('error') == 302
++    assert hops == []
+diff --git a/tests/test_hub.py b/tests/test_hub.py
+index d00907d..5712f3d 100644
+--- a/tests/test_hub.py
++++ b/tests/test_hub.py
+@@ -266,6 +266,7 @@ def test_engine_symbols_cannot_escape_their_route():
+ 
+ def test_engine_token_only_sent_to_research_routes_and_never_redirected(monkeypatch):
+     import urllib.request
++    from types import SimpleNamespace
+ 
+     seen = []
+ 
+@@ -279,7 +280,7 @@ def test_engine_token_only_sent_to_research_routes_and_never_redirected(monkeypa
+         return Resp()
+ 
+     monkeypatch.setenv("ICARUS_ENGINE_TOKEN", "t0k")
+-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
++    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: SimpleNamespace(open=fake_urlopen))
+     engine.health()
+     engine.research("status")
+     (u1, h1, _), (u2, h2, unred) = seen
+-- 
+2.43.0
+
