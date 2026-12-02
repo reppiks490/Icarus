@@ -150,10 +150,12 @@ There is a provenance limit in the receipt itself. The DATA and RELIABILITY
 session branches above are **not present as refs in this worktree**, so their
 branch ancestry cannot be independently verified here; they are records from
 the `/tmp` mirrors. The current lane tips are different branches (`47c1ab68`
-and `6cd1a777`). The RELIABILITY session object also says `status: active` with
-latest `UPDATE` at `2026-12-02T04:30:00Z`, while the role table marks
-RELIABILITY `TERMINAL` and `incomplete_sessions` is empty. That is an internal
-status inconsistency, not proof that the event counts are wrong.
+and `6cd1a777`). The receipt now exposes both axes for RELIABILITY:
+`session_status: active` (latest `UPDATE` at `2026-12-02T04:30:00Z`) and
+`terminality.terminal: true` with the basis “terminal event/summary not reopened
+by a later CLAIM or PLAN”, while the role table remains `TERMINAL`. That is a
+deliberate two-axis view, not a hidden contradiction, and it does not change the
+event counts.
 
 ## Discrepancies
 
@@ -165,8 +167,8 @@ status inconsistency, not proof that the event counts are wrong.
    receipt proves the mirrored events exist; it does not prove those sessions
    correspond to the current 13/15-commit lane branches.
 3. **RELIABILITY terminality.** Its session view is `active`/`UPDATE` while its
-   role view is `TERMINAL`; the receipt's empty incomplete-session list does not
-   explain the difference.
+   role view is `TERMINAL`; the receipt now records both `session_status` and the
+   `terminality` basis, so the difference is explicit rather than unexplained.
 4. **Path count wording.** “215 branch-file changes” was the sum of per-lane
    path changes at the previous snapshot; at this snapshot the sum is **229
    path-instances / 225 unique paths**. Both statements are compatible once
@@ -181,7 +183,9 @@ status inconsistency, not proof that the event counts are wrong.
    older report as the current tip.
 7. **No numeric discrepancy found** in commits, ahead/behind, files, line
    counts, authors, areas, overlap membership, cloud size or the 44/3/2 receipt
-   counts. The four overlaps are pair-only and Git-clean at these tips.
+   counts. The four overlaps are pair-only and Git-clean at these tips. The
+   packet's earlier aggregate deletion figure was corrected from `−443` to the
+   per-lane path-instance sum `−493`; the deduplicated figure is `−483`.
 
 VERDICT: **COUNTS AND BOUNDARY CLAIMS CONFIRMED AT `6cd1a777`; RECEIPT COVERAGE
 IS CORRECTED IN THE PACKET (INTEGRATION 26 + DATA 12 + RELIABILITY 6), THE LANE

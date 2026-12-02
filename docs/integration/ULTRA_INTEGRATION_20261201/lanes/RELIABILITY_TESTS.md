@@ -31,8 +31,12 @@ python -m pytest -o addopts="" -q -p no:cacheprovider \
 ## Result
 
 - **Exit status: 0.**
-- **95 passed in 86.54s (0:01:26).**
-- No failures, errors, skips or xfails were reported in this selected run.
+- **95 passed in 86.54s (0:01:26) on the documenting run.**
+- No failures, errors, skips or xfails were reported in that run.
+- One later rerun produced **94 passed, 1 failed** at
+  `test_engine_server_bounds.py::test_engine_server_refuses_requests_over_the_cap_and_keeps_serving`
+  with `ConnectionAbortedError`; the isolated test passed 3/3 and a second full
+  run passed 95. Treat 95 as one observed pass, not a deterministic guarantee.
 - The tests ran against the `6cd1a777` tree, not the integration branch.
 
 ## Failures / limitations

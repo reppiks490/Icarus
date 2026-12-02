@@ -11,7 +11,7 @@ recomputes the numbers independently.
 
 **85 commits outside HEAD = 80 lane commits + 5 cloud-landing commits.**
 The four lanes change **229 path-instances across 225 unique paths**
-(+14,743/−443). Four paths are changed by two lanes each and none by three.
+(+14,743/−493 by path-instance; +14,694/−483 deduplicated). Four paths are changed by two lanes each and none by three.
 All four lane tips are non-ancestors of `3b5eb8b`; the cloud snapshot is a
 transport artifact, not lane work. Selected lane test groups were also run from
 archived tips: RELIABILITY 95/95 passed, DATA 218/218 after portable paths, and
@@ -27,9 +27,9 @@ the `05:32:05Z` snapshot; run `refs --check` for the current delta. The later
 |---|---|---:|---:|---:|---|---|
 | LEAD | `31d01091` | 20 | 28 | +2,522 / 0 | coordination 28 | **Evidence packet only.** No source, execution or credential change; future-dated acceptance clocks and a publication pin one commit behind the tip. |
 | DATA | `47c1ab68` | 13 | 30 | +3,062 / −75 | engine 6, tests 8, coordination 13, docs/config 3 | **Port with verification.** Fail-closed catalog/link/licensing readiness; 218/218 selected tests pass after the Windows path assertion is normalized; full 259-test lane set not run. |
-| RELIABILITY | `6cd1a777` | 15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, bridge 7, coordination 10, other 14 | **Hold for guard fix and full suite.** 95 selected tests passed; `127.evil.example` is confirmed as loopback. `a5d64e26` fixes the body cap outside this snapshot but not the prefix guard. |
+| RELIABILITY | `6cd1a777` | 15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, bridge 7, coordination 10, other 14 | **Hold for guard fix and full suite.** 95 selected tests passed on two runs; one rerun hit a 94/1 `ConnectionAbortedError` flake (isolated 3/3, second full 95). `127.evil.example` is confirmed as loopback. `a5d64e26` fixes the body cap outside this snapshot but not the prefix guard. |
 | SCIENCE | `0b42dcaf` | 32 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | **Port selectively, not complete.** 274/276 selected tests pass after the exact-constant fix (2 browser skips); no canonical summary; SCI-C2/S4/R2 open. |
-| **Lane total** | | **80** | **229 path-instances / 225 unique** | **+14,743 / −443** | | **No lane is merge-authorized.** |
+| **Lane total** | | **80** | **229 path-instances / 225 unique** | **+14,743 / −493** | | **No lane is merge-authorized.** |
 | Cloud | `39c256ad` | 1 | 86 | +13,033 / −295 | 4 binaries | Transport snapshot only; do not merge as source. |
 
 ## Lane findings
@@ -146,8 +146,8 @@ the `05:32:05Z` snapshot; run `refs --check` for the current delta. The later
   branches named in the receipt are not refs in this worktree, and RELIABILITY
   is `active` in its session view but `TERMINAL` in the role view. “DATA/REL
   only” is shorthand and must not be used literally.
-- **Tests:** the integration-audit suite is **69 passed** on this branch (65
-  pass-12 tests plus 4 hermetic `refs` tests). Selected lane groups were
+- **Tests:** the integration-audit suite is **70 passed** on this branch (66
+  pass-12 tests plus 4 hermetic `refs` tests, including the lane-aggregate guard). Selected lane groups were
   executed from archived tips: RELIABILITY 95/95, DATA 218/218 after test
   normalization, SCIENCE 274/276 after the exact-constant fix. Full lane suites
   and CI were not executed.

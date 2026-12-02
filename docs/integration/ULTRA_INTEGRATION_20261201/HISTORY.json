@@ -479,7 +479,9 @@
     "check_command": "python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json",
     "unique_paths": 225,
     "tracked_commits": 85,
-    "other_commits": 0
+    "other_commits": 0,
+    "unique_insertions": 14694,
+    "unique_deletions": 483
   },
   "lane_review": {
     "aggregate": "LANES.md",

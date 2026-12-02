@@ -208,11 +208,11 @@ At **2026-12-02T05:32:05Z**, `git rev-list --all` saw **4,921** while local HEAD
 | RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `6cd1a777` | +15 / −15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, coordination 10, bridge 7, other 14 | ingress/egress, CI guards, relay aborts, bridge ingress, archive/poller bounds |
 | SCIENCE `freebuff/icarus-science-worker-audit-guidelines` | `0b42dcaf` | +32 / −15 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | model replay, gate classification, significance clustering, evidence scope |
 
-The four branches make **229 path-instances across 225 unique paths** (+14,743 / −443), with four
+The four branches make **229 path-instances across 225 unique paths** (+14,743 / −493 by path-instance; +14,694 / −483 deduplicated), with four
 paths overlapping between DATA/RELIABILITY or RELIABILITY/SCIENCE and none overlapping LEAD. They are
 lane work, not history: the 44-event receipt covers **26 INTEGRATION + 12 DATA + 6 RELIABILITY**;
-LEAD and SCIENCE are absent, and SCIENCE never published a summary. HEAD’s 69-test integration packet
-(65 pass-12 tests plus 4 `refs` tests) does not exercise their code.
+LEAD and SCIENCE are absent, and SCIENCE never published a summary. HEAD’s 70-test integration packet
+(66 pass-12 tests plus 4 `refs` tests, including the lane-aggregate guard) does not exercise their code.
 
 The five cloud-landing commits are `39c256ad` plus four empty markers (`e2f1d9cd`, `15deb042`,
 `31411056`, `13d3a473`). `39c256ad` is a child of the LEAD tip and adds 86 files (+13,033 / −295),
@@ -251,8 +251,9 @@ cross-check.
 - **RELIABILITY** is the security/boundary core (42 engine, 25 test files, 16 workflows) plus the
   `6cd1a777` bridge-ingress delta. No live authority is added, but `_is_loopback()` accepts any
   `127.*` hostname and the 64 KiB body cap is post-read; both are material before treating the public
-  bind guard as reliable. A selected 11-file run passed 95 tests, and the probe confirmed
-  `127.evil.example` is treated as loopback.
+  bind guard as reliable. Two selected 11-file runs passed 95 tests; a third produced 94/1 at
+  `test_engine_server_bounds.py` (ConnectionAbortedError; isolated 3/3, second full 95). The probe
+  confirmed `127.evil.example` is treated as loopback.
 - **SCIENCE** is a plausible, test-defined qualification/replay hardening unit (17 engine, 10 test
   files). Its initial selected run produced 273 passed and one fail-open: `paired_test` returned p=0
   for a constant difference. An exact-constant branch was verified in a scratch copy; the full

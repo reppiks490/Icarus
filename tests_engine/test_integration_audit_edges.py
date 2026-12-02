@@ -512,3 +512,37 @@ def test_paths_without_targets_warns_and_fails_report(tmp_path: Path) -> None:
     # invisible to it; the warning gate is what stops that reading as success.
     assert packet["conflicts"]["lifetime_status"] == "CLEAR"
     assert main(["report", "--mirror", str(tmp_path), "--now", "2026-12-01T19:00:00Z"]) == 1
+
+
+def test_lane_aggregate_matches_lane_rows() -> None:
+    """The packet's aggregate must equal the sum of its lane rows."""
+    root = Path(__file__).resolve().parents[1]
+    lanes = json.loads(
+        (root / "docs/integration/ULTRA_INTEGRATION_20261201/LANES.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    rows = lanes["lanes"]
+    total = lanes["outside_head"]
+    assert total["path_instances"] == sum(row["files"] for row in rows) == 229
+    assert total["insertions"] == sum(row["insertions"] for row in rows) == 14743
+    assert total["deletions"] == sum(row["deletions"] for row in rows) == 493
+    assert total["unique_paths"] == 225
+    assert total["unique_insertions"] == 14694
+    assert total["unique_deletions"] == 483
+
+    history = json.loads(
+        (root / "docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    branches = history["outside_head"]["branches"]
+    assert history["outside_head"]["file_changes"] == sum(
+        row["files_changed"] for row in branches
+    ) == 229
+    assert history["outside_head"]["insertions"] == sum(
+        row["insertions"] for row in branches
+    ) == 14743
+    assert history["outside_head"]["deletions"] == sum(
+        row["deletions"] for row in branches
+    ) == 493

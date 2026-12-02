@@ -12,9 +12,11 @@
     "path_instances": 229,
     "unique_paths": 225,
     "insertions": 14743,
-    "deletions": 443,
+    "deletions": 493,
     "tracked_commits": 85,
-    "other_commits": 0
+    "other_commits": 0,
+    "unique_insertions": 14694,
+    "unique_deletions": 483
   },
   "lanes": [
     {
@@ -60,7 +62,8 @@
         "collected": 95,
         "passed": 95,
         "failed": 0,
-        "exit": 0
+        "exit": 0,
+        "flake": "One documented rerun produced 94 passed/1 failed in test_engine_server_bounds.py (ConnectionAbortedError); the isolated test passed 3/3 and a second full run passed 95."
       }
     },
     {
@@ -112,7 +115,7 @@
     ]
   },
   "tests": {
-    "integration_packet_passed": 69,
+    "integration_packet_passed": 70,
     "lane_tests_executed": true,
     "full_lane_suites": false,
     "selected": {

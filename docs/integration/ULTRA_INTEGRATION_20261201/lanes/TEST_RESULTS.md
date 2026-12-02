@@ -8,7 +8,7 @@ not the full lane suites.
 | Lane | Tip | Files run | Initial result | Corrected result |
 |---|---|---:|---|---|
 | DATA | `47c1ab68` | 8 | 217 passed, 1 failed, 0 skipped | **218 passed** after portable paths |
-| RELIABILITY | `6cd1a777` | 11 | **95 passed**, 0 failed, 0 skipped | same |
+| RELIABILITY | `6cd1a777` | 11 | **95 passed**, 0 failed, 0 skipped | same, but one rerun hit a 94/1 flake |
 | SCIENCE | `0b42dcaf` | 10 | 273 passed, 1 failed, 2 skipped | **274 passed, 0 failed, 2 skipped** after exact-constant fix |
 
 ## DATA — Windows path separator, not an index defect
@@ -25,8 +25,12 @@ not the full lane suites.
 
 ## RELIABILITY — 95 selected tests pass, guard still broken
 
-- Exit 0 across 11 files: bridge ingress, Schwab poll, ZIP bounds, engine/relay
-  ingress, plant recovery, auth fail-closed, push egress and workflow hardening.
+- Two full runs passed 95/95. A third rerun produced **94 passed, 1 failed** at
+  `tests_engine/test_engine_server_bounds.py::test_engine_server_refuses_requests_over_the_cap_and_keeps_serving`
+  with `ConnectionAbortedError`; the isolated test then passed 3/3. Report this
+  as one pass plus a flake, not a deterministic 95/95 guarantee. The selected
+  files cover bridge ingress, Schwab poll, ZIP bounds, engine/relay ingress,
+  plant recovery, auth fail-closed, push egress and workflow hardening.
 - Direct probe of `_is_loopback` in the extracted tree:
   `127.0.0.1` true, `localhost` true, `0.0.0.0` false, `[::1]` true, but
   **`127.evil.example` true and `127.0.0.999` true**. The prefix guard is broken;
@@ -58,4 +62,4 @@ not the full lane suites.
 
 Detailed proposed code changes are in `REMEDIATION.md`. They are **not applied**
 to the unmerged lanes; applying them is an owner/lane action. The integration
-branch’s own suite is 69 passed.
+branch’s own suite is 70 passed, including the new lane-aggregate guard.
