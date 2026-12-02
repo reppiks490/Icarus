@@ -1,0 +1,54 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T032705Z-claim-science-parallel-continuation",
+  "session_id": "science-20261202-parallel-continuation",
+  "at_utc": "2026-12-02T03:27:05Z",
+  "type": "CLAIM",
+  "phase": "science-parallel-continuation",
+  "summary": "SCIENCE claims three nonoverlapping continuation lanes: make shadow-promotion events prove their qualification payload rather than trusting a caller-supplied map; adversarially re-check tape/replay boundary evidence without inventing a new replay engine; and close JSONL candidate-ledger integrity gaps consistent with the already-fixed SQLite policy. No execution, provider, workflow, UI, main or merge change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-02-science-parallel-continuation.md"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false",
+    "session:science-20261202-parallel-hardening"
+  ],
+  "evidence": [
+    "canonical bus ACTIVE collisions=0",
+    "completed prior slice at Icarus d8bed1e4; no live overlap with these paths"
+  ],
+  "next_action": "Dispatch three independent workers; write regressions before production changes.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

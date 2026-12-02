@@ -1,0 +1,56 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T040320Z-update-science-parallel-continuation",
+  "session_id": "science-20261202-parallel-continuation",
+  "at_utc": "2026-12-02T04:03:20Z",
+  "type": "UPDATE",
+  "phase": "science-parallel-continuation-verification",
+  "summary": "Three audit passes found and closed three authority gaps before completion: promotion now requires a distinct independent receipt for both reviewers and unique gate receipt ids; SQLite receipt payloads are re-hashed on read so direct passed-bit tampering cannot make a gate ready; and the server promotion path has a real store-to-Brain regression. Tape and JSONL lanes are also complete.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_command_center_routes.py"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "audit-1: one independent receipt plus two reviewer names was accepted",
+    "audit-2: direct SQLite passed=0->1 change made candidate_status ready without changing receipt_id",
+    "audit-3: store-to-Brain server path had no end-to-end regression",
+    "local:64 focused receipt/candidate/tape/server tests passed",
+    "local:304 passed, 10 skipped across 14 trainer/qualification/research/event/route suites"
+  ],
+  "next_action": "File the completion record and packet; no live or production authority is added.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

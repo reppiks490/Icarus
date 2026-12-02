@@ -1,0 +1,82 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T040320Z-complete-science-parallel-continuation",
+  "session_id": "science-20261202-parallel-continuation",
+  "at_utc": "2026-12-02T04:03:20Z",
+  "type": "COMPLETE",
+  "phase": "science-parallel-continuation-complete",
+  "summary": "Completed the continuation slice. Promotion events now prove both independent reviewer receipts, reject duplicate receipt ids, and expose reviewer provenance; engine replay rejects a different asset while preserving a malformed-result reason; JSONL receipt ids are recomputed on read; SQLite receipt payloads are semantically re-hashed on read; and a real server route test proves store-to-Brain promotion with both reviewers and shadow-only authority. Three auditor passes; focused 64 passed, broad 304 passed and 10 skipped. No execution, provider, workflow, UI, main, deployment or merge change.",
+  "repos": [
+    "reppiks490/Icarus",
+    "reppiks490/icarus-owner-actions"
+  ],
+  "paths": [
+    "icarus_engine/qualification_receipts.py",
+    "icarus_engine/qualification/tape.py",
+    "icarus_engine/candidate_qualification.py",
+    "tests_engine/test_qualification_receipts.py",
+    "tests_engine/test_qualification_tape.py",
+    "tests_engine/test_candidate_qualification.py",
+    "tests_engine/test_command_center_routes.py",
+    "docs/audits/2026-12-02-science-parallel-continuation.md",
+    "docs/audits/evidence/2026-12-02-science-parallel-continuation/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/qualification/tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_receipts.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_qualification_tape.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_candidate_qualification.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_command_center_routes.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/2026-12-02-science-parallel-continuation.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/evidence/2026-12-02-science-parallel-continuation/"
+    }
+  ],
+  "dependencies": [
+    "policy:live-execution-disabled",
+    "policy:execution_authorized_false"
+  ],
+  "evidence": [
+    "code:reppiks490/Icarus@e8d5cba7",
+    "local:64 passed focused receipt/candidate/tape/server",
+    "local:304 passed, 10 skipped broad 14-suite run",
+    "local:183 passed, 2 skipped brain/command-center",
+    "local:real-store two-reviewer proof emits 12 unique evidence ids",
+    "local:direct SQLite passed=0->1 tamper remains blocked with receipt_errors",
+    "local:server route promotes only after both reviewers and all 11 gates",
+    "local:malformed tape result retains source structural reason",
+    "all concrete safety/correctness findings from three auditor passes addressed; design/trust-boundary limits documented",
+    "limitation:8 PyTorch deep-challenger cases skipped; torch absent",
+    "limitation:remote bus push blocked by no GitHub write credential"
+  ],
+  "next_action": "No further work in this slice. Retain unique-receipt and two-reviewer proof requirements; a future store-bound proof object or exchange-tape derivation needs its own reviewed slice.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
