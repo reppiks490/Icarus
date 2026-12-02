@@ -76,7 +76,10 @@ def attach_label_range(bars, family: str, start: int = 0, stop: int | None = Non
             "any_macro": float(ev["any_macro"]),
         }
         # label_ts: the bar whose close the label reads (Claude (Opus 5.5) 2026-09-27).
+        # label_available_ts: the next bar's open, the first moment that close is
+        # provably known. The terminal label has no witness and stays None.
         item = {"ts": b["ts"], "y": y, "family": family, "label_ts": bars[i + 1]["ts"],
+                "label_available_ts": bars[i + 2]["ts"] if i + 2 < len(bars) else None,
                 "x": {k: feats[k] for k in FEATURE_KEYS}}
         if include_source_index:
             item["_source_index"] = i

@@ -304,6 +304,17 @@ def test_cancel_after_selection_does_not_claim_holdout(tmp_path):
     assert out["status"] == "cancelled" and out["selected"] and not out["holdout_consumed"]
 
 
+def test_later_search_cannot_train_through_consumed_holdout(tmp_path):
+    ledger = tmp_path / "h.db"
+    first = search(tmp_path, replay(lambda patch, *_: result([10 if patch else 1] * 3)))
+    assert first["holdout_consumed"]
+    with pytest.raises(ValueError, match="training overlaps"):
+        run_search("NQ", {"conf_min_votes": [5]}, Windows(1, 10, 20, 30, 100, 110),
+                   replay(lambda patch, *_: result([10 if patch else 1] * 3)),
+                   dataset_hash="b"*64, baseline_hash=BASELINE_HASH, holdout_ledger=ledger,
+                   policy=small_policy())
+
+
 def test_cancelled_holdout_batch_stays_consumed(tmp_path):
     calls, stop = [], False
     good = replay(lambda patch, *_: result([10 if patch else 1] * 3))

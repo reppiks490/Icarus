@@ -100,19 +100,26 @@ def test_isotonic_is_monotone():
 def test_ledger_new_replay_reuse_and_disjoint(tmp_path):
     from icarus_engine.trainers.ledger import claim_holdout
     db = tmp_path / "l.sqlite3"
-    assert claim_holdout(db, "NQ", "clock_minutes", 100.0, 200.0, "r1", "s1", 10) == "NEW"
-    assert claim_holdout(db, "NQ", "clock_minutes", 100.0, 200.0, "r1", "s1", 10) == "REPLAY"
-    assert claim_holdout(db, "NQ", "clock_minutes", 150.0, 250.0, "r2", "s2", 10) == "BLOCKED_HOLDOUT_REUSE"
-    assert claim_holdout(db, "NQ", "clock_minutes", 150.0, 250.0, "r2", "s1", 10) == "OVERLAP_SAME_STUDY"
-    assert claim_holdout(db, "NQ", "clock_minutes", 251.0, 300.0, "r3", "s2", 10) == "NEW"
-    assert claim_holdout(db, "ES", "clock_minutes", 100.0, 200.0, "r1", "s2", 10) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 100.0, 200.0, "r1", "s1", 10,
+                         study_start=100.0, observed_end=200.0) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 100.0, 200.0, "r1", "s1", 10,
+                         study_start=100.0, observed_end=200.0) == "REPLAY"
+    assert claim_holdout(db, "NQ", "clock_minutes", 150.0, 250.0, "r2", "s2", 10,
+                         study_start=150.0, observed_end=250.0) == "BLOCKED_HOLDOUT_REUSE"
+    assert claim_holdout(db, "NQ", "clock_minutes", 150.0, 250.0, "r2", "s1", 10,
+                         study_start=150.0, observed_end=250.0) == "OVERLAP_SAME_STUDY"
+    assert claim_holdout(db, "NQ", "clock_minutes", 251.0, 300.0, "r3", "s2", 10,
+                         study_start=251.0, observed_end=300.0) == "NEW"
+    assert claim_holdout(db, "ES", "clock_minutes", 100.0, 200.0, "r1", "s2", 10,
+                         study_start=100.0, observed_end=200.0) == "NEW"
 
 
 def test_unreadable_ledger_fails_closed(tmp_path):
     from icarus_engine.trainers.ledger import claim_holdout
     db = tmp_path / "l.sqlite3"
     db.write_bytes(b"not a sqlite database " * 50)
-    assert claim_holdout(db, "NQ", "clock_minutes", 1.0, 2.0, "r", "s", 1) == "LEDGER_UNAVAILABLE"
+    assert claim_holdout(db, "NQ", "clock_minutes", 1.0, 2.0, "r", "s", 1,
+                         study_start=1.0, observed_end=2.0) == "LEDGER_UNAVAILABLE"
 
 
 # ---- trainer ---------------------------------------------------------------------------------------
@@ -134,6 +141,7 @@ def test_fitted_artifact_binds_identity_and_stays_locked(tmp_path):
     assert r["execution_authorized"] is False and r["accuracy_guaranteed"] is False
     assert r["holdout_touched_before_final"] is False and r["serialization_replay"] is True
     assert r["holdout_claim"]["status"] == "NEW"
+    assert r["holdout_claim"]["observed_end_ts"] is None   # terminal label has no witness
     assert r["dataset_sha256"] == DATASET
     assert len(r["study_sha256"]) == 64 and len(r["rows_sha256"]) == 64 and len(r["code_sha256"]) == 64
     model = out.parent / r["model_file"]
@@ -335,6 +343,20 @@ def test_qualify_rejects_tampered_slice_counts_or_claim_bounds(trained, tmp_path
     bounds = _copy(trained["out"], tmp_path / "bounds",
                    edit=lambda d: d["holdout_claim"].update(hold_start_ts=d["split"]["hold_start_ts"] + 1))
     assert _state(bounds, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
+    forged = _copy(trained["out"], tmp_path / "forged",
+                   edit=lambda d: d["holdout_claim"].update(observed_end_ts=d["holdout_claim"]["hold_end_ts"]))
+    assert _state(forged, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
+    missing = _copy(trained["out"], tmp_path / "missing",
+                    edit=lambda d: d["holdout_claim"].pop("observed_end_ts"))
+    assert _state(missing, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
+
+
+def test_rows_identity_binds_the_label_availability_witness():
+    from icarus_engine.trainers.xgb_slot import rows_sha256
+    rows = _rows()
+    baseline = rows_sha256(rows)
+    rows[0]["label_available_ts"] = 1
+    assert rows_sha256(rows) != baseline
 
 
 def test_qualify_will_not_vouch_without_the_dataset(trained):

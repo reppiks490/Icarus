@@ -11,7 +11,7 @@ from .calibrate import isotonic_fit
 from .dataset import walk_slices
 from .metrics import incremental_status, logloss, sign_accuracy, significance
 
-SCHEMA = "icarus.trainer.xgb_slot1/1"
+SCHEMA = "icarus.trainer.xgb_slot1/2"   # /2 binds label availability into rows_sha256
 # Everything that decides what a study computes from its rows. The ledger treats a change here as a new study.
 CODE_FILES = ("spec.py", "events/calendar.py", "evidence/timestamps.py", "trainers/dataset.py", "trainers/families.py",
               "trainers/integrity.py", "trainers/logit.py", "trainers/calibrate.py", "trainers/metrics.py",
@@ -33,7 +33,9 @@ def _vec(row):
     return [float(row["x"].get(k) or 0.0) for k in FEATURE_KEYS]
 
 def rows_sha256(rows) -> str:
-    return sha(canon([[r["ts"], r["y"], _vec(r)] for r in rows]))
+    # The availability witness decides the claim's containment horizon, so it is
+    # part of the row identity just as it is for the ranker.
+    return sha(canon([[r["ts"], r["y"], r.get("label_available_ts"), _vec(r)] for r in rows]))
 
 def matrix(xgb, np, rows, labels=True):
     X = np.array([_vec(r) for r in rows], dtype=float)
@@ -95,9 +97,14 @@ def train(labeled, symbol, family, out_path, ledger_path=None, dataset_sha256=No
     study, rsha = study_sha256(), rows_sha256(labeled)
     bounds = split_bounds(labeled)
     start, end = bounds["hold_start_ts"], bounds["hold_end_ts"]
+    study_start = float(labeled[0]["ts"])
+    observed_end = ledger.label_horizon(hold)
     ledger_path = Path(ledger_path) if ledger_path else ledger.canonical()
-    claim = ledger.claim_holdout(ledger_path, symbol, family, start, end, rsha, study, len(hold))
-    claim_rec = {"status": claim, "hold_start_ts": start, "hold_end_ts": end, "ledger": str(ledger_path.resolve())}
+    claim = ledger.claim_holdout(ledger_path, symbol, family, start, end, rsha, study, len(hold),
+                                 study_start=study_start, observed_end=observed_end)
+    claim_rec = {"status": claim, "hold_start_ts": start, "hold_end_ts": end,
+                 "study_start_ts": study_start, "observed_end_ts": observed_end,
+                 "ledger": str(ledger_path.resolve())}
     if claim not in ledger.SCORED:
         return lock({**head, "status": "blocked", "reason": f"holdout claim {claim}",
                      "holdout_claim": claim_rec, "study_sha256": study, "rows_sha256": rsha})

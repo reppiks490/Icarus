@@ -358,13 +358,19 @@ class QualificationReceiptStore:
         with self._lock, self._connect() as con:
             rows = [dict(x) for x in con.execute(
                 "SELECT * FROM receipts WHERE candidate_id=? AND candidate_source_repo=? "
-                "AND candidate_source_commit=? ORDER BY observed_at, receipt_id",
+                "AND candidate_source_commit=? ORDER BY observed_at, rowid",
                 (cid, repo, commit),
             ).fetchall()]
 
         latest: dict[str, dict[str, Any]] = {}
+        independent_latest: dict[str, dict[str, Any]] = {}
         for row in rows:
             latest[row["gate_name"]] = row
+            if row["gate_name"] == "independent_verification":
+                independent_latest[row["verifier_id"]] = row
+        independent_reviewers = sorted(
+            verifier for verifier, row in independent_latest.items() if bool(row["passed"])
+        )
 
         validation = {}
         gate_receipts = []
@@ -372,6 +378,10 @@ class QualificationReceiptStore:
         for gate in self.required_gates:
             row = latest.get(gate)
             passed = bool(row and row["passed"])
+            if gate == "independent_verification" and passed:
+                # The server path must not be weaker than the JSONL manifest path:
+                # one verifier cannot satisfy independent verification.
+                passed = len(independent_reviewers) >= 2
             validation[gate] = passed
             if not passed:
                 blockers.append(f"{gate} gate not verified")
@@ -397,6 +407,8 @@ class QualificationReceiptStore:
             "receipt_count": len(rows),
             "latest_gate_receipts": gate_receipts,
             "validation": validation,
+            "independent_reviewers": independent_reviewers,
+            "required_independent_reviewers": 2,
             "qualification_ready": ready,
             "recommended_stage": "qualified_shadow" if ready else "validated",
             "blockers": blockers,

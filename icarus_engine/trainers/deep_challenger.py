@@ -438,9 +438,11 @@ def train_source(
     claim = ledger.claim_holdout(
         ledger_path, symbol, family, bounds["hold_start_ts"], bounds["hold_end_ts"],
         rsha, study, expected_hold_decisions, slot=LEDGER_NAMESPACE,
+        study_start=float(timestamps[0]), observed_end=None,
     )
     claim_record = {
         "status": claim, "hold_start_ts": bounds["hold_start_ts"], "hold_end_ts": bounds["hold_end_ts"],
+        "study_start_ts": float(timestamps[0]), "observed_end_ts": None,
         "rows_sha256_basis": "source_bytes_and_row_construction",
         "row_construction_sha256": construction_sha256,
         "ledger": str(ledger_path.resolve()), "ledger_namespace": LEDGER_NAMESPACE,

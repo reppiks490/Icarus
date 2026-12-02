@@ -257,9 +257,17 @@ def _claim_holdout(path, asset, dataset_hash, windows, study_hash):
         raise ValueError("holdout consumption requires a persistent ledger")
     db = sqlite3.connect(str(path), timeout=10)
     try:
-        db.execute("CREATE TABLE IF NOT EXISTS holdouts (asset TEXT, dataset TEXT, start INTEGER, end INTEGER, study TEXT, claimed REAL)")
+        db.execute("CREATE TABLE IF NOT EXISTS holdouts (asset TEXT, dataset TEXT, start INTEGER, end INTEGER, "
+                   "study TEXT, claimed REAL, study_start INTEGER, observed_end INTEGER)")
         db.execute("CREATE TABLE IF NOT EXISTS revealed (asset TEXT PRIMARY KEY, until_ts INTEGER NOT NULL)")
         db.execute("BEGIN IMMEDIATE")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(holdouts)").fetchall()}
+        if "study_start" not in columns:
+            db.execute("ALTER TABLE holdouts ADD COLUMN study_start INTEGER")
+        if "observed_end" not in columns:
+            db.execute("ALTER TABLE holdouts ADD COLUMN observed_end INTEGER")
+        # Legacy rows lack the study-span and outcome bounds. Leave them NULL:
+        # a missing horizon is unresolved, not the last decision timestamp.
         # Overlapping intervals count as reuse, even if their endpoints differ.
         # Appending or revising data cannot make an observed interval unseen.
         # The hash remains evidence, never a fresh-holdout authorization key.
@@ -267,13 +275,23 @@ def _claim_holdout(path, asset, dataset_hash, windows, study_hash):
                             (asset, windows.holdout_end, windows.holdout_start)).fetchone()
         if exists:
             raise ValueError("holdout already consumed for this asset; obtain a new unseen interval")
+        # A later search may not train over rows whose labels an earlier search
+        # consumed, even when its own holdout is strictly later. The decision
+        # interval alone is insufficient; the prior observed_end bounds the rows.
+        trained = db.execute(
+            "SELECT 1 FROM holdouts WHERE asset=? AND start<=? "
+            "AND (observed_end IS NULL OR ?<=observed_end)",
+            (asset, windows.holdout_start, windows.train_start)).fetchone()
+        if trained:
+            raise ValueError("study training overlaps a previously consumed holdout outcome window")
         previous = db.execute("SELECT until_ts FROM revealed WHERE asset=?", (asset,)).fetchone()
         old_holdout = db.execute("SELECT MAX(end) FROM holdouts WHERE asset=?", (asset,)).fetchone()[0]
         revealed = max(previous[0] if previous else -1, old_holdout if old_holdout is not None else -1)
         if windows.holdout_start <= revealed:
             raise ValueError("holdout overlaps previously evaluated history; use a later unseen interval")
-        db.execute("INSERT INTO holdouts VALUES (?,?,?,?,?,?)", (asset, dataset_hash, windows.holdout_start,
-                   windows.holdout_end, study_hash, time.time()))
+        db.execute("INSERT INTO holdouts (asset,dataset,start,end,study,claimed,study_start,observed_end) "
+                   "VALUES (?,?,?,?,?,?,?,?)", (asset, dataset_hash, windows.holdout_start,
+                   windows.holdout_end, study_hash, time.time(), windows.train_start, None))
         db.execute("INSERT INTO revealed VALUES (?,?) ON CONFLICT(asset) DO UPDATE SET until_ts=MAX(until_ts,excluded.until_ts)",
                    (asset, windows.holdout_end))
         db.commit()

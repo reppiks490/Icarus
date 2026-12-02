@@ -223,9 +223,56 @@ def test_gate_refuses_a_ranker_that_the_naive_trailing_rate_beats(tmp_path):
 
 def test_rank_and_xgb_claims_live_in_separate_slots(tmp_path):
     db = tmp_path / "l.sqlite3"
-    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r1", "s1", 5) == "NEW"
-    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r2", "s2", 5, slot="rank") == "NEW"
-    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r3", "s3", 5, slot="rank") == "BLOCKED_HOLDOUT_REUSE"
+    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r1", "s1", 5,
+                         study_start=1, observed_end=2) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r2", "s2", 5, slot="rank",
+                         study_start=1, observed_end=2) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 1, 2, "r3", "s3", 5, slot="rank",
+                         study_start=1, observed_end=2) == "BLOCKED_HOLDOUT_REUSE"
+
+
+def test_later_study_cannot_train_through_an_earlier_outcome_window(tmp_path):
+    db = tmp_path / "l.sqlite3"
+    # The first study trains from 0, holds out 100..200, and its labels remain
+    # observable through 260. A disjoint later holdout is still contaminated if
+    # its training span reaches that outcome window.
+    assert claim_holdout(db, "NQ", "clock_minutes", 100, 200, "r1", "s1", 10,
+                         study_start=0, observed_end=260) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 300, 400, "r2", "s2", 10,
+                         study_start=200, observed_end=400) == "BLOCKED_HOLDOUT_REUSE"
+    assert claim_holdout(db, "NQ", "clock_minutes", 300, 400, "r2", "s2", 10,
+                         study_start=261, observed_end=400) == "NEW"
+
+
+def test_label_horizon_fails_closed_on_a_missing_terminal_witness():
+    from icarus_engine.trainers.ledger import label_horizon
+    assert label_horizon([{"label_available_ts": 10}, {"label_available_ts": 12}]) == 12
+    assert label_horizon([{"label_available_ts": 10}, {"label_available_ts": None}]) is None
+    assert label_horizon([{"label_available_ts": 10}, {"label_available_ts": True}]) is None
+
+
+def test_unknown_or_legacy_horizon_blocks_a_later_study(tmp_path):
+    import sqlite3
+    db = tmp_path / "l.sqlite3"
+    # A legacy row has no outcome bound. The later study cannot prove it is clean,
+    # even though its own holdout is strictly disjoint.
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE holdout (slot TEXT, symbol TEXT, family TEXT, hold_start REAL, "
+                "hold_end REAL, rows_sha256 TEXT, study_sha256 TEXT, n_hold INTEGER, first_seen_utc TEXT)")
+    con.execute("INSERT INTO holdout VALUES ('xgb','NQ','clock_minutes',100,200,'r1','s1',10,'2026-01-01T00:00:00Z')")
+    con.commit(); con.close()
+    assert claim_holdout(db, "NQ", "clock_minutes", 300, 400, "r2", "s2", 10,
+                         study_start=201, observed_end=400) == "BLOCKED_HOLDOUT_REUSE"
+
+
+def test_replay_cannot_keep_a_narrower_horizon(tmp_path):
+    db = tmp_path / "l.sqlite3"
+    assert claim_holdout(db, "NQ", "clock_minutes", 100, 200, "r1", "s1", 10,
+                         study_start=0, observed_end=200) == "NEW"
+    assert claim_holdout(db, "NQ", "clock_minutes", 100, 200, "r1", "s1", 10,
+                         study_start=0, observed_end=260) == "REPLAY"
+    assert claim_holdout(db, "NQ", "clock_minutes", 300, 400, "r2", "s2", 10,
+                         study_start=201, observed_end=400) == "BLOCKED_HOLDOUT_REUSE"
 
 
 def test_a_point_estimate_win_without_significance_does_not_qualify(tmp_path):
@@ -259,6 +306,11 @@ def test_rank_artifact_replays_from_the_rows(tmp_path):
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_EXECUTION_AUTHORITY"
     out.write_text(json.dumps(dict(d, n_hold=d["n_hold"] + 1)))
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_PROVENANCE"
+    forged = dict(d)
+    forged["holdout_claim"] = dict(d["holdout_claim"],
+                                    observed_end_ts=d["holdout_claim"]["hold_end_ts"])
+    out.write_text(json.dumps(forged))
+    assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_TEMPORAL_INTEGRITY"
 
 
 def test_rank_cli_trains_from_files(tmp_path):

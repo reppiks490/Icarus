@@ -41,6 +41,17 @@ def _load(path, schema, slot):
         return None, ("BLOCKED_EXECUTION_AUTHORITY", "execution_authorized must be exactly false")
     return d, None
 
+def _same_optional_bound(value, expected):
+    if expected is None:
+        return value is None
+    return finite(value) and close(value, expected)
+
+
+def _has_bound(claim, key):
+    """An absent containment field is different from an explicit unknown (None)."""
+    return isinstance(claim, dict) and key in claim
+
+
 def _claim_state(d, slot, ledger_path, start, end):
     """None when the canonical ledger confirms exactly this claim; otherwise (state, reason)."""
     claim = d["holdout_claim"]
@@ -142,6 +153,10 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
                         "hold_end_ts": float(hold[-1]["ts"])}
         if split_bounds != {k: s[k] for k in split_bounds}:
             return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries differ from the rows' 60/20/20 split"
+        if not (_has_bound(claim, "study_start_ts") and _has_bound(claim, "observed_end_ts")
+                and close(claim.get("study_start_ts"), float(labeled[0]["ts"]))
+                and _same_optional_bound(claim.get("observed_end_ts"), ledger.label_horizon(hold))):
+            return "BLOCKED_TEMPORAL_INTEGRITY", "claim containment metadata differs from the rows"
     except (ValueError, KeyError):
         return "BLOCKED_TEMPORAL_INTEGRITY", "rows cannot be split 60/20/20"
     if (d.get("n_train"), d.get("n_valid"), d.get("n_hold")) != (len(train_rows), len(valid_rows), len(hold)):
@@ -200,6 +215,10 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
     claim = d["holdout_claim"]
     if not (close(claim["hold_start_ts"], start) and close(claim["hold_end_ts"], end)):
         return "BLOCKED_TEMPORAL_INTEGRITY", "claimed holdout bounds differ from the rows' holdout"
+    if not (_has_bound(claim, "study_start_ts") and _has_bound(claim, "observed_end_ts")
+            and close(claim.get("study_start_ts"), float(rows[0]["ts"]))
+            and _same_optional_bound(claim.get("observed_end_ts"), ledger.label_horizon(hold))):
+        return "BLOCKED_TEMPORAL_INTEGRITY", "claim containment metadata differs from the rows"
     state = _claim_state(d, "rank", ledger_path, start, end)
     if state:
         return state

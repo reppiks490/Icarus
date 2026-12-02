@@ -89,9 +89,14 @@ def train(rows, symbol, family, out_path, ledger_path=None, extra=None):
         return lock({**head, "status": "skipped", "reason": str(exc)})
     study, rsha = study_sha256(), rows_sha256(rows)
     start, end = float(hold[0]["ts"]), float(hold[-1]["ts"])
+    study_start = float(rows[0]["ts"])
+    observed_end = ledger.label_horizon(hold)
     ledger_path = Path(ledger_path) if ledger_path else ledger.canonical()
-    claim = ledger.claim_holdout(ledger_path, symbol, family, start, end, rsha, study, len(hold), slot="rank")
-    claim_rec = {"status": claim, "hold_start_ts": start, "hold_end_ts": end, "ledger": str(ledger_path.resolve())}
+    claim = ledger.claim_holdout(ledger_path, symbol, family, start, end, rsha, study, len(hold), slot="rank",
+                                 study_start=study_start, observed_end=observed_end)
+    claim_rec = {"status": claim, "hold_start_ts": start, "hold_end_ts": end,
+                 "study_start_ts": study_start, "observed_end_ts": observed_end,
+                 "ledger": str(ledger_path.resolve())}
     if claim not in ledger.SCORED:
         return lock({**head, "status": "blocked", "reason": f"holdout claim {claim}",
                      "holdout_claim": claim_rec, "study_sha256": study, "rows_sha256": rsha})
