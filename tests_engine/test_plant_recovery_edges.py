@@ -283,24 +283,36 @@ def test_cli_stop_refuses_a_reused_pid(tmp_path):
         child.wait(timeout=5)
 
 
-def test_cli_start_refuses_an_already_running_service(capsys):
-    # Plant.spawn raises AlreadyRunning for a live pidfile; the CLI must report
-    # that refusal and stop what it already started instead of printing a
-    # traceback. Exercised through the helper that cmd_start uses.
+def test_cli_start_refuses_an_already_running_service(tmp_path, capsys):
+    # Plant.spawn raises AlreadyRunning for a live pidfile; the CLI must refuse
+    # cleanly *without* stopping the engine the user already owns or deleting
+    # its pidfile. A fake plant whose stop() only flips a flag hid that break.
+    import icarus_plant.supervisor as supervisor_module
     from icarus_plant import cli
+    from icarus_plant.supervisor import Plant, Service
 
-    class _FakePlant:
-        def __init__(self) -> None:
-            self.services = {"engine": object()}
-            self.stopped = False
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        plant = Plant(str(tmp_path))
+        pidfile = os.path.join(str(tmp_path), "run", "engine.pid")
+        os.makedirs(os.path.dirname(pidfile), exist_ok=True)
+        supervisor_module._write_pid(pidfile, child.pid)
+        plant.add(Service(
+            name="engine", argv=[], health_url="", cwd=".", pidfile=pidfile,
+        ))
 
-        def spawn(self, _svc) -> None:
-            raise supervisor.AlreadyRunning("engine is already running as pid 4242")
-
-        def stop(self) -> None:
-            self.stopped = True
-
-    plant = _FakePlant()
-    assert cli._spawn_services(plant) == 1
-    assert plant.stopped is True
-    assert "refusing to start" in capsys.readouterr().err
+        assert cli._spawn_services(plant) == 1
+        assert child.poll() is None, "refusing to start must not stop the live engine"
+        assert os.path.isfile(pidfile), "refusing to start must not delete a live pidfile"
+        assert "refusing to start" in capsys.readouterr().err
+    finally:
+        for path in (
+            os.path.join(str(tmp_path), "run", "engine.pid"),
+            os.path.join(str(tmp_path), "run", "engine.pid.birth"),
+        ):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        child.terminate()
+        child.wait(timeout=5)

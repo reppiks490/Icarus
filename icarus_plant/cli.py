@@ -129,13 +129,18 @@ def _spawn_services(plant: Plant) -> int:
     ``Plant.spawn`` raises ``AlreadyRunning`` for a live pidfile; a bare raise
     here would surface as a CLI traceback, so stop what was started and report.
     """
+    started: list[Service] = []
     for svc in plant.services.values():
         try:
             plant.spawn(svc)
         except AlreadyRunning as ex:
             print(f"refusing to start: {ex}", file=sys.stderr)
-            plant.stop()
+            # Stop only the services this call started; never the live one
+            # that caused the refusal.
+            for done in started:
+                plant.stop_one(done)
             return 1
+        started.append(svc)
         print(f"started {svc.name} pid={svc.popen.pid if svc.popen else '?'}  {svc.health_url}")
     return 0
 
