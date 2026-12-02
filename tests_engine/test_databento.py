@@ -1488,6 +1488,9 @@ def test_doctor_roll_rule_contract_matches_adapter(monkeypatch, tmp_path):
     from datetime import date
     from icarus_engine.doctor import inspect
     monkeypatch.setenv("ICARUS_FEED", "databento")
+    monkeypatch.setenv("DATABENTO_DATASET", "GLBX.MDP3")
+    monkeypatch.setattr("icarus_engine.doctor.importlib.util.find_spec",
+                        lambda name: object() if name == "databento" else None)
     monkeypatch.setenv("DATABENTO_API_KEY", "db-test")
     monkeypatch.setenv("DATABENTO_ROLL_RULE", "n")
     rep = inspect(str(tmp_path), today=date(2026, 9, 20))
