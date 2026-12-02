@@ -107,3 +107,36 @@ def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
     # Explicit environment remains the highest-priority operational override.
     monkeypatch.setenv("ADMIN_TOKEN", "process-admin")
     assert Settings.load().admin_token == "process-admin"
+
+
+def test_bridge_defaults_are_loopback_and_fail_closed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for key in ("HOST", "WEBHOOK_SECRET", "ADMIN_TOKEN", "ALLOW_REMOTE_BIND", "ICARUS_HOME"):
+        monkeypatch.delenv(key, raising=False)
+    cfg = Settings.load()
+    assert cfg.host == "127.0.0.1"
+    assert cfg.webhook_secret == "" and cfg.admin_token == ""
+    with pytest.raises(ValueError, match="WEBHOOK_SECRET"):
+        cfg.validate_startup()
+
+
+def test_bridge_refuses_live_alpaca_before_importing_the_sdk():
+    cfg = Settings(execution_mode="mirror", alpaca_paper=False,
+                   webhook_secret="real-webhook", admin_token="real-admin")
+    with pytest.raises(ValueError, match="ALPACA_PAPER"):
+        cfg.validate_execution_authority()
+    with pytest.raises(ValueError, match="ALPACA_PAPER"):
+        cfg.validate_startup()
+    # Shadow mode is explicitly allowed to inspect a live-key configuration
+    # because it never constructs an Alpaca client or submits an order.
+    shadow = Settings(execution_mode="shadow", alpaca_paper=False,
+                      webhook_secret="real-webhook", admin_token="real-admin")
+    shadow.validate_startup()
+
+
+def test_bridge_requires_explicit_remote_bind_opt_in():
+    cfg = Settings(host="0.0.0.0", webhook_secret="real-webhook", admin_token="real-admin")
+    with pytest.raises(ValueError, match="non-loopback"):
+        cfg.validate_startup()
+    cfg.allow_remote_bind = True
+    cfg.validate_startup()

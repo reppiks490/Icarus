@@ -106,6 +106,7 @@ def split_bracket_qty(total: int, q1: float, q2: float) -> tuple[int, int]:
 # ──────────────────────────────────────────────────────────────────────
 class ExecutionEngine:
     def __init__(self, cfg: Settings, broker: Broker, journal: Journal):
+        cfg.validate_execution_authority()
         self.cfg = cfg
         self.broker = broker
         self.journal = journal

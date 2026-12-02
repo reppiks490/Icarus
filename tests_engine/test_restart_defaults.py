@@ -301,6 +301,16 @@ def test_verified_helper_can_capture_before_checkout_and_apply_on_actual_python3
         python=sys.executable if sys.version_info[:2]==(3,10) else shutil.which('python3.10')
     if not python:
         pytest.skip('set ICARUS_NATIVE_PYTHON310 for actual Python3.10 command rehearsal')
+    # ``-S`` intentionally isolates site-packages. On Windows that also hides
+    # the optional ``tzdata`` wheel, so only run this rehearsal where the
+    # interpreter has IANA zone files available in isolated mode (Linux CI, or
+    # an owner-provided Python 3.10 with OS tzdata).
+    tz_probe = subprocess.run(
+        [python, '-S', '-c', 'from zoneinfo import ZoneInfo; ZoneInfo("America/New_York")'],
+        text=True, capture_output=True, timeout=10,
+    )
+    if tz_probe.returncode:
+        pytest.skip('Python 3.10 isolated mode has no IANA timezone data (install OS tzdata)')
     values=Inputs().to_dict()
     values.update(tp1_pts=81,qty_contracts=12)
     class Handler(BaseHTTPRequestHandler):

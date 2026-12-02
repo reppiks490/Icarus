@@ -21,6 +21,7 @@ server to localhost or put it behind the tunnel with the token kept private.
 from __future__ import annotations
 
 import json
+import hmac
 import logging
 import threading
 import time
@@ -35,11 +36,50 @@ from .config import Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
+from .public_view import safe_error
 
 log = logging.getLogger("icarus_bridge")
 
+MAX_REQUEST_BYTES = 64 * 1024
+
+
+async def _bounded_body(request: Request) -> bytes:
+    """Read a request body with a hard limit, including chunked bodies."""
+    raw_length = request.headers.get("content-length")
+    if raw_length not in (None, ""):
+        try:
+            length = int(raw_length)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid Content-Length")
+        if length < 0:
+            raise HTTPException(status_code=400, detail="invalid Content-Length")
+        if length > MAX_REQUEST_BYTES:
+            raise HTTPException(status_code=413, detail="request body too large")
+    chunks = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > MAX_REQUEST_BYTES:
+            raise HTTPException(status_code=413, detail="request body too large")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _source_ip(request: Request, cfg: Settings) -> str:
+    """Use forwarding headers only from an explicitly trusted immediate peer."""
+    peer = request.client.host if request.client else ""
+    if peer and peer in cfg.trusted_proxy_ips:
+        forwarded = request.headers.get("cf-connecting-ip", "").strip()
+        if forwarded:
+            return forwarded
+        chain = request.headers.get("x-forwarded-for", "")
+        if chain:
+            return chain.split(",", 1)[0].strip()
+    return peer
+
 
 def build_broker(cfg: Settings):
+    cfg.validate_execution_authority()
     if cfg.execution_mode == "shadow":
         from .brokers.shadow import ShadowBroker
         return ShadowBroker(market_open=True)
@@ -49,6 +89,7 @@ def build_broker(cfg: Settings):
 
 def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Journal] = None) -> FastAPI:
     cfg = cfg or Settings.load()
+    cfg.validate_startup()
     journal = journal or Journal(cfg.db_path)
     broker = broker or build_broker(cfg)
     engine = ExecutionEngine(cfg, broker, journal)
@@ -86,23 +127,22 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     # ── auth ──
     def admin(authorization: str = Header(default="")) -> None:
         tok = authorization.replace("Bearer", "", 1).strip()
-        if not cfg.admin_token or tok != cfg.admin_token:
+        if not cfg.admin_token or not hmac.compare_digest(tok, cfg.admin_token):
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
     @app.post("/webhook")
     async def webhook(request: Request):
-        body = await request.body()
-        client_ip = request.client.host if request.client else ""
-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
+        body = await _bounded_body(request)
+        src_ip = _source_ip(request, cfg)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
             raise HTTPException(status_code=403, detail="source ip not allowed")
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
+            # Never persist the payload: it normally contains the webhook secret.
+            journal.log("WARN", f"webhook parse error from {src_ip}: {type(ex).__name__}: {ex}; bytes={len(body)}")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)
@@ -135,13 +175,17 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
         return {
             "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
             "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
-            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": st["last_error"],
+            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": safe_error(st.get("last_error")),
             "market": st.get("market"), "quotes": st.get("quotes", {}),
             "account": {k: acct.get(k) for k in ("equity", "cash", "buying_power", "status", "paper")},
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25),
+            # Operational logs can contain historical or rotated credentials.
+            # Only the authenticated /admin/log route may expose them.
+            "log": [{"ts": time.time(), "level": "INFO",
+                     "msg": "Logs require the admin token; open /admin/log."}],
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -150,7 +194,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "limits": {"max_position_shares": cfg.max_position_shares, "daily_loss_limit_usd": cfg.daily_loss_limit_usd,
                        "sizing_mode": cfg.sizing_mode, "notional_per_contract_usd": cfg.notional_per_contract_usd,
                        "leverage_factor": cfg.leverage_factor, "symbol_map": cfg.symbol_map},
-            "public_url": app.state.public_url or journal.get_state("public_url"), "broker_error": st.get("broker_error"),
+            "public_url": app.state.public_url or journal.get_state("public_url"),
+            "broker_error": safe_error(st.get("broker_error"), "broker error"),
         }
 
     # ── admin ──
@@ -194,7 +239,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.post("/admin/simulate", dependencies=[Depends(admin)])
     async def simulate(request: Request):
-        body = await request.body()
+        body = await _bounded_body(request)
         try:
             alert = parse_alert(body)   # secret not required on the admin path
         except AlertParseError as ex:
@@ -222,7 +267,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
 async def _json(request: Request) -> Dict[str, Any]:
     try:
-        raw = await request.body()
+        raw = await _bounded_body(request)
         return json.loads(raw) if raw else {}
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="invalid JSON")

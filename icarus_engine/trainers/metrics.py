@@ -1,6 +1,7 @@
 # Claude (Opus 5.5) — 2026-09-27. Holdout metrics shared by every slot and every validator.
 from __future__ import annotations
 import math
+import statistics
 
 ALPHA = 0.05      # one-sided significance a challenger needs against each baseline
 _EPS = 1e-15
@@ -32,9 +33,13 @@ def paired_test(d, lag=None, minimum_lag=0):
     lag = int(4 * (n / 100) ** (2 / 9)) if lag is None else lag
     lag = max(lag, minimum_lag)
     dev = [x - mean for x in d]
-    var = sum(v * v for v in dev) / n
-    for k in range(1, min(lag, n - 1) + 1):
-        var += 2 * (1 - k / (lag + 1)) * sum(dev[t] * dev[t - k] for t in range(k, n)) / n
+    # ``pvariance`` uses exact arithmetic for the constant case; a plain
+    # floating-point sum leaves a tiny non-zero variance for [-0.1] * n and
+    # turns a no-information series into astronomical certainty.
+    var = float(statistics.pvariance(d))
+    if var > 0:
+        for k in range(1, min(lag, n - 1) + 1):
+            var += 2 * (1 - k / (lag + 1)) * sum(dev[t] * dev[t - k] for t in range(k, n)) / n
     se = math.sqrt(max(var, 0.0) / n)
     if se > 0:
         z = mean / se

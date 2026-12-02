@@ -180,10 +180,30 @@ def test_plant_cli_init(tmp_path, capsys):
     assert rc == 0
     assert (tmp_path / "history" / "drop").is_dir()
     assert (tmp_path / "run").is_dir()
+    env = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "replace-me" not in env
+    values = dict(line.split("=", 1) for line in env.splitlines()
+                  if line and not line.startswith("#") and "=" in line)
+    assert len(values["WEBHOOK_SECRET"]) >= 32
+    assert len(values["ADMIN_TOKEN"]) >= 32
     out = capsys.readouterr().out
     assert "plant root" in out
     rc = plant_main(["--root", str(tmp_path), "ingest-drop"])
     assert rc == 0
+
+
+def test_plant_init_migrates_legacy_placeholder_bridge_env(tmp_path):
+    (tmp_path / ".env").write_text(
+        "WEBHOOK_SECRET=replace-me\nADMIN_TOKEN=replace-me-too\nCUSTOM=keep-me\n",
+        encoding="utf-8",
+    )
+    assert plant_main(["--root", str(tmp_path), "init"]) == 0
+    env = (tmp_path / ".env").read_text(encoding="utf-8")
+    assert "replace-me" not in env
+    assert "CUSTOM=keep-me" in env
+    values = dict(line.split("=", 1) for line in env.splitlines() if "=" in line)
+    assert len(values["WEBHOOK_SECRET"]) >= 32
+    assert len(values["ADMIN_TOKEN"]) >= 32
 
 
 def test_plant_cli_status_json_when_down(tmp_path, capsys):

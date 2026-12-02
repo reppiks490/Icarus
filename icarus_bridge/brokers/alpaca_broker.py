@@ -24,11 +24,13 @@ class AlpacaBroker:
     name = "alpaca"
 
     def __init__(self, api_key: str, secret_key: str, paper: bool = True):
+        if not paper:
+            raise ValueError("live Alpaca execution is disabled; paper=True is required")
+        if not api_key or not secret_key:
+            raise RuntimeError("ALPACA_API_KEY / ALPACA_SECRET_KEY missing")
         from alpaca.trading.client import TradingClient  # type: ignore
         from alpaca.data.historical import StockHistoricalDataClient  # type: ignore
 
-        if not api_key or not secret_key:
-            raise RuntimeError("ALPACA_API_KEY / ALPACA_SECRET_KEY missing")
         self.paper = paper
         self.tc = TradingClient(api_key, secret_key, paper=paper)
         self.dc = StockHistoricalDataClient(api_key, secret_key)

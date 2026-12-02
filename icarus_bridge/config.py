@@ -7,6 +7,10 @@ from pathlib import Path
 from typing import Dict, List
 
 
+DEFAULT_SECRETS = frozenset({"", "change-me", "change-me-too", "replace-me", "replace-me-too"})
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
 def _load_dotenv() -> None:
     try:
         from dotenv import load_dotenv  # type: ignore
@@ -84,10 +88,12 @@ class Settings:
     alpaca_paper: bool = True
 
     # ── HTTP ──
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8787
-    webhook_secret: str = "change-me"
-    admin_token: str = "change-me-too"
+    webhook_secret: str = ""
+    admin_token: str = ""
+    allow_remote_bind: bool = False
+    trusted_proxy_ips: List[str] = field(default_factory=list)
     enforce_ip_allowlist: bool = False
     allowed_ips: List[str] = field(default_factory=lambda: [
         # TradingView's published webhook source IPs
@@ -123,10 +129,12 @@ class Settings:
             alpaca_api_key=e("ALPACA_API_KEY", ""),
             alpaca_secret_key=e("ALPACA_SECRET_KEY", ""),
             alpaca_paper=_bool(e("ALPACA_PAPER"), True),
-            host=e("HOST", "0.0.0.0"),
+            host=e("HOST", "127.0.0.1"),
             port=_int(e("PORT"), 8787),
-            webhook_secret=e("WEBHOOK_SECRET", "change-me"),
-            admin_token=e("ADMIN_TOKEN", "change-me-too"),
+            webhook_secret=e("WEBHOOK_SECRET", ""),
+            admin_token=e("ADMIN_TOKEN", ""),
+            allow_remote_bind=_bool(e("ALLOW_REMOTE_BIND"), False),
+            trusted_proxy_ips=_list(e("TRUSTED_PROXY_IPS"), []),
             enforce_ip_allowlist=_bool(e("ENFORCE_IP_ALLOWLIST"), False),
             allowed_ips=_list(e("ALLOWED_IPS"), cls().allowed_ips),
             execution_mode=e("EXECUTION_MODE", "mirror").strip().lower(),
@@ -153,11 +161,32 @@ class Settings:
             s.sizing_mode = "notional"
         return s
 
+    def validate_execution_authority(self) -> None:
+        """Live broker authority is disabled; shadow mode never reaches Alpaca."""
+        if self.execution_mode != "shadow" and not self.alpaca_paper:
+            raise ValueError(
+                "live Alpaca execution is disabled: ALPACA_PAPER must be true "
+                "unless EXECUTION_MODE=shadow"
+            )
+
+    def validate_startup(self) -> None:
+        """Fail closed before a network-facing listener or broker is created."""
+        self.validate_execution_authority()
+        if self.host not in LOOPBACK_HOSTS and not self.allow_remote_bind:
+            raise ValueError(
+                "non-loopback bridge binding requires ALLOW_REMOTE_BIND=true "
+                "and a deliberately secured deployment"
+            )
+        if self.webhook_secret in DEFAULT_SECRETS:
+            raise ValueError("WEBHOOK_SECRET must be set to a non-default value before serving")
+        if self.admin_token in DEFAULT_SECRETS:
+            raise ValueError("ADMIN_TOKEN must be set to a non-default value before serving")
+
     def public_dict(self) -> dict:
         """Config view safe to show in the dashboard / MCP (no secrets)."""
         d = self.__dict__.copy()
         d["alpaca_api_key"] = ("set" if self.alpaca_api_key else "MISSING")
         d["alpaca_secret_key"] = ("set" if self.alpaca_secret_key else "MISSING")
-        d["webhook_secret"] = ("set" if self.webhook_secret not in ("", "change-me") else "DEFAULT — change it")
-        d["admin_token"] = ("set" if self.admin_token not in ("", "change-me-too") else "DEFAULT — change it")
+        d["webhook_secret"] = ("set" if self.webhook_secret not in DEFAULT_SECRETS else "DEFAULT — change it")
+        d["admin_token"] = ("set" if self.admin_token not in DEFAULT_SECRETS else "DEFAULT — change it")
         return d

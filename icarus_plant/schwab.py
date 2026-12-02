@@ -13,11 +13,36 @@ ORDER_WRITE = ("/orders", "/previeworder")
 
 def secrets_dir(root=None) -> Path:
     p = Path(plant_root(root)) / "secrets"
-    p.mkdir(parents=True, exist_ok=True)
+    p.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name != "nt":
+        os.chmod(p, 0o700)
     return p
 
 def token_path(root=None) -> Path:
     return secrets_dir(root) / "schwab_token.json"
+
+
+def _write_private(path: Path, text: str) -> None:
+    """Atomically persist a credential without inheriting a permissive umask."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name != "nt":
+        os.chmod(path.parent, 0o700)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        if os.name != "nt":
+            os.chmod(path, 0o600)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        raise
 
 def env(name: str, default: str = "") -> str:
     return (os.environ.get(name) or default).strip()
@@ -51,13 +76,16 @@ def exchange_code(code: str, root=None) -> Path:
     tok = _post_token({"grant_type": "authorization_code", "code": code, "redirect_uri": redir})
     tok["saved_at"] = time.time()
     path = token_path(root)
-    path.write_text(json.dumps(tok, indent=2), encoding="utf-8")
+    _write_private(path, json.dumps(tok, indent=2))
     return path
 
 def load_token(root=None) -> dict:
     path = token_path(root)
     if not path.is_file():
         raise FileNotFoundError(f"no token at {path}")
+    if os.name != "nt" and path.stat().st_mode & 0o077:
+        # Upgrade tokens written by older releases before reading credentials.
+        os.chmod(path, 0o600)
     return json.loads(path.read_text(encoding="utf-8"))
 
 def refresh(root=None) -> dict:
@@ -67,7 +95,7 @@ def refresh(root=None) -> dict:
         return tok
     nxt = _post_token({"grant_type": "refresh_token", "refresh_token": tok["refresh_token"]})
     nxt["saved_at"] = time.time()
-    token_path(root).write_text(json.dumps(nxt, indent=2), encoding="utf-8")
+    _write_private(token_path(root), json.dumps(nxt, indent=2))
     return nxt
 
 def request(method: str, url: str, root=None):

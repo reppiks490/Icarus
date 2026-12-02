@@ -17,9 +17,11 @@ import argparse
 import importlib.util
 import json
 import os
+import secrets
 import shutil
 import sys
 import time
+from pathlib import Path
 from typing import Optional
 
 from icarus_engine import brand
@@ -62,6 +64,26 @@ def _load_root_env(root: str) -> None:
         return
 
 
+def _write_private_env(path: str, text: str) -> None:
+    """Atomically write a plant-owned env file without a permissive umask win."""
+    temporary = f"{path}.{os.getpid()}.tmp"
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        if os.name != "nt":
+            os.chmod(path, 0o600)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 def _auto_select_feed(assets: str) -> str:
     """Select a usable default feed without routing non-CME assets to Databento."""
     asset_tokens = [item.strip() for item in str(assets or "").split(",") if item.strip()]
@@ -95,9 +117,18 @@ def cmd_init(args: argparse.Namespace) -> int:
                     shutil.copy2(s, d)
     env_src = os.path.join(repo, "icarus_bridge", ".env.example")
     env_dst = os.path.join(root, ".env")
-    if os.path.isfile(env_src) and not os.path.isfile(env_dst):
-        shutil.copy2(env_src, env_dst)
-        print(f"wrote {env_dst} (fill WEBHOOK_SECRET / Alpaca only if you run the bridge)")
+    if os.path.isfile(env_src):
+        if not os.path.isfile(env_dst):
+            shutil.copy2(env_src, env_dst)
+        # A generated local secret keeps the documented `start --bridge` path
+        # closed without making the owner hand-edit placeholders. Only exact
+        # template values are replaced, so existing custom secrets survive init.
+        template = Path(env_dst).read_text(encoding="utf-8")
+        migrated = template.replace("WEBHOOK_SECRET=replace-me", f"WEBHOOK_SECRET={secrets.token_urlsafe(32)}")
+        migrated = migrated.replace("ADMIN_TOKEN=replace-me-too", f"ADMIN_TOKEN={secrets.token_urlsafe(32)}")
+        if migrated != template:
+            _write_private_env(env_dst, migrated)
+            print(f"wrote {env_dst} (generated local bridge secrets; add Alpaca keys only if you use the bridge)")
     print(f"plant root {root}")
     print(f"  drop TV exports in {paths['history/drop']}")
     nxt = write_next_txt(root)

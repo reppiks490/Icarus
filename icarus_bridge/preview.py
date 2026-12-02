@@ -30,6 +30,7 @@ from .config import Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
+from .public_view import safe_error
 
 
 def _fill(secret: str, side: str, contracts: float, pos_after: float, prev: str, comment: str = "", px: float = 20000.0,
@@ -133,13 +134,15 @@ class Demo:
         return {
             "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
             "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
-            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": st["last_error"],
+            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": safe_error(st.get("last_error")),
             "market": st.get("market"), "quotes": st.get("quotes", {}),
             "account": {k: acct.get(k) for k in ("equity", "cash", "buying_power", "status", "paper")},
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
+            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25),
+            "log": [{"ts": time.time(), "level": "INFO",
+                     "msg": "Logs require the admin token; open /admin/log."}],
             "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -147,7 +150,7 @@ class Demo:
             "limits": {"max_position_shares": self.cfg.max_position_shares, "daily_loss_limit_usd": self.cfg.daily_loss_limit_usd,
                        "sizing_mode": self.cfg.sizing_mode, "notional_per_contract_usd": self.cfg.notional_per_contract_usd,
                        "leverage_factor": self.cfg.leverage_factor, "symbol_map": self.cfg.symbol_map},
-            "public_url": self.public_url, "broker_error": st.get("broker_error"),
+            "public_url": self.public_url, "broker_error": safe_error(st.get("broker_error"), "broker error"),
         }
 
 
