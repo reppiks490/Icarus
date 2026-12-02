@@ -1,0 +1,54 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T070500Z-update-talos-federation-health",
+  "session_id": "freebuff-20261202-talos-1",
+  "at_utc": "2026-12-02T07:05:00Z",
+  "type": "UPDATE",
+  "phase": "federation-health-and-repair-resurrection",
+  "summary": "Three token-free follow-ups completed instead of proposed. (1) DATA repair resurrection: current main f4a239dc plus only the 6c377c33 code and test hunks yields 167/167 passed in 2.851s, exactly the reverted commit's claim, so the 2026-12-01 revert was not its tests failing; the repair is restorable via git revert 368ca57f with no later conflicts. (2) Bus health: ACTIVE.md compiled 2026-10-25 while events reach 2026-11-25; recomputed from immutable events, 59 sessions have events, 34 are non-terminal (compiled says 26), with 468 repo-qualified targets and 100 held by more than one non-terminal session while collisions.json reports 0; dashboard.html, server.py and world-immersion.js are each held by 6 sessions; 27 non-terminal sessions are silent 7+ days; schema drift found (targets sometimes strings, Evidence head has no digest kind, owner_status has no stale-after). (3) Memory telemetry blast radius: no probe call sites on main; UMBRA branch gates agent_lab.run_wave and campaign.advance and ollama_review.py duplicates the probe outside the five-file suite. No bus write, no main push, no merge, no provider call, no credentials.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/audits/DATA_REPAIR_RESURRECTION_20261202.md",
+    "coordination/audits/FEDERATION_BUS_HEALTH_20261202.md",
+    "coordination/audits/MEMORY_TELEMETRY_BLAST_RADIUS_20261202.md",
+    "coordination/OWNER_DECISIONS_TALOS_20261202.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/audits/DATA_REPAIR_RESURRECTION_20261202.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/audits/FEDERATION_BUS_HEALTH_20261202.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/audits/MEMORY_TELEMETRY_BLAST_RADIUS_20261202.md"
+    }
+  ],
+  "dependencies": [
+    "commit:reppiks490/Icarus@6c377c33",
+    "commit:reppiks490/Icarus@368ca57f",
+    "commit:reppiks490/Icarus@f4a239dc",
+    "coordination:reppiks490/icarus-owner-actions@HEAD",
+    "policy:live-execution-disabled"
+  ],
+  "evidence": [
+    "scratch export of f4a239dc + only 6c377c33 code/test hunks: 167 passed, 0 failed, 2.851s (Python 3.12.3, pytest 9.2.0)",
+    "ACTIVE.md generated 2026-10-25T16:41:50Z; newest event 2026-11-25T04:21:50Z",
+    "recomputed: 59 sessions with events, 34 non-terminal, 25 terminal, 468 targets, 100 shared by >1 non-terminal session; collisions.json 0",
+    "27 of 34 non-terminal sessions have no event for >=7 days",
+    "grep over main icarus_engine/icarus_plant/tests_engine: no cgroup/meminfo probe call sites"
+  ],
+  "next_action": "Owner decisions D1-D4 in coordination/OWNER_DECISIONS_TALOS_20261202.md; lanes may consume the three audits; Talos continues with token-free reproductions.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "chatgpt-20261124-umbra-parallel-foundation",
+    "chatgpt-20261123-omnigenesis-constellation-swarm",
+    "codex-20261119-external-adapter-phase",
+    "codex-20261120-market-nocturne"
+  ]
+}

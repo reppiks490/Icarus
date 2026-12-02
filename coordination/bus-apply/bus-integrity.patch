@@ -1,0 +1,103 @@
+From 49c3898504124df8eb85aaa3625f56d8e25fde59 Mon Sep 17 00:00:00 2001
+From: "Talos (Freebuff)" <noreply@freebuff.dev>
+Date: Wed, 2 Dec 2026 06:24:40 +0000
+Subject: [PATCH] coordination: make the record tree validate so compile can
+ run again
+
+validate exits 1 before compile, so the maintenance workflow has never refreshed
+ACTIVE.md, index.json or collisions.json since 2026-10-25. Two classes remain
+after the multi-repo qualification: two 2026-11-23 OMNIGENESIS router sessions
+have PLAN events but no identity record, and two codex summaries carry 'at_utc'
+plus uppercase status instead of the completed_at_utc/result fields the validator
+reads. Identities are derived only from each session's own events and marked
+RECONSTRUCTED IDENTITY; summaries gain completed_at_utc from their existing
+at_utc and result=complete, with no content changed.
+
+The 2026-10-16 atlas-data-health orphan needs nothing: the validator retains
+orphaned history whose session ended with a COMPLETE receipt.
+---
+ ...61123-omnigenesis-router-empty-fixture.json | 18 ++++++++++++++++++
+ ...3-omnigenesis-router-regression-repair.json | 18 ++++++++++++++++++
+ .../codex-20261025-icarus-licensing.json       |  4 +++-
+ .../codex-20261120-cme-mdp-adapter.json        |  4 +++-
+ 4 files changed, 42 insertions(+), 2 deletions(-)
+ create mode 100644 coordination/sessions/chatgpt-20261123-omnigenesis-router-empty-fixture.json
+ create mode 100644 coordination/sessions/chatgpt-20261123-omnigenesis-router-regression-repair.json
+
+diff --git a/coordination/sessions/chatgpt-20261123-omnigenesis-router-empty-fixture.json b/coordination/sessions/chatgpt-20261123-omnigenesis-router-empty-fixture.json
+new file mode 100644
+index 0000000..2fa1535
+--- /dev/null
++++ b/coordination/sessions/chatgpt-20261123-omnigenesis-router-empty-fixture.json
+@@ -0,0 +1,18 @@
++{
++  "schema_version": "icarus-coordination-session-v2",
++  "session_id": "chatgpt-20261123-omnigenesis-router-empty-fixture",
++  "actor": "ChatGPT",
++  "model_family": "openai",
++  "goal": "RECONSTRUCTED IDENTITY: the bus has no sessions record for this session; this record is derived only from its own events, whose summary follows. Exact HEAD e8e42ead has 3 CI failures from a single adversarial test passing config([]) despite router strict event count 1..2000. Preserve production router and replace only invalid flat test case with a valid zero-position RECONCILE event; document and verify current HEAD.",
++  "home_repo": "reppiks490/Icarus",
++  "branch": "unrecorded-in-events",
++  "pr": null,
++  "started_at_utc": "2026-11-23T09:55:12Z",
++  "stale_after_minutes": 180,
++  "capabilities": [
++    "github"
++  ],
++  "initial_dependencies": [
++    "event:events/2026/11/23/chatgpt-20261123-omnigenesis-router-empty-fixture/20261123T095512Z-plan.json"
++  ]
++}
+diff --git a/coordination/sessions/chatgpt-20261123-omnigenesis-router-regression-repair.json b/coordination/sessions/chatgpt-20261123-omnigenesis-router-regression-repair.json
+new file mode 100644
+index 0000000..902a1e7
+--- /dev/null
++++ b/coordination/sessions/chatgpt-20261123-omnigenesis-router-regression-repair.json
+@@ -0,0 +1,18 @@
++{
++  "schema_version": "icarus-coordination-session-v2",
++  "session_id": "chatgpt-20261123-omnigenesis-router-regression-repair",
++  "actor": "ChatGPT",
++  "model_family": "openai",
++  "goal": "RECONSTRUCTED IDENTITY: the bus has no sessions record for this session; this record is derived only from its own events, whose summary follows. Exact PR503 head bdf8481 fails 4 tests because source contains literal backslash-n comment that comments out must_cancel_and_reconcile_externally report key. Repair only formatting of existing safety invariant using fresh blob SHA; add exact output schema regression; document failure and CI. No trading, Codex, broker, merge or deployment.",
++  "home_repo": "reppiks490/Icarus",
++  "branch": "unrecorded-in-events",
++  "pr": null,
++  "started_at_utc": "2026-11-23T09:02:11.890Z",
++  "stale_after_minutes": 180,
++  "capabilities": [
++    "github"
++  ],
++  "initial_dependencies": [
++    "event:events/2026/11/23/chatgpt-20261123-omnigenesis-router-regression-repair/20261123T090211Z-plan.json"
++  ]
++}
+diff --git a/coordination/summaries/codex-20261025-icarus-licensing.json b/coordination/summaries/codex-20261025-icarus-licensing.json
+index cf8e7b9..72e5fb0 100644
+--- a/coordination/summaries/codex-20261025-icarus-licensing.json
++++ b/coordination/summaries/codex-20261025-icarus-licensing.json
+@@ -22,5 +22,7 @@
+     "No download popup or automatic prohibition of lawful GitHub viewing/downloading/forking.",
+     "Third-party terms, prior grants and statutory rights remain preserved.",
+     "Only documentation changed; no runtime tests executed or full-system health claimed."
+-  ]
++  ],
++  "completed_at_utc": "2026-10-25T16:56:40Z",
++  "result": "complete"
+ }
+diff --git a/coordination/summaries/codex-20261120-cme-mdp-adapter.json b/coordination/summaries/codex-20261120-cme-mdp-adapter.json
+index 2bd3f6a..03303be 100644
+--- a/coordination/summaries/codex-20261120-cme-mdp-adapter.json
++++ b/coordination/summaries/codex-20261120-cme-mdp-adapter.json
+@@ -18,5 +18,7 @@
+     "Only six of the package exports are wrapped; the remaining exports require separate contracts/tests before any claim of full repository use.",
+     "cme.mdp is GPL (>=3); distribution and linkage review remains required."
+   ],
+-  "next_action": "Resume the broader adapters-first goal with EPAM and Syft after checking current exact files/working tree. Continue local install/adapter inventory; no repository capability integration until every known adapter passes tests and independent review."
++  "next_action": "Resume the broader adapters-first goal with EPAM and Syft after checking current exact files/working tree. Continue local install/adapter inventory; no repository capability integration until every known adapter passes tests and independent review.",
++  "completed_at_utc": "2026-11-20T11:14:32Z",
++  "result": "complete"
+ }
+-- 
+2.43.0
+

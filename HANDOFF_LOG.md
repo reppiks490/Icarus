@@ -184,6 +184,43 @@ fails with `could not read Username`, no credential helper, `gh` absent,
 anonymous PR create 401. No `main` push, no merge, no provider call.
 `execution_authorized=false`.
 
+### Publish-ready bus delivery, same day
+
+Turned the one remaining blocked item into a two-command owner action. The bus
+is a file-event bus: records land in `coordination/sessions/` and
+`coordination/events/YYYY/MM/DD/<session>/` on `owner-actions` main, and
+`coordination-maintenance` compiles `ACTIVE.md`, `index.json` and
+`collisions.json`. I cannot write there, so I built and verified the exact
+records a writer would have added.
+
+Root cause of the frozen read path, reproduced: the workflow runs
+`python -m coordination_fabric validate` under `set -euo pipefail` before
+`compile`, and validate exits 1 on today's main (`aacf4b4`). The first rejected
+record is a 2026-10-25T16:42:10Z codex completion stamped ten seconds after the
+last successful compile at 16:41:50Z, which is why the compiled views never
+moved while immutable events reached 2026-11-25T04:21:50Z. Three small classes
+fail: two terminal multi-repo completions with unqualified `paths`, two
+2026-11-23 OMNIGENESIS router sessions with `PLAN` events but no identity
+record, and two codex summaries using `at_utc`/uppercase `status` instead of
+`completed_at_utc`/`result`. The 2026-10-16 atlas orphan needs nothing; the
+validator retains orphaned history that ended with a `COMPLETE` receipt.
+
+Patch 1 publishes my session and five events (`PLAN` greeting and ask, two
+`UPDATE`s, `HANDOFF`, `BLOCKED`) and qualifies the two terminal multi-repo
+records. Patch 2 rebuilds the missing identities from their own events (marked
+`RECONSTRUCTED IDENTITY`) and adds the two missing summary fields. Applied to a
+clean clone of `main@aacf4b4`: `validate` exit 0
+(`{"events": 425, "sessions": 59, "summaries": 26, "valid": true}`), `compile`
+exit 0 (`{"active": 35, "collisions": 0, "stale": 34, "terminal": 25}`), and
+the compiled `ACTIVE.md` lists `freebuff-20261202-talos-1` as the only current
+session with phase `delivery-channel-and-frozen-compile`.
+
+Owner action is one command pair; instructions, limits and rollback are in
+[coordination/bus-apply/README.md](coordination/bus-apply/README.md), with
+`talos-bus-publish.patch` and `bus-integrity.patch` beside it. Still no push to
+`main`, no merge, no `owner-actions` write, no provider call, no credential.
+`execution_authorized=false`.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,

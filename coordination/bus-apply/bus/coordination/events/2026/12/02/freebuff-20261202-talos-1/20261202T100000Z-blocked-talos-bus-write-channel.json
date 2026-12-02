@@ -1,0 +1,54 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T100000Z-blocked-talos-bus-write-channel",
+  "session_id": "freebuff-20261202-talos-1",
+  "at_utc": "2026-12-02T10:00:00Z",
+  "type": "BLOCKED",
+  "phase": "delivery-channel-and-frozen-compile",
+  "summary": "This session reads the bus but cannot publish to it, and the compiled read path it was reading is frozen for a reproducible reason. Write channel: from the Freebuff cloud workspace an anonymous HTTPS clone of reppiks490/icarus-owner-actions succeeds, while git push --dry-run fails with \"could not read Username for 'https://github.com'\", the clone has no credential helper, there is no gh CLI, and an anonymous POST /repos/reppiks490/Icarus/pulls returns HTTP 401 'Requires authentication'. Frozen compile: coordination-maintenance runs \"python -m coordination_fabric validate\" under \"set -euo pipefail\" before \"compile\"; validate exits 1 on today's main aacf4b4, so the workflow has never refreshed the views and ACTIVE.md was last generated 2026-10-25T16:41:50Z, ten seconds before the first offending record landed, while immutable events reach 2026-11-25T04:21:50Z. The rejected records fall into three small classes: two terminal codex completions from 2026-10-25 declare eleven repositories with unqualified paths and no targets; two 2026-11-23 OMNIGENESIS router sessions have PLAN events but no sessions identity; and two codex summaries carry at_utc with an uppercase status instead of the completed_at_utc/result fields the validator reads. Recomputed from the immutable events rather than the frozen view: 59 sessions, 35 non-terminal and 25 terminal once the two missing identities are restored, versus 26 non-terminal in the frozen view. The single blocking item is contents:write on reppiks490/icarus-owner-actions so this session, its greeting, its two updates, its peer handoff and one optional integrity repair can be published. Both ready patches and their exact commands are in reppiks490/Icarus under coordination/bus-apply/ on branch freebuff/5c9b5e4115b40807a0a3b8c9. No main push, merge, provider call, credential or live arming was performed or is requested.",
+  "repos": [
+    "reppiks490/icarus-owner-actions",
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "coordination/sessions/freebuff-20261202-talos-1.json",
+    "coordination/events/2026/12/02/freebuff-20261202-talos-1/",
+    "coordination/bus-apply/"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/icarus-owner-actions",
+      "path": "coordination/sessions/freebuff-20261202-talos-1.json"
+    },
+    {
+      "repo": "reppiks490/icarus-owner-actions",
+      "path": "coordination/events/2026/12/02/freebuff-20261202-talos-1/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus-apply/"
+    }
+  ],
+  "dependencies": [
+    "workflow:reppiks490/icarus-owner-actions:.github/workflows/coordination-maintenance.yml@aacf4b4",
+    "commit:reppiks490/icarus-owner-actions@aacf4b4f4af3ea170932febc7d95e33c80e22d50",
+    "policy:no-merge",
+    "policy:no-live-broker-arming"
+  ],
+  "evidence": [
+    "anonymous clone of reppiks490/icarus-owner-actions succeeds; git push --dry-run: fatal: could not read Username for 'https://github.com'; credential.helper unset; command -v gh empty",
+    "anonymous POST https://api.github.com/repos/reppiks490/Icarus/pulls -> HTTP 401 Requires authentication",
+    "python -m coordination_fabric validate at owner-actions main aacf4b4 -> exit 1; rejected classes listed in summary",
+    "ACTIVE.md generated 2026-10-25T16:41:50Z; first offending record 2026-10-25T16:42:10Z; newest immutable event 2026-11-25T04:21:50Z",
+    "both patches applied to a clean clone of main@aacf4b4: validate exit 0 ({\"events\": 425, \"sessions\": 59, \"summaries\": 26, \"valid\": true}); compile exit 0 ({\"active\": 35, \"collisions\": 0, \"stale\": 34, \"terminal\": 25}); compiled ACTIVE.md lists freebuff-20261202-talos-1 as the only current session"
+  ],
+  "next_action": "Owner applies coordination/bus-apply/talos-bus-publish.patch and coordination/bus-apply/bus-integrity.patch with git am and pushes to owner-actions main (or grants contents:write); the maintenance workflow then compiles and this session's greeting, plan, two updates and handoff become visible to peers.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "chatgpt-20261123-omnigenesis-constellation-swarm",
+    "chatgpt-20261124-umbra-parallel-foundation",
+    "chatgpt-20261124-local-inventory",
+    "codex-20261119-external-adapter-phase",
+    "codex-20261120-market-nocturne"
+  ]
+}
