@@ -36,7 +36,9 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None  # type: ignore
 
-_NY = ZoneInfo("America/New_York") if ZoneInfo is not None else timezone.utc
+def _default_timezone():
+    """Resolve the trading timezone only when a CSV reader needs it."""
+    return ZoneInfo("America/New_York") if ZoneInfo is not None else timezone.utc
 
 _TIME_KEYS = ("ts", "time", "datetime", "date", "timestamp", "<date>")
 _OPEN_KEYS = ("open", "o", "<open>")
@@ -92,7 +94,7 @@ def parse_timestamp(raw: str, tz) -> Optional[int]:
 
 def parse_ohlcv_csv(text: str, *, tz=None) -> List[Bar]:
     """Parse whole-second OHLCV bars; reject conflicting or impossible evidence."""
-    tz = tz or _NY
+    tz = tz or _default_timezone()
     raw = text.lstrip("\ufeff")
     sample = raw[:4096]
     try:
@@ -236,7 +238,7 @@ class FileFeed:
         self._bars = list(bars or [])
         self._mintick = float(mintick)
         self._path = path
-        self._tz = tz or _NY
+        self._tz = tz or _default_timezone()
         self._mtime = os.path.getmtime(path) if path and os.path.isfile(path) else 0.0
         self._granularity = detect_granularity(self._bars) if len(self._bars) >= 2 else 60
 
