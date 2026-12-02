@@ -1,0 +1,60 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T064833Z-update-reliability-ultra3-zip-s110",
+  "session_id": "freebuff-20261201-reliability-ultra3",
+  "at_utc": "2026-12-02T06:48:33Z",
+  "type": "UPDATE",
+  "phase": "reliability-zip-and-exception-sweep",
+  "summary": "Closed the two highest-value deferred code classes across all six non-test trees. All 81 B905 zip() sites were reviewed: 71 now require equal lengths, while 10 explicitly preserve intentional unequal lengths (adjacent-point pairs and short CSV rows). All 17 S110 silent cleanup paths now log at DEBUG without changing best-effort shutdown behavior. The full suite (mcp optional module ignored) reported 4,260 passed / 284 skipped with only environment-gated failures; one real strict-zip regression in short CSV handling was found and corrected. No broker arming, live restart, provider collection or merge.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/trainers/integrity.py",
+    "icarus_engine/feeds/databento.py",
+    "icarus_engine/feeds/events.py",
+    "icarus_engine/runtime.py",
+    "icarus_bridge/journal.py",
+    "icarus_bridge/brokers/alpaca_broker.py",
+    "icarus_bridge/cli.py",
+    "tools/provider_exhaustive_collection.py",
+    "docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md",
+    "docs/reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/trainers/integrity.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/feeds/databento.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/feeds/events.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/runtime.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/brokers/alpaca_broker.py"
+    }
+  ],
+  "dependencies": [
+    "branch:freebuff/icarus-reliability-audit-and-claim"
+  ],
+  "evidence": [
+    "B905: 81 -> 0 across icarus_bridge, icarus_engine, icarus_plant, tools and studies; 71 strict=True, 10 strict=False. Shift zips such as zip(times, times[1:]) and zip(bars, bars[1:]) are intentionally non-strict.",
+    "One strict regression was caught and fixed: inspect_ohlc previously used dict(zip(fieldnames, cells)); short vendor rows must be counted as missing fields, not turned into ValueError. That site is now explicitly strict=False and test_source_data_contract passes 26 tests / 48 subtests.",
+    "S110: 17 -> 0 across the six non-test trees. Failures in Alpaca cancel/wait, journal JSON reads, feed client teardown, databento session cleanup, runtime dashboard/telemetry/detach, CLI tunnel polling and provider checkpoint decryption now log at DEBUG; no control flow changed.",
+    "Full suite (tests_engine, --ignore=test_mcp_server.py because the optional mcp module is absent): 4,260 passed, 284 skipped, 111 subtests passed. Remaining 24 failures / 31 errors are environment gates only: numpy/XGBoost absent, Windows symlink privileges, Python 3.10 restart helper, Databento SDK.",
+    "Final targeted runs: 194 passed / 1 skipped in bridge+feed+runtime+source+hygiene suites; 52 passed / 48 subtests in the final ingress/archive/source/hygiene recheck. Ruff F821,B023,B904,S101,B905,S110 is clean across all six non-test trees.",
+    "Detail: docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md section 6; no remote is configured, so commits remain local."
+  ],
+  "next_action": "Remaining non-test classes: 34 unused imports and 32 reviewed dynamic-SQL sites. Test-only locale IO (248) is unchanged. Owner must still exercise the real ngrok/cloudflared tunnel; the H1 Windows CI matrix cannot be edited under the current reservation.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

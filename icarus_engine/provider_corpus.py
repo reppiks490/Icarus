@@ -231,7 +231,7 @@ def consume_context(payload, *, source_blob_sha, available_at_ns, asof_ns, consu
             output['research'] = [dict(provider=f['provider'],record_ordinal=f['record_ordinal'],field=f['field'],
                 mean=f['statistics']['mean'],samples=f['statistics']['samples'],
                 observed_range=d['range'],dispersion_ratio=d['dispersion_ratio'],
-                description='Historical distribution summary; instrument, units and observation window unverified.') for f, d in zip(retained, diagnostics)]
+                description='Historical distribution summary; instrument, units and observation window unverified.') for f, d in zip(retained, diagnostics, strict=True)]
         else:
             output['workspaces'][consumer] = dict(features=copy.deepcopy(retained),
                 provider_statuses=statuses,historical_only=True,strategy_input_authorized=False)

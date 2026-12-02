@@ -14,10 +14,13 @@ Notes that shaped this adapter:
 from __future__ import annotations
 
 import time
+import logging
 from typing import Any, Dict, List, Optional
 
 from . import BrokerOrder, Clock
 from ..mapping import round_price
+
+log = logging.getLogger(__name__)
 
 
 class AlpacaBroker:
@@ -117,7 +120,7 @@ class AlpacaBroker:
             try:
                 self.tc.cancel_order_by_id(o.id); n += 1
             except Exception:
-                pass
+                log.debug("cancel failed for order %s", o.id, exc_info=True)
         return n
 
     def cancel_order(self, order_id: str) -> bool:
@@ -189,7 +192,7 @@ class AlpacaBroker:
                 if last.status in ("filled", "canceled", "rejected", "expired"):
                     return last
             except Exception:
-                pass
+                log.debug("poll failed for order %s", order_id, exc_info=True)
             time.sleep(0.5)
         return last or BrokerOrder(id=order_id, symbol="", side="", qty=0, kind="", status="unknown")
 

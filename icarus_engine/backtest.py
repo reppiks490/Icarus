@@ -315,7 +315,7 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
     if real_closes and path_w:
         first_close = real_closes[0]
         qty = int(spec.capital // (first_close * r.em.contract_size)) if first_close * r.em.contract_size > 0 else 0
-        for (t, _), c in zip(path_w, real_closes):
+        for (t, _), c in zip(path_w, real_closes, strict=True):
             bh_curve.append([int(t), round(spec.capital + (c - first_close) * r.em.contract_size * qty, 2)])
     rows = {
         "performance": [_row(summary, k, label, kind) for k, label, kind in PERFORMANCE_ROWS],

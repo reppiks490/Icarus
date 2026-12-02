@@ -31,7 +31,7 @@ def _vec(row, mu, sd, keys=KEYS):
     return [1.0] + [(v[j] - mu[j]) / sd[j] for j in range(len(keys))]
 
 def _dot(w, x):
-    return sum(a * b for a, b in zip(w, x))
+    return sum(a * b for a, b in zip(w, x, strict=True))
 
 def _sig(z):
     if z >= 20: return 1.0
@@ -100,7 +100,7 @@ def fit_newton(rows, keys=KEYS, l2=0.02, iters=100, tol=1e-10):
     for _ in range(iters):
         g = [0.0] * d
         H = [[0.0] * d for _ in range(d)]
-        for x, y in zip(X, Y):
+        for x, y in zip(X, Y, strict=True):
             p = _sig(_dot(w, x))
             e, s = p - y, p * (1.0 - p)
             for a in range(d):
@@ -119,7 +119,7 @@ def fit_newton(rows, keys=KEYS, l2=0.02, iters=100, tol=1e-10):
             g[a] += pen * w[a]
             H[a][a] += pen
         step = _solve(H, g)
-        w = [wi - si for wi, si in zip(w, step)]
+        w = [wi - si for wi, si in zip(w, step, strict=True)]
         if max(abs(si) for si in step) < tol:
             break
     return {"w": w, "mu": mu, "sd": sd, "features": list(keys), "slot": "logit", "fit": "newton"}

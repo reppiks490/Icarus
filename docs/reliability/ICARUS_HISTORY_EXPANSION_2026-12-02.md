@@ -84,16 +84,33 @@ and settings bounds.
 32 new tests            this wave: ingress/archive/poller/correlations/orchestration/logit
 ```
 
-`ruff --select F821,B023,B904,S101` across all six non-test trees: **clean**. Remaining
-`S110` count is 17 (feed/broker shutdown cleanups and CLI best-effort paths) and is recorded as
-a follow-up, not silently claimed as repaired.
+`ruff --select F821,B023,B904,S101` across all six non-test trees: **clean**.
+
+## 6. Zip and exception-boundary sweep (same day)
+
+- **All 81 `B905` sites are resolved**: 71 now use `strict=True`; 10 deliberately use
+  `strict=False` only where unequal lengths are the contract (adjacent-point pairs and
+  short CSV rows that must be counted rather than rejected).
+- **All production `S110` silent cleanups are resolved**: feed, runtime, bridge, broker,
+  journal, CLI and collection paths now log failures at DEBUG while preserving best-effort
+  shutdown behavior. `S110` is zero across all six non-test trees.
+- The full suite exposed one real regression from the strict sweep: a short CSV row raised
+  inside `inspect_ohlc` instead of being counted as `missing_ohlc`. That site is explicitly
+  `strict=False`, and the source-data contract suite is green again.
+- Full suite (optional `mcp` module unavailable, so that test file was ignored):
+  **4,260 passed, 284 skipped, 111 subtests passed**. The remaining 24 failures and 31 errors
+  are environment gates: missing `numpy`/XGBoost, Windows symlink privileges, the Python 3.10
+  restart helper and the Databento SDK. No non-environment failure remains.
+- Targeted post-sweep suites: **194 passed, 1 skipped** (one known Databento SDK skip/failure
+  gate), plus source-data contract **26 passed / 48 subtests**.
+
 
 ## 6. Remaining risks
 
 - **Bridge forwarding/replay semantics** now have HTTP tests but no live-tunnel integration test;
   a real ngrok/cloudflared round trip remains owner-verified.
-- **`S110` cleanups (17)**, `zip(strict=True)` (81), unused imports (34), reviewed dynamic SQL
-  (32), `S310` (32) and `S603` (14) remain deferred with reasons in the triple-analysis doc.
+- Unused imports (34), reviewed dynamic SQL (32), `S310` (32) and `S603` (14) remain deferred
+  with reasons in the triple-analysis doc. `S110` and `B905` are now zero.
 - Test-only locale IO (248 sites) is unchanged; it never runs in production but still makes some
   Windows test paths depend on the ANSI code page.
 - The dedicated Windows CI job still does not run the new test files (H1 workflow reservation).

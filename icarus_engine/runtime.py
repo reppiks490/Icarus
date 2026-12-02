@@ -20,6 +20,7 @@ import importlib.util
 import dataclasses
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -29,6 +30,8 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Deque, Dict, List, Optional, Tuple
+
+log = logging.getLogger(__name__)
 
 from .assets import AssetSpec, apply_chart_config, chart_capabilities, chart_timeframe_parts, normalize_chart_timeframe, resolve, validate_chart_config
 from .calendar import get_calendar
@@ -290,7 +293,7 @@ class Journal:
                 except Exception:
                     # Keep the previous timestamp; expiry/dirty checks make
                     # failure explicit without writing recursively to this DB.
-                    pass
+                    log.debug("dashboard publish failed", exc_info=True)
                 self._display_wake.wait(2)
                 self._display_wake.clear()
         with self._display_lifecycle_lock:
@@ -786,7 +789,7 @@ class AssetRunner:
                 )
             except Exception:
                 # Telemetry is observational only and must never break the decision path.
-                pass
+                log.debug("latency telemetry write failed", exc_info=True)
         self.bars.append(chart)
         self.last_bar_wall = time.time()
         self.overlays.append({"ts": chart.ts, "st": st["rate_st_line"], "up": st["rate_uptrend"], "tp1": st["tp1_price"], "tp2": st["tp2_price"],
@@ -1357,7 +1360,7 @@ class AssetRunner:
                 if isinstance(dataset, CorpusDataset):
                     # Native reads cannot bypass the corpus feed's same-contract
                     # gate merely because the chart aggregates those rows later.
-                    contracts = {bar.ts: identity for bar, identity in zip(dataset.bars, dataset.contract_ids)}
+                    contracts = {bar.ts: identity for bar, identity in zip(dataset.bars, dataset.contract_ids, strict=True)}
                     identities = {contracts.get(bar.ts) for bar in new}
                     if self.last_sub_ts is not None:
                         identities.add(contracts.get(self.last_sub_ts))
@@ -1921,7 +1924,7 @@ class Portfolio:
                 try:
                     detach(r.spec.ticker)
                 except Exception:
-                    pass
+                    log.debug("live detach failed during rollback", exc_info=True)
             raise
 
     def ingest_a200_research_history(self, instrument_id: str, bars, receipt, *,

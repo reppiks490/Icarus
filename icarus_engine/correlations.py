@@ -32,7 +32,7 @@ def _snapshot(sources, ticker):
     if len(timestamps) != len(closes) or len(timestamps) > 2000:
         raise ValueError("invalid bounded hourly series")
     points = []
-    for ts, close in zip(timestamps, closes):
+    for ts, close in zip(timestamps, closes, strict=True):
         if type(ts) is not int or ts < 0:
             raise ValueError("invalid source timestamp")
         if ts % 3600 or ts + 3600 > min(clock, received // 10**9) or close is None:

@@ -962,7 +962,7 @@ class PaperWorkspaceManager:
             rows.append(row)
             ledgers.append(ledger)
         accounting = validate_paper_pnl(ledgers, as_of_ts=now)
-        for row, validated in zip(rows, accounting["profiles"]):
+        for row, validated in zip(rows, accounting["profiles"], strict=True):
             for field in ("realized_pnl", "open_pnl", "total_pnl"):
                 row["pnl"][field] = validated[field]
             row["pnl"]["paper_pnl"] = validated["realized_pnl"]

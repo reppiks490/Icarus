@@ -126,7 +126,7 @@ def reconcile_experts(
     if max(weights)/sw > 0.65:
         output["reason"] = "one_expert_dominates"
         return output
-    output["consensus"] = math.fsum(w*c.predicted_probability for w, (_, c) in zip(weights, accepted))/sw
+    output["consensus"] = math.fsum(w*c.predicted_probability for w, (_, c) in zip(weights, accepted, strict=True))/sw
     output["status"] = "RESEARCH_CONSENSUS_UNCALIBRATED"
     output["reason"] = "independent_prior_verified_experts;ensemble_needs_own_prequential_calibration"
     return output

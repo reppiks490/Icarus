@@ -77,7 +77,7 @@ def _corr(a: Sequence[float], b: Sequence[float]) -> float:
     sx, sy = _std(x), _std(y)
     if sx <= EPS or sy <= EPS:
         return 0.0
-    return _clip(sum((u - mx) * (v - my) for u, v in zip(x, y)) / (n * sx * sy), -1.0, 1.0)
+    return _clip(sum((u - mx) * (v - my) for u, v in zip(x, y, strict=True)) / (n * sx * sy), -1.0, 1.0)
 
 
 def _softmax_negative(costs: Sequence[float], temperature: float = 1.0) -> list[float]:
@@ -104,7 +104,7 @@ def _solve_linear(a: list[list[float]], b: list[float]) -> list[float] | None:
     n = len(a)
     if not n or any(len(row) != n for row in a) or len(b) != n:
         return None
-    m = [list(map(float, row)) + [float(rhs)] for row, rhs in zip(a, b)]
+    m = [list(map(float, row)) + [float(rhs)] for row, rhs in zip(a, b, strict=True)]
     for col in range(n):
         pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
         if abs(m[pivot][col]) <= 1e-14:
@@ -118,7 +118,7 @@ def _solve_linear(a: list[list[float]], b: list[float]) -> list[float] | None:
             f = m[r][col]
             if abs(f) <= EPS:
                 continue
-            m[r] = [x - f * y for x, y in zip(m[r], m[col])]
+            m[r] = [x - f * y for x, y in zip(m[r], m[col], strict=True)]
     return [m[i][-1] for i in range(n)]
 
 
@@ -130,7 +130,7 @@ def _ridge_fit(rows: Sequence[Sequence[float]], target: Sequence[float], ridge: 
         return None
     xtx = [[0.0] * p for _ in range(p)]
     xty = [0.0] * p
-    for row, y in zip(rows, target):
+    for row, y in zip(rows, target, strict=True):
         for i in range(p):
             xty[i] += row[i] * y
             for j in range(p):
@@ -442,18 +442,18 @@ class ChronofoldEngine:
         vectors.append(vec)
         if len(vectors) < 4:
             return {"status": "warming", "distance": 0.0, "curvature": 0.0, "metric_diag": [1.0] * len(vec)}
-        cols = list(zip(*vectors))
+        cols = list(zip(*vectors, strict=True))
         variances = [max(_std(list(c)) ** 2, 1e-6) for c in cols]
         metric = [1.0 / v for v in variances]
         prev = vectors[-2]
-        delta = [a - b for a, b in zip(vec, prev)]
-        distance = math.sqrt(sum(w * d * d for w, d in zip(metric, delta)))
+        delta = [a - b for a, b in zip(vec, prev, strict=True)]
+        distance = math.sqrt(sum(w * d * d for w, d in zip(metric, delta, strict=True)))
         prev2 = vectors[-3]
-        v1 = [b - a for a, b in zip(prev2, prev)]
+        v1 = [b - a for a, b in zip(prev2, prev, strict=True)]
         v2 = delta
         a1, a2 = math.sqrt(sum(x * x for x in v1)), math.sqrt(sum(x * x for x in v2))
         if a1 > EPS and a2 > EPS:
-            cosine = _clip(sum(x * y for x, y in zip(v1, v2)) / (a1 * a2), -1.0, 1.0)
+            cosine = _clip(sum(x * y for x, y in zip(v1, v2, strict=True)) / (a1 * a2), -1.0, 1.0)
             curvature = math.acos(cosine) / math.pi
         else:
             curvature = 0.0
@@ -480,7 +480,7 @@ class ChronofoldEngine:
             return {"status": "warming", "eigenvalue": None, "mode": "UNKNOWN"}
         x, y = rets[:-1], rets[1:]
         den = sum(v * v for v in x)
-        lam = sum(a * b for a, b in zip(x, y)) / den if den > EPS else 0.0
+        lam = sum(a * b for a, b in zip(x, y, strict=True)) / den if den > EPS else 0.0
         if abs(lam) < 0.15:
             mode = "FAST_DECAY"
         elif lam >= 0.85:
@@ -496,7 +496,7 @@ class ChronofoldEngine:
         if len(h) < 3:
             return {"status": "warming", "level1": [], "level2": []}
         pts = [[x.ret * 1000.0, x.pulse, x.regime] for x in h]
-        inc = [[b[j] - a[j] for j in range(3)] for a, b in zip(pts[:-1], pts[1:])]
+        inc = [[b[j] - a[j] for j in range(3)] for a, b in zip(pts[:-1], pts[1:], strict=False)]
         l1 = [sum(d[j] for d in inc) for j in range(3)]
         l2 = []
         for i in range(3):
@@ -565,14 +565,14 @@ class ChronofoldEngine:
         beta = _ridge_fit(rows, target)
         if beta is None:
             return {"status": "singular", "laws": []}
-        preds = [sum(c * x for c, x in zip(beta, row)) for row in rows]
-        mse = _mean([(a - b) ** 2 for a, b in zip(preds, target)])
+        preds = [sum(c * x for c, x in zip(beta, row, strict=True)) for row in rows]
+        mse = _mean([(a - b) ** 2 for a, b in zip(preds, target, strict=True)])
         baseline = _mean([(y - _mean(target)) ** 2 for y in target])
         skill = _clip(1.0 - mse / max(baseline, EPS), -1.0, 1.0)
         labels = ["intercept", "lag_return", "pulse", "regime", "causal_pressure"]
         law = {
-            "equation": "dX/dχ = " + " + ".join(f"{c:.5g}*{name}" for c, name in zip(beta, labels)),
-            "coefficients": dict(zip(labels, beta)),
+            "equation": "dX/dχ = " + " + ".join(f"{c:.5g}*{name}" for c, name in zip(beta, labels, strict=True)),
+            "coefficients": dict(zip(labels, beta, strict=True)),
             "mse": mse,
             "relative_skill": skill,
             "samples": len(target),
@@ -580,7 +580,7 @@ class ChronofoldEngine:
         variants = []
         for keep in (2, 3, 4, 5):
             pred = [sum(beta[j] * row[j] for j in range(keep)) for row in rows]
-            vmse = _mean([(a - b) ** 2 for a, b in zip(pred, target)])
+            vmse = _mean([(a - b) ** 2 for a, b in zip(pred, target, strict=True)])
             fitness = -(vmse + keep * 1e-4)
             variants.append({"terms": labels[:keep], "fitness": fitness, "mse": vmse})
         variants.sort(key=lambda x: x["fitness"], reverse=True)
@@ -592,9 +592,9 @@ class ChronofoldEngine:
             return {"status": "warming", "distance_sigma": None, "reality_fracture": False}
         current = vectors[-1]
         prior = vectors[:-1]
-        cols = list(zip(*prior))
+        cols = list(zip(*prior, strict=True))
         z2 = 0.0
-        for x, col in zip(current, cols):
+        for x, col in zip(current, cols, strict=True):
             mu, sig = _mean(list(col)), _std(list(col))
             z2 += ((x - mu) / max(sig, 1e-4)) ** 2
         distance = math.sqrt(z2 / max(1, len(current)))
@@ -705,10 +705,10 @@ class ChronofoldEngine:
             if len(paths) < 24:
                 paths.append(path)
         weights = _softmax_negative(costs, temperature=2.0)
-        for label, w in zip(raw_cluster, weights):
+        for label, w in zip(raw_cluster, weights, strict=True):
             clusters[label] += w
-        expected = sum(r * w for r, w in zip(terminals, weights))
-        ordered = sorted(zip(terminals, weights), key=lambda x: x[0])
+        expected = sum(r * w for r, w in zip(terminals, weights, strict=True))
+        ordered = sorted(zip(terminals, weights, strict=True), key=lambda x: x[0])
         def weighted_q(q: float) -> float:
             acc = 0.0
             for value, weight in ordered:

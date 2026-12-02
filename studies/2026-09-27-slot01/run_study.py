@@ -78,12 +78,12 @@ def paired(report, artifact, labeled):
     train_rows, _, hold = xgb_slot.slices(labeled)
     raw = [float(v) for v in booster.predict(xgb_slot.matrix(xgb, np, hold, labels=False))]
     lm = logit.fit_newton(train_rows)
-    d = [_loss(p, r["y"]) - _loss(logit.predict_sign(lm, r)[1], r["y"]) for p, r in zip(raw, hold)]
+    d = [_loss(p, r["y"]) - _loss(logit.predict_sign(lm, r)[1], r["y"]) for p, r in zip(raw, hold, strict=True)]
     n = len(d)
     mean = sum(d) / n
     sd = math.sqrt(sum((x - mean) ** 2 for x in d) / (n - 1)) if n > 1 else 0.0
     z = mean / (sd / math.sqrt(n)) if sd > 0 else 0.0
-    hits = sum(1 for p, r in zip(raw, hold) if (1 if p >= 0.5 else -1) == r["y"])
+    hits = sum(1 for p, r in zip(raw, hold, strict=True) if (1 if p >= 0.5 else -1) == r["y"])
     return {"n_hold": n, "mean_logloss_diff_vs_logit": mean, "sd": sd, "z": z, "p_one_sided": _phi(z),
             "holdout_acc_wilson95": _wilson(hits, n)}
 
@@ -124,7 +124,7 @@ def run():
               f"{r.get('incremental_value_status', '-'):<5} {rec.get('qualification', ['-'])[0]}", flush=True)
     fitted = [i for i, s in enumerate(studies) if "paired" in s]
     rejected = bh([studies[i]["paired"]["p_one_sided"] for i in fitted]) if fitted else []
-    for i, rej in zip(fitted, rejected):
+    for i, rej in zip(fitted, rejected, strict=True):
         studies[i]["bh_significant_q10"] = rej
     out = {"study": "2026-09-27-slot01", "repo_revision": xgb_slot.revision(), "q": Q,
            "n_selected": len(chosen), "n_fitted": len(fitted), "excluded": excluded, "studies": studies,

@@ -13,7 +13,7 @@ def _sign(x):
 def floored_stamps(cand):
     """True when stamps look like TradingView's range/renko/tick exports: the minute floor plus a millisecond
     counter (fractional seconds, or two bars sharing a stamp). Such a stamp says only which minute a bar opened in."""
-    return any(b["ts"] % 1 for b in cand) or any(b["ts"] == a["ts"] for a, b in zip(cand, cand[1:]))
+    return any(b["ts"] % 1 for b in cand) or any(b["ts"] == a["ts"] for a, b in zip(cand, cand[1:], strict=False))
 
 def completed_before(cand, decision_ts, floored=False):
     """Index of the last candidate bar that had closed by decision_ts, or None. A bar is known to be closed once

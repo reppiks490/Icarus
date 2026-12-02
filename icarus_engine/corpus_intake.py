@@ -169,7 +169,7 @@ def _bar_checksum(bars, contracts) -> str:
         raise ValueError("dataset rows and contract identities must be immutable matching tuples")
     previous = None
     rows = []
-    for bar, contract in zip(bars, contracts):
+    for bar, contract in zip(bars, contracts, strict=True):
         if type(bar) is not Bar or type(bar.ts) is not int or bar.ts % NATIVE_INTERVAL_SECONDS:
             raise ValueError("invalid normalized dataset bar")
         if previous is not None and bar.ts <= previous:
@@ -350,7 +350,7 @@ def load_vault_bars(restored_dir, manifest_path, cache_name, filename, *, source
         raise ValueError("invalid CSV") from exc
     if not retained:
         raise ValueError("no closed bars available at consumer clock")
-    bars, contracts = zip(*retained)
+    bars, contracts = zip(*retained, strict=True)
     bars_digest = _bar_checksum(tuple(bars), tuple(contracts))
     known_contracts = sum(contract is not None for contract in contracts)
     contract_status = "COMPLETE" if known_contracts == len(contracts) else "PARTIAL" if known_contracts else "UNKNOWN"
@@ -439,7 +439,7 @@ class CorpusFeed:
         if interval == NATIVE_INTERVAL_SECONDS:
             return self._feed.candles(symbol, interval, start, end)
         grouped = {}
-        for bar, contract in zip(self.dataset.bars, self.dataset.contract_ids):
+        for bar, contract in zip(self.dataset.bars, self.dataset.contract_ids, strict=True):
             if start <= bar.ts < end:
                 grouped.setdefault(bar.ts // interval * interval, []).append((bar.ts, contract))
         complete = set()

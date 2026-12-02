@@ -30,7 +30,7 @@ def _pearson(x, y):
     sy = sum((v - my) ** 2 for v in y)
     if sx == 0 or sy == 0:
         return None
-    cov = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    cov = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True))
     value = cov / math.sqrt(sx * sy)
     return max(-1.0, min(1.0, value))
 

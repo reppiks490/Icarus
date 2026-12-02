@@ -7,6 +7,7 @@ import argparse
 import base64
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -18,6 +19,8 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit, parse_qsl, quote
+
+log = logging.getLogger(__name__)
 
 def write_exclusive(path,data):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -288,7 +291,8 @@ def cycle(root,operations,env,*,run_id,request_budget=20,fetch=request,delay_sec
                 saved=decrypt(checkpoint.read_bytes(),provider,'checkpoint',provider,env)
                 directory=root/'.provider_collection_cache';directory.mkdir(parents=True,exist_ok=True)
                 (directory/'coverage.sqlite').write_bytes(base64.b64decode(saved['sqlite']))
-            except Exception:pass # Key rotation or damaged checkpoint is visible through fresh catalog counts.
+            except Exception: # Key rotation or damaged checkpoint is visible through fresh catalog counts.
+                log.debug("checkpoint decrypt/write failed", exc_info=True)
     db=database(root);seed(db,operations)
     db.execute('UPDATE jobs SET initial_path=path,initial_params=params WHERE initial_path IS NULL');db.commit()
     # Refresh daily and retry denied endpoints weekly; never erase the historical attempt receipts.

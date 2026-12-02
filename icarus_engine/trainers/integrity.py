@@ -77,7 +77,9 @@ def inspect_ohlc(path, *, raw_bytes=None, drop_trailing=True):
     for cells in raw_rows:
         # Duplicate keys are safe only for the selected feature groups proven
         # identical above. Every other selected duplicate still blocks admission.
-        row = dict(zip(fieldnames, cells))
+        # Short CSV rows are counted as missing fields below, not rejected
+        # outright; strict zip would turn that report into an exception.
+        row = dict(zip(fieldnames, cells, strict=False))
         record = normalize_timestamp(row.get(t_k))
         if record is None:
             counts["unparseable_time"] += 1
@@ -127,7 +129,7 @@ def inspect_ohlc(path, *, raw_bytes=None, drop_trailing=True):
     counts["trailing_dropped"] = 1 if bars and drop_trailing else 0
     if drop_trailing and bars:
         bars = bars[:-1]
-    steps = [b["ts"] - a["ts"] for a, b in zip(bars, bars[1:])]
+    steps = [b["ts"] - a["ts"] for a, b in zip(bars, bars[1:], strict=False)]
     blocked = []
     if ambiguous:
         blocked.append("ambiguous OHLC/feature columns: " + ', '.join(ambiguous))

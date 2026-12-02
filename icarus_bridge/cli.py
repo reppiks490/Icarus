@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import re
 import shutil
@@ -17,6 +18,8 @@ import sys
 import threading
 import time
 from typing import Optional
+
+log = logging.getLogger(__name__)
 
 from icarus_engine import brand
 from icarus_engine.process_launch import background_kwargs
@@ -38,7 +41,7 @@ def _ngrok_public_url(timeout: float = 20.0) -> Optional[str]:
                 if url.startswith("https://"):
                     return url
         except Exception:
-            pass
+            log.debug("tunnel URL poll failed", exc_info=True)
         time.sleep(1.0)
     return None
 

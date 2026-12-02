@@ -68,7 +68,7 @@ def read_persisted_trades(journal, *, as_of_ts):
         return [], 'LEDGER_TOO_LARGE'
     trades = []
     for values in raw:
-        row = dict(zip(_COLUMNS, values))
+        row = dict(zip(_COLUMNS, values, strict=True))
         entry, exit_, profit = row['entry_ts'], row['exit_ts'], row['profit']
         integer_fields = {'id': 1, 'qty': 1, 'piece': 0, 'run_id': 0,
                           'lot_id': 0, 'entry_qty': 0, 'bars': 0}

@@ -72,7 +72,7 @@ def _tail(dataset, rows):
     """Use the latest observed contract without retrospectively shifting prices."""
     if not rows:
         return [], 0, "NO_ROWS"
-    contracts = dict(zip((bar.ts for bar in dataset.bars), dataset.contract_ids))
+    contracts = dict(zip((bar.ts for bar in dataset.bars), dataset.contract_ids, strict=True))
     last = contracts[rows[-1].ts]
     if last is None:
         return rows, 0, "CONTRACT_ID_UNAVAILABLE"

@@ -6,10 +6,13 @@ Single-writer friendly (WAL mode); the MCP process only reads or writes the
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import threading
 import time
 from typing import Any, Dict, List, Optional
+
+log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS alerts (
@@ -112,7 +115,7 @@ class Journal:
                 try:
                     r[k] = json.loads(r[k]) if r[k] else {}
                 except Exception:
-                    pass
+                    log.debug("unreadable %s JSON on alert %s", k, r.get("id"), exc_info=True)
         return rows
 
     def recent_dedup_keys(self, window_sec: float) -> List[str]:
@@ -124,7 +127,7 @@ class Journal:
                 d = json.loads(r["raw"])
                 keys.append(str(d.get("_dedup_key", "")))
             except Exception:
-                pass
+                log.debug("unreadable dedup key in alert history", exc_info=True)
         return keys
 
     # ── orders ──

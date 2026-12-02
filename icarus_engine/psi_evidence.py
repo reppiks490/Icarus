@@ -312,9 +312,9 @@ class PsiEvidenceLedger:
             values = [float(row["value"]) for row in rows]
             weights = [max(0.0, float(row["confidence"])) for row in rows]
             total = sum(weights)
-            mean = sum(v * w for v, w in zip(values, weights)) / total if total > 0 else sum(values) / len(values)
+            mean = sum(v * w for v, w in zip(values, weights, strict=True)) / total if total > 0 else sum(values) / len(values)
             variance = (
-                sum(w * (v - mean) ** 2 for v, w in zip(values, weights)) / total
+                sum(w * (v - mean) ** 2 for v, w in zip(values, weights, strict=True)) / total
                 if total > 0 else sum((v - mean) ** 2 for v in values) / len(values)
             )
             spread = max(values) - min(values) if values else 0.0

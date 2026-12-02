@@ -66,7 +66,7 @@ def _operation_path_match(operation_path: str, candidate_path: str) -> str | Non
     if len(operation_parts) != len(candidate_parts):
         return None
     has_template = False
-    for operation_part, candidate_part in zip(operation_parts, candidate_parts):
+    for operation_part, candidate_part in zip(operation_parts, candidate_parts, strict=True):
         if re.fullmatch(r"\{[A-Za-z_][A-Za-z0-9_.-]*\}", operation_part):
             if not candidate_part:
                 return None

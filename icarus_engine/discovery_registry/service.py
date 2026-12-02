@@ -94,7 +94,7 @@ class DiscoveryRegistryService:
                     return ImportSummary(**saved)
             self.store.record_snapshot(completed)
             self.store.record_entries(snapshot.snapshot_id, entries)
-            for record, entry, decision in zip(records, entries, decisions):
+            for record, entry, decision in zip(records, entries, decisions, strict=True):
                 old = self.store.candidate(record.candidate_id)
                 if old is not None:
                     # Metadata import must never reset qualification, disposition or manual policy.

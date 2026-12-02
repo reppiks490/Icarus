@@ -128,7 +128,7 @@ def make_bar_batch_receipt(
                     and wall_delta == timedelta(seconds=interval_seconds))
 
         if any(later - earlier < interval_seconds and not is_dst_shortened_calendar_interval(earlier, later)
-               for earlier, later in zip(expected, expected[1:])):
+               for earlier, later in zip(expected, expected[1:], strict=False)):
             raise ValueError("expected bar timestamps cannot be closer than the declared interval")
     observed = str(observed_provider_symbol) if observed_provider_symbol else None
     if observed is not None and observed.upper() != expected_provider_symbol.upper():

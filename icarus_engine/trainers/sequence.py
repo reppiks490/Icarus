@@ -98,7 +98,7 @@ def causal_sequence_rows(
         raise ValueError("invalid sequence bounds")
 
     timestamps = [_finite(row.get("ts"), "ts") for row in rows]
-    for left, right in zip(timestamps, timestamps[1:]):
+    for left, right in zip(timestamps, timestamps[1:], strict=False):
         if right <= left:
             raise ValueError("sequence rows must have strictly increasing timestamps")
 

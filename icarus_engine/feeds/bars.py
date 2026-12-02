@@ -154,7 +154,7 @@ def detect_granularity(bars: List[Bar]) -> int:
     """Median positive delta, snapped to a common bar size (seconds)."""
     if len(bars) < 2:
         return 60
-    deltas = [b.ts - a.ts for a, b in zip(bars, bars[1:]) if b.ts > a.ts]
+    deltas = [b.ts - a.ts for a, b in zip(bars, bars[1:], strict=False) if b.ts > a.ts]
     if not deltas:
         return 60
     med = int(statistics.median(deltas))

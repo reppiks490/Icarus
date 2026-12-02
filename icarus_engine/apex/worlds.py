@@ -64,7 +64,7 @@ class WorldPopulation:
         if total<=0: raise ValueError("branches require positive weight_share")
         del self._worlds[world_id]
         ids=[]
-        for i,(b,share) in enumerate(zip(branches,shares)):
+        for i,(b,share) in enumerate(zip(branches,shares, strict=True)):
             state=deepcopy(dict(b.get("state") or parent["state"])); assumptions=deepcopy(list(parent["assumptions"]))+deepcopy(list(b.get("assumptions") or []))
             semantic={"state":state,"assumptions":assumptions,"parent":world_id,"ordinal":i}
             wid=hashlib.sha256(json.dumps(semantic,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()[:24]

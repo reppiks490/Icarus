@@ -116,6 +116,11 @@ fail, restore the file, compare sha256.
 | `S608` dynamic SQL | 32 | reviewed: identifiers are closed constants or allow-listed, values are bound |
 | `S310`/`S603` | 34 / 14 | external provider URLs/subprocesses; subprocess calls are argument lists, urllib calls carry timeouts |
 
+**Update 2026-12-02:** the `B905` and `S110` classes above are now zero. All 81 `zip()` sites
+were reviewed per site (71 strict, 10 explicit non-strict for adjacent pairs/short CSV rows),
+and the swallowed cleanup paths now log at DEBUG. The full-suite evidence and the one strict
+regression it caught (short CSV rows) are in `ICARUS_HISTORY_EXPANSION_2026-12-02.md`.
+
 ## 4. Residual risks and follow-ups
 
 - **H1 (reserved):** `.github/workflows/test.yml` still lists tests manually per OS, so the nine
@@ -131,5 +136,5 @@ fail, restore the file, compare sha256.
   and `python3.10` on this host cannot see tzdata. None are product defects.
 - **History expansion:** the follow-up pass over all 4,827 commits, the day-one bridge ingress
   and previously untested modules is recorded in `ICARUS_HISTORY_EXPANSION_2026-12-02.md`.
-- **Deferred classes** in the table above; `zip(strict=True)` is the highest-value next sweep,
-  ideally module by module with tests that assert equal lengths.
+- **Deferred classes** in the table above; unused imports and reviewed dynamic SQL are the
+  remaining non-test sweep candidates. `B905` and `S110` are closed.

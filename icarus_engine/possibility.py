@@ -132,7 +132,7 @@ def _corr(a: Sequence[float], b: Sequence[float]) -> float | None:
     vy = sum((v - my) ** 2 for v in y)
     if vx <= 1e-18 or vy <= 1e-18:
         return None
-    cov = sum((u - mx) * (v - my) for u, v in zip(x, y))
+    cov = sum((u - mx) * (v - my) for u, v in zip(x, y, strict=True))
     return _clamp(cov / math.sqrt(vx * vy))
 
 
@@ -293,7 +293,7 @@ class PossibilityEngine:
         with self._lock:
             receipts = self._evidence_ledger.record_many(normalized)
             inserted = sum(int(bool(receipt.get("inserted"))) for receipt in receipts)
-            for row, receipt in zip(normalized, receipts):
+            for row, receipt in zip(normalized, receipts, strict=True):
                 self._external[asset][row["feature"]] = dict(receipt)
                 stored[row["feature"]] = dict(receipt)
 
@@ -907,8 +907,8 @@ class PossibilityEngine:
                 confidences = [_clamp(float(row["confidence"]), 0.0, 1.0) for row in candidates]
                 total_weight = sum(confidences)
                 if total_weight > 0:
-                    fused_value = sum(v * w for v, w in zip(values, confidences)) / total_weight
-                    variance = sum(w * (v - fused_value) ** 2 for v, w in zip(values, confidences)) / total_weight
+                    fused_value = sum(v * w for v, w in zip(values, confidences, strict=True)) / total_weight
+                    variance = sum(w * (v - fused_value) ** 2 for v, w in zip(values, confidences, strict=True)) / total_weight
                     mean_confidence = sum(confidences) / len(confidences)
                 else:
                     fused_value = _mean(values)

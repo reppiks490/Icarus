@@ -782,10 +782,10 @@ class PulseStrategy:
         rej_prevcandle_bull = _l < l[1] and _c > l[1] and _rej_lower_wick >= i.rej_min_wick_ratio
         rej_prevcandle_bear = _h > h[1] and _c < h[1] and _rej_upper_wick >= i.rej_min_wick_ratio
         rej_swing_bull = sweep_low; rej_swing_bear = sweep_high
-        rej_fvg_bull = any(_l <= t_ and _l >= b_ and _c > t_ and _rej_lower_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.fvg_bull_t, self.fvg_bull_b))
-        rej_fvg_bear = any(_h >= b_ and _h <= t_ and _c < b_ and _rej_upper_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.fvg_bear_t, self.fvg_bear_b))
-        rej_ob_bull = any(_l <= t_ and _l >= b_ and _c > t_ and _rej_lower_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.ob_bull_top, self.ob_bull_bot))
-        rej_ob_bear = any(_h >= b_ and _h <= t_ and _c < b_ and _rej_upper_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.ob_bear_top, self.ob_bear_bot))
+        rej_fvg_bull = any(_l <= t_ and _l >= b_ and _c > t_ and _rej_lower_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.fvg_bull_t, self.fvg_bull_b, strict=True))
+        rej_fvg_bear = any(_h >= b_ and _h <= t_ and _c < b_ and _rej_upper_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.fvg_bear_t, self.fvg_bear_b, strict=True))
+        rej_ob_bull = any(_l <= t_ and _l >= b_ and _c > t_ and _rej_lower_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.ob_bull_top, self.ob_bull_bot, strict=True))
+        rej_ob_bear = any(_h >= b_ and _h <= t_ and _c < b_ and _rej_upper_wick >= i.rej_min_wick_ratio for t_, b_ in zip(self.ob_bear_top, self.ob_bear_bot, strict=True))
         R = self._rej
         def _tick(key: str, fired: bool) -> None:
             R[key] = 0 if fired else (R[key] + 1 if R[key] < 999 else 999)
@@ -1371,8 +1371,8 @@ class PulseStrategy:
             "bos_bull": bos_bull, "bos_bear": bos_bear, "choch_bull": choch_bull, "choch_bear": choch_bear,
             "sweep_high": sweep_high, "sweep_low": sweep_low, "cisd_bull": cisd_bull, "cisd_bear": cisd_bear,
             "rej_cluster_bull": rej_cluster_bull, "rej_cluster_bear": rej_cluster_bear,
-            "zones_d": [[t_, b_, sc] for t_, b_, sc in zip(self.d_top, self.d_bot, self.d_score)],
-            "zones_s": [[t_, b_, sc] for t_, b_, sc in zip(self.s_top, self.s_bot, self.s_score)],
+            "zones_d": [[t_, b_, sc] for t_, b_, sc in zip(self.d_top, self.d_bot, self.d_score, strict=True)],
+            "zones_s": [[t_, b_, sc] for t_, b_, sc in zip(self.s_top, self.s_bot, self.s_score, strict=True)],
             "mp_poc": mp_poc, "mp_vah": mp_vah, "mp_val": mp_val,
             "tide_hi": tide_hi, "tide_lo": tide_lo, "tide_broke_above": self.tide_broke_above, "tide_broke_below": self.tide_broke_below,
             "tide_inrange_closes": self.tide_inrange_closes, "tide_signal_bull": tide_signal_bull, "tide_signal_bear": tide_signal_bear,

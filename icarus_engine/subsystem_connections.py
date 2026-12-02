@@ -70,7 +70,7 @@ def _metadata(symbol, summary, captured_at_ns, now_ns):
     else:
         row["capture_age_seconds"] = (now_ns - captured_at_ns) / 1e9
         row["cache_state"] = "OBSERVED"
-    for source, target in zip(("poll_age", "bar_age", "price_age"), _AGES):
+    for source, target in zip(("poll_age", "bar_age", "price_age"), _AGES, strict=True):
         value = summary.get(source)
         row[target] = None
         if value is not None:

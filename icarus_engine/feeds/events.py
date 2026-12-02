@@ -17,6 +17,7 @@ import collections
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+import logging
 import math
 import os
 import queue
@@ -25,6 +26,8 @@ import time
 import urllib.parse
 import urllib.request
 from typing import Deque, List, Optional
+
+log = logging.getLogger(__name__)
 
 from ..microstructure import TradeEvent
 from ..pine.timeframe import Bar
@@ -261,7 +264,7 @@ class DatabentoContinuousEvents:
                 if self._client is not None:
                     self._client.terminate()
             except Exception:
-                pass
+                log.debug("client terminate failed after queue overflow", exc_info=True)
             return
         self._last_key = key
         self._last_event_ns = event.event_ns
@@ -329,7 +332,7 @@ class DatabentoContinuousEvents:
                         try:
                             client.terminate()
                         except Exception:
-                            pass
+                            log.debug("client terminate failed after stop failure", exc_info=True)
                 self._client = None
 
     def start(self) -> None:
@@ -351,7 +354,7 @@ class DatabentoContinuousEvents:
                 try:
                     client.terminate()
                 except Exception:
-                    pass
+                    log.debug("client terminate failed during stop", exc_info=True)
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=3)
 

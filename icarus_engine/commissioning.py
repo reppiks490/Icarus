@@ -64,7 +64,7 @@ def _corr(xs: list[float], ys: list[float]) -> float | None:
     vy = sum((v - my) ** 2 for v in y)
     if vx <= EPS or vy <= EPS:
         return None
-    return _clip(sum((a - mx) * (b - my) for a, b in zip(x, y)) / math.sqrt(vx * vy), -1.0, 1.0)
+    return _clip(sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True)) / math.sqrt(vx * vy), -1.0, 1.0)
 
 
 def _direction(x: float, threshold: float = 0.0) -> str:

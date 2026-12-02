@@ -49,7 +49,7 @@ class Windows:
         values = list(asdict(self).values())
         for name, value in asdict(self).items():
             _integer(value, name)
-        if any(a >= b for a, b in zip(values, values[1:])):
+        if any(a >= b for a, b in zip(values, values[1:], strict=False)):
             raise ValueError("research windows must be strictly ordered and disjoint")
 
 
@@ -381,7 +381,7 @@ def run_search(asset: str, grid: dict, windows: Windows, evaluate: Callable,
     for values in itertools.islice(itertools.product(*(grid[n] for n in names)), policy.max_trials):
         if stopped():
             break
-        patch = dict(zip(names, values))
+        patch = dict(zip(names, values, strict=True))
         train, train_evidence = replay(patch, "train")
         if stopped():
             break
@@ -495,14 +495,14 @@ def return_correlation(left: Sequence[tuple], right: Sequence[tuple], *, as_of: 
     def returns(rows):
         points = validate_return_points(rows, as_of=as_of)
         times = sorted(points)
-        return {(a, b): points[b] / points[a] - 1 for a, b in zip(times, times[1:])}
+        return {(a, b): points[b] / points[a] - 1 for a, b in zip(times, times[1:], strict=False)}
     l, r = returns(left), returns(right)
     shared = sorted(l.keys() & r.keys())
     if len(shared) < min_pairs:
         return {"pairs": len(shared), "correlation": None, "reason": "insufficient aligned returns"}
     x, y = [l[k] for k in shared], [r[k] for k in shared]
     mx, my = statistics.mean(x), statistics.mean(y)
-    numerator = sum((a - mx) * (b - my) for a, b in zip(x, y))
+    numerator = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True))
     denominator = math.sqrt(sum((a - mx)**2 for a in x) * sum((b - my)**2 for b in y))
     return {"pairs": len(shared), "correlation": max(-1.0, min(1.0, numerator / denominator)) if denominator else None,
             "reason": None if denominator else "constant returns", "as_of": as_of}

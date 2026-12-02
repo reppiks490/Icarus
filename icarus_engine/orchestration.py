@@ -242,7 +242,7 @@ class AnalysisService:
                     advisory._provider_review("openai", {"candidate_hash": canonical_hash(item),
                         "analysis_context": item}, [], [], analysis_role=role))
             with ThreadPoolExecutor(max_workers=len(ROLES), thread_name_prefix="icarus-analyst") as pool:
-                reports = dict(zip(ROLES, pool.map(analyse, ROLES)))
+                reports = dict(zip(ROLES, pool.map(analyse, ROLES), strict=True))
             if self.journal.is_cancelled(ident):
                 self.journal.finish(ident, "cancelled")
                 return

@@ -24,6 +24,7 @@ handoffs are recorded here so they are versioned with the work and can be forwar
 | `events/20261202T043000Z-update-reliability-parallel.json` | same event directory (second wave, R10-R16) |
 | `events/20261202T044040Z-update-reliability-triple.json` | same event directory (third wave, whole-repo triple analysis) |
 | `events/20261202T052848Z-update-reliability-history.json` | same event directory (fourth wave, history + bridge expansion) |
+| `events/20261202T064833Z-update-reliability-zip-s110.json` | same event directory (fifth wave, zip strictness + S110) |
 
 ## How to publish
 

@@ -23,6 +23,7 @@ DATABENTO_API_KEY. Tests inject a fake SDK and never require credentials/network
 from __future__ import annotations
 
 import bisect
+import logging
 import collections
 import math
 import os
@@ -31,6 +32,8 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Deque, Dict, Iterable, List, Optional, Sequence, Tuple
+
+log = logging.getLogger(__name__)
 
 from ..pine.timeframe import Bar
 
@@ -1041,7 +1044,7 @@ class Databento:
                         if hasattr(client, "terminate"):
                             client.terminate()
                     except Exception:
-                        pass
+                        log.debug("client terminate failed", exc_info=True)
                 raise
 
     def _stop_depth_schema_unlocked(self, schema: str) -> None:
@@ -1144,7 +1147,7 @@ class Databento:
                     if hasattr(client, "terminate"):
                         client.terminate()
                 except Exception:
-                    pass
+                    log.debug("client terminate failed", exc_info=True)
                 with self._lock:
                     self._depth_live.pop(schema, None)
                     self._depth_started.discard(schema)
@@ -1262,7 +1265,7 @@ class Databento:
                         if hasattr(client, "terminate"):
                             client.terminate()
                     except Exception:
-                        pass
+                        log.debug("client terminate failed", exc_info=True)
                     self._shared_live = None
                     self._live.clear()
                     self._live_started.clear()
@@ -1356,7 +1359,7 @@ class Databento:
                     if hasattr(client, "terminate"):
                         client.terminate()
                 except Exception:
-                    pass
+                    log.debug("client terminate failed", exc_info=True)
                 with self._lock:
                     self._shared_live = None
                     self._shared_started = False
@@ -1380,7 +1383,7 @@ class Databento:
         except Exception:
             # Depth is an optional, separately reported fault domain. Do not make a
             # failed book refresh cause the healthy core continuous session to churn.
-            pass
+            log.debug("depth refresh failed; core session retained", exc_info=True)
         return core
 
     def start_live(

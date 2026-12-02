@@ -48,10 +48,10 @@ def main():
         booster.load_model(str(ARTIFACTS / art["model_file"]))
         raw = [float(v) for v in booster.predict(xgb_slot.matrix(xgb, np, hold, labels=False))]
         lm = logit.fit_newton(train_rows)
-        d = [row_loss(p, r["y"]) - row_loss(logit.predict_sign(lm, r)[1], r["y"]) for p, r in zip(raw, hold)]
+        d = [row_loss(p, r["y"]) - row_loss(logit.predict_sign(lm, r)[1], r["y"]) for p, r in zip(raw, hold, strict=True)]
         nw = paired_test(d)
         base_rate = sum(1 for r in train_rows if r["y"] > 0) / len(train_rows)
-        nw_null = paired_test([row_loss(p, r["y"]) - row_loss(base_rate, r["y"]) for p, r in zip(raw, hold)])
+        nw_null = paired_test([row_loss(p, r["y"]) - row_loss(base_rate, r["y"]) for p, r in zip(raw, hold, strict=True)])
         replay_ok = abs(nw["mean"] - s["paired"]["mean_logloss_diff_vs_logit"]) < 1e-12
         out.append({"symbol": s["symbol"], "family": s["family"], "replay_matches_run": replay_ok,
                     "p_preregistered": s["paired"]["p_one_sided"], "p_newey_west": nw["p"], "lag": nw["lag"],

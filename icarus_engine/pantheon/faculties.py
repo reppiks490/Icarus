@@ -1476,7 +1476,7 @@ def atlas(signals: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"manifold_anchors[{i}].radius must be positive")
         stability = unit(item.get("stability"), f"manifold_anchors[{i}].stability", 0.5)
         distance = math.sqrt(
-            sum((left - right) ** 2 for left, right in zip(vector, anchor_vector))
+            sum((left - right) ** 2 for left, right in zip(vector, anchor_vector, strict=True))
             / len(vector)
         )
         normalized_distance = distance / radius

@@ -115,7 +115,7 @@ def walk_forward_correlation(feature_rows: Sequence[tuple[int, int, float]],
         raise ValueError("cutoffs must be a non-empty sequence")
     if any(type(c) is not int or c < 0 for c in cutoffs):
         raise ValueError("cutoffs must be non-negative integers")
-    if any(left >= right for left, right in zip(cutoffs, cutoffs[1:])):
+    if any(left >= right for left, right in zip(cutoffs, cutoffs[1:], strict=False)):
         raise ValueError("cutoffs must be strictly increasing")
     if type(min_pairs) is not int or min_pairs < 2:
         raise ValueError("min_pairs must be an integer >= 2")

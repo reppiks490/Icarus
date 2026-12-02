@@ -10,10 +10,10 @@ def row_loss(p, y):
     return -math.log(p) if y > 0 else -math.log(1 - p)
 
 def logloss(ps, ys):
-    return sum(row_loss(p, y) for p, y in zip(ps, ys)) / len(ps)
+    return sum(row_loss(p, y) for p, y in zip(ps, ys, strict=True)) / len(ps)
 
 def sign_accuracy(ps, ys):
-    return sum(1 for p, y in zip(ps, ys) if (1 if p >= 0.5 else -1) == y) / len(ys)
+    return sum(1 for p, y in zip(ps, ys, strict=True) if (1 if p >= 0.5 else -1) == y) / len(ys)
 
 def incremental_status(model_ll, baseline_ll, null_ll):
     return "PASS" if model_ll < baseline_ll and model_ll < null_ll else "FAIL"
@@ -42,10 +42,10 @@ def paired_test(d, lag=None, minimum_lag=0):
 
 def significance(ps, base_ps, null_p, ys, baseline, *, minimum_lag=0):
     """Paired tests of the model's per-row holdout loss against a baseline's and the constant null's."""
-    model = [row_loss(p, y) for p, y in zip(ps, ys)]
-    vs_base = paired_test([m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys)],
+    model = [row_loss(p, y) for p, y in zip(ps, ys, strict=True)]
+    vs_base = paired_test([m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys, strict=True)],
                           minimum_lag=minimum_lag)
-    vs_null = paired_test([m - row_loss(null_p, y) for m, y in zip(model, ys)],
+    vs_null = paired_test([m - row_loss(null_p, y) for m, y in zip(model, ys, strict=True)],
                           minimum_lag=minimum_lag)
     return {"method": "paired per-row log loss, one-sided, Newey-West", "alpha": ALPHA,
             "minimum_lag": minimum_lag,

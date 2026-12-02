@@ -336,7 +336,7 @@ class MirroredEmulator:
         entry_deltas = [pair["shadow"]["price"] - pair["primary"]["price"]
                         for pair in matched_entry_pairs]
         entry_delta_dollars = [delta * pair["primary"]["qty"] * self.primary.contract_size
-                               for pair, delta in zip(matched_entry_pairs, entry_deltas)]
+                               for pair, delta in zip(matched_entry_pairs, entry_deltas, strict=True)]
         primary_net = float(sum(row["net"] for row in primary_eps.values()))
         shadow_net = float(sum(row["net"] for row in shadow_eps.values()))
         paired_primary_winner_net = float(sum(primary_eps[key]["net"] for key in primary_wins))

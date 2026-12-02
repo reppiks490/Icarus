@@ -153,7 +153,7 @@ def tv_summary(closed: Sequence[Piece], open_pieces: Sequence[Piece] = (), *, in
     rets = [(p.pnl / (p.notional * point_value) * 100.0) if p.notional * point_value else 0.0 for p in closed]
     if len(rets) >= 2:
         m, sd = statistics.mean(rets), statistics.stdev(rets)
-        outlier_ids = {p.no for p, r in zip(closed, rets) if sd > 0 and abs(r - m) > 2.0 * sd}
+        outlier_ids = {p.no for p, r in zip(closed, rets, strict=True) if sd > 0 and abs(r - m) > 2.0 * sd}
     else:
         outlier_ids = set()
 

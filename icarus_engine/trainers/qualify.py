@@ -188,7 +188,7 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
     got = rank_slot.evaluate(rows)
     b, m = d["baseline"], d.get("model")
     same_model = (isinstance(m, dict) and all(isinstance(m.get(k), list) and len(m[k]) == len(got["model"][k])
-                                              and all(close(u, v) for u, v in zip(got["model"][k], m[k]))
+                                              and all(close(u, v) for u, v in zip(got["model"][k], m[k], strict=True))
                                               for k in ("w", "mu", "sd")))
     if not (close(got["holdout_logloss"], d["holdout_logloss"]) and close(got["holdout_acc"], d["holdout_acc"])
             and close(got["baseline"]["null_logloss"], b.get("null_logloss"))

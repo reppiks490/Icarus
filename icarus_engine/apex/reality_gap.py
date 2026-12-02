@@ -24,7 +24,7 @@ def reality_gap(*, predictions: Sequence[float], observations: Sequence[float], 
     scale = _finite(calibration_contract.get("scale", 1.0), "scale")
     if scale <= 0:
         raise ValueError("scale must be positive")
-    errors=[abs(_finite(p,"prediction")-_finite(o,"observation"))/scale for p,o in zip(predictions,observations)]
+    errors=[abs(_finite(p,"prediction")-_finite(o,"observation"))/scale for p,o in zip(predictions,observations, strict=True)]
     mean_error=sum(errors)/len(errors); gap=max(0.0,min(1.0,mean_error))
     if gap>=0.9: state="INVALID"
     elif gap>=0.6: state="DEGRADED"
