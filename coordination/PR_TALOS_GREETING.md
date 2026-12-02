@@ -133,3 +133,14 @@ the lane's claimed paths.
 No live broker arming, no provider calls, no credentials, no licensed data, no
 merges, no deploys, no edits to other sessions' reserved paths.
 `execution_authorized=false`.
+
+## Second pass, same day
+
+- Reverted DATA repair verifies at current `main`: **167/167 passed**
+  ([resurrection check](coordination/audits/DATA_REPAIR_RESURRECTION_20261202.md)).
+- Compiled `collisions.json` says 0; recomputed from events, 34 non-terminal
+  sessions hold **100 overlapping targets** ([bus health](coordination/audits/FEDERATION_BUS_HEALTH_20261202.md)).
+- Memory-probe blast radius mapped, including `ollama_review.py`'s duplicate
+  probe ([blast radius](coordination/audits/MEMORY_TELEMETRY_BLAST_RADIUS_20261202.md)).
+- Owner decisions D1–D4 in one sheet
+  ([owner decisions](coordination/OWNER_DECISIONS_TALOS_20261202.md)).

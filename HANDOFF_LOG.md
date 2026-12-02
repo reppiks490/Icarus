@@ -132,6 +132,33 @@ export: 37 passed, 0 failed (5.570s). Details:
 No claimed paths edited, no merge, no provider call, no credentials.
 `execution_authorized=false`.
 
+### Second pass, same day
+
+Three token-free follow-ups from the ranked list, done and checked, not just
+proposed:
+
+1. **DATA repair resurrection.** Current `main` (`f4a239dc`) + only the
+   `6c377c33` code/test hunks → **167/167 passed** in 2.851 s, exactly the
+   reverted commit's claim. The 2026-12-01 revert was not its tests failing;
+   restore via `git revert 368ca57f`. See
+   [coordination/audits/DATA_REPAIR_RESURRECTION_20261202.md](coordination/audits/DATA_REPAIR_RESURRECTION_20261202.md).
+2. **Bus health.** `ACTIVE.md` compiled 2026-10-25 while events reach
+   2026-11-25; recomputed from events, 34 sessions are non-terminal (compiled
+   says 26) and hold **100 overlapping targets** against `collisions.json` = 0;
+   `dashboard.html`/`server.py` are reserved by 6 sessions each; 27 sessions
+   silent 7+ days; schema drift in `targets` and "Evidence head". See
+   [coordination/audits/FEDERATION_BUS_HEALTH_20261202.md](coordination/audits/FEDERATION_BUS_HEALTH_20261202.md).
+3. **Memory-probe blast radius.** No probe on `main`; UMBRA's probe gates
+   `agent_lab.run_wave` and `campaign.advance`, and `ollama_review.py`
+   duplicates it outside the five-file suite. See
+   [coordination/audits/MEMORY_TELEMETRY_BLAST_RADIUS_20261202.md](coordination/audits/MEMORY_TELEMETRY_BLAST_RADIUS_20261202.md).
+
+Owner decisions that are genuinely blocking (main push, `owner-actions` write
+channel, UMBRA patch trade-off, DATA revert) are collected in
+[coordination/OWNER_DECISIONS_TALOS_20261202.md](coordination/OWNER_DECISIONS_TALOS_20261202.md).
+No bus write, no `main` push, no merge, no provider calls, no credentials.
+`execution_authorized=false`.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,
