@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T025730Z-update-data-pass4-catalog-binding",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-02T02:57:30Z",
+  "type": "UPDATE",
+  "phase": "data-pass-4-catalog-binding-integrity",
+  "summary": "DATA pass 4 audited the whole 1,105-operation catalog and repaired five defects. (1) Fourteen Quiver path-template GETs were misclassified as ambiguous query variants because their SDK ids carry a trailing-slash route instead of the catalog's {symbol} template; query qualification now requires an id suffix after the exact route, so all 1,097 well-formed GET operations are linkable and a fresh receipt verifying a Quiver template can make the provider ready. (2) evidence_events() now requires a link's stored binding set to equal the catalog's current set before deriving URL values; an empty binding set or a cross-variant value can no longer qualify a different operation. (3) Duplicate operation ids and provider/id identity mismatch now fail the catalog closed, and out-of-scope provider operations are counted as unmapped instead of being silently dropped. (4) Malformed ids, parameters and routes are quarantined in rejected_operations (including two Quiver paths with embedded query strings), never linkable and never readiness-making. (5) The replay gate now recomputes the recorded candidate URL's HTTPS origin, catalog route match and query bindings, and requires the stored location fields to agree, so a repointed path, evil origin or wrong template cannot emit ACCESS_TESTED. readiness()['catalog'] now carries a bounded admission census (raw/admitted/rejected totals, GET/linkable/non-GET counts, id/route mismatches, unmapped providers, provenance providers, declared/verified provenance sources, completeness and coverage gaps), and each provider reports catalog_operations/catalog_linkable_operations. Committed projection: 1,105 raw operations, 1,103 admitted, two malformed Quiver routes quarantined, 1,097 admitted GETs all linkable, six POST, 14 id/route mismatches, zero unmapped, 11 providers, 0 ready. Catalog provenance remains partial: four provenance entries (three file pins plus one URL-only entry) and the source files are not committed, so provenance_verified is empty. 230 required query parameters have null/empty examples, so linkability is operation-level evidence only. Verification: 249 passed across tests_engine/test_discovery_registry_*.py, test_provider_readiness.py, test_coordination_bus_records.py and tests/test_catalog_registry_ingest.py. A full-catalog regression links 1,066 unique candidate URLs to 1,265 links, events every candidate and makes all 11 providers ready under fresh synthetic receipts. No provider calls, credentials, live arming, merges or canonical-bus writes.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/discovery_registry/federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_discovery_registry_federation.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_provider_readiness.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/DATA_PROVIDER_READINESS_20261201.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/HANDOFF.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "249 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "readiness catalog census: 1105 raw, 1103 admitted, 2 rejected, 1097 admitted GET, 1097 linkable, 0 unlinkable, 6 POST, 14 id_route_mismatches, 0 unmapped; quiver 38/38 linkable; provenance_verified []",
+    "full-catalog behavior: 1066 unique candidate URLs -> 1265 links -> one event per candidate; all 11 providers ready under fresh synthetic receipts",
+    "synthetic fresh quiver receipt verifying quiver:get:/beta/historical/allpatents/ -> collection_fresh true, advanceable 1, ready true",
+    "forged Bybit binding sets ({}, category=linear on spot) and repointed candidate path/evil origin are rejected by evidence_events",
+    "quarantined twelve:get receipt -> collection_fresh true, advanceable 0, ready false",
+    "docs/audits/DATA_PROVIDER_READINESS_20261201.md section 8 records the pass-4 repairs and residual risk"
+  ],
+  "next_action": "Lead may review the isolated branch and relay the DATA handoff. Execution stays unauthorized; credentials, entitlement, ToS and endpoint-catalog provenance remain external or unverified."
+}

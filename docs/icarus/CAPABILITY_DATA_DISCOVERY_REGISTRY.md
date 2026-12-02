@@ -95,7 +95,15 @@ mutation operations (order placement, batch posting) never become registry
 lineage even when their path looks like a data endpoint. An exact literal route
 also dominates a one-segment `{parameter}` template, so a POST-only path is not
 re-read as a GET path parameter. The committed catalog contains six non-GET
-operations; none is ever linked.
+operations; none is ever linked, while all 1,097 well-formed GET operations are
+linkable. An operation id earns a query-binding requirement only when it appends
+a discriminator after its exact route; the fourteen Quiver ids that encode the
+SDK's trailing-slash route instead of the catalog's `{symbol}` template are path
+templates, not ambiguous query variants. An id must name its catalog route or a
+template prefix of it. Malformed ids, parameters and paths (including two Quiver
+entries whose path embeds a query string) are quarantined in
+`rejected_operations`, never linkable and never readiness-making; duplicate ids
+and provider/id identity corruption fail the catalog closed.
 
 A `latest/<provider>.json` owner-deferral record (`icarus-provider-owner-standby-v1`,
 `STANDBY_PREFERRED_OWNER`) is a readiness state, never malformed evidence and
@@ -113,8 +121,12 @@ freshness, receipt SHA-256, completion clock, blocker codes and count, preferred
 repository, `collection_fresh`, `ready` and grouped totals. `collection_fresh`
 requires a fresh, substantive, page-bearing collection; `ready` additionally
 requires at least one verified operation that still exists in the catalog as a
-linkable GET route (resolved query bindings) and carries no recorded blocker, and
-`catalog_available` records whether that check could run. Credential presence, authentication failure, owner
+linkable GET route whose declared query bindings, if any, resolve exactly, and
+carries no recorded blocker, and `catalog_available` records whether that check
+could run. A separate `catalog` census reports raw and mapped totals, GET and
+linkable-GET counts, unlinkable GETs, non-GET operations, id/route mismatches,
+unmapped and rejected provider operations and declared/verified provenance
+sources; it is a coverage view, never access evidence. Credential presence, authentication failure, owner
 standby and staleness never satisfy either, and a candidate still needs its own
 matching link. Each provider also carries its recorded stance under
 `recorded_stance` (licence class, production-data and redistribution stances,
@@ -149,11 +161,16 @@ For operations sharing a provider, method and path, required query examples that
 distinguish their catalog descriptors must match exactly one occurrence in the
 candidate URL. For example, a verified Bybit `category=spot` operation cannot
 qualify `category=option`, a missing/empty category, or duplicate category fields.
-An ID-qualified singleton still requires its declared query binding. Missing or
-indistinguishable variant descriptors retain ancestry but cannot establish access.
+An id-qualified singleton whose suffix names a declared query discriminator
+still requires that binding; an id that merely encodes a different path is
+matched by its catalog path and is not a query variant. Missing or
+indistinguishable descriptors for operations that genuinely share a route retain
+ancestry but cannot establish access.
 Each link records the candidate identity URL it was built from, and the evidence
-gate re-derives the binding values from that URL's query string, so a stored
-`query_match` flag or stored values cannot be trusted on their own. The candidate
+gate re-derives the binding values from that URL's query string and requires the
+stored binding set to equal the catalog's current set, so a stored `query_match`
+flag, an empty binding set or a stored cross-variant value cannot be trusted on
+its own. The candidate
 URL is still self-asserted rather than receipt-corroborated, so re-federation is
 the provenance authority; links without a recorded URL are re-linked.
 Ordinary query values such as an asset symbol are not inferred to be variant

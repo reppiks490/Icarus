@@ -190,7 +190,8 @@ External blockers that stay explicit and unresolved here:
    grouped totals and `catalog_available`. `collection_fresh` requires a fresh,
    substantive, page-bearing collection; `ready` additionally requires at least
    one verified operation that still exists in the current catalog as a
-   linkable GET route (resolved query bindings) and carries no recorded blocker.
+   linkable GET route whose declared query bindings, if any, resolve exactly, and
+   carries no recorded blocker.
    Credential presence, authentication failure, owner standby and staleness never
    satisfy either, and a candidate still needs its own matching link. Each provider also carries its recorded
    stance under `recorded_stance` (`license_class`, `production_data_stance`,
@@ -266,9 +267,21 @@ Reproducing the live snapshot after the repair returns
   authorize collection or production data. It is attached to the readiness
   document, where a stance never changes `ready` and a cited `AUTHORIZED` entry
   still leaves both authority flags false.
-- Mutation operations remain in the shared endpoint catalog for the collector's
-  own reporting; discovery never links them, so catalog coverage and discovery
-  coverage intentionally differ by six operations.
+- Of the 1,105 raw operations, 1,097 well-formed GETs are linkable, two
+  malformed Quiver routes are quarantined and counted, and six non-GET
+  operations are never linked. Eligibility is explicit for all 1,105 entries;
+  none is silently dropped.
+- Endpoint-catalog provenance is partial and not re-verifiable here: four of the
+  eleven providers carry provenance entries, and the three declared source files
+  (`openapi.yaml`, `massive-openapi.json`, `intrinio-openapi.json`) are not
+  committed, so their SHA-256 pins cannot be recomputed. The catalog's
+  `PINNED_OFFICIAL_CATALOG_SNAPSHOT` completeness label is therefore a claim this
+  repository cannot verify; readiness reports the pinned providers without
+  certifying them.
+- 230 required query parameters in the catalog have a null or empty example,
+  across 212 operations. Binding checks enforce only declared examples, so
+  linkability is operation-level evidence, not proof that every required
+  parameter combination was exercised.
 - Credentials, entitlement and ToS remain external. No provider is qualified,
   no live feed is enabled, and no execution authority is implied.
 - Handoff to SCIENCE: provider corpus consumption must keep treating standby and
@@ -321,3 +334,82 @@ Reproducing the live snapshot after the repair returns
   so `main`'s content is byte-identical to its pre-incident state. `main`
   history retains both commits, nothing was force-pushed, and no content from
   this work remains on `main`.
+
+## 8. Pass 4 — catalog admission census and binding integrity
+
+Pass 4 audited the whole 1,105-operation catalog rather than the readiness
+surface alone and found five defects that pass 3's tests had not pinned.
+
+1. **Path-template reads were misclassified as ambiguous query variants.**
+   `_operations()` required a query binding whenever an operation id differed
+   from `provider:method:path`. Fourteen Quiver GET operations carry the SDK's
+   trailing-slash route in their id (`quiver:get:/beta/historical/allpatents/`)
+   while the catalog path is the legitimate template
+   `/beta/historical/allpatents/{symbol}`. They are singleton path templates with
+   no query discriminator, yet all fourteen resolved to `query_bindings=None`.
+   A fresh Quiver receipt verifying one of them could not make Quiver ready and
+   no candidate could link to those routes. A query qualification now requires
+   the id to append a suffix to the exact route; an id that merely encodes a
+   different path is matched by its catalog path. All 1,097 well-formed GET
+   operations are linkable; two malformed Quiver routes are quarantined under
+   item 4, and the six POST operations remain excluded.
+2. **A forged binding set could qualify a different variant.**
+   `evidence_events()` re-derived values from the link's recorded candidate URL
+   but never compared the stored binding set with the catalog's current set. A
+   link could store `{}` to erase Bybit's required `category`, or store
+   `{"category": "linear"}` on a verified `...:spot` operation with a matching
+   URL. The gate now requires exact equality with the catalog-resolved bindings
+   before deriving URL values, so empty, moved and stale binding claims are
+   rejected.
+3. **A persisted link could rewrite its candidate location.** The replay gate
+   re-derived query bindings from the recorded `candidate_identity_url` but never
+   re-derived its origin or path. A row could point at
+   `https://evil.example/v5/market/kline` or an unrelated path and still emit
+   `ACCESS_TESTED`. `evidence_events()` now requires HTTPS, the admitted provider
+   origin, a recomputed catalog route match (including exact-route dominance) and
+   agreement with the stored `api_origin`, `candidate_path` and
+   `operation_path_match` before issuing an event.
+4. **The catalog loader failed open on identity corruption.** Duplicate ids
+   silently overwrote earlier operations and a declared `provider` that
+   disagreed with its id prefix silently disappeared. Both now fail the catalog
+   closed, so `catalog_available` is false instead of a partial catalog being
+   presented. Provider prefixes outside the federation map are counted as
+   `unmapped_operations` and named in `unmapped_providers`; they are never
+   silently treated as covered.
+5. **Malformed operations could become linkable and readiness-making.** An id
+   without its method/route shape was accepted, and paths containing a query,
+   traversal, duplicate separator or whitespace were admitted. Route syntax is
+   now validated and an id route must equal its catalog route, append a query
+   suffix, or be a legitimate template prefix. Malformed ids, parameters and
+   routes are quarantined: counted in `rejected_operations`, named in
+   `rejected_operation_ids`, never linkable and never readiness-making. The two
+   committed Quiver entries whose path embeds a query string are quarantined
+   rather than guessed at or silently repaired; a synthetic fresh receipt
+   verifying one is pinned to remain unready.
+
+`readiness()["catalog"]` now carries the bounded admission census: raw and mapped
+operation totals, rejected operation count and ids, method counts,
+GET/linkable/unlinkable GET counts, non-GET count, id/route mismatch count and the
+first 20 mismatch ids, unmapped provider operations, provenance providers,
+declared provenance sources, verified provenance hashes, catalog completeness and
+coverage gaps. Each provider also reports `catalog_operations` and
+`catalog_linkable_operations`. The committed projection is 1,105 raw operations,
+1,103 admitted, two rejected malformed Quiver routes, 1,097 admitted GETs (all
+linkable), six POST, fourteen Quiver id/route mismatches, no unmapped operations
+and no verifiable provenance hash. The two rejected entries are
+`quiver:get:/beta/live/insiders?ticker=` and
+`quiver:get:/beta/live/wallstreetbets?count_all=true`.
+
+Evidence: `249 passed` across `tests_engine/test_discovery_registry_*.py`,
+`tests_engine/test_provider_readiness.py`,
+`tests_engine/test_coordination_bus_records.py` and
+`tests/test_catalog_registry_ingest.py`. New regressions cover a real path
+template link and readiness transition, a fresh receipt for a Quiver template,
+the full admission census, forged binding sets (empty and cross-variant), a
+repointed candidate path/origin, malformed ids, parameters and routes,
+quarantined operations that cannot make a provider ready, duplicate ids,
+provider/id mismatch, a verified provenance hash and unmapped provider
+reporting. A committed full-catalog regression links 1,066 unique candidate URLs
+to 1,265 links, asserts every admitted GET operation id is linked, emits an event
+for every candidate under fresh synthetic receipts and makes all eleven providers
+ready; this is behavior, not just the census predicate.

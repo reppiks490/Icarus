@@ -22,10 +22,10 @@ no credential, no execution authority and no merge happened.
   `collection_fresh`, `ready`, `advanceable_operations` and `recorded_stance`
   (licence class, `production_data_stance`, `redistribution_stance`, review and
   cited evidence), plus grouped totals, `catalog_available` and
-  `licensing_status` with missing/unexpected provider lists. `ready` needs a
-  fresh, substantive, page-bearing receipt with at least one linkable verified
-  GET operation (resolved query bindings) still present in the catalog and
-  unblocked. The live projection is
+  `licensing_status` with missing/unexpected provider lists, plus a catalog
+  admission census. `ready` needs a fresh, substantive, page-bearing receipt
+  with at least one linkable verified GET operation whose declared query
+  bindings, if any, resolve exactly, still present in the catalog and unblocked. The live projection is
   11 providers, 0 ready, 10 blocked and stale, 1 owner-standby (`bybit`).
 - **INTEGRATION (registry consumers):** link metadata grew additively
   (`candidate_identity_url`, `operation_query_values`, `receipt_status`,
@@ -49,22 +49,46 @@ no credential, no execution authority and no merge happened.
 5. Standby ownership is enforced (`intrinio` → `reppiks490/Icarus`, others →
    `reppiks490/Icarus-engine`).
 6. Mutation (POST) operations never enter discovery lineage; exact literal
-   routes dominate one-segment templates.
+   routes dominate one-segment templates, and path-template GETs link by their
+   route. An id that merely encodes a different path is not a query variant.
 7. Catalog-bound readiness, with `collection_fresh` separated from `ready`.
 8. Licensing ledger for exactly the eleven collector providers; a grant needs a
    cited review and still grants no runtime authority.
 9. Persisted links are re-resolved against the catalog and their recorded
-   candidate URL before any evidence event.
+   candidate URL before any evidence event: HTTPS origin, catalog route match and
+   query bindings are recomputed, and the stored location fields must agree.
 10. Readiness reports the licensing stance without granting rights, and a
     provider only counts as advanceable when its verified operation is a
-    linkable GET route with resolved query bindings.
+    linkable GET route whose declared query bindings, if any, resolve exactly.
+11. All 1,097 well-formed GET operations are linkable; the 14 Quiver path
+    templates whose SDK ids carry a trailing-slash route are no longer mistaken
+    for ambiguous query variants. Two malformed Quiver paths with embedded query
+    strings are quarantined in `rejected_operations`, and only the six non-GET
+    operations are excluded.
+12. The evidence gate requires a link's stored binding set to equal the current
+    catalog set, so an empty or cross-variant forged binding cannot qualify.
+13. The catalog loader fails closed on duplicate ids and provider/id identity
+    mismatch; malformed ids, parameters and routes are quarantined and counted;
+    out-of-scope provider operations are counted as unmapped.
+14. Readiness carries a bounded catalog census (raw/admitted/rejected totals,
+    GET and linkable counts, non-GET operations, id/route mismatches, provenance
+    providers and verified provenance hashes).
+    Catalog provenance is partial: 4 of 11 providers carry provenance entries
+    (three file SHA-256 pins plus one URL-only entry) and the source files are
+    not committed, so `provenance_verified` is empty here.
 
 ## Evidence
 
 - `docs/audits/DATA_PROVIDER_READINESS_20261201.md` — full audit record,
   including the branch incident disclosure.
-- `234 passed` across the data suite, including licensing-aware readiness, a
-  real-catalog service round trip, marketing-domain taxonomy and this digest.
+- `249 passed` across the data suite, including licensing-aware readiness, a
+  real-catalog service round trip, path-template linkability, binding-forgery
+  regressions, the admission census, marketing-domain taxonomy and this digest.
+- Live readiness census: 1,105 raw operations, 1,103 admitted, 2 rejected, 1,097
+  admitted GETs (all linkable), six POST, 14 id/route mismatches, 0 unmapped,
+  provenance_verified empty; 0 providers ready. A committed full-catalog
+  regression links 1,066 unique candidate URLs to 1,265 links, events every
+  candidate and makes all 11 providers ready under fresh synthetic receipts.
 - `coordination/bus/` — session, summary, the event records and `INDEX.json`.
 
 ## Safeguards preserved

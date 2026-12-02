@@ -552,6 +552,37 @@ def test_forged_query_match_on_a_persisted_link_cannot_qualify(tmp_path):
     spot = next(link for link in plain if link.operation_id.endswith(":spot"))
     doctored = replace(spot, metadata={**spot.metadata, "operation_query_match": True})
     assert f.evidence_events([doctored]) == ()
+    # An empty stored binding set cannot erase the catalog's required discriminator.
+    erased = replace(spot, metadata={**spot.metadata, "operation_query_bindings": {},
+                                     "operation_query_match": True})
+    assert f.evidence_events([erased]) == ()
+    # A stored variant value cannot move the verified spot operation to linear.
+    linear = f.links_for([candidate("https://api.bybit.com/v5/market/kline?category=linear")])
+    spot_on_linear = next(link for link in linear if link.operation_id.endswith(":spot"))
+    moved = replace(spot_on_linear, metadata={**spot_on_linear.metadata,
+        "operation_query_bindings": {"category": "linear"}, "operation_query_match": True})
+    assert f.evidence_events([moved]) == ()
+
+
+def test_persisted_link_cannot_repoint_candidate_location(tmp_path):
+    from dataclasses import replace
+
+    f = federator(bybit_files(tmp_path, verified_category="spot"))
+    links = f.links_for([candidate("https://api.bybit.com/v5/market/kline?category=spot")])
+    spot = next(link for link in links if link.operation_id.endswith(":spot"))
+    assert len(f.evidence_events([spot])) == 1
+
+    def repointed(url):
+        return replace(spot, metadata={**spot.metadata, "candidate_identity_url": url})
+
+    assert f.evidence_events([repointed(
+        "https://api.bybit.com/not/a/kline/route?category=spot")]) == ()
+    assert f.evidence_events([repointed(
+        "https://evil.example/v5/market/kline?category=spot")]) == ()
+    assert f.evidence_events([repointed(
+        "https://api.bybit.com/v5/market/kline/BTC?category=spot")]) == ()
+    assert f.evidence_events([replace(spot, metadata={
+        **spot.metadata, "operation_path_match": "TEMPLATE"})]) == ()
 
 
 def test_federation_origins_match_the_collector_configuration():
@@ -559,10 +590,145 @@ def test_federation_origins_match_the_collector_configuration():
     from icarus_engine.discovery_registry import federation as module
     from tools.provider_exhaustive_collection import PROVIDERS
     assert set(module._PROVIDER_API_ORIGINS) == set(PROVIDERS) == set(module.PROVIDER_DOMAINS)
+    assert set(module._NAMES.values()) == set(PROVIDERS)
+    assert set(module._PREFERRED_OWNER_BY_PROVIDER) <= set(PROVIDERS)
     for provider, spec in PROVIDERS.items():
         base = urlsplit(spec["base"])
         assert module._PROVIDER_API_ORIGINS[provider] == f"{base.scheme}://{base.netloc}", provider
         assert base.hostname in module.PROVIDER_DOMAINS[provider], provider
+
+
+def test_real_catalog_path_template_links_with_empty_bindings_and_advances(tmp_path):
+    from icarus_engine.discovery_registry import federation as module
+    catalog = ROOT / "config" / "provider_endpoint_catalog.json"
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    (latest / "quiver.json").write_text(json.dumps({
+        "completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(),
+        "providers": {"quiver": {
+            "status": "COLLECTED_PARTIAL", "collected_pages": 2,
+            "substantive_work_performed": True, "credential_present": False,
+            "verified_operations": ["quiver:get:/beta/historical/allpatents/"]}}}))
+    f = ProviderFederator(catalog, latest, now=lambda: NOW)
+    url = module._PROVIDER_API_ORIGINS["quiver"] + "/beta/historical/allpatents/AAPL"
+    links = f.links_for([candidate(url)])
+    assert [(link.operation_id, link.metadata["operation_path_match"]) for link in links] == [
+        ("quiver:get:/beta/historical/allpatents/", "TEMPLATE")]
+    assert links[0].metadata["operation_query_bindings"] == {}
+    assert links[0].metadata["operation_query_match"] is True
+    events = f.evidence_events(links)
+    assert [event.metadata["operation_id"] for event in events] == [
+        "quiver:get:/beta/historical/allpatents/"]
+
+
+def test_duplicate_operation_ids_make_the_catalog_unavailable(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": "twelve:get:/time_series", "method": "GET", "path": "/time_series"},
+        {"id": "twelve:get:/time_series", "method": "GET", "path": "/time_series"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is False
+    assert result["catalog"]["operations_total"] == 0
+    assert result["summary"]["ready"] == 0
+    with pytest.raises(ValueError):
+        ProviderFederator(catalog, latest, now=lambda: NOW).links_for([])
+
+
+def test_operation_provider_identity_mismatch_makes_the_catalog_unavailable(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"provider": "twelve", "id": "fred:get:/series", "method": "GET", "path": "/series"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is False
+    assert result["catalog"]["operations_total"] == 0
+
+
+def test_malformed_operation_id_is_quarantined_not_ready(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": "twelve:get", "method": "GET", "path": "/time_series"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is True
+    assert result["catalog"]["operations_total"] == 0
+    assert result["catalog"]["rejected_operations"] == 1
+    assert ProviderFederator(catalog, latest, now=lambda: NOW).links_for([]) == ()
+    (latest / "twelve.json").write_text(json.dumps({
+        "completed_at_utc": (NOW - timedelta(minutes=5)).isoformat(),
+        "providers": {"twelve": {
+            "status": "COLLECTED_PARTIAL", "collected_pages": 2,
+            "substantive_work_performed": True, "verified_operations": ["twelve:get"]}}}))
+    entry = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()["providers"]["twelve"]
+    assert entry["collection_fresh"] is True
+    assert entry["advanceable_operations"] == 0
+    assert entry["ready"] is False
+
+
+def test_wrong_route_id_is_quarantined_not_ready(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": "twelve:get:/wrong", "method": "GET", "path": "/time_series"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is True
+    assert result["catalog"]["operations_total"] == 0
+    assert result["catalog"]["rejected_operations"] == 1
+
+
+@pytest.mark.parametrize("path", [
+    "/time_series?x=1", "/../time_series", "//time_series", "/time series",
+])
+def test_malformed_operation_paths_are_quarantined(tmp_path, path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": f"twelve:get:{path}", "method": "GET", "path": path},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is True
+    assert result["catalog"]["operations_total"] == 0
+    assert result["catalog"]["rejected_operations"] == 1
+
+
+def test_malformed_parameters_are_quarantined(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": "twelve:get:/time_series", "method": "GET", "path": "/time_series",
+         "parameters": "not-a-list"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is True
+    assert result["catalog"]["operations_total"] == 0
+    assert result["catalog"]["rejected_operations"] == 1
+
+
+def test_unmapped_provider_operations_are_censused_not_silently_covered(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({"operations": [
+        {"id": "twelve:get:/time_series", "method": "GET", "path": "/time_series"},
+        {"id": "ghost:get:/series", "method": "GET", "path": "/series"},
+    ]}))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog_available"] is True
+    assert result["catalog"]["raw_operations_total"] == 2
+    assert result["catalog"]["operations_total"] == 1
+    assert result["catalog"]["unmapped_operations"] == 1
+    assert result["catalog"]["unmapped_providers"] == ["ghost"]
 
 
 def test_evidence_events_with_no_links_never_reads_the_catalog(tmp_path):
@@ -593,6 +759,54 @@ def test_link_bindings_are_rederived_from_its_recorded_candidate_url(tmp_path):
                                        "operation_query_values": {"category": ["spot"]}})
     assert f.evidence_events([doctored]) == ()
     assert "category=spot" not in doctored.metadata["candidate_identity_url"]
+
+
+def test_every_admitted_get_links_and_can_advance_under_fresh_receipts(tmp_path):
+    import re
+    from urllib.parse import urlencode
+
+    from icarus_engine.discovery_registry import federation as module
+    catalog_path = ROOT / "config" / "provider_endpoint_catalog.json"
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    f = ProviderFederator(catalog_path, latest, now=lambda: NOW)
+    operations = f._operations()
+    candidate_urls = set()
+    for provider, entries in operations.items():
+        for operation in entries:
+            if operation["method"] != "GET":
+                continue
+            path = re.sub(r"\{[^/{}]+\}", "X", operation["path"])
+            query = urlencode(operation["query_bindings"] or {})
+            candidate_urls.add(module._PROVIDER_API_ORIGINS[provider] + path
+                               + ("?" + query if query else ""))
+    candidates = {url: candidate(url) for url in sorted(candidate_urls)}
+    oldest = (NOW - timedelta(minutes=5)).isoformat()
+    for provider, entries in operations.items():
+        verified = [operation["id"] for operation in entries
+                    if operation["method"] == "GET"]
+        (latest / f"{provider}.json").write_text(json.dumps({
+            "completed_at_utc": oldest,
+            "providers": {provider: {
+                "status": "COLLECTED_PARTIAL", "collected_pages": 2,
+                "substantive_work_performed": True, "credential_present": False,
+                "verified_operations": verified}}}))
+    f = ProviderFederator(catalog_path, latest, now=lambda: NOW)
+    links = f.links_for(candidates.values())
+    linked_ids = {link.operation_id for link in links}
+    admitted_get_ids = {operation["id"] for entries in operations.values()
+                        for operation in entries if operation["method"] == "GET"}
+    assert linked_ids == admitted_get_ids
+    events = f.evidence_events(links)
+    assert {event.candidate_id for event in events} == {c.candidate_id for c in candidates.values()}
+    readiness = f.readiness()
+    assert readiness["summary"]["ready"] == len(operations) == 11
+    assert all(entry["ready"] for entry in readiness["providers"].values())
+    # Pinned behavior counts for the committed catalog: unique candidates and
+    # the links they produce when sibling query variants share one path.
+    assert len(candidates) == 1066
+    assert len(links) == 1265
+    assert len(events) == len(candidates)
 
 
 def test_real_catalog_round_trip_through_service_and_store(tmp_path):

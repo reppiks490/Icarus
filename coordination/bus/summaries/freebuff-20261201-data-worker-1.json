@@ -1,24 +1,26 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-data-worker-1",
-  "completed_at_utc": "2026-12-01T19:05:00Z",
+  "completed_at_utc": "2026-12-02T02:57:30Z",
   "result": "complete",
   "branch": "freebuff/4b0cdcfc958932111f212294",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps audited offline across two passes. Eight bounded non-overlapping repairs implemented with tests, including mutation-endpoint exclusion, exact-route dominance, an offline readiness projection and a machine-checkable licensing ledger. External credential, entitlement and licence blockers recorded explicitly.",
+  "goal_result": "Provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps audited offline across four passes. Bounded non-overlapping repairs implemented with tests, including owner-standby recognition, mutation-endpoint exclusion, exact-route and path-template linkability, an offline readiness projection with a catalog admission census, binding-forgery rejection, a machine-checkable licensing ledger and a validated coordination mirror. External credential, entitlement and licence blockers recorded explicitly; endpoint-catalog provenance pins remain unverifiable because the source files are not committed.",
   "evidence": [
-    "234 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+    "249 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "config/provider_licensing.json",
     "coordination/bus/INDEX.json",
-    "coordination/bus/events/2026/12/20261201T190500Z-complete-data-final-pass3.json"
+    "coordination/bus/events/2026/12/20261202T025730Z-update-data-pass4-catalog-binding.json"
   ],
   "residual_blockers": [
     "nine provider lanes BLOCKED_MISSING_CREDENTIAL (external)",
     "intrinio BLOCKED_AUTHENTICATION with credential present (external)",
     "vendor terms-of-service and Databento entitlement review outstanding (external)",
     "preferred-owner provider lanes live in reppiks490/Icarus-engine",
-    "canonical coordination bus is not writable from this workspace; records are a validated local mirror"
+    "canonical coordination bus is not writable from this workspace; records are a validated local mirror",
+    "endpoint-catalog provenance pins are partial (4/11 providers) and the declared source files are not committed, so hashes are unverified",
+    "two Quiver catalog operations have malformed paths with embedded query strings and are quarantined"
   ],
   "execution_authorized": false
 }

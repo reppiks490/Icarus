@@ -1,5 +1,6 @@
 """Readiness is a projection of committed receipts, never authority to collect."""
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 
@@ -222,26 +223,74 @@ def test_receipt_verifying_only_an_ambiguous_variant_is_not_ready(tmp_path):
     assert entry["ready"] is False
 
 
-def test_real_catalog_unlinkable_variants_never_make_a_provider_ready(tmp_path):
-    f = ProviderFederator(
-        ROOT / "config" / "provider_endpoint_catalog.json",
-        ROOT / "automation_intelligence" / "provider_collection_v1" / "latest")
-    unlinkable = sorted({operation["id"] for entries in f._operations().values()
-                         for operation in entries
-                         if operation["method"] == "GET" and operation["query_bindings"] is None})
-    assert unlinkable
-    provider = unlinkable[0].split(":", 1)[0]
+def test_real_catalog_path_template_read_is_linkable_and_ready(tmp_path):
+    catalog = ROOT / "config" / "provider_endpoint_catalog.json"
+    f = ProviderFederator(catalog, ROOT / "automation_intelligence" /
+                          "provider_collection_v1" / "latest")
+    templates = [operation for operation in f._operations()["quiver"]
+                 if operation["id_route_match"] is False]
+    # The SDK ids carry a trailing slash instead of the `{symbol}` template.
+    # They are path templates, not ambiguous query variants.
+    assert len(templates) == 14
+    assert all(operation["method"] == "GET" for operation in templates)
+    assert all(operation["query_bindings"] == {} for operation in templates)
+    newest = next(operation for operation in templates
+                  if operation["id"] == "quiver:get:/beta/historical/allpatents/")
     latest = tmp_path / "latest"
     latest.mkdir()
-    (latest / f"{provider}.json").write_text(json.dumps(
-        collection(provider, pages=2, verified=[unlinkable[0]])))
-    entry = ProviderFederator(
-        ROOT / "config" / "provider_endpoint_catalog.json", latest,
-        now=lambda: NOW).readiness()["providers"][provider]
+    (latest / "quiver.json").write_text(json.dumps(
+        collection("quiver", pages=2, verified=[newest["id"]])))
+    entry = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()["providers"]["quiver"]
     assert entry["collection_fresh"] is True
     assert entry["verified_operations"] == 1
-    assert entry["advanceable_operations"] == 0
-    assert entry["ready"] is False
+    assert entry["advanceable_operations"] == 1
+    assert entry["catalog_operations"] == 38
+    assert entry["catalog_linkable_operations"] == 38
+    assert entry["ready"] is True
+
+
+def test_real_catalog_census_accounts_for_every_get_and_mutation():
+    result = ProviderFederator(
+        ROOT / "config" / "provider_endpoint_catalog.json",
+        ROOT / "automation_intelligence" / "provider_collection_v1" / "latest",
+    ).readiness()
+    census = result["catalog"]
+    assert census["raw_operations_total"] == 1105
+    assert census["operations_total"] == 1103
+    assert census["rejected_operations"] == 2
+    assert census["rejected_operation_ids"] == [
+        "quiver:get:/beta/live/insiders?ticker=",
+        "quiver:get:/beta/live/wallstreetbets?count_all=true"]
+    assert census["operations_by_method"] == {"GET": 1097, "POST": 6}
+    assert census["get_operations"] == 1097
+    assert census["linkable_get_operations"] == 1097
+    assert census["unlinkable_get_operations"] == 0
+    assert census["non_get_operations"] == 6
+    assert census["id_route_mismatches"] == 14
+    assert len(census["id_route_mismatch_ids"]) == 14
+    assert census["unmapped_operations"] == 0
+    assert census["provenance_providers"] == ["eodhd", "intrinio", "massive", "tickstream"]
+    assert census["provenance_sources"] == {
+        "eodhd": "openapi.yaml", "intrinio": "intrinio-openapi.json",
+        "massive": "massive-openapi.json"}
+    # The source files are not committed, so no declared hash is verifiable.
+    assert census["provenance_verified"] == []
+
+
+def test_readiness_verifies_a_committed_provenance_source(tmp_path):
+    source = tmp_path / "source.json"
+    source.write_text('{"ok": true}')
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(json.dumps({
+        "operations": OPERATIONS,
+        "provenance": {"twelve": {"file": "source.json", "sha256": digest}},
+    }))
+    latest = tmp_path / "latest"
+    latest.mkdir()
+    result = ProviderFederator(catalog, latest, now=lambda: NOW).readiness()
+    assert result["catalog"]["provenance_sources"] == {"twelve": "source.json"}
+    assert result["catalog"]["provenance_verified"] == ["twelve"]
 
 
 def test_readiness_reports_an_incomplete_licensing_ledger(tmp_path):
