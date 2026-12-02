@@ -324,3 +324,37 @@ Correction to the engine bullet above: Engine `main` moved to `61069019` at 17:4
 re-created on that tip (`26d38245`, bundle `74f6a788…`, 1,542 B) and restored from the published bundle (BASE
 `61069019`, HEAD `26d38245`, parent `61069019`, 26 tests, `{OK: 20, DEGRADED: 34}`, 0 feed FAILING). The earlier
 `e3ff4b79` bundle `9c90e254…` still restores from its public prerequisite `a129dd87`.
+
+## 2026-12-02 20:0xZ — finish the sweep: omitted record repos, today's pushes, claim evidence
+
+The first matrix pass covered the six mesh nodes and six satellites but not the other eight repositories that
+`docs/recovery/recovery-evidence.json` names, and it predated today's pushes to `umbra-sovereign-worlds` and
+`builds`. All nine are now in `coordination/audits/FEDERATION_REPO_MATRIX_20261202.md` section 3:
+
+- **umbra-sovereign-worlds** (not in the inventory; named by the UMBRA lane and by the owner): 3 330 workflows,
+  94 runs, the latest three green on `b18d8a1a` (`46904850088`, `46888506838`, `46881193647`); `npm test` 31/31.
+- **builds**: the inventory's `EMPTY_REMOTE_REFERENCE` is stale. It holds 13 DISH projects and an active checkpoint
+  workflow; 93 runs, latest `46849704530` green on `afd57e0a`; `test.cjs` 22/22.
+- `new` (default branch is not `main`; 87 runs on `claude/effort-status-tjzcfd`, latest green 2026-10-23),
+  `skills-expand…` and `skills-scale…` (tutorial runs green/skipped), `stacks-on-stacks` (177 runs, latest green),
+  `big-contracts-tracker` (0 workflows).
+- **all-of-the-build…**: one red run `45092135893` at `python tests/smoke.py`. Not reproducible as a code defect:
+  39 of the smoke's 42 checks pass in Chromium at 1440×900, 390×844 and 768×1024; the three failures are my
+  harness reading a remote download, and the passport digest is self-consistent when checked directly. The CI job log is admin-only, so the exact CI message is the one datum not available. Archive
+  repo; no patch invented.
+- **cash-flow-**: red by design. `--fail-on-change` plus `continue-on-error` makes step 5's outcome failure while
+  its conclusion shows success; step 8 is skipped and step 9 exits 1 to demand human review. Not a defect.
+
+Tip claims were re-read rather than reused. Main moved after the first pass on four repos: Icarus `9b960cc0`,
+Engine `f7db3626`, CSV lab `76ec8d5b`, owner-actions `0277746151`. The Icarus green `tests` run `46929819112` is on
+the coordination branch at `34c3c6a5` (branch head is `12b5a5a4`), **not** on main — corrected. The Engine fix still
+applies: compare `61069019...f7db3626` touches only `external_data_fabric.json` and `coordination/index.json`, never
+`tools/data_sentinel.py`.
+
+Section 5 of the matrix is now a causal-claim register (C1–C14) with the observation behind each sentence. Two
+claims were corrected, two softened, one reclassified. The strongest new number: live Engine `data_health.json` has
+`FAILING: 36` = the 34 cached feeds plus the 2 genuine workflow failures, confirming the classifier contributes
+exactly 34 false failures.
+
+No `main` push, no merge, no provider call, no credential, no live arming.
+`execution_authorized=false`.
