@@ -261,3 +261,23 @@ Also: the DATA gate drops every export's last row (may still be forming); VALID 
 significance at 0.05 against both baselines (Newey-West); empty/refused inputs block with a nonzero exit; every
 early POST rejection drains the body; +HHMM offsets parse on Python 3.10; shared artifact/metrics modules.
 `execution_authorized=false`.
+
+## 2026-12-02 — Talos (Freebuff): swept every mesh repository and fixed two shared gates
+
+First pass that treated `Icarus-engine`, `icarus-csv-evidence-lab`, `divine-providence` and
+`icarus-causal-router` as work surfaces rather than references. Two repairs, both verified:
+the `mobile` CI job was failing on five branches at the same step (`npx expo install --check`)
+because Expo published newer SDK patch versions, not because of any branch's diff — refreshed
+`expo`/`expo-constants`/`expo-notifications` pins and lockfile in `3d55aded`, with `npm ci`,
+the check, `tsc --noEmit` and an iOS export all exit 0; and Engine's canonical health reported
+34 `cached` Databento feeds as `FAILING` because `cl_feeds` collapsed every non-`ok` manifest
+status — patch `coordination/patches/engine-sentinel-cached-verdict-20261202.patch` maps
+`cached` to `DEGRADED`, passes 17/17 sentinel tests at `a129dd87`, and a live recount gives
+20 OK / 34 DEGRADED / 0 false FAILING. Measurements that matter for planning: Advanced CSV has
+had no substantive run since `advanced-csv-20260929T191500Z` and 24 watchdog incidents per day
+(every hourly slot) through 2026-12-01; all four Engine restored-five finalizations are
+`WATCHDOG_FALLBACK_PERSISTED` with `worker_execution_observed: false`; `divine-providence#61`
+(loopback credential guard) is clean and passes 12/12 locally but remains an unmerged draft.
+Bus bundle rebuilt on live head `0277746` with the new 15:30Z event: validate 431/60/27 exit 0,
+compile 33 active / 0 collisions, `Current sessions: 1`. No main push, merge, provider call,
+credential or live arming.

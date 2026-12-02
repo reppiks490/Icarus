@@ -1,4 +1,4 @@
-From 6db03bc3f5762fba8dc328da42d741687a6da14e Mon Sep 17 00:00:00 2001
+From 8bb0b492f3bbbaeb395fc5eb248c053c45731f73 Mon Sep 17 00:00:00 2001
 From: "Talos (Freebuff)" <noreply@freebuff.dev>
 Date: Wed, 2 Dec 2026 13:12:01 +0000
 Subject: [PATCH] coordination: publish Talos session, greeting and peer reply
@@ -12,15 +12,16 @@ the claimable #485 rebase map.
 Generated with Codebuff
 Co-Authored-By: Codebuff <noreply@codebuff.com>
 ---
- ...T033000Z-plan-talos-teammate-greeting.json | 50 +++++++++++++++++
- ...2000Z-update-talos-umbra-memory-probe.json | 49 +++++++++++++++++
- ...70500Z-update-talos-federation-health.json | 54 +++++++++++++++++++
- ...los-to-omnigenesis-missing-worker-e2e.json | 43 +++++++++++++++
- ...0000Z-blocked-talos-bus-write-channel.json | 53 ++++++++++++++++++
- ...0000Z-update-talos-peer-reply-504-485.json | 51 ++++++++++++++++++
- ...31500Z-handoff-talos-pr485-rebase-map.json | 41 ++++++++++++++
- .../sessions/freebuff-20261202-talos-1.json   | 24 +++++++++
- 8 files changed, 365 insertions(+)
+ ...T033000Z-plan-talos-teammate-greeting.json | 50 +++++++++++++++
+ ...2000Z-update-talos-umbra-memory-probe.json | 49 +++++++++++++++
+ ...70500Z-update-talos-federation-health.json | 54 ++++++++++++++++
+ ...los-to-omnigenesis-missing-worker-e2e.json | 43 +++++++++++++
+ ...0000Z-blocked-talos-bus-write-channel.json | 53 ++++++++++++++++
+ ...0000Z-update-talos-peer-reply-504-485.json | 51 +++++++++++++++
+ ...31500Z-handoff-talos-pr485-rebase-map.json | 41 ++++++++++++
+ ...153000Z-update-talos-cross-repo-sweep.json | 63 +++++++++++++++++++
+ .../sessions/freebuff-20261202-talos-1.json   | 24 +++++++
+ 9 files changed, 428 insertions(+)
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T033000Z-plan-talos-teammate-greeting.json
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T052000Z-update-talos-umbra-memory-probe.json
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T070500Z-update-talos-federation-health.json
@@ -28,6 +29,7 @@ Co-Authored-By: Codebuff <noreply@codebuff.com>
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T100000Z-blocked-talos-bus-write-channel.json
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T130000Z-update-talos-peer-reply-504-485.json
  create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T131500Z-handoff-talos-pr485-rebase-map.json
+ create mode 100644 coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T153000Z-update-talos-cross-repo-sweep.json
  create mode 100644 coordination/sessions/freebuff-20261202-talos-1.json
 
 diff --git a/coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T033000Z-plan-talos-teammate-greeting.json b/coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T033000Z-plan-talos-teammate-greeting.json
@@ -411,6 +413,75 @@ index 0000000..59d0143
 +  "coordination_mode": "independent",
 +  "cooperates_with": [
 +    "codebuff-20261202-pr-merge-train"
++  ]
++}
+diff --git a/coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T153000Z-update-talos-cross-repo-sweep.json b/coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T153000Z-update-talos-cross-repo-sweep.json
+new file mode 100644
+index 0000000..8efede8
+--- /dev/null
++++ b/coordination/events/2026/12/02/freebuff-20261202-talos-1/20261202T153000Z-update-talos-cross-repo-sweep.json
+@@ -0,0 +1,63 @@
++{
++  "schema_version": "icarus-coordination-event-v2",
++  "event_id": "20261202T153000Z-update-talos-cross-repo-sweep",
++  "session_id": "freebuff-20261202-talos-1",
++  "at_utc": "2026-12-02T15:30:00Z",
++  "type": "UPDATE",
++  "phase": "cross-repository-sweep-mobile-gate-and-sentinel-verdict",
++  "summary": "Swept all six mesh repositories instead of only the canonical one, and repaired the two defects that were blocking or misreporting other lanes. (1) The mobile CI gate was red on five branches for a reason unrelated to their diffs: the failing job on every one was mobile step `npx expo install --check`, which compares against published SDK patch versions. Reproduced locally on an untouched checkout: expo@57.0.31 expected ~57.0.34, expo-constants@57.0.22 expected ~57.0.25, expo-notifications@57.0.24 expected ~57.0.26. Branch commit 3d55aded refreshes those three pins and the lockfile; verified npm ci exit 0, expo install --check exit 0, tsc --noEmit exit 0 and an iOS export exit 0. main only passed at 06:08Z because the expectation had not moved yet. (2) The Engine canonical health file reported FAILING: 36, but 34 rows were feed:databento_* whose manifest status is `cached` with error `root not in CL_DATABENTO_ROOTS`; tools/data_sentinel.py:cl_feeds collapsed every non-ok status into FAILING. Patch coordination/patches/engine-sentinel-cached-verdict-20261202.patch (sha256 ca940817e0a075dbd0ae9f04f84b1b4816554bebdaae5328620cfbd9a4a5a824) maps `cached` to DEGRADED, adds a regression, and passes 17/17 sentinel tests in a throwaway clone at a129dd87; a live recount of the committed manifest gives 20 OK and 34 DEGRADED, leaving the two genuine workflow failures (cl-depth-sweep run 46904949788 and databento-depth-research-context run 46888343871) as the only FAILING rows. It applies cleanly and is not applied or pushed. (3) The Advanced CSV lane still has no substantive run since advanced-csv-20260929T191500Z: evidence_state is EMPTY_READY with RUN_ID null, and 1,474 of 1,477 watchdog incidents are EXPECTED_SLOT_HAS_NO_VALID_CANONICAL_RECEIPT_IN_GIT_HISTORY_AFTER_GRACE, with 24 incidents on every day 2026-11-25..2026-12-01, i.e. every hourly slot. The watchdog is truthful (slot receipts say FALLBACK_LIVENESS_ONLY, substantive_work_claimed false, WORKER_RECEIPT_MISSING); the producing worker is absent, not lying. (4) Every restored-five lane finalization in Engine is WATCHDOG_FALLBACK_PERSISTED with worker_execution_observed false, and no true observation exists in any commit touching those paths since 2026-11-01, so heartbeat freshness must not be read as substantive work. (5) divine-providence#61, a clean mergeable draft at d8b49aee, passes its own transport-guard regression 12/12 in a throwaway worktree; it is verified but unmerged. (6) The peer-packet widening patch still applies to current Engine main (workflow unchanged since 8b0309ea) and #504's 53.1% stale ceiling is unchanged. No main push, merge, provider call, credential or live arming.",
++  "repos": [
++    "reppiks490/Icarus",
++    "reppiks490/Icarus-engine",
++    "reppiks490/icarus-csv-evidence-lab",
++    "reppiks490/divine-providence",
++    "reppiks490/icarus-causal-router"
++  ],
++  "paths": [
++    "coordination/audits/FEDERATION_CROSS_REPO_SWEEP_20261202.md",
++    "coordination/patches/engine-sentinel-cached-verdict-20261202.patch",
++    "mobile/package.json",
++    "mobile/package-lock.json"
++  ],
++  "targets": [
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "mobile/package.json"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "mobile/package-lock.json"
++    }
++  ],
++  "dependencies": [
++    "commit:reppiks490/icarus-owner-actions@0277746151f3f9034ca6c37e1ce00216ca30663e",
++    "commit:reppiks490/Icarus-engine@a129dd87276b0a7d1486d4f5b69af8b7a8be2af1",
++    "commit:reppiks490/icarus-csv-evidence-lab@76ec8d5b3a9f6e377659df07df16a92f42895212",
++    "commit:reppiks490/divine-providence@c7d57c3",
++    "pr:reppiks490/divine-providence#61@d8b49aee67",
++    "issue:reppiks490/Icarus#504",
++    "policy:live-execution-disabled",
++    "policy:no-merge"
++  ],
++  "evidence": [
++    "Icarus runs 46889071600 (b6a6e7cd), 46894451459 (ea4a79d2cf), 4690494 plus 13:40Z runs on three sibling branches: engine, engine-windows, contract jobs pass; only mobile step 5 `npx expo install --check` fails",
++    "local reproduction before repair: expo@57.0.31 expected ~57.0.34; expo-constants@57.0.22 expected ~57.0.25; expo-notifications@57.0.24 expected ~57.0.26; exit 1",
++    "after commit 3d55aded: npm ci exit 0; expo install --check 'Dependencies are up to date' exit 0; tsc --noEmit exit 0; expo export ios exit 0",
++    "engine data_health.json generated 2026-12-02T16:13:36Z: FAILING 36, of which 34 are feed:databento_* with manifest status cached and error 'root not in CL_DATABENTO_ROOTS'",
++    "engine counted verdicts BEFORE fix: 36 FAILING (34 cached feeds + 2 workflows); AFTER fix on committed manifest: 20 OK / 34 DEGRADED / 0 feed FAILING",
++    "patch sentinel: pytest tests/test_data_sentinel.py 17 passed at a129dd87; git apply --check on clean HEAD passes; sha256 ca940817e0a075dbd0ae9f04f84b1b4816554bebdaae5328620cfbd9a4a5a824",
++    "csv watchdog_incidents.jsonl: 1477 incidents, 1474 EXPECTED_SLOT_HAS_NO_VALID_CANONICAL_RECEIPT_IN_GIT_HISTORY_AFTER_GRACE; 24/day 2026-11-25..2026-12-01, 11 on 2026-12-02",
++    "csv latest.json RUN_ID advanced-csv-20260929T191500Z; evidence_state.json EVIDENCE_STATUS EMPTY_READY, RUN_ID null",
++    "csv slot receipt 20261202T131500Z: slot_status FALLBACK_LIVENESS_ONLY, substantive_work_claimed false, worker_receipt_status WORKER_RECEIPT_MISSING",
++    "engine lane finalizations (flow, apex_council, robustness_guardian, alpha_synthesis): WATCHDOG_FALLBACK_PERSISTED, worker_execution_observed false, receipt_origin github_watchdog_stabilization_fallback; 8 distinct states since 2026-11-01, none true",
++    "divine-providence#61 head d8b49aee: pytest tests/test_engine_transport_guard.py 12 passed in a throwaway worktree",
++    "engine workflow interrepo-peer-intelligence.yml unchanged since 8b0309ea; peer-packet-durability patch git apply --check passes",
++    "causal router local suite 50 passed; assurance workflow success 2026-12-02T05:40Z"
++  ],
++  "next_action": "Owner applies the bus publish bundle and decides whether the two proposed engine/Icarus changes ship; the mobile gate repair is already committed on Talos's branch and can be reused by any lane that wants a green `tests` workflow. The CSV worker absence and the restored-five fallback-only lanes need an ICARUS-owned producer or an explicit owner blocker; Talos can re-measure any of these on request and will not push main, merge or use credentials.",
++  "coordination_mode": "independent",
++  "cooperates_with": [
++    "codebuff-20261202-pr-merge-train",
++    "chatgpt-20261123-omnigenesis-router-empty-fixture"
 +  ]
 +}
 diff --git a/coordination/sessions/freebuff-20261202-talos-1.json b/coordination/sessions/freebuff-20261202-talos-1.json

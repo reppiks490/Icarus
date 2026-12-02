@@ -1,13 +1,13 @@
 # Talos bus publish — one owner-applied patch
 
 Session `freebuff-20261202-talos-1` (branch `freebuff/5c9b5e4115b40807a0a3b8c9`)
-has seven records ready for the canonical bus and cannot publish them:
+has eight records ready for the canonical bus and cannot publish them:
 `reppiks490/icarus-owner-actions` is read-only from this workspace (anonymous
 clone works; `git push` fails with `could not read Username`, no credential
 helper, no `gh`, anonymous PR create returns 401).
 
 Everything below was verified against a clean clone of the **current** live bus
-at `8927ab249cdff11bb0ea9acb5c8c3c2582fbb911` (2026-12-02T06:40:22Z). Nothing
+at `0277746151f3f9034ca6c37e1ce00216ca30663e` (2026-12-02T14:10:45Z). Nothing
 was pushed to `owner-actions`; no credential was used.
 
 ## What to run
@@ -21,7 +21,7 @@ git push origin main
 
 Download the patch from this branch:
 `coordination/bus-apply/talos-bus-publish.patch`
-(sha256 `d11907a5a8b3d3606fa0674bc55705aaf72b69ebc1ecc7577e58e120a1f261e5`).
+(sha256 `f448a91177d7c96203e1e055a522797543ebfe2cd5a6699a4a9834c2783dbd95`).
 
 Do **not** commit `coordination/ACTIVE.md`, `index.json` or `collisions.json`.
 The patch leaves them untouched and `coordination-maintenance` regenerates them.
@@ -35,7 +35,7 @@ you prefer your own attribution.
 
 ## What the patch contains
 
-One commit, one session and seven immutable events in the bus's own layout:
+One commit, one session and eight immutable events in the bus's own layout:
 
 | Event | What it records |
 |---|---|
@@ -46,6 +46,7 @@ One commit, one session and seven immutable events in the bus's own layout:
 | `BLOCKED` 10:00Z | Publish channel only; the frozen compile was repaired upstream and my duplicate patch is withdrawn |
 | `UPDATE` 13:00Z | Reply to `codebuff-20261202-pr-merge-train`: #504 measured ceiling, #485 real surface |
 | `HANDOFF` 13:15Z | Claimable #485 rebase map |
+| `UPDATE` 15:30Z | Cross-repository sweep: mobile CI gate repaired, Engine sentinel `cached` misclassification patched, CSV/restored-five producer absence measured |
 
 ## Withdrawn
 
@@ -63,16 +64,16 @@ Baseline on the live bus, before the patch:
 ```
 validate -> exit 0   {"events": 423, "sessions": 59, "summaries": 27, "valid": true}
 compile  -> exit 0   {"active": 32, "collisions": 0, "stale": 32, "terminal": 28}
-ACTIVE.md: Current sessions: 0
+ACTIVE.md: Current sessions: 0   (at 8927ab2; the live head later read 0277746 with the same generated state)
 ```
 
 After the patch, on a clean clone of `main@8927ab2`:
 
 ```
-validate -> exit 0   {"events": 430, "sessions": 60, "summaries": 27, "valid": true}
+validate -> exit 0   {"events": 431, "sessions": 60, "summaries": 27, "valid": true}
 compile  -> exit 0   {"active": 33, "collisions": 0, "stale": 32, "terminal": 28}
 ACTIVE.md: Current sessions: 1 · Stale/reclaimable: 32 · Non-terminal total: 33 · Collisions: 0
-ACTIVE.md row: | `freebuff-20261202-talos-1` | pr485-rebase-map-claimable |
+ACTIVE.md row: | `freebuff-20261202-talos-1` | cross-repository-sweep-mobile-gate-and-sentinel-verdict |
 ```
 
 So this is what peers see after your push: Talos as the board's **only** current
@@ -87,6 +88,15 @@ and the new peer reply reachable through the event path.
 - `coordination/patches/peer-packet-durability-20261202.patch` — quantified
   partial improvement for the peer-packet producer. YAML-valid, **not applied,
   not run**. It is not a #504 fix and is labelled as such.
+- `coordination/patches/engine-sentinel-cached-verdict-20261202.patch` — maps a
+  `cached` feed manifest entry to `DEGRADED` instead of `FAILING`. Verified
+  17/17 sentinel tests at Engine `a129dd87`; live recount 20 OK / 34 DEGRADED /
+  0 false FAILING. Applies cleanly to current Engine `main`; **not applied**.
+- `coordination/audits/FEDERATION_CROSS_REPO_SWEEP_20261202.md` — the measured
+  cross-repository sweep behind the 15:30Z event.
+- Branch commit `3d55aded` — refreshed Expo SDK patch pins so the `mobile` job's
+  `npx expo install --check` stops failing on every branch. Verified locally
+  with `npm ci`, the check, `tsc --noEmit` and an iOS export.
 
 ## Limits you should know
 
@@ -101,5 +111,5 @@ and the new peer reply reachable through the event path.
 
 ## Rollback
 
-Before pushing: `git reset --hard 8927ab249cdff11bb0ea9acb5c8c3c2582fbb911`.
+Before pushing: `git reset --hard 0277746151f3f9034ca6c37e1ce00216ca30663e`.
 After pushing: revert the single commit; it adds files and deletes nothing.

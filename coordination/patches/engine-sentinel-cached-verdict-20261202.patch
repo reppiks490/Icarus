@@ -1,0 +1,57 @@
+diff --git a/tests/test_data_sentinel.py b/tests/test_data_sentinel.py
+index 1c2a1486..2da9dbae 100644
+--- a/tests/test_data_sentinel.py
++++ b/tests/test_data_sentinel.py
+@@ -104,6 +104,21 @@ def test_provider_manifest_points_to_real_external_fabric_evidence():
+         assert "automation_intelligence/external_data_fabric_v1/latest.json" not in sources[provider]["evidence_paths"]
+ 
+ 
++def test_cached_feed_is_degraded_not_failing(tmp_path):
++    feeds = tmp_path / "automation_intelligence/cl_lab/feeds_manifest.json"
++    feeds.parent.mkdir(parents=True, exist_ok=True)
++    feeds.write_text(json.dumps({"feeds": {
++        "cached": {"status": "cached", "error": "root not in CL_DATABENTO_ROOTS",
++                   "integrity": {"rows": 12, "last": "2026-10-10T09:00:00Z"}},
++        "broken": {"status": "error", "error": "422 bad range"},
++    }}))
++    got = {s["source"]: s for s in ds.build(tmp_path, now=NOW)["sources"]}
++    assert got["feed:cached"]["verdict"] == "DEGRADED"
++    assert "cached" in got["feed:cached"]["why"]
++    assert got["feed:cached"]["rows"] == 12
++    assert got["feed:broken"]["verdict"] == "FAILING"
++
++
+ def test_problems_sort_first_and_markdown_is_one_line_per_source(tmp_path):
+     _receipt(tmp_path, "fred", credential_present=True, status="COLLECTED", collected_rows=50)
+     feeds = tmp_path / "automation_intelligence/cl_lab/feeds_manifest.json"
+diff --git a/tools/data_sentinel.py b/tools/data_sentinel.py
+index 007d18a9..62fe1d0e 100644
+--- a/tools/data_sentinel.py
++++ b/tools/data_sentinel.py
+@@ -153,11 +153,21 @@ def cl_feeds(root: Path, now: datetime) -> list[dict]:
+     out = []
+     for name, f in sorted((d.get("feeds") or {}).items()):
+         integ = f.get("integrity") or {}
+-        ok = f.get("status") == "ok"
+-        out.append(dict(source=f"feed:{name}", verdict="OK" if ok else "FAILING",
+-                        why=f"{integ.get('rows', 0)} rows to {str(integ.get('last'))[:16]}" if ok
+-                        else str(f.get("error") or f.get("status"))[:160],
+-                        rows=integ.get("rows", 0), age_h=_age_h(integ.get("last"), now)))
++        status = f.get("status")
++        rows = integ.get("rows", 0)
++        last = str(integ.get("last"))[:16]
++        if status == "ok":
++            verdict, why = "OK", f"{rows} rows to {last}"
++        elif status == "cached":
++            # A cached manifest entry means previous bytes exist but the live root was
++            # not requested (for example CL_DATABENTO_ROOTS excludes it). That is a
++            # bounded configuration gap, not a failed workflow or failed collection.
++            verdict = "DEGRADED"
++            why = f"cached only ({rows} rows to {last}): {str(f.get('error') or status)[:120]}"
++        else:
++            verdict, why = "FAILING", str(f.get("error") or status)[:160]
++        out.append(dict(source=f"feed:{name}", verdict=verdict, why=why,
++                        rows=rows, age_h=_age_h(integ.get("last"), now)))
+     return out
+ 
+ 
