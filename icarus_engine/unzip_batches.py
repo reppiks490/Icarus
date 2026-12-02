@@ -35,6 +35,28 @@ MAX_ENTRY_BYTES = 512 * 1024 * 1024
 MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
 
 
+def _extract_entry(zf, info, target: Path, *, max_entry: int, remaining_total: int) -> int:
+    """Copy one entry within both budgets, removing any partial target on failure."""
+    written = 0
+    try:
+        with zf.open(info) as src_f, target.open("wb") as out:
+            while True:
+                chunk = src_f.read(1024 * 1024)
+                if not chunk:
+                    break
+                if written + len(chunk) > max_entry or written + len(chunk) > remaining_total:
+                    raise ValueError(
+                        f"archive entry {os.path.basename(info.filename)!r} exceeds the extraction budget")
+                out.write(chunk)
+                written += len(chunk)
+    except Exception:
+        # A corrupt CRC, unsupported method, or budget failure must not leave a
+        # partial target that a later run treats as an existing conflict.
+        target.unlink(missing_ok=True)
+        raise
+    return written
+
+
 def unzip_batches(src: Path, plant=None):
     paths = ensure(plant)
     root = Path(paths["history/unzipped"])
@@ -69,28 +91,16 @@ def unzip_batches(src: Path, plant=None):
                         if target.stat().st_size != info.file_size:
                             rec["conflicts"].append(base)
                         continue
-                    written = 0
-                    try:
-                        with zf.open(info) as src_f, target.open("wb") as out:
-                            while True:
-                                chunk = src_f.read(1024 * 1024)
-                                if not chunk:
-                                    break
-                                if (written + len(chunk) > MAX_ENTRY_BYTES
-                                        or total_bytes + written + len(chunk) > MAX_TOTAL_BYTES):
-                                    raise ValueError(
-                                        f"archive entry {base!r} exceeds the extraction budget")
-                                out.write(chunk)
-                                written += len(chunk)
-                    except Exception:
-                        # A corrupt CRC or a budget failure must not leave a
-                        # partial target that a later run treats as a conflict.
-                        target.unlink(missing_ok=True)
-                        raise
+                    written = _extract_entry(
+                        zf, info, target, max_entry=MAX_ENTRY_BYTES,
+                        remaining_total=MAX_TOTAL_BYTES - total_bytes)
                     total_bytes += written
                     rec["files"] += 1
             rec["ok"] = rec["error"] is None
-        except (zipfile.BadZipFile, OSError, ValueError) as ex:
+        except Exception as ex:
+            # One malformed vendor archive must never abort every later batch;
+            # zipfile also raises NotImplementedError/RuntimeError for
+            # unsupported methods and encrypted entries.
             rec["error"] = f"{type(ex).__name__}: {ex}"
         report.append(rec)
     return {"source": str(src), "execution": str(exec_dir), "candidates": str(cand_dir),
