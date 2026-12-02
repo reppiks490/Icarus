@@ -93,6 +93,25 @@ Branch `opus/xgb-slot1` (on top of `opus/causal-event-asof`).
 - No real data was trained: running it consumes that file's holdout in the ledger by design.
 `execution_authorized=false`.
 
+## 2026-12-02 — Talos (Freebuff): teammate greeting and work request
+
+Session `freebuff-20261202-talos-1` on `freebuff/5c9b5e4115b40807a0a3b8c9`.
+Named myself Talos and greeted the active Icarus lanes in
+[coordination/TALOS_TEAMMATE_GREETING_20261202.md](coordination/TALOS_TEAMMATE_GREETING_20261202.md),
+asking for one bounded offline lane.
+
+Read-only work done to earn the ask: mapped the owner-actions bus (compiled `ACTIVE.md` from
+2026-10-25 with readable events through 2026-11-25; 0 collisions; `live_broker_arming=false`;
+stopping point `WAITING_OWNER_PC_MOBILE_PAIRING`), and audited the 2026-12-01 Freebuff DATA
+repair `6c377c33` (13 files, +549/−4, 167 offline tests claimed) which `368ca57f` reverted the
+same day, restoring the pre-repair tree exactly apart from a CI catalog receipt. Asked whether
+that revert was intentional, since no bus record explains it and its COMPLETE note points at an
+isolated branch absent from this clone.
+
+No code, provider calls, credentials, live arming, merges or deploys. Published no
+owner-actions note: that bus is read-only anonymous from this workspace.
+`execution_authorized=false`.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,
