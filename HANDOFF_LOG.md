@@ -319,3 +319,8 @@ job pages; full table in `coordination/audits/FEDERATION_REPO_MATRIX_20261202.md
   (`17`/`50` tests OK) and green tips.
 - aion-parallax-research, daedalus-research-os, more-instructions…: green assurance tips; multi-level-csv and
   csv-data-multi-chart-type have no run on `main`; ideas-reality has no workflows.
+
+Correction to the engine bullet above: Engine `main` moved to `61069019` at 17:43Z, so the sentinel fix was
+re-created on that tip (`26d38245`, bundle `74f6a788…`, 1,542 B) and restored from the published bundle (BASE
+`61069019`, HEAD `26d38245`, parent `61069019`, 26 tests, `{OK: 20, DEGRADED: 34}`, 0 feed FAILING). The earlier
+`e3ff4b79` bundle `9c90e254…` still restores from its public prerequisite `a129dd87`.
