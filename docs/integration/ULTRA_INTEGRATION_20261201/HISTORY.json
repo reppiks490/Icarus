@@ -343,16 +343,16 @@
   ],
   "scope": {
     "kind": "HEAD ancestry plus a timestamped out-of-HEAD ref snapshot",
-    "all_refs_commits": 4918,
-    "outside_head_commits": 84,
-    "note": "HEAD ancestry is measured at 3b5eb8b; the 83 out-of-HEAD commits are a separate timestamped ref snapshot in outside_head, not excluded",
+    "all_refs_commits": 4921,
+    "outside_head_commits": 85,
+    "note": "HEAD ancestry is measured at 3b5eb8b; the 85 out-of-HEAD commits are a separate timestamped ref snapshot in outside_head, not excluded",
     "measured_at_commit": "3b5eb8b",
-    "observed": "HEAD ancestry at 3b5eb8b; refs at 2026-12-02T05:18:20Z",
+    "observed": "HEAD ancestry at 3b5eb8b; refs at 2026-12-02T05:32:05Z",
     "head_base": "3b5eb8b",
     "head_ancestry_commits": 4828,
-    "local_head_commits": 4834,
-    "refs_observed_at_utc": "2026-12-02T05:18:20Z",
-    "local_head_at_snapshot": "dd995d7c65ebcf4e454cd2ef92ee008c17174b0b"
+    "local_head_commits": 4836,
+    "refs_observed_at_utc": "2026-12-02T05:32:05Z",
+    "local_head_at_snapshot": "b62ed3f0"
   },
   "delivery": {
     "state": "local",
@@ -362,13 +362,13 @@
   },
   "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations",
   "outside_head": {
-    "commits": 84,
-    "lane_commits": 79,
+    "commits": 85,
+    "lane_commits": 80,
     "cloud_commits": 5,
-    "branch_commits_sum": 79,
-    "file_changes": 215,
-    "insertions": 13954,
-    "deletions": 443,
+    "branch_commits_sum": 80,
+    "file_changes": 229,
+    "insertions": 14743,
+    "deletions": 493,
     "overlaps": {
       "data_reliability": 1,
       "reliability_science": 3
@@ -416,29 +416,29 @@
       {
         "name": "RELIABILITY",
         "ref": "freebuff/icarus-reliability-audit-and-claim",
-        "tip": "360e9e78",
-        "ahead": 14,
+        "tip": "6cd1a777",
+        "ahead": 15,
         "behind": 15,
         "authors": {
           "Buffy (Codebuff)": 8,
-          "reppiks490": 6
+          "reppiks490": 7
         },
-        "files_changed": 100,
-        "insertions": 4830,
-        "deletions": 228,
+        "files_changed": 114,
+        "insertions": 5619,
+        "deletions": 278,
         "areas": {
-          "icarus_engine": 41,
-          "tests_engine": 20,
+          "icarus_engine": 42,
+          "tests_engine": 25,
           ".github": 16,
-          "coordination": 9,
+          "coordination": 10,
+          "icarus_bridge": 7,
           "icarus_mobile_gateway": 4,
-          "tools": 2,
+          "icarus_plant": 3,
+          "docs": 3,
           "studies": 2,
-          "icarus_plant": 2,
-          "icarus_bridge": 2,
-          "docs": 2
+          "tools": 2
         },
-        "theme": "ingress/egress, CI guards, relay aborts, refusal paths, triple-analysis closeout"
+        "theme": "ingress/egress, CI guards, relay aborts, bridge ingress, archive/poller bounds"
       },
       {
         "name": "SCIENCE",
@@ -474,8 +474,24 @@
       ],
       "note": "transport snapshot, including a desktop ZIP and alternate docs; not lane work"
     },
-    "receipt_coverage": "44-event receipt mirrors DATA and RELIABILITY; LEAD and SCIENCE are absent",
+    "receipt_coverage": "44-event receipt covers INTEGRATION 26 + DATA 12 + RELIABILITY 6; LEAD and SCIENCE are absent",
     "not_ancestor_of_head": true,
-    "check_command": "python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json"
+    "check_command": "python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json",
+    "unique_paths": 225
+  },
+  "lane_review": {
+    "aggregate": "LANES.md",
+    "machine": "LANES.json",
+    "observed_at_utc": "2026-12-02T05:32:05Z",
+    "lane_commits": 80,
+    "path_instances": 229,
+    "unique_paths": 225,
+    "verdicts": {
+      "LEAD": "evidence-packet-only",
+      "DATA": "port-with-verification",
+      "RELIABILITY": "hold-for-fix-and-lane-tests",
+      "SCIENCE": "port-selectively-not-complete"
+    },
+    "lane_tests_executed": false
   }
 }

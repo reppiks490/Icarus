@@ -2,9 +2,9 @@
 
 Scope: the **HEAD ancestry** of `reppiks490/Icarus` in this worktree, measured at `3b5eb8b`,
 2026-09-20T07:54:55Z to 2026-12-02T04:41:04Z — **4,828 commits across 72 days 20 hours**. This is
-not `git rev-list --all`: at **2026-12-02T05:18:20Z** that saw **4,918**. At that snapshot, the
-later docs/index correction commits had brought local HEAD to **4,834**; §8 snapshots the **84** commits outside that HEAD
-(79 lane + 5 cloud). The lineage counts remain measured at `3b5eb8b`; the ref snapshot is a separate
+not `git rev-list --all`: at **2026-12-02T05:32:05Z** that saw **4,921**. At that snapshot, local
+HEAD was **4,836**; §8 snapshots the **85** commits outside that HEAD
+(80 lane + 5 cloud). The lineage counts remain measured at `3b5eb8b`; the ref snapshot is a separate
 clock. This is a quantitative and commit-level lineage, not a line-by-line review of 4.8k commits and
 not an audit of the Engine repository. Every structural count below is reproduced by §7; era and provider splits are recorded, not
 independently regenerated, in `HISTORY.json`.
@@ -142,16 +142,16 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 ## 6. Limits
 
 - I did not review 4,828 diffs line by line; the report is commit-level and quantitative.
-- Scope is HEAD ancestry only. At `2026-12-02T05:18:20Z`, `git rev-list --all` saw 4,918 while local
-  HEAD was 4,834: 84 commits outside HEAD (79 lane + 5 cloud) on four lane branches and Freebuff
-  landing refs. §8 snapshots them by ref; their diffs are not reviewed line by line, and lane work
-  reaches the packet only through the bus mirrors.
+- Scope is HEAD ancestry only. At `2026-12-02T05:32:05Z`, `git rev-list --all` saw 4,921 while local
+  HEAD was 4,836: 85 commits outside HEAD (80 lane + 5 cloud) on four lane branches and Freebuff
+  landing refs. §8 snapshots them by ref and §9 reviews their commits/files at lane level; their
+  diffs are not reviewed line by line, and lane work reaches the packet only through the bus mirrors.
 - The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
 - The pass-12 bus records carry `corrected_at_utc: 2026-12-02T04:50:00Z`, because their lineage content
   was corrected after `3b5eb8b`; the original `at_utc` is retained. The receipt is generated at
-  `05:18:30Z`, after that correction and after the ref snapshot. The pass-12 summary carries
-  `corrected_at_utc: 2026-12-02T05:18:30Z`, so its `04:37Z` completion label is not read as a
+  `05:38:00Z`, after that correction and after the ref snapshot. The pass-12 summary carries
+  `corrected_at_utc: 2026-12-02T05:38:00Z`, so its `04:37Z` completion label is not read as a
   claim that the ref snapshot existed then.
 - `Icarus-engine` is unreachable here, so no Engine-side file, manifest, provider receipt or freshness
   claim is made or revalidated in this pass.
@@ -169,7 +169,7 @@ the measured tree.
 ```bash
 REV=3b5eb8b
 git rev-list --count "$REV"
-git rev-list --all --count  # live; §8 records its own 05:18:20Z snapshot
+git rev-list --all --count  # live; §8 records its own 05:32:05Z snapshot
 git log --reverse --format='%h|%ad|%an|%s' --date=iso-strict "$REV" | head -1
 git log -1 --format='%H|%ad|%s' --date=iso-strict "$REV"
 git log --format=%ad --date=short "$REV" | cut -c1-7 | sort | uniq -c
@@ -194,24 +194,25 @@ git ls-tree -r --name-only "$REV" | wc -l
 
 `HISTORY.json` carries the same facts in machine-readable form; `INTEGRATION_PLAN.md` §11 links here.
 
-## 8. The 84 commits outside HEAD
+## 8. The 85 commits outside HEAD
 
-At **2026-12-02T05:18:20Z**, `git rev-list --all` saw **4,918** while local HEAD was **4,834**, so
-**84** commits were outside HEAD. None of the four lane tips is an ancestor. The 84 split into
-**79 lane commits** and **5 cloud-landing commits**. Ahead/behind is measured against the lineage head
+At **2026-12-02T05:32:05Z**, `git rev-list --all` saw **4,921** while local HEAD was **4,836**, so
+**85** commits were outside HEAD. None of the four lane tips is an ancestor. The 85 split into
+**80 lane commits** and **5 cloud-landing commits**. Ahead/behind is measured against the lineage head
 `3b5eb8b`; the refs themselves are observed at the timestamp above.
 
 | Ref | Tip | Ahead / behind `3b5eb8b` | Files vs merge-base | Insertions / deletions | Main areas | What it contains |
 |---|---|---:|---:|---:|---|---|
 | LEAD `freebuff/complete-all-icarus-goals` | `31d01091` | +20 / −26 | 28 | +2,522 / 0 | coordination 28 | five-chat lead charter, relay and browser receipts, G3 reconciliation |
-| DATA `freebuff/icarus-data-readiness-audit` | `47c1ab68` | +13 / −14 | 30 | +3,062 / −75 | engine 6, tests 7, coordination 13, docs 2 | provider readiness, licensing/ToS evidence, catalog provenance |
-| RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `360e9e78` | +14 / −15 | 100 | +4,830 / −228 | engine 41, tests 20, workflows 16, coordination 9, gateway 4, other 10 | ingress/egress, CI guards, relay aborts, refusal paths, triple-analysis closeout |
+| DATA `freebuff/icarus-data-readiness-audit` | `47c1ab68` | +13 / −14 | 30 | +3,062 / −75 | engine 6, tests 8, coordination 13, docs 2, config 1 | provider readiness, licensing/ToS evidence, catalog provenance |
+| RELIABILITY `freebuff/icarus-reliability-audit-and-claim` | `6cd1a777` | +15 / −15 | 114 | +5,619 / −278 | engine 42, tests 25, workflows 16, coordination 10, bridge 7, other 14 | ingress/egress, CI guards, relay aborts, bridge ingress, archive/poller bounds |
 | SCIENCE `freebuff/icarus-science-worker-audit-guidelines` | `0b42dcaf` | +32 / −15 | 57 | +3,540 / −140 | docs 30, engine 17, tests 10 | model replay, gate classification, significance clustering, evidence scope |
 
-The four branches make **215 file changes** in total (+13,954 / −443), with four paths overlapping
-between DATA/RELIABILITY or RELIABILITY/SCIENCE and none overlapping LEAD. They are lane work, not
-history: the 44-event receipt mirrors DATA and RELIABILITY, but not LEAD or SCIENCE, and SCIENCE never
-published a summary. HEAD’s 65-test packet does not exercise their code.
+The four branches make **229 path-instances across 225 unique paths** (+14,743 / −443), with four
+paths overlapping between DATA/RELIABILITY or RELIABILITY/SCIENCE and none overlapping LEAD. They are
+lane work, not history: the 44-event receipt covers **26 INTEGRATION + 12 DATA + 6 RELIABILITY**;
+LEAD and SCIENCE are absent, and SCIENCE never published a summary. HEAD’s 69-test integration packet
+(65 pass-12 tests plus 4 `refs` tests) does not exercise their code.
 
 The five cloud-landing commits are `39c256ad` plus four empty markers (`e2f1d9cd`, `15deb042`,
 `31411056`, `13d3a473`). `39c256ad` is a child of the LEAD tip and adds 86 files (+13,033 / −295),
@@ -222,3 +223,31 @@ A14 and handoff L10.
 Run `python -m icarus_control.integration_audit refs --check docs/integration/ULTRA_INTEGRATION_20261201/HISTORY.json`
 before using this table. It exits 0 while the refs match this snapshot and names the branch and field
 that moved otherwise; re-snapshot rather than copying a stale row forward.
+
+## 9. Lane-level review
+
+The 85 outside-HEAD refs now have a file/commit review, not only a ref inventory. The aggregate is
+[`LANES.md`](LANES.md), with machine facts in [`LANES.json`](LANES.json) and detailed reports under
+`lanes/`: LEAD, DATA, RELIABILITY, a RELIABILITY delta for `6cd1a777`, SCIENCE, and an independent
+cross-check.
+
+- **LEAD** is 28 coordination-only files. It records a 12-event open session, a 4,437/27/0 merged
+  suite and a partial 120/1/3 browser receipt, but the scratch tree/logs are absent and several
+  acceptance clocks are later than the commits that contain them. It is an evidence packet, not a
+  merge authorization.
+- **DATA** is a fail-closed discovery-registry/readiness/licensing hardening unit (6 engine, 8 test
+  files). Readiness is not authentication or rights; all 11 licence entries remain outstanding; the
+  10/10 receipt-to-catalog counts are accounting evidence, not vendor source pins.
+- **RELIABILITY** is the security/boundary core (42 engine, 25 test files, 16 workflows) plus the
+  `6cd1a777` bridge-ingress delta. No live authority is added, but `_is_loopback()` accepts any
+  `127.*` hostname and the 64 KiB body cap is post-read; both are material before treating the public
+  bind guard as reliable.
+- **SCIENCE** is a plausible, test-defined qualification/replay hardening unit (17 engine, 10 test
+  files), but its 262/304-test claims have no canonical summary and SCI-C2, SCI-S4 and SCI-R2 remain
+  open.
+
+All four lane tips are non-ancestors. The four overlaps are pair-only and Git-merge-clean at these
+tips, but no combined REL/SCI test run exists. No lane adds live broker arming, true execution
+authority, a real credential value or a destructive data migration. The cloud snapshot `39c256ad`
+is a 86-file transport artifact with a 146.1 MiB ZIP and must not be merged as source. Nothing in
+this section authorizes a merge, restart or live execution.

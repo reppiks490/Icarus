@@ -1,0 +1,97 @@
+{
+  "schema_version": "icarus-lane-review-v1",
+  "observed_at_utc": "2026-12-02T05:32:05Z",
+  "base": "3b5eb8b",
+  "head_at_observation": "b62ed3f0",
+  "head_commits_at_observation": 4836,
+  "all_refs_commits_at_observation": 4921,
+  "outside_head": {
+    "commits": 85,
+    "lane_commits": 80,
+    "cloud_commits": 5,
+    "path_instances": 229,
+    "unique_paths": 225,
+    "insertions": 14743,
+    "deletions": 443
+  },
+  "lanes": [
+    {
+      "name": "LEAD",
+      "tip": "31d01091",
+      "commits": 20,
+      "files": 28,
+      "insertions": 2522,
+      "deletions": 0,
+      "verdict": "evidence-packet-only",
+      "authority_change": false,
+      "lane_tests_executed": false
+    },
+    {
+      "name": "DATA",
+      "tip": "47c1ab68",
+      "commits": 13,
+      "files": 30,
+      "insertions": 3062,
+      "deletions": 75,
+      "verdict": "port-with-verification",
+      "authority_change": false,
+      "lane_tests_executed": false
+    },
+    {
+      "name": "RELIABILITY",
+      "tip": "6cd1a777",
+      "commits": 15,
+      "files": 114,
+      "insertions": 5619,
+      "deletions": 278,
+      "verdict": "hold-for-fix-and-lane-tests",
+      "authority_change": false,
+      "lane_tests_executed": false
+    },
+    {
+      "name": "SCIENCE",
+      "tip": "0b42dcaf",
+      "commits": 32,
+      "files": 57,
+      "insertions": 3540,
+      "deletions": 140,
+      "verdict": "port-selectively-not-complete",
+      "authority_change": false,
+      "lane_tests_executed": false
+    }
+  ],
+  "cloud": {
+    "commit": "39c256ad",
+    "parent": "31d01091",
+    "files": 86,
+    "insertions": 13033,
+    "deletions": 295,
+    "merge_as_source": false
+  },
+  "overlaps": [
+    "icarus_engine/audit/run.py",
+    "icarus_engine/discovery_registry/store.py",
+    "icarus_engine/events/calendar.py",
+    "icarus_engine/trainers/run.py"
+  ],
+  "receipt": {
+    "events": 44,
+    "sessions": 3,
+    "summaries": 2,
+    "roles": {
+      "INTEGRATION": 26,
+      "DATA": 12,
+      "RELIABILITY": 6
+    },
+    "absent_roles": ["LEAD", "SCIENCE"]
+  },
+  "tests": {
+    "integration_packet_passed": 69,
+    "lane_tests_executed": false
+  },
+  "authority": {
+    "execution_authorized": false,
+    "merge_authorized": false,
+    "live_broker_arming": false
+  }
+}

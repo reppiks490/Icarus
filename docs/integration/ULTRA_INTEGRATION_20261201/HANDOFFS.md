@@ -1,6 +1,6 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-02T05:18Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
+Status clock: `2026-12-02T05:32Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 
@@ -10,12 +10,12 @@ Status clock: `2026-12-02T05:18Z`. Base `main` `f4a239dc`. Pins refer to the `20
 | L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest`; DATA's current index is still v1 |
 | L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
 | L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
-| L5 | Authorize any merge of DATA (`47c1ab68`), RELIABILITY (`fb01bbf5`) or this branch tip (pass 12) onto `main` `f4a239dc` | **not authorized here** | 259, 29 and 65 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
+| L5 | Authorize any merge of DATA (`47c1ab68`), RELIABILITY (`fb01bbf5`) or this branch tip (pass 12) onto `main` `f4a239dc` | **not authorized here** | 259, 29 and 69 tests reproduced; DATA still has **10 conflict paths** against `f4a239dc`; this branch merges cleanly (0 conflicts, re-verified); review remains the lead's gate |
 | L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
-| L7 | Re-read this lane at its pass-12 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 65 tests, the package split, three gate probes and the session-terminality warning fix. Evidence is additive, not contradictory |
+| L7 | Re-read this lane at its pass-12 tip before using the lead packet's A2 | **stale pin in the lead packet** | the lead reviews `17c29054` with 42 tests; the current packet has 69 tests, the package split, three gate probes and the session-terminality warning fix. Evidence is additive, not contradictory |
 | L8 | Do not treat the scratch merged suite or browser run as merge authority | **stated, not green** | 4,437/27/0 non-browser on a scratch merged tree and 120/1/3 Chromium are lead receipts; this sandbox reproduced neither (no Chromium, full suite over the command cap). Owner CI remains the gate |
 | L9 | Do not describe `HEAD` as the running release | **lineage fact** | `README.md`/`START_HERE.md` pin `a21507b8` (2026-10-25); **1,490 commits** and 2,902 added files through `3b5eb8b`, zero tags, root docs last touched `344d06a7` 48 minutes after the pin. Read `HISTORY.md` §4.1 and decide A13 |
-| L10 | Do not merge/port the four lane branches or the cloud snapshot without lane-specific verification | **unmerged work** | At `05:18:20Z`, 84 commits outside local HEAD: LEAD +20, DATA +13, RELIABILITY +14 (`360e9e78`), SCIENCE +32; 215 branch-file changes (+13,954/−443); the 44-event receipt covers DATA/RELIABILITY only; `39c256ad` adds an 86-file desktop snapshot. See `HISTORY.md` §8 and A14 |
+| L10 | Do not merge/port the four lane branches or the cloud snapshot without lane-specific verification | **unmerged work** | At `05:32:05Z`, 85 commits outside local HEAD: LEAD +20, DATA +13, RELIABILITY +15 (`6cd1a777`), SCIENCE +32; 229 path-instances across 225 unique paths (+14,743/−443); the 44-event receipt covers INTEGRATION 26 + DATA 12 + RELIABILITY 6, with LEAD and SCIENCE absent; `39c256ad` adds an 86-file desktop snapshot. See `HISTORY.md` §8–§9, `LANES.md` and A14 |
 
 ## To SCIENCE
 

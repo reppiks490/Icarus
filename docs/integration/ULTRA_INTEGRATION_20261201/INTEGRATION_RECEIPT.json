@@ -23,7 +23,7 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-02T05:18:30Z",
+  "generated_at_utc": "2026-12-02T05:38:00Z",
   "heads": {
     "heads": {
       "data": "47c1ab681d6545c393ebdc01977458cb5c742fb3",
@@ -45,7 +45,7 @@
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:b697815a1b91ff23e74c2f5426984c79076dcf32342457cce914dd6352b32621",
+    "record_digest": "sha256:ccfa4aaadad35d18b45bab9b80347ebf55279f2fd04d01c349a19edf153f07b3",
     "root": "coordination\\bus",
     "roots": [
       "coordination\\bus",
@@ -54,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:4904fc68aaf6531feb1c9e49927188917fa0b46a561bddffb10510b8b66d0187",
+  "packet_digest": "sha256:2ffda9fdaa9ec26bf8f94967dc6f2049dc3ff513d38b5af74070182b4be58011",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -361,7 +361,7 @@
         "[summary 2026-12-02T04:37:00Z] last merge 5a6adddd 2026-10-25; November 1,130/1,131 commits are github-actions",
         "[summary 2026-12-02T04:37:00Z] DATA revert: 6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33, not the revert",
         "[summary 2026-12-02T04:37:00Z] 259 and 29 reproduced at 47c1ab68/fb01bbf5; DATA 10 conflicts unchanged",
-        "[summary 2026-12-02T04:37:00Z] outside HEAD is a timestamped ref snapshot in HISTORY.json §8; run refs --check before relying on it; 44-event receipt covers DATA/REL only",
+        "[summary 2026-12-02T04:37:00Z] outside HEAD is a timestamped ref snapshot in HISTORY.json §8; run refs --check before relying on it; 44-event receipt covers INTEGRATION 26 + DATA 12 + RELIABILITY 6; LEAD and SCIENCE absent",
         "[summary 2026-12-02T04:37:00Z] staged campaign union: 3 sessions, 44 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with LEAD 4/56/2 active 2/terminal 2/stale 1",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
