@@ -8,22 +8,30 @@ from ..canonical import CanonicalizationError, load_json
 from .records import DEFAULT_MIRROR, load_mirror
 
 
+def _repository_root(base: Path) -> Path:
+    """The nearest Git worktree root at or above ``base``, else ``base``."""
+    for parent in (base, *base.parents):
+        if (parent / ".git").exists():
+            return parent
+    return base
+
+
 def _coordination_path(value: str | Path | None, base: Path) -> str | None:
     """Index paths are coordination paths, not host paths.
 
-    Prefer a path relative to the working directory (the repository-relative
-    form a relay uses, e.g. ``coordination/bus/events/...``); fall back to the
-    mirror root for a mirror outside the tree, then to POSIX absolute.
+    Inside a Git worktree they are repository-relative, which keeps the DATA
+    lane's ``coordination/bus/HANDOFF.md`` contract; a mirror outside a
+    worktree is described relative to itself. Neither result depends on the
+    working directory, so indexing the same mirror from two directories is
+    stable. A path outside the chosen root is preserved as POSIX.
     """
     if not value:
         return None
     path = Path(value).resolve()
-    for root in (Path.cwd().resolve(), base.resolve()):
-        try:
-            return path.relative_to(root).as_posix()
-        except ValueError:
-            continue
-    return path.as_posix()
+    try:
+        return path.relative_to(_repository_root(base.resolve())).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def build_index(mirror: str | Path | Iterable[str | Path] = DEFAULT_MIRROR) -> dict[str, Any]:

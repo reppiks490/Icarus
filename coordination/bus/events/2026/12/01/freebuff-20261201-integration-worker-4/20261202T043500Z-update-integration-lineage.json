@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T04:35:00Z",
   "type": "UPDATE",
   "phase": "integration-pass-12-lineage",
-  "summary": "Pass 12 expands the audit across the entire reachable Icarus history: 4,827 commits from 312ff258 (2026-09-20T07:54:55Z) to aeca2879 (2026-12-02T04:18:55Z), 72 days 20 hours, 9 author identities, 325 merges and 0 tags. Findings: 4,984 of 6,081 files (82.0%) and 2,644 of 4,827 commits (54.8%) are automation_intelligence; November is 1,130/1,131 github-actions commits. The operator README/START_HERE still pin a21507b8 (2026-10-25); 1,489 commits and 2,898 added files have landed since, with no tags and the root docs untouched. The execution gate is original: execution_authorized=false in six engine modules at the first commit, paper-not-broker on day two. 75 of the 81 non-bytecode origin files survive at the same path; all origin tests survive; the 83 committed .pyc blobs were removed in the second commit. The DATA repair 6c377c33 was reverted 34 seconds later by the same author, but branch d1f56d0e descends from the repair, not the revert: it was moved off main, not rejected.",
+  "summary": "Pass 12 expands the audit across the Icarus HEAD ancestry: 4,828 commits from 312ff258 (2026-09-20T07:54:55Z) to 3b5eb8b (2026-12-02T04:41:04Z), 72 days 20 hours, 9 author identities, 325 merges and 0 tags. `git rev-list --all` is 4,908; the 80 commits outside HEAD are named in HISTORY.md §6. Findings: 4,984 of 6,085 files (81.9%) and 2,644 of 4,828 commits (54.8%) are automation_intelligence; November is 1,130/1,131 github-actions commits. The operator README/START_HERE still pin a21507b8 (2026-10-25); 1,490 commits and 2,902 added files have landed since, with no tags and the root docs untouched. The execution gate is original: execution_authorized=false in six engine modules at the first commit, paper-not-broker on day two. 75 of the 81 non-bytecode origin files survive at the same path; all origin tests survive; the 83 committed .pyc blobs were removed in the second commit. The DATA repair 6c377c33 was reverted 34 seconds later by the same author, but branch d1f56d0e descends from the repair, not the revert: it was moved off main, not rejected.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -31,7 +31,7 @@
     "first commit 312ff258: 164 files, 29899 insertions, 83 pyc, execution_authorized=false in six engine modules",
     "origin survival: 75/81 source files, all origin tests, all 14 bridge sources; 6 deleted paths (5 .bak + contracts.py)",
     "automation_intelligence: 4,984 files, 2,644 commits, 5.8 MB; mcp 2,519 / provider 2,415 / catalog 49",
-    "a21507b8 pin: 1,489 commits and 2,898 added files behind; README/START_HERE last touched 344d06a7",
+    "a21507b8 pin: 1,490 commits and 2,902 added files behind; README/START_HERE last touched 344d06a7, 48 minutes after the pin",
     "last merge 5a6adddd 2026-10-25; November 1,130/1,131 bot commits",
     "6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33",
     "HISTORY.md and HISTORY.json added with reproduction commands"

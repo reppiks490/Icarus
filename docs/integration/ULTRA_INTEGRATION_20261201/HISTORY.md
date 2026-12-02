@@ -1,7 +1,10 @@
-# Icarus lineage — `312ff258` to `aeca2879`
+# Icarus lineage — `312ff258` to `3b5eb8b`
 
-Scope: the full reachable history of `reppiks490/Icarus` in this worktree, 2026-09-20T07:54:55Z to
-2026-12-02T04:18:55Z — **4,827 commits across 72 days 20 hours**. This is a quantitative and
+Scope: the **HEAD ancestry** of `reppiks490/Icarus` in this worktree, measured at `3b5eb8b`,
+2026-09-20T07:54:55Z to
+2026-12-02T04:41:04Z — **4,828 commits across 72 days 20 hours**. This is not `git rev-list --all`:
+that sees **4,908** commits, because four non-HEAD lane branches and Freebuff landing refs carry 80
+commits outside this line; they are excluded and named in §6. This is a quantitative and
 commit-level lineage, not a line-by-line review of 4.8k commits and not an audit of the Engine
 repository. Every number below is reproduced by a command in §7 or by `HISTORY.json`.
 
@@ -49,15 +52,15 @@ Counts are commits by author date; file counts are the tree at the end of each e
 | **E4. Federation & recovery** | Oct 15–24 | 1,022 | 3,252 | bot 648; David 165 | mandatory `AGENTS.md` (`64a1448e`), `GITHUB_NATIVE_DATA_FEDERATION.md` (`a832656a`), live-disabled firm policy (`6f64a07f`), `docs/recovery` (`bf582b8e`) |
 | **E5. Release freeze** | Oct 25–31 | 436 | 3,830 | bot 368; David 45 | mobile observer `a21507b8` (#481), operator docs last touched `344d06a7`, last merge `5a6adddd` |
 | **E6. Automated winter** | Nov 1–30 | 1,131 | 6,017 | github-actions **1,130/1,131** | provider collection and MCP receipts only; one human commit `7b7d3749` (Market Nocturne checkpoint) |
-| **E7. Integration campaign** | Dec 1–2 | 25 | 6,081 | Buffy 14; bot 11 | DATA repair/revert, five-lane audit, eleven-pass integration packet |
+| **E7. Integration campaign** | Dec 1–2 | 26 | 6,085 | Buffy 14; bot 11; owner 1 | DATA repair/revert, five-lane audit, twelve-pass integration packet |
 
 October 1 alone contains **775 commits (16.1% of all history)**, all by the owner identity: the day APEX,
 PARALLAX/DREAMSTATE and the learning-credibility work landed, and `automation_intelligence` was born.
-October is **3,308 of 4,827 commits (68.5%)**; September 363; November 1,131; December 25.
+October is **3,308 of 4,828 commits (68.5%)**; September 363; November 1,131; December 26.
 
 ## 3. The repository became an evidence warehouse
 
-`automation_intelligence/` is **4,984 of 6,081 files (82.0%)**, **2,644 of 4,827 commits (54.8%)** touch
+`automation_intelligence/` is **4,984 of 6,085 files (81.9%)**, **2,644 of 4,828 commits (54.8%)** touch
 it, and it occupies 5.8 MB of the 22.4 MB tracked tree. Its four areas are:
 
 - `mcp_interface/` — 2,519 files of MCP events and contracts
@@ -78,21 +81,23 @@ plus mobile, Plant, gateway, control, docs and workflows.
 `a21507b8b9bb46ec418a0a9b89fae448fb3eae96` (mobile observer, PR #481, 2026-10-25T19:07:33Z). Since that
 pin:
 
-- **1,489 commits** have landed — 30.8% of all history.
-- The tree grew **3,183 → 6,081 files**: 2,898 added, 31 modified, **0 deleted**.
-- **1,444 of those commits are provider research/refresh receipts**; only 45 are anything else.
-- `README.md` and `START_HERE.md` were last touched on the same day as the pin (`344d06a7`).
+- **1,490 commits** have landed — 30.9% of all history.
+- The tree grew **3,183 → 6,085 files**: 2,902 added, 31 modified, **0 deleted**.
+- **1,444 of those commits are provider research/refresh receipts**; only 46 are anything else.
+- `README.md` and `START_HERE.md` were last touched 48 minutes after the pin (`344d06a7`, 19:55Z),
+  but before the final merge.
 - `GOAL.md` and `SPEC.md` have been unchanged since 2026-09-22; `AGENTS.md` since 2026-10-15.
 
-There are **no tags** in 4,827 commits. The release is identified only by a SHA written into prose, so
+There are **no tags** in 4,828 commits. The release is identified only by a SHA written into prose, so
 “HEAD” and “the running release” are different objects with no machine-readable marker between them. Any
 claim that the current research head is the operator’s running code is unsupported by this lineage.
 
 ### 4.2 Merge-based integration ended with the release
 
 All **325 merges** are dated on or before 2026-10-25; the last is `5a6adddd` (PR #484,
-21:48:38Z). September has 37 merges, October 288, November and December none. After the release the
-repository moved by direct commits, overwhelmingly automation receipts. The December integration
+21:48:38Z). The mobile release `a21507b8` was followed by two more merges later that day, `5a84c752`
+(#483) and `5a6adddd` (#484). September has 37 merges, October 288, November and December none.
+After the last merge the repository moved by direct commits, overwhelmingly automation receipts. The December integration
 campaign is therefore operating on a **post-PR, direct-commit mainline**, which is one reason its
 conflict and provenance checks matter more than a normal PR review.
 
@@ -122,29 +127,40 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 - **The data federation** is an October 15 retrofit, not an origin feature. `AGENTS.md` and
   `GITHUB_NATIVE_DATA_FEDERATION.md` are one day apart from the credential/evidence split and three weeks
   newer than the engine.
-- **The runtime/release split** predates the campaign. The mobile release was the last merge and the last
-  operator-doc update; everything after is research and automation. The campaign’s DATA/RELIABILITY
-  branches are research branches and cannot certify the pinned PC runtime.
+- **The runtime/release split** predates the campaign. `a21507b8` is the release the operator docs pin,
+  but it was not the last merge: `5a84c752` (#483) and `5a6adddd` (#484) landed later that day, and the
+  README was last touched at 19:55Z by `344d06a7`. Everything after the last merge is research and
+  automation. The campaign’s DATA/RELIABILITY branches are research branches and cannot certify the
+  pinned PC runtime.
 - **No tags and a prose pin** are the structural reason this drift is possible. A release tag or
   generated `RELEASES.json` would make the distinction machine-checkable; this packet does not add one.
 - **The integration package itself is young**: `icarus_control` was born 2026-09-24 (`fba31a8d`), the
-  integration-audit package on 2026-12-02 (`ff8475d3`), and all 14 Buffy commits are December 1–2. It is
+  integration-audit package on 2026-12-02 (`ff8475d3`), and all 14 Buffy commits through `3b5eb8b` are December 1–2. It is
   the newest layer in the lineage, not a long-standing control plane.
 
 ## 6. Limits
 
-- I did not review 4,827 diffs line by line; the report is commit-level and quantitative.
+- I did not review 4,828 diffs line by line; the report is commit-level and quantitative.
+- Scope is HEAD ancestry only. `git rev-list --all` sees 4,908: 80 commits outside HEAD on four lane
+  branches and Freebuff landing refs. Their diffs are not audited here; lane work reaches the packet
+  only through the bus mirrors.
+- The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
+  remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
 - `Icarus-engine` is unreachable here, so no Engine-side file, manifest, provider receipt or freshness
   claim is made or revalidated in this pass.
 - The canonical bus clone is gone from this environment; its 56-session/420-event figures are the ones
   already recorded in the packet, not recomputed here.
-- No browser/Chromium, no runtime restart, no provider call, no credential read, no merge, no push to
-  `main`. `execution_authorized=false` throughout.
+- No browser/Chromium, no runtime restart, no provider call, no credential read, no merge, and no
+  push: the commit is local. `execution_authorized=false` throughout.
 
 ## 7. Reproduction
 
+Run at `3b5eb8b`; the docs-only correction commit that carries this text is deliberately outside the
+measured line, so `HEAD` is one commit and one file-set larger than the snapshot below.
+
 ```bash
 git rev-list --count HEAD
+git rev-list --all --count
 git log --reverse --format='%h|%ad|%an|%s' --date=iso-strict | head -1
 git log -1 --format='%H|%ad|%s' --date=iso-strict
 git log --format=%ad --date=short | cut -c1-7 | sort | uniq -c

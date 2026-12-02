@@ -261,7 +261,7 @@ def test_stale_lane_reserves_nothing_live_but_counts_lifetime(tmp_path: Path) ->
     assert lifetime[0]["path_pairs"] == [["docs/shared", "docs/shared"]]
 
 
-def test_index_over_outbox_lane_uses_existing_record_paths(tmp_path: Path) -> None:
+def test_index_over_outbox_lane_uses_existing_record_paths(tmp_path: Path, monkeypatch) -> None:
     root = tmp_path / "outbox"
     lane = root / "lane-a"
     session_id = "freebuff-20261201-integration-worker-4"
@@ -294,6 +294,9 @@ def test_index_over_outbox_lane_uses_existing_record_paths(tmp_path: Path) -> No
     index = build_index(root)
     assert len(index["sessions"]) == 1
     record = index["sessions"][0]
+    assert record["session_record"] == "lane-a/session.json"
+    monkeypatch.chdir(tmp_path)
+    assert build_index(root)["sessions"][0]["session_record"] == "lane-a/session.json"
     assert (root / record["session_record"]).is_file()
     assert Path(record["session_record"]).name == "session.json"
     assert (root / record["summary_record"]).is_file()

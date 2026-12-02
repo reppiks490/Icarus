@@ -66,7 +66,7 @@ Environment: Python 3.12.3, pytest 9.2.0, `tzdata`, `openpyxl`, `fastapi`, `http
 
    An independent recomputation from the 420 immutable event files (402 with a parseable `at_utc`) finds **26 terminal / 33 non-terminal** sessions, not the compiled `26` non-terminal, and **99 distinct targets held by more than one non-terminal session** against `collisions.json`'s `0`. TALOS's separate pass measured `34` / `100`; the one-session, one-target delta is consistent with the 18 undated legacy events, which are themselves part of the schema drift. The hottest paths agree exactly (`dashboard.html`, `server.py`, `world-immersion.js` at six sessions each).
 
-   At the `04:02:49Z` snapshot the staged campaign union validates at **44 events / 3 sessions / 2 summaries**; compile reports `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **56 / 4 / 2** and `active: 2, terminal: 2, stale: 1, collisions: 0`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active; the LEAD lane's last event is `23:50Z`, past its four-hour window. Role receipts call all three terminal — each summary is `complete` and no later `CLAIM`/`PLAN` reopened any of them; the fabric has no "complete plus later record" state.
+   At the `04:02:49Z` snapshot the staged campaign union validates at **44 events / 3 sessions / 2 summaries**; compile reports `active: 1, terminal: 2, stale: 0, collisions: 0`. Adding the LEAD lane gives **56 / 4 / 2** and `active: 2, terminal: 2, stale: 1, collisions: 0`. DATA's pass-5 `COMPLETE` is latest, so DATA is terminal; RELIABILITY's post-`COMPLETE` `UPDATE` is dated `04:30Z` (future-dated against the snapshot) and keeps it active; the LEAD lane's last event is `23:50Z`, past its four-hour window. Role receipts call all three terminal — each summary is `complete` and no later `CLAIM`/`PLAN` reopened any of them; the fabric has no "complete plus later record" state. These splits use the repository's `compile_reservations`; the canonical `coordination_fabric` is unavailable in this environment, so re-check them with the fabric before relay.
 
 ## 4. Conflict detection
 
@@ -104,7 +104,7 @@ Scratch tree: DATA's current `coordination/bus` (v1 index + `HANDOFF.md`), this 
 python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json
 ```
 
-The generator emits `icarus-coordination-index-v2` with `sessions[]`, `events[]`, `documents` (carried over), `handoff_targets`, and `handoff_digest` pointing at `coordination/bus/HANDOFF.md` when that file exists — so the DATA lane's handoff test keeps passing. Refuses to write an index over unreadable records.
+The generator emits `icarus-coordination-index-v2` with `sessions[]`, `events[]`, `documents` (carried over), `handoff_targets`, and `handoff_digest` pointing at `coordination/bus/HANDOFF.md` when that file exists — so the DATA lane's handoff test keeps passing. Paths are repository-relative inside a Git worktree and mirror-relative otherwise; neither depends on the caller's working directory. Refuses to write an index over unreadable records.
 
 Three test widenings (the DATA lane owns the file; none was applied here):
 
@@ -176,25 +176,25 @@ The lanes moved repeatedly after the packet at `8c890261` (code head `3309f284`)
 
 **Pass-11 corrections (final audit).** The warning is now session-terminality aware, so a finished lane's post-`COMPLETE` `HANDOFF` or change list no longer fails, while an unfinished lane's paths-only `CLAIM` still warns and exits 1. The receipt embeds the `HEADS.json` snapshot through `--heads`, so the machine artifact carries the pins and their observation time. The stale `1/9/1` and "five outbox events" counts are corrected. 65 tests; 42 events, compile `active: 1, terminal: 2, stale: 0` (`54 / 4 / 2`, `active: 2, terminal: 2, stale: 1` with LEAD).
 
-**Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the full reachable
-history: 4,827 commits from `312ff258` to this tip, nine author identities, 325 merges, zero tags,
-72 days. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
+**Pass-12 expansion (whole lineage).** `HISTORY.md` and `HISTORY.json` audit the HEAD ancestry:
+4,828 commits from `312ff258` to `3b5eb8b`, nine author identities, 325 merges, zero tags, 72 days.
+`git rev-list --all` sees 4,908; the 80 commits outside HEAD are named in `HISTORY.md` §6. The findings that change how a lead should read this packet are in §11. 65 tests; 44 events,
 compile `active: 1, terminal: 2, stale: 0` (`56 / 4 / 2` with LEAD).
 
-## 11. Repository lineage (`312ff258` → this tip)
+## 11. Repository lineage (`312ff258` → `3b5eb8b`)
 
 Full report: [`HISTORY.md`](HISTORY.md); machine facts: [`HISTORY.json`](HISTORY.json). This is the
-whole repository, not the December campaign.
+whole HEAD ancestry, not the December campaign.
 
 - **The origin is a paper engine, not a live bot.** Commit `312ff258` (2026-09-20) contained the engine,
   tests, bridge, Alpaca paper adapter and shadow broker. `execution_authorized=false` was already present
   in six engine modules; “paper ≠ broker” was added the next day. The boundary this packet enforces is
   the oldest invariant in the repository.
 - **The operator runtime is frozen at 2026-10-25.** `README.md` and `START_HERE.md` pin the paper release
-  to `a21507b8`; **1,489 commits and 2,898 added files** have landed since, with **0 tags** and the root
-  docs untouched. The post-pin history is 97% provider receipts. `HEAD` is the research head, not the
+  to `a21507b8`; **1,490 commits and 2,902 added files** have landed since, with **0 tags** and the root
+  docs last touched 48 minutes after the pin (`344d06a7`), not since. The post-pin history is 97% provider receipts. `HEAD` is the research head, not the
   running release; the campaign audits that research head.
-- **The repository is mostly evidence.** 4,984 of 6,081 files (82.0%) and 2,644 of 4,827 commits (54.8%)
+- **The repository is mostly evidence.** 4,984 of 6,085 files (81.9%) and 2,644 of 4,828 commits (54.8%)
   live under `automation_intelligence/`; November is 1,130/1,131 github-actions commits. A file or commit
   count about “Icarus” is an evidence-plane count unless the runtime surface is named.
 - **The DATA revert was a 34-second relocation.** `6c377c33` landed at 18:22:57Z and `368ca57f` reverted it
