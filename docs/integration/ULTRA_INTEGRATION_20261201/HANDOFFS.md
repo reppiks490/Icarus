@@ -6,11 +6,11 @@ Status clock: `2026-12-01T19:55Z`. Base `main` `368ca57f`. Nothing here grants a
 
 | # | Handoff | State | Evidence / acceptance |
 |---|---|---|---|
-| L1 | Relay this packet and the three lanes' records to the canonical bus | **ready to relay** | `coordination/bus/` (this lane + DATA) and `coordination/outbox/` (RELIABILITY); the canonical bus is read-only from these workspaces |
+| L1 | Relay this packet and the three lanes' records to the canonical bus | **blocked, two causes** | no write credential, and the canonical tree currently fails its own validator on 33 legacy records so its maintenance workflow would reject the push; relay recipe is measured (plan §3.7, OWNER_ACTIONS A1) |
 | L2 | Regenerate the mirror index at merge time | **required before merge** | `python -m icarus_control.integration_audit index --mirror coordination/bus --out coordination/bus/INDEX.json`; emits v2 with `sessions[]` and `handoff_digest` |
 | L3 | Apply the three test widenings in plan §6 | **required, DATA's file** | measured `3 failed / 3 passed` → `6 passed` in a scratch tree; not applied to the repository |
 | L4 | Close only with four receipts, or decide explicitly to close without SCIENCE | **owner decision** | SCIENCE is `ABSENT`; DATA, RELIABILITY and INTEGRATION are terminal |
-| L5 | Authorize any merge of the DATA (`7509fbe`) or RELIABILITY (`05b5a4fd`) branches | **not authorized here** | 234 and the reliability regression set reproduced; review remains the lead's gate |
+| L5 | Authorize any merge of the DATA (`7509fbe`) or RELIABILITY (`05b5a4fd`) branches onto `main` `f4a239dc` | **not authorized here** | 234 and the reliability regression set reproduced; new main verified as `368ca57f` + one catalog receipt; this branch merges cleanly into it; review remains the lead's gate |
 | L6 | Decide the `max_inflight=32` / `request_timeout=30` phone-ingress bounds | **owner/lead decision** | RELIABILITY handoff; normal flows unchanged, only failure boundaries |
 
 ## To SCIENCE

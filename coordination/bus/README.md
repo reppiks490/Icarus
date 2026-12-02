@@ -37,7 +37,7 @@ mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured for the three-lane union: `{"events": 21, "sessions": 3, "summaries": 2, "valid": true}`,
+Measured for the three-lane union: `{"events": 23, "sessions": 3, "summaries": 2, "valid": true}`,
 `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs.
 
 Repo-local equivalent (stdlib only; an empty record set is `EMPTY` and records without an identity are
@@ -76,6 +76,18 @@ python -m icarus_control.integration_audit index --mirror coordination/bus --out
 With the v2 index, a union assertion, the two session keys and a 24-character bearer threshold, the same
 test file passes `6 passed`. The widenings are in
 `docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md` §6; that test file is the DATA lane's.
+
+## The canonical tree is not currently publishable
+
+Measured on the canonical clone: it holds 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`,
+`index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation. `validate` and
+`compile` abort on a legacy licensing event that lists 11 `repos` with unqualified `paths` and empty
+`targets`, and 33 legacy records lack required shape. The maintenance workflow validates the whole tree
+before pushing, so any relay must first repair or scope those records. The union in this packet was
+validated against a staged subset, not against the canonical tree as it stands.
+
+Point the auditor at the coordination directory, not the repository root:
+`--mirror /path/to/icarus-owner-actions/coordination`.
 
 ## Boundaries
 

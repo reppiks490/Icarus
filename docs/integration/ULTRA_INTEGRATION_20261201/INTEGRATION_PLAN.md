@@ -2,7 +2,7 @@
 
 Worker: INTEGRATION worker 4 of 4 (session `freebuff-20261201-integration-worker-4`).
 Branch: `freebuff/ec5684fd0f1022bdd8ab016d` (never `main`).
-Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3` (= `main` head, confirmed through the GitHub API).
+Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3`. Remote `main` then advanced to `f4a239dc12b1e056e1d06f4c03aba898c890072a` — one intervening commit, `research: refresh discovery catalogs catalog-registry-46765911186-1 [skip ci]`, which adds one catalog receipt JSON and changes no source, test, config or coordination path. `368ca57f` is an ancestor of `f4a239dc`; this branch merges into the new head cleanly (scratch worktree, zero conflicted paths) because every file here is an addition.
 Method: offline reads, independent test execution, and the canonical bus validator. No provider request, no credential read, no runtime start/restart, no broker/live path, no merge, and no push to `main`.
 
 `execution_authorized=false` throughout. Nothing in this packet qualifies a provider, a feed, a model, a strategy or a trade.
@@ -26,8 +26,12 @@ No SCIENCE branch exists on `origin`; only three `freebuff/*` branches do (DATA,
 | DATA pass 2: `213 passed` | `41737dbf` | `pytest tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py` | `213 passed` | **matched that head** |
 | DATA pass 3: `234 passed` | `7509fbe` | same four-target command as pass 2 | `234 passed` | **matches current head** |
 | Same discovery scope on `main` | `368ca57f` | `pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py` | `136 passed` | expected: the repair is reverted on `main` |
+| Same discovery scope on new `main` | `f4a239dc` | same command | `136 passed` | **matches**; DATA and RELIABILITY are still not merged |
+| Integration audit suite (this branch) | `17c29054` | `pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py` | `54 passed` | **matches** |
 | RELIABILITY regression set: workflow hardening, supervisor recovery, ingress guards | `05b5a4fd` | `pytest tests_engine/test_workflow_hardening.py tests_engine/test_plant_supervisor_recovery.py tests_engine/test_ingress_resource_guards.py` | `20 passed` | **matches** |
 | Full engine suite, `main` | `368ca57f` | `pytest tests_engine` in six file chunks plus slow files individually | **4,298 passed, 61 skipped, 0 failed, 111 subtests** over 4,359 of 4,447 collected ids | see §2.1 |
+
+The full-suite row describes the code at `368ca57f`; `f4a239dc` adds one data receipt and no executable file, so the baseline applies unchanged there. The DATA four-target command cannot run on `main` at all — `tests_engine/test_provider_readiness.py` and `tests_engine/test_coordination_bus_records.py` exist only on the DATA branch.
 
 The DATA count moved `178 → 213 → 234` within the hour, each time with a matching branch head. Each number was correct **at the revision it was run on**; no lane published a false count. The lesson is structural, not accusatory: an evidence line that names a target file set but not a revision drifts silently. `REPRODUCTION.json` keeps all three heads so the drift itself is auditable.
 
@@ -51,6 +55,7 @@ Environment: Python 3.12.3, pytest 9.2.0, `tzdata`, `openpyxl`, `fastapi`, `http
 4. **Trailing-slash reservations never collide in the canonical fabric.** A path written as `icarus_engine/umbra_lab/` is compared verbatim, so it cannot overlap `icarus_engine/umbra_lab/x.py`. The auditor normalizes trailing separators first, which can only surface more conflicts.
 5. **Extra keys are tolerated** by both validators, but the DATA test requires `publication_channel`, `canonical_bus`, `goal_result`, `residual_blockers` and `execution_authorized`. Keep them.
 6. **A completed lane that hands work off afterwards still compiles as `active`.** RELIABILITY's `COMPLETE` is at `19:05:00Z` and its three handoffs follow at `19:06–19:08`; the canonical compile uses the latest event, so the staged union reports `active: 1, terminal: 2`. The lane is finished — the handoffs are part of finishing. Role receipts here treat "terminal event followed only by handoffs" as terminal (and a later `CLAIM`/`PLAN` reopens it, which is pinned by a test). Do not read `active: 1` as unfinished work; do read it as "the fabric cannot express completion-plus-handoff".
+7. **The canonical bus tree does not pass its own validator, so the views are stale.** The checked-out canonical repo holds 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`, `index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation and omit every November record. `python -m coordination_fabric validate` and `compile` both abort on the full tree with `ValueError: unqualified paths require exactly one repo` for `coordination/events/2026/10/25/codex-20261025-icarus-licensing/20261025T164210Z-complete-licensing.json` (11 `repos`, unqualified `paths`, empty `targets`). The local validator counts 33 record-shape errors, starting with `icarus2-20261020-federation-integration` events `009`–`014`, which carry no `schema_version`. The maintenance workflow validates the whole tree and pushes to `main`, so **no relay PR can publish until those legacy records are repaired or the relay is scoped** — a second, independent blocker beside the missing credential.
 
 ## 4. Conflict detection
 
@@ -63,7 +68,7 @@ Live reservations are compiled with the bus's own rules (latest event replaces, 
 | INTEGRATION (this) | `icarus_control/integration_audit.py`, `tests_engine/test_integration_audit.py`, `docs/integration/ULTRA_INTEGRATION_20261201/`, `coordination/bus/{sessions,summaries}/…integration-worker-4.json`, `coordination/bus/events/2026/12/01/freebuff-20261201-integration-worker-4/`, `coordination/bus/README.md` |
 | MOBILE / DESKTOP | not touched by this lane, not duplicated |
 
-**Verdict: live CLEAR, lifetime CLEAR.** No file path is claimed by two lanes; the only shared directory is `coordination/bus/`, where each lane owns distinct files. The canonical `collisions.json` view is stale (`2026-10-25T16:41:50Z`) and the canonical bus is read-only from this workspace, so this table — not `ACTIVE.md` — is the operative check.
+**Verdict: live CLEAR, lifetime CLEAR.** No file path is claimed by two lanes; the only shared directory is `coordination/bus/`, where each lane owns distinct files. This is measured on the staged three-lane subset, using the bus's own rules. It is **not** a full-bus fact: the canonical `collisions.json` view is stale (`2026-10-25T16:41:50Z`), omits all November sessions, and the current canonical tree does not validate at all (§3.7), so reservations declared by 33 malformed legacy events cannot be evaluated by either compiler. The only legacy reservations named in `ACTIVE.md` that could matter are `pyproject.toml` and `.github/workflows/test.yml` (`icarus2-20261020-federation-integration`), and neither is touched by this lane or the two it audits.
 
 Two non-path conflicts remain, owned elsewhere:
 
@@ -72,11 +77,11 @@ Two non-path conflicts remain, owned elsewhere:
 
 ## 5. Integration sequence
 
-- **G0 — freeze check (complete).** `main` tree verified identical across the revert; DATA pinned at `7509fbe`, RELIABILITY at `05b5a4fd`; 234 and its own regression set reproduced; baseline recorded.
+- **G0 — freeze check (complete, re-pinned).** `368ca57f` tree verified identical across the revert; new `main` is `f4a239dc` = `368ca57f` + one catalog receipt, and this branch merges into it cleanly. DATA pinned at `7509fbe`, RELIABILITY at `05b5a4fd`; 234 and its own regression set reproduced; baseline recorded and the discovery scope re-run on the new head (136 passed).
 - **G1 — review both lanes (owner/lead).** DATA: `docs/audits/DATA_PROVIDER_READINESS_20261201.md` and `coordination/bus/HANDOFF.md`. RELIABILITY: `docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md` plus its three handoffs. Acceptance: changes are additive, external blockers stay explicit, `execution_authorized=false` unchanged.
 - **G2 — one PR per lane (owner only).** Do not squash the revert disclosure. Let the GitHub `tests` workflow run on each head.
 - **G3 — reconcile the mirror before or with the merge.** Regenerate the index and apply the three test widenings in §6. Without that, a merged tree is red.
-- **G4 — relay to the canonical bus (owner only).** Convert each lane's shape into `<tmp>/coordination/{sessions,events,summaries}` — including RELIABILITY's outbox — then `validate` and `compile` before opening the canonical PR.
+- **G4 — relay to the canonical bus (owner only, after the bus is repaired).** Convert each lane's shape into `<tmp>/coordination/{sessions,events,summaries}` — including RELIABILITY's outbox — then `validate` and `compile` before opening the canonical PR. The canonical tree itself currently fails validation on 33 legacy records, so the owner must repair or scope that first (§3.7, OWNER_ACTIONS A1).
 - **G5 — full-suite CI on the merged head.** The workflow installs `ml`, `bridge` and `databento`, so the five dependency failures do not appear there, and its browser-capable jobs cover the 88 ids this sandbox could not run.
 - **G6 — close only with all four receipts, or with the owner's explicit recorded decision to close without SCIENCE.** SCIENCE is absent; until that decision the campaign is *incomplete*, not green. (OWNER_ACTIONS A9 carries the same rule.)
 
@@ -121,7 +126,7 @@ No merge, no force-push, no `main` write, no restart, no phone pairing, no broke
 ## 9. Re-verification
 
 ```bash
-python -m pytest tests_engine/test_integration_audit.py -q
+python -m pytest tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py -q
 python -m icarus_control.integration_audit validate  --mirror coordination/bus
 python -m icarus_control.integration_audit conflicts --mirror coordination/bus   # exits nonzero on live OR lifetime overlap
 python -m icarus_control.integration_audit report \

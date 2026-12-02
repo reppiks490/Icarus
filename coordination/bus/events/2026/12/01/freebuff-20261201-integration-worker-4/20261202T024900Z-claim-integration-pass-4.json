@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T024900Z-claim-integration-pass-4",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T02:49:00Z",
+  "type": "CLAIM",
+  "phase": "integration-pass-4-exhaustive-parallel",
+  "summary": "Fourth pass, run as four parallel workstreams: split the auditor into a package with behavior parity measured against the old module, add twelve edge-case tests, audit the advanced main head, and re-read the canonical bus. Read-only toward main and the bus.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_control/integration_audit/",
+    "tests_engine/test_integration_audit.py",
+    "tests_engine/test_integration_audit_edges.py",
+    "docs/integration/ULTRA_INTEGRATION_20261201/",
+    "coordination/bus/README.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/integration/ULTRA_INTEGRATION_20261201/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/README.md"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "module split parity: audit packets byte-identical over the three-lane union",
+    "edge tests: 12 passed; combined 54 passed",
+    "new main f4a239dc is 368ca57f plus one catalog receipt; branch merges cleanly, zero conflicted paths",
+    "canonical bus tree fails its own validate/compile on 33 legacy records; ACTIVE/collisions remain the 2026-10-25 compilation"
+  ],
+  "next_action": "Fold the new pins and the bus blocker into the packet, regenerate the receipt, and republish.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

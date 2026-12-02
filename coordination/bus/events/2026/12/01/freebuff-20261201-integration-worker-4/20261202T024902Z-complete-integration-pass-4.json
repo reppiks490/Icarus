@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261202T024902Z-complete-integration-pass-4",
+  "session_id": "freebuff-20261201-integration-worker-4",
+  "at_utc": "2026-12-02T02:49:02Z",
+  "type": "COMPLETE",
+  "phase": "integration-terminal-pass-4",
+  "summary": "INTEGRATION pass 4 terminal. Auditor is a package (records/reservations/roles/index/packet) with measured behavior parity; 54 tests pass across the core and edge suites. New main f4a239dc adds one catalog receipt and merges this branch cleanly; DATA/RELIABILITY remain unmerged. Canonical bus publication has a second blocker beyond credentials: the tree fails its own validator on 33 legacy records, so ACTIVE/index/collisions cannot be regenerated and any relay push is rejected until repaired. SCIENCE is still absent.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_control/integration_audit/"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_integration_audit_edges.py"
+    }
+  ],
+  "dependencies": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ],
+  "evidence": [
+    "54 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
+    "package split parity: packet_digest identical to the pre-split module over the real union",
+    "new main f4a239dc: 136 passed on the discovery scope; merge clean",
+    "canonical bus: 56 sessions/420 events/26 summaries on disk vs 2026-10-25 compiled views; validate aborts",
+    "receipt regenerated over the three lanes after the pass-4 records"
+  ],
+  "next_action": "Lead decides bus repair/scoped relay, lane merges and closure; owner actions A1/A2 updated.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "codex-20261025-icarus-completion",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

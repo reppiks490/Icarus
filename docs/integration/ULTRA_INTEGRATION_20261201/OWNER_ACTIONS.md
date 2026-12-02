@@ -4,7 +4,12 @@ Each item needs the owner (or an explicitly authorized lead). This worker perfor
 
 ## A1. Relay the three lanes' records to the canonical bus — required
 
-No workspace here has a write credential for `reppiks490/icarus-owner-actions`; anonymous push is refused. DATA and INTEGRATION mirror under `coordination/bus/`; RELIABILITY stages under `coordination/outbox/reliability-ultra-3-20261201/`. Their README already lists the destination paths.
+Two independent blockers, both verified:
+
+1. **No write credential.** Anonymous push to `reppiks490/icarus-owner-actions` is refused from every workspace in this campaign. DATA and INTEGRATION mirror under `coordination/bus/`; RELIABILITY stages under `coordination/outbox/reliability-ultra-3-20261201/`.
+2. **The canonical tree does not validate, so its maintenance workflow will reject any relay push.** The checked-out bus has 56 sessions / 420 events / 26 summaries, but `ACTIVE.md`, `index.json` and `collisions.json` are still the `2026-10-25T16:41:50Z` compilation. `validate` and `compile` abort on `coordination/events/2026/10/25/codex-20261025-icarus-licensing/20261025T164210Z-complete-licensing.json` — 11 `repos`, unqualified `paths`, empty `targets` — and 33 other legacy records lack required shape (events `009`–`014` of `icarus2-20261020-federation-integration` have no `schema_version`). The workflow validates the whole tree before `git push origin HEAD:main`, so the tree must be repaired or the relay scoped and validated against only the affected paths.
+
+The relay commands below are measured and correct; the blocker is above them, not in them.
 
 ```bash
 mkdir -p /tmp/bus-stage/coordination/{sessions,summaries,events/2026/12/01}
@@ -22,7 +27,7 @@ cp <reliability-worktree>/coordination/outbox/reliability-ultra-3-20261201/event
 cd /tmp/bus-stage && python -m coordination_fabric validate && python -m coordination_fabric compile
 ```
 
-Measured result for exactly this staging: `{"events": 21, "sessions": 3, "summaries": 2, "valid": true}` and `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs, not unfinished work. The staging above is 21 events once this lane's pass-2 and pass-3 records are included.
+Measured result for exactly this staging: `{"events": 23, "sessions": 3, "summaries": 2, "valid": true}` and `active: 1, terminal: 2, collisions: 0`. The `active: 1` is RELIABILITY's post-`COMPLETE` handoffs, not unfinished work. The staging above is 23 events once this lane's pass-2 and pass-3 records are included.
 
 **Do not run `validate` at a repository root** — it returns `0 events / 0 sessions / valid: true` and proves nothing (plan §3.1).
 
@@ -33,7 +38,7 @@ Then copy the staged tree into the canonical repository on a branch and open its
 - DATA: `freebuff/4b0cdcfc958932111f212294` @ `7509fbe` ("Record licensing as a stance and scope the ledger"), four-plus passes on top of the reverted `6c377c33`.
 - RELIABILITY: `freebuff/4b49acd7fe3c1274dd3f3872` @ `05b5a4fd`, including phone relay/gateway ingress bounds and push egress hardening.
 
-`main`'s content is byte-identical to its pre-incident state (`f0c7b951…`), so merging DATA re-applies the repair deliberately. This worker reproduced DATA's 234 tests and RELIABILITY's records but did not review either as a merger. Let the GitHub `tests` workflow run on each PR head.
+Remote `main` is now `f4a239dc` = `368ca57f` + one catalog receipt; this branch merges into it cleanly (scratch worktree, zero conflicts), and neither lane's content is in it yet. `368ca57f`'s content is byte-identical to its pre-incident state (`f0c7b951…`), so merging DATA re-applies the repair deliberately. This worker reproduced DATA's 234 tests and RELIABILITY's records but did not review either as a merger. Let the GitHub `tests` workflow run on each PR head.
 
 ## A3. Reconcile the mirror before or with the merge — required, two commands
 

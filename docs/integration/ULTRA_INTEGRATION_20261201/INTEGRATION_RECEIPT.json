@@ -21,15 +21,15 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-01T20:50:00Z",
+  "generated_at_utc": "2026-12-01T21:10:00Z",
   "mirror": {
     "counts": {
-      "events": 21,
+      "events": 23,
       "parse_errors": 0,
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:f697cf0157de9a36d58a42d582aa195eeec5a961d574bb94ca0f6604a8cd594a",
+    "record_digest": "sha256:a96dba43131078b24f1be932a95504b595afac32b01edc78703ffa05b1ca7cf2",
     "root": "coordination/bus",
     "roots": [
       "coordination/bus",
@@ -38,7 +38,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:9f9f5ae92f29a97efe93fff35be9d0ef8a3ece84a89aa1a49c6adf23094b24a6",
+  "packet_digest": "sha256:6b52aaba4e30fe56a7b686adbb47356f79efd7c00aaa60f2d0f4db0f56a63da3",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -142,6 +142,22 @@
       "revision": "freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
       "skipped": 0,
       "verdict": "verified"
+    },
+    {
+      "claim": "Same discovery scope on the advanced main head, one catalog receipt past the pinned base",
+      "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+      "derived_matches": true,
+      "exit_code": 0,
+      "expected_passed": 136,
+      "failed": 0,
+      "kind": "external_claim",
+      "lane": "main",
+      "matches": true,
+      "note": "368ca57f is an ancestor; the only intervening commit adds one catalog receipt JSON. DATA and RELIABILITY content are still absent from main.",
+      "passed": 136,
+      "revision": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
+      "skipped": 0,
+      "verdict": "verified"
     }
   ],
   "reproduction_failures": [],
@@ -215,15 +231,14 @@
     "INTEGRATION": {
       "branch": "freebuff/ec5684fd0f1022bdd8ab016d",
       "detail": "receipt published with evidence",
-      "event_count": 7,
+      "event_count": 9,
       "evidence": [
-        "35 passed: tests_engine/test_integration_audit.py",
+        "54 passed: tests_engine/test_integration_audit.py + tests_engine/test_integration_audit_edges.py",
         "234 passed reproduced at freebuff/4b0cdcfc958932111f212294@7509fbe; 213 at 41737dbf; 178 at d1f56d0e",
-        "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd (workflow hardening, supervisor recovery, ingress guards)",
-        "main 368ca57f: 4298 passed, 61 skipped, 0 failed, 111 subtests over 4359/4447 collected ids",
-        "RELIABILITY lane read from coordination/outbox with 5 events and 3 handoffs",
-        "staged union: 3 sessions, 21 events, 2 summaries, valid, collisions 0",
-        "conflicts CLI and report agree on lifetime overlap and exit nonzero; reproduction rows without counts are unverifiable",
+        "20 passed reproduced at freebuff/4b49acd7fe3c1274dd3f3872@05b5a4fd",
+        "main f4a239dc: 136 passed on the discovery scope; 368ca57f + one catalog receipt",
+        "canonical bus: 56 sessions/420 events/26 summaries on disk, views stale at 2026-10-25, validate aborts on 33 legacy records",
+        "staged union: 3 sessions, 23 events, 2 summaries, valid, collisions 0; receipt regenerated",
         "canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
@@ -250,10 +265,19 @@
         "merge incompatibilities: 3 failed/3 passed before; 6 passed after v2 index, union assertion, session keys and realistic bearer length",
         "RELIABILITY regression set reproduced: 20 passed at 05b5a4fd",
         "six new tests named the exact green-over-unfinished probes",
+        "35 passed: tests_engine/test_integration_audit.py",
         "RELIABILITY 20 passed reproduced at 05b5a4fd",
         "conflicts CLI exit code test covers live-clear/lifetime-overlap",
         "reproduction rows without counts return verdict=unverifiable and fail the packet",
-        "staged union revalidates after the added records"
+        "staged union revalidates after the added records",
+        "module split parity: audit packets byte-identical over the three-lane union",
+        "edge tests: 12 passed; combined 54 passed",
+        "new main f4a239dc is 368ca57f plus one catalog receipt; branch merges cleanly, zero conflicted paths",
+        "canonical bus tree fails its own validate/compile on 33 legacy records; ACTIVE/collisions remain the 2026-10-25 compilation",
+        "package split parity: packet_digest identical to the pre-split module over the real union",
+        "new main f4a239dc: 136 passed on the discovery scope; merge clean",
+        "canonical bus: 56 sessions/420 events/26 summaries on disk vs 2026-10-25 compiled views; validate aborts",
+        "receipt regenerated over the three lanes after the pass-4 records"
       ],
       "handoffs": [],
       "latest_type": "COMPLETE",
@@ -465,9 +489,17 @@
         {
           "path": "coordination/bus/README.md",
           "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "icarus_control/integration_audit/",
+          "repo": "reppiks490/Icarus"
+        },
+        {
+          "path": "tests_engine/test_integration_audit_edges.py",
+          "repo": "reppiks490/Icarus"
         }
       ],
-      "last_event_at_utc": "2026-12-01T19:41:02Z",
+      "last_event_at_utc": "2026-12-02T02:49:02Z",
       "latest_type": "COMPLETE",
       "reclaimable": false,
       "reserved_targets": [],
@@ -563,27 +595,10 @@
       ],
       "last_event_at_utc": "2026-12-01T19:08:00Z",
       "latest_type": "HANDOFF",
-      "reclaimable": false,
-      "reserved_targets": [
-        {
-          "path": "icarus_engine/phone_access_proxy.py",
-          "repo": "reppiks490/Icarus"
-        },
-        {
-          "path": "icarus_mobile_gateway/server.py",
-          "repo": "reppiks490/Icarus"
-        },
-        {
-          "path": "icarus_mobile_gateway/push.py",
-          "repo": "reppiks490/Icarus"
-        },
-        {
-          "path": "tests_engine/test_ingress_resource_guards.py",
-          "repo": "reppiks490/Icarus"
-        }
-      ],
+      "reclaimable": true,
+      "reserved_targets": [],
       "session_id": "freebuff-20261201-reliability-ultra3",
-      "stale": false,
+      "stale": true,
       "status": "active"
     }
   ]

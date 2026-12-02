@@ -89,5 +89,19 @@
     "expected_passed": 20,
     "matches": true,
     "note": "Run in a worktree of the reliability branch with the same venv; 20 passed in 7.88s."
+  },
+  {
+    "kind": "external_claim",
+    "claim": "Same discovery scope on the advanced main head, one catalog receipt past the pinned base",
+    "lane": "main",
+    "revision": "f4a239dc12b1e056e1d06f4c03aba898c890072a",
+    "command": "pytest tests_engine/test_discovery_registry_*.py tests/test_catalog_registry_ingest.py",
+    "exit_code": 0,
+    "passed": 136,
+    "failed": 0,
+    "skipped": 0,
+    "expected_passed": 136,
+    "matches": true,
+    "note": "368ca57f is an ancestor; the only intervening commit adds one catalog receipt JSON. DATA and RELIABILITY content are still absent from main."
   }
 ]
