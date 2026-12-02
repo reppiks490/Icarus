@@ -1,4 +1,5 @@
 """Dedicated views use the selected real workspace and never the main ledger."""
+from datetime import datetime, timedelta, timezone
 import json
 import time
 import sys
@@ -12,6 +13,7 @@ import pytest
 from icarus_engine import paper_workspaces
 from icarus_engine.assets import REGISTRY
 from icarus_engine.runtime import Journal, Portfolio
+from icarus_engine.brain import REQUIRED_CANDIDATE_GATES, brain_snapshot, record_brain_event
 from icarus_engine.server import serve
 
 
@@ -44,6 +46,51 @@ def engine(tmp_path, monkeypatch):
     srv.command_centers.portfolios.clear()
     srv.server_close()
     journal.close()
+
+
+def test_qualification_receipts_promote_through_the_server_with_both_reviewers(engine, tmp_path):
+    srv, request = engine
+    candidate = {
+        "kind": "candidate", "subject": "nq-trend-v1", "summary": "regime specialist candidate",
+        "status": "qualified", "candidate_id": "nq-trend-v1", "stage": "validated",
+        "regimes": ["STRONG"], "metrics": {"validation_score": 0.81},
+        "source_repo": "reppiks490/Icarus", "source_commit": "a" * 40,
+        "evidence": ["server path"],
+    }
+    record_brain_event(tmp_path, candidate)
+    gates = tuple(REQUIRED_CANDIDATE_GATES)
+
+    def receipt(gate, i, verifier="daedalus"):
+        return {
+            "candidate_id": "nq-trend-v1", "candidate_source_repo": "reppiks490/Icarus",
+            "candidate_source_commit": "a" * 40, "gate": gate, "passed": True,
+            "verifier_id": verifier, "verifier_source_repo": "reppiks490/Icarus",
+            "verifier_source_commit": "b" * 40,
+            "observed_at": (datetime.now(timezone.utc) - timedelta(minutes=5) + timedelta(seconds=i)).isoformat().replace("+00:00", "Z"),
+            "evidence_hash": "c" * 64,
+        }
+
+    final = None
+    for i, gate in enumerate(gates):
+        bodies = [receipt(gate, i)]
+        if gate == "independent_verification":
+            bodies.append(receipt(gate, i + 100, "aegis"))
+        for body in bodies:
+            status, result = request("/admin/qualification-receipts/record", method="POST",
+                                     body=body, token="owner-test")
+            assert status == 200, result
+            final = result
+
+    assert final["qualification"]["qualification_ready"] is True
+    assert len(final["qualification"]["independent_receipts"]) == 2
+    assert len(final["qualification"]["receipt_errors"]) == 0
+    assert final["transition"]["event"]["stage"] == "qualified_shadow"
+    assert len(final["transition"]["event"]["details"]["independent_gate_receipts"]) == 2
+    assert len(final["transition"]["event"]["evidence"]) == len(gates) + 1
+    assert final["execution_authorized"] is False
+    assert final["production_decision_authorized"] is False
+    snap = brain_snapshot(tmp_path)
+    assert next(row for row in snap["candidates"] if row["candidate_id"] == "nq-trend-v1")["stage"] == "qualified_shadow"
 
 
 @pytest.mark.parametrize("profile_id", ["cc1", "cc2", "cc3", "cc4"])
