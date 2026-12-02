@@ -36,7 +36,7 @@ from .config import Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
-from .public_view import safe_error
+from .public_view import build_public_status
 
 log = logging.getLogger("icarus_bridge")
 
@@ -166,37 +166,10 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     @app.get("/status/public")
     def status_public():
         """Dashboard feed — no secrets, no token (bind to localhost or accept that it's readable)."""
-        st = engine.status()
-        acct = st.get("account") or {}
-        day = journal.get_state("day_start", {}) or {}
-        gap = journal.tv_vs_paper(60)
-        lat = sorted(r["latency_sec"] for r in gap if r.get("latency_sec") is not None)
-        slip = sorted(r["slippage_bps"] for r in gap if r.get("slippage_bps") is not None)
-        return {
-            "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
-            "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
-            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": safe_error(st.get("last_error")),
-            "market": st.get("market"), "quotes": st.get("quotes", {}),
-            "account": {k: acct.get(k) for k in ("equity", "cash", "buying_power", "status", "paper")},
-            "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
-            "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
-            "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25),
-            # Operational logs can contain historical or rotated credentials.
-            # Only the authenticated /admin/log route may expose them.
-            "log": [{"ts": time.time(), "level": "INFO",
-                     "msg": "Logs require the admin token; open /admin/log."}],
-            "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
-            "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
-                    "median_latency_sec": (lat[len(lat) // 2] if lat else None),
-                    "median_slippage_bps": (slip[len(slip) // 2] if slip else None),
-                    "rows": gap[:12]},
-            "limits": {"max_position_shares": cfg.max_position_shares, "daily_loss_limit_usd": cfg.daily_loss_limit_usd,
-                       "sizing_mode": cfg.sizing_mode, "notional_per_contract_usd": cfg.notional_per_contract_usd,
-                       "leverage_factor": cfg.leverage_factor, "symbol_map": cfg.symbol_map},
-            "public_url": app.state.public_url or journal.get_state("public_url"),
-            "broker_error": safe_error(st.get("broker_error"), "broker error"),
-        }
+        return build_public_status(
+            engine.status(), journal, cfg,
+            app.state.public_url or journal.get_state("public_url"),
+        )
 
     # ── admin ──
     @app.get("/admin/alerts", dependencies=[Depends(admin)])

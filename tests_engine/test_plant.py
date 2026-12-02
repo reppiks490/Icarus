@@ -204,6 +204,19 @@ def test_plant_init_migrates_legacy_placeholder_bridge_env(tmp_path):
     values = dict(line.split("=", 1) for line in env.splitlines() if "=" in line)
     assert len(values["WEBHOOK_SECRET"]) >= 32
     assert len(values["ADMIN_TOKEN"]) >= 32
+    if os.name != "nt":
+        assert (tmp_path / ".env").stat().st_mode & 0o077 == 0
+
+
+def test_plant_init_privates_an_existing_custom_env_file(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("WEBHOOK_SECRET=custom-webhook\nADMIN_TOKEN=custom-admin\n", encoding="utf-8")
+    if os.name != "nt":
+        os.chmod(env, 0o644)
+    assert plant_main(["--root", str(tmp_path), "init"]) == 0
+    assert "custom-webhook" in env.read_text(encoding="utf-8")
+    if os.name != "nt":
+        assert env.stat().st_mode & 0o077 == 0
 
 
 def test_plant_cli_status_json_when_down(tmp_path, capsys):

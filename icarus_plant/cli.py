@@ -20,6 +20,7 @@ import os
 import secrets
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Optional
@@ -66,8 +67,8 @@ def _load_root_env(root: str) -> None:
 
 def _write_private_env(path: str, text: str) -> None:
     """Atomically write a plant-owned env file without a permissive umask win."""
-    temporary = f"{path}.{os.getpid()}.tmp"
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    descriptor, temporary = tempfile.mkstemp(prefix=f".{os.path.basename(path)}.", suffix=".tmp",
+                                             dir=os.path.dirname(path) or ".")
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)
@@ -129,6 +130,10 @@ def cmd_init(args: argparse.Namespace) -> int:
         if migrated != template:
             _write_private_env(env_dst, migrated)
             print(f"wrote {env_dst} (generated local bridge secrets; add Alpaca keys only if you use the bridge)")
+        elif os.name != "nt":
+            # Even a custom owner-supplied .env holds credentials; never leave it
+            # group/world-readable just because it predates this hardening.
+            os.chmod(env_dst, 0o600)
     print(f"plant root {root}")
     print(f"  drop TV exports in {paths['history/drop']}")
     nxt = write_next_txt(root)

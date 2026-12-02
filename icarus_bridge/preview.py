@@ -30,7 +30,7 @@ from .config import Settings
 from .executor import ExecutionEngine
 from .journal import Journal
 from .models import AlertParseError, parse_alert
-from .public_view import safe_error
+from .public_view import build_public_status
 
 
 def _fill(secret: str, side: str, contracts: float, pos_after: float, prev: str, comment: str = "", px: float = 20000.0,
@@ -125,33 +125,7 @@ class Demo:
 
     # ── status payload identical in shape to webhook.status_public ──
     def status_public(self) -> Dict[str, Any]:
-        st = self.engine.status()
-        acct = st.get("account") or {}
-        day = self.journal.get_state("day_start", {}) or {}
-        gap = self.journal.tv_vs_paper(60)
-        lat = sorted(r["latency_sec"] for r in gap if r.get("latency_sec") is not None)
-        slip = sorted(r["slippage_bps"] for r in gap if r.get("slippage_bps") is not None)
-        return {
-            "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
-            "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
-            "last_alert_age_sec": st["last_alert_age_sec"], "last_error": safe_error(st.get("last_error")),
-            "market": st.get("market"), "quotes": st.get("quotes", {}),
-            "account": {k: acct.get(k) for k in ("equity", "cash", "buying_power", "status", "paper")},
-            "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
-            "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
-            "symbol_state": st.get("symbol_state", {}),
-            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25),
-            "log": [{"ts": time.time(), "level": "INFO",
-                     "msg": "Logs require the admin token; open /admin/log."}],
-            "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
-            "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
-                    "median_latency_sec": (lat[len(lat) // 2] if lat else None),
-                    "median_slippage_bps": (slip[len(slip) // 2] if slip else None), "rows": gap[:12]},
-            "limits": {"max_position_shares": self.cfg.max_position_shares, "daily_loss_limit_usd": self.cfg.daily_loss_limit_usd,
-                       "sizing_mode": self.cfg.sizing_mode, "notional_per_contract_usd": self.cfg.notional_per_contract_usd,
-                       "leverage_factor": self.cfg.leverage_factor, "symbol_map": self.cfg.symbol_map},
-            "public_url": self.public_url, "broker_error": safe_error(st.get("broker_error"), "broker error"),
-        }
+        return build_public_status(self.engine.status(), self.journal, self.cfg, self.public_url)
 
 
 def serve(port: int = 8790, speed: float = 1.0, open_browser: bool = False) -> None:

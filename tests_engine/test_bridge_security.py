@@ -58,9 +58,13 @@ def test_public_status_never_exposes_rotated_or_historical_secrets(bridge):
 
 
 def test_public_status_never_exposes_raw_engine_or_broker_errors(bridge, monkeypatch):
-    client, _, _ = bridge
+    client, journal, _ = bridge
     engine = client.app.state.engine
     engine.last_error = "Authorization: Bearer rotated-secret"
+    journal.add_alert({"event": "order_fill", "ticker": "NQ1!", "action": "buy"},
+                      "QQQ", "error", note="broker failed with rotated-secret")
+    journal.add_order(None, "QQQ", "buy", 1, "market", "entry", status="error",
+                      note="broker failed with rotated-secret")
 
     def fail_account():
         raise RuntimeError("broker failed with token rotated-secret")

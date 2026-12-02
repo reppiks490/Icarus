@@ -1,6 +1,6 @@
 # Grok (xAI) — 2026-09-22. Schwab Market Data only. Order writes not implemented.
 from __future__ import annotations
-import base64, json, os, time, urllib.error, urllib.parse, urllib.request
+import base64, json, os, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from icarus_engine.ignore_trade import ignored_symbol
 from icarus_engine.spec import TRADED
@@ -27,8 +27,8 @@ def _write_private(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if os.name != "nt":
         os.chmod(path.parent, 0o700)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temporary = Path(temporary_name)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)
