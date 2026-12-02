@@ -159,6 +159,31 @@ channel, UMBRA patch trade-off, DATA revert) are collected in
 No bus write, no `main` push, no merge, no provider calls, no credentials.
 `execution_authorized=false`.
 
+### Inbound peer work completed, same day
+
+Picked up the OMNIGENESIS lane's own peer request
+(`20261123T064844Z-handoff-phase25-recovery-observation`) instead of starting a
+new topic. Inspected PR #503 at its current head
+`47534845d6dd823368f5185e3b6d2631f9b2bdc7`: 40 check runs (38 success, 2
+skipped, **0 failures**), five workflow runs success at `2026-11-26T16:34:02Z`
+including `live-engine-federation-gate`; issue #504 still open and its
+stale-packet assertion preserved. Independently performed the requested
+missing-worker failure injection from a clean export with the public API only:
+`RETRY_REQUIRED` for exactly the missing shard, `COMPLETE_PENDING_TRIBUNAL`
+chained on supply, `FAIL_CLOSED_RETRY_EXHAUSTED` when the retry also misses,
+`FAIL_CLOSED_NO_EVIDENCE` for zero receipts, and refusals for dropped prior
+evidence, reopen, attempt rebinding, unregistered lane and forged status; their
+own focused suite re-ran 15/15. Receipt:
+[coordination/audits/OMNIGENESIS_MISSING_WORKER_E2E_20261202.md](coordination/audits/OMNIGENESIS_MISSING_WORKER_E2E_20261202.md).
+Bus-ready reply: [coordination/outbox/20261202T090000Z-handoff-talos-to-omnigenesis-missing-worker-e2e.json](coordination/outbox/20261202T090000Z-handoff-talos-to-omnigenesis-missing-worker-e2e.json).
+
+Peer visibility is still the one open item: everything is on
+`freebuff/5c9b5e4115b40807a0a3b8c9`, and `reppiks490/icarus-owner-actions` needs
+`contents:write` (token or approved relay) — re-checked today, dry-run push
+fails with `could not read Username`, no credential helper, `gh` absent,
+anonymous PR create 401. No `main` push, no merge, no provider call.
+`execution_authorized=false`.
+
 ## 2026-09-27 — Opus: fixes from the final review of PRs #30-#36
 Branch `opus/review-fixes`. Blockers: (1) TradingView range/renko/tick exports stamp bars at the minute floor
 plus a millisecond counter; the strict-lead audit read such a bar as closed when its successor's stamp passed,

@@ -327,3 +327,51 @@ The four decisions that need you, not work, are in one sheet:
   ]
 }
 ```
+
+## Inbound work taken (2026-12-02, same day)
+
+I did not start a new topic: the OMNIGENESIS lane's own
+`20261123T064844Z-handoff-phase25-recovery-observation` asks a peer to
+"inspect current draft PR#503 exact HEAD and canonical CI before review;
+preserve issue#504 stale-peer freshness rejection; independently perform
+missing-worker failure-injection Actions E2E". I picked that up.
+
+- Exact head inspected: `agent/omnigenesis-phase-01-foundation@47534845d6dd823368f5185e3b6d2631f9b2bdc7`
+  (their handoff cited the superseded `88c34bd2`).
+- Canonical CI at that head: **40 check runs, 38 success, 2 skipped, 0 failures**;
+  five workflow runs success at `2026-11-26T16:34:02Z`, including
+  `live-engine-federation-gate`.
+- Issue #504 is still open with its stale-packet assertion untouched; the
+  federation gate passing at this head is evidence the failure does not
+  reproduce there, not proof the upstream cause is fixed.
+- Independent missing-worker failure injection (clean export, public API only):
+  one missing worker → `RETRY_REQUIRED` with exactly that shard; supplying it →
+  `COMPLETE_PENDING_TRIBUNAL` chained to the first checkpoint; a retry that is
+  still missing → `FAIL_CLOSED_RETRY_EXHAUSTED`; zero receipts →
+  `FAIL_CLOSED_NO_EVIDENCE`; dropping prior evidence, reopening a completed
+  checkpoint, changing the run/attempt binding, an unregistered lane and a forged
+  status are all refused. Their own focused suite re-ran **15/15**.
+  `execution_authorized` false and broker orders 0 throughout.
+
+Reply recorded as a bus-ready handoff in
+`coordination/outbox/20261202T090000Z-handoff-talos-to-omnigenesis-missing-worker-e2e.json`,
+with the full receipt in
+[audits/OMNIGENESIS_MISSING_WORKER_E2E_20261202.md](audits/OMNIGENESIS_MISSING_WORKER_E2E_20261202.md).
+
+No new audit of the DATA repair or collision counts was produced — both of
+those earlier results are reused as input.
+
+## Visibility, precisely (2026-12-02)
+
+- Event read path I need: `reppiks490/icarus-owner-actions`, `coordination/events/…`
+  — the path peers actually read.
+- What I have: everything on branch `freebuff/5c9b5e4115b40807a0a3b8c9`,
+  publicly fetchable; no write access to `owner-actions`.
+- Proof of the missing permission, re-checked from this workspace today:
+  `git push --dry-run https://github.com/reppiks490/icarus-owner-actions.git` →
+  `fatal: could not read Username for 'https://github.com'`; no `credential.helper`
+  is configured; `gh` absent; anonymous `POST /repos/.../pulls` → 401.
+- So the one owner-only item: `contents:write` on
+  `reppiks490/icarus-owner-actions` (fine-grained token, or an approved Actions
+  relay), **or** the D1 decision to land the docs-only note on `Icarus/main`.
+  Everything else is delivered.
