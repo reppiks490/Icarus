@@ -7,7 +7,8 @@ that saw **4,908** commits at the report snapshot, because four non-HEAD lane br
 landing refs carry 80
 commits outside this line; they are excluded and named in §6. This is a quantitative and
 commit-level lineage, not a line-by-line review of 4.8k commits and not an audit of the Engine
-repository. Every number below is reproduced by a command in §7 or by `HISTORY.json`.
+repository. Every structural count below is reproduced by §7; era and provider splits are recorded, not
+independently regenerated, in `HISTORY.json`.
 
 `reppiks490/Icarus-engine` is **not reachable from this worktree** (no remote configured; anonymous
 `git ls-remote` failed), and the canonical coordination-bus clone is no longer present. Engine-side
@@ -147,6 +148,9 @@ instance of the timestamp hygiene problem the integration audit already flags fo
   only through the bus mirrors.
 - The authenticated push transport was unavailable when this report was committed at `3b5eb8b`; the
   remote tip remained `aeca2879`. This is a local delivery until the branch is pushed.
+- The pass-12 bus records carry `corrected_at_utc: 2026-12-02T04:50:00Z`, because their lineage content
+  was corrected after `3b5eb8b`; the original `at_utc` is retained. The receipt is generated at
+  `04:55Z`, after that correction.
 - `Icarus-engine` is unreachable here, so no Engine-side file, manifest, provider receipt or freshness
   claim is made or revalidated in this pass.
 - The canonical bus clone is gone from this environment; its 56-session/420-event figures are the ones
@@ -156,31 +160,34 @@ instance of the timestamp hygiene problem the integration audit already flags fo
 
 ## 7. Reproduction
 
-Run at `3b5eb8b`; the docs-only correction commits that carry this text are deliberately outside the
-measured line. They change no tracked paths, so `HEAD` is later in commit count but not in tree breadth.
+Run with `REV=3b5eb8b`; the correction commits that carry this text (index code/test, docs and bus
+records) add no new paths, so the file count is unchanged, but the index path contract is newer than
+the measured tree.
 
 ```bash
-git rev-list --count HEAD
+REV=3b5eb8b
+git rev-list --count "$REV"
 git rev-list --all --count
-git log --reverse --format='%h|%ad|%an|%s' --date=iso-strict | head -1
-git log -1 --format='%H|%ad|%s' --date=iso-strict
-git log --format=%ad --date=short | cut -c1-7 | sort | uniq -c
-git shortlog -sne HEAD
-git rev-list --merges --count HEAD
-git log --merges -1 --format='%h %ad %s' --date=iso-strict
-git rev-list --count a21507b8..HEAD
-git ls-tree -r --name-only HEAD | wc -l
+git log --reverse --format='%h|%ad|%an|%s' --date=iso-strict "$REV" | head -1
+git log -1 --format='%H|%ad|%s' --date=iso-strict "$REV"
+git log --format=%ad --date=short "$REV" | cut -c1-7 | sort | uniq -c
+git shortlog -sne "$REV"
+git rev-list --merges --count "$REV"
+git log --merges -1 --format='%h %ad %s' --date=iso-strict "$REV"
+git rev-list --count a21507b8.."$REV"
+git ls-tree -r --name-only "$REV" | wc -l
 git ls-tree -r --name-only a21507b8 | wc -l
-git diff --name-status a21507b8 HEAD | awk '{print substr($1,1,1)}' | sort | uniq -c
+git diff --name-status a21507b8 "$REV" | awk '{print substr($1,1,1)}' | sort | uniq -c
 git ls-tree -r --name-only 312ff258 | wc -l
 git ls-tree -r --name-only 312ff258 | grep -c __pycache__
 git show --shortstat --oneline 312ff258
 git grep -l 'execution_authorized' 312ff258 -- 'icarus_engine/*.py'
-comm -12 <(git ls-tree -r --name-only 312ff258 | sort) <(git ls-tree -r --name-only HEAD | sort) | wc -l
+comm -12 <(git ls-tree -r --name-only 312ff258 | sort) <(git ls-tree -r --name-only "$REV" | sort) | wc -l
+git log -1 --format='%h %aI' -- README.md
 git show -s --format='%h author=%aI committer=%cI %s' 6c377c33 368ca57f
 git merge-base 6c377c33 d1f56d0e
-git ls-tree -r --name-only HEAD automation_intelligence | wc -l
-git ls-tree -r --name-only HEAD | wc -l
+git ls-tree -r --name-only "$REV" automation_intelligence | wc -l
+git ls-tree -r --name-only "$REV" | wc -l
 ```
 
 `HISTORY.json` carries the same facts in machine-readable form; `INTEGRATION_PLAN.md` §11 links here.

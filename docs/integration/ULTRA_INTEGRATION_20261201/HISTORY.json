@@ -353,7 +353,7 @@
     "state": "local",
     "commit": "3b5eb8b",
     "remote_tip": "aeca2879",
-    "note": "report commit was local; later docs-only audit-correction commits are also local because the authenticated push transport was unavailable"
+    "note": "report commit was local; later correction commits (index code/test, docs, bus) are also local because the authenticated push transport was unavailable"
   },
   "compiler": "coordination_fabric unavailable; active/terminal/stale counts use the repository compile_reservations"
 }

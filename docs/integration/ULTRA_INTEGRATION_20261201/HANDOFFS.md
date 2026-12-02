@@ -1,6 +1,6 @@
 # Handoffs — what each lane owes the campaign
 
-Status clock: `2026-12-02T04:40Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
+Status clock: `2026-12-02T04:55Z`. Base `main` `f4a239dc`. Pins refer to the `2026-12-02T04:02:49Z` snapshot in `HEADS.json`. Nothing here grants authority.
 
 ## To the lead (`codex-20261025-icarus-completion` role)
 

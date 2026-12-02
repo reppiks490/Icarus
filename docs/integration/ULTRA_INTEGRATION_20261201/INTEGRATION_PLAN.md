@@ -3,7 +3,7 @@
 Worker: INTEGRATION worker 4 of 4 (session `freebuff-20261201-integration-worker-4`).
 Branch: `freebuff/ec5684fd0f1022bdd8ab016d` (never `main`).
 Base revision: `368ca57fb364e3ec1796136c24c78aaf9b0457a3`. Remote `main` then advanced to `f4a239dc12b1e056e1d06f4c03aba898c890072a` — one intervening commit, `research: refresh discovery catalogs catalog-registry-46765911186-1 [skip ci]`, which adds one catalog receipt JSON and changes no source, test, config or coordination path. `368ca57f` is an ancestor of `f4a239dc`; this branch merges into the new head cleanly (scratch worktree, zero conflicted paths) because every file here is an addition.
-Status clock: `2026-12-02T04:40Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
+Status clock: `2026-12-02T04:55Z`. Pins refer to the head snapshot in `HEADS.json` (`2026-12-02T04:02:49Z`): DATA `47c1ab68`, RELIABILITY `fb01bbf5`, LEAD `31d01091`, TALOS `dd267ba9`, `main` `f4a239dc`. The lanes moved repeatedly after the first packet; §10 records each delta, the pass-9/10 gate fixes and every re-reproduction. A head listed here is a snapshot, not a promise: re-run `git ls-remote` before merging.
 
 Method: offline reads, independent test execution, and the canonical bus validator. No provider request, no credential read, no runtime start/restart, no broker/live path, no merge, and no push to `main`.
 

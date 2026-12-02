@@ -43,5 +43,7 @@
     "role:DATA",
     "role:SCIENCE",
     "role:RELIABILITY"
-  ]
+  ],
+  "corrected_at_utc": "2026-12-02T04:50:00Z",
+  "correction": "Lineage scope and counts corrected after 3b5eb8b; see HISTORY.json v2."
 }

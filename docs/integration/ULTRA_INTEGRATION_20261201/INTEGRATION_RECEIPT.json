@@ -23,7 +23,7 @@
     "status": "CLEAR"
   },
   "execution_authorized": false,
-  "generated_at_utc": "2026-12-02T04:40:00Z",
+  "generated_at_utc": "2026-12-02T04:55:00Z",
   "heads": {
     "heads": {
       "data": "47c1ab681d6545c393ebdc01977458cb5c742fb3",
@@ -45,7 +45,7 @@
       "sessions": 3,
       "summaries": 2
     },
-    "record_digest": "sha256:b7f8d9388613ed7bcc5137505b7084bbef7f22c44b6bb2ec277b05045d1232b7",
+    "record_digest": "sha256:f069cf23ee939617e95fc40074567cfc031bb4c5f369a8f14f31745fc6cac151",
     "root": "coordination\\bus",
     "roots": [
       "coordination\\bus",
@@ -54,7 +54,7 @@
     ]
   },
   "note": "Read-only integration audit of a local coordination mirror. A VALID, CLEAR result does not authorize execution, merge or publication, and it does not substitute for the canonical bus compile.",
-  "packet_digest": "sha256:953e7283f5ed9a64c45f75ea74e1fc73e54cf5bed3a93a737269adf79d27045b",
+  "packet_digest": "sha256:446d73040da2d12665145cb0d952f851b6560bf82bd2eab7da7b3e2a05c94e8a",
   "reproduction": [
     {
       "claim": "DATA pass 1: 178 passed across the discovery-registry group plus catalog ingest",
@@ -362,7 +362,7 @@
         "[summary 2026-12-02T04:37:00Z] DATA revert: 6c377c33 18:22:57Z -> 368ca57f 18:23:31Z (34s, same author); d1f56d0e 18:35:57Z descends from 6c377c33, not the revert",
         "[summary 2026-12-02T04:37:00Z] 259 and 29 reproduced at 47c1ab68/fb01bbf5; DATA 10 conflicts unchanged",
         "[summary 2026-12-02T04:37:00Z] staged campaign union: 3 sessions, 44 events, 2 summaries, valid, compile active 1/terminal 2/stale 0, live and lifetime CLEAR; with LEAD 4/56/2 active 2/terminal 2/stale 1",
-        "[summary 2026-12-02T04:37:00Z] report exit 0 at 2026-12-02T04:40Z; receipt carries the 04:02:49Z head snapshot",
+        "[summary 2026-12-02T04:37:00Z] report exit 0 at 2026-12-02T04:55Z; receipt carries the 04:02:49Z head snapshot",
         "[2026-12-01T19:23:10Z CLAIM] canonical bus read from a read-only clone at main aacf4b4f; START_HERE, ACTIVE, collisions.json, directives and record schema read",
         "[2026-12-01T19:23:10Z CLAIM] workspace holds no write credential for reppiks490/icarus-owner-actions; local mirror is the only publication channel",
         "[2026-12-01T19:23:10Z CLAIM] DATA lane head 41737dbf: 213 passed reproduced with its own four-target command",
