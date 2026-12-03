@@ -331,7 +331,7 @@
   },
   {
    "repo": "reppiks490/Icarus",
-   "commit": "PENDING",
+   "commit": "55dad33064c9b476e456ed103b894b438210bca4",
    "files": "icarus_engine/runtime.py; tests_engine/test_workspace_api.py",
    "why": "Runner.subbars became a property whose setter republishes the published read views under the runner lock; _job_tape reverts to a plain assignment; test_runner_subbars_change_republishes_status_capabilities proves a direct replacement shows up in status"
   }
