@@ -7,7 +7,7 @@
 - **Coordination revision at handoff:** `d664e3ef56e352bff52c8ab346aab0ff8f169f62`
 - **Execution authority:** `false`
 - **Live broker arming:** disabled
-- **Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push or patch transfer.
+- **Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push. A portable patch is included at `docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch`.
 
 This is the entry point for a Codex continuation. It documents the whole reliability/vintage lane completed on this branch, the exact code and test surfaces, the invariants that must not be weakened, the evidence already obtained, and the work that remains. It is written so a reader can continue from the repository without relying on the authoring chat.
 
@@ -419,7 +419,7 @@ Before a Codex session changes shared code, workflows, UI, data contracts, or re
 4. Preserve `execution_authorized=false` and live broker arming disabled.
 5. Record fresh verification in a handoff/update event.
 
-To make this branch remotely accessible, an authorized worker must configure the repository remote and push `freebuff/icarus-reliability-audit-and-claim` (or transfer a patch/bundle). Do not claim GitHub availability before that happens.
+To make this branch remotely accessible, an authorized worker must configure the repository remote and push `freebuff/icarus-reliability-audit-and-claim`. A portable transfer artifact is also included: `docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch` (base `500426d88649f96792a561123328200ed1776d51`; apply with `git am`). Verify the patch SHA-256 from the JSON manifest before use. Do not claim GitHub availability before a push happens.
 
 ---
 

@@ -21,6 +21,15 @@
       "README.md"
     ]
   },
+  "transfer_patch": {
+    "path": "docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch",
+    "base_revision": "500426d88649f96792a561123328200ed1776d51",
+    "generated_through_revision": "19185d6cab37b98081844679a3d1c14da6e4854f",
+    "size_bytes": 306543,
+    "sha256": "9cd39d47bd2989e52bd05cb4f5f34ed8b9227d71d1e4cfb73d118dce806485a5",
+    "apply_command": "git am docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch",
+    "note": "Portable transfer artifact generated from the reported base through the pre-patch documentation commit; it excludes its own addition."
+  },
   "handoff": {
     "markdown": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
     "manifest": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json",
@@ -99,10 +108,11 @@
       "manifest_fields_source": "vintage_as_of() report; output, output_sha256, and rows_written are added by cmd_vintage_as_of"
     }
   },
-  "documentation_commit": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
+  "documentation_commit": "19185d6cab37b98081844679a3d1c14da6e4854f",
   "documentation_commits": [
     "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
-    "00defbc0323e8b5dc3be2a74dd471f8c41b302d2"
+    "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
+    "19185d6cab37b98081844679a3d1c14da6e4854f"
   ],
   "documentation_commit_note": "Latest handoff commit recorded before this manifest update; later correction commits appear in git log. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
   "review_evidence": "Authoring-session adversarial review passes; no separate signed review artifact is claimed.",
@@ -164,7 +174,8 @@
     {"sha": "d9e118ac6ca62a09eaf7d1124ef1ec1b686df89c", "summary": "coordination: record the hardened as-of evidence"},
     {"sha": "7921a190b7742478209232fe76ba2c7e590f9ebe", "summary": "coordination: use the actual hardened as-of commit id"},
     {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"},
-    {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"}
+    {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"},
+    {"sha": "19185d6cab37b98081844679a3d1c14da6e4854f", "summary": "docs: reconcile the handoff evidence and outbox after audit"}
   ],
   "tests": {
     "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",
