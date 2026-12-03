@@ -537,3 +537,20 @@ Census JSON v2 now carries per-PR merge status and conflict files; the queue is 
 measurements. Bus read (not joined — no write access to owner-actions): live peer session
 `codebuff-20261203-blocker-sweep` reserves Engine's peer workflow and Icarus `dashboard.html` /
 `world-immersion.js`; this session touched none of them. No PR state, check, or comment was mutated.
+
+## 2026-12-03 04:10Z — Talos (Freebuff): check axis measured, both axes complete
+
+Re-counted live: same 279 PRs as 03:50Z, no drift (no head or draft change). Then measured the second axis
+without 279 one-query calls: repo `pull_request` run listings keyed by head SHA, 21 per-commit check-runs for
+out-of-window heads, rendered HTML for two no-checks proofs. Result: **merge 238 clean / 41 conflict; checks
+251 green / 15 stale-red / 8 reproducing-red / 4 no-checks / 1 runner-specific; ready 0.**
+
+The pass found what merge-only could not: **8 cash-flow PRs (#250, #255, #265, #270, #271, #272, #279, #280)
+are genuine merge breakers** — main alone `284 tests OK`, merged tree fails, #250's failing tests named. The
+15 stale-reds pass on merged trees (owner contract + coordination-fabric, cash #131, more #62). The 4
+no-checks are proven by zero counts / a rendered "no checks" page. Icarus#485 is a timeout in `tests`
+(step "This step timed out"); logs are HTTP 403 anonymously.
+
+Queue reordered: merge-breaking reds first, then clean-green merges, then the 41 conflicts by family, then
+no-checks review, then the 213 clean+green drafts. Census v3 and the queue are pushed; nothing merged,
+marked ready, closed, re-run or commented; `execution_authorized=false`.

@@ -383,3 +383,34 @@ collected, green run** on `main` `2ca3148d`. Zero PRs are ready (clean + green +
 the compiled artifacts introduce is owner-actions, and the owner action there is close/rebase + let the
 maintenance workflow regenerate. Zero PR state, checks, or comments were mutated by this session. JSON v2:
 `coordination/pr-census-20261203.json`; queue: `coordination/CODEX_PR_WORK_QUEUE_20261203.md`.
+
+### 9i. Both axes measured (04:10Z): 238 clean / 41 conflict, 251 green / 15 stale-red / 8 reproducing / 4 no-checks / 1 runner
+
+Drift check first: the live re-count is the **same 279** PRs as 03:50Z — no head change, no draft change,
+nothing added or closed. Census v3 adds the check axis to every record: **merged clean 238, conflicting 41;
+green 251, stale-red 15, reproducing-red 8, no-checks 4, runner-specific red 1; ready 0.** Cross-tab: 213
+clean+green, 13 clean+stale-red, 8 clean+reproducing-red, 3 clean+no-checks, 1 clean+runner; 38
+conflict+green, 2 conflict+stale-red, 1 conflict+no-checks.
+
+How the check axis was measured without burning 279 one-query calls: repo-level `pull_request` Actions run
+listings keyed by head SHA (paged until the window closes, reset header read), then 21 per-commit
+`check-runs` calls for the heads outside the window, then rendered HTML for the two zero-run proofs. The
+API hit its 60/hour limit mid-pass; the remaining proofs came from the server-rendered checks pages, which
+do not consume it.
+
+The decisive result: **8 `cash-flow-` PRs are real merge breakers** (#250, #255, #265, #270, #271, #272,
+#279, #280) — `main` alone runs `284 tests … OK`, but the merged tree fails (e.g. #250:
+`GateMainContractTests.test_first_timeout_returns_two_and_stops`, `test_nonzero_exit_stops_before_next_command`,
+`test_spawn_failure_fails_closed`,
+`test_success_runs_all_discovered_commands_with_bounded_timeout`). **15 reds are stale** and pass on their
+merged tree (owner-actions contract #44/#43/#42/#41/#46/#28 and coordination-fabric #72/#73/#83–#87,
+cash-flow #131, more-instructions #62). **4 have no checks** and are proven so: owner #7, umbra #13,
+ideas #3 (`check-runs total_count = 0`), ideas #2 (rendered page: "There are no checks for this commit").
+`builds#5/#6` each have one green run, so they are green, not no-checks. **Icarus#485** is runner-specific:
+workflow `tests`, a step marked "This step timed out"; anonymous job logs are HTTP 403.
+
+Reorder against the old (03:50) order, which was merge-only: merge-breaking reds now come **first**, the
+clean-green non-draft merges second, then the 41 conflicts by family (with their check state), then the 4
+no-checks review, then the 213 clean+green drafts. JSON v3: `coordination/pr-census-20261203.json`; queue:
+`coordination/CODEX_PR_WORK_QUEUE_20261203.md`. No PR state, check, or comment was mutated; no credentialed
+call was made.
