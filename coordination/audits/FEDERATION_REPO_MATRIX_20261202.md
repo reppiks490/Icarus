@@ -110,7 +110,21 @@ The fix was first created on `a129dd87` (`e3ff4b79`, bundle `9c90e254…`), then
 ## 7. Owner-facing open item
 
 Only `contents:write` on `reppiks490/Icarus-engine`. Exact commands are in
-`coordination/engine-fix/ENGINE_FIX_RECEIPT_20261202.md`; the divine-providence artifact needs no workspace
-credential (the owner runs its push/PR directly). No other item is open. Two repos are red without a patch, both
-named plainly in section 3: `all-of-the-build…` (archive, app verified, CI message unavailable) and `cash-flow-`
-(review gate by design).
+`coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md` (current base `3abe9f08`); the divine-providence artifact
+needs no workspace credential — PR #61 is `mergeable_state: clean` and blocked only by `draft: true`. No other item
+is open. Two repos are red without a patch, both named plainly in section 3: `all-of-the-build…` (archive, app
+verified, CI message unavailable) and `cash-flow-` (review gate by design).
+
+## 8. 2026-12-03 deepening (supersedes Engine row and the `FAILING: 36` figure)
+
+Engine `main` moved to `3abe9f08` (01:10:33Z). Its sentinel still has the cached-feed collapse, and the live
+`data_health.json` now shows `FAILING: 37` — the extra row is `workflow:interrepo-peer-intelligence.yml`, whose
+newest non-skipped run was cancelled in the queue with **0 jobs** while a 14-step success finished at 22:05:11Z.
+That same success is the last peer packet, so `federation_health` flipped `GREEN` → `DEGRADED`
+(`peer_packet_age_s 11110.1`) for the first time in the window. Both defects are fixed in `b7d4a8f7` on the new
+base (bundle `6468ce00…`, restore executed from published bytes, 28/28 tests) and the fix is measured on live
+inputs: baseline recount reproduces `{6,3,37,35,5}` exactly, patched recount is `{6,37,2,35,6}`.
+`umbra-sovereign-worlds`'s 2026-12-03 push is an empty `telemetry/myriad-live` ref update, not `main`. Details:
+`coordination/audits/FEDERATION_HEALTH_DEEP_20261203.md` and
+`coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md`. No `main` push, merge, provider call or credential.
+`execution_authorized=false`.

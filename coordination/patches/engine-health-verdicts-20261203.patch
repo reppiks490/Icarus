@@ -1,0 +1,117 @@
+diff --git a/tests/test_data_sentinel.py b/tests/test_data_sentinel.py
+index 1c2a1486c..75c6454f3 100644
+--- a/tests/test_data_sentinel.py
++++ b/tests/test_data_sentinel.py
+@@ -104,6 +104,21 @@ def test_provider_manifest_points_to_real_external_fabric_evidence():
+         assert "automation_intelligence/external_data_fabric_v1/latest.json" not in sources[provider]["evidence_paths"]
+ 
+ 
++def test_cached_feed_is_degraded_not_failing(tmp_path):
++    feeds = tmp_path / "automation_intelligence/cl_lab/feeds_manifest.json"
++    feeds.parent.mkdir(parents=True, exist_ok=True)
++    feeds.write_text(json.dumps({"feeds": {
++        "cached": {"status": "cached", "error": "root not in CL_DATABENTO_ROOTS",
++                   "integrity": {"rows": 12, "last": "2026-10-10T09:00:00Z"}},
++        "broken": {"status": "error", "error": "422 bad range"},
++    }}))
++    got = {s["source"]: s for s in ds.build(tmp_path, now=NOW)["sources"]}
++    assert got["feed:cached"]["verdict"] == "DEGRADED"
++    assert "cached" in got["feed:cached"]["why"]
++    assert got["feed:cached"]["rows"] == 12
++    assert got["feed:broken"]["verdict"] == "FAILING"
++
++
+ def test_problems_sort_first_and_markdown_is_one_line_per_source(tmp_path):
+     _receipt(tmp_path, "fred", credential_present=True, status="COLLECTED", collected_rows=50)
+     feeds = tmp_path / "automation_intelligence/cl_lab/feeds_manifest.json"
+@@ -160,3 +175,45 @@ def test_report_carries_the_claude_chatgpt_mailbox(tmp_path):
+         "From: Claude\nTo: ChatGPT\nDate: 2026-10-11\nSubject: Answer\nReply-needed: no\n"
+         "Re: 20261011T0500Z-chatgpt-ask.md\n\nBody\n")
+     assert ds.changed(quiet, ds.build(tmp_path, now=NOW))
++
++
++class _Resp:
++    def __init__(self, payload):
++        self._payload = payload
++
++    def read(self):
++        return json.dumps(self._payload).encode()
++
++    def __enter__(self):
++        return self
++
++    def __exit__(self, *exc):
++        return False
++
++
++def test_queue_cancelled_run_does_not_fail_a_recovered_lane(monkeypatch):
++    runs = [
++        {"status": "completed", "conclusion": "cancelled", "created_at": "2026-10-11T11:20:00Z",
++         "updated_at": "2026-10-11T11:21:00Z", "html_url": "u1"},
++        {"status": "completed", "conclusion": "success", "created_at": "2026-10-11T10:50:00Z",
++         "updated_at": "2026-10-11T11:30:00Z", "html_url": "u2"},
++    ]
++    monkeypatch.setattr(ds.urllib.request, "urlopen", lambda *a, **k: _Resp({"workflow_runs": runs}))
++    got = {s["source"]: s for s in ds.workflows("reppiks490/Icarus-engine", "t", NOW)}
++    row = got["workflow:interrepo-peer-intelligence.yml"]
++    assert row["verdict"] == "OK"
++    assert row["why"] == "last success 0.5 h ago"
++
++
++def test_unrecovered_cancelled_run_stays_failing(monkeypatch):
++    runs = [
++        {"status": "completed", "conclusion": "cancelled", "created_at": "2026-10-11T11:20:00Z",
++         "updated_at": "2026-10-11T11:21:00Z", "html_url": "u1"},
++        {"status": "completed", "conclusion": "success", "created_at": "2026-10-11T09:00:00Z",
++         "updated_at": "2026-10-11T09:10:00Z", "html_url": "u2"},
++    ]
++    monkeypatch.setattr(ds.urllib.request, "urlopen", lambda *a, **k: _Resp({"workflow_runs": runs}))
++    got = {s["source"]: s for s in ds.workflows("reppiks490/Icarus-engine", "t", NOW)}
++    row = got["workflow:interrepo-peer-intelligence.yml"]
++    assert row["verdict"] == "FAILING"
++    assert "latest run cancelled: u1" in row["why"]
+diff --git a/tools/data_sentinel.py b/tools/data_sentinel.py
+index 007d18a9c..7236a1f50 100644
+--- a/tools/data_sentinel.py
++++ b/tools/data_sentinel.py
+@@ -153,11 +153,21 @@ def cl_feeds(root: Path, now: datetime) -> list[dict]:
+     out = []
+     for name, f in sorted((d.get("feeds") or {}).items()):
+         integ = f.get("integrity") or {}
+-        ok = f.get("status") == "ok"
+-        out.append(dict(source=f"feed:{name}", verdict="OK" if ok else "FAILING",
+-                        why=f"{integ.get('rows', 0)} rows to {str(integ.get('last'))[:16]}" if ok
+-                        else str(f.get("error") or f.get("status"))[:160],
+-                        rows=integ.get("rows", 0), age_h=_age_h(integ.get("last"), now)))
++        status = f.get("status")
++        rows = integ.get("rows", 0)
++        last = str(integ.get("last"))[:16]
++        if status == "ok":
++            verdict, why = "OK", f"{rows} rows to {last}"
++        elif status == "cached":
++            # A cached manifest entry means previous bytes exist but the live root was
++            # not requested (for example CL_DATABENTO_ROOTS excludes it). That is a
++            # bounded configuration gap, not a failed workflow or failed collection.
++            verdict = "DEGRADED"
++            why = f"cached only ({rows} rows to {last}): {str(f.get('error') or status)[:120]}"
++        else:
++            verdict, why = "FAILING", str(f.get("error") or status)[:160]
++        out.append(dict(source=f"feed:{name}", verdict=verdict, why=why,
++                        rows=rows, age_h=_age_h(integ.get("last"), now)))
+     return out
+ 
+ 
+@@ -228,6 +238,13 @@ def workflows(repo: str | None, token: str | None, now: datetime) -> list[dict]:
+             continue
+         last = done[0]
+         ok = [r for r in done if r.get("conclusion") == "success"]
++        # A run cancelled while queued never started a job, and a success that finished at
++        # or after it means the lane delivered; the cancel is scheduler noise, not a failed
++        # workflow. A cancel that nothing recovered stays FAILING below.
++        recovered = [r for r in ok
++                     if str(r.get("updated_at") or "") >= str(last.get("updated_at") or "")]
++        if last.get("conclusion") == "cancelled" and recovered:
++            last = max(recovered, key=lambda r: str(r.get("updated_at") or ""))
+         age = _age_h(ok[0]["updated_at"], now) if ok else None
+         if last.get("conclusion") != "success":
+             verdict, why = "FAILING", f"latest run {last.get('conclusion')}: {last.get('html_url')}"

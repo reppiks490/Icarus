@@ -358,3 +358,39 @@ exactly 34 false failures.
 
 No `main` push, no merge, no provider call, no credential, no live arming.
 `execution_authorized=false`.
+
+## 2026-12-03 — Talos (Freebuff): second live defect, and the first live firing of the freshness gate
+
+Re-read every default-branch tip instead of reusing yesterday's. Engine `main` moved from `f7db3626` to
+`3abe9f08` (01:10:33Z, five `[skip ci]` commits overnight). Its live `data_health.json` now reports
+`FAILING: 37`, one more than the matrix's 36, and the extra row is
+`workflow:interrepo-peer-intelligence.yml | latest run cancelled`.
+
+That row is a second classifier artefact, not a failure. Run `46980829880` (`workflow_run`, head `75d2a1f3`) was
+created 22:02:41Z and cancelled 22:04:36Z, and its `/jobs` returns `total_count: 0` — cancelled while queued, no
+job ever started. The lane's real last execution is `46980276682` (`0759540b`): `export`, 14 steps, `success`,
+updated 22:05:11Z, after the cancel. `workflows()` filters `skipped` but keeps `cancelled` and judges the lane on
+the newest by `created_at`, so it picks the queued cancel.
+
+Downstream, the same success is the last peer packet: `automation_intelligence/cl_lab/federation_health.json`
+flipped `GREEN` → `DEGRADED` at 01:10:14Z with `peer_packet_age_s 11110.1` (→ 22:05:11Z) and reason
+"peer packet age 11110.1 s exceeds 1800 s". This is the first live firing of the 1800 s freshness gate in the
+window, so it is the empirical support for the durability claim: a scheduled producer alone did not hold the
+window, and all later triggers were `skipped` because a `[skip ci]` commit lands about hourly.
+
+Both Engine defects are fixed together on the new tip, `b7d4a8f7` (parent `3abe9f08`), thin bundle 2,327 B
+`6468ce00…`, patch `f21647d4…`. Restore executed from the published bundle on a fresh public clone: base
+`3abe9f08`, head `b7d4a8f7`, parent correct, 28/28 tests. The fix is measured, not asserted: fetching all 15
+workflow run lists and running `build()` at 01:20:01Z under the committed rules reproduces the 01:10Z counters
+exactly `{"BLOCKED":6,"DEGRADED":3,"FAILING":37,"OK":35,"STALE":5}`; with both fixes the same inputs give
+`{"BLOCKED":6,"DEGRADED":37,"FAILING":2,"OK":35,"STALE":6}`, leaving only the two genuine workflow failures.
+The peer lane becomes `STALE` ("last success 3.2 h ago, expected within 1 h"), which is truthful.
+
+Two claim corrections: `umbra-sovereign-worlds`'s 2026-12-03 push is an empty `telemetry/myriad-live` ref update
+(`PushEvent`, `size: 0`), `main` still `b18d8a1a`; and divine-providence PR #61 is not blocked on CI — 18/19 checks
+`success` (`publish` skipped), `mergeable_state: clean`, `draft: true`, 0 review comments, so marking it ready is a
+one-click owner action.
+
+Recorded in `coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md` and
+`coordination/audits/FEDERATION_HEALTH_DEEP_20261203.md`; the matrix gained section 8. No `main` push, no merge, no
+provider call, no credential, no live arming. `execution_authorized=false`.
