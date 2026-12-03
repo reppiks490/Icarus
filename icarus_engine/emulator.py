@@ -176,7 +176,7 @@ class Emulator:
         entry_fees = self.commission * sum(t.qty for t in self.open)
         return self.initial_capital + self.netprofit - entry_fees + (self.open_profit(m) if m is not None else 0.0)
 
-    def set_intent_observer(self, observer: Optional[Callable[[Dict[str, Any]], None]]) -> None:
+    def _set_intent_observer(self, observer: Optional[Callable[[Dict[str, Any]], None]]) -> None:
         """Attach a local observer for strategy order mutations; this never authorizes execution."""
         if observer is not None and not callable(observer):
             raise TypeError("intent observer must be callable or None")
