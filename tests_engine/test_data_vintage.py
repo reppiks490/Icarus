@@ -47,8 +47,8 @@ def _write_legacy_ledger(tmp_path):
                 close REAL NOT NULL, volume REAL NOT NULL,
                 supersedes_observation_id TEXT
             );
-            INSERT INTO ingest_batches VALUES ('b1', 1, 'sha256:x', 'OWNER_CSV', 'old.csv', 'NQ', 1, 1);
-            INSERT INTO bar_observations VALUES ('o1', 'b1', 'NQ', 1, 100, 1, 'FIRST_CAPTURED', 'sha256:y', 1, 2, 0.5, 1.5, 1, NULL);
+            INSERT INTO ingest_batches VALUES ('b1', 101, 'sha256:x', 'OWNER_CSV', 'old.csv', 'NQ', 1, 1);
+            INSERT INTO bar_observations VALUES ('o1', 'b1', 'NQ', 1, 100, 101, 'FIRST_CAPTURED', 'sha256:y', 1, 2, 0.5, 1.5, 1, NULL);
             """
         )
     return path
@@ -346,9 +346,13 @@ def test_cli_vintage_verify_reports_a_corrupt_database(tmp_path, capsys):
 def _record_two_vintages(tmp_path):
     src = tmp_path / "owner.NQ.csv"
     src.write_text(_CSV, encoding="utf-8")
+    bars = parse_ohlcv_csv(_CSV)
+    event_start = int(bars[0].ts)
+    first_observed = int(bars[-1].ts) + 10
+    second_observed = first_observed + 10
     ledger = MarketDataVintageLedger(str(tmp_path))
     ledger.record_source(
-        str(src), symbol="NQ", minutes=1, bars=parse_ohlcv_csv(_CSV), observed_ns=100
+        str(src), symbol="NQ", minutes=1, bars=bars, observed_ns=first_observed
     )
     src.write_text(
         _CSV.replace("24700,24701,24699,24700.5,4", "24700,24701,24699,24700.6,4"),
@@ -356,15 +360,17 @@ def _record_two_vintages(tmp_path):
     )
     ledger.record_source(
         str(src), symbol="NQ", minutes=1,
-        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=200,
+        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=second_observed,
     )
-    return src
+    return src, first_observed, second_observed, event_start
 
 
 def test_vintage_as_of_reconstructs_only_visible_revisions(tmp_path):
-    _record_two_vintages(tmp_path)
+    _, first_observed, second_observed, event_start = _record_two_vintages(tmp_path)
 
-    before = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=150)
+    before = vintage_as_of(
+        str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=first_observed + 5
+    )
     assert before["status"] == "VALID"
     assert before["provenance_status"] == "VALID"
     assert before["bar_count"] == 2
@@ -374,24 +380,52 @@ def test_vintage_as_of_reconstructs_only_visible_revisions(tmp_path):
     assert before["chain_head_sha256"].startswith("sha256:")
     assert before["view_sha256"].startswith("sha256:")
 
-    after = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+    after = vintage_as_of(
+        str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=second_observed + 5
+    )
     assert after["bar_count"] == 2
     assert after["bars"][0].c == pytest.approx(24700.6)
     assert after["revision_count"] >= 1
     assert after["view_sha256"] != before["view_sha256"]
     assert after["view_chain_seq_max"] > 0
 
-    none = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=50)
+    none = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=event_start - 1)
     assert none["status"] == "NO_OBSERVATIONS"
     assert none["bars"] == []
+
+
+def test_vintage_as_of_excludes_future_event_timestamps(tmp_path):
+    path = _write_legacy_ledger(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.execute("UPDATE bar_observations SET event_ts=1000")
+
+    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=102)
+    assert view["status"] == "NO_OBSERVATIONS"
+    assert view["bar_count"] == 0
+    assert view["bars"] == []
+
+
+def test_record_source_rejects_a_bar_after_its_observation_time(tmp_path):
+    src = tmp_path / "future.NQ.csv"
+    src.write_text(_CSV.replace("2026-09-14", "2030-01-01"), encoding="utf-8")
+    bars = parse_ohlcv_csv(src.read_text(encoding="utf-8"))
+    ledger = MarketDataVintageLedger(str(tmp_path))
+
+    with pytest.raises(ValueError, match="later than its observation"):
+        ledger.record_source(
+            str(src), symbol="NQ", minutes=1, bars=bars,
+            observed_ns=int(bars[0].ts) - 1,
+        )
 
 
 def test_vintage_as_of_same_observed_time_uses_chain_order(tmp_path):
     src = tmp_path / "owner.NQ.csv"
     src.write_text(_CSV, encoding="utf-8")
+    bars = parse_ohlcv_csv(_CSV)
+    observed_ns = int(bars[-1].ts) + 10
     ledger = MarketDataVintageLedger(str(tmp_path))
     ledger.record_source(
-        str(src), symbol="NQ", minutes=1, bars=parse_ohlcv_csv(_CSV), observed_ns=100
+        str(src), symbol="NQ", minutes=1, bars=bars, observed_ns=observed_ns
     )
     src.write_text(
         _CSV.replace("24700,24701,24699,24700.5,4", "24700,24701,24699,24700.6,4"),
@@ -399,16 +433,16 @@ def test_vintage_as_of_same_observed_time_uses_chain_order(tmp_path):
     )
     ledger.record_source(
         str(src), symbol="NQ", minutes=1,
-        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=100,
+        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=observed_ns,
     )
 
-    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=100)
+    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=observed_ns)
     assert view["bars"][0].c == pytest.approx(24700.6)
     assert view["revision_count"] >= 1
 
 
 def test_erased_source_and_chain_schema_with_marker_fails_closed(tmp_path):
-    _record_two_vintages(tmp_path)
+    _, _, second_observed, _ = _record_two_vintages(tmp_path)
     path = ledger_path(str(tmp_path))
     with sqlite3.connect(path) as con:
         for table in ("bar_observations", "ingest_batches", "ledger_chain", "ledger_meta"):
@@ -422,17 +456,21 @@ def test_erased_source_and_chain_schema_with_marker_fails_closed(tmp_path):
     assert item["ok"] is False and item["level"] == "fail"
 
     with pytest.raises(ValueError, match="integrity check"):
-        vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+        vintage_as_of(
+            str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=second_observed + 5
+        )
 
 
 def test_vintage_as_of_refuses_a_tampered_chain(tmp_path):
-    _record_two_vintages(tmp_path)
+    _, _, second_observed, _ = _record_two_vintages(tmp_path)
     with sqlite3.connect(ledger_path(str(tmp_path))) as con:
         con.execute("DROP TRIGGER bar_observations_no_update")
         con.execute("UPDATE bar_observations SET close=close+1")
 
     with pytest.raises(ValueError, match="integrity check"):
-        vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+        vintage_as_of(
+            str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=second_observed + 5
+        )
 
 
 def test_cli_vintage_as_of_handles_an_empty_database_without_a_traceback(tmp_path, capsys):
@@ -456,13 +494,14 @@ def test_vintage_as_of_rejects_out_of_range_cutoffs(tmp_path):
 
 
 def test_cli_vintage_as_of_protects_the_ledger_and_canonical_history(tmp_path, capsys):
-    _record_two_vintages(tmp_path)
+    _, first_observed, _, _ = _record_two_vintages(tmp_path)
+    cutoff = str(first_observed + 5)
     canonical = tmp_path / "history" / "NQ_1m.csv"
     canonical.write_text("sentinel\n", encoding="utf-8")
 
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
-        "--as-of", "150", "--out", str(canonical),
+        "--as-of", cutoff, "--out", str(canonical),
     ]) == 2
     assert canonical.read_text(encoding="utf-8") == "sentinel\n"
 
@@ -470,17 +509,17 @@ def test_cli_vintage_as_of_protects_the_ledger_and_canonical_history(tmp_path, c
     other.write_text("other sentinel\n", encoding="utf-8")
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
-        "--as-of", "150", "--out", str(other),
+        "--as-of", cutoff, "--out", str(other),
     ]) == 2
     assert other.read_text(encoding="utf-8") == "other sentinel\n"
 
     ledger = ledger_path(str(tmp_path))
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
-        "--as-of", "150", "--out", ledger,
+        "--as-of", cutoff, "--out", ledger,
     ]) == 2
     assert verify_vintage_ledger(str(tmp_path))["status"] == "VALID"
-    assert "must not be" in capsys.readouterr().err
+    assert "must be outside history/" in capsys.readouterr().err
 
 
 def test_vintage_cutoff_parser_preserves_nanoseconds():
@@ -491,12 +530,12 @@ def test_vintage_cutoff_parser_preserves_nanoseconds():
 
 
 def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
-    _record_two_vintages(tmp_path)
+    _, first_observed, _, _ = _record_two_vintages(tmp_path)
     out = tmp_path / "pit.csv"
 
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
-        "--minutes", "1", "--as-of", "150", "--out", str(out),
+        "--minutes", "1", "--as-of", str(first_observed + 5), "--out", str(out),
     ]) == 0
     bars = parse_ohlcv_csv(out.read_text(encoding="utf-8"))
     assert len(bars) == 2
@@ -519,7 +558,7 @@ def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
 
 def test_vintage_as_of_serves_legacy_rows_but_cli_rejects_them(tmp_path, capsys):
     _write_legacy_ledger(tmp_path)
-    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=2)
+    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=102)
     assert view["status"] == "UNVERIFIED_LEGACY"
     assert view["provenance_status"] == "UNVERIFIED_LEGACY"
     assert view["bars"][0].c == pytest.approx(1.5)
@@ -527,7 +566,7 @@ def test_vintage_as_of_serves_legacy_rows_but_cli_rejects_them(tmp_path, capsys)
     out = tmp_path / "pit.csv"
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
-        "--as-of", "2", "--out", str(out),
+        "--as-of", "102", "--out", str(out),
     ]) == 2
     assert not out.exists()
     assert "not fully chain-verified" in capsys.readouterr().err

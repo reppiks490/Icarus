@@ -73,8 +73,11 @@ snapshot as the reconstruction, so a writer cannot change rows between verificat
 and query. The CLI refuses `INVALID` and `UNVERIFIED_LEGACY` provenance and never
 writes the canonical history path implicitly; the output is an explicit research CSV.
 
-Selection is deterministic: for each event timestamp the latest visible
-`observed_ns` wins; ties use the chain sequence, then the legacy rowid. The manifest
+Selection is deterministic: only rows with both `observed_ns <= cutoff` and
+`event_ts <= cutoff` are visible; for each event timestamp the latest visible
+`observed_ns` wins, with ties by chain sequence, then the legacy rowid. New ingest
+also rejects a bar whose event timestamp is later than its observation time, so a
+future-dated source cannot enter the chain in the first place. The manifest
 reports the cutoff, row and revision counts, full-ledger head, selected chain-sequence
 maximum, `view_sha256` over the selected rows and cutoff, `output_sha256` over the
 written CSV, `provenance_status`, and `execution_authorized: false`. It refuses any
@@ -105,22 +108,28 @@ Focused tests cover:
 - re-ingest and writer reopen refusing a tampered, headless or removed chain,
 - deletion of every source and chain row remaining `INVALID` rather than `EMPTY`,
 - as-of replay selecting the last visible revision, not a later one,
+- a bar whose event timestamp is later than the cutoff being excluded even when a
+  pre-chain row was observed earlier,
+- new ingest rejecting a bar timestamped after its observation time,
 - same-`observed_ns` revisions selecting by chain order, not observation hash,
 - as-of replay refusing tampering and rejecting legacy rows at the CLI,
 - an empty cutoff returning `NO_OBSERVATIONS` without writing a CSV,
 - an existing empty database refusing cleanly instead of raising `OperationalError`,
 - a cutoff outside SQLite's integer range being rejected before querying,
-- protected output paths (ledger and canonical history) refusing to overwrite,
+- every output path under history/ (including the ledger and all canonical streams) refusing to overwrite,
 - ISO cutoffs preserving all nine fractional-second digits,
 - the manifest carrying a view digest and the output file digest,
 - missing ledgers remaining absent during verification,
 - the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
 - the doctor surfacing valid and tampered ledger states.
 
-The full engine suite was **4,286 passed, 284 skipped, 113 subtests** on the tree
-before the as-of feature (19 failures and 31 errors were existing optional
-dependency/platform gates). The hardened as-of slice currently has 38 focused
-vintage/doctor tests passing; the full suite is rerun after adversarial review.
+Full engine suite on the final tree (`pytest -o addopts="" tests_engine
+--ignore=tests_engine/test_mcp_server.py -q`): **4,298 passed, 284 skipped,
+113 subtests**, with 20 failures and 31 errors. Nineteen failures and all errors
+are the existing optional-dependency/platform gates (missing `numpy`/XGBoost,
+Windows symlink privileges); the additional server-bounds failure is a host
+connection abort that passes when rerun alone. The hardened vintage/doctor slice
+is **40 passed**.
 
 ## Limits
 

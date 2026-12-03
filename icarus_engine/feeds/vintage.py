@@ -145,6 +145,7 @@ def vintage_as_of(
                 FROM bar_observations o
                 {chain_join}
                 WHERE o.symbol=? AND o.minutes=? AND o.observed_ns<=?
+                  AND o.event_ts<=?
             ),
             ranked AS (
                 SELECT *,
@@ -160,7 +161,7 @@ def vintage_as_of(
             WHERE rn=1
             ORDER BY event_ts
         """
-        rows = list(con.execute(query, (symbol, minutes, cutoff_ns)))
+        rows = list(con.execute(query, (symbol, minutes, cutoff_ns, cutoff_ns)))
     except sqlite3.Error as exc:
         raise ValueError(f"market-data vintage replay cannot be read: {exc}") from None
     finally:
@@ -591,6 +592,12 @@ class MarketDataVintageLedger:
         seen_ns = int(time.time_ns() if observed_ns is None else observed_ns)
         source_abs = os.path.abspath(source_path)
         inserted = 0
+        future = next((bar for bar in rows if int(bar.ts) > seen_ns), None)
+        if future is not None:
+            raise ValueError(
+                "source contains a bar timestamp later than its observation time: "
+                f"{int(future.ts)} > {seen_ns}"
+            )
 
         integrity = self.verify_chain()
         if integrity["status"] == "INVALID":

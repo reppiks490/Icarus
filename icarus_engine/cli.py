@@ -404,7 +404,7 @@ def cmd_vintage_as_of(args: argparse.Namespace) -> int:
     root = args.root or _base_dir()
     if _vintage_output_is_protected(root, args.symbol, args.minutes, args.out):
         print(
-            "vintage replay blocked: --out must not be the ledger or canonical history file",
+            "vintage replay blocked: --out must be outside history/ (ledger and canonical history are protected)",
             file=sys.stderr,
         )
         return 2
