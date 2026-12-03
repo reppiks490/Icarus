@@ -356,87 +356,80 @@ is a product decision, not a gate repair. The gate itself needs no change for ei
 
 
 
-## Linked repositories — every one re-derived from its own tree (2026-12-03, second pass)
 
-### How the list was found (unchanged)
+## Linked repositories — post-install pass (2026-12-03, third pass)
 
-1. **Submodules: none** — no `.gitmodules`; `git submodule status` empty.
-2. **Remotes: `origin` only** → `https://github.com/reppiks490/Icarus.git`. Icarus is its own canonical repo
-   (`INTEGRATION_MANIFEST.json`), not a linked satellite.
-3. **Sibling checkouts: none** — `/workspace` holds only this chat's Icarus worktree.
-4. **Names in scripts/configs/docs** — exhaustive `reppiks490/<name>` walk gave 20 candidates; the canonical
-   record `docs/recovery/recovery-evidence.json` (20 `name` entries, including `reppiks490/new`, proven real by
-   `git ls-remote` at `4bdd647f`) plus `FEDERATION_REPO_MATRIX_20261202.md`'s `umbra-sovereign-worlds` give
-   **21 repositories**; `reppiks490/repos` excluded (REST path `users/reppiks490/repos`, `HANDOFF_LOG.md:309`),
-   `icarus-engine` is the case-insensitive spelling of `Icarus-engine`.
-5. **Reachability: 21/21** via `git ls-remote --symref … HEAD`; tips in
-   `coordination/linked-repos-survey-20261203.json`.
+### Discovery (unchanged)
 
-### The two closed gaps
+No `.gitmodules`; `origin` only (`reppiks490/Icarus`, canonical); no sibling checkouts; the 21
+repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sovereign-worlds`),
+`reppiks490/repos` excluded (REST path), all reachable; tips in `coordination/linked-repos-survey-20261203.json`.
 
-- **Archive repo's gate now runs and passes.** Its own CI provisioning is
-  `python -m playwright install --with-deps chromium`; run verbatim it exits 1 (`sudo: The "no new privileges"
-  flag is set…`), captured at `evidence/epoch-smoke-install.log` inside that repository. The `--with-deps`
-  equivalent — rootless `.deb` extraction into `/tmp/sysroot`, a font config, browsers in `/tmp/pw` — makes
-  `tests/smoke.py` exit **0** with `desktop 1440x900: PASS`, `phone 390x844: PASS`, `tablet 768x1024: PASS`,
-  `ALL V3 SMOKE CHECKS PASSED`. No code was changed in that repository.
-- **CI-declared commands beyond the local gate were run from each repository's own tree** (representatives of
-  every declared command family; exact command/exit rows in `coordination/linked-repos-ci-commands-20261203.json`).
+### The open item closed: Icarus's declared suite now passes after its own CI install
 
-### Per-repository verdicts
+- **The install was attempted first, verbatim**: `pip install -e ".[dev,ml,bridge,databento]"
+  "cryptography>=44,<47"` → **exit 0** (xgboost 3.4.1, databento 0.92.0, python-dotenv 1.2.4, mcp).
+  Log: `coordination/evidence/icarus-ci-install.txt` inside Icarus.
+- **Browser provisioning**: `python -m playwright install --with-deps chromium` → **exit 1** (`sudo: The "no
+  new privileges" flag is set…`, `Failed to install browsers`) recorded in
+  `coordination/evidence/icarus-playwright-install.txt`; the rootless equivalent
+  (`PLAYWRIGHT_BROWSERS_PATH=/tmp/pw … install chromium`) → **exit 0**, and
+  `ICARUS_REQUIRE_WORKSPACE_BROWSER=1 pytest tests_engine/test_world_immersion.py` → **exit 0, 11 passed**
+  (`icarus-browser-gate.txt`).
+- **The declared run**: `pytest tests_engine tests/test_provider_corpus_intake.py` (5,064 collected) went
+  26 failed / 31 errors → **8 failed / 0 errors** after the install → **exit 0** after the two repairs
+  (`icarus-declared-clean.txt`). The four following gate steps all exit 0 (`icarus-gate-tail-steps.txt`).
 
-| repository | found via | tip / branch | gates and declared CI commands | exit | tests run / passed | failures | repair commit | blocker |
-|---|---|---|---|---|---|---|---|---|
-| `Icarus` | origin remote; recovery-evidence `name`; INTEGRATION_MANIFEST canonical_repo | `463f5d3108 / main` | pytest tests (107) + declared subsets | 0 | 107; 19; 16; 12; 9+2 skipped | full `pytest tests_engine` exit 1: 4813 passed / 179 skipped / 26 failed / 31 errors — optional-dependency and sandbox causes (11 xgboost ModuleNotFoundError, 3 cgroup PermissionError, browser jobs need sudo chromium); named list in the JSON | none | owner/env: install xgboost/psutil/browser deps and run in CI |
-| `Icarus-engine` | 1077 mentions; recovery-evidence `name`; AGENTS.md | `874d9d492a / main` | pytest tests tests_engine + declared pytest/tests_cl + icarus gate steps | 0 | 801 + 641 (17 subtests); 8; 7+1 skipped; demo/backtest/compare 0 | none after repair | **repair committed: 7995dfa671652b1a9319b71ec4ff6e66b0176d77** (`tools/data_sentinel.py`: cached feed is DEGRADED, not FAILING; 16/16 sentinel tests, 801 + 641 green) | push needs owner credential (Icarus-engine is read-only here) |
-| `icarus-owner-actions` | bus; recovery-evidence `name`; AGENTS.md | `e171210d8c / main` | coordination tests + validate/compile + mission compiler/certificate | 0 | 33; validate {active 33, collisions 0}; register valid | `prune --days` exits 1 (empty var / 0 is not a positive integer — its own contract) | none | CI supplies RETENTION_DAYS; not a code defect |
-| `divine-providence` | recovery-evidence `name`; matrix satellite | `c7d57c3c9b / main` | pytest tests + five institution steps | 0 | 173 passed, 3 skipped; collect/init/finalize/report/report --enforce all 0 | `publish` exit 1: PublishError: Missing trusted Actions identity metadata | none | publish needs CI Actions identity — owner/CI-only |
-| `icarus-csv-evidence-lab` | recovery-evidence `name`; matrix | `e19d50e7dc / main` | compileall + unittest discover | 0 | 17 passed | none | none | — |
-| `aion-parallax-research` | recovery-evidence `name`; manifest AION | `60954aa2c2 / main` | compileall + discover + four CLI steps + build | 0 | 24 passed; demo/verify/timeline/predictions 0; sdist+wheel built | none | none | — |
-| `daedalus-research-os` | recovery-evidence `name`; manifest DAEDALUS | `b40ac86cfa / main` | compileall + pytest -W error::ResourceWarning + build | 0 | 59 passed; sdist+wheel built | none | none | — |
-| `icarus-causal-router` | recovery-evidence `name` | `3239192f24 / main` | compileall + discover + build | 0 | 50 passed; sdist+wheel built | none | none | — |
-| `multi-level-csv` | recovery-evidence `name` | `a441ec1fab / main` | none — no gate | n/a | 0: 13 files, 0 .py, 0 .js, no test files, no workflows | — | none | no executable surface |
-| `more-instructions-for-sol-and-astra-effort-swapping` | recovery-evidence `name`; matrix | `9725ba41da / main` | unittest discover -s tests -v | 0 | 826 passed | none | none | — |
-| `ideas-reality` | recovery-evidence `name` | `de18f9ea31 / main` | none — no gate | n/a | 0: 326 files, no code, no tests, no workflows | — | none | research corpus |
-| `cash-flow-` | repair plan; matrix; recovery-evidence `name` | `660149782e / main` | products/revenue_recovery unittest + node --test + tests unittest + moneyfall rank/demo | 0 | 284; 26 node (26 pass); 110 (11 skipped); rank/demo 0 | `permit-source-watch.yml` red by design (review gate) | none | push credential (apply.sh); review gate is intentional |
-| `csv-data-multi-chart-type` | recovery-evidence `name` | `4585e1f6b4 / main` | none — no gate | n/a | 0: 3 files, no code, no tests, no workflows | — | none | no executable surface |
-| `builds` | recovery-evidence `name`; matrix | `eabb38ba6c / main` | test.cjs + worker.cjs | 0 | test 22/0; worker {"ok":true,"ran":1300} | none | none | — |
-| `umbra-sovereign-worlds` | matrix (owner request); §3 | `b18d8a1a68 / main` | npm test (node --test) + a declared pattern at the workflow's pinned ref | 0 | 31/31 at HEAD; 6 passed at pinned 479ca2e1 | none | none | — |
-| `stacks-on-stacks` | recovery-evidence `name`; matrix | `f37cf0f214 / main` | unittest discover + two declared patterns | 0 | 64; 9; 13 passed | none | none | — |
-| `skills-scale-institutional-knowledge-using-copilot-spaces` | recovery-evidence `name`; matrix | `464afc97a4 / main` | none — no gate | n/a | 0: 59 files, no tests, no workflows | — | none | tutorial |
-| `skills-expand-your-team-with-copilot` | recovery-evidence `name`; matrix | `d26eb91f4f / main` | none — no gate | n/a | 0: 73 files, 6 .py, 1 .js, no test files | — | none | tutorial |
-| `big-contracts-tracker` | recovery-evidence `name`; matrix | `0741679319 / main` | none — no gate | n/a | 0: 3-file stub | — | none | stub |
-| `all-of-the-build-as-they-are-as-of-2-13am-9-26-2026` | recovery-evidence `name`; matrix | `c6fd858a1d / main` | playwright install --with-deps chromium → then tests/smoke.py | 0 after rootless provisioning | 3/3 viewport checks PASS (`desktop 1440x900`, `phone 390x844`, `tablet 768x1024`), `ALL V3 SMOKE CHECKS PASSED` | its exact CI install exits 1 (sudo blocked: no_new_privileges; log in evidence/epoch-smoke-install.log) | none | CI-side only: GitHub's ubuntu runner allows --with-deps; local rootless provisioning reproduced it |
-| `new` | recovery-evidence `name` (UNRELATED_CHARACTER3D) | `4bdd647f97 / claude/effort-status-tjzcfd` | pip install -e '.[dev]' + pytest -q -W error + venv step | 0 | 467 passed, 14 skipped; venv step 0 | none | none | — |
+### The two code-fixable failures, repaired in Icarus's own history
 
-### The one code-fixable failure, repaired in its own repository
+1. `icarus_engine.umbra_lab.agent_lab.available_ram()` re-raised `PermissionError` for
+   `/sys/fs/cgroup/freebuff/<chat>`; the cgroup cap is now best-effort and memory telemetry falls back to
+   `/proc/meminfo`. Committed as **`856c73a6`** (patch
+   `coordination/patches/umbra-agent-lab-cgroup-permission-20261202.patch`; this branch tree predates
+   `icarus_engine/umbra_lab`, so the patch is the repository's committed form; the same change was re-applied
+   in the `main` clone for the measured run).
+2. The power switches paint `STARTING` optimistically, so the tests' `assert event.is_set()` raced the server
+   worker start. The tests now wait for that event (same assertion, 10 s bound). Committed as **`8510ee23`**
+   (`tests_engine/test_workspace_power_browser.py`).
 
-`reppiks490/Icarus-engine`'s own `python -m tools.data_sentinel` reported `FAILING: 34` — its
-`tools/data_sentinel.py:cl_feeds` collapsed every non-`ok` manifest status to `FAILING`, so 34 `cached` feeds
-(`error: root not in CL_DATABENTO_ROOTS`, 122k–236k rows each) were reported like broken workflows. Fixed in
-that repository: a `cached` feed with integrity rows is now `DEGRADED` with the bounded reason, and the
-manifest's real error still fails closed. Commit **`7995dfa671652b1a9319b71ec4ff6e66b0176d77`**, local to that
-repository (`tools/data_sentinel.py` only). After the fix: 16/16 sentinel tests, `pytest tests` 801 passed,
-`pytest tests_engine` 641 passed + 17 subtests, and `tools.data_sentinel` → `{"BLOCKED": 6, "DEGRADED": 37,
-"OK": 28}` with `FAILING: 0`. That commit is **not pushed**: this workspace's only push credential is Icarus.
+### Remaining, with evidence in the tree
 
-### Owner-only, untouched
+| item | command / evidence | why it stays |
+|---|---|---|
+| branch dashboard browser case | `test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision` → **exit 1**, 3/3 standalone | `Locator.select_option: option being selected is not enabled`; the test and dashboard.html's timeframe block are identical between this branch and `main`, and the case passes on `main`'s newer tree — pre-existing in this branch's older server |
+| Windows jobs | `engine-windows*` workflows | `runs-on: windows-latest` only |
+| Icarus provider/network families | `tools.provider_*`, `cl_lab.feeds.*`, `tools.github_native_*` | owner/provider credentials |
+| archive `--with-deps` under a root runner | `epoch-smoke.yml` | GitHub's ubuntu runner allows sudo; local rootless equivalent passes 3/3 |
+| Engine push | `7995dfa671652b1a9319b71ec4ff6e66b0176d77` in `/tmp/linked/Icarus-engine` | needs a push credential; this workspace's is the Icarus branch |
+| cash-flow- push / `permit-source-watch` | `apply.sh`; `permit_source_watch.py` → exit 0 | push credential; review gate |
+| divine `scripts.institution.publish` | exit 1 `Missing trusted Actions identity metadata` | CI Actions identity |
+| icarus-owner-actions `prune` | exit 1 with empty/zero `RETENTION_DAYS` | owner/CI variable, not a defect |
+| `#250` Option B, gate `c560cd37` | unchanged | owner product decision |
 
-1. **Push credentials** — `reppiks490/cash-flow-` and `reppiks490/Icarus-engine` have no credential here
-   (`git push --dry-run` needs a username). `coordination/cash-flow-repair/apply.sh` installs the gate repair;
-   Engine's `7995dfa` is committed locally in that clone and needs a push credential.
-2. **`divine-providence` `scripts.institution.publish`** exits 1 with `PublishError: Missing trusted Actions
-   identity metadata` — it requires GitHub Actions identity, owner/CI-only; not patched.
-3. **`icarus-owner-actions` `prune --days`** exits 1 for an empty variable and for `0` (`days must be a positive
-   integer`) — its own contract; CI supplies `RETENTION_DAYS`; not a code defect.
-4. **Icarus's full `pytest tests_engine`** exits 1 (4813 passed, 179 skipped, 26 failed, 31 errors) — causes
-   measured: 11 xgboost tests `ModuleNotFoundError: No module named 'xgboost'`, 3 umbra-agent tests
-   `PermissionError: /sys/fs/cgroup/…`, browser jobs need Chromium installed with root apt; its CI provides those.
-   Named failures are in the JSON; no Icarus code was changed.
-5. **`#250` root-slice decision (Option B) and the gate at `c560cd37` are unchanged.**
+### Per-repository verdicts (all 21)
+
+| repository | declared commands run | exit | tests run / passed | notes |
+|---|---|---|---|---|
+| `Icarus` | install + browser + `pytest tests_engine tests/test_provider_corpus_intake.py` + 4 gate steps + own suite + browser subset | 0 | 5064 collected → exit 0; 107; 11; 2; 16 | two repairs above |
+| `Icarus-engine` | `pytest tests tests_engine`; subsets; `tools.data_sentinel`; demo/backtest/compare | 0 | 801; 641+17; 8; 7+1 skipped; sentinel `{BLOCKED 6, DEGRADED 37, OK 28}` | sentinel repair `7995dfa6` (local) |
+| `icarus-owner-actions` | coordination tests; validate/compile; mission compiler; certificate; `prune` | 0/1 | 33; `{active 33, collisions 0}`; valid | prune needs positive RETENTION_DAYS |
+| `divine-providence` | `pytest tests`; five institution steps; `publish` | 0/1 | 173 passed, 3 skipped | publish CI identity |
+| `icarus-csv-evidence-lab` | compileall + unittest | 0 | 17 | — |
+| `aion-parallax-research` | compileall + discover + 4 CLI + build | 0 | 24 | — |
+| `daedalus-research-os` | compileall + pytest + build | 0 | 59 | — |
+| `icarus-causal-router` | compileall + discover + build | 0 | 50 | — |
+| `more-instructions-…` | unittest discover | 0 | 826 | — |
+| `cash-flow-` | revenue_recovery + node + tests + moneyfall + permit watch | 0 | 284; 26; 110 (11 skipped); rank/demo 0; permit watch 0 | push credential, review gate |
+| `builds` | test.cjs + worker.cjs (default and CI env) | 0 | 22/0; `{"ok":true,"ran":9000}`; `{"ok":true,"ran":1300}` | checkpoint commit step is a push |
+| `umbra-sovereign-worlds` | npm test + declared pattern at pinned ref | 0 | 31/31; 6 passed at `479ca2e1` | — |
+| `stacks-on-stacks` | discover + 2 patterns | 0 | 64; 9; 13 | — |
+| `new` | venv + `pip install -e '.[dev]'` + `pytest -q -W error` | 0 | 467 passed, 14 skipped | — |
+| `all-of-the-build-…` | CI install attempt + smoke | 1 then 0 | 3/3 viewports PASS | rootless libs |
+| `multi-level-csv`, `ideas-reality`, `csv-data-multi-chart-type`, `big-contracts-tracker`, `skills-*` | none declared | n/a | 0 | no executable surface |
 
 ### Verification
 
-Reproduced from a fresh clone of the pushed Icarus branch: the doc and both new JSON files match byte-for-byte,
-the 21 rows read as above, and the Engine commit `7995dfa` exists in that repository's clone with
-`git log -1 --format=%H`.
+Fresh clone of `freebuff/5c9b5e4115b40807a0a3b8c9` = remote tip = local tip: the plan doc, this
+JSON record, `linked-repos-results-20261203.json` and `linked-repos-survey-20261203.json` read back
+byte-identically; the 21 rows, `8510ee23`, `856c73a6`, `7995dfa671652b1a9319b71ec4ff6e66b0176d77` and the
+archive PASS text all read back; the gate at `c560cd37` and `#250` Option B are untouched.

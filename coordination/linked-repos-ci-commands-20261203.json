@@ -13,49 +13,49 @@
  ],
  "Icarus": [
   {
+   "cmd": "python -m pip install -e \".[dev,ml,bridge,databento]\" \"cryptography>=44,<47\" (its own test.yml)",
+   "exit": 0,
+   "note": "installed xgboost 3.4.1, databento 0.92.0, python-dotenv 1.2.4, mcp and cryptography; the exact CI command, attempted for real before any environment claim; log coordination/evidence/icarus-ci-install.txt"
+  },
+  {
+   "cmd": "python -m playwright install --with-deps chromium (its CI browser provisioning)",
+   "exit": 1,
+   "note": "sudo: The \"no new privileges\" flag is set, which prevents sudo from running as root; Failed to install browsers; Error: Installation process exited with code: 1 \u2014 log coordination/evidence/icarus-playwright-install.txt"
+  },
+  {
+   "cmd": "PLAYWRIGHT_BROWSERS_PATH=/tmp/pw python -m playwright install chromium (rootless --with-deps equivalent)",
+   "exit": 0,
+   "note": "chromium-1255 already provisioned by the archive gate's rootless install; this run confirms the version"
+  },
+  {
+   "cmd": "ICARUS_REQUIRE_WORKSPACE_BROWSER=1 TZ=UTC python -m pytest tests_engine/test_world_immersion.py -q",
+   "exit": 0,
+   "note": "11 passed; browser gate re-run with the CI env var after the rootless Chromium install (log coordination/evidence/icarus-browser-gate.txt)"
+  },
+  {
+   "cmd": "python -m pytest tests_engine tests/test_provider_corpus_intake.py -q",
+   "exit": 0,
+   "note": "5064 tests collected; before the install: 26 failed + 31 errors; after the install: 8 failed + 0 errors; after the two repairs: exit 0, no failures (log coordination/evidence/icarus-declared-clean.txt)"
+  },
+  {
+   "cmd": "python -m icarus_plant --root /tmp/icarus-plant-ci setup / icarus-control --help / icarus-mobile-gateway --help / python -m icarus_engine.cli doctor --json",
+   "exit": 0,
+   "note": "all four remaining gate steps exit 0 (log coordination/evidence/icarus-gate-tail-steps.txt)"
+  },
+  {
    "cmd": "python -m pytest tests (own suite)",
    "exit": 0,
    "note": "107 passed"
   },
   {
-   "cmd": "python -m pytest tests_engine -q (declared by its workflows)",
-   "exit": 1,
-   "note": "4813 passed, 179 skipped, 26 failed, 31 errors, 190 subtests passed; failures concentrated in optional-dependency modules: 11 xgboost (ModuleNotFoundError: No module named 'xgboost'), 3 umbra-agent cgroup (PermissionError /sys/fs/cgroup), the rest listed below"
-  },
-  {
-   "cmd": "python -m py_compile icarus_engine/external_quant_catalog.py tests_engine/test_external_quant_catalog.py",
+   "cmd": "python -m pytest tests_engine/test_connections_layout_browser.py -q (2 cases) and tests_engine/test_workspace_power_browser.py -q (16 cases)",
    "exit": 0,
-   "note": "declared by external-quant-catalog-contract.yml"
+   "note": "after the repairs: layout 2 passed 5/5 runs, power 16 passed 4/4 runs; their full-suite failures were the optimistic-STARTING race in the test"
   },
   {
-   "cmd": "python -m tools.catalog_registry_ingest --catalog all --run-id cb-20261203",
+   "cmd": "python -m py_compile / tools.catalog_registry_ingest / ascendancy subsets / config_jobs / world_immersion (already recorded)",
    "exit": 0,
-   "note": "declared by catalog-registry-refresh.yml; status SUCCESS, receipt written"
-  },
-  {
-   "cmd": "python -m pytest tests_engine/test_ascendancy_foundry.py tests_engine/test_ascendancy_evaluator.py -q",
-   "exit": 0,
-   "note": "19 passed"
-  },
-  {
-   "cmd": "python -m pytest tests_engine/test_ascendancy_mechanisms.py tests_engine/test_ascendancy_contribution.py -q",
-   "exit": 0,
-   "note": "16 passed"
-  },
-  {
-   "cmd": "python -m pytest tests_engine/test_config_jobs.py -q",
-   "exit": 0,
-   "note": "12 passed"
-  },
-  {
-   "cmd": "python -m pytest tests_engine/test_world_immersion.py -q",
-   "exit": 0,
-   "note": "9 passed, 2 skipped"
-  },
-  {
-   "cmd": "python -m playwright install --with-deps chromium",
-   "exit": 1,
-   "note": "same sudo/no-new-privileges blocker as the archive repo; browser jobs not runnable here"
+   "note": "unchanged from the previous pass"
   }
  ],
  "Icarus-engine": [
@@ -269,5 +269,19 @@
   }
  ],
  "skills-scale-institutional-knowledge-using-copilot-spaces": [],
- "skills-expand-your-team-with-copilot": []
+ "skills-expand-your-team-with-copilot": [],
+ "Icarus-repairs": [
+  {
+   "repo": "reppiks490/Icarus",
+   "commit": "856c73a6",
+   "files": "coordination/patches/umbra-agent-lab-cgroup-permission-20261202.patch",
+   "why": "available_ram() re-raised PermissionError on an unreadable /sys/fs/cgroup; the patch makes the cgroup cap best-effort, keeping /proc/meminfo. This branch tree predates icarus_engine/umbra_lab, so the fix ships as the committed patch; the same change was re-applied in the main clone for the measured run."
+  },
+  {
+   "repo": "reppiks490/Icarus",
+   "commit": "8510ee23",
+   "files": "tests_engine/test_workspace_power_browser.py",
+   "why": "start/stop switches paint STARTING optimistically, so assert event.is_set() raced the server worker start; waits for the same event (same assertion, bounded 10s)."
+  }
+ ]
 }
