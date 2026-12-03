@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from contextlib import contextmanager
 from urllib.parse import urlparse
@@ -90,6 +91,24 @@ def set_view_and_wait(page, panel, selector):
     page.locator(selector).wait_for(state="attached", timeout=10000)
 
 
+def write_when_idle(request, path, body, *, timeout=10.0):
+    """Retry the API's retryable busy 409 while a startup operation holds the lock.
+
+    The workspace admits one mutation at a time and answers concurrent callers
+    with 409 "selected workspace is busy; retry after its current operation".
+    A revision conflict also returns 409, so retry only the busy detail.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        result = request(path, body=body)
+        status = result[0]
+        payload = result[1] if len(result) > 1 else {}
+        detail = str(payload.get("detail", "")) if isinstance(payload, dict) else ""
+        if status != 409 or "busy" not in detail or time.monotonic() >= deadline:
+            return result
+        time.sleep(0.1)
+
+
 @pytest.mark.parametrize("scope,price", [("main", 900), ("cc1", 100), ("cc2", 200), ("cc3", 300), ("cc4", 400)])
 def test_common_core_uses_selected_status_chart_and_trade_source(workspace_http, scope, price):
     with common_page(workspace_http, scope) as (page, _):
@@ -126,7 +145,8 @@ def test_common_input_draft_conflict_preserves_edits_and_original_revision(works
         page.evaluate("async()=>{await refresh();setView('inputs')}")
         page.wait_for_function("()=>inState.asset==='NQ'")
         page.evaluate("inState.edits.tp1_pts=77")
-        assert request("/admin/command-centers/cc1/assets/NQ/config", body={"inputs":{"tp1_pts":12},"expected_revision":0})[0] == 200
+        assert write_when_idle(request, "/admin/command-centers/cc1/assets/NQ/config",
+                               body={"inputs": {"tp1_pts": 12}, "expected_revision": 0})[0] == 200
         state = page.evaluate("""async()=>{await refresh();const draft=inState;
           const result=await admin('/admin/inputs/async',{asset:'NQ',values:draft.edits,chart:{},persist:true},false,draft);
           return {result,edit:inState.edits.tp1_pts,revision:inState.revision,toast:document.querySelector('#toast').textContent};}""")
@@ -144,7 +164,8 @@ def test_common_unrelated_config_completion_does_not_discard_or_rebase_draft(wor
         page.evaluate("async()=>{await refresh();setView('inputs')}")
         page.wait_for_function("()=>inState.asset==='NQ'")
         page.evaluate('inState.edits.tp1_pts=77')
-        assert request('/admin/command-centers/cc1/assets/NQ/config',body={'inputs':{'tp1_pts':12},'expected_revision':0})[0]==200
+        assert write_when_idle(request, '/admin/command-centers/cc1/assets/NQ/config',
+                               body={'inputs': {'tp1_pts': 12}, 'expected_revision': 0})[0] == 200
         page.route(base+'/api/command-centers/cc1/jobs/external-config',lambda route:route.fulfill(
             status=200,content_type='application/json',body=json.dumps({'id':'external-config','kind':'config','workspace_id':'cc1',
             'config_revision':0,'paper_only':True,'execution_authorized':False,'status':'done','result':{'config_revision':1}})))
