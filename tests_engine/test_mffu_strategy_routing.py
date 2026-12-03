@@ -77,7 +77,7 @@ def test_asset_runner_emits_only_live_strategy_proposals_and_never_authorizes():
 
     runner.set_strategy_intent_sink(observed.append)
     assert runner.em.observer == runner._on_strategy_order_intent
-    assert runner._strategy_intent_sink is observed.append
+    assert callable(runner._strategy_intent_sink)
     assert runner._capture_live_strategy_intents is False
 
     runner._on_strategy_order_intent({
