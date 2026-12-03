@@ -47,15 +47,19 @@ collected**, with only the optional Chromium-dependent browser file excluded.
 | First audit commit | `92e68e6f` — `Complete ICARUS data readiness audit hardening` |
 | Final audited code commit | `ea4a79d2` — `Harden authenticated alert projection and dashboard escaping` |
 | Full SHA of audited code | `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682` |
-| Branch tip | run `git log -1 --oneline`; the documentation/record commit follows the audited code commit |
+| Documentation package commit | `a3742b29` — `Document the ICARUS audit and publish a Codex handoff` |
+| Branch tip | run `git log -1 --oneline`; later evidence/export commits follow the documentation package |
+| Transportable export | `docs/handoffs/icarus-whole-repo-audit-20261203.patch` — a `git format-patch` series from `47c1ab68`; apply with `git am` in a clean checkout at that base |
 | Remote | no Git remote is configured in this worktree; the branch is local and was not pushed or merged |
 | Reserved files | `pyproject.toml`, `.github/workflows/test.yml`, `LICENSE.md`, `README.md` were not modified |
 | Execution state | live arming disabled; no provider call, credential use, merge, push or canonical-bus write |
 
 If Codex is running against this same workspace, use the worktree and branch
-above. If it is running elsewhere, the branch and commits must first be exported
-or pushed by the owner; this handoff makes no claim that a remote contains them.
-The audit did not authorize or perform a push.
+above. If it is running elsewhere, the export patch can be copied to a clean
+checkout of `47c1ab68` and applied with `git am < icarus-whole-repo-audit-20261203.patch`.
+The patch preserves the audit/documentation commits but not the final export
+commit that carries the patch file itself. This handoff makes no claim that a
+remote contains the branch; the audit did not authorize or perform a push.
 
 ## What was audited
 
@@ -141,16 +145,22 @@ PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
   -q --ignore=tests_engine/test_workspace_dashboard_browser.py
 ```
 
-Result: **4,285 passed, 210 skipped, 0 failed; 4,495 collected; exit 0.**
-The progress log contains 4,285 `.` markers and 210 `s` markers; an independent
-`--collect-only` sum over the same paths gives 4,495 test items. The only
-excluded file is `tests_engine/test_workspace_dashboard_browser.py` (88 items,
-Playwright/Chromium). It was not run and is not counted as passing.
+Result on audited code commit `ea4a79d2`: **4,285 passed, 210 skipped, 0 failed;
+4,495 collected; exit 0.** The progress log contains 4,285 `.` markers and 210
+`s` markers; an independent `--collect-only` sum over the same paths gives
+4,495 test items. The initial collection was 4,581 including the optional
+88-item Playwright file; 4,581 - 88 = 4,493, and the final count includes two
+added bridge regressions (4,493 + 2 = 4,495). The browser file was not run and
+is not counted as passing. The documentation commit `a3742b29` changed no code;
+after it, the focused bridge, dashboard-JavaScript and coordination-bus suites
+were rerun green.
 
 Additional checks:
 
 - `compileall` passed for every changed first-party module and test.
 - Focused bridge, dashboard-JavaScript and coordination-bus suites exited 0.
+- The preview body-cap branch was source-reviewed; the committed admin
+  `/admin/simulate` regression covers that endpoint, not the preview handler.
 - `git diff --check` passed.
 - Migration smoke check: opening a pre-column alerts database added
   `alerts.authenticated` with default `0`; a legacy text row remained private
@@ -186,7 +196,9 @@ marker counts and `--collect-only` as above, or rerun without redirection.
 
 1. Run `git status -sb`, `git log -1 --oneline` and `git rev-parse HEAD` in the
    worktree. Confirm the branch is
-   `freebuff/icarus-data-readiness-audit` and read the two audit commits.
+   `freebuff/icarus-data-readiness-audit`, then read the audit and
+   documentation commits (`92e68e6f`, `ea4a79d2`, the docs package, and the
+   final evidence/export commit at the tip).
 2. Read the audit record and this handoff before touching code. Read the
    canonical-bus instructions and preserve `LOCAL_MIRROR_ONLY` while the bus is
    unwritable.
@@ -235,7 +247,8 @@ marker counts and `--collect-only` as above, or rerun without redirection.
 | `coordination/bus/HANDOFF.md` | Relay digest and role notes |
 | `coordination/bus/INDEX.json` | Validated local-mirror index |
 | `coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json` | Claim record |
-| `coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json` | Completion record |
+| `coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json` | Original completion record (keeps its original timestamp) |
+| `coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json` | Post-completion UPDATE with final audited code commit, counts, reconciliation and export/file references |
 | `coordination/bus/summaries/freebuff-20261201-data-worker-1.json` | Machine-readable summary and blockers |
 | `coordination/bus/sessions/freebuff-20261201-data-worker-1.json` | Session identity and capabilities |
 | `tests_engine/test_bridge.py` | Bridge/auth/public/dashboard regressions |

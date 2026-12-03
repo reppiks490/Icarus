@@ -34,8 +34,10 @@ by `AGENTS.md`, not as a collection of unrelated packages.
 - Pass 3 — tests and code quality: 4,581 test items collected across
   `tests_engine` and `tests/test_provider_corpus_intake.py`, a pre-change
   behavioral baseline, Windows path portability, focused regressions, and a
-  final 4,495-item run (the optional 88-item Playwright dashboard file is the
-  only exclusion; this machine has no Chromium).
+  final 4,495-item run. The initial 4,581 collection included the optional
+  88-item Playwright file (4,581 - 88 = 4,493); the final run excludes that
+  file and includes two added bridge regressions (4,493 + 2 = 4,495). This
+  machine has no Chromium, so the browser file is not counted as passing.
 
 No provider request, credential read, live arming, merge, or canonical-bus
 write was performed. Reserved files (`pyproject.toml`,
@@ -92,7 +94,7 @@ exists.
 | Chart ingestion | An operator-selected CSV could be read without a bound. | Text reads stop at 64 MB before decoding. | `test_read_text_csv_rejects_oversized_exports_before_decoding` |
 | Plant downloads | A file with an mtime slightly ahead of the clock was skipped even when the settle window was zero. | Apply the settle window only when it is positive. | `test_ingest_downloads_zero_settle_accepts_clock_ahead_mtime` |
 | Bridge config | `public_dict()` failed to recognize `replace-me` placeholders; the CLI and doctor had duplicate lists. | One shared placeholder set and `uses_default_secrets()` back the guard and status view. | `test_public_dict_recognizes_every_placeholder_secret` |
-| Bridge admin simulation | `/admin/simulate` and the preview demo read bodies without the new bound. | Both use the 1 MB cap; preview rejects bad/negative/oversize content lengths. | `test_admin_simulate_rejects_oversized_bodies` |
+| Bridge admin simulation | `/admin/simulate` and the preview demo read bodies without the new bound. | Both use the 1 MB cap; preview also rejects bad/negative/oversize content lengths. The cited regression exercises the admin endpoint; the preview branch was source-reviewed but not independently regression-tested here. | `test_admin_simulate_rejects_oversized_bodies` |
 | Coordination bus tests | Relative paths were compared with OS separators; Windows failed on a valid record. | Compare POSIX-normalized relative paths and write new index entries with `/`. | `test_coordination_bus_records.py` |
 | Test portability | Symlink rejection tests failed on Windows without `SeCreateSymbolicLinkPrivilege`. | Skip only when the runner cannot create the fixture symlink; supported runners still exercise it. | focused workspace/intake tests |
 

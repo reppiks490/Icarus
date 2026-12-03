@@ -24,5 +24,8 @@
     "optional Playwright dashboard suite not executed because this machine has no Chromium binary",
     "bare plain-text TradingView alert() messages have no secret field and are private in /status/public; use source-IP allowlisting when exposed"
   ],
+  "verified_at_utc": "2026-12-03T01:33:13Z",
+  "audited_code_commit": "ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
+  "documentation_package_commit": "a3742b29426aab23644b41f7b935c69f611ab555",
   "execution_authorized": false
 }

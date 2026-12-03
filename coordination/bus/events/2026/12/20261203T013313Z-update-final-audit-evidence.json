@@ -1,0 +1,50 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T013313Z-update-final-audit-evidence",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-03T01:33:13Z",
+  "type": "UPDATE",
+  "phase": "icarus-whole-repo-audit",
+  "summary": "Post-completion evidence reconciliation for the whole-repository audit. The earlier COMPLETE record keeps its original completion timestamp; this UPDATE identifies the final audited state. Audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682; documentation package commit a3742b29426aab23644b41f7b935c69f611ab555. Final full-suite evidence is 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0, excluding the 88-item Chromium-only browser file. The initial 4,581 collection included that browser file and predates two added bridge regressions; 4,581 - 88 = 4,493, then 4,493 + 2 = 4,495. The Codex handoff at docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md records access, exact state, repair inventory, reproduction, blockers and continuation steps. A format-patch export is stored in docs/handoffs/ for a Codex workspace that cannot use this local worktree. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace. Execution remains unauthorized; no provider call, credential use, live arming, merge, push or canonical-bus write occurred.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
+    "documentation package commit a3742b29426aab23644b41f7b935c69f611ab555",
+    "full suite on the audited code commit: 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0",
+    "collection reconciliation: initial 4,581 includes the 88-item Chromium-only file; final 4,495 excludes it and includes two added bridge regressions",
+    "migration smoke check: pre-authenticated alerts database gained authenticated default 0; legacy text row stayed private",
+    "focused bridge, dashboard-JavaScript and coordination-bus suites exited 0 after the documentation update",
+    "no provider call, credential use, live arming, merge, push or canonical-bus write",
+    "format-patch export is stored alongside the Codex handoff for transport outside this worktree"
+  ],
+  "next_action": "Codex should read docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md, verify the audited code commit and branch state, and relay this LOCAL_MIRROR_ONLY UPDATE with the COMPLETE record. Execution remains unauthorized."
+}

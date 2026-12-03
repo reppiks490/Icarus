@@ -25,7 +25,8 @@
     "coordination/bus/events/2026/12/20261202T032630Z-claim-data-pass5-receipt-catalog-provenance.json",
     "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json",
     "coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json",
-    "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json"
+    "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json",
+    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
