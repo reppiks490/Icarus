@@ -4,25 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>ICARUS Command</title>
+  <meta name="theme-color" content="#04070d">
+  <title>ICARUS // Command Deck</title>
   <link rel="stylesheet" href="/command/app.css">
 </head>
 <body>
+  <div class="fx-scan" aria-hidden="true"></div>
   <main>
     <header class="hero">
       <div class="brand-row">
         <a class="brand" href="#top" aria-label="ICARUS command home"><span class="brand-mark">I</span><span>ICARUS <small>COMMAND</small></span></a>
         <p id="identity" class="connection" role="status"><span class="connection-dot" aria-hidden="true"></span><span id="identity-text">Disconnected</span></p>
       </div>
-      <div id="top" class="hero-copy">
-        <p class="eyebrow">COORDINATION · RESEARCH · REVIEW</p>
-        <h1>Command <span>center</span></h1>
-        <p>Coordinate research work, route capability matched support, and keep every decision tied to its evidence trail.</p>
+      <div class="hero-grid">
+        <div id="top" class="hero-copy">
+          <p class="eyebrow">COORDINATION · RESEARCH · REVIEW</p>
+          <h1>Command <span>center</span></h1>
+          <p>Coordinate research work, route capability matched support, and keep every decision tied to its evidence trail.</p>
+        </div>
+        <div class="orbit" aria-hidden="true">
+          <span class="orbit-ring ring-a"></span>
+          <span class="orbit-ring ring-b"></span>
+          <span class="orbit-ring ring-c"></span>
+          <span class="orbit-axis"></span>
+          <span class="orbit-core"></span>
+          <span class="orbit-label">SHELL / 03</span>
+        </div>
       </div>
-      <nav class="quick-nav" aria-label="Command sections">
-        <a href="#work">Work</a><a href="#presence">Network</a><a href="#review">Review</a><a href="#incident">Incidents</a>
-      </nav>
+      <dl class="telemetry" aria-label="Operating constraints">
+        <div><dt>MODE</dt><dd class="ok">COORDINATION</dd></div>
+        <div><dt>AUTHORITY</dt><dd class="lock">EXECUTION LOCKED</dd></div>
+        <div><dt>EVIDENCE</dt><dd>REQUIRED</dd></div>
+        <div><dt>CHAIN</dt><dd>20 MIN</dd></div>
+      </dl>
     </header>
+
+    <nav class="quick-nav" aria-label="Command sections">
+      <a href="#work">Work</a><a href="#presence">Network</a><a href="#review">Review</a><a href="#incident">Incidents</a>
+    </nav>
 
     <section class="panel auth-panel" aria-labelledby="auth-title">
       <div class="panel-heading"><div><p class="section-kicker">SECURE SESSION</p><h2 id="auth-title">Connect to gateway</h2></div><span class="panel-index">01</span></div>
