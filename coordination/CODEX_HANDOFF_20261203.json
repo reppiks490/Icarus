@@ -482,7 +482,13 @@
       "scope": "Clarified campaign/code/documentation revisions, added author provenance and the local gate state."
     },
     {
+      "commit": "5f670668",
+      "scope": "Recorded matching same-owner cooperation updates so the report gate exits 0; documented the post-ledger path."
+    },
+    {
       "scope": "The documentation commit containing this correction is intentionally not self-listed; resolve with git log."
     }
-  ]
+  ],
+  "ledger_commit_count": 41,
+  "checkout_commit_count_at_generation": 43
 }

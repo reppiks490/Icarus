@@ -279,10 +279,11 @@ Implemented behavior:
 ### 6.2 Documentation corrections after the ledger
 
 The 41-row ledger stops at the first documentation commit, `3bff493a`, so a checkout may contain later
-docs-only commits. `6db49fce` is the next recorded correction: it separates the campaign, code, and
-documentation revisions, adds author provenance, and records the local gate state. The documentation commit
-containing this paragraph is intentionally not self-listed; use `git log --oneline fe4c2456^..HEAD` for the
-exact checkout delta. These entries do not change code or execution authority.
+docs-only commits. `6db49fce` separates the campaign, code, and documentation revisions, adds author
+provenance, and records the local gate state. `5f670668` records the matching same-owner cooperation that
+makes the local report green. The documentation commit containing this paragraph is intentionally not
+self-listed; use `git log --oneline fe4c2456^..HEAD` for the exact checkout delta. These entries do not
+change code or execution authority.
 
 ### 6.3 Superseded attempt outside HEAD history
 
