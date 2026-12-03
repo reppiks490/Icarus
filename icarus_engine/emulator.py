@@ -229,7 +229,7 @@ class Emulator:
         self._exits.pop(id, None)
         self._notify_intent("cancel", {"id": id})
 
-    def cancel_pending_entries(self, entry_ids: set[str]) -> None:
+    def _cancel_pending_entries(self, entry_ids: set[str]) -> None:
         """Cancel pending strategy entries and dependent orphan exits without touching live positions."""
         ids = {str(entry_id) for entry_id in entry_ids}
         if not ids:
