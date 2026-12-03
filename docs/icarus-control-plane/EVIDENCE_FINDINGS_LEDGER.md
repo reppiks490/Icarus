@@ -2,21 +2,23 @@
 
 ## VERIFIED
 
-### F-001 — public plant CLI contract remains open
-Observed behavior/tests support the global option form `icarus-plant --root DIR setup`.
-Repository documentation advertises `icarus-plant setup --root DIR`.
-PR #18 made CI green by changing invocation order; no verified regression proves the documented form.
-Status: **WORKAROUND_VERIFIED / CONTRACT_DEFECT_OPEN**.
+### F-001 — public plant CLI contract repaired and verified locally
+`icarus_plant/cli.py` attaches a subcommand-local `--root` option (with `argparse.SUPPRESS`) to each plant subcommand while retaining the global form.
+Verified 2026-12-03 on `freebuff/icarus-reliability-audit-and-claim`:
+- `tests_engine/test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand` — PASS
+- `tests_engine/test_plant.py::test_plant_cli_setup_writes_next_txt` (global-root form) — PASS
+Status: **VERIFIED_LOCAL**.
+Boundary: PR #18 remains the older CI workaround head; this repair is in the local worktree and still needs the reserved Windows/CI lane for external verification.
 
 ### F-002 — control-plane receipt verification implemented
 PR #18 adds deterministic JSON canonicalization, SHA-256 receipt digests, same-cycle policy/snapshot checks, maturity ceilings, origin de-duplication and structural promotion gates.
-Status: **IMPLEMENTED_STACKED**.
-Boundary: structural coherence does not prove a trading claim or grant execution authority.
+Status: **IMPLEMENTED_STACKED_PENDING_FINAL_HEAD**.
+Boundary: final-head CI evidence is still outstanding; structural coherence does not prove a trading claim or grant execution authority.
 
 ### F-003 — market-data vintage preservation implemented
 PR #19 records point-in-time observations/revisions before canonical history merge and fails closed on provenance failure.
 Verified run: `36065964176`.
-Status: **IMPLEMENTED_VERIFIED_STACKED**; a later local continuation is **IMPLEMENTED_VERIFIED_LOCAL** at code revision `7ef8a423a9dfdf28db14b41627d96484db3460e5` (branch `freebuff/icarus-reliability-audit-and-claim`, not PR #19).
+Status: **VERIFIED_STACKED**; a later local continuation is **VERIFIED_LOCAL** at code revision `7ef8a423a9dfdf28db14b41627d96484db3460e5` (branch `freebuff/icarus-reliability-audit-and-claim`, not PR #19).
 Residual: external signature/venue attestation and automatic strategy/backtest consumption remain open. The cryptographic chain/head verification and explicit as-of reconstruction are now implemented and locally verified; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`.
 
 ### F-004 — OMNIVISION Stage 0 temporal controls verified
@@ -27,15 +29,22 @@ at revision `511814e1d4f4a2527abaa3b6e3472a66df666281`.
 Coverage includes non-reused walk-forward boundaries, decision-time/availability-time safety, boundary tests and Python 3.10-3.13 verification.
 Status: **VERIFIED GO FOR STAGE-0 SCOPE**.
 
-### F-005 — OMNIVISION Stage 1 planned, not implemented
-Current branch head observed: `9f3c792d44fd9142e0b98676224dfe50d740db3b`.
-Stage-1 plan adds:
-- source capability registry
-- provenance DAG
-- search-aware trial ledger
-- governed evidence gateway
-without provider adapters or execution authority.
-Status: **IMPLEMENTATION_READY PLAN / NOT IMPLEMENTED**.
+### F-005 — OMNIVISION Stage 1 partially implemented; plan/code divergence
+The local worktree now contains executable Stage 1 primitives:
+- `SourceCapability` / `SourceCapabilityRegistry`
+- `ProvenanceDAG`
+- `TrialLedger` / `TrialRecord`
+- `AdmissionRequest` / `evaluate_admission`
+- `tests_engine/test_omnivision_stage1_integration.py`
+
+Verified 2026-12-03:
+- full OMNIVISION suite: **148 passed**
+- Stage 1 focused slice (capabilities/provenance/trials/admissibility/contracts/integration): **101 passed**
+- Stage 1 integration file alone: **6 passed**
+
+The plan still names `icarus_engine/omnivision/control_store.py`, `gateway.py`, and `tests_engine/test_omnivision_gateway.py`; those files are absent. The plan also expects `version_id`/`available_at`, while the current capability contract exposes `capability_id`/`valid_from`.
+Status: **PARTIAL / PLAN-CODE DIVERGENCE**.
+Boundary: no provider adapter and no execution authority. Reconcile the plan to the implemented contract, or implement the governed store/gateway, before calling Stage 1 complete.
 
 ### F-006 — AION replay gap history integrity gap
 Current pinned head: `12a7cb8ef99e84ce50b766db0aea1592b3906f80`.

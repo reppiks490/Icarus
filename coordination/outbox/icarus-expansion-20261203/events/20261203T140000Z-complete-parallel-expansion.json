@@ -1,0 +1,50 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T140000Z-complete-parallel-expansion",
+  "session_id": "freebuff-20261203-parallel-expansion",
+  "at_utc": "2026-12-03T14:00:00Z",
+  "type": "COMPLETE",
+  "phase": "reliability-control-plane-expansion",
+  "summary": "Completed the local, repo-addressable expansion: F-001 status reconciled, H3 non-cancelling acceptance persistence with a retained pending queue, H2 opt-in bounded crash-loop policy with CLI, stable-uptime reset and terminal add/spawn refusal including same-name replacement, consolidated gap/goal registry including reported research findings, and aligned control-plane status labels.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    ".github/workflows/live-engine-federation-gate.yml",
+    "icarus_plant/supervisor.py",
+    "icarus_plant/cli.py",
+    "tests_engine/test_workflow_hardening.py",
+    "tests_engine/test_plant_supervisor_crash_loop.py",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.json",
+    "docs/icarus-control-plane/README.md",
+    "docs/icarus-control-plane/MASTER_INTEGRATION_INDEX.md",
+    "docs/icarus-control-plane/EVIDENCE_FINDINGS_LEDGER.md",
+    "docs/icarus-control-plane/NEXT_CONNECTION_SEQUENCE.md",
+    "docs/icarus-control-plane/CONNECTION_CONTRACTS.md",
+    "docs/icarus-control-plane/INTEGRATION_MANIFEST.json",
+    "docs/icarus-control-plane/HANDOFF_STATE.json",
+    "coordination/outbox/icarus-expansion-20261203"
+  ],
+  "publication_state": "LOCAL_UNPUBLISHED",
+  "supersedes_event_id": "20261203T130000Z-update-parallel-expansion",
+  "evidence": [
+    "F-001 public CLI contract: 2 passed.",
+    "H3 workflow-hardening contract: 15 passed; concurrency policy is parsed per block; acceptance gate uses cancel-in-progress: false and queue: max.",
+    "H2 crash-loop/recovery: 17 passed; 30-second stable reset on alive-poll and exit paths, terminal add/spawn refusal including same-name replacement, CLI parser and service-wiring tests included.",
+    "Focused F-001/H2/H3 run: 34 passed.",
+    "Plant/CLI/recovery suite: 62 passed, 1 skipped.",
+    "OMNIVISION full suite: 148 passed; Stage 1 focused slice: 101 passed.",
+    "JSON manifests, registry and outbox parse; links resolve; git diff --check clean."
+  ],
+  "limitations": [
+    "No remote is configured; H3 behavior is locally verified only and no GitHub run executed.",
+    "H2 remains opt-in and defaults to unlimited; the owner still decides any positive default.",
+    "H1 is reserved and unedited; Windows CI coverage is not available here.",
+    "AEGIS 019-030 and external sibling/provider items remain status tracking, not completed assurance.",
+    "The registry is not a release or trading-authority verdict."
+  ],
+  "next_action": "Forward the local patch and outbox with the branch; an authorized worker must publish and run CI.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

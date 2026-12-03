@@ -19,14 +19,24 @@
       "branch": "chatgpt/icarus-control-plane-runtime-20260924",
       "revision": "76569e1962e721b0f4dc973df21358f40c31ce81",
       "pr": 18,
-      "status": "IMPLEMENTED_STACKED",
-      "claim_correction": "CI_GLOBAL_ROOT_WORKAROUND_VERIFIED_PUBLIC_SUBCOMMAND_ROOT_CONTRACT_OPEN"
+      "status": "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD",
+      "claim_correction": "PR18_USED_GLOBAL_ROOT_WORKAROUND; LOCAL_WORKTREE_REPAIRED_PUBLIC_SUBCOMMAND_ROOT_CONTRACT",
+      "local_public_cli_contract": {
+        "status": "VERIFIED_LOCAL",
+        "branch": "freebuff/icarus-reliability-audit-and-claim",
+        "verified_at": "2026-12-03",
+        "tests": [
+          "tests_engine/test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand",
+          "tests_engine/test_plant.py::test_plant_cli_setup_writes_next_txt"
+        ],
+        "result": "2 passed"
+      }
     },
     "data_vintage": {
       "branch": "chatgpt/icarus-data-vintage-20260924",
       "revision": "e05c122f7a8e5501d98251c7449cbe7ce3ec6dda",
       "pr": 19,
-      "status": "IMPLEMENTED_VERIFIED_STACKED",
+      "status": "VERIFIED_STACKED",
       "verified_runs": [
         36065964176
       ],
@@ -35,7 +45,7 @@
         "FULL_AS_OF_RECONSTRUCTION_NOT_YET_VERIFIED_AT_PR19_HEAD"
       ],
       "local_continuation": {
-        "status": "IMPLEMENTED_VERIFIED_LOCAL",
+        "status": "VERIFIED_LOCAL",
         "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
         "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md"
       }
@@ -43,13 +53,32 @@
     "omnivision": {
       "branch": "codex/exotic-research-loop",
       "revision": "9f3c792d44fd9142e0b98676224dfe50d740db3b",
-      "status": "STAGE0_VERIFIED_STAGE1_PLANNED",
+      "status": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_CODE_DIVERGENCE",
       "stage0_verified_runs": [
         36071102061,
         36071102460
       ],
       "stage0_verified_revision": "511814e1d4f4a2527abaa3b6e3472a66df666281",
-      "stage1_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md"
+      "stage1_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md",
+      "stage1_local_evidence": {
+        "status": "PARTIAL",
+        "verified_at": "2026-12-03",
+        "focused_tests": "101 passed",
+        "total_omnivision_tests": "148 passed",
+        "implemented": [
+          "capabilities.SourceCapabilityRegistry",
+          "provenance.ProvenanceDAG",
+          "trials.TrialLedger",
+          "admissibility.evaluate_admission"
+        ],
+        "missing_from_plan": [
+          "icarus_engine/omnivision/control_store.py",
+          "icarus_engine/omnivision/gateway.py",
+          "tests_engine/test_omnivision_gateway.py"
+        ],
+        "contract_divergence": "plan expects version_id/available_at; current code exposes capability_id/valid_from",
+        "execution_authorized": false
+      }
     }
   },
   "sibling_repos": {
@@ -85,7 +114,7 @@
     }
   },
   "local_vintage_evolution": {
-    "status": "IMPLEMENTED_VERIFIED_LOCAL",
+    "status": "VERIFIED_LOCAL",
     "branch": "freebuff/icarus-reliability-audit-and-claim",
     "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
     "coordination_revision": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
@@ -109,11 +138,17 @@
     ]
   },
   "open_defects": [
-    "CLI_PUBLIC_SUBCOMMAND_ROOT_CONTRACT",
     "AION_GAP_HISTORY_INTEGRITY_CHAIN",
     "DAEDALUS_STABLE_SOURCE_LINEAGE_FOR_PROTECTED_EXPOSURE",
-    "VINTAGE_EXTERNAL_ATTESTATION_AND_AUTOMATIC_REPLAY_WIRING"
+    "VINTAGE_EXTERNAL_ATTESTATION_AND_AUTOMATIC_REPLAY_WIRING",
+    "OMNIVISION_STAGE1_CONTROL_STORE_GATEWAY_PLAN_CODE_DIVERGENCE",
+    "WINDOWS_CI_COVERAGE_FOR_RESERVED_WORKFLOW"
   ],
+  "gap_registry": {
+    "markdown": "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
+    "json": "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.json",
+    "status": "CURRENT"
+  },
   "next_major_layer": "OMNIVISION_STAGE1_EPISTEMIC_CONTROL_PLANE",
   "prohibited_duplication": [
     "parallel provider registry",

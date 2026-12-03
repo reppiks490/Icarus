@@ -133,11 +133,13 @@ Connection requires canonical repository, immutable revision, responsibility, I/
 
 ## OMNIVISION Stage 1
 
-Stage 1 is the planned governance layer:
-- immutable source capability versions
-- provenance DAG
-- search-aware trial ledger
-- governed evidence gateway
+Stage 1 is partially implemented:
+- immutable source capability versions (`SourceCapabilityRegistry`)
+- provenance DAG (`ProvenanceDAG`)
+- search-aware trial ledger (`TrialLedger`)
+- admission evaluator (`evaluate_admission`)
+
+The plan's governed `ControlPlaneStore`/`EvidenceGateway` path is not yet implemented, and its `version_id`/`available_at` contract does not match the current `capability_id`/`valid_from` fields. Reconcile that divergence before treating Stage 1 as executable governance.
 
 It MUST remain provider-agnostic during Stage 1.
 Provider adapters belong later, after the control plane is executable and verified.

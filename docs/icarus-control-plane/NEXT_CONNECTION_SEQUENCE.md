@@ -11,29 +11,29 @@ Pin:
 - AION `12a7cb8ef99e84ce50b766db0aea1592b3906f80`
 - DAEDALUS `74ad94149b02ddd3f69d535ee5fdc00c1fdbe096`
 
-## 1. Repair the plant public CLI contract
-TDD:
-1. add failing regression for `plant_main(["setup","--root",...])`
-2. support subcommand-local `--root` while retaining global-root compatibility
-3. run focused plant tests
-4. run Linux + Windows CI
-5. keep doctor smoke gate
+## 1. Preserve the repaired plant public CLI contract
+Status: **REPAIRED / VERIFIED_LOCAL** (2026-12-03).
+`icarus_plant/cli.py` supports `--root` both before and after the subcommand.
+Verified locally:
+- `tests_engine/test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand`
+- `tests_engine/test_plant.py::test_plant_cli_setup_writes_next_txt` (global form)
 
-Do not merely keep the invocation-order workaround.
+Remaining: run the reserved Windows/CI plant lane when H1 is released; keep the doctor smoke gate. Do not restore the workaround-only path or duplicate the parser.
 
-## 2. Execute OMNIVISION Stage 1
+## 2. Finish OMNIVISION Stage 1 plan/code reconciliation
 Use the existing plan:
 `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`
 
-Order:
-1. deterministic identity + SourceCapability
-2. provenance DAG + recursive invalidation
-3. search-aware TrialRecord/ledger
-4. governed EvidenceGateway
-5. Stage-1 integration tests + Python matrix + native CI
-6. audit/checkpoint
+Status: **PARTIAL**. The capability registry, provenance DAG, trial ledger and admission evaluator are implemented; 101 focused tests and 148 total OMNIVISION tests pass. The plan's `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id` and `available_at` expectations are not present in the current code.
 
-No real provider adapter in Stage 1.
+Next order:
+1. reconcile the plan's identity/availability fields with the implemented `capability_id`/`valid_from` contract (or make a deliberate migration)
+2. implement the governed control store and EvidenceGateway only against the reconciled contract
+3. add the missing gateway negative-control and partial-write tests
+4. run Stage-1 integration + Python matrix + native CI
+5. audit/checkpoint
+
+No real provider adapter in Stage 1. No Stage 1 artifact grants live execution.
 
 ## 3. Strengthen market-data vintage provenance
 Status: **LOCAL SLICE COMPLETE** on `freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`; PR #19 remains the stacked baseline.

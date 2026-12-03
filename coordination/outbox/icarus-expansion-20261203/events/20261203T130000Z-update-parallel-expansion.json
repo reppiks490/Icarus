@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T130000Z-update-parallel-expansion",
+  "session_id": "freebuff-20261203-parallel-expansion",
+  "at_utc": "2026-12-03T13:00:00Z",
+  "type": "UPDATE",
+  "phase": "reliability-control-plane-expansion",
+  "summary": "Integrated the parallel lanes, fixed the audited H2 missed-poll reset defect with a stable-uptime window and CLI opt-in, tightened the H3 concurrency parser, reconciled F-001 and OMNIVISION Stage 1 status text, and added the consolidated gap/goal registry.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    ".github/workflows/live-engine-federation-gate.yml",
+    "icarus_plant/supervisor.py",
+    "icarus_plant/cli.py",
+    "tests_engine/test_workflow_hardening.py",
+    "tests_engine/test_plant_supervisor_crash_loop.py",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.json",
+    "docs/icarus-control-plane/README.md",
+    "docs/icarus-control-plane/MASTER_INTEGRATION_INDEX.md",
+    "docs/icarus-control-plane/EVIDENCE_FINDINGS_LEDGER.md",
+    "docs/icarus-control-plane/NEXT_CONNECTION_SEQUENCE.md",
+    "docs/icarus-control-plane/CONNECTION_CONTRACTS.md",
+    "docs/icarus-control-plane/INTEGRATION_MANIFEST.json",
+    "docs/icarus-control-plane/HANDOFF_STATE.json",
+    "coordination/outbox/icarus-expansion-20261203"
+  ],
+  "commit": null,
+  "supersedes_event_id": "20261203T120000Z-claim-parallel-expansion",
+  "evidence": [
+    "F-001 both CLI root positions: 2 passed.",
+    "H3 workflow-hardening contract: 14 passed.",
+    "H2 crash-loop/recovery: 13 passed, including a short-lived-child missed-poll regression and a stable-uptime reset regression.",
+    "Combined H2/H3 focused run: 27 passed.",
+    "OMNIVISION full suite: 148 passed; Stage 1 focused slice: 101 passed.",
+    "JSON manifests and registry parse; git diff --check clean."
+  ],
+  "limitations": [
+    "No remote is configured; H3's GitHub cancellation behavior is verified only by workflow semantics plus the local contract test.",
+    "H2 remains opt-in; its default is still unlimited pending owner policy.",
+    "H1 remains reserved; no Windows CI run was possible.",
+    "Registry is a status inventory, not a claim of complete AEGIS assurance or sibling integration."
+  ],
+  "next_action": "Forward this outbox record with the local patch; do not claim canonical publication or CI success.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

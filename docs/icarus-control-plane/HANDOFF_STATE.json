@@ -16,26 +16,44 @@
     "control_runtime": {
       "revision": "76569e1962e721b0f4dc973df21358f40c31ce81",
       "pr": 18,
-      "state": "IMPLEMENTED_STACKED_CI_WORKAROUND_PUBLIC_CLI_CONTRACT_OPEN"
+      "state": "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD",
+      "pr18_head_state": "USED_GLOBAL_ROOT_WORKAROUND",
+      "local_public_cli_contract": {
+        "state": "VERIFIED_LOCAL",
+        "branch": "freebuff/icarus-reliability-audit-and-claim",
+        "verified_at": "2026-12-03",
+        "tests": [
+          "tests_engine/test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand",
+          "tests_engine/test_plant.py::test_plant_cli_setup_writes_next_txt"
+        ],
+        "result": "2 passed"
+      }
     },
     "data_vintage": {
       "revision": "e05c122f7a8e5501d98251c7449cbe7ce3ec6dda",
       "pr": 19,
-      "state": "IMPLEMENTED_VERIFIED_STACKED",
+      "state": "VERIFIED_STACKED",
       "verified_run": 36065964176
     },
     "omnivision": {
       "current_revision": "9f3c792d44fd9142e0b98676224dfe50d740db3b",
       "stage0_verified_revision": "511814e1d4f4a2527abaa3b6e3472a66df666281",
-      "state": "STAGE0_VERIFIED_STAGE1_PLANNED",
+      "state": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_CODE_DIVERGENCE",
       "verified_runs": [
         36071102061,
         36071102460
-      ]
+      ],
+      "stage1_local_evidence": {
+        "focused_tests": "101 passed",
+        "total_omnivision_tests": "148 passed",
+        "missing_from_plan": ["control_store.py", "gateway.py", "test_omnivision_gateway.py"],
+        "contract_divergence": "plan expects version_id/available_at; current code exposes capability_id/valid_from",
+        "execution_authorized": false
+      }
     }
   },
   "local_vintage_evolution": {
-    "status": "IMPLEMENTED_VERIFIED_LOCAL",
+    "status": "VERIFIED_LOCAL",
     "branch": "freebuff/icarus-reliability-audit-and-claim",
     "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
     "coordination_revision": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
@@ -109,7 +127,7 @@
       "branch": "chatgpt/icarus-control-plane-runtime-20260924",
       "package": "icarus_control",
       "cli": "icarus-control",
-      "status": "IMPLEMENTED_CI_GREEN_AWAITING_FINAL_HEAD_CHECK",
+      "status": "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD",
       "scheduler_scope": "EXTERNAL_ONLY",
       "recommended_evidence_branch": "control-evidence",
       "receipt_path_template": "control/receipts/<CYCLE_ID>/S<1-5>.json",
@@ -136,8 +154,15 @@
     "tamper-evident provenance",
     "uncertainty cannot increase authority"
   ],
+  "gap_registry": {
+    "markdown": "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
+    "json": "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.json",
+    "state": "CURRENT"
+  },
   "next_proof_obligations": [
     "final-head CI for repo-native control verifier branch",
+    "reserved Windows CI confirmation of the repaired plant CLI contract",
+    "OMNIVISION Stage 1 control-store/gateway plan-code reconciliation",
     "AION gap-history tamper detection",
     "DAEDALUS descendant-snapshot protected-evidence lineage",
     "recover current ARGUS implementation",

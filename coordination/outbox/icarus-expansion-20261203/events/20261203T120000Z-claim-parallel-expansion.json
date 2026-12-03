@@ -1,0 +1,45 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T120000Z-claim-parallel-expansion",
+  "session_id": "freebuff-20261203-parallel-expansion",
+  "at_utc": "2026-12-03T12:00:00Z",
+  "type": "CLAIM",
+  "phase": "reliability-control-plane-expansion",
+  "summary": "Claim the local H3 workflow/test, H2 supervisor/test/CLI, F-001 control-plane reconciliation, consolidated gap/goal registry, and staged coordination files. H1 remains reserved and untouched.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    ".github/workflows/live-engine-federation-gate.yml",
+    "icarus_plant/supervisor.py",
+    "icarus_plant/cli.py",
+    "tests_engine/test_workflow_hardening.py",
+    "tests_engine/test_plant_supervisor_crash_loop.py",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
+    "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.json",
+    "docs/icarus-control-plane/README.md",
+    "docs/icarus-control-plane/MASTER_INTEGRATION_INDEX.md",
+    "docs/icarus-control-plane/EVIDENCE_FINDINGS_LEDGER.md",
+    "docs/icarus-control-plane/NEXT_CONNECTION_SEQUENCE.md",
+    "docs/icarus-control-plane/CONNECTION_CONTRACTS.md",
+    "docs/icarus-control-plane/INTEGRATION_MANIFEST.json",
+    "docs/icarus-control-plane/HANDOFF_STATE.json",
+    "coordination/outbox/icarus-expansion-20261203"
+  ],
+  "commit": null,
+  "evidence": [
+    "F-001 both CLI root positions pass: 2 passed.",
+    "H3 workflow-hardening contract: 14 passed.",
+    "H2 supervisor crash-loop plus recovery: 13 passed; combined H2/H3 run: 27 passed.",
+    "OMNIVISION full suite: 148 passed; Stage 1 focused slice: 101 passed."
+  ],
+  "limitations": [
+    "Canonical cooperation bus is not pushable from this workspace; this is a staged outbox record.",
+    "No GitHub remote is configured, so no CI run can confirm H3 cancellation behavior.",
+    "H1 is reserved by icarus2-20261020-federation-integration; .github/workflows/test.yml is not edited.",
+    "Live broker arming, provider collection and trading authority remain unchanged."
+  ],
+  "next_action": "Finish focused verification, record the final local commit/evidence in the UPDATE event, and leave transfer to an authorized worker.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

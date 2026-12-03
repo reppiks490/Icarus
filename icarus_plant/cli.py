@@ -200,13 +200,19 @@ def cmd_start(args: argparse.Namespace) -> int:
             raise SystemExit("Databento SDK is not installed. Run: py -3 -m pip install -e \".[databento]\"")
         if not os.environ.get("DATABENTO_API_KEY"):
             raise SystemExit("DATABENTO_API_KEY is required for --feed databento")
+    if args.max_restarts < 0:
+        raise SystemExit("--max-restarts must be >= 0 (0 keeps the unlimited default)")
     plant = Plant(root, repo=repo)
-    plant.add(default_engine_service(
+    engine = default_engine_service(
         root, repo, assets=args.assets, port=args.engine_port,
         token=args.token, offline=args.offline, preset=args.preset, feed=selected_feed,
-    ))
+    )
+    engine.max_restarts = args.max_restarts
+    plant.add(engine)
     if args.bridge:
-        plant.add(default_bridge_service(root, repo, port=args.bridge_port))
+        bridge = default_bridge_service(root, repo, port=args.bridge_port)
+        bridge.max_restarts = args.max_restarts
+        plant.add(bridge)
     os.environ["ICARUS_HOME"] = root
     os.environ["ICARUS_FEED"] = selected_feed
     os.makedirs(os.path.join(root, "run"), exist_ok=True)
@@ -409,6 +415,15 @@ def main(argv: Optional[list] = None) -> int:
     s.add_argument("--bridge-port", type=int, default=8787)
     s.add_argument("--token", default="icarus")
     s.add_argument("--poll", type=float, default=5.0)
+    s.add_argument(
+        "--max-restarts",
+        type=int,
+        default=0,
+        help=(
+            "allow N consecutive crash respawns before a terminal crash loop; "
+            "0 keeps the unlimited default; recreate the plant after a terminal crash loop"
+        ),
+    )
     s.add_argument("--no-browser", action="store_true", help="do not open the dashboard")
     s.add_argument("--no-downloads", action="store_true", help="do not scan Downloads/Desktop for CSVs")
     s.set_defaults(fn=cmd_start)

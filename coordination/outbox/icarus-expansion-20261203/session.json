@@ -1,0 +1,20 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261203-parallel-expansion",
+  "actor": "Buffy (Codebuff)",
+  "model_family": "codebuff",
+  "goal": "Close repo-addressable ICARUS reliability and control-plane gaps in parallel: F-001 reconciliation, H3 acceptance-persistence cancellation, H2 opt-in bounded crash-loop policy, and a consolidated gap/goal registry, without live authority or reserved-path edits.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/icarus-reliability-audit-and-claim",
+  "pr": null,
+  "started_at_utc": "2026-12-03T12:00:00Z",
+  "stale_after_minutes": 120,
+  "capabilities": [
+    "local-worktree"
+  ],
+  "initial_dependencies": [
+    "canonical bus reppiks490/icarus-owner-actions coordination/START_HERE.md",
+    "canonical bus coordination/ACTIVE.md",
+    "canonical bus coordination/collisions.json"
+  ]
+}

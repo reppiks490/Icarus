@@ -4,15 +4,16 @@
 
 ## Start here
 
-1. [MASTER_INTEGRATION_INDEX.md](MASTER_INTEGRATION_INDEX.md) — current canonical map of what is built, verified, planned, blocked, and where it lives.
-2. [INTEGRATION_MANIFEST.json](INTEGRATION_MANIFEST.json) — machine-readable pinned revisions, verified runs, open defects and connection state.
-3. [CONNECTION_CONTRACTS.md](CONNECTION_CONTRACTS.md) — minimum subsystem/provider handshake.
-4. [EVIDENCE_FINDINGS_LEDGER.md](EVIDENCE_FINDINGS_LEDGER.md) — verified findings vs reported/unreconciled work.
-5. [PROVIDER_CAPABILITY_SNAPSHOT.json](PROVIDER_CAPABILITY_SNAPSHOT.json) — current provider admission/health observations.
-6. [NEXT_CONNECTION_SEQUENCE.md](NEXT_CONNECTION_SEQUENCE.md) — exact recommended order for connecting the remaining system.
-7. [HANDOFF_STATE.json](HANDOFF_STATE.json) — compact continuation state.
-8. [SUBSYSTEM_ROTATION_FINDINGS.md](SUBSYSTEM_ROTATION_FINDINGS.md) — NEXUS/AION/ARGUS/ATHENA/DAEDALUS/ORACLE boundary evidence.
-9. [UNIFIED_CYCLE_RUNBOOK.md](UNIFIED_CYCLE_RUNBOOK.md) — repaired S1->S5 orchestration model.
+1. [GAP_AND_GOAL_REGISTRY.md](GAP_AND_GOAL_REGISTRY.md) — consolidated F/AEGIS/reliability/OMNIVISION/sibling/provider/authority inventory with status, ownership and next action. Machine-readable companion: [GAP_AND_GOAL_REGISTRY.json](GAP_AND_GOAL_REGISTRY.json).
+2. [MASTER_INTEGRATION_INDEX.md](MASTER_INTEGRATION_INDEX.md) — current canonical map of what is built, verified, planned, blocked, and where it lives.
+3. [INTEGRATION_MANIFEST.json](INTEGRATION_MANIFEST.json) — machine-readable pinned revisions, verified runs, open defects and connection state.
+4. [CONNECTION_CONTRACTS.md](CONNECTION_CONTRACTS.md) — minimum subsystem/provider handshake.
+5. [EVIDENCE_FINDINGS_LEDGER.md](EVIDENCE_FINDINGS_LEDGER.md) — verified findings vs reported/unreconciled work.
+6. [PROVIDER_CAPABILITY_SNAPSHOT.json](PROVIDER_CAPABILITY_SNAPSHOT.json) — current provider admission/health observations.
+7. [NEXT_CONNECTION_SEQUENCE.md](NEXT_CONNECTION_SEQUENCE.md) — exact recommended order for connecting the remaining system.
+8. [HANDOFF_STATE.json](HANDOFF_STATE.json) — compact continuation state.
+9. [SUBSYSTEM_ROTATION_FINDINGS.md](SUBSYSTEM_ROTATION_FINDINGS.md) — NEXUS/AION/ARGUS/ATHENA/DAEDALUS/ORACLE boundary evidence.
+10. [UNIFIED_CYCLE_RUNBOOK.md](UNIFIED_CYCLE_RUNBOOK.md) — repaired S1->S5 orchestration model.
 
 ## Governing principle
 
@@ -31,14 +32,16 @@ No documentation, test, PR, checkpoint or research maturity state may silently g
 ## Current high-level state
 
 - PR #17: durable handoff package
-- PR #18: repo-verifiable control receipt chain; CI global-root workaround verified; documented subcommand-root contract still open
+- PR #18: repo-verifiable control receipt chain, pending final-head CI; the PR branch used the global-root workaround, while the documented subcommand-root contract is now repaired and locally verified in this worktree (`test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand`)
 - PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending; the branch has no configured remote.
 - OMNIVISION Stage 0: verified GO on temporal/boundary scope
-- OMNIVISION Stage 1: planned, not implemented
+- OMNIVISION Stage 1: partial; capability/provenance/trial/admission primitives pass 101 focused tests, while the planned `control_store`/`gateway` path and plan/code naming still diverge
 - AION: canonical repo pinned; gap-history integrity defect open
 - DAEDALUS: canonical repo pinned; protected-evidence source-lineage defect open
 - ARGUS/ATHENA/NEXUS/ORACLE: canonical repositories not established in latest discovery; fail closed
-- provider capability architecture: specified from live admission evidence; adapter breadth deferred until Stage 1 governance exists
+- provider capability architecture: specified from live admission evidence; adapter breadth deferred until Stage 1 governance is complete
+- H3 acceptance-persistence cancellation: repaired with `cancel-in-progress: false` and `queue: max` in the federation workflow, pinned by the workflow-hardening contract
+- H2 supervisor crash-loop: opt-in `icarus-plant start --max-restarts N` policy implemented with a stable-uptime streak reset; default `0` remains unlimited pending owner policy; a terminal `crash_loop` requires recreating the plant after the root cause is fixed
 
 ## Continuation discipline
 

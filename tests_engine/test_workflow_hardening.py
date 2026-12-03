@@ -77,6 +77,29 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
+def _mapping_blocks(lines: list[str], key: str) -> list[list[str]]:
+    """Return the lines under every ``key:`` mapping, top-level or job-level."""
+    target = f"{key}:"
+    blocks: list[list[str]] = []
+    index = 0
+    while index < len(lines):
+        line = _strip_comment(lines[index])
+        if line.strip() != target:
+            index += 1
+            continue
+        base_indent = _indent(lines[index])
+        block: list[str] = []
+        index += 1
+        while index < len(lines):
+            nested = _strip_comment(lines[index])
+            if nested and _indent(lines[index]) <= base_indent:
+                break
+            block.append(lines[index])
+            index += 1
+        blocks.append(block)
+    return blocks
+
+
 def _jobs(lines: list[str]) -> dict[str, list[str]]:
     """Map every job under ``jobs:`` to its block, whatever the child indent is."""
     start = next(
@@ -439,11 +462,39 @@ def test_main_writing_workflows_serialize_their_pushes():
         lines = _lines(path)
         if not any(_PUSH_MAIN.search(line) for line in lines):
             continue
-        if not any(line.strip().startswith("group:") for line in lines):
-            problems.append(f"{path.name} pushes to main without a concurrency group")
-        if not any("cancel-in-progress:" in line for line in lines):
-            problems.append(f"{path.name} pushes to main without an explicit cancel-in-progress policy")
+        concurrency = _mapping_blocks(lines, "concurrency")
+        if not concurrency:
+            problems.append(f"{path.name} pushes to main without a concurrency block")
+            continue
+        for block in concurrency:
+            if not any(line.strip().startswith("group:") for line in block):
+                problems.append(f"{path.name} has a concurrency block without a group")
+            policies = [
+                _strip_comment(line).split(":", 1)[1].strip().lower()
+                for line in block
+                if _strip_comment(line).strip().startswith("cancel-in-progress:")
+            ]
+            if not policies:
+                problems.append(
+                    f"{path.name} has a concurrency block without an explicit cancel-in-progress policy"
+                )
+            elif any(policy != "false" for policy in policies):
+                problems.append(
+                    f"{path.name} can cancel an in-flight main push; cancel-in-progress must be false"
+                )
     assert problems == [], "; ".join(problems)
+
+
+def test_acceptance_gate_retains_pending_runs():
+    blocks = _mapping_blocks(
+        _lines(WORKFLOW_DIR / "live-engine-federation-gate.yml"), "concurrency"
+    )
+    assert len(blocks) == 1, "the acceptance gate must declare exactly one concurrency block"
+    block = blocks[0]
+    assert any(_strip_comment(line).strip().lower() == "cancel-in-progress: false" for line in block)
+    assert any(_strip_comment(line).strip().lower() == "queue: max" for line in block), (
+        "the acceptance gate must retain pending runs instead of replacing them"
+    )
 
 
 def test_trigger_parser_accepts_scalar_and_list_forms():

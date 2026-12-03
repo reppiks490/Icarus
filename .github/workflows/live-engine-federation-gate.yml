@@ -41,7 +41,11 @@ permissions:
 
 concurrency:
   group: live-engine-federation-gate-${{ github.ref }}
-  cancel-in-progress: true
+  # A run may persist a verified acceptance receipt to main. Never cancel an
+  # in-flight persistence attempt, and retain older pending acceptances instead
+  # of replacing them when another run is queued.
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   bilateral-federation:

@@ -38,8 +38,8 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 - branch: `chatgpt/icarus-control-plane-runtime-20260924`
 - head: `76569e1962e721b0f4dc973df21358f40c31ce81`
 - purpose: deterministic control-receipt verification and fail-closed policy-chain validation
-- state: implemented on stacked branch
-- IMPORTANT: CI was made green by moving global `--root` before the plant subcommand. That is a verified workaround, not proof that the documented public form `icarus-plant setup --root DIR` was repaired.
+- state: implemented on stacked branch; final-head CI evidence outstanding
+- IMPORTANT: CI on this PR head was made green by moving global `--root` before the plant subcommand. That historical workaround is superseded in the local worktree by a repaired subcommand-local `--root` option, with regressions for both invocation orders (`tests_engine/test_plant.py`; 2 passed 2026-12-03). The PR head itself is unchanged.
 
 ### PR #19 — point-in-time market-data vintage preservation
 - branch: `chatgpt/icarus-data-vintage-20260924`
@@ -48,7 +48,7 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 - purpose: preserve observations/revisions before canonical CSV history mutation
 - state: implemented + green on stacked branch
 - residual hardening: append-only SQLite semantics were not a cryptographic verification chain at the PR #19 head; deterministic head verification and an explicit as-of reconstruction are now implemented on the separate local branch `freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`.
-- local continuation: **IMPLEMENTED_VERIFIED_LOCAL**; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signature/venue attestation and automatic strategy/backtest consumption remain open.
+- local continuation: **VERIFIED_LOCAL**; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signature/venue attestation and automatic strategy/backtest consumption remain open.
 
 ### OMNIVISION v2
 - branch: `codex/exotic-research-loop`
@@ -59,9 +59,10 @@ Main is intentionally not treated as equivalent to later stacked research/contro
   - Actions `36071102460` — native tests — success
   - both ran at `511814e1d4f4a2527abaa3b6e3472a66df666281`
 - Stage 0 status: VERIFIED GO on its stated temporal/boundary scope
-- Stage 1 status: PLANNED, NOT YET IMPLEMENTED
+- Stage 1 status: PARTIAL — capability registry, provenance DAG, trial ledger and admission evaluator are implemented and pass 101 focused tests; the plan's `control_store.py`/`gateway.py` path is absent and the plan expects different capability field names
 - Stage 1 plan: `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`
 - Stage 1 scope: source capability registry + provenance DAG + search-aware trial ledger + governed evidence gateway
+- Stage 1 boundary: no provider adapters, no live execution; see `EVIDENCE_FINDINGS_LEDGER.md` F-005 and `GAP_AND_GOAL_REGISTRY.md` OMN-1
 
 ## Sibling repositories
 
@@ -81,11 +82,11 @@ They remain fail-closed for integration authority until canonical repository + i
 
 ## Highest-value verified findings
 
-1. **CLI contract anti-gaming issue**
-   - CI can pass using `icarus-plant --root DIR setup`.
-   - Repository documentation still advertises `icarus-plant setup --root DIR`.
-   - No verified regression proves the documented argument order.
-   - Classification: WORKAROUND_VERIFIED / CONTRACT_DEFECT_OPEN.
+1. **CLI contract repaired locally**
+   - The PR #18 CI workaround used `icarus-plant --root DIR setup`.
+   - The local worktree now accepts the documented `icarus-plant setup --root DIR` form while retaining the global form.
+   - Verified 2026-12-03: `test_plant_cli_setup_accepts_root_after_subcommand` and `test_plant_cli_setup_writes_next_txt` both pass.
+   - Classification: VERIFIED_LOCAL; external Windows/CI confirmation remains part of H1.
 
 2. **Disconnected multi-automation control plane**
    - independent S1..S5 automations did not have guaranteed authoritative same-cycle handoff transport.
@@ -119,15 +120,16 @@ The overnight conversations also reported AEGIS hardening batches, isolated inte
 
 ## Read next
 
-1. `INTEGRATION_MANIFEST.json`
-2. `CONNECTION_CONTRACTS.md`
-3. `EVIDENCE_FINDINGS_LEDGER.md`
-4. `PROVIDER_CAPABILITY_SNAPSHOT.json`
-5. `NEXT_CONNECTION_SEQUENCE.md`
-6. `HANDOFF_STATE.json`
-7. `UNIFIED_CYCLE_RUNBOOK.md`
-8. `SUBSYSTEM_ROTATION_FINDINGS.md`
-9. `../handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md` — current local vintage/as-of continuation
+1. `GAP_AND_GOAL_REGISTRY.md` / `.json` — consolidated status and next actions
+2. `INTEGRATION_MANIFEST.json`
+3. `CONNECTION_CONTRACTS.md`
+4. `EVIDENCE_FINDINGS_LEDGER.md`
+5. `PROVIDER_CAPABILITY_SNAPSHOT.json`
+6. `NEXT_CONNECTION_SEQUENCE.md`
+7. `HANDOFF_STATE.json`
+8. `UNIFIED_CYCLE_RUNBOOK.md`
+9. `SUBSYSTEM_ROTATION_FINDINGS.md`
+10. `../handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md` — current local vintage/as-of continuation
 
 ## Integration rule
 

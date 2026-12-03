@@ -55,10 +55,28 @@ class Service:
     restarts: int = 0
     last_exit: Optional[int] = None
     next_ok: float = 0.0
+    # 0 keeps the historical unlimited policy. A positive value is the number
+    # of consecutive re-spawns allowed after crashes; once exceeded, the plant
+    # stops restarting this service and reports CRASH_LOOP. The streak resets
+    # only after a process has stayed alive for restart_streak_reset_seconds, so
+    # a child that survives one poll and dies before the next cannot look
+    # healthy forever. This is opt-in so existing paper-plant behavior does not
+    # change without owner intent.
+    max_restarts: int = 0
+    # Terminal for this Plant instance. After fixing the root cause, recreate
+    # the plant; a bare spawn does not clear the terminal crash-loop state.
+    crash_loop: bool = False
+    consecutive_restarts: int = 0
+    started_at: Optional[float] = None
+    restart_streak_reset_seconds: float = 30.0
 
 
 class AlreadyRunning(RuntimeError):
     """A live process already owns this service's pidfile."""
+
+
+class CrashLoop(RuntimeError):
+    """The service is terminal after exceeding its configured restart budget."""
 
 
 # Serializes reaping inside one supervisor; the fallback covers test-built objects.
@@ -134,6 +152,13 @@ def _terminate(proc: subprocess.Popen, grace: float = 8.0) -> None:
         proc.wait(timeout=3)
 
 
+def _stable_uptime(svc: Service, now: float) -> bool:
+    return (
+        svc.started_at is not None
+        and now - svc.started_at >= svc.restart_streak_reset_seconds
+    )
+
+
 class Plant:
     def __init__(self, root: Optional[str] = None, *, repo: Optional[str] = None):
         self.root = plant_root(root)
@@ -143,10 +168,19 @@ class Plant:
         self._stop = False
         self._reap_lock = threading.Lock()
 
+    def _reject_terminal(self, svc: Service) -> None:
+        existing = self.services.get(svc.name)
+        if svc.crash_loop or (existing is not None and existing.crash_loop):
+            raise CrashLoop(
+                f"{svc.name} is in a terminal crash loop; fix the root cause and recreate the plant"
+            )
+
     def add(self, svc: Service) -> None:
+        self._reject_terminal(svc)
         self.services[svc.name] = svc
 
     def spawn(self, svc: Service) -> None:
+        self._reject_terminal(svc)
         if svc.pidfile:
             running = _read_pid(svc.pidfile)
             if running and _alive(running) and _pid_owned(svc.pidfile, running):
@@ -177,6 +211,7 @@ class Plant:
             else:
                 kw["start_new_session"] = True
             svc.popen = subprocess.Popen(svc.argv, **kw)  # type: ignore[arg-type]
+            svc.started_at = time.time()
         if svc.pidfile:
             _write_pid(svc.pidfile, svc.popen.pid)
 
@@ -185,6 +220,7 @@ class Plant:
             _terminate(svc.popen)
             svc.last_exit = svc.popen.poll()
             svc.popen = None
+            svc.started_at = None
         pid = _read_pid(svc.pidfile) if svc.pidfile else None
         if pid and _alive(pid) and _pid_owned(svc.pidfile, pid):
             _kill_pid(pid)
@@ -219,22 +255,37 @@ class Plant:
             if svc.popen is not None:
                 code = svc.popen.poll()
                 if code is None:
+                    if _stable_uptime(svc, now):
+                        svc.consecutive_restarts = 0
                     continue
+                stable = _stable_uptime(svc, now)
                 svc.last_exit = code
                 svc.popen = None
+                svc.started_at = None
                 if self._stop:
                     continue
+                if stable:
+                    svc.consecutive_restarts = 0
                 svc.restarts += 1
-                svc.next_ok = now + min(30.0, 2 ** min(svc.restarts, 5))
+                svc.consecutive_restarts += 1
+                if svc.max_restarts > 0 and svc.consecutive_restarts > svc.max_restarts:
+                    svc.crash_loop = True
+                    svc.next_ok = float("inf")
+                else:
+                    svc.next_ok = now + min(30.0, 2 ** min(svc.consecutive_restarts, 5))
             if (
                 svc.popen is None
                 and not self._stop
+                and not svc.crash_loop
                 and svc.argv
                 and now >= svc.next_ok
                 and svc.last_exit is not None
             ):
                 try:
                     self.spawn(svc)
+                    # Use the supervisor clock so tests and callers that pass an
+                    # explicit time get a coherent uptime window.
+                    svc.started_at = now
                 except AlreadyRunning:
                     # Another owner still holds it; retry later, never duplicate.
                     svc.next_ok = now + 30.0
@@ -250,9 +301,23 @@ class Plant:
                 "health": health_ok(svc.health_url) if svc.health_url else None,
                 "health_url": svc.health_url,
                 "restarts": svc.restarts,
+                "consecutive_restarts": svc.consecutive_restarts,
                 "last_exit": svc.last_exit,
+                "max_restarts": svc.max_restarts,
+                "crash_loop": svc.crash_loop,
             })
-        return {"root": self.root, "repo": self.repo, "ok": all(i["alive"] and i["health"] for i in items if i["health_url"]), "services": items}
+        return {
+            "root": self.root,
+            "repo": self.repo,
+            "ok": (
+                not any(i["crash_loop"] for i in items)
+                and all(
+                    i["alive"] and (i["health"] if i["health_url"] else True)
+                    for i in items
+                )
+            ),
+            "services": items,
+        }
 
     def loop(self, *, poll: float = 5.0, drop: bool = True, downloads: bool = True) -> None:
         _write_pid(os.path.join(self.root, "run", "plant.pid"), os.getpid())
