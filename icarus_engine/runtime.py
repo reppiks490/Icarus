@@ -1457,7 +1457,7 @@ class AssetRunner:
             # real-price lane. Admin pause/flatten still has to cancel that
             # shadow-only remainder before processing another bar.
             ids.update(p.id for p in self.em.shadow._pending_entries)
-        self.em.cancel_pending_entries(ids)
+        self.em._cancel_pending_entries(ids)
         if self.strat is not None:
             # RATE snapshots are appended when intent is submitted. Filled/closed
             # positions still own the earlier queue entries; only remove the tail.
