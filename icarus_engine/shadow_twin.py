@@ -53,7 +53,7 @@ class MirroredEmulator:
         # Strategy and existing runtime diagnostics see canonical state only.
         return getattr(self.primary, name)
 
-    def set_intent_observer(self, observer: Optional[Callable[[dict[str, Any]], None]]) -> None:
+    def _set_intent_observer(self, observer: Optional[Callable[[dict[str, Any]], None]]) -> None:
         """Attach a local observer for strategy order mutations; execution remains unauthorized."""
         if observer is not None and not callable(observer):
             raise TypeError("intent observer must be callable or None")
