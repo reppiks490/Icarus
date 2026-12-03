@@ -146,10 +146,11 @@ def test_heikin_ashi_and_slippage():
 
 # ── feeds ──
 def test_yahoo_parser_drops_nulls_quote_rows_and_placeholders():
-    res = {"timestamp": [60, 120, 180, 240, 287], "indicators": {"quote": [{
+    base = 1700000040  # a real post-2000, minute-aligned epoch
+    res = {"timestamp": [base, base + 60, base + 120, base + 180, base + 227], "indicators": {"quote": [{
         "open": [1, None, 3, 5, 5.5], "high": [2, 2, 4, 5, 5.5], "low": [0.5, 1, 2.5, 5, 5.5], "close": [1.5, None, 3.5, 5, 5.5], "volume": [10, None, 30, 0, 0]}]}}
     bars = Yahoo._bars(res, 60)
-    assert [b.ts for b in bars] == [60, 180] and bars[1].v == 30      # null minute, flat zero-volume placeholder (240) and the quote row (287) are gone
+    assert [b.ts for b in bars] == [base, base + 120] and bars[1].v == 30  # null minute, flat zero-volume and quote rows are gone
     daily = Yahoo._bars({"timestamp": [1789344000], "indicators": {"quote": [{"open": [1], "high": [2], "low": [0.5], "close": [1.5], "volume": [0]}]}}, 86400)
     assert len(daily) == 1                                             # daily rows are never alignment-filtered
 
