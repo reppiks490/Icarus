@@ -14,8 +14,7 @@ def _mutate(emulator):
     emulator.exit("LongStop", "Long", qty=2, stop=95.0, comment_loss="stop")
     emulator.close("Long", comment="flatten")
     emulator.cancel("LongStop")
-    emulator._cancel_pending_entries({"Long"})
-
+""
 
 @pytest.mark.parametrize("emulator_factory", [
     Emulator,
@@ -29,7 +28,7 @@ def test_emulator_facades_observe_all_order_mutations_as_unauthorized(emulator_f
     _mutate(emulator)
 
     assert [record["method"] for record in observed] == [
-        "entry", "exit", "close", "cancel", "cancel_pending_entries",
+        "entry", "exit", "close", "cancel",
     ]
     assert observed[0]["args"]["id"] == "Long"
     assert observed[0]["args"]["direction"] == 1
@@ -108,6 +107,25 @@ def test_asset_runner_emits_only_live_strategy_proposals_and_never_authorizes():
         "execution_authorized": False,
     }
     json.dumps(observed, allow_nan=False)
+
+
+def test_admin_cancel_is_emitted_even_outside_live_bar_capture():
+    observed = []
+    runner = _runner_for_intent_capture(observed.append)
+    runner.set_strategy_intent_sink(observed.append)
+
+    runner._on_strategy_order_intent({
+        "source": "ICARUS_ADMIN",
+        "method": "cancel_pending_entries",
+        "args": {"entry_ids": ["Long"]},
+    })
+
+    assert len(observed) == 1
+    assert observed[0]["source"] == "ICARUS_ADMIN"
+    assert observed[0]["method"] == "cancel_pending_entries"
+    assert observed[0]["args"]["entry_ids"] == ["Long"]
+    assert observed[0]["bar_ts"] is None
+    assert observed[0]["execution_authorized"] is False
 
 
 def test_intent_sink_failure_latches_pause_and_does_not_retry_implicitly():
