@@ -98,13 +98,16 @@ and settings bounds.
   inside `inspect_ohlc` instead of being counted as `missing_ohlc`. That site is explicitly
   `strict=False`, and the source-data contract suite is green again.
 - Full suite after the correction (optional `mcp` module unavailable, so that test file was
-  ignored): **4,262 passed, 284 skipped, 113 subtests passed**. The remaining 22 failures and
-  31 errors are environment gates: missing `numpy`/XGBoost, Windows symlink privileges, the
-  Python 3.10 restart helper and the Databento SDK. No non-environment failure remains.
-- Targeted post-sweep suites: **194 passed, 1 skipped, 1 failed** — the one failure is the
-  known Databento SDK doctor test; source-data contract **26 passed / 48 subtests**. A separate
-  two-test zip-contract module proves representative strict sites reject length mismatches and
-  the adjacent-point path remains intentionally non-strict.
+  ignored): **4,264 passed, 284 skipped, 113 subtests passed**. Of the 21 failures and 31 errors,
+  19 are environment gates (missing `numpy`/XGBoost, Windows symlink privileges, the Python 3.10
+  restart helper, Databento SDK) and 2 are load-sensitive timing tests (`test_access_control`,
+  `test_learning_fabric`) that pass in isolation. No persistent non-environment failure remains.
+- Targeted post-sweep suites: **194 passed, 1 skipped** after the Databento test isolation;
+  `test_databento.py` is **82 passed / 1 skipped**, and the source-data contract is **26 passed /
+  48 subtests**. The two-test zip-contract module proves representative strict sites reject
+  length mismatches and the adjacent-point path remains intentionally non-strict.
+- Commits `58a52113` (zip contracts), `976664a1` (Databento test isolation) and `3768a747`
+  (lazy CSV timezone lookup) landed during this pass; the final verification includes them.
 
 ## 7. Remaining risks
 

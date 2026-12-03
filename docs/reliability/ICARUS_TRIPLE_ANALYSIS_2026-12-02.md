@@ -130,8 +130,8 @@ regression it caught (short CSV rows) are in `ICARUS_HISTORY_EXPANSION_2026-12-0
 - **Bus publication:** the canonical `reppiks490/icarus-owner-actions` needs a push credential
   this worker does not have; the UPDATE event is staged in
   `coordination/outbox/reliability-ultra-3-20261201/`.
-- **No configured git remote** in this worktree, so the two commits exist locally only. The
-  branch is `freebuff/icarus-reliability-audit-and-claim`.
+- **No configured git remote** in this worktree, so every reliability commit exists locally
+  only. The branch is `freebuff/icarus-reliability-audit-and-claim`.
 - **Environment-only gaps:** the Databento SDK and `cryptography` are absent from the dev extras,
   and `python3.10` on this host cannot see tzdata. None are product defects.
 - **History expansion:** the follow-up pass over all 4,827 commits, the day-one bridge ingress

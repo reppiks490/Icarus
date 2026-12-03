@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from icarus_engine.assets import parse_spec
 from icarus_engine.calendar import _from_ny, holiday_coverage
 from icarus_engine.cli import main as engine_main
+from icarus_engine.feeds import bars as bars_module
 from icarus_engine.feeds.bars import (
     FileFeed,
     HistoryHub,
@@ -28,6 +29,11 @@ from icarus_engine.strategy.inputs import Inputs
 
 NY = ZoneInfo("America/New_York")
 ET_0930 = int(datetime(2026, 9, 14, 9, 30, tzinfo=NY).timestamp())
+
+
+def test_missing_zoneinfo_falls_back_to_utc_lazily(monkeypatch):
+    monkeypatch.setattr(bars_module, "ZoneInfo", None)
+    assert bars_module._default_timezone() is timezone.utc
 
 
 def test_parse_unix_iso_naive_and_millis():
