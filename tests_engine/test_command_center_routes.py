@@ -394,9 +394,11 @@ def test_public_firm_catalog_exposes_only_source_metadata_and_no_private_connect
     code, result = request('/api/prop-firm-catalog')
     assert code == 200 and len(result['firms']) == 8
     assert sum(len(firm['account_types']) for firm in result['firms']) >= 42
-    assert result['topstep_configuration_phase'] == 'LATER'
+    assert result['topstep_configuration_phase'] == 'READ_ONLY_ACCOUNT_VERIFICATION_AVAILABLE'
     assert not any(key in result for key in ('connections','readback','credential_refs'))
     assert all(firm['execution_authorized'] is False for firm in result['firms'])
+    code, status = request('/api/propfirm/dashboard-status')
+    assert code == 200 and status == {'verified_connections': [], 'execution_authorized': False}
 
 
 def test_browser_all_four_pnl_expiry_and_eight_firm_configuration(engine):
