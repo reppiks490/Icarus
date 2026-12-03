@@ -14,7 +14,7 @@
     "tests_engine/test_data_vintage.py",
     "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
   ],
-  "commit": "1d3f952a24b38e351edb41c63e0f9e19e83f4c5f",
+  "commit": "1d3f952a5545ceabfb02d3479e1df61b1ef48154",
   "supersedes_commit": "6758354dcb16fc459b34daaa7da6d260f243c150",
   "evidence": [
     "tests_engine/test_data_vintage.py: 20 passed; doctor: 7 passed. Combined vintage/doctor/plant/CSV/source run: 83 passed, 1 skipped, 48 subtests.",

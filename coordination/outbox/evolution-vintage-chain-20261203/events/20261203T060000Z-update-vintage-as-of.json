@@ -17,8 +17,8 @@
     "docs/icarus-control-plane/AEGIS_IMPLEMENTATION_MATRIX.md",
     "docs/icarus-control-plane/README.md"
   ],
-  "commit": "609e73f7c36a0e1b16fbb10b13e88f6a23a50c4f",
-  "supersedes_commit": "1d3f952a24b38e351edb41c63e0f9e19e83f4c5f",
+  "commit": "609e73f76d0a68fffe20fe2cf21b011a9fa2be40",
+  "supersedes_commit": "1d3f952a5545ceabfb02d3479e1df61b1ef48154",
   "evidence": [
     "Vintage and doctor tests: 32 passed. New coverage includes as-of revision selection, ISO cutoff parsing, chain-tamper refusal, legacy refusal at the CLI, empty cutoffs, and no execution authority in the manifest.",
     "The reconstruction query excludes later observations from the visibility window and verifies the chain again inside the same BEGIN read snapshot before returning bars.",
