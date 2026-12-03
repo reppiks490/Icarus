@@ -1,158 +1,318 @@
-"""Source-derived MFFU plan limits for display and fail-closed preflight.
+"""Source-derived MFFU plan limits and fail-closed account exposure preflight.
 
-These public parameters are not account qualification. Exact dated agreements,
-account telemetry, execution routing and firm confirmation remain mandatory.
+This is a public-rule preview, not account qualification or order authorization.
+Exact dated checkout terms, firm identity, stage, live telemetry, per-contract
+margin and order/fill reconciliation remain separate requirements.
 """
 from __future__ import annotations
 
 from copy import deepcopy
+import math
+import re
 
 _SIZES = {
-    "Pro": {50000: (2000, 3, 30), 100000: (3000, 6, 60), 150000: (4500, 9, 90)},
-    "Rapid": {25000: (1000, 3, 30), 50000: (2000, 5, 50), 100000: (3000, 8, 80), 150000: (4500, 10, 100)},
-    "Rapid EOD": {25000: (1000, 2, 20), 50000: (2000, 3, 30)},
-    "Builder": {25000: (1000, 2, 20), 50000: (2000, 4, 40), 100000: (3000, 6, 60), 150000: (4500, 9, 90)},
+    "Pro": {50000: (2000, 3, 30, 3000), 100000: (3000, 6, 60, 6000), 150000: (4500, 9, 90, 9000)},
+    "Rapid": {25000: (1000, 3, 30, 1500), 50000: (2000, 5, 50, 3000), 100000: (3000, 8, 80, 6000), 150000: (4500, 10, 100, 9000)},
+    "Rapid EOD": {25000: (1000, 2, 20, 1500), 50000: (2000, 3, 30, 3000)},
+    "Builder": {25000: (1000, 2, 20, 1500), 50000: (2000, 4, 40, 3000), 100000: (3000, 6, 60, 6000), 150000: (4500, 9, 90, 9000)},
 }
+_MICROS = {"MNQ", "MES", "M2K", "MYM", "MGC", "SIL", "MCL", "M6A", "M6E", "MET"}
+_METAL_MICROS = {"MGC", "SIL"}
+_RESTRICTED = {"SI", "HG", "PL", "NG", "QG"}
+_SOURCE_URLS = [
+    "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
+    "https://help.myfundedfutures.com/en/articles/13134709-rapid-plan-50k-a-comprehensive-look",
+    "https://help.myfundedfutures.com/en/articles/16158363-rapid-eod-50k-a-comprehensive-look",
+    "https://help.myfundedfutures.com/en/articles/17573707-comprehensive-look-into-redesigned-pro-plan",
+    "https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list",
+    "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+    "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+    "https://help.myfundedfutures.com/en/articles/10244682-cross-instrument-policy",
+]
 
 
-def resolve_mffu_program(profile: dict | None) -> dict:
-    """Resolve public limits for an exact catalog selection; never qualifies it."""
-    blocked = {
+def _blocked(blocker: str | None = None) -> dict:
+    blockers = [
+        "ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED",
+        "ORDER_ROUTE_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "PER_CONTRACT_MARGIN_NOT_VERIFIED",
+    ]
+    if blocker:
+        blockers.insert(0, blocker)
+    return {
         "schema_version": "icarus.mffu-policy-preview/1",
         "status": "UNVERIFIED_DISPLAY_ONLY",
         "new_intents_blocked": True,
         "execution_authorized": False,
         "limits": None,
-        "blockers": ["ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED", "ORDER_ROUTE_NOT_IMPLEMENTED", "ACCOUNT_MARGIN_NOT_VERIFIED"],
+        "blockers": blockers,
     }
+
+
+def resolve_mffu_program(profile: dict | None) -> dict:
+    """Resolve public limits for an exact catalog selection; never qualifies it."""
     if not isinstance(profile, dict):
-        blocked["blockers"].insert(0, "EXACT_MFFU_PROGRAM_SELECTION_REQUIRED")
-        return blocked
-    program, stage, size = profile.get("program"), profile.get("stage"), profile.get("size_usd")
-    variant = profile.get("variant")
-    if program in {"Signature 5K", "Signature 10K", "Signature 20K"}:
-        blocked["blockers"].insert(0, "SIGNATURE_REQUIRES_HYPERPROP_NOT_NINJATRADER")
-        return blocked
+        return _blocked("EXACT_MFFU_PROGRAM_SELECTION_REQUIRED")
+    original_program = profile.get("program")
+    program, stage, size, variant = original_program, profile.get("stage"), profile.get("size_usd"), profile.get("variant")
+    if original_program in {"Signature 5K", "Signature 10K", "Signature 20K"}:
+        return _blocked("SIGNATURE_REQUIRES_HYPERPROP_NOT_NINJATRADER")
     if stage == "Live":
-        blocked["blockers"].insert(0, "LIVE_ACCOUNT_IS_INVITE_ONLY_AND_REQUIRES_ITS_OWN_AGREEMENT")
-        return blocked
+        return _blocked("LIVE_ACCOUNT_REQUIRES_ITS_OWN_DATED_AGREEMENT_AND_ROUTE")
     if stage not in {"Evaluation", "Sim Funded"}:
-        blocked["blockers"].insert(0, "UNSUPPORTED_OR_LEGACY_STAGE_REQUIRES_DATED_AGREEMENT")
-        return blocked
+        return _blocked("UNSUPPORTED_OR_LEGACY_STAGE_REQUIRES_DATED_AGREEMENT")
     if program == "Pro 50K One Day":
         program, size = "Pro", 50000
         if stage != "Evaluation":
-            program = "Pro"
-    sizes = _SIZES.get(program)
-    if not sizes or type(size) is not int or size not in sizes:
-        blocked["blockers"].insert(0, "PROGRAM_SIZE_COMBINATION_NOT_IN_CURRENT_PUBLIC_RULES")
-        return blocked
-    mll, mini_cap, micro_cap = sizes[size]
+            return _blocked("PRO_ONE_DAY_VARIANT_IS_EVALUATION_ONLY")
+    row = _SIZES.get(program, {}).get(size) if type(size) is int else None
+    if row is None:
+        return _blocked("PROGRAM_SIZE_COMBINATION_NOT_IN_CURRENT_PUBLIC_RULES")
+    mll, mini_cap, micro_cap, target = row
     daily_loss = None
+    daily_loss_behavior = "NONE"
     loss_type = "EOD_TRAILING"
     consistency = None
-    t1_allowed = True
-    dll_variant_required = False
-    if program == "Pro":
-        consistency = 50 if stage == "Evaluation" and profile.get("program") != "Pro 50K One Day" else None
-        t1_allowed = stage == "Evaluation"
-        if stage == "Sim Funded":
-            # Current Pro Sim Funded scaling differs from evaluation scaling.
-            micro_cap = mini_cap
-    elif program == "Rapid":
-        consistency = 50 if stage == "Evaluation" else None
-        if stage == "Sim Funded":
-            loss_type = "INTRADAY_TRAILING"
-            t1_allowed = False
-    elif program == "Rapid EOD":
-        consistency = 30 if stage == "Evaluation" else None
-        dll_variant_required = True
-        if variant and "Daily Loss Limit add-on" in variant:
-            daily_loss = 500 if size == 25000 else 1000
-            daily_loss_behavior = "SOFT_PAUSE"
-        elif variant and ("Default" in variant or "no Daily Loss Limit" in variant):
-            daily_loss_behavior = "NONE"
-        else:
-            blocked["blockers"].insert(0, "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
-            return blocked
-        if stage == "Sim Funded":
-            t1_allowed = False
-    elif program == "Builder":
+    min_days = None
+    news_allowed = True
+    scaling = None
+    variant_required = False
+
+    if program == "Builder":
         daily_loss = {25000: 600, 50000: 1000, 100000: 1750, 150000: 2500}[size]
         daily_loss_behavior = "SOFT_PAUSE"
         if size == 50000:
             if variant == "Alternate MLL add-on: exact agreement required":
                 mll = 1500
             elif variant not in {"Default MLL", "Default / no add-on"}:
-                blocked["blockers"].insert(0, "BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
-                return blocked
+                return _blocked("BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
         consistency = 50 if stage == "Sim Funded" else None
+        min_days = 1
+        scaling = "PUBLIC_MAXIMUM"
+    elif program == "Rapid":
+        consistency = 50 if stage == "Evaluation" else None
+        min_days = 2 if stage == "Evaluation" else None
+        if stage == "Sim Funded":
+            loss_type = "INTRADAY_TRAILING"
+            news_allowed = False
+            scaling = "PUBLISHED_MAXIMUM; FUNDED_SCALING_SCHEDULE_REQUIRES_ACCOUNT_PROFILE"
+        else:
+            scaling = "PUBLIC_MAXIMUM"
+    elif program == "Rapid EOD":
+        consistency = 30 if stage == "Evaluation" else None
+        min_days = 4 if stage == "Evaluation" else None
+        daily_loss = 0
+        variant_required = True
+        if variant is None or not isinstance(variant, str) or not variant.strip():
+            return _blocked("RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
+        loss_type = "EOD_TRAILING"
+        if stage == "Sim Funded":
+            news_allowed = False
+        scaling = "PUBLIC_MAXIMUM"
     elif program == "Pro":
-        daily_loss_behavior = "NONE"
-    if program != "Rapid EOD" and program != "Builder":
-        daily_loss_behavior = "NONE"
+        if original_program == "Pro 50K One Day":
+            target, consistency, min_days = 4000, None, 1
+        elif stage == "Evaluation":
+            consistency, min_days = 50, 2
+        else:
+            news_allowed = False
+            # Current redesigned Pro funded schedule is stated as matching
+            # the selected size in mini and micro contracts (e.g. 3/3, 6/6).
+            micro_cap = mini_cap
+        scaling = "PUBLIC_MAXIMUM"
+
     limits = {
-        "program": profile.get("program"), "stage": stage, "size_usd": size,
-        "variant": variant, "drawdown_type": loss_type, "max_loss_usd": mll,
+        "program": original_program, "stage": stage, "size_usd": size, "variant": variant,
+        "profit_target_usd": target if stage == "Evaluation" else None,
+        "drawdown_type": loss_type, "max_loss_usd": mll,
         "daily_loss_usd": daily_loss, "daily_loss_behavior": daily_loss_behavior,
         "max_minis": mini_cap, "max_micros": micro_cap,
-        "micro_to_mini_weight": 0.1, "consistency_percent": consistency,
-        "tier1_news_allowed": t1_allowed,
-        "temporarily_restricted_instruments": ["SI", "HG", "PL", "NG", "QG"],
-        "mbt_counts_as": "MINI",
-        "micro_metal_size_cap": {25000: 3, 50000: 5, 100000: 10, 150000: 15}.get(size),
-        "source_urls": [
-            "https://help.myfundedfutures.com/en/articles/17573707-comprehensive-look-into-redesigned-pro-plan",
-            "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
-            "https://help.myfundedfutures.com/en/articles/18337038-rapid-eod-with-dll-a-detailed-look",
-            "https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list",
-            "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+        "max_combined_mini_equivalent": mini_cap, "micro_to_mini_weight": 0.1,
+        "consistency_percent": consistency, "minimum_trading_days": min_days,
+        "tier1_news_allowed": news_allowed, "all_news_flatten_minutes_before_after": 2,
+        "restricted_instruments": sorted(_RESTRICTED),
+        "micro_metal_roots": sorted(_METAL_MICROS),
+        "micro_metal_total_cap": {25000: 3, 50000: 5, 100000: 10, 150000: 15}[size],
+        "mbt_counts_as": "MINI", "scaling_schedule_status": scaling,
+        "account_count_rules": "Portfolio-wide and plan/stage-dependent; not qualified by a single-account connection.",
+        "conduct_rules": {
+            "high_frequency_trading_allowed": False,
+            "simulated_fill_exploitation_allowed": False,
+            "same_price_order_manipulation_allowed": False,
+            "hedging_allowed": False,
+            "copy_trading_other_traders_allowed": False,
+            "shared_device_allowed": False,
+        },
+        "session_timezone": "America/New_York",
+        "session_start": "18:00",
+        "session_end": "16:10",
+        "checkout_variant_must_match": variant_required,
+        "source_review_date": "2026-12-03",
+        "source_urls": list(_SOURCE_URLS),
+    }
+    return {
+        "schema_version": "icarus.mffu-policy-preview/1",
+        "status": "UNVERIFIED_DISPLAY_ONLY",
+        "new_intents_blocked": True,
+        "execution_authorized": False,
+        "limits": limits,
+        "blockers": [
+            "ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED",
+            "FIRM_IDENTITY_NOT_VERIFIED",
+            "ORDER_ROUTE_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+            "PER_CONTRACT_MARGIN_AND_PRODUCT_ELIGIBILITY_NOT_VERIFIED",
+            "ACCOUNT_LEVEL_AND_PORTFOLIO_WIDE_RULES_NOT_ENFORCED",
         ],
     }
-    # The figure is a public display preview only. No account readback makes it
-    # a verified balance, trade permission, contract margin or executable cap.
-    return {**blocked, "limits": limits}
+
+
+def _root(symbol: object) -> str | None:
+    if not isinstance(symbol, str) or not symbol.strip():
+        return None
+    # NinjaTrader names normally use ROOT + expiry; accept only a leading
+    # alphabetic futures root and do not let user-supplied suffixes alter it.
+    match = re.match(r"^\s*([A-Za-z0-9]{1,4})(?:\s|$)", symbol)
+    return match.group(1).upper() if match else None
+
+
+def _side(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    word = value.strip().casefold()
+    if word in {"long", "buy", "buytoopen", "buy to open"}:
+        return "LONG"
+    if word in {"short", "sell", "sellshort", "sell short"}:
+        return "SHORT"
+    return None
+
+
+def _underlying(root: str) -> str:
+    aliases = {"M2K": "RTY", "MGC": "GC", "SIL": "SI", "MCL": "CL", "MET": "ETH", "MBT": "BTC"}
+    return aliases.get(root, root[1:] if root in _MICROS else root)
+
+
+def _exposure_row(row: object, *, is_order: bool) -> tuple[str | None, int, str | None]:
+    if not isinstance(row, dict):
+        return None, 0, None
+    root = _root(row.get("instrument") or row.get("symbol"))
+    quantity = row.get("quantity")
+    if type(quantity) is not int or quantity < 0:
+        return root, 0, None
+    state = row.get("state")
+    if is_order and isinstance(state, str) and state.casefold() in {"filled", "cancelled", "canceled", "rejected"}:
+        return root, 0, None
+    side = _side(row.get("market_position") or row.get("side"))
+    return root, quantity, side
 
 
 def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dict | None, *, now: float) -> dict:
-    """Preflight order request. It intentionally cannot authorize execution yet."""
+    """Report public-rule blockers and projected exposure; never authorize an order."""
     preview = resolve_mffu_program(profile)
     blockers = list(preview["blockers"])
-    blockers.append("FIRM_RULE_PROFILE_NOT_QUALIFIED_FOR_THIS_ACCOUNT")
-    blockers.append("NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED")
+    limits = preview["limits"]
+    blockers.extend([
+        "FIRM_RULE_PROFILE_NOT_QUALIFIED_FOR_THIS_ACCOUNT",
+        "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "PER_CONTRACT_MARGIN_AND_ASSET_ALLOWLIST_NOT_VERIFIED",
+    ])
     if not isinstance(account, dict):
         blockers.append("FRESH_ACCOUNT_SNAPSHOT_REQUIRED")
+        positions, orders = [], []
     else:
         try:
             age = float(now) - float(account["received_at"])
-            if age < 0 or age > 5:
+            if not math.isfinite(age) or age < 0 or age > 5:
                 blockers.append("ACCOUNT_SNAPSHOT_STALE")
         except (KeyError, TypeError, ValueError, OverflowError):
             blockers.append("ACCOUNT_SNAPSHOT_INVALID")
         for field in ("daily_realized_pnl", "high_water_equity", "available_margin"):
             if field not in account or account[field] is None:
                 blockers.append("ACCOUNT_RISK_FIELD_MISSING:" + field)
+        positions, orders = account.get("positions", []), account.get("open_orders", [])
+        if not isinstance(positions, list) or not isinstance(orders, list):
+            blockers.append("ACCOUNT_EXPOSURE_SNAPSHOT_INVALID")
+            positions, orders = [], []
+
     if not isinstance(intent, dict):
         blockers.append("ORDER_INTENT_INVALID")
-    elif preview["limits"]:
-        symbol, quantity = intent.get("symbol"), intent.get("quantity")
-        root = symbol.upper().split(" ", 1)[0] if isinstance(symbol, str) and symbol.strip() else None
+        root, quantity, side = None, 0, None
+    else:
+        root = _root(intent.get("symbol"))
+        quantity = intent.get("quantity")
+        side = _side(intent.get("side"))
         if root is None:
-            blockers.append("INSTRUMENT_REQUIRED")
-        elif root in preview["limits"]["temporarily_restricted_instruments"]:
-            blockers.append("MFFU_TEMPORARY_INSTRUMENT_RESTRICTION")
+            blockers.append("SUPPORTED_FUTURES_INSTRUMENT_REQUIRED")
         if type(quantity) is not int or quantity <= 0:
             blockers.append("POSITIVE_INTEGER_QUANTITY_REQUIRED")
-        elif root and root.startswith("M") and root != "MBT":
-            if root in {"MGC", "SIL"} and preview["limits"]["micro_metal_size_cap"] is not None and quantity > preview["limits"]["micro_metal_size_cap"]:
-                blockers.append("MFFU_MICRO_METAL_CONTRACT_CAP")
-            elif quantity > preview["limits"]["max_micros"]:
-                blockers.append("MFFU_MICRO_CONTRACT_CAP")
-        elif type(quantity) is int and quantity > preview["limits"]["max_minis"]:
-            blockers.append("MFFU_MINI_CONTRACT_CAP")
+            quantity = 0
+        if side is None:
+            blockers.append("EXPLICIT_ORDER_SIDE_REQUIRED")
+
+    projected = {"mini_equivalent": None, "micro_metal_contracts": None, "by_root": {}}
+    if limits is not None and root is not None and quantity > 0:
+        if root in limits["restricted_instruments"]:
+            blockers.append("MFFU_TEMPORARY_INSTRUMENT_RESTRICTION")
+        rows = []
+        malformed = False
+        direction_unknown = False
+        for is_order, collection in ((False, positions), (True, orders)):
+            for item in collection:
+                if not isinstance(item, dict):
+                    malformed = True
+                    continue
+                state = item.get("state")
+                if is_order and isinstance(state, str) and state.casefold() in {"filled", "cancelled", "canceled", "rejected"}:
+                    continue
+                row_root, row_qty, row_side = _exposure_row(item, is_order=is_order)
+                if row_root is None or row_qty <= 0:
+                    malformed = True
+                    continue
+                if row_side is None:
+                    direction_unknown = True
+                rows.append((row_root, row_qty, row_side))
+        if direction_unknown:
+            blockers.append("EXISTING_ACCOUNT_DIRECTION_UNVERIFIED")
+        if malformed:
+            blockers.append("EXISTING_ACCOUNT_EXPOSURE_REQUIRES_RECONCILIATION")
+        totals = {}
+        metal_micro_total = 0
+        for old_root, old_qty, old_side in rows:
+            totals[old_root] = totals.get(old_root, 0) + old_qty
+            if old_root in _METAL_MICROS:
+                metal_micro_total += old_qty
+            if side and old_side and old_side != side:
+                underlying = _underlying(old_root)
+                incoming = _underlying(root)
+                if underlying == incoming:
+                    blockers.append("MFFU_HEDGING_PROHIBITED")
+        if root in _METAL_MICROS:
+            metal_micro_total += quantity
+        totals[root] = totals.get(root, 0) + quantity
+        equivalent = 0.0
+        for contract_root, count in totals.items():
+            if contract_root in _MICROS:
+                equivalent += count / 10.0
+            else:
+                equivalent += count
+        projected = {
+            "mini_equivalent": round(equivalent, 4),
+            "micro_metal_contracts": metal_micro_total,
+            "by_root": dict(sorted(totals.items())),
+        }
+        max_for_root = limits["max_micros"] if root in _MICROS else limits["max_minis"]
+        if totals[root] > max_for_root:
+            blockers.append("MFFU_SINGLE_INSTRUMENT_CONTRACT_CAP")
+        if equivalent > limits["max_combined_mini_equivalent"]:
+            blockers.append("MFFU_CROSS_INSTRUMENT_EXPOSURE_CAP")
+        if metal_micro_total > limits["micro_metal_total_cap"]:
+            blockers.append("MFFU_MICRO_METAL_TOTAL_CAP")
+
     return {
         "new_intent_allowed": False,
         "execution_authorized": False,
         "blockers": list(dict.fromkeys(blockers)),
-        "public_limits_preview": deepcopy(preview["limits"]),
+        "public_limits_preview": deepcopy(limits),
+        "projected_exposure": projected,
     }
