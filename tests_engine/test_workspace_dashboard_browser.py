@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from contextlib import contextmanager
 from urllib.parse import urlparse
@@ -15,6 +16,17 @@ from tests_engine.test_workspace_api import _job_tape, workspace_http  # noqa: F
 from tests_engine.test_world_immersion import (  # exercised by the hosted browser step
     test_immersion_idle_cards_do_not_reschedule_refresh_and_external_changes_coalesce,
 )
+
+
+def _wait_workspace_idle(server, profile="cc1", timeout=5.0):
+    """Wait out browser readers before a direct mutation in a browser test."""
+    lock = server.command_centers.configuration_lock(profile)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if lock._writer is None and not lock._readers:
+            return
+        time.sleep(0.01)
+    raise AssertionError("workspace stayed busy after the browser settled")
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='optional Node unavailable')
@@ -115,11 +127,12 @@ def test_common_failed_status_clears_observations_and_retains_editor_draft(works
 
 
 def test_common_input_draft_conflict_preserves_edits_and_original_revision(workspace_http):
-    _, _, request = workspace_http
-    with common_page(workspace_http) as (page, _):
+    server, _, request = workspace_http
+    with common_page(workspace_http, pause_periodic=True) as (page, _):
         page.evaluate("async()=>{await refresh();setView('inputs')}")
         page.wait_for_function("()=>inState.asset==='NQ'")
         page.evaluate("inState.edits.tp1_pts=77")
+        _wait_workspace_idle(server)
         assert request("/admin/command-centers/cc1/assets/NQ/config", body={"inputs":{"tp1_pts":12},"expected_revision":0})[0] == 200
         state = page.evaluate("""async()=>{await refresh();const draft=inState;
           const result=await admin('/admin/inputs/async',{asset:'NQ',values:draft.edits,chart:{},persist:true},false,draft);
@@ -133,11 +146,12 @@ def test_common_input_draft_conflict_preserves_edits_and_original_revision(works
 
 
 def test_common_unrelated_config_completion_does_not_discard_or_rebase_draft(workspace_http):
-    _,_,request=workspace_http
-    with common_page(workspace_http) as (page,base):
+    server,_,request=workspace_http
+    with common_page(workspace_http, pause_periodic=True) as (page,base):
         page.evaluate("setView('inputs')")
         page.wait_for_function("()=>inState.asset==='NQ'")
         page.evaluate('inState.edits.tp1_pts=77')
+        _wait_workspace_idle(server)
         assert request('/admin/command-centers/cc1/assets/NQ/config',body={'inputs':{'tp1_pts':12},'expected_revision':0})[0]==200
         page.route(base+'/api/command-centers/cc1/jobs/external-config',lambda route:route.fulfill(
             status=200,content_type='application/json',body=json.dumps({'id':'external-config','kind':'config','workspace_id':'cc1',
@@ -273,19 +287,20 @@ def test_common_late_failed_refresh_cannot_erase_new_selected_observation(worksp
 def test_common_backtest_job_and_csv_retain_accepted_source_revision(workspace_http):
     server, _, request=workspace_http
     _job_tape(server,'cc1')
-    writes=[]
-    with common_page(workspace_http) as (page,_):
+    accepted=[]
+    with common_page(workspace_http, pause_periodic=True) as (page,_):
         network=[]
         console_errors=[]
         page.on('response',lambda response:network.append(f"HTTP {response.status} {response.url}")
                 if '/backtest' in response.url or '/jobs/' in response.url else None)
         page.on('requestfailed',lambda req:network.append(f"FAILED {req.method} {req.url}: {req.failure}"))
         page.on('console',lambda message:console_errors.append(message.text) if message.type=='error' else None)
-        page.on('request',lambda req:writes.append(json.loads(req.post_data))
-                if req.method=='POST' and req.url.endswith('/assets/NQ/backtest') else None)
+        page.on('response',lambda response:accepted.append(json.loads(response.request.post_data))
+                if response.request.method=='POST' and response.url.endswith('/assets/NQ/backtest')
+                and response.status in (200,202) else None)
         page.evaluate("async()=>{await refresh();setView('backtest')}")
         page.locator('#btPreset').select_option('')
-        page.locator('#btTf').select_option('1')
+        page.locator('#btTf').select_option('20')
         page.locator('#btRun').click()
         try:
             page.wait_for_function("()=>Boolean(BT.res)||/^(?:error:|backtest (?:start|status) failed:)/i.test(document.querySelector('#btStatus')?.textContent||'')")
@@ -299,8 +314,9 @@ def test_common_backtest_job_and_csv_retain_accepted_source_revision(workspace_h
           job:BT.job,hasResult:Boolean(BT.res),toast:document.querySelector('#toast')?.textContent})""")
         assert state['hasResult'], f"backtest reported an error: {state}; network={network}; " \
             f"page_errors={page.icarus_errors}; console_errors={console_errors}"
-        assert len(writes)==1 and writes[0]['expected_revision']==0 and 'preset' not in writes[0],writes
+        assert len(accepted)==1 and accepted[0]['expected_revision']==0 and 'preset' not in accepted[0],accepted
         assert page.evaluate("({workspace:BT.res.workspace_id,revision:BT.res.config_revision})")=={'workspace':'cc1','revision':0}
+        _wait_workspace_idle(server)
         assert request('/admin/command-centers/cc1/assets/NQ/config',body={'inputs':{'tp1_pts':12},'expected_revision':0})[0]==200
         page.evaluate("async()=>{await refresh()}")
         with page.expect_download() as downloading:
@@ -331,12 +347,12 @@ def test_common_linked_panels_never_request_parent_runtime_readers(workspace_htt
 
 def test_common_commissioning_direct_post_uses_real_selected_endpoint(workspace_http):
     server,parent,request=workspace_http
-    with common_page(workspace_http) as (page,_):
+    with common_page(workspace_http, pause_periodic=True) as (page,_):
         held=[]
         page.route(re.compile(r'.*/(?:api/commissioning|api/command-centers/cc1/panels/commissioning).*'),lambda route:held.append(route))
         page.on('dialog',lambda dialog:dialog.dismiss())
         page.evaluate("setView('commissioning')")
-        with page.expect_response(lambda res:res.request.method=='POST') as submitted:
+        with page.expect_response(lambda res:res.request.method=='POST' and res.status==200) as submitted:
             page.evaluate("()=>document.querySelector('#scTick').onclick()")
         assert urlparse(submitted.value.url).path=='/admin/command-centers/cc1/panels/engine-control'
         assert submitted.value.status==200

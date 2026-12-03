@@ -36,6 +36,17 @@ _MAX_SPAN = {60: 7 * 86400, 120: 60 * 86400, 300: 60 * 86400, 900: 60 * 86400, 1
 _MAX_BACK = {60: 29 * 86400 + 3600, 120: 59 * 86400 + 3600, 300: 59 * 86400 + 3600, 900: 59 * 86400 + 3600, 1800: 59 * 86400 + 3600, 3600: 729 * 86400, 86400: 40 * 365 * 86400}   # Yahoo rejects (422) requests at the exact edge
 _MAX_BYTES = 32 << 20
 _MAX_META_AGE = 900.0          # Yahoo futures are delayed ~10 min; older cache is not a quote
+_MIN_TS = 946684800            # 2000-01-01 UTC; older rows are not usable futures history
+_MAX_TS = 4102444800           # 2100-01-01 UTC, exclusive
+
+
+def _finite_price(value) -> Optional[float]:
+    """Return a usable positive quote, never NaN/inf from provider JSON."""
+    try:
+        price = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return price if math.isfinite(price) and price > 0 else None
 
 
 class Yahoo:
@@ -126,8 +137,16 @@ class Yahoo:
                 t = int(ts[i])
             except (TypeError, ValueError, OverflowError):
                 continue
-            if intraday and t % granularity != 0:
+            if not (_MIN_TS <= t < _MAX_TS):
                 continue
+            if intraday:
+                remainder = t % granularity
+                # Yahoo's 1h futures bars are anchored to the session clock;
+                # RTH opens at :30 past the UTC hour. Rejecting every
+                # non-UTC-aligned row would silently drop the whole hourly
+                # series. Other intraday intervals remain strictly aligned.
+                if remainder != 0 and not (granularity == 3600 and remainder == 1800):
+                    continue
             try:
                 op, hi, lo, cl = (float(x[i]) for x in (o, h, l, c))
                 vol = float(v[i] or 0.0) if i < len(v) else 0.0
@@ -169,18 +188,16 @@ class Yahoo:
         try:
             res = self._chart(symbol, "1m", range="1d")
             m = res.get("meta") or {}
-            if m.get("regularMarketPrice") is not None:
-                return float(m["regularMarketPrice"])
+            price = _finite_price(m.get("regularMarketPrice"))
+            if price is not None:
+                return price
             bars = self._bars(res)
             return bars[-1].c if bars else None
         except Exception:
             m = self._meta.get(symbol) or {}
             fetched = self._meta_at.get(symbol, 0.0)
-            try:
-                cached = float(m["regularMarketPrice"]) if m.get("regularMarketPrice") is not None else None
-            except (TypeError, ValueError, OverflowError):
-                cached = None
-            if cached is not None and math.isfinite(cached) and fetched and time.time() - fetched <= _MAX_META_AGE:
+            cached = _finite_price(m.get("regularMarketPrice"))
+            if cached is not None and fetched and time.time() - fetched <= _MAX_META_AGE:
                 return cached
             return None
 
@@ -210,9 +227,14 @@ class Yahoo:
             res = self._chart(symbol, iv, period1=max(int(since_ts) - 900, now - _MAX_BACK[granularity]), period2=now + 120)
         else:
             res = self._chart(symbol, iv, range="5d" if granularity <= 300 else "1mo")
-        m = res.get("meta") or {}
-        feed_time = int(m.get("regularMarketTime") or 0)
-        px = float(m["regularMarketPrice"]) if m.get("regularMarketPrice") is not None else None
+        m = res.get("meta")
+        if not isinstance(m, dict):
+            m = {}
+        try:
+            feed_time = max(0, int(m.get("regularMarketTime") or 0))
+        except (TypeError, ValueError, OverflowError):
+            feed_time = 0
+        px = _finite_price(m.get("regularMarketPrice"))
         return self._bars(res, granularity), feed_time, px
 
     def recent(self, symbol: str, granularity: int = 60) -> List[Bar]:
@@ -221,4 +243,15 @@ class Yahoo:
     def daily_volume(self, symbol: str, days: int = 5) -> List[Tuple[int, float, float]]:
         """(ts, close, volume) of the last completed daily bars - used by the contract-roll rule."""
         res = self._chart(symbol, "1d", range=f"{max(days, 2)}d")
-        return [(b.ts, b.c, b.v) for b in self._bars(res, 86400)]
+        bars = self._bars(res, 86400)
+        meta = res.get("meta")
+        if isinstance(meta, dict):
+            try:
+                feed_time = int(meta.get("regularMarketTime") or 0)
+            except (TypeError, ValueError, OverflowError):
+                feed_time = 0
+            if feed_time > 0:
+                # Yahoo's range response includes the still-forming session.
+                # A daily bar is complete only after its full day has elapsed.
+                bars = [b for b in bars if b.ts + 86400 <= feed_time]
+        return [(b.ts, b.c, b.v) for b in bars]

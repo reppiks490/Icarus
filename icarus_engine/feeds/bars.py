@@ -310,19 +310,34 @@ class FileFeed:
                 continue
             bk = (b.ts // span) * span
             if self._calendar is not None:
+                # CME's daily bucket maps a weekend print onto the last
+                # trade date even though the exchange was closed. Drop bars
+                # whose trade date has no session before aligning them.
+                if hasattr(self._calendar, "trade_date") and hasattr(self._calendar, "is_trade_date"):
+                    try:
+                        if not self._calendar.is_trade_date(self._calendar.trade_date(int(b.ts))):
+                            continue
+                    except (AttributeError, TypeError, ValueError):
+                        continue
                 # Align to the asset's session clock (CME 18:00 ET, RTH 09:30),
                 # not UTC midnight; otherwise a daily/intraday bucket mixes two
                 # trading sessions and attributes volume to the wrong day.
                 try:
                     bk = int(self._calendar.bucket_start(int(b.ts), max(1, g // 60)))
                 except (ValueError, AttributeError):
-                    pass
+                    # The calendar refused this bar as outside its session.
+                    # Falling back to a UTC bucket would silently mix an
+                    # out-of-session print into a real trading session.
+                    continue
             prev = buckets.get(bk)
             if prev is None:
                 buckets[bk] = Bar(bk, b.o, b.h, b.l, b.c, b.v)
             else:
                 buckets[bk] = Bar(bk, prev.o, max(prev.h, b.h), min(prev.l, b.l), b.c, prev.v + b.v)
-        return [buckets[k] for k in sorted(buckets)]
+        # A calendar bucket can begin before the requested window (for example
+        # a 5m bucket at 09:30 when the caller asked from 09:31). Returning it
+        # would violate the half-open [start_ts, end_ts) candles contract.
+        return [buckets[k] for k in sorted(buckets) if start_ts <= k < end_ts]
 
     def recent_ex(self, symbol: str, granularity: int = 60, since_ts: Optional[int] = None):
         bars = self.candles(symbol, granularity, since_ts or 0, 2**31 - 1)

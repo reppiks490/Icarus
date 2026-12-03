@@ -87,6 +87,12 @@ def test_parse_alert_rejects_missing_position_size_and_unknown_events():
         parse_alert('{"event":"oder_fill","position_size":1,"secret":"x"}', expected_secret="x")
 
 
+def test_parse_alert_rejects_invalid_previous_position():
+    with pytest.raises(AlertParseError, match="prev_market_position"):
+        parse_alert('{"event":"order_fill","position_size":1,"prev_market_position":"??","secret":"x"}',
+                    expected_secret="x")
+
+
 def test_parse_alert_rejects_contradictory_or_nonfinite_order_fills():
     with pytest.raises(AlertParseError, match="flat"):
         parse_alert('{"event":"order_fill","position_size":3,"market_position":"flat","secret":"x"}',

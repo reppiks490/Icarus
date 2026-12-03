@@ -145,3 +145,21 @@ def test_strict_mode_refuses_a_malformed_clock_instead_of_silently_dropping_it(t
                                           encoding="utf-8")
     with pytest.raises(ValueError, match="invalid event clock"):
         load_events(tmp_path, strict=True)
+
+
+def test_nonfinite_event_surprise_is_not_admitted_to_features(tmp_path):
+    from icarus_engine.events.calendar import load_events
+    folder = tmp_path / "history" / "events"
+    folder.mkdir(parents=True)
+    (folder / "nan.csv").write_text(
+        "ts,name,kind,scope,surprise\n2026-10-15T08:30:00Z,CPI,cpi,equity,nan\n",
+        encoding="utf-8",
+    )
+
+    row = [e for e in load_events(tmp_path) if e["source"] == "nan.csv"][0]
+    assert row["surprise"] is None
+    assert event_features_asof(row["ts"], [row], "NQ")["surprise_abs"] == 0.0
+    assert event_features_asof(row["ts"], [{"ts": row["ts"], "kind": "cpi",
+                                             "scope": "equity", "surprise": float("inf")}], "NQ")["surprise_abs"] == 0.0
+    with pytest.raises(ValueError, match="invalid event surprise"):
+        load_events(tmp_path, strict=True)

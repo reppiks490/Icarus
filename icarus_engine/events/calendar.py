@@ -1,6 +1,6 @@
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
-import csv, os, re
+import csv, math, os, re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -102,12 +102,22 @@ def load_event_csv(path: Path, *, strict: bool = False):
                         raise ValueError(f"row {line_no} has an invalid event date {ts_s!r}")
                     continue
                 ts, time_precision = end_of_day, "date"
-            surprise = g("surprise", "actual_minus_consensus")
+            surprise_raw = g("surprise", "actual_minus_consensus")
+            surprise = None
+            if surprise_raw:
+                try:
+                    surprise = float(surprise_raw)
+                    if not math.isfinite(surprise):
+                        raise ValueError("non-finite surprise")
+                except (TypeError, ValueError, OverflowError) as ex:
+                    if strict:
+                        raise ValueError(f"row {line_no} has an invalid event surprise {surprise_raw!r}") from ex
+                    surprise = None
             rows.append({"ts": ts, "name": g("name", "event") or kind, "kind": kind,
                          "scope": g("scope", "assets") or "all",
                          "source": os.path.basename(path),
                          "time_precision": time_precision,
-                         "surprise": float(surprise) if surprise else None})
+                         "surprise": surprise})
     return rows
 
 def load_events(root=None, *, strict=False):
@@ -170,6 +180,14 @@ def event_features_asof(ts, events, asset=""):
 
 def _features(hits):
     kinds = {e["kind"] for e in hits}
+    surprises = []
+    for e in hits:
+        value = e.get("surprise")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        value = float(value)
+        if math.isfinite(value):
+            surprises.append(abs(value))
     return {
         "event_n": len(hits),
         "fomc": int("fomc" in kinds),
@@ -179,5 +197,5 @@ def _features(hits):
         "earnings": int("earnings" in kinds),
         "geopol": int("geopol" in kinds),
         "any_macro": int(bool(kinds & {"fomc","cpi","ppi","nfp","pce","gdp","ism"})),
-        "surprise_abs": max((abs(e["surprise"]) for e in hits if e.get("surprise") is not None), default=0.0),
+        "surprise_abs": max(surprises, default=0.0),
     }

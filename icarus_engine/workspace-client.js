@@ -26,6 +26,7 @@
   const sharedPath = path => sharedPaths.has(path)||path.startsWith('/api/market-history/');
   const sharedActions = new Set(['/admin/access/add','/admin/access/kick']);
   const accessPath = path => /^\/(api|admin)\/access(?:[;/]|$)/.test(path);
+  const BUSY_DETAIL = 'selected workspace is busy; retry after its current operation';
 
   function create(bootstrap, options={}) {
     if (!object(bootstrap)||!['main','cc1','cc2','cc3','cc4'].includes(bootstrap.id))
@@ -77,7 +78,20 @@
       });
       const abort=()=>cancel(); active.add(cancel); external?.addEventListener('abort',abort,{once:true});
       try {
-        const work=Promise.resolve().then(()=>options.fetch(url.href,{cache:'no-store',...init,headers,signal:controller.signal})).then(async response=>{
+        const work=Promise.resolve().then(async()=>{
+          const send=()=>options.fetch(url.href,{cache:'no-store',...init,headers,signal:controller.signal});
+          let response=await send();
+          // A scoped request can race the page's own status/chart readers.
+          // The server rejects before running the operation when its admission
+          // lock is busy, so retrying this exact receipt cannot duplicate it.
+          for(let attempt=0;scoped&&['GET','POST'].includes(init.method)&&response.status===409&&attempt<4;attempt++){
+            let receipt=null;
+            try{receipt=JSON.parse(await response.clone().text());}catch(_){receipt=null;}
+            if(receipt?.detail!==BUSY_DETAIL)break;
+            await new Promise(resolve=>setTimeout(resolve,100*(2**attempt)));
+            current(generation,external);
+            response=await send();
+          }
           if (!response.ok&&!acceptHttpErrors) {
             const data=await response.json().catch(()=>null);
             if (object(data)&&'workspace_id' in data) {
@@ -224,7 +238,7 @@
           // server's exact 409 is emitted by its admission lock before the
           // operation runs, so retrying this response cannot repeat a change.
           const retryable=error instanceof WorkspaceClientError&&error.status===409&&
-            error.receipt?.detail==='selected workspace is busy; retry after its current operation';
+            error.receipt?.detail===BUSY_DETAIL;
           if (!retryable||attempt>=3) throw error;
           await new Promise(resolve=>setTimeout(resolve,75*(2**attempt)));
         }

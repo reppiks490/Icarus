@@ -338,6 +338,36 @@ def test_filefeed_daily_buckets_use_the_cme_session_clock():
     assert [b.v for b in daily] == [3.0, 4.0]
 
 
+def test_filefeed_calendar_skips_out_of_session_bars_instead_of_falling_back_to_utc():
+    cal = get_calendar("us_equities")
+    premarket = _from_ny(2026, 9, 14, 8, 0)
+    open_ = _from_ny(2026, 9, 14, 9, 30)
+    feed = FileFeed([Bar(premarket, 1, 2, 0.5, 1.5, 3),
+                     Bar(open_, 2, 3, 1.5, 2.5, 4)], mintick=0.25, calendar=cal)
+
+    daily = feed.candles("NQ", 86400, 0, 2**31 - 1)
+
+    assert [b.ts for b in daily] == [open_]
+    assert [b.v for b in daily] == [4.0]
+
+
+def test_filefeed_calendar_skips_weekend_trade_dates():
+    cal = get_calendar("cme", session="eth")
+    saturday = _from_ny(2026, 9, 19, 12, 0)
+    feed = FileFeed([Bar(saturday, 1, 2, 0.5, 1.5, 3)], mintick=0.25, calendar=cal)
+
+    assert feed.candles("NQ", 86400, 0, 2**31 - 1) == []
+
+
+def test_filefeed_aggregation_respects_the_requested_half_open_window():
+    bars = [Bar(ET_0930 + 60 * k, 10 + k, 11 + k, 9 + k, 10.5 + k, 1) for k in range(5)]
+    feed = FileFeed(bars, mintick=0.25)
+
+    assert feed.candles("NQ", 300, ET_0930 + 60, ET_0930 + 300) == []
+    inside = feed.candles("NQ", 300, ET_0930, ET_0930 + 300)
+    assert [b.ts for b in inside] == [ET_0930]
+
+
 def test_ingest_bars_merges_second_dump(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     first = tmp_path / "a.csv"

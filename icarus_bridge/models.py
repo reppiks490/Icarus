@@ -208,6 +208,9 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         mp = str(data.get("market_position", "")).strip().lower()
         if mp not in ("long", "short", "flat", ""):
             raise AlertParseError(f"order_fill market_position must be long/short/flat, got {mp!r}")
+        pmp = str(data.get("prev_market_position", "")).strip().lower()
+        if pmp not in ("long", "short", "flat", ""):
+            raise AlertParseError(f"order_fill prev_market_position must be long/short/flat, got {pmp!r}")
         if mp == "flat" and abs(size) > 1e-9:
             raise AlertParseError("order_fill says flat but position_size is non-zero")
         if mp in ("long", "short") and abs(size) < 1e-9:
