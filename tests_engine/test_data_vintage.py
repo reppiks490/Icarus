@@ -8,7 +8,13 @@ import pytest
 
 from icarus_engine.cli import main as engine_main
 from icarus_engine.doctor import inspect
-from icarus_engine.feeds.vintage import ledger_path, verify_vintage_ledger
+from icarus_engine.feeds.bars import parse_ohlcv_csv
+from icarus_engine.feeds.vintage import (
+    MarketDataVintageLedger,
+    ledger_path,
+    verify_vintage_ledger,
+    vintage_as_of,
+)
 from icarus_plant.drop import ingest_file
 
 
@@ -334,6 +340,108 @@ def test_cli_vintage_verify_reports_a_corrupt_database(tmp_path, capsys):
     output = capsys.readouterr().out
     assert '"status": "INVALID"' in output
     assert "cannot be" in output
+
+
+def _record_two_vintages(tmp_path):
+    src = tmp_path / "owner.NQ.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ledger = MarketDataVintageLedger(str(tmp_path))
+    ledger.record_source(
+        str(src), symbol="NQ", minutes=1, bars=parse_ohlcv_csv(_CSV), observed_ns=100
+    )
+    src.write_text(
+        _CSV.replace("24700,24701,24699,24700.5,4", "24700,24701,24699,24700.6,4"),
+        encoding="utf-8",
+    )
+    ledger.record_source(
+        str(src), symbol="NQ", minutes=1,
+        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=200,
+    )
+    return src
+
+
+def test_vintage_as_of_reconstructs_only_visible_revisions(tmp_path):
+    _record_two_vintages(tmp_path)
+
+    before = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=150)
+    assert before["status"] == "VALID"
+    assert before["provenance_status"] == "VALID"
+    assert before["bar_count"] == 2
+    assert before["bars"][0].c == pytest.approx(24700.5)
+    assert before["revision_count"] == 0
+    assert before["execution_authorized"] is False
+    assert before["chain_head_sha256"].startswith("sha256:")
+
+    after = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+    assert after["bar_count"] == 2
+    assert after["bars"][0].c == pytest.approx(24700.6)
+    assert after["revision_count"] >= 1
+
+    none = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=50)
+    assert none["status"] == "NO_OBSERVATIONS"
+    assert none["bars"] == []
+
+
+def test_vintage_as_of_refuses_a_tampered_chain(tmp_path):
+    _record_two_vintages(tmp_path)
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TRIGGER bar_observations_no_update")
+        con.execute("UPDATE bar_observations SET close=close+1")
+
+    with pytest.raises(ValueError, match="integrity check"):
+        vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+
+
+def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
+    _record_two_vintages(tmp_path)
+    out = tmp_path / "pit.csv"
+
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--minutes", "1", "--as-of", "150", "--out", str(out),
+    ]) == 0
+    bars = parse_ohlcv_csv(out.read_text(encoding="utf-8"))
+    assert len(bars) == 2
+    assert bars[0].c == pytest.approx(24700.5)
+    payload = capsys.readouterr().out
+    assert '"provenance_status": "VALID"' in payload
+    assert '"execution_authorized": false' in payload
+    assert '"rows_written": 2' in payload
+
+    iso = tmp_path / "pit-iso.csv"
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "nq",
+        "--as-of", "2030-01-01T00:00:00Z", "--out", str(iso),
+    ]) == 0
+    assert parse_ohlcv_csv(iso.read_text(encoding="utf-8"))[0].c == pytest.approx(24700.6)
+
+
+def test_vintage_as_of_serves_legacy_rows_but_cli_rejects_them(tmp_path, capsys):
+    _write_legacy_ledger(tmp_path)
+    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=2)
+    assert view["status"] == "UNVERIFIED_LEGACY"
+    assert view["provenance_status"] == "UNVERIFIED_LEGACY"
+    assert view["bars"][0].c == pytest.approx(1.5)
+
+    out = tmp_path / "pit.csv"
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "2", "--out", str(out),
+    ]) == 2
+    assert not out.exists()
+    assert "not fully chain-verified" in capsys.readouterr().err
+
+
+def test_cli_vintage_as_of_refuses_a_cutoff_before_any_observation(tmp_path, capsys):
+    _record_two_vintages(tmp_path)
+    out = tmp_path / "pit.csv"
+
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "50", "--out", str(out),
+    ]) == 1
+    assert not out.exists()
+    assert "no observations" in capsys.readouterr().err
 
 
 def test_doctor_surfaces_vintage_chain_health(tmp_path):

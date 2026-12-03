@@ -15,6 +15,7 @@ import sqlite3
 import time
 from collections.abc import Mapping
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -48,6 +49,118 @@ def ledger_path(root: str) -> str:
     return os.path.join(os.path.abspath(root), "history", "vintage.sqlite3")
 
 
+def _readonly_connection(path: str) -> sqlite3.Connection:
+    return sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True, timeout=10)
+
+
+def vintage_as_of(
+    root: str,
+    *,
+    symbol: str,
+    minutes: int,
+    cutoff_ns: int,
+) -> dict:
+    """Reconstruct the latest observation visible at ``cutoff_ns``.
+
+    This is a read-only research view. The caller must not treat the returned
+    bars as live, execution-ready, or newly authoritative evidence.
+    """
+    if not symbol or not str(symbol).strip():
+        raise ValueError("symbol is required")
+    if type(minutes) is not int or minutes <= 0:
+        raise ValueError("minutes must be a positive integer")
+    if type(cutoff_ns) is not int or cutoff_ns < 0:
+        raise ValueError("cutoff_ns must be a non-negative integer")
+
+    path = ledger_path(root)
+    verification = verify_vintage_ledger(root)
+    if verification["status"] == "MISSING":
+        raise FileNotFoundError(f"market-data vintage ledger does not exist: {path}")
+    if verification["status"] == "INVALID":
+        detail = "; ".join(verification.get("errors") or ["unknown chain error"])
+        raise ValueError(f"market-data vintage ledger failed integrity check: {detail}")
+
+    symbol = str(symbol).strip().upper()
+    con = _readonly_connection(path)
+    try:
+        # Keep verification and reconstruction in one read snapshot. A writer
+        # cannot change the rows between the chain check and this query.
+        con.execute("BEGIN")
+        if verification["status"] == "VALID":
+            try:
+                snapshot = MarketDataVintageLedger._verify_connection(con, path)
+            except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
+                raise ValueError(
+                    f"market-data vintage ledger failed integrity check: {exc}"
+                ) from None
+            if (
+                snapshot["status"] != "VALID"
+                or snapshot.get("last_chain_sha256")
+                != verification.get("last_chain_sha256")
+            ):
+                raise ValueError(
+                    "market-data vintage ledger changed while the replay view was opening"
+                )
+        rows = list(
+            con.execute(
+                """
+                SELECT o.event_ts, o.open, o.high, o.low, o.close, o.volume,
+                       o.disposition, o.observation_id
+                FROM bar_observations o
+                WHERE o.symbol=? AND o.minutes=? AND o.observed_ns<=?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM bar_observations newer
+                      WHERE newer.symbol=o.symbol AND newer.minutes=o.minutes
+                        AND newer.event_ts=o.event_ts
+                        AND newer.observed_ns<=?
+                        AND (newer.observed_ns > o.observed_ns
+                             OR (newer.observed_ns = o.observed_ns
+                                 AND newer.observation_id > o.observation_id))
+                  )
+                ORDER BY o.event_ts
+                """,
+                (symbol, minutes, cutoff_ns, cutoff_ns),
+            )
+        )
+    finally:
+        con.close()
+
+    bars = [
+        Bar(
+            int(row[0]), float(row[1]), float(row[2]), float(row[3]),
+            float(row[4]), float(row[5]),
+        )
+        for row in rows
+    ]
+    revision_count = sum(1 for row in rows if row[6] == "REVISION")
+    observed_at = datetime.fromtimestamp(cutoff_ns / 1_000_000_000, tz=timezone.utc)
+    if not bars:
+        view_status = "NO_OBSERVATIONS"
+    elif verification["status"] == "VALID":
+        view_status = "VALID"
+    else:
+        view_status = "UNVERIFIED_LEGACY"
+    return {
+        "schema_version": "icarus.vintage-as-of.v1",
+        "status": view_status,
+        "symbol": symbol,
+        "minutes": minutes,
+        "cutoff_ns": cutoff_ns,
+        "cutoff_utc": observed_at.isoformat().replace("+00:00", "Z"),
+        "bar_count": len(bars),
+        "revision_count": revision_count,
+        "provenance_status": verification["status"],
+        "chain_head_sha256": verification.get("last_chain_sha256"),
+        "ledger_path": path,
+        "bars": bars,
+        "execution_authorized": False,
+        "note": (
+            "As-of reconstruction from observed revisions only; not live data "
+            "and not execution authority."
+        ),
+    }
+
+
 def verify_vintage_ledger(root: str) -> dict:
     """Verify the ledger without creating a missing database."""
     path = ledger_path(root)
@@ -59,7 +172,7 @@ def verify_vintage_ledger(root: str) -> dict:
             "note": "No integrity claim is made for absent provenance.",
         }
     try:
-        con = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True, timeout=10)
+        con = _readonly_connection(path)
     except sqlite3.Error as exc:
         return {
             "status": "INVALID",

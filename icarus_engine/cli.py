@@ -9,6 +9,7 @@
   icarus-engine paper-export [--out paper-trades.csv] [--live-only]                               # Grok (xAI) 2026-09-20
   icarus-engine databento-corpus --start YYYY-MM-DD [--end ...] [--minutes 5] [--assets ALL|NQ,ES,...]
   icarus-engine vintage-verify [--root DIR]                                                  -> verify the market-data provenance hash chain
+  icarus-engine vintage-as-of --symbol NQ --minutes 1 --as-of ISO --out FILE                  -> export a point-in-time replay CSV (research only)
   icarus-engine inputs       [--profile nq|crypto] [--preset NAME]                            -> the effective inputs as JSON
   icarus-engine assets                                                                        -> the asset registry
 
@@ -345,6 +346,57 @@ def cmd_vintage_verify(args: argparse.Namespace) -> int:
     return 0 if report["status"] in {"VALID", "EMPTY"} else 1
 
 
+def _parse_vintage_cutoff(value: str) -> int:
+    from datetime import datetime, timezone
+
+    raw = str(value).strip()
+    if raw.isdigit():
+        return int(raw)
+    try:
+        parsed = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
+    except ValueError:
+        raise SystemExit(f"invalid --as-of {value!r}: use nanoseconds or an ISO-8601 UTC timestamp") from None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = parsed.astimezone(timezone.utc) - epoch
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1_000
+
+
+def cmd_vintage_as_of(args: argparse.Namespace) -> int:
+    """Export a research-only point-in-time view from observed revisions."""
+    from .feeds.bars import write_canonical
+    from .feeds.vintage import vintage_as_of
+
+    try:
+        report = vintage_as_of(
+            args.root or _base_dir(),
+            symbol=args.symbol,
+            minutes=args.minutes,
+            cutoff_ns=_parse_vintage_cutoff(args.as_of),
+        )
+    except (ValueError, OSError) as exc:
+        print(f"vintage replay blocked: {exc}", file=sys.stderr)
+        return 2
+    if report["provenance_status"] not in {"VALID", "EMPTY"}:
+        print(
+            f"vintage replay blocked: ledger provenance is {report['provenance_status']}, "
+            "not fully chain-verified",
+            file=sys.stderr,
+        )
+        return 2
+    if not report["bars"]:
+        print("vintage replay blocked: no observations at or before that cutoff", file=sys.stderr)
+        return 1
+    n = write_canonical(args.out, report["bars"])
+    manifest = {k: v for k, v in report.items() if k != "bars"}
+    manifest["output"] = os.path.abspath(args.out)
+    manifest["rows_written"] = n
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    print(f"point-in-time replay -> {args.out} ({n} bars; research only, no execution authority)")
+    return 0
+
+
 def cmd_parity(args: argparse.Namespace) -> int:
     from .parity import compare
     journal = Journal(args.db or ":memory:")
@@ -450,6 +502,14 @@ def main(argv: Optional[list] = None) -> int:
     v = sub.add_parser("vintage-verify", help="verify the market-data provenance hash chain")
     v.add_argument("--root", default=None, help="plant root (default $ICARUS_HOME or cwd)")
     v.set_defaults(fn=cmd_vintage_verify)
+
+    a = sub.add_parser("vintage-as-of", help="export a point-in-time replay CSV from observed revisions")
+    a.add_argument("--root", default=None, help="plant root (default $ICARUS_HOME or cwd)")
+    a.add_argument("--symbol", required=True, help="asset symbol recorded in the ledger, e.g. NQ")
+    a.add_argument("--minutes", type=int, default=1, help="bar size in minutes (default 1)")
+    a.add_argument("--as-of", required=True, help="cutoff: nanoseconds since epoch or ISO-8601 timestamp")
+    a.add_argument("--out", required=True, help="output OHLCV CSV; never the live/canonical history file")
+    a.set_defaults(fn=cmd_vintage_as_of)
 
     args = p.parse_args(argv)
     if getattr(args, "preset", None) == "":

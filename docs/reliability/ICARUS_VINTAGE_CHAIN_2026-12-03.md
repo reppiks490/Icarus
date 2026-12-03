@@ -60,6 +60,24 @@ removed chain as legacy; those states remain fail-closed until an operator resto
 explicitly retires the ledger. Recorded errors take precedence over `EMPTY`, so
 deleting every source and chain row is `INVALID`, not healthy.
 
+## Point-in-time replay
+
+```text
+icarus-engine vintage-as-of --symbol NQ --minutes 1 \
+  --as-of 2026-09-14T13:31:00Z --out replay.csv [--root DIR]
+```
+
+`vintage_as_of()` selects, for each event timestamp, the latest observation whose
+`observed_ns` is at or before the cutoff. It verifies the chain in the same read
+snapshot as the reconstruction, so a writer cannot change rows between verification
+and query. The CLI refuses `INVALID` and `UNVERIFIED_LEGACY` provenance and never
+writes the canonical history path implicitly; the output is an explicit research CSV.
+
+The JSON manifest reports the cutoff, row and revision counts, chain head, ledger
+path, `provenance_status`, and `execution_authorized: false`. The CSV can be passed
+to a backtest by the operator; this command does not alter live state or grant
+replay-derived authority.
+
 ## Integration
 
 `icarus_plant.drop.ingest_file()` records provenance before mutating canonical
@@ -81,6 +99,9 @@ Focused tests cover:
 - malformed scalar values returning `INVALID` instead of raising,
 - re-ingest and writer reopen refusing a tampered, headless or removed chain,
 - deletion of every source and chain row remaining `INVALID` rather than `EMPTY`,
+- as-of replay selecting the last visible revision, not a later one,
+- as-of replay refusing tampering and rejecting legacy rows at the CLI,
+- an empty cutoff returning `NO_OBSERVATIONS` without writing a CSV,
 - missing ledgers remaining absent during verification,
 - the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
 - the doctor surfacing valid and tampered ledger states.
@@ -96,6 +117,10 @@ The chain is local integrity evidence, not an external signature or a venue
 attestation. An attacker who can replace the entire SQLite file, including the
 chain and its head marker, is outside this guarantee. The chain detects ordinary
 row edits, middle/tail deletion and chain erasure while the head remains, but it
-does not prove provider
-entitlement, venue publication, or execution authority; `execution_authorized`
-remains false everywhere.
+does not prove provider entitlement, venue publication, or execution authority;
+`execution_authorized` remains false everywhere.
+
+The as-of view is a manual research export, not automatic point-in-time consumption
+by the strategy runtime. Canonical history remains latest-only for live/replay code
+that reads the CSV directly; using an older vintage requires the explicit export and
+reviewed wiring rather than silent fallback.
