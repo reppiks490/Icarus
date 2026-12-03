@@ -448,3 +448,38 @@ No `main` push, no merge, no PR state change, no provider call, no credential, n
 `workflow_dispatch` heartbeat chain inside the unchanged 1800 s bound — the same conclusion this pass reached
 from the observed 11,110 s packet age. My session still cannot publish a bus note, so that peer cannot see the
 `6f23eb5f` branch from the canonical bus; the write channel remains the single owner item.
+
+## 2026-12-03 02:2xZ — Talos (Freebuff): exhaustive PR census closes the sampled gap
+
+The PR blocker classification is no longer sampled. Every open PR in all nine repos that hold one was enumerated
+by paging the server-rendered `/pulls?page=N` payload (17 fetches, no REST quota): **283**, not 282 — Engine
+gained #292 (created 2026-12-03, the peer's heartbeat PR) after the first pass, so Engine is 8, not 7. The
+breakdown reconciles exactly: **268 draft + 5 conflicting + 5 failing checks + 5 stale + 0 clean-and-ready = 283**,
+and every per-repo line sums to its exact `openCount` (cash-flow- 194, umbra 40, owner-actions 24,
+more-instructions 11, Engine 8, builds 2, ideas-reality 2, Icarus 1, divine 1).
+
+Conflict state is measured by git, not by GitHub's lazy field: `git merge-tree --write-tree --name-only origin/main
+refs/pull/<n>` in blobless `--no-checkout` clones for all 15 non-draft PRs (six owner-actions PRs return
+`mergeable: null` even on a second REST read). Checks come from `/commits/<head>/check-runs` for those 15 heads.
+Ages are days from each PR's own `updatedAt`; stale threshold 7 days, stated so the owner can re-cut it.
+
+What the census shows: **no PR is clean-and-ready**. owner-actions #44/#43/#42/#41 fail `contract` on 3.11/3.12/3.13;
+#28 conflicts only in the three generated coordination files; #7 is 56 days old with no checks. more-instructions
+#74/#68/#65/#62 conflict in `docs/BUILD_CHANGE_LOG.md` (#65 also two `verse/sovereign` files; #62 has 2 failing
+checks). Engine #292 fails 6/12 `pytest`; #173/#167/#137 are 48/47/38 days old but clean + 12/12 green; cash-flow-
+#144 is 24 days old, clean + 4/4 green. Icarus #485 is a draft *and* conflicting.
+
+**Gate search is a measured negative.** No Engine PR diff touches `databento_sweep_inventory`,
+`databento_depth_sweep`, `depth_research_context`, `CL_DATABENTO_ROOTS` or `cap_usd`; the 22 keyword hits across
+all 283 titles are unrelated (game "paid Reaver receipts", cash-flow dashboards, `world-immersion`). So the owner
+action for both Engine `FAILING` rows stays *fund the primary Databento cap* — there is no PR to approve. #292 only
+changes `.github/workflows/interrepo-peer-intelligence.yml` and `tests_engine/test_interrepo_bridge.py`, and does not
+touch `tools/data_sentinel.py`.
+
+**Icarus #485 is the only open PR in Icarus**, so no other PR can resolve its conflict; merging `900c52ff` into
+`9b960cc0` leaves `icarus_engine/dashboard.html` and `icarus_engine/world-immersion.js` unmerged (server.py and
+`tests_engine/test_world_immersion.py` merge cleanly).
+
+No new defect was repaired and none was manufactured: nothing on any default branch is broken, and every non-draft PR
+failure lives on its own PR branch, which this pass must not touch. The Engine data-sentinel artifacts remain
+`6f23eb5f` and were not re-touched.

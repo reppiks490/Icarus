@@ -141,36 +141,37 @@ live tip; where a suite needs its CI install step (`pip install -e .`, `numpy`/`
 
 | repo | tip (full) | latest run on `main` | open PRs | this pass |
 |---|---|---|---|---|
-| Icarus | `9b960cc04ab37f2ca29caa59d565ccad1b689574` | `46846008267` **success** 2026-12-02T08:56:20Z `provider-exhaustive-collection.yml` | 1 | **C3 superseded**: `main` does run; latest is green. `pytest tests` 107 collected, exit 0. PR #485 draft, `mergeable_state: dirty` |
-| Icarus-engine | `3abe9f08fa330453a69f77dcac828926f5967d19` | `47009256600` **success** 2026-12-03T01:10:00Z `data-sentinel.yml` | 7 (4 drafts; #167 and #173 ready + clean) | two classifier defects fixed on `6f23eb5f`; suites 29 / 654+17 / 805 / 167 all green (section 8, receipt) |
+| Icarus | `9b960cc04ab37f2ca29caa59d565ccad1b689574` | `46846008267` **success** 2026-12-02T08:56:20Z `provider-exhaustive-collection.yml` | **1** = 1 draft (0 d), and it is also conflicting: a local `merge-tree` against `9b960cc0` leaves `icarus_engine/dashboard.html` and `icarus_engine/world-immersion.js` unmerged (§9d) | **C3 superseded**: `main` does run; latest is green. `pytest tests` 107 collected, exit 0 |
+| Icarus-engine | `3abe9f08fa330453a69f77dcac828926f5967d19` | `47009256600` **success** 2026-12-03T01:10:00Z `data-sentinel.yml` | **8** = 4 drafts (37–52 d) + 4 non-draft: #292 **failing checks** (6/12 `pytest`), #167/#173/#137 **stale** (47/48/38 d, mergeable clean + 12/12 green) | two classifier defects fixed on `6f23eb5f`; suites 29 / 654+17 / 805 / 167 all green (section 8, receipt) |
 | icarus-csv-evidence-lab | `76ec8d5b3a9f6e377659df07df16a92f42895212` | `46897061321` **success** 2026-12-02T13:57:10Z `restored-five-native-liveness.yml` | 0 | **17 passed** after `pip install -e .`; a bare `unittest` run fails import (`csv_evidence`), which is the CI install step, not a defect |
-| divine-providence | `c7d57c3c9b7089ec834beaa180d4087481b05d60` | `46793530473` **success** 2026-12-02T02:14:34Z `icarus-institution.yml` | 1 | **173 passed, 3 skipped** after `pip install -e .` + numpy/pandas. PR #61: draft, `mergeable: clean`, 18/19 checks success, 0 review comments |
+| divine-providence | `c7d57c3c9b7089ec834beaa180d4087481b05d60` | `46793530473` **success** 2026-12-02T02:14:34Z `icarus-institution.yml` | **1** = 1 draft (#61, 37 d, mergeable clean, 18/19 checks green) | **173 passed, 3 skipped** after `pip install -e .` + numpy/pandas |
 | icarus-causal-router | `3239192f2497b3bbbc89ffca5cd17e8820eac227` | `46818857910` **success** 2026-12-02T05:40:42Z `assurance.yml` | 0 | **50 passed** |
-| icarus-owner-actions | `5a73b62dff737ea01d7fff4b9c15567928edca17` (moved during this pass from `02777461`) | `46899578093` **success** 2026-12-02T14:10:37Z `coordination-maintenance.yml`; new commit `5a73b62` "refresh compiled state retention=0d" at 01:49:58Z | **24** (18 drafts on page) | `validate` **424 events / 60 sessions / 27 summaries, valid**; `compile` **active 33, collisions 0**, stale 32, terminal 28; `ACTIVE.md` reads *Current sessions: 1*. Recompiling changes the views **only** in the generated timestamp. A newer session, `codebuff-20261203-blocker-sweep` (PLAN 01:36:00Z), is live and claims Engine `.github/workflows/interrepo-peer-intelligence.yml` + `tests_engine/test_peer_intelligence_workflow.py` and Icarus `icarus_engine/dashboard.html` + `world-immersion.js` |
+| icarus-owner-actions | `5a73b62dff737ea01d7fff4b9c15567928edca17` (moved during this pass from `02777461`) | `46899578093` **success** 2026-12-02T14:10:37Z `coordination-maintenance.yml`; new commit `5a73b62` "refresh compiled state retention=0d" at 01:49:58Z | **24** = 18 drafts (35–46 d) + 6 non-draft: #44/#43/#42/#41 **failing `contract` checks** (3/3), #28 **conflicting** only in the generated `coordination/ACTIVE.md`/`index.json`/`collisions.json`, #7 **stale** (56 d, no checks) | `validate` **424 events / 60 sessions / 27 summaries, valid**; `compile` **active 33, collisions 0**, stale 32, terminal 28; `ACTIVE.md` reads *Current sessions: 1*. Recompiling changes the views **only** in the generated timestamp. A newer session, `codebuff-20261203-blocker-sweep` (PLAN 01:36:00Z), is live and claims Engine `.github/workflows/interrepo-peer-intelligence.yml` + `tests_engine/test_peer_intelligence_workflow.py` and Icarus `icarus_engine/dashboard.html` + `world-immersion.js` |
 | aion-parallax-research | `60954aa2c241612f464fcd5e8dc3d636d2e3e3dd` | `46810468195` **success** 2026-12-02T04:31:26Z `parallax-tests.yml` | 0 | **24 passed** |
 | daedalus-research-os | `b40ac86cfac985aaeb641ce845f2c24aefcbda6b` | `46813431432` **success** 2026-12-02T04:56:16Z `assurance.yml` | 0 | **59 passed** after numpy/pandas |
-| more-instructions-for-sol-and-astra-effort-swapping | `9725ba41da9bd356b6a9706b71dbd6b20065d77a` | `41376602736` **success** 2026-11-02T02:14:02Z `verse-static-validation.yml` | **11** (7 drafts) | **826 tests OK** (`unittest discover`), so the stale CI does not hide a failure |
+| more-instructions-for-sol-and-astra-effort-swapping | `9725ba41da9bd356b6a9706b71dbd6b20065d77a` | `41376602736` **success** 2026-11-02T02:14:02Z `verse-static-validation.yml` | **11** = 7 drafts (30–31 d) + 4 **conflicting** in `docs/BUILD_CHANGE_LOG.md` (#74/#68/#65/#62; #65 also two `verse/sovereign` files); #62 also has 2 failing checks | **826 tests OK** (`unittest discover`), so the stale CI does not hide a failure |
 | multi-level-csv | `a441ec1fab7f50ce9ea5e8a0f58818a855fc102a` | **no runs at all** | 0 | CSV archives + markdown only; no code, no CI surface to run. Not a defect, an absence |
 | csv-data-multi-chart-type | `4585e1f6b49ea49fa777dc83fc0722ba6df7c087` | **no runs** | 0 | Same: one archive plus README |
-| ideas-reality | `de18f9ea31054aa4a0a02c0a7bc808dcc5ceb8db` | **no runs** | **2** (both drafts, #2 and #3) | Research corpus only; the matrix line "0 workflows" is exact. The two draft PRs are the only live work |
-| umbra-sovereign-worlds | `b18d8a1a68a46f634b7daf035ed07ff579b275e1` | `46904850088` **success** 2026-12-02T14:37:57Z `umbra-advanced-5000-ci.yml` | **40** (25/25 page drafts) | `node --test` **31 pass / 0 fail**. `pushed_at` moves hourly via empty `telemetry/myriad-live` ref updates; `main` unchanged |
-| builds | `eabb38ba6cd18f2b2e4b8391c45b34b9730ed52e` | `46849704530` **success** 2026-12-02T09:18:41Z `dish-evolution.yml` | **2** (drafts) | `test.cjs` **22 passed / 0 failed** |
+| ideas-reality | `de18f9ea31054aa4a0a02c0a7bc808dcc5ceb8db` | **no runs** | **2** = 2 drafts (52–59 d, #2 and #3) | Research corpus only; the matrix line "0 workflows" is exact. The two draft PRs are the only live work |
+| umbra-sovereign-worlds | `b18d8a1a68a46f634b7daf035ed07ff579b275e1` | `46904850088` **success** 2026-12-02T14:37:57Z `umbra-advanced-5000-ci.yml` | **40** = 40 drafts (4–9 d), 0 non-draft | `node --test` **31 pass / 0 fail**. `pushed_at` moves hourly via empty `telemetry/myriad-live` ref updates; `main` unchanged |
+| builds | `eabb38ba6cd18f2b2e4b8391c45b34b9730ed52e` | `46849704530` **success** 2026-12-02T09:18:41Z `dish-evolution.yml` | **2** = 2 drafts (9 d) | `test.cjs` **22 passed / 0 failed** |
 | new | `4bdd647fe979c0965d083d1029e4bd63ce8b7436` (`claude/effort-status-tjzcfd`) | **0 runs on `main`** | 0 | **463 passed, 15 skipped** after trimesh/pillow/httpx/fastapi/networkx; the one failure seen before `networkx` was import-only and passes after. Matrix's "87 runs on the default branch" stands |
 | all-of-the-build-as-they-are-as-of-2-13am-9-26-2026 | `c6fd858a1d15feb6cbd9acf4d0c8173c3d5a3ef0` | `45092135893` **failure** 2026-11-23T01:01:11Z `epoch-smoke.yml` | 0 | Unchanged: archive, single red run, not reproducible as a code defect, job log admin-only (C12) |
 | skills-expand-your-team-with-copilot | `d26eb91f4f14e4e0132c24bc9772e7b998372b84` | `36339022320` **success** 2026-09-27T18:00:25Z | 0 | Tutorial; **tip corrected**: the matrix recorded `33ab6ee8`, live is `d26eb91f` |
 | skills-scale-institutional-knowledge-using-copilot-spaces | `464afc97a402009d8a18ae275b342e200ab6bfa6` | `36339217475` **skipped**, `36339217459` **success** 2026-09-27T18:03:22Z | 0 | Tutorial with intentional step gating; **tip corrected**: matrix recorded `dd4be0b6`, live is `464afc97` |
 | big-contracts-tracker | `0741679319829ca9cfc68811a2f83a199a1a43ab` | **no runs** | 0 | 6 KB stub; no CI surface |
 | stacks-on-stacks | `f37cf0f214cab00f75ba62dba9c3a1339e6c40a8` | `41552515534` **success** 2026-11-03T00:23:34Z | 0 | **64 passed, 16 subtests** |
-| cash-flow- | `660149782e55e2b4286ce45f65b9f33da87d3ab1` | `46874870406` **failure** 2026-12-02T11:48:41Z `permit-source-watch.yml` | **194** (25/25 page drafts) | Red by design (C13): the review gate exits 1 on a source change or fetch failure. Not a broken build |
+| cash-flow- | `660149782e55e2b4286ce45f65b9f33da87d3ab1` | `46874870406` **failure** 2026-12-02T11:48:41Z `permit-source-watch.yml` | **194** = 193 drafts (18–26 d) + 1 non-draft: #144 clean + green checks, **stale** 24 d | Red by design (C13): the review gate exits 1 on a source change or fetch failure. Not a broken build |
 
 ### 9a. Matrix claims corrected in this pass
 
-1. **PR state was never recorded.** 282 open PRs are attached to the linked repos (cash-flow- 194, umbra 40,
-   owner-actions 24, more-instructions 11, Engine 7, builds 2, ideas-reality 2, Icarus 1, divine-providence 1).
-   Every sampled one is a **draft**; the sampled drafts are 18/24 (owner-actions), 25/25 (umbra, cash-flow-),
-   7/11 (more-instructions), 4/7 (Engine), 2/2 (builds, ideas-reality), 1/1 (Icarus, divine-providence).
-   Their blocker is draft status, not failing CI: Engine #167/#173 and divine #61 are `mergeable_state: clean`,
-   and divine #61 has 18/19 checks green. Only Icarus #485 is blocked by content: `mergeable_state: dirty`.
+1. **PR state was never recorded, and the first count was wrong.** The exhaustive census (§9d) finds **283**
+   open PRs, not 282: Engine gained #292 (created 2026-12-03) after the first pass, so Engine is 8, not 7.
+   All 283 are now classified: **268 draft, 5 conflicting, 5 failing checks, 5 stale, 0 clean-and-ready**.
+   The earlier statement "every sampled one is a draft" is contradicted by 15 non-draft PRs; the sampled
+   draft ratios 18/24, 25/25 (umbra), 4/7 (Engine) were right for owner-actions and umbra but cash-flow- is
+   193/194 (one non-draft, #144), and Engine is 4/8. Drafts are still the dominant blocker, and no PR is
+   genuinely ready to merge.
 2. **"The two Engine workflow rows are genuine failures" is now precise.** They are fail-closed gates: the paid
    primary sweep is `CAP_REACHED` with `bought: []` (`cap_usd 33.315377` vs `spent_before_usd 34.317511`,
    `missing_paid_days: 22`), and the context gate refuses an artifact with no `primary` account and 1 of 2
@@ -189,9 +190,12 @@ live tip; where a suite needs its CI install step (`pip install -e .`, `numpy`/`
 
 ### 9b. Limits of this pass
 
-The PR list shows the first 25 open PRs per repo; `openCount` is exact and the draft ratio is sampled, not
-enumerated for cash-flow- (194) or umbra (40). Job logs remain admin-only, so the failing step *names* above
-come from the public `/jobs` payload and the gate assertions from the workflows themselves, not from logs.
+The PR census is now exhaustive (§9d): every open PR is enumerated and each per-repo breakdown sums to that
+repo's exact `openCount`. What remains unmeasured is not PR state but CI logs: job logs stay admin-only, so the
+failing step *names* come from the public `/jobs` payload and the gate assertions from the workflows themselves,
+not from logs. Draft PRs were not individually queried for mergeability or checks (268 calls would exceed the
+unauthenticated budget); their draft blocker is decisive and independent of those states, and every non-draft PR
+was measured by both the REST endpoint and a local `git merge-tree`.
 `multi-level-csv`, `csv-data-multi-chart-type`, `ideas-reality` and `big-contracts-tracker` have no executable
 surface, which is recorded as an absence rather than a pass.
 
@@ -206,3 +210,96 @@ surface, which is recorded as an absence rather than a pass.
 4. **Icarus #485** needs a merge of `main` (`9b960cc0`) into `codex/icarus-cloud-readiness-20261026`: 2
    unmerged files, `world-immersion.js` duplicate hunks, leaving one `dashboard.html` tab-bar block that needs a
    UI-intent call.
+
+### 9d. Exhaustive open-PR census (2026-12-03, 01:55Z–02:20Z)
+
+Method: every open PR was enumerated by paging `/pulls?page=N` (server-rendered `embeddedData`, no REST
+quota) — 17 page fetches for 283 PRs; per-PR draft state, `createdAt`, `updatedAt` and head SHA come from
+those pages. Mergeability for the 15 non-draft PRs was read twice: the REST endpoint (`15` calls; six
+owner-actions PRs return `mergeable: null, state: unknown` even on retry) and, independently, by git itself
+with `git merge-tree --write-tree --name-only origin/main refs/pull/<n>` in blobless `--no-checkout` clones, so
+"conflicting" is a measured merge result, not GitHub's lazy field. Check state for all 15 non-draft heads from
+`/commits/<head>/check-runs` (`15` calls). Ages are days from each PR's own `updatedAt` at 02:15Z; the stale
+threshold is **7 days** and is stated so the owner can re-cut it. Classification precedence: draft →
+conflicting → failing checks → stale → ready.
+
+| repo | open | draft (age) | conflicting | failing checks | stale (age d) | ready |
+|---|---|---|---|---|---|---|
+| cash-flow- | 194 | 193 (18–26 d) | 0 | 0 | 1: #144 (24) | 0 |
+| umbra-sovereign-worlds | 40 | 40 (4–9 d) | 0 | 0 | 0 | 0 |
+| icarus-owner-actions | 24 | 18 (35–46 d) | 1: #28 | 4: #44, #43, #42, #41 | 1: #7 (56) | 0 |
+| more-instructions-for-sol-and-astra-effort-swapping | 11 | 7 (30–31 d) | 4: #74, #68, #65, #62 | 0 (but #62 has 2 failing checks, counted as conflicting) | 0 | 0 |
+| Icarus-engine | 8 | 4 (37–52 d) | 0 | 1: #292 | 3: #173 (48), #167 (47), #137 (38) | 0 |
+| builds | 2 | 2 (9 d) | 0 | 0 | 0 | 0 |
+| ideas-reality | 2 | 2 (52–59 d) | 0 | 0 | 0 | 0 |
+| Icarus | 1 | 1 (0 d) | 1: #485 (also a draft) | 0 | 0 | 0 |
+| divine-providence | 1 | 1 (37 d) | 0 | 0 | 0 | 0 |
+| **total** | **283** | **268** | **5** (+#485, also draft) | **5** | **5** | **0** |
+
+Reconciliation: 268 + 5 + 5 + 5 + 0 = 283 = the sum of the nine exact `openCount` values. The 282 figure in
+§9a/§9b and in the previous handoff is **corrected to 283**: the difference is Engine #292, created
+2026-12-03.
+
+Per-PR state behind the non-draft buckets:
+
+- **Conflicting.** owner-actions #28 conflicts only in the generated `coordination/ACTIVE.md`,
+  `coordination/index.json`, `coordination/collisions.json` (its 3 `contract` checks also fail).
+  more-instructions #74/#68/#62 conflict in `docs/BUILD_CHANGE_LOG.md`; #65 additionally in
+  `verse/sovereign/sovereign_arsenal_runtime.verse` and `verse/sovereign/sovereign_fusion_device.verse`;
+  #62 has 2 of 4 checks failing. Icarus #485 is a draft *and* conflicting: merging `900c52ff` into
+  `9b960cc0` leaves `icarus_engine/dashboard.html` and `icarus_engine/world-immersion.js` unmerged, while
+  `icarus_engine/server.py` and `tests_engine/test_world_immersion.py` merge cleanly.
+- **Failing checks.** owner-actions #44/#43/#42/#41 fail `contract` on Python 3.11, 3.12 and 3.13
+  (3/3 each). Engine #292 fails 6 of 12 `pytest` runs (py3.11/3.12/3.13, two matrices), mergeable
+  `unstable`, no conflict.
+- **Stale, mergeable and clean.** Engine #173/#167/#137 are 48/47/38 days old with 12/12 checks green and
+  clean merges; cash-flow- #144 is 24 days old with 4/4 green; owner-actions #7 is 56 days old with no checks
+  at all. These five are the only PRs that could be merged without a code change, which is why zero are
+  "ready" under the 7-day rule.
+
+**Gate search — measured negative.** `grep` over the `.diff` of all eight Engine PRs
+(`refs/pull/<n>` heads `ca629070` (#292), `0164438d` (#173), `55f73bbc` (#167), `72f5bdb8` (#137), plus
+#260/#209/#142/#141) for `databento_sweep_inventory`, `databento_depth_sweep`, `depth_research_context`,
+`CL_DATABENTO_ROOTS` or `cap_usd` returns **no file**. A keyword scan over all 283 titles
+(`databento|cap|fund|credit|primary|sweep|context|dashboard|tab|world-immersion|paid|485`) returns 22 hits,
+none about the Engine gates — they are game "paid Reaver receipts" (#65/#62), cash-flow dashboards and
+`world-immersion`. No open PR can clear either Engine `FAILING` row, so the owner action stays **fund the
+primary Databento cap**, not "approve this PR". #292 changes only
+`.github/workflows/interrepo-peer-intelligence.yml` and `tests_engine/test_interrepo_bridge.py` (the peer's
+heartbeat), and it does not touch `tools/data_sentinel.py`.
+
+**Icarus #485.** It is the only open PR in `Icarus` (`openCount: 1`), so no other open PR can resolve its
+conflict. The owner action is a merge of `main` into `codex/icarus-cloud-readiness-20261026` plus one UI-intent
+call on the `dashboard.html` tab-bar block; `world-immersion.js` is the duplicate-fix side.
+
+**No new defect was repaired, and none was manufactured.** The census surfaced no broken state on any default
+branch; every non-draft PR failure lives on its own PR branch, and touching those branches is a PR state change,
+which this pass must not make. The Engine data-sentinel artifacts remain `6f23eb5f` and were not re-touched.
+
+### 9e. Owner commands for the census
+
+```
+# 0 clean-and-ready PRs. The five mergeable+green stale PRs, merge or close:
+#   Icarus-engine #173, #167, #137   cash-flow- #144   icarus-owner-actions #7
+gh pr ready --repo reppiks490/Icarus-engine 173   # if it is still a draft in your view
+gh pr merge --repo reppiks490/Icarus-engine 167 --squash
+
+# Conflicting (rebase is the only fix; generated files regenerate themselves):
+git clone https://github.com/reppiks490/icarus-owner-actions.git && cd icarus-owner-actions
+git checkout <pr-28-branch> && git rebase origin/main   # take either side in the 3 generated files
+git push --force-with-lease
+
+git clone https://github.com/reppiks490/more-instructions-for-sol-and-astra-effort-swapping.git
+cd more-instructions-for-sol-and-astra-effort-swapping
+git checkout <pr-branch> && git rebase origin/main      # BUILD_CHANGE_LOG.md is append-only: keep both
+git push --force-with-lease
+
+# Icarus #485 (draft + conflicting):
+cd Icarus && git checkout codex/icarus-cloud-readiness-20261026 && git merge origin/main
+# resolve icarus_engine/dashboard.html (tab-bar block, UI intent) and icarus_engine/world-immersion.js
+
+# Engine #292 (6/12 pytest failing): reproduce before pushing
+git clone --depth 1 https://github.com/reppiks490/Icarus-engine.git && cd Icarus-engine
+git fetch origin refs/pull/292/head:pr292 && git checkout pr292
+python -m pip install "cryptography>=44,<47" pytest && python -m pytest -q tests_engine
+```
