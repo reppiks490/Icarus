@@ -113,6 +113,18 @@ Branch `freebuff/icarus-integration-cross-agent-handoff`, campaign evidence `b3d
 [docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md](docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md)
 and machine-readable [coordination/CODEX_HANDOFF_20261203.json](coordination/CODEX_HANDOFF_20261203.json).
 
+**Gap-expansion continuation (2026-12-03):** closed the direct-construction branch of ICARUS-RISK-001 in the
+dispatcher, closed the phone relay's encoded-path ambiguity while preserving safe encoded IDs, and replaced a
+test-only power isolation workaround with a bounded retry of the exact pre-admission workspace-busy 409. The
+new browser regression refuses the first power request and verifies the retry; a second proves a
+revision-changed 409 is not retried and five busy receipts stop with the error visible. Focused evidence:
+bridge execution safety 38 passed, phone 51 passed, power unit 39 passed, power browser 2 passed, target plus
+preceding workspace test 2 passed, brain inventory selection 18 passed. A no-`maxfail` pre-change baseline completed with 4434 passed, 157
+skipped, 12 failed, 113 subtests in 6445.18s; it started before these fixes and concurrent full-suite runs, so it
+is not a green claim. Power tests now pass in the order that previously failed; a full rerun at the final head
+is still required. `execution_authorized=false`; no push, merge, live arming, provider call, credential read, or
+runtime restart.
+
 Delivered the read-only integration audit package and campaign packet, bridge stop/bracket protection
 hardening, session-aware feeds and event/trainer evidence replay, and scoped workspace admission retry.
 Focused verification: 70 audit/refs tests, 155 bridge/feed/event/client tests, 225 combined, and 196

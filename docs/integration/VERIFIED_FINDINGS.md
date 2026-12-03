@@ -1,12 +1,15 @@
 # Verified findings
 
-All statements in this file are bounded by the pinned source revisions in `PROVENANCE_LEDGER.json`.
+Unless a section explicitly says it is current-branch evidence, statements in this file are bounded by the pinned source revisions in `PROVENANCE_LEDGER.json`.
 
 ## ICARUS-RISK-001 — unsupported authenticated event can enter fill handling
 
-**Status:** CONFIRMED DEFECT  
-**Risk:** HIGH  
-**Maturity:** SPECIFIED / REPAIR_READY, not VERIFIED_FOR_INTEGRATION  
+**Status:** CONFIRMED DEFECT AT THE PINNED REVISION; REPAIRED ON THE INTEGRATION BRANCH
+
+**Risk:** HIGH
+
+**Maturity:** FOCUSED_VERIFIED ON BRANCH / FULL-SUITE AND RELEASE PENDING
+
 **Execution authority:** false
 
 At the pinned ICARUS revision, webhook parsing authenticates the payload and constructs an `Alert`, while the execution dispatcher special-cases `text` and `stop_update`; other event values flow into the order-fill path. The inspected bridge tests cover valid fills and malformed/invalid inputs but no negative contract test was found for an authenticated unknown event type.
@@ -14,6 +17,13 @@ At the pinned ICARUS revision, webhook parsing authenticates the payload and con
 **Required behavior:** only the explicit event set `order_fill | stop_update | text` may be accepted. Unknown events must fail closed before broker action. The dispatcher must also defend against internally/manual constructed `Alert` objects that bypass parser validation.
 
 See `repair/ICARUS-RISK-001_UNSUPPORTED_EVENT_FAIL_OPEN.md`.
+
+**Current branch evidence (2026-12-03):** The parser already rejects unknown event names in this tree; the
+dispatcher now independently rejects any event outside `order_fill | stop_update | text` before symbol
+resolution, deduplication, broker access, or position mutation. The direct-construction regression asserts
+zero broker fills/positions/anchors/orders and a `skipped_unsupported_event` journal row. The focused bridge
+execution-safety file is **38 passed**. This is paper/shadow verification on
+`freebuff/icarus-integration-cross-agent-handoff`, not a release merge or live-broker test.
 
 ## AION-INTEGRITY-001 — event hash chain does not cover every durable decision-state family
 

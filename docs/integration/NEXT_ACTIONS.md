@@ -2,9 +2,13 @@
 
 The queue is ordered by downside and decision value, not by feature count.
 
-## P0 — close ICARUS-RISK-001
+## P0 — close ICARUS-RISK-001 (branch repair verified; release integration pending)
 
 Owner surface: ICARUS bridge.
+
+**2026-12-03 branch status:** the parser and dispatcher now enforce the closed event set before broker access;
+the direct-construction regression is passing. See `VERIFIED_FINDINGS.md` and the branch work log. The pinned
+release is unchanged, so this section remains the merge/release checklist rather than a deployment claim.
 
 - Add RED tests for authenticated unknown-event payload and direct `Alert` bypass.
 - Confirm old behavior would reach the fill path without the fix.

@@ -38,7 +38,7 @@ The findings below are evidence-backed at the pinned revisions in the provenance
 
 ## Current top priorities
 
-1. Close ICARUS-RISK-001 with a failing regression test first, then the smallest fail-closed parser/dispatcher fix.
+1. Close ICARUS-RISK-001 with a failing regression test first, then the smallest fail-closed parser/dispatcher fix. **Branch status:** the parser and dispatcher repair is implemented and focused-tested on `freebuff/icarus-integration-cross-agent-handoff`; the pinned release remains unchanged and release integration is pending.
 2. Define and independently verify AION tamper-evidence coverage for durable prediction/settlement/gap state without breaking replay.
 3. Resolve the Slot-1 XGB calibration/evaluation split conflict before implementation.
 4. Reconcile and reseal NEXUS against the current 659-member / 13,788,256-row corpus evidence before integration authority.

@@ -1,0 +1,61 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T083000Z-handoff-gap-expansion",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "at_utc": "2026-12-03T08:30:00Z",
+  "type": "HANDOFF",
+  "phase": "gap-expansion",
+  "summary": "Post-handoff gap expansion closed three concrete code gaps without changing execution authority: a direct-construction unsupported Alert now fails closed in the dispatcher; the phone relay rejects ambiguous encoded paths while preserving safe encoded IDs and query encoding; and power transitions retry only the exact pre-admission workspace-busy 409 instead of suppressing panel traffic in tests. Existing Brain inventory controls were rechecked, not modified. The no-maxfail baseline completed with 12 failures, mostly short-timeout or environment-sensitive; isolated native and power reruns pass, and a full rerun at the final committed head is still required.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/executor.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_bridge_execution_safety.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/phone_access_proxy.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_phone_access_proxy.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_engine/workspace_power_ui.js"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_workspace_power_browser.py"
+    }
+  ],
+  "dependencies": [
+    "freebuff-20261203-exhaustive-evolution"
+  ],
+  "evidence": [
+    "Bridge execution-safety regression: 38 passed; direct Alert event='oder_fill' is journaled as skipped_unsupported_event with zero broker fills, positions, anchors, or orders",
+    "Phone relay focused tests: 51 passed; pre-fix seven ambiguous paths reached the engine stub, while safe /api/state/icarus%3Aequity remains forwarded unchanged and Unicode separator lookalikes are rejected",
+    "Power retry browser regressions: 2 passed; the first POST is refused with the exact busy 409 and the retry accepts a synthetic success receipt while the real lifecycle tests cover the OFF transition; a revision-changed 409 is attempted once and five busy receipts terminate with the error visible",
+    "Power target plus preceding workspace lock test: 2 passed, covering the order that previously failed",
+    "Brain inventory selection: 18 passed, 47 deselected; no source change in this pass",
+    "No-maxfail pre-change baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s; run started before these fixes and concurrent full-suite runs",
+    "Native validation file alone: 17 passed; therefore its three baseline failures are not reproduced in isolation",
+    "execution_authorized=false; no push, merge, live arming, credential read, provider request, or runtime restart"
+  ],
+  "next_action": "Second audit of the uncommitted gap-expansion diff, then commit and rerun the full suite alone at the final head. Keep the Python 3.10 tzdata and Windows symlink failures explicit rather than treating them as passes. Canonical bus and Engine claims remain LOCAL_MIRROR_ONLY.",
+  "coordination_mode": "independent",
+  "cooperates_with": [
+    "freebuff-20261201-integration-worker-4",
+    "role:LEAD",
+    "role:DATA",
+    "role:SCIENCE",
+    "role:RELIABILITY"
+  ]
+}

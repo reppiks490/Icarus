@@ -62,4 +62,13 @@ Only after RED→GREEN:
 
 ## Current status
 
-Repair package only. No production code has been modified by this handoff and no RED/GREEN run is claimed.
+This packet describes the original pinned-revision repair. It was not a claim that production code had been
+modified at packet time.
+
+On 2026-12-03 the integration branch (`freebuff/icarus-integration-cross-agent-handoff`) implemented and tested
+the dispatcher defense described above; the parser boundary already rejected unknown events in that tree. The
+focused execution-safety regression constructs the `Alert` directly and proves no broker mutation. This is
+branch evidence only; the pinned paper release and a release merge are unchanged.
+
+See `docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md` section 11.1 and `VERIFIED_FINDINGS.md` for the exact
+commands and limits. `execution_authorized=false`.

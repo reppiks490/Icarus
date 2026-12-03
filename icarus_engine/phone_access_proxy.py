@@ -10,8 +10,9 @@ from __future__ import annotations
 import argparse
 import http.client
 import logging
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 LOG = logging.getLogger("icarus.phone_access_proxy")
 _MAX_REQUEST_BYTES = 8 * 1024 * 1024
@@ -44,6 +45,44 @@ def _requires_bearer(path: str) -> bool:
     return path.startswith(("/api/", "/admin/", "/command", "/v1/")) or path in {
         "/status/public", "/healthz", "/v1",
     }
+
+
+def _safe_relay_path(path: str) -> bool:
+    """Reject path forms that can be authorized and forwarded differently.
+
+    Percent-encoded characters are decoded once for policy, but encoded
+    separators, dot segments, semicolons, query/fragment delimiters, controls,
+    and a second percent sign are rejected. The raw path is forwarded only
+    after this check, so authorization and upstream parsing see the same route.
+    Query values are not path-routing input and are not covered by this check.
+    """
+    if not path.startswith("/") or path.startswith("//"):
+        return False
+    if "\\" in path or "//" in path or ";" in path:
+        return False
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in path):
+        return False
+    lowered = path.lower()
+    if any(token in lowered for token in ("%2f", "%5c", "%2e", "%25", "%3b", "%3f", "%23")):
+        return False
+    try:
+        decoded = unquote(path, errors="strict")
+    except (UnicodeDecodeError, ValueError):
+        return False
+    # A compatibility-normalization change can turn lookalike characters
+    # (for example a fullwidth slash) into path separators downstream.
+    if unicodedata.normalize("NFKC", decoded) != decoded:
+        return False
+    # NFKC does not fold every slash lookalike (division slash is the common
+    # counterexample), so reject the remaining separator code points directly.
+    if any(char in decoded for char in "\u2215\u2044\uff0f\uff3c\u29f8"):
+        return False
+    if ("%" in decoded or "\\" in decoded or "//" in decoded or ";" in decoded
+            or "?" in decoded or "#" in decoded or "\ufffd" in decoded):
+        return False
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in decoded):
+        return False
+    return not any(segment.strip() in {".", ".."} for segment in decoded.split("/"))
 
 
 def _engine_accepts_bearer(engine_port: int, bearer: str) -> bool | None:
@@ -147,7 +186,17 @@ def create_handler(*, engine_port: int, gateway_port: int):
                 self._respond(413, b"request too large")
                 return
             scheme, _, bearer = self.headers.get("Authorization", "").partition(" ")
-            parsed = urlsplit(self.path)
+            if not self.path.startswith("/") or self.path.startswith("//"):
+                self._respond(400, b"invalid path")
+                return
+            try:
+                parsed = urlsplit(self.path)
+            except ValueError:
+                self._respond(400, b"invalid path")
+                return
+            if parsed.fragment or not _safe_relay_path(parsed.path):
+                self._respond(400, b"invalid path")
+                return
             if parsed.path == "/_internal/access/validate":
                 self._respond(404, b"not found")
                 return
@@ -166,9 +215,6 @@ def create_handler(*, engine_port: int, gateway_port: int):
                     self._respond(401, b"invalid bearer token")
                     return
 
-            if not parsed.path.startswith("/") or parsed.path.startswith("//"):
-                self._respond(400, b"invalid path")
-                return
             port = gateway_port if _gateway_path(parsed.path) else engine_port
             body = self.rfile.read(length) if length else None
             headers = {

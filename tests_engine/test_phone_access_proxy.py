@@ -126,6 +126,81 @@ def test_routes_dashboard_and_command_console_to_the_intended_loopback_service(
     assert "Set-Cookie" not in headers
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/%2e%2e/admin/state",
+        "/api/%252e%252e/admin/state",
+        "/%2e%2e/command",
+        "/foo/..%2fapi/state",
+        "/foo/%252e%252e/command",
+        "/foo/..\\api/state",
+        "/foo/..;/api/state",
+        "/api/%EF%BC%8Fadmin/state",
+        "/api/%E2%88%95admin/state",
+        "/api/state#fragment",
+        "http://127.0.0.1/api/state",
+    ],
+)
+def test_rejects_encoded_path_ambiguity_before_authentication_or_forwarding(
+    phone_proxy, path,
+):
+    before = sum(map(len, phone_proxy["records"].values()))
+    status, _headers, payload = _request(
+        phone_proxy["port"], "GET", path,
+        headers={
+            "Host": f"127.0.0.1:{phone_proxy['port']}",
+            "Authorization": f"Bearer {_TOKEN}",
+        },
+    )
+
+    assert status == 400
+    assert payload == b"invalid path"
+    assert sum(map(len, phone_proxy["records"].values())) == before
+
+
+def test_rejects_ambiguous_path_without_letting_a_public_prefix_bypass_auth(phone_proxy):
+    before = sum(map(len, phone_proxy["records"].values()))
+    status, _headers, payload = _request(
+        phone_proxy["port"], "GET", "/foo/..%2fapi/state",
+        headers={"Host": f"127.0.0.1:{phone_proxy['port']}"},
+    )
+
+    assert status == 400
+    assert payload == b"invalid path"
+    assert sum(map(len, phone_proxy["records"].values())) == before
+
+
+def test_safe_percent_encoded_path_is_forwarded_unchanged(phone_proxy):
+    path = "/api/state/icarus%3Aequity"
+    status, _headers, payload = _request(
+        phone_proxy["port"], "GET", path,
+        headers={
+            "Host": f"127.0.0.1:{phone_proxy['port']}",
+            "Authorization": f"Bearer {_TOKEN}",
+        },
+    )
+
+    assert status == 200
+    assert payload == f"engine:{path}".encode()
+    assert phone_proxy["records"]["engine"][-1]["path"] == path
+
+
+def test_percent_encoding_in_query_is_not_rejected_as_an_ambiguous_path(phone_proxy):
+    path = "/api/state?asset=NQ%2F1"
+    status, _headers, payload = _request(
+        phone_proxy["port"], "GET", path,
+        headers={
+            "Host": f"127.0.0.1:{phone_proxy['port']}",
+            "Authorization": f"Bearer {_TOKEN}",
+        },
+    )
+
+    assert status == 200
+    assert payload == f"engine:{path}".encode()
+    assert phone_proxy["records"]["engine"][-1]["path"] == path
+
+
 def test_dashboard_shell_bootstraps_without_a_token(phone_proxy):
     status, _headers, payload = _request(phone_proxy["port"], "GET", "/")
 

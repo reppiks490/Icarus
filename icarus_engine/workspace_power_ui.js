@@ -44,6 +44,12 @@
   function paperReceipt(data) {
     if (data?.paper_only !== true || data?.execution_authorized !== false) throw Error('Invalid paper worker safety receipt');
   }
+  class PowerRequestError extends Error {
+    constructor(status, detail, code) {
+      super(`HTTP ${status} · ${detail}`); this.status = status; this.detail = detail; this.code = code;
+    }
+  }
+  const BUSY_DETAIL = 'Workspace is busy; retry after its current operation.';
   async function request(path, body) {
     const controller = new AbortController();
     activeRequests.add(controller);
@@ -58,7 +64,7 @@
       if (!response.ok) {
         const reason = typeof data?.detail === 'string' ? data.detail :
           typeof data?.error === 'string' ? data.error : 'Request refused';
-        throw Error(`HTTP ${response.status} · ${reason}`);
+        throw new PowerRequestError(response.status, reason, typeof data?.code === 'string' ? data.code : null);
       }
       if (!data) throw Error('Invalid paper worker response');
       return data;
@@ -145,8 +151,23 @@
     }
     pending.add(id); errors.delete(id); render();
     try {
-      const data = await request(`/admin/command-centers/${id}/runtime`,
-        {enabled:stopAction ? false : record.runtime_state !== 'ON', expected_revision:record.revision});
+      let data;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          data = await request(`/admin/command-centers/${id}/runtime`,
+            {enabled:stopAction ? false : record.runtime_state !== 'ON', expected_revision:record.revision});
+          break;
+        } catch (error) {
+          // A dashboard panel read can briefly hold the workspace lock. This
+          // exact 409 is refused before admission, so retrying the same
+          // revisioned request cannot repeat a worker transition.
+          const retryable = error instanceof PowerRequestError && error.status === 409 &&
+            (error.code === 'workspace_busy' || !error.code && error.detail === BUSY_DETAIL);
+          if (!retryable || attempt >= 4) throw error;
+          await new Promise(resolve => setTimeout(resolve, 75 * (2 ** attempt)));
+          if (!active) throw error;
+        }
+      }
       paperReceipt(data);
       if (data.ok !== true) throw Error('Worker transition was not accepted');
       const updated = validRecord(data.workspace);

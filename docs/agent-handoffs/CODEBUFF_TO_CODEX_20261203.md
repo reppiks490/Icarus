@@ -488,3 +488,149 @@ packet.
 *Generated from the branch's commit history and measured test runs on 2026-12-03. Where a number is tied to a
 revision, that revision is named. Where a source could not be reached, the blocker is named instead of being
 silently omitted.*
+
+---
+
+## 11. Gap-expansion pass after the first Codex handoff
+
+This section records work after the 05:35Z handoff. The branch base was `99aa03ee`; the changes below were
+uncommitted while they were tested. No release, merge, push, broker arming, credential read, provider call,
+or runtime restart occurred. `execution_authorized=false` is unchanged.
+
+### 11.1 ICARUS-RISK-001 dispatcher defense is now closed on this branch
+
+The parser already rejected unknown event names. The remaining defect was the direct-construction path:
+`ExecutionEngine.handle_alert()` did not enforce the event vocabulary, so a manually built
+`Alert(event="oder_fill", ...)` could fall into fill handling. The dispatcher now rejects every event outside
+`order_fill | stop_update | text` before symbol resolution, deduplication, broker access, or position-state
+mutation. Rejected alerts are journaled as `skipped_unsupported_event`; journaling and logging failures cannot
+turn the rejection into broker action.
+
+Evidence:
+
+```bash
+python -m pytest -o addopts="" -q -p no:cacheprovider \
+  tests_engine/test_bridge.py tests_engine/test_bridge_execution_safety.py
+# 50 passed at the first implementation; the final execution-safety file is 38 passed
+```
+
+The regression constructs the bad `Alert` directly and asserts zero broker fills, positions, anchors, or
+orders, plus the rejected journal row. This is a paper/shadow contract test only; it does not test a live
+broker and does not create execution authority.
+
+### 11.2 Phone relay path ambiguity is closed without rejecting safe IDs
+
+Before repair, seven ambiguous forms reached the upstream engine with HTTP 200, including
+`/foo/..%2fapi/state` without a bearer token and `/api/%252e%252e/admin/state`. The relay now decodes the path
+policy once and rejects encoded separators, dot segments, backslashes, semicolons, query/fragment delimiters,
+controls, double encoding, and invalid UTF-8 before authentication or route selection. Safe encoded path
+characters remain supported: `/api/state/icarus%3Aequity` is forwarded unchanged. Query-string encoding is
+still allowed.
+
+Evidence:
+
+```bash
+python -m pytest -o addopts="" -q -p no:cacheprovider tests_engine/test_phone_access_proxy.py
+# 51 passed
+```
+
+The pre-fix regression had 7 failures, all of which reached the engine stub. The focused set also covers the
+double-encoded, absolute-form, fragment, matrix-parameter, and safe-encoded cases. No live tunnel or physical
+phone was used.
+
+### 11.3 Power transitions retry only the real pre-admission 409
+
+The order-dependent power failure was a real lock race: a dashboard panel read can hold the workspace
+configuration lock, and `WorkspacePowerControls._take()` uses nonblocking admission and returns
+`409 Workspace is busy; retry after its current operation.` The first pass suppressed `/panels/` traffic in the
+test, which made the test green without fixing the owner-facing path; an independent audit rejected that
+approach. It has been removed.
+
+The browser control now retries that exact 409 up to four times with a short bounded backoff, reusing the same
+revisioned body. The server includes a structured `code: "workspace_busy"` for this admission refusal; the UI
+accepts that code and falls back to the exact prior detail for compatibility. It does not retry active-job,
+open-position, stale-revision, authentication, or other 409 responses. The retry is safe because this exact
+response is emitted before admission. A browser regression intercepts the first POST, returns the exact busy receipt, then serves a synthetic
+success receipt and verifies two identical attempts followed by the OFF control state and no UI error. The
+real OFF transition remains covered by the lifecycle tests; keeping this test on a receipt removes an
+unrelated panel-lock timing dependency. A second regression proves a revision-changed 409 is attempted once
+and a run of busy receipts stops after five total attempts with the error visible.
+
+Evidence:
+
+```bash
+python -m pytest -o addopts="" -q -p no:cacheprovider \
+  tests_engine/test_workspace_power.py
+# 39 passed
+
+python -m pytest -o addopts="" -q -p no:cacheprovider \
+  tests_engine/test_workspace_power_browser.py::test_busy_power_transition_retries_the_pre_admission_409 \
+  tests_engine/test_workspace_power_browser.py::test_power_retry_rejects_other_409_and_stops_after_five_busy_receipts
+# 2 passed
+
+python -m pytest -o addopts="" -q -p no:cacheprovider \
+  tests_engine/test_workspace_api.py::test_runtime_power_metadata_and_main_stay_responsive_under_workspace_lock \
+  tests_engine/test_workspace_power_browser.py::test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback
+# 2 passed
+```
+
+### 11.4 Brain inventory goal is implemented in this tree, not just claimed
+
+The recovery handoff's item 2 asked for the 1076/1000 listing repair. The current tree already contains the
+pinned tree fallback, explicit truncated/mismatched rejection, bounded unseen-event progress, and hash/research
+preservation. Re-checked without changing source:
+
+```bash
+python -m pytest -o addopts="" -q -p no:cacheprovider tests_engine/test_brain_sync.py -k inventory
+# 18 passed, 47 deselected
+```
+
+This is branch evidence, not evidence that the pinned paper release or the owner's running root contains the
+repair. It remains a candidate for the next reviewed integration.
+
+### 11.5 Complete-suite baseline (pre-change) and its limits
+
+The run was started before the fixes above were loaded, at base `99aa03ee`, with no `--maxfail`:
+
+```bash
+python -m pytest -o addopts="" -q -p no:cacheprovider
+# 4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s (1:47:25)
+```
+
+Observed failures:
+
+- three `test_native_validation.py` worker-stage assertions;
+- two Python 3.10 `ZoneInfo` restart-helper tests;
+- four desktop `test_actual_common_dashboard_desktop_mobile_components_and_source` cases;
+- one `test_automatic_poll_does_not_discard_inflight_manual_status[main]`;
+- one `test_selected_samplers_start_capture_and_close_independently`;
+- one Windows symlink-privilege failure in `test_research_rejects_linked_private_state_before_native_open`.
+
+Two other full-suite runs from a separate worktree were active during this observation, and the failures are
+concentrated in short-timeout worker, panel-startup, browser, and pacing paths. That is a plausible load effect,
+not proof: the native validation file alone passed **17/17**, and the power target plus its preceding workspace
+test passed **2/2**. The Python 3.10 timezone and Windows symlink failures are environment limitations. The full
+suite has not been rerun after these fixes. Do not turn this baseline into a green claim.
+
+### 11.6 What this pass did not close
+
+The control-state finding in `coordination/CURRENT_FINDINGS.md` remains open: the root `state.json` is still an
+empty, directly writable single object and this pass did not invent or migrate a signed/indexed lineage
+contract for it. Likewise, AION durable-state hash scope, the trainer holdout protocol, NEXUS corpus reseal,
+canonical Engine freshness, provider entitlement/collection, physical phone pairing, live broker integration,
+and owner-runtime observation remain outside this code pass. The three code repairs here are real and
+focused-tested; they are not a claim that every ICARUS federation gap is closed.
+
+### 11.7 Updated next actions
+
+1. Rerun the full suite alone on the committed final head; treat only a fresh run as acceptance evidence.
+2. Run the restart helper with a Python 3.10 environment that has `tzdata`, or skip that environment-specific
+   rehearsal explicitly; do not claim it passed here.
+3. Run the research-panel symlink test on a host with symlink capability or an explicit capability marker; do
+   not treat the Windows privilege error as a product pass.
+4. Re-run the phone relay against a live loopback tunnel only when an owner authorizes that observation; the
+   unit boundary is verified, the tunnel is not.
+5. Keep canonical bus/Engine claims `LOCAL_MIRROR_ONLY` until those repositories are reachable.
+
+**Authority:** `execution_authorized=false`; paper/shadow only; no live broker, credential, provider, merge,
+push, or restart action.

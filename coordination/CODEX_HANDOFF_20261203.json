@@ -136,13 +136,13 @@
     },
     {
       "test": "tests_engine/test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback",
-      "status": "open order-dependent failure",
-      "cause": "fails in full suite, passes in small pair; fixture/global isolation unresolved"
+      "status": "addressed on branch; full rerun pending",
+      "cause": "exact pre-admission busy 409 is now retried; independent audit reproduced the formerly failing pair as 2 passed"
     },
     {
       "test": "tests_engine/test_workspace_power_browser.py::test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback",
-      "status": "open order-dependent failure",
-      "cause": "fails after any preceding workspace test, passes alone; boundary wait added but isolation unresolved"
+      "status": "addressed on branch; full rerun pending",
+      "cause": "exact pre-admission busy 409 is now retried; target plus preceding workspace-lock test is 2 passed after removing the test-only panel suppression"
     }
   ],
   "blockers": [
@@ -150,14 +150,54 @@
     "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
     "Engine repository unreachable; no current Engine manifest/freshness claim made",
     "SCIENCE absent, not passing; DATA and RELIABILITY merge-held at the packet snapshot",
-    "Full suite not green and not exhausted at final head; exact first five failures recorded"
+    "Pre-change no-maxfail baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests; full suite not rerun after the gap fixes"
   ],
   "next_actions": [
-    "Reproduce and fix the power-browser order-dependent isolation without skipping or weakening assertions",
+    "Verify the gap-expansion diff with independent audits before any release integration",
     "Rerun the full suite at the final head in a Python 3.10 tzdata + Chromium environment without --maxfail",
     "Revalidate the integration packet and receipt before any merge",
     "Do not merge, push, arm live brokers, read credentials, call providers, or restart the runtime without owner authorization"
   ],
+  "gap_expansion": {
+    "recorded_at_utc": "2026-12-03T08:20:00Z",
+    "base_head": "99aa03ee",
+    "state": "committed on freebuff/icarus-integration-cross-agent-handoff; resolve HEAD with git log",
+    "execution_authorized": false,
+    "workstreams": [
+      {
+        "id": "bridge-dispatcher-event-gate",
+        "paths": ["icarus_bridge/executor.py", "tests_engine/test_bridge_execution_safety.py"],
+        "result": "Directly constructed unsupported Alert is rejected and journaled before broker/state access. Focused execution-safety file: 38 passed; combined bridge files: 50 passed at first implementation."
+      },
+      {
+        "id": "phone-relay-path-boundary",
+        "paths": ["icarus_engine/phone_access_proxy.py", "tests_engine/test_phone_access_proxy.py"],
+        "result": "Encoded separators, dot segments, semicolons, double encoding, controls, fragments, Unicode separator lookalikes, and absolute-form targets are rejected before auth/forwarding; safe %3A path and encoded query remain supported. Phone file: 51 passed."
+      },
+      {
+        "id": "power-busy-retry",
+        "paths": ["icarus_engine/workspace_power_ui.js", "tests_engine/test_workspace_power_browser.py", "tests_engine/test_workspace_dashboard_browser.py"],
+        "result": "Exact pre-admission busy 409 is retried up to four times with the same revisioned body and structured workspace_busy code; test-only panel suppression was removed. Power unit: 39 passed; retry browser: 2 passed (synthetic success after one busy receipt, non-busy 409, five-receipt bound); target plus preceding workspace test: 2 passed."
+      },
+      {
+        "id": "brain-inventory-evidence",
+        "paths": ["icarus_engine/brain_sync.py", "tests_engine/test_brain_sync.py"],
+        "result": "Existing pinned-tree/truncation/bounded-progress implementation rechecked, not modified: inventory selection 18 passed, 47 deselected."
+      }
+    ],
+    "full_suite_baseline": {
+      "base_head": "99aa03ee",
+      "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider",
+      "result": "4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s (1:47:25)",
+      "note": "Started before the uncommitted gap fixes were loaded; two other full-suite runs from a separate worktree were active. Isolated native validation file passed 17/17 and the power target pair passed 2/2. Python 3.10 ZoneInfo and Windows symlink failures are environment limitations. This is not a green claim and was not rerun after the fixes."
+    },
+    "next_actions": [
+      "Audit and rerun focused checks on the final uncommitted diff.",
+      "Commit only after the audit and verification are complete; commit is recorded in git log.",
+      "Rerun the full suite alone at the final commit; do not claim the baseline as acceptance evidence.",
+      "Keep canonical bus and Engine claims LOCAL_MIRROR_ONLY."
+    ]
+  },
   "commits": [
     {
       "sha": "fe4c2456d1fdf63b70b6f385fef0eb011846d81c",

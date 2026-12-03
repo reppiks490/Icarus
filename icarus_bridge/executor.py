@@ -181,6 +181,25 @@ class ExecutionEngine:
     # ── entry point ──
     def handle_alert(self, alert: Alert, *, simulated: bool = False) -> Result:
         with self._lock:
+            # The parser rejects unknown events, but callers can construct an
+            # Alert directly (admin/test/recovery paths). Never let one reach
+            # fill handling merely because it bypassed parse_alert.
+            if alert.event not in ("order_fill", "stop_update", "text"):
+                note = (f"unsupported event {alert.event!r}; expected order_fill, stop_update, or text")
+                try:
+                    rejected = alert.to_dict()
+                    rejected["raw"] = {"_rejected_event": repr(alert.event)[:120]}
+                    self.journal.add_alert(rejected, None, "skipped_unsupported_event", note)
+                except Exception:
+                    try:
+                        self._log("ERROR", f"rejected unsupported alert could not be journaled: {note}")
+                    except Exception:
+                        pass
+                try:
+                    self._log("WARN", note)
+                except Exception:
+                    pass
+                return Result("skipped_unsupported_event", note)
             self.last_alert_at = time.time()
             symbol = map_symbol(alert.ticker, self.cfg.symbol_map) if alert.ticker else None
             if alert.event == "stop_update" and not symbol and not alert.ticker:

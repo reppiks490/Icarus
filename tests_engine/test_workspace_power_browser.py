@@ -1,5 +1,6 @@
 """Real Chromium controls for independent, revisioned paper worker power."""
 import copy
+import json
 import threading
 
 import pytest
@@ -180,6 +181,74 @@ def test_starting_and_stopping_wait_for_real_http_readback(workspace_http, monke
     assert server.command_centers.profiles == profiles
     assert parent.runners["NQ"].last_price == 900 and not parent._stop.is_set()
     assert _runtime(request)["cc1"]["runtime_state"] == "OFF"
+
+
+def test_busy_power_transition_retries_before_accepting_a_receipt(workspace_http):
+    server, parent, request = workspace_http
+    revision = _runtime(request)["cc1"]["revision"]
+    busy_body = '{"detail":"Workspace is busy; retry after its current operation.","code":"workspace_busy","execution_authorized":false}'
+    receipt = json.dumps({
+        "ok": True, "paper_only": True, "execution_authorized": False,
+        "workspace": {"id": "cc1", "desired_enabled": False, "runtime_state": "OFF",
+                      "revision": revision + 1, "error": None},
+    })
+    refused = []
+
+    def busy_once(route):
+        refused.append(route.request.post_data_json)
+        if len(refused) == 1:
+            route.fulfill(status=409, content_type="application/json", body=busy_body)
+        else:
+            # Keep this retry-contract test independent of a concurrent panel
+            # lock; the real OFF transition is covered by the lifecycle tests.
+            route.fulfill(status=202, content_type="application/json", body=receipt)
+
+    with common_page(workspace_http, "cc1") as (page, _):
+        _ready(page)
+        switch = page.get_by_role("switch", name="CC1 paper workers", exact=True)
+        attempts = []
+        page.on("request", lambda req: attempts.append(req.post_data_json)
+                if req.method == "POST" and req.url.endswith("/cc1/runtime") else None)
+        page.route("**/admin/command-centers/cc1/runtime", busy_once)
+        switch.click()
+        page.wait_for_function("() => document.querySelector('[data-power-state=cc1]').textContent === 'OFF'")
+        assert len(refused) == 2
+        assert len(attempts) == 2 and attempts[0] == attempts[1]
+        assert not page.icarus_errors
+    # The synthetic retry receipt must not mutate the live fixture server.
+    assert _runtime(request)["cc1"]["runtime_state"] == "ON"
+    assert parent.runners["NQ"].last_price == 900 and not parent._stop.is_set()
+
+
+def test_power_retry_rejects_other_409_and_stops_after_five_busy_receipts(workspace_http):
+    server, parent, request = workspace_http
+    calls = []
+    mode = {"value": "revision"}
+    revision_body = ('{"detail":"Workspace power revision changed; reload before editing.",'
+                     '"execution_authorized":false}')
+    busy_body = ('{"detail":"Workspace is busy; retry after its current operation.",'
+                 '"code":"workspace_busy","execution_authorized":false}')
+
+    def refuse(route):
+        calls.append(route.request.post_data_json)
+        route.fulfill(status=409, content_type="application/json",
+                      body=busy_body if mode["value"] == "busy" else revision_body)
+
+    with common_page(workspace_http, "cc1") as (page, _):
+        _ready(page)
+        switch = page.get_by_role("switch", name="CC1 paper workers", exact=True)
+        page.route("**/admin/command-centers/cc1/runtime", refuse)
+        switch.click()
+        page.wait_for_function("() => document.querySelector('[data-power-error=cc1]').textContent.includes('revision changed')")
+        assert len(calls) == 1 and switch.is_checked()
+
+        mode["value"] = "busy"
+        switch.click()
+        page.wait_for_function("() => document.querySelector('[data-power-error=cc1]').textContent.includes('Workspace is busy')")
+        assert len(calls) == 6  # one non-retryable revision refusal, then five bounded busy tries
+        assert switch.is_checked() and not page.icarus_errors
+    assert _runtime(request)["cc1"]["runtime_state"] == "ON"
+    assert parent.runners["NQ"].last_price == 900 and not parent._stop.is_set()
 
 
 def test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback(workspace_http, monkeypatch):

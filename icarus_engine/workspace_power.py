@@ -18,9 +18,10 @@ _MAX_REVISION = 2**53 - 1
 
 
 class WorkspacePowerError(ValueError):
-    def __init__(self, status, detail):
+    def __init__(self, status, detail, *, code=None):
         self.status = status
         self.detail = detail
+        self.code = code
         super().__init__(detail)
 
 
@@ -133,7 +134,8 @@ class WorkspacePowerControls:
     @staticmethod
     def _take(stack, lock):
         if not lock.acquire(blocking=False):
-            raise WorkspacePowerError(409, "Workspace is busy; retry after its current operation.")
+            raise WorkspacePowerError(409, "Workspace is busy; retry after its current operation.",
+                                      code="workspace_busy")
         stack.callback(lock.release)
 
     def _guard_off(self, profile_id, portfolio, stack):

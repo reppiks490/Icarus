@@ -23,6 +23,26 @@ def _stop_alert(**meta):
                                             "ref": 100.0, **meta})
 
 
+def test_direct_unsupported_event_is_rejected_before_broker_or_position_state(tmp_path):
+    """A constructed Alert must not bypass the parser's event allowlist."""
+    broker = ShadowBroker({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker)
+
+    res = engine.handle_alert(Alert(event="oder_fill", ticker="QQQ", action="buy", contracts=1,
+                                    position_size=1, market_position="long",
+                                    prev_market_position="flat"))
+
+    assert res.status == "skipped_unsupported_event"
+    assert "unsupported event" in res.note
+    assert broker.position("QQQ") == 0
+    assert broker.open_orders("QQQ") == []
+    assert broker.fills == []
+    assert journal.get_state("sym:QQQ", {}) == {}
+    row = journal.recent_alerts(1)[0]
+    assert row["event"] == "oder_fill"
+    assert row["status"] == "skipped_unsupported_event"
+
+
 def test_stop_update_without_ticker_refuses_ambiguous_open_symbols(tmp_path):
     cfg, journal, engine = _engine(tmp_path, ShadowBroker({"QQQ": 100.0, "SPY": 100.0}))
     journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})

@@ -2430,7 +2430,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 try:
                     return self._json(202, workspace_power.request(p.path.split('/')[3], body))
                 except WorkspacePowerError as ex:
-                    return self._json(ex.status, {"detail": str(ex), "execution_authorized": False})
+                    error = {"detail": str(ex), "execution_authorized": False}
+                    if ex.code:
+                        error["code"] = ex.code
+                    return self._json(ex.status, error)
             if p.path == "/admin/account-connections" or p.path.startswith("/admin/account-connections/"):
                 if account_connections is None:
                     return self._json(503, {"detail": "account connections module unavailable", "execution_authorized": False})
