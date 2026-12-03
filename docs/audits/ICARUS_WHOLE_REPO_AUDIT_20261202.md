@@ -7,7 +7,8 @@ commit `92e68e6f`; base `47c1ab68`). Codex-facing handoff:
 This is an offline, read-mostly audit plus bounded hardening. It is not a claim
 that every historical line was read sequentially; it is a claim that every major
 surface was inventoried, the high-risk boundaries were opened and traced, and
-the changed behavior is covered by executable tests.
+every changed behavior has an executable regression except the explicitly noted
+preview body-cap branch, which was source-reviewed only.
 
 ## Scope and method
 
@@ -135,9 +136,11 @@ architectural, or need a policy decision:
   coordination-bus validation.
 - Final full suite on audited commit
   `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
-  failed** of 4,495 collected, exit 0. The log has 4,285 `.` markers and 210
-  `s` markers; an independent `--collect-only` sum over the same paths gives
-  4,495 items. The only excluded file is the optional 88-item
+  failed** of 4,495 collected, exit 0. Preserved evidence:
+  `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.log`
+  (4,285 `.` and 210 `s` markers),
+  `..._collect_only.txt` (independent 4,495-item sum) and
+  `..._pytest_exit.txt` (`0`). The only excluded file is the optional 88-item
   `tests_engine/test_workspace_dashboard_browser.py` (no Chromium binary on
   this machine); it is not counted as a pass.
 - A separate migration smoke check opened a pre-`authenticated` alerts database:

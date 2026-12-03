@@ -34,7 +34,7 @@ rule. Concrete offline-testable defects were repaired at the bridge trust
 boundary, the unauthenticated dashboard projection, Evidence Lab status/read
 handling, GitHub-backed receipt readers, chart CSV ingestion, plant download
 settlement, preview/admin body handling and Windows test portability. The final
-current-tree run is green: **4,285 passed, 210 skipped, 0 failed of 4,495
+run on the audited code commit is green: **4,285 passed, 210 skipped, 0 failed of 4,495
 collected**, with only the optional Chromium-dependent browser file excluded.
 
 ## Exact repository state
@@ -49,17 +49,18 @@ collected**, with only the optional Chromium-dependent browser file excluded.
 | Full SHA of audited code | `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682` |
 | Documentation package commit | `a3742b29` — `Document the ICARUS audit and publish a Codex handoff` |
 | Branch tip | run `git log -1 --oneline`; later evidence/export commits follow the documentation package |
-| Transportable export | `docs/handoffs/icarus-whole-repo-audit-20261203.patch` — a `git format-patch` series from `47c1ab68`; apply with `git am` in a clean checkout at that base |
+| Transportable export | `docs/handoffs/icarus-whole-repo-audit-20261203.patch` — a single `git diff` from `47c1ab68`; apply with `git apply --index` in a clean checkout at that base |
 | Remote | no Git remote is configured in this worktree; the branch is local and was not pushed or merged |
 | Reserved files | `pyproject.toml`, `.github/workflows/test.yml`, `LICENSE.md`, `README.md` were not modified |
 | Execution state | live arming disabled; no provider call, credential use, merge, push or canonical-bus write |
 
 If Codex is running against this same workspace, use the worktree and branch
 above. If it is running elsewhere, the export patch can be copied to a clean
-checkout of `47c1ab68` and applied with `git am < icarus-whole-repo-audit-20261203.patch`.
-The patch preserves the audit/documentation commits but not the final export
-commit that carries the patch file itself. This handoff makes no claim that a
-remote contains the branch; the audit did not authorize or perform a push.
+checkout of `47c1ab68` and applied with `git apply --index < icarus-whole-repo-audit-20261203.patch`.
+The patch preserves the audited content but not the commit objects; use the
+branch in this worktree when commit history is required. The export patch does
+not include itself. This handoff makes no claim that a remote contains the
+branch; the audit did not authorize or perform a push.
 
 ## What was audited
 
@@ -146,9 +147,13 @@ PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
 ```
 
 Result on audited code commit `ea4a79d2`: **4,285 passed, 210 skipped, 0 failed;
-4,495 collected; exit 0.** The progress log contains 4,285 `.` markers and 210
-`s` markers; an independent `--collect-only` sum over the same paths gives
-4,495 test items. The initial collection was 4,581 including the optional
+4,495 collected; exit 0.** The preserved evidence at
+`docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.log`
+contains 4,285 `.` markers and 210 `s` markers; the preserved
+`..._collect_only.txt` independently sums to 4,495 test items. The COMPLETE
+record keeps its historical timestamp; the
+`20261203T013313Z-update-final-audit-evidence` event is the final verification
+timestamp. The initial collection was 4,581 including the optional
 88-item Playwright file; 4,581 - 88 = 4,493, and the final count includes two
 added bridge regressions (4,493 + 2 = 4,495). The browser file was not run and
 is not counted as passing. The documentation commit `a3742b29` changed no code;
@@ -249,6 +254,10 @@ marker counts and `--collect-only` as above, or rerun without redirection.
 | `coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json` | Claim record |
 | `coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json` | Original completion record (keeps its original timestamp) |
 | `coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json` | Post-completion UPDATE with final audited code commit, counts, reconciliation and export/file references |
+| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.log` | Raw final pytest progress: 4,285 `.` and 210 `s` markers |
+| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt` | Independent collect-only sum: 4,495 items |
+| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt` | Full-suite exit status `0` |
+| `docs/handoffs/icarus-whole-repo-audit-20261203.patch` | Transportable single-diff export from base `47c1ab68` |
 | `coordination/bus/summaries/freebuff-20261201-data-worker-1.json` | Machine-readable summary and blockers |
 | `coordination/bus/sessions/freebuff-20261201-data-worker-1.json` | Session identity and capabilities |
 | `tests_engine/test_bridge.py` | Bridge/auth/public/dashboard regressions |
