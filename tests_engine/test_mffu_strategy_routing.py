@@ -109,16 +109,19 @@ def test_asset_runner_emits_only_live_strategy_proposals_and_never_authorizes():
     json.dumps(observed, allow_nan=False)
 
 
-def test_admin_cancel_is_emitted_even_outside_live_bar_capture():
+def test_runtime_admin_cancel_reaches_sink_outside_live_bar_capture():
     observed = []
     runner = _runner_for_intent_capture(observed.append)
+    runner._strategy_intent_bar_ts = None
+    runner.em = Emulator()
+    runner.em.entry("Long", 1, 1)
+    runner.strat = SimpleNamespace(
+        paused=False, w_slot_queue=[], tod_hour_queue=[], rate_pend_dir=1, rate_pend_bar=12,
+    )
     runner.set_strategy_intent_sink(observed.append)
 
-    runner._on_strategy_order_intent({
-        "source": "ICARUS_ADMIN",
-        "method": "cancel_pending_entries",
-        "args": {"entry_ids": ["Long"]},
-    })
+    with runner.lock:
+        assert runner._cancel_pending_entries() == 1
 
     assert len(observed) == 1
     assert observed[0]["source"] == "ICARUS_ADMIN"
