@@ -1,0 +1,33 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T052815Z-complete-parallel-hardening",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "at_utc": "2026-12-03T05:28:15Z",
+  "type": "COMPLETE",
+  "phase": "parallel-bridge-feed-workspace-hardening",
+  "summary": "Parallel hardening pass terminal at 171d4edd. Bridge exits now require correct side, quantity, geometry and broker visibility; bracket receipts require live stop/limit legs; invalid legs are canceled before covering; duplicate entries restore protection; failed stop updates flatten or clear stale state; residual orders gate flat cleanup. Feed session policy is shared by native and aggregated reads, Yahoo/event values stay finite and fresh, and workspace scoped requests retry only the pre-admission busy receipt. Paper/shadow and execution_authorized=false remain unchanged. Local mirror only.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_bridge/executor.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_bridge/models.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/feeds/bars.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/feeds/yahoo.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/events/calendar.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/workspace-client.js"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_bridge_execution_safety.py"}
+  ],
+  "dependencies": ["freebuff-20261201-integration-worker-4"],
+  "evidence": [
+    "Commits 7da2f192, 3c4d0a43, d0fd4f5f, 19f3a724, 49a9e34f, 171d4edd",
+    "Final focused bridge/feed/client run: 204 passed, 104 skipped, 54 subtests",
+    "Final targeted post-fix run: 75 passed",
+    "Parallel browser dashboard file: 88 passed; three previously failing tests now pass",
+    "Full suite at 49a9e34f: 4292 passed, 157 skipped, 5 failed, 113 subtests passed",
+    "Remaining failures: two Python 3.10 ZoneInfo restart tests and two order-dependent workspace power browser tests; stale Yahoo fixture fixed afterward",
+    "execution_authorized=false unchanged; no push, merge, broker arming, or live restart"
+  ],
+  "next_action": "Owner/lead reads the local mirror and reruns the full suite after test isolation is addressed; canonical publication waits for the unreachable bus and Engine repository.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["freebuff-20261201-integration-worker-4", "role:DATA", "role:SCIENCE", "role:RELIABILITY"]
+}

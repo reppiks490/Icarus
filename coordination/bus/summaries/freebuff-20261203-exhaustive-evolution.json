@@ -1,25 +1,25 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261203-exhaustive-evolution",
-  "completed_at_utc": "2026-12-03T03:34:58Z",
+  "completed_at_utc": "2026-12-03T05:28:15Z",
   "result": "complete",
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Completed an exhaustive bridge/feed/trainer integrity pass from 19cf67f3 through 93d570d5. The bridge now preserves or restores protective exits through rejected stop replacements, failed closes, failed resizes, partial bracket fills, and residual-order cancellation refusals; alert prices and stop geometry are finite; feed session buckets and duplicate handling are consistent; Yahoo quote arrays and stale metadata fail safe; event timestamps are strict; and qualification replay hashes include label timestamps. Execution remains paper/shadow only with execution_authorized=false. Three audits were run; all material audit findings were fixed and covered by focused regressions.",
+  "goal_result": "Completed the parallel bridge/feed/workspace hardening pass through 171d4edd. Bridge protection now validates live stop side, quantity, price geometry and broker visibility; bracket parents require live stop and take-profit legs; hidden bracket legs are canceled before cover; duplicate entries restore protection; failed stop updates flatten or clear stale state; residual orders gate flat-state cleanup. Feeds share native/aggregated session policy, Yahoo rejects stale epochs and non-finite quotes, and event surprises stay finite. Workspace scoped GET/POST retries only the server pre-admission busy receipt. Execution remains paper/shadow only with execution_authorized=false.",
   "evidence": [
-    "Commits 57cc84f9, 33558f29, ad719d98, 5510bef0, 0f84ff1b, 93d570d5 on freebuff/icarus-integration-cross-agent-handoff",
-    "Final focused run: 88 passed across test_bridge_execution_safety, test_bridge, test_bridge_security, test_bars, test_events, test_yahoo_bars",
-    "Engine-focused run: 127 passed, 104 skipped, 48 subtests passed",
-    "Bridge focused runs: 39 then 42 tests passed; shadow-broker regressions cover rejected re-anchor, rejected new-stop restore, partial bracket cover, failed resize, failed entry stop flatten, and residual cancellation refusal",
-    "Full suite before the last bridge patch: 3944 passed, 156 skipped, 5 failed, 113 subtests passed; two failures are Python 3.10 ZoneInfo restart-default tests and three are Playwright workspace-dashboard browser tests",
+    "Commits 7da2f192, 3c4d0a43, d0fd4f5f, 19f3a724, 49a9e34f, 171d4edd on freebuff/icarus-integration-cross-agent-handoff",
+    "Final focused bridge/feed/client run: 204 passed, 104 skipped, 54 subtests; final targeted post-fix run 75 passed",
+    "Full suite at 49a9e34f before the final test-only commit: 4292 passed, 157 skipped, 5 failed, 113 subtests passed in 41m52s",
+    "Full-suite failures: stale Yahoo regression fixture (fixed post-run and passing), two Python 3.10 ZoneInfo restart tests, and two workspace power browser tests that fail after a preceding browser test but pass in isolation",
+    "Three dashboard browser tests previously failing now pass; full browser file passed 88 tests at the parallel-fix commit",
     "execution_authorized=false and paper/shadow mode unchanged; no broker arming, push, merge, or live restart performed",
-    "Canonical reppiks490/icarus-owner-actions and Engine repository were unreachable; this is a local mirror record"
+    "Canonical reppiks490/icarus-owner-actions and Engine repository were unreachable; local mirror only"
   ],
   "residual_blockers": [
     "Canonical coordination bus is unreachable from this workspace; records are LOCAL_MIRROR_ONLY",
     "Icarus-engine repository is unreachable, so Engine-side manifests and freshness were not re-read",
-    "Full-suite failures: two Python 3.10 ZoneInfo America/New_York restart tests and three Playwright workspace-dashboard revision/disabled-option tests remain; they are not claimed as fixed",
-    "Full suite ran before the final small bridge patches; focused suites were rerun on the final head",
+    "Full suite is not green at 171d4edd: two Python 3.10 ZoneInfo restart tests and two workspace power browser order-dependent tests remain; the stale Yahoo fixture failure was fixed afterward and passes focused",
+    "The full suite was run at 49a9e34f, before the final test-only commit; focused suites were rerun at 171d4edd",
     "No push or merge was performed"
   ],
   "execution_authorized": false
