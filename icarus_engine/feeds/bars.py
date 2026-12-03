@@ -170,31 +170,28 @@ def merge_bars(existing: Iterable[Bar], incoming: Iterable[Bar]) -> List[Bar]:
     Grok (xAI) — 2026-09-20. Plus's chart export is a sliding window;
     merging successive Supercharts dumps accumulates history the owner already paid for.
     """
-    def index(rows: Iterable[Bar]) -> Dict[int, Bar]:
-        out: Dict[int, Bar] = {}
-        for b in rows:
-            prior = out.get(b.ts)
-            # A duplicate inside one dump is ambiguous; silently keeping the
-            # last row makes the result depend on file order. Cross-dump
-            # collisions are revisions and intentionally keep incoming-wins.
-            if prior is not None and prior != b:
-                raise ValueError(f"conflicting duplicate bars at timestamp {b.ts}")
-            out[b.ts] = b
-        return out
-
-    by = index(existing)
-    by.update(index(incoming))
+    by = _index_bars(existing)
+    by.update(_index_bars(incoming))
     return [by[k] for k in sorted(by)]
+
+
+def _index_bars(rows: Iterable[Bar]) -> Dict[int, Bar]:
+    """Validate one source's duplicate timestamps before indexing it."""
+    out: Dict[int, Bar] = {}
+    for b in rows:
+        prior = out.get(b.ts)
+        # A duplicate inside one dump is ambiguous; silently keeping the
+        # last row makes the result depend on file order. Cross-dump
+        # collisions are revisions and intentionally keep incoming-wins.
+        if prior is not None and prior != b:
+            raise ValueError(f"conflicting duplicate bars at timestamp {b.ts}")
+        out[b.ts] = b
+    return out
 
 
 def _normalized_bars(rows: Iterable[Bar]) -> List[Bar]:
     """Sorted, duplicate-safe copy for feeds constructed directly in memory."""
-    by: Dict[int, Bar] = {}
-    for b in rows:
-        prior = by.get(b.ts)
-        if prior is not None and prior != b:
-            raise ValueError(f"conflicting duplicate bars at timestamp {b.ts}")
-        by[b.ts] = b
+    by = _index_bars(rows)
     return [by[k] for k in sorted(by)]
 
 
@@ -390,10 +387,7 @@ class HistoryHub:
         mintick = spec.mintick if spec else 0.25
         calendar = None
         if spec is not None:
-            try:
-                calendar = get_calendar(spec.calendar, spec.anchor_et, session=spec.session, group=spec.group)
-            except Exception:
-                calendar = None
+            calendar = get_calendar(spec.calendar, spec.anchor_et, session=spec.session, group=spec.group)
         path, _ = find_history(self.base_dir, sym, 1)
         if path is None:
             path, _ = find_history(self.base_dir, sym, 20)

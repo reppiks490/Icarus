@@ -316,6 +316,7 @@ class ExecutionEngine:
         fill_px: Optional[float] = None
         stop_seen = False
         stop_placed = False
+        stop_move_failed = False
         for act in actions:
             if act.kind == "noop":
                 continue
@@ -347,15 +348,38 @@ class ExecutionEngine:
         if stop_price is not None and fill_px and target != 0 and _sign(live_now) == _sign(target) and (current == 0 or _sign(current) != _sign(target) or alert.is_entry):
             new_stop = round_price(apply_pct(fill_px, -levels.sl_pct if target > 0 else levels.sl_pct))
             if abs(new_stop - stop_price) / max(stop_price, 1e-9) > 0.0005:
-                self.broker.cancel_orders(symbol)
+                old_stops = []
+                for oo in self.broker.open_orders(symbol):
+                    if oo.kind == "stop":
+                        old_stops.append(oo.id)
+                    elif oo.kind == "bracket":
+                        old_stops.extend(l.id for l in oo.legs if l.kind == "stop")
+                # Submit the tighter stop before removing the old one. A
+                # rejected replacement must leave the existing stop intact.
                 o = self.broker.submit_stop(symbol, "sell" if target > 0 else "buy", abs(live_now), new_stop)
                 self.journal.add_order(aid, symbol, o.side, abs(live_now), "stop", "stop", stop_price=new_stop,
                                        broker_order_id=o.id, status=o.status, note="re-anchored to fill")
                 if o.status in ("rejected", "canceled", "expired"):
-                    stop_price = None
-                    stop_placed = False
+                    stop_price = float(st.get("stop_price") or stop_price)
+                    stop_move_failed = True
                 else:
-                    stop_price = new_stop
+                    cancel_failed = False
+                    for order_id in old_stops:
+                        try:
+                            if not self.broker.cancel_order(order_id):
+                                cancel_failed = True
+                        except Exception:
+                            cancel_failed = True
+                    if cancel_failed:
+                        # Do not keep two stops; prefer the known old one.
+                        try:
+                            self.broker.cancel_order(o.id)
+                        except Exception:
+                            pass
+                        stop_price = float(st.get("stop_price") or stop_price)
+                        stop_move_failed = True
+                    else:
+                        stop_price = new_stop
         final = int(round(self.broker.position(symbol)))
         # Persist per-symbol state only when the broker agrees with what we
         # believe happened. A failed flat must not erase the state that keeps
@@ -370,7 +394,7 @@ class ExecutionEngine:
                 "entry_fill": fill_px or st.get("entry_fill") or price, "tv_ref": levels.ref_price,
                 "system": alert.system, "updated": time.time(),
             })
-        status = "executed" if final == target and (not stop_seen or stop_placed) else "partial"
+        status = "executed" if final == target and not stop_move_failed and (not stop_seen or stop_placed) else "partial"
         note = f"{current}→{target} shares ({alert.position_size:+g} contracts × {spc:.2f}); stop={stop_price}; levels={levels.source}"
         if status == "partial":
             note += f"; broker shows {final}"
@@ -426,9 +450,16 @@ class ExecutionEngine:
                 act = Action("bracket", side=side, qty=q, price=sl, take_profit=tp, purpose="bracket")
                 acts.append(act)
                 o = self._run_action(act, symbol, aid, extended)
-                if o: orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl, "status": o.status})
+                if o:
+                    orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl, "status": o.status,
+                                   "legs": [{"id": leg.id, "kind": leg.kind, "status": leg.status, "qty": leg.qty}
+                                            for leg in (o.legs or [])]})
             final = int(round(self.broker.position(symbol)))
-            bad_status = any(str(o.get("status")) in ("rejected", "canceled", "expired", "unknown") for o in orders)
+            bad_status = any(
+                str(o.get("status")) in ("rejected", "canceled", "expired", "unknown")
+                or any(str(leg.get("status")) in ("rejected", "canceled", "expired", "unknown")
+                       for leg in o.get("legs", []))
+                for o in orders)
             if final == target and not bad_status:
                 self._set_sym_state(symbol, {"side": "long" if target > 0 else "short", "shares": target, "stop_price": sl,
                                              "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
@@ -436,8 +467,54 @@ class ExecutionEngine:
                                              "updated": time.time(), "mode": "bracket"})
                 return Result("executed", f"brackets placed: {legs} sl={sl}", acts, orders, symbol, target)
             if final != 0 and _sign(final) == _sign(target):
+                cover_price = sl
+                if bad_status:
+                    covered = sum(float(leg.get("qty") or 0) for o in orders for leg in o.get("legs", [])
+                                  if leg.get("kind") == "stop"
+                                  and str(leg.get("status")) in ("accepted", "new"))
+                    if covered > abs(final) + 1e-9:
+                        # A resting stop larger than the actual position can
+                        # open a reverse position when hit. Flatten rather than
+                        # leave an over-hedged exit.
+                        cover_price = None
+                        try:
+                            close = self.broker.close_position(symbol)
+                            if close is not None:
+                                close = self.broker.wait_filled(close.id, 15.0)
+                            if abs(float(self.broker.position(symbol))) < 1e-9:
+                                self._set_sym_state(symbol, {})
+                                return Result("partial", f"bracket leg failed; flattened over-covered {final} shares",
+                                              acts, orders, symbol, 0)
+                        except Exception:
+                            pass
+                    uncovered = max(0.0, abs(final) - covered)
+                    cover = None
+                    try:
+                        if uncovered:
+                            cover = self.broker.submit_stop(symbol, "sell" if final > 0 else "buy", uncovered, sl)
+                    except Exception:
+                        cover = None
+                    if uncovered and (cover is None or cover.status in ("rejected", "canceled", "expired", "unknown")):
+                        # A partial bracket fill without a live stop is naked;
+                        # flatten the actual shares instead of recording a
+                        # stop that does not exist.
+                        cover_price = None
+                        try:
+                            close = self.broker.close_position(symbol)
+                            if close is not None:
+                                close = self.broker.wait_filled(close.id, 15.0)
+                            if abs(float(self.broker.position(symbol))) < 1e-9:
+                                self._set_sym_state(symbol, {})
+                                return Result("partial", f"bracket leg failed; flattened {final} unprotected shares",
+                                              acts, orders, symbol, 0)
+                        except Exception:
+                            pass
+                    elif uncovered:
+                        self.journal.add_order(aid, symbol, cover.side, uncovered, "stop", "cover",
+                                               stop_price=sl, broker_order_id=cover.id, status=cover.status,
+                                               note="cover for partial bracket fill")
                 self._set_sym_state(symbol, {"side": "long" if final > 0 else "short", "shares": final,
-                                             "stop_price": None if bad_status else sl,
+                                             "stop_price": cover_price,
                                              "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
                                              "entry_fill": ref, "tv_ref": levels.ref_price, "system": alert.system,
                                              "updated": time.time(), "mode": "bracket"})
@@ -554,16 +631,19 @@ class ExecutionEngine:
                             status = "unknown"
                     remaining = float(self.broker.position(symbol))
                     confirmed_flat = abs(remaining) < 1e-9
+                    cancel_ok = True
                     if confirmed_flat:
                         try:
                             out["cancelled"] += self.broker.cancel_orders(symbol)
                         except Exception as ex:
                             out["cancel_error"] = str(ex)
+                            cancel_ok = False
                     out["closed"].append({"symbol": symbol, "qty": p["qty"], "order": o.id if o else None,
-                                          "remaining": remaining, "confirmed_flat": confirmed_flat})
+                                          "remaining": remaining, "confirmed_flat": confirmed_flat,
+                                          "protection_cleared": cancel_ok})
                     self.journal.add_order(None, symbol, "sell" if p["qty"] > 0 else "buy", abs(p["qty"]), "market",
                                            "flatten", broker_order_id=o.id if o else "", status=status, note=reason)
-                    if not confirmed_flat or status in ("rejected", "canceled", "expired", "unknown"):
+                    if not confirmed_flat or not cancel_ok or status in ("rejected", "canceled", "expired", "unknown"):
                         failed_symbols.add(symbol)
                 except Exception as ex:
                     out["closed"].append({"symbol": symbol, "error": str(ex)})

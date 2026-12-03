@@ -235,3 +235,84 @@ def test_bracket_reduction_is_not_reported_as_an_executed_order(tmp_path):
 
     assert res.status == "journaled", res.note
     assert res.orders == []
+
+
+
+def test_re_anchor_rejection_keeps_the_existing_stop(tmp_path):
+    class RejectTighter(ShadowBroker):
+        def submit_market(self, symbol, side, qty, *, extended=False):
+            # Quote 100, fill 102 so the fill-based re-anchor differs from the
+            # initial quote-based stop.
+            o = self._new(symbol, side, qty, "market")
+            self._fill(o, 102.0)
+            self.prices[symbol] = 102.0
+            return o
+
+        def submit_stop(self, symbol, side, qty, stop_price):
+            if stop_price > 95.0:
+                return BrokerOrder(id="rejected-tighter", symbol=symbol, side=side, qty=qty,
+                                   kind="stop", status="rejected", stop_price=stop_price)
+            return super().submit_stop(symbol, side, qty, stop_price)
+
+    broker = RejectTighter({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert [o.stop_price for o in stops] == [95.0]
+    assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
+
+
+def test_partial_bracket_leg_failure_places_a_cover_stop(tmp_path):
+    class RejectSecondStopLeg(ShadowBroker):
+        def submit_bracket(self, symbol, side, qty, take_profit, stop_loss):
+            order = super().submit_bracket(symbol, side, qty, take_profit, stop_loss)
+            if len([o for o in self._orders.values() if o.kind == "bracket"]) == 2:
+                order.legs[1].status = "rejected"
+            return order
+
+    broker = RejectSecondStopLeg({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker, execution_mode="bracket",
+                                   sizing_mode="fixed_shares", fixed_shares_per_contract=10,
+                                   max_position_shares=40)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=4,
+                  position_size=4, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert sum(o.qty for o in stops) == 40
+    assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
+
+
+
+def test_flatten_all_keeps_state_when_residual_orders_cannot_be_canceled(tmp_path):
+    class CancelRefused(ShadowBroker):
+        def close_position(self, symbol):
+            q = self.position(symbol)
+            if abs(q) < 1e-9:
+                return None
+            order = self._new(symbol, "sell" if q > 0 else "buy", abs(q), "market")
+            self._fill(order, self.prices.get(symbol, 100.0))
+            return order
+
+        def cancel_orders(self, symbol=None):
+            raise RuntimeError("cancel endpoint unavailable")
+
+    broker = CancelRefused({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    out = engine.flatten_all("test")
+
+    assert out["failed"] == ["QQQ"]
+    assert out["closed"][0]["protection_cleared"] is False
+    assert journal.get_state("sym:QQQ")["shares"] == 10
