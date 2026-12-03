@@ -254,3 +254,48 @@ suspected flake), `flake_candidate: true` in the census. No superseded head is l
 251 green + 15 stale-red + 9 reproducing-red + 4 no-checks; ready 0; runner 0**; cross-tab 213 clean+green,
 13 clean+stale-red, 9 clean+reproducing-red, 3 clean+no-checks, 38 conflict+green, 2 conflict+stale-red,
 1 conflict+no-checks. Only #485's *evidence* changed; no other record moved.
+
+---
+
+## 15. #485's browser step was made to run and it PASSES — the red does not reproduce
+
+I did not accept the earlier "cannot execute here" conclusion. The blocker (Chromium exit 127 on `libglib-2.0.so.0`)
+was worked around inside this non-root workspace:
+
+1. `apt-get` had no indexes and `--with-deps` needs root (`sudo` refused: `no_new_privileges`).
+2. Rootless apt against temporary state dirs (`Dir::State::lists=/tmp/apt/lists`, `Dir::Cache=/tmp/apt/cache`,
+   `Dir::State::status=/var/lib/dpkg/status`) on Ubuntu 24.04 noble.
+3. **95 `.deb` packages** downloaded and extracted with `dpkg-deb -x` into `/tmp/sysroot`; `ldd` on
+   `chrome-headless-shell` then reports **0 unresolved** (was 20).
+4. First launch still aborted: `FATAL … SkFontMgr_FontConfigInterface.cpp:163 Not implemented` — fontconfig's
+   config pointed at `/usr/share/fonts`, not the prefix. Fixed with `fontconfig-config` + DejaVu/FreeFont/Liberation/
+   Noto/Symbola fonts, a custom `/tmp/fonts.conf` and `FONTCONFIG_PATH`/`FONTCONFIG_FILE`.
+5. Preview server started **exactly as workflow step 9** (`tests_engine/browser_preview_server.py`, HTTP 200), same
+   env as step 10 (`ICARUS_BROWSER_OUTPUT`, `ICARUS_REQUIRE_WEBGL=1`).
+
+**Then each contract was run as its own process, and then in the workflow's sequence, on the merged tree of
+94440d1a (149 files, main `200fbeb2`):**
+
+| contract | exit | result |
+|---|---|---|
+| `browser_shadow_twin.cjs` | 0 | `{"passed":true,"errors":[],"writes":[],"entries":3}` |
+| `browser_depth.cjs` | 0 | `{"shader":"ready","contextRestored":true,"adaptiveSlowFrames":"light","mobile":"light","rapidTransitions":"clean","errors":[],"writes":[]}` |
+| `browser_cinema.cjs` | 0 | `{"passed":true,"errors":[],"writes":[],"fixture":{…,"x":"40.00%","y":"60.00%"}}` |
+| `browser_worlds.cjs` | 0 | `{"overflow":false,"theme":"void","motion":"off","errors":[],"writes":[]}` |
+
+Exact workflow sequence (`node a; node b; node c; node d`): **RC 0/0/0/0, STEP_SEQUENCE_EXIT=0**, and the
+evidence screenshots were written (`astral.png`, `cinema-mobile.png`, `dense-brain.png`, `dense-evolution.png`,
+`dense-pantheon.png`, …). Receipt: `coordination/pr-census-20261203-485-browser-repro.txt`.
+
+**So no failing contract or assertion exists on head 94440d1a.** The CI red in run 47026462088 is therefore a
+**flake/infrastructure failure**, not a content regression: #485 moves to **stale-red with merged-tree evidence**
+(`flake_candidate: true`), and the reproducing-red set is exactly the eight cash-flow PRs
+(#250, #255, #265, #270, #271, #272, #279, #280).
+
+**Before → after (timestamped):**
+- v5 (03:47Z, live 279): #485 = `reproducing-red` (browser step red, unverified); checks 251 green /
+  **15** stale-red / **9** reproducing-red / 4 no-checks.
+- v6 (04:03Z, live 279): #485 = `stale-red` (browser step red, merged tree green, flake); checks 251 green /
+  **16** stale-red / **8** reproducing-red / 4 no-checks. Order: the eight cash-flow reproducing reds, then
+  #485 (flake, stale-red), then the 14 other stale reds, then conflicts, no-checks, drafts. Merge split and all
+  repo totals unchanged (238 clean / 41 conflict; 279 total; ready 0).

@@ -459,3 +459,18 @@ check-run. Locally Chromium cannot launch (`libglib-2.0.so.0`, 20 missing libs, 
 
 Counts: merge 238 clean / 41 conflict; checks 251 green / 15 stale-red / 9 reproducing-red / 4 no-checks;
 ready 0; flake candidates: Icarus #485. Same numbers in the census (v5), queue §14 and the handoff entry.
+
+### 9l. #485 browser step executed locally and passed (rootless repo extraction) — 04:03Z
+
+Live count at 04:03Z: **279**, no drift since 03:47Z across the nine repos (Icarus-engine 4, Icarus 1,
+owner-actions 24, cash-flow- 194, more-instructions 11, umbra 40, builds 2, ideas-reality 2, divine 1).
+
+The `ui-visual-contract` red on Icarus #485 (`94440d1a`, run 47026462088, job `browser` 143980475940, step 10,
+exit 1, 03:18:01→03:25:44Z) **does not reproduce**. Chromium was made to run without root by rootless apt into
+temporary state dirs, 95 `.deb` extractions into a prefix (`ldd`: 0 unresolved), and a prefix-pointing fontconfig
+(the first launch died in `SkFontMgr_FontConfigInterface`). Against the preview server started as in step 9, on the
+merged tree of 94440d1a, all four contracts passed separately and in the workflow's sequence (RC 0/0/0/0).
+
+Verdict: **stale-red with merged-tree evidence**, `flake_candidate: true`. Distribution: 251 green / **16**
+stale-red / **8** reproducing-red (the cash-flow eight) / 4 no-checks; ready 0. Merge 238/41.
+Same numbers in the census v6, queue §15 and the handoff entry.

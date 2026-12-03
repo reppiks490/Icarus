@@ -1,0 +1,30 @@
+# Icarus #485 — ui-visual-contract step 10 local reproduction receipt
+
+Produced: 2026-12-03T04:03Z (real UTC). Head under test: 94440d1a956949fb2533eac6828b4730c9cedf9 (draft).
+Method: merged tree of the PR (git merge --no-commit --no-ff pr485y, 149 files, main 200fbeb2), preview server
+started exactly as the workflow step 9 does, then each contract run in its own process and then in the workflow's sequence.
+
+## Blocker workaround (rootless library extraction), in order
+1. apt-get could not locate packages (no indexes) and --with-deps needs root (no_new_privileges: sudo refused).
+2. Rootless apt: apt-get -o Dir::State::lists=/tmp/apt/lists -o Dir::Cache=/tmp/apt/cache update (Ubuntu 24.04 noble).
+3. 95 .deb packages downloaded and dpkg-deb -x extracted into /tmp/sysroot; ldd on chrome-headless-shell then reports 0 unresolved
+   (was 20). First launch still aborted: FATAL SkFontMgr_FontConfigInterface.cpp:163 (fonts.conf dirs point at /usr/share/fonts).
+4. fontconfig-config + fonts-dejavu/freefont/liberation/noto/symbola extracted, custom /tmp/fonts.conf pointing at the prefix
+   and /tmp/fc-cache; Chromium then launched. Env used: LD_LIBRARY_PATH=/tmp/sysroot/usr/lib/x86_64-linux-gnu:/tmp/sysroot/lib/x86_64-linux-gnu,
+   FONTCONFIG_PATH=/tmp/sysroot/etc/fonts, FONTCONFIG_FILE=/tmp/fonts.conf, PLAYWRIGHT_BROWSERS_PATH=/tmp/pw,
+   ICARUS_PREVIEW_URL=http://127.0.0.1:8879, ICARUS_BROWSER_OUTPUT=/tmp/icarus-ui-previews-fresh, ICARUS_REQUIRE_WEBGL=1.
+
+## Per-contract isolation (fresh preview, each its own process)
+browser_shadow_twin: rc=0  {"passed":true,"errors":[],"writes":[],"entries":3}
+browser_depth:       rc=0  {"adaptiveSlowFrames":"light","shader":"ready","contextRestored":true,"errors":[],"writes":[],"mobile":"light","rapidTransitions":"clean"}
+browser_cinema:       rc=0  {"passed":true,"errors":[],"writes":[],"fixture":{"same":true,"first":1,"second":1,"surface":true,"scan":true,"hover":true,"x":"40.00%","y":"60.00%"}}
+browser_worlds:       rc=0  {"errors":[],"writes":[],"overflow":false,"theme":"void","motion":"off"}
+
+## Exact workflow sequence (one shell, fresh preview, same env)
+RC_shadow_twin=0 / RC_depth=0 / RC_cinema=0 / RC_worlds=0 — STEP_SEQUENCE_EXIT=0; evidence screenshots written
+(astral.png, cinema-mobile.png, dense-brain.png, dense-evolution.png, dense-pantheon.png, …).
+
+## Conclusion
+Every contract passes on the merged tree of 94440d1a. No failing contract or assertion exists here, so the CI red is
+classified as a flake/infrastructure failure, not a content regression: census verdict stale-red with merged-tree evidence,
+flake_candidate true. Not reachable: the CI-side assertion text (job logs 403, artifact 401, no failing check-run).

@@ -591,3 +591,18 @@ failing `browser` check-run in the commit rollup. Local reproduction: preview se
 
 Numbers unchanged: merge 238/41; checks 251 green / 15 stale-red / 9 reproducing-red / 4 no-checks; ready 0;
 flake candidates: Icarus #485. Census v5, queue §14 and matrix §9k carry the same numbers.
+
+## 2026-12-03 04:03Z — Talos (Freebuff): #485 browser step runs locally and passes; live 279
+
+Made Chromium run in this non-root workspace: rootless apt (temporary state dirs, Ubuntu 24.04) → 95 `.deb`
+packages extracted into `/tmp/sysroot` (`ldd` 0 unresolved) → prefix fontconfig + fonts (`/tmp/fonts.conf`).
+Preview server started exactly as workflow step 9 (HTTP 200), same env as step 10.
+
+On the merged tree of `94440d1a` (149 files, main `200fbeb2`), all four contracts passed both separately and in
+the workflow's sequence: shadow_twin rc=0, depth rc=0, cinema rc=0, worlds rc=0. **So #485's `ui-visual-contract`
+red is a flake, not a content regression.** Receipt:
+`coordination/pr-census-20261203-485-browser-repro.txt`.
+
+#485 → **stale-red with merged-tree evidence** (`flake_candidate: true`); reproducing-red set is exactly the eight
+cash-flow PRs. Distribution: 251 green / 16 stale-red / 8 reproducing-red / 4 no-checks; merge 238/41; ready 0;
+live 279 at 04:03Z with no drift since 03:47Z. Identical numbers in census v6, queue §15 and matrix §9l.

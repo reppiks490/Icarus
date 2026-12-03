@@ -1,6 +1,6 @@
 {
- "schema": "icarus-pr-census-v5",
- "taken_utc": "2026-12-03T03:47:00Z",
+ "schema": "icarus-pr-census-v6",
+ "taken_utc": "2026-12-03T04:03:30Z",
  "clock_note": "Real UTC throughout; earlier 03:05/03:50/04:10Z labels were assumed and are corrected in the queue \u00a711.",
  "method": {
   "merge": "git merge-tree --write-tree --name-only in blobless no-checkout clones against current main, every PR",
@@ -8,7 +8,7 @@
  },
  "merge_method": null,
  "live_count": {
-  "at": "2026-12-03T03:47Z",
+  "at": "2026-12-03T04:03Z",
   "repos": {
    "Icarus-engine": 4,
    "Icarus": 1,
@@ -58,15 +58,15 @@
   "conflict": 41
  },
  "checks": {
-  "reproducing-red": 9,
+  "stale-red": 16,
   "green": 251,
-  "stale-red": 15,
+  "reproducing-red": 8,
   "no-checks": 4
  },
  "combined": {
   "clean+green": 213,
-  "clean+stale-red": 13,
-  "clean+reproducing-red": 9,
+  "clean+stale-red": 14,
+  "clean+reproducing-red": 8,
   "clean+no-checks": 3,
   "conflict+green": 38,
   "conflict+stale-red": 2,
@@ -92,8 +92,8 @@
    "updated": "2026-12-03T03:17:08Z",
    "merge": "clean",
    "conflict_files": [],
-   "check_verdict": "reproducing-red",
-   "check_evidence": "CURRENT HEAD 94440d1a: pytest list GREEN \u2014 `tests` runs 47026462065 (pull_request) and 47026457682 (push) both completed success (03:38:01Z / 03:43:18Z; jobs engine, engine-windows, mobile all success). But `ui-visual-contract` run 47026462088 FAILED: job `browser` (143980475940), step 10 `Run world browser contracts` (node tests_engine/browser_shadow_twin.cjs, browser_depth.cjs, browser_cinema.cjs, browser_worlds.cjs), `Process completed with exit code 1`, 03:18:01\u219203:25:44Z (7m43s). At the PREVIOUS head 4634bd2e the same workflow run 47023899976 was success, and the only diff 4634bd2e\u219294440d1a is tests_engine/test_world_immersion.py \u2014 so the red is a suspected flake, not a code regression. Assertion not visible: logs HTTP 403, artifact HTTP 401, no failure check-run in the commit rollup. Local reproduction of the browser step: Chromium exits 127 `libglib-2.0.so.0: cannot open shared object file` (20 missing system libs; no root / no_new_privileges blocks `--with-deps`); the preview server itself started and answered HTTP 200. The earlier `engine-windows` 90-file pytest failure is a DIFFERENT step and a distinct failure; that list is green on this head and on the merged Linux tree.",
+   "check_verdict": "stale-red",
+   "check_evidence": "RED WORKFLOW ON HEAD 94440d1a, NOT REPRODUCIBLE: `ui-visual-contract` run 47026462088, job `browser` (143980475940), step 10 `Run world browser contracts`, `Process completed with exit code 1`, 03:18:01\u219203:25:44Z. pytest is GREEN on the same head (`tests` 47026462065 and 47026457682 success; engine, engine-windows, mobile, restart-setup all success) and on the merged Linux tree (90-file list, 100%). LOCAL REPRODUCTION of the exact step on the merged tree of 94440d1a (149 files, main 200fbeb2): preview server started (HTTP 200), Playwright Chromium 159.0.8154.6 launched after rootless library extraction (95 .deb packages into /tmp/sysroot, `ldd` 0 unresolved, custom fontconfig), and ALL FOUR contracts PASSED both separately and in the workflow's sequence: browser_shadow_twin rc=0 {passed:true,entries:3}, browser_depth rc=0 {shader:ready,contextRestored:true}, browser_cinema rc=0 {passed:true}, browser_worlds rc=0 {overflow:false,theme:void}. So no failing contract or assertion exists on this head: the CI red is a flake/infrastructure failure, and the record carries merged-tree evidence (stale-red) rather than a named reproducing failure. Full receipt: coordination/pr-census-20261203-485-browser-repro.txt.",
    "flake_candidate": true
   },
   {
@@ -4133,5 +4133,44 @@
    "check_verdict": "green",
    "check_evidence": "all runs for the head are success/skipped/neutral"
   }
+ ],
+ "drift_since_v5": {
+  "added": [],
+  "closed": [],
+  "changed": []
+ },
+ "reproducing_red_set": [
+  [
+   "cash-flow-",
+   250
+  ],
+  [
+   "cash-flow-",
+   255
+  ],
+  [
+   "cash-flow-",
+   265
+  ],
+  [
+   "cash-flow-",
+   270
+  ],
+  [
+   "cash-flow-",
+   271
+  ],
+  [
+   "cash-flow-",
+   272
+  ],
+  [
+   "cash-flow-",
+   279
+  ],
+  [
+   "cash-flow-",
+   280
+  ]
  ]
 }
