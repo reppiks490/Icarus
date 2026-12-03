@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import signal
 from pathlib import Path
 import shutil
@@ -139,6 +140,43 @@ def _repo_importable():
                 pass
 
 
+_SCRIPT_SRC = re.compile(
+    r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE | re.DOTALL
+)
+
+
+def browser_entrypoint(root: Path) -> tuple[Path, str]:
+    """The script ``web/index.html`` actually loads, else the shipped ``app.js``.
+
+    A gate that hardcodes one filename can disagree with the page it gates. The
+    shipped page loads ``./app.js``; fixture trees predate ``index.html`` and
+    write ``app.js`` directly, so the fallback keeps their contract. When the
+    page names its entrypoint, follow the page — including a future rename —
+    and refuse a page that loads anything from outside ``web/``.
+    """
+    web = root / "web"
+    index = web / "index.html"
+    if index.is_file():
+        try:
+            html = index.read_text(encoding="utf-8")
+        except OSError:
+            html = ""
+        for src in _SCRIPT_SRC.findall(html):
+            if src.startswith(("http://", "https://", "//", "data:", "#")):
+                continue
+            relative = src.split("?", 1)[0].split("#", 1)[0]
+            if not relative:
+                continue
+            candidate = (web / relative).resolve()
+            try:
+                candidate.relative_to(web.resolve())
+            except ValueError:
+                continue
+            if candidate.is_file():
+                return candidate, candidate.name
+    return web / "app.js", "app.js"
+
+
 def _purge_discovered_modules(root: Path | None = None) -> None:
     """Drop test modules imported from another tree or from deleted trees.
 
@@ -231,9 +269,11 @@ def main() -> int:
     if unsafe:
         print(f"FAIL: unsafe symlinked JavaScript path: {unsafe[0]}", flush=True)
         return 2
-    # index.html loads app.js; test-only trees must not pass the browser gate.
-    if not web.is_dir() or not (web / "app.js").is_file():
-        print("FAIL: expected app.js browser entrypoint missing", flush=True)
+    # The gate follows index.html's own entrypoint; test-only trees must not pass
+    # the browser gate, and a page that loads a missing or outside script fails.
+    entrypoint, entrypoint_name = browser_entrypoint(ROOT)
+    if not entrypoint.is_file():
+        print(f"FAIL: expected {entrypoint_name} browser entrypoint missing", flush=True)
         return 2
     try:
         js_sources = discover_js_sources(web)

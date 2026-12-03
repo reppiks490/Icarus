@@ -1,0 +1,716 @@
+[
+ {
+  "pr": 250,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_dashboard_entrypoint.py",
+    "exit": 1,
+    "verdict": "FAILED (failures=1)",
+    "reason": "FAIL: expected app.js browser entrypoint missing"
+   }
+  ]
+ },
+ {
+  "pr": 255,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_integration_gate_nested_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: expected app.js browser entrypoint missing"
+   }
+  ]
+ },
+ {
+  "pr": 265,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpkx1xjzfx/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmptmlroh9a/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   }
+  ]
+ },
+ {
+  "pr": 270,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmprmyzmj2f/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_sources.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: bad.mjs: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmp_kp01g4n/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_real_subprocess.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   }
+  ]
+ },
+ {
+  "pr": 271,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmp2av1zuse/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_sources.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: bad.mjs: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpc3str8m_/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_real_subprocess.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   }
+  ]
+ },
+ {
+  "pr": 272,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpgq4qv_eh/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_sources.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: bad.mjs: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpzdv81nht/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_symlink_directory.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpa01yuhh1/web/modules"
+   }
+  ]
+ },
+ {
+  "pr": 279,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpux3vx7_f/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_sources.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: bad.mjs: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpmr9t9i7f/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_real_subprocess.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_symlink_directory.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmp7eq5_hj9/web/modules"
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_symlink_node_test.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpujfj4_mm/web/omitted.test.cjs"
+   }
+  ]
+ },
+ {
+  "pr": 280,
+  "merge_exit": 0,
+  "tests": [
+   {
+    "file": "products/revenue_recovery/backend/test_gate_auxiliary_source_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpw6lrwa71/web/helper.js"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_main_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: app.js: exceeded 600s timeout"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_popen_success.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_posix_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_real_timeout.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_discovery.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_recursive_sources.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: bad.mjs: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_taskkill_nonzero_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_cleanup.py",
+    "exit": 0,
+    "verdict": "OK (skipped=2)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_error_contract.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/backend/test_gate_windows_native_tree.py",
+    "exit": 0,
+    "verdict": "OK (skipped=1)",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_entrypoint_symlink.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmpstmiwnq5/web/app.js"
+   },
+   {
+    "file": "products/revenue_recovery/test_gate_real_subprocess.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/test_process_tree_containment.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": ""
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_nested_browser_syntax.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: JavaScript syntax: invalid.js: exit 1"
+   },
+   {
+    "file": "products/revenue_recovery/tests/test_gate_symlink_directory.py",
+    "exit": 0,
+    "verdict": "OK",
+    "reason": "FAIL: unsafe symlinked JavaScript path: /tmp/tmp0uwepved/web/modules"
+   }
+  ]
+ }
+]

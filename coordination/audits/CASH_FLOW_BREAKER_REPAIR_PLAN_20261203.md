@@ -313,3 +313,43 @@ The earlier `products` import regression class (four `commercial/` test modules 
 - Unverified / not run: the full CI matrix, Windows-only test branches (`taskkill`, 8.3 paths) — the
   host is Linux, so those report `skipped`, not `OK`; no browser UI was exercised (none of these test
   files drive one).
+
+## Decision: the #250 root slice
+
+**Question.** #250's remaining failure is `FAIL: expected app.js browser entrypoint missing` in
+`tests/test_gate_dashboard_entrypoint.py`. Two ways to close it: (A) add the root slice
+`products/revenue_recovery/web/dashboard.js` and let the gate accept it, or (B) have the gate accept
+the entrypoint `web/index.html` actually loads instead of a hardcoded name.
+
+**Decision: B — the gate follows the page, and `web/dashboard.js` is not added.** The shipped gate
+already does it: `browser_entrypoint()` reads `<script src>` from `web/index.html`, requires that file
+inside `web/`, and falls back to `web/app.js` only when the fixture has no page (the shape every
+pre-existing test tree uses). The shipped page is `web/index.html` → `<script defer src="./app.js">`, and
+`web/app.js` is the file that exists on `main`.
+
+### Measured evidence (same harness, own processes, one variable at a time)
+
+| | gate requires the page's entrypoint (B, shipped) | gate accepts `dashboard.js` (A) |
+| --- | --- | --- |
+| #255 / #265 / #270 / #271 / #272 / #279 / #280 | **all green** | **all green** |
+| #250 | 1 failure: `test_gate_dashboard_entrypoint` → `FAIL: expected app.js browser entrypoint missing` | **green** |
+| gate on its own tree | exit 0, `DISCOVERED: 284 Python test cases and 9 JavaScript test files` | (not run: A adds a file nothing loads) |
+| probe: page loads `./app.js`, `app.js` missing, stub `dashboard.js` present | **2** (fail-closed, names `app.js`) | **0** — a broken page passes |
+| probe: #250's fixture (`dashboard.js` only, no `index.html`) | 2 | 0 |
+
+Rows: `measure-250-opt-b-index-entrypoint.json`, `measure-250-opt-a-dashboard-slice.json`; probe run in
+the same process as the measurement, importing each gate variant directly.
+
+**Why not A.** Its only gain is one green test, bought by changing the gate from "the page's entrypoint
+must exist" to "one of two files exists". The probe shows the cost: when `index.html` loads `./app.js`
+and `app.js` is missing, A returns 0 — the gate would pass exactly the broken-entrypoint state it exists
+to reject, and the added `dashboard.js` would be a stub nothing loads (`index.html` still points at
+`app.js`). B keeps that guard and, if the owner later makes `dashboard.js` the real entrypoint, the gate
+follows the page with **no gate change**: rewrite `index.html`'s `src`, and the gate requires
+`dashboard.js` from then on.
+
+**What this leaves for #250 (owner or its author, not this repair).** #250's fixture writes
+`web/dashboard.js` and no `index.html`, so it asserts that a dashboard-only tree is a working page. To
+turn it green honestly either (a) its test gates on the entrypoint the page names, or (b) a root slice
+makes `dashboard.js` the page's real entrypoint — change `index.html` to load it and add the module, which
+is a product decision, not a gate repair. The gate itself needs no change for either.
