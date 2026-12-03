@@ -35,6 +35,7 @@ _INTERVAL = {60: "1m", 120: "2m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h"
 _MAX_SPAN = {60: 7 * 86400, 120: 60 * 86400, 300: 60 * 86400, 900: 60 * 86400, 1800: 60 * 86400, 3600: 730 * 86400, 86400: 3650 * 86400}
 _MAX_BACK = {60: 29 * 86400 + 3600, 120: 59 * 86400 + 3600, 300: 59 * 86400 + 3600, 900: 59 * 86400 + 3600, 1800: 59 * 86400 + 3600, 3600: 729 * 86400, 86400: 40 * 365 * 86400}   # Yahoo rejects (422) requests at the exact edge
 _MAX_BYTES = 32 << 20
+_MAX_META_AGE = 900.0          # Yahoo futures are delayed ~10 min; older cache is not a quote
 
 
 class Yahoo:
@@ -49,6 +50,7 @@ class Yahoo:
         # value and burst past Yahoo's anonymous rate limits.
         self._request_lock = threading.Lock()
         self._meta: Dict[str, dict] = {}
+        self._meta_at: Dict[str, float] = {}
         self.requests = 0
 
     def _reserve_request_slot(self) -> None:
@@ -95,6 +97,7 @@ class Yahoo:
             err = (d.get("chart") or {}).get("error")
             raise RuntimeError(f"Yahoo: no data for {symbol} {interval}: {err}")
         self._meta[symbol] = res[0].get("meta") or {}
+        self._meta_at[symbol] = time.time()
         return res[0]
 
     @staticmethod
@@ -106,14 +109,23 @@ class Yahoo:
         non-finite/negative-volume or internally inconsistent OHLCV rows here.
         """
         ts = res.get("timestamp") or []
-        q = ((res.get("indicators") or {}).get("quote") or [{}])[0]
+        quotes = ((res.get("indicators") or {}).get("quote") or [{}])
+        q = quotes[0] if quotes and isinstance(quotes[0], dict) else {}
         o, h, l, c, v = (q.get(k) or [] for k in ("open", "high", "low", "close", "volume"))
         intraday = granularity < 86400
         out = []
-        for i, t in enumerate(ts):
-            if i >= len(c) or c[i] is None or o[i] is None or h[i] is None or l[i] is None:
+        seen = set()
+        # Yahoo can truncate one quote array independently of the others. A
+        # shorter open/high/low array used to raise IndexError and abort the
+        # whole batch instead of skipping that malformed candle.
+        count = min(len(ts), len(o), len(h), len(l), len(c))
+        for i in range(count):
+            if c[i] is None or o[i] is None or h[i] is None or l[i] is None:
                 continue
-            t = int(t)
+            try:
+                t = int(ts[i])
+            except (TypeError, ValueError, OverflowError):
+                continue
             if intraday and t % granularity != 0:
                 continue
             try:
@@ -129,6 +141,9 @@ class Yahoo:
                 continue
             if intraday and vol == 0.0 and op == hi == lo == cl:
                 continue
+            if t in seen:
+                continue
+            seen.add(t)
             out.append(Bar(t, op, hi, lo, cl, vol))
         out.sort(key=lambda b: b.ts)
         return out
@@ -160,7 +175,14 @@ class Yahoo:
             return bars[-1].c if bars else None
         except Exception:
             m = self._meta.get(symbol) or {}
-            return float(m["regularMarketPrice"]) if m.get("regularMarketPrice") else None
+            fetched = self._meta_at.get(symbol, 0.0)
+            try:
+                cached = float(m["regularMarketPrice"]) if m.get("regularMarketPrice") is not None else None
+            except (TypeError, ValueError, OverflowError):
+                cached = None
+            if cached is not None and math.isfinite(cached) and fetched and time.time() - fetched <= _MAX_META_AGE:
+                return cached
+            return None
 
     def candles(self, symbol: str, granularity: int, start_ts: int, end_ts: int) -> List[Bar]:
         """Bars with open time in [start_ts, end_ts), ascending; paged per Yahoo's per-request limits."""

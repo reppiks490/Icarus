@@ -170,8 +170,31 @@ def merge_bars(existing: Iterable[Bar], incoming: Iterable[Bar]) -> List[Bar]:
     Grok (xAI) — 2026-09-20. Plus's chart export is a sliding window;
     merging successive Supercharts dumps accumulates history the owner already paid for.
     """
-    by: Dict[int, Bar] = {b.ts: b for b in existing}
-    by.update({b.ts: b for b in incoming})
+    def index(rows: Iterable[Bar]) -> Dict[int, Bar]:
+        out: Dict[int, Bar] = {}
+        for b in rows:
+            prior = out.get(b.ts)
+            # A duplicate inside one dump is ambiguous; silently keeping the
+            # last row makes the result depend on file order. Cross-dump
+            # collisions are revisions and intentionally keep incoming-wins.
+            if prior is not None and prior != b:
+                raise ValueError(f"conflicting duplicate bars at timestamp {b.ts}")
+            out[b.ts] = b
+        return out
+
+    by = index(existing)
+    by.update(index(incoming))
+    return [by[k] for k in sorted(by)]
+
+
+def _normalized_bars(rows: Iterable[Bar]) -> List[Bar]:
+    """Sorted, duplicate-safe copy for feeds constructed directly in memory."""
+    by: Dict[int, Bar] = {}
+    for b in rows:
+        prior = by.get(b.ts)
+        if prior is not None and prior != b:
+            raise ValueError(f"conflicting duplicate bars at timestamp {b.ts}")
+        by[b.ts] = b
     return [by[k] for k in sorted(by)]
 
 
@@ -232,26 +255,40 @@ class FileFeed:
 
     GRANULARITIES = (60, 120, 300, 900, 1800, 3600, 86400)
 
-    def __init__(self, bars: Optional[List[Bar]] = None, mintick: float = 0.25, path: Optional[str] = None, *, tz=None):
-        self._bars = list(bars or [])
+    def __init__(self, bars: Optional[List[Bar]] = None, mintick: float = 0.25, path: Optional[str] = None, *,
+                 tz=None, calendar=None):
+        self._bars = _normalized_bars(bars or [])
         self._mintick = float(mintick)
         self._path = path
         self._tz = tz or _NY
+        self._calendar = calendar
         self._mtime = os.path.getmtime(path) if path and os.path.isfile(path) else 0.0
+        self._size = os.path.getsize(path) if path and os.path.isfile(path) else None
         self._granularity = detect_granularity(self._bars) if len(self._bars) >= 2 else 60
 
     @classmethod
-    def from_csv(cls, path: str, *, tz=None, mintick: float = 0.25) -> "FileFeed":
-        return cls(parse_ohlcv_csv(read_text_csv(path), tz=tz), mintick=mintick, path=path, tz=tz)
+    def from_csv(cls, path: str, *, tz=None, mintick: float = 0.25, calendar=None) -> "FileFeed":
+        return cls(parse_ohlcv_csv(read_text_csv(path), tz=tz), mintick=mintick, path=path, tz=tz,
+                   calendar=calendar)
 
     def _maybe_reload(self) -> None:
-        if not self._path or not os.path.isfile(self._path):
+        if not self._path:
+            return
+        if not os.path.isfile(self._path):
+            # A deleted source is not evidence of an unchanged market. Keeping
+            # the last parsed rows would serve stale prices as if still live.
+            self._bars = []
+            self._granularity = 60
+            self._mtime = 0.0
+            self._size = None
             return
         mt = os.path.getmtime(self._path)
-        if mt <= self._mtime:
+        size = os.path.getsize(self._path)
+        if mt == self._mtime and size == self._size:
             return
         self._bars = parse_ohlcv_csv(read_text_csv(self._path), tz=self._tz)
         self._mtime = mt
+        self._size = size
         self._granularity = detect_granularity(self._bars) if len(self._bars) >= 2 else 60
 
     def mintick(self, symbol: str) -> float:
@@ -275,6 +312,14 @@ class FileFeed:
             if not (start_ts <= b.ts < end_ts):
                 continue
             bk = (b.ts // span) * span
+            if self._calendar is not None:
+                # Align to the asset's session clock (CME 18:00 ET, RTH 09:30),
+                # not UTC midnight; otherwise a daily/intraday bucket mixes two
+                # trading sessions and attributes volume to the wrong day.
+                try:
+                    bk = int(self._calendar.bucket_start(int(b.ts), max(1, g // 60)))
+                except (ValueError, AttributeError):
+                    pass
             prev = buckets.get(bk)
             if prev is None:
                 buckets[bk] = Bar(bk, b.o, b.h, b.l, b.c, b.v)
@@ -339,19 +384,34 @@ class HistoryHub:
 
     def _feed(self, ticker: str) -> FileFeed:
         from ..assets import REGISTRY
+        from ..calendar import get_calendar
         sym = _hub_symbol(ticker)
         spec = REGISTRY.get(sym)
         mintick = spec.mintick if spec else 0.25
+        calendar = None
+        if spec is not None:
+            try:
+                calendar = get_calendar(spec.calendar, spec.anchor_et, session=spec.session, group=spec.group)
+            except Exception:
+                calendar = None
         path, _ = find_history(self.base_dir, sym, 1)
         if path is None:
             path, _ = find_history(self.base_dir, sym, 20)
         prev = self._feeds.get(sym)
         if path is None:
-            return prev or FileFeed([], mintick=mintick)
+            if prev is not None:
+                # The file disappeared: do not keep serving its old bars.
+                prev._bars = []
+                prev._path = None
+                prev._mtime = 0.0
+                prev._size = None
+                return prev
+            return FileFeed([], mintick=mintick, calendar=calendar)
         if prev is None or prev._path != path:
-            prev = FileFeed.from_csv(path, mintick=mintick)
+            prev = FileFeed.from_csv(path, mintick=mintick, calendar=calendar)
             self._feeds[sym] = prev
         else:
+            prev._calendar = calendar
             prev._maybe_reload()
         return prev
 

@@ -175,14 +175,17 @@ class ExecutionEngine:
         with self._lock:
             self.last_alert_at = time.time()
             symbol = map_symbol(alert.ticker, self.cfg.symbol_map) if alert.ticker else None
-            if alert.event == "stop_update" and not symbol:
-                # stop updates carry the system + side; resolve symbol from the last mapped ticker
-                symbol = self.journal.get_state("last_symbol")
+            if alert.event == "stop_update" and not symbol and not alert.ticker:
+                # The stop template carries no ticker. Only resolve when exactly
+                # one symbol is open: falling back to the *last* mapped symbol
+                # can move the stop on a different position entirely.
+                symbol = self._only_open_symbol()
             a = alert.to_dict()
-            a["raw"] = dict(alert.raw, _dedup_key=alert.dedup_key(), _simulated=simulated)
+            key = alert.dedup_key(symbol or "")
+            a["raw"] = dict(alert.raw, _dedup_key=key, _simulated=simulated)
 
             # de-dup (TradingView can re-fire on reconnects)
-            if alert.dedup_key() in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec) and not simulated:
+            if key in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec) and not simulated:
                 aid = self.journal.add_alert(a, symbol, "duplicate", "same alert seen within dedup window")
                 return Result("duplicate", "duplicate alert ignored", symbol=symbol)
 
@@ -191,8 +194,10 @@ class ExecutionEngine:
                 return Result("journaled", "text alert journaled", symbol=symbol)
 
             if not symbol:
-                self.journal.add_alert(a, None, "skipped_unmapped", f"no proxy for ticker '{alert.ticker}' — add it to SYMBOL_MAP")
-                return Result("skipped_unmapped", f"ticker {alert.ticker} not mapped")
+                why = (f"no proxy for ticker '{alert.ticker}' — add it to SYMBOL_MAP" if alert.ticker
+                       else "stop_update has no ticker and more than one symbol is open")
+                self.journal.add_alert(a, None, "skipped_unmapped", why)
+                return Result("skipped_unmapped", why)
 
             if self.paused():
                 self.journal.add_alert(a, symbol, "skipped_paused", str(self.journal.get_state("pause_reason", "")))
@@ -220,6 +225,16 @@ class ExecutionEngine:
                 return Result("error", self.last_error, symbol=symbol)
             self.journal.update_alert(aid, res.status, res.note)
             return res
+
+    def _only_open_symbol(self) -> Optional[str]:
+        """A sole open sym state, or None when ambiguous/empty."""
+        open_symbols = []
+        for key, value in self.journal.all_state().items():
+            if not str(key).startswith("sym:") or not isinstance(value, dict):
+                continue
+            if value.get("shares") not in (None, 0, 0.0):
+                open_symbols.append(str(key)[4:])
+        return open_symbols[0] if len(open_symbols) == 1 else None
 
     # ── market-hours guard ──
     def _market_ok(self) -> tuple[bool, str]:
@@ -294,35 +309,55 @@ class ExecutionEngine:
         actions = plan_mirror(current, target, protective_stop_price=stop_price, has_open_orders=has_open)
         orders: List[Dict[str, Any]] = []
         fill_px: Optional[float] = None
+        stop_seen = False
+        stop_placed = False
         for act in actions:
             if act.kind == "noop":
                 continue
+            if act.kind == "stop":
+                stop_seen = True
+                # A rejected/failed entry must not leave a stop for shares the
+                # broker never filled: that would open a new position when hit.
+                live = int(round(self.broker.position(symbol)))
+                if target == 0 or live == 0 or _sign(live) != _sign(target):
+                    continue
+                if abs(live) != act.qty:
+                    act = Action("stop", side=act.side, qty=abs(live), price=act.price,
+                                 purpose=act.purpose, note=act.note)
             o = self._run_action(act, symbol, aid, extended)
             if o is not None:
+                if act.kind == "stop" and o.status not in ("rejected", "canceled", "expired"):
+                    stop_placed = True
                 orders.append({"id": o.id, "kind": act.kind, "side": act.side, "qty": act.qty, "status": o.status,
                                "fill_price": o.fill_price, "price": act.price})
                 if act.kind in ("market", "close") and o.fill_price and act.purpose in ("entry", "reverse", "add"):
                     fill_px = o.fill_price
         # re-anchor the stop to the actual fill on entries (tighter fidelity than the pre-trade quote)
-        if stop_price is not None and fill_px and target != 0 and (current == 0 or _sign(current) != _sign(target) or alert.is_entry):
+        live_now = int(round(self.broker.position(symbol)))
+        if stop_seen and not stop_placed:
+            stop_price = None
+        if stop_price is not None and fill_px and target != 0 and _sign(live_now) == _sign(target) and (current == 0 or _sign(current) != _sign(target) or alert.is_entry):
             new_stop = round_price(apply_pct(fill_px, -levels.sl_pct if target > 0 else levels.sl_pct))
             if abs(new_stop - stop_price) / max(stop_price, 1e-9) > 0.0005:
                 self.broker.cancel_orders(symbol)
-                o = self.broker.submit_stop(symbol, "sell" if target > 0 else "buy", abs(target), new_stop)
-                self.journal.add_order(aid, symbol, o.side, abs(target), "stop", "stop", stop_price=new_stop,
+                o = self.broker.submit_stop(symbol, "sell" if target > 0 else "buy", abs(live_now), new_stop)
+                self.journal.add_order(aid, symbol, o.side, abs(live_now), "stop", "stop", stop_price=new_stop,
                                        broker_order_id=o.id, status=o.status, note="re-anchored to fill")
                 stop_price = new_stop
-        # persist per-symbol state
+        final = int(round(self.broker.position(symbol)))
+        # Persist per-symbol state only when the broker agrees with what we
+        # believe happened. A failed flat must not erase the state that keeps
+        # the bridge from re-entering or losing risk controls.
         if target == 0:
-            self._set_sym_state(symbol, {})
-        else:
+            if final == 0:
+                self._set_sym_state(symbol, {})
+        elif final != 0:
             self._set_sym_state(symbol, {
-                "side": "long" if target > 0 else "short", "shares": target, "stop_price": stop_price,
+                "side": "long" if final > 0 else "short", "shares": final, "stop_price": stop_price,
                 "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
                 "entry_fill": fill_px or st.get("entry_fill") or price, "tv_ref": levels.ref_price,
                 "system": alert.system, "updated": time.time(),
             })
-        final = int(round(self.broker.position(symbol)))
         status = "executed" if final == target else "partial"
         note = f"{current}→{target} shares ({alert.position_size:+g} contracts × {spc:.2f}); stop={stop_price}; levels={levels.source}"
         if status == "partial":
@@ -350,8 +385,11 @@ class ExecutionEngine:
                 if act.kind != "noop":
                     o = self._run_action(act, symbol, aid, extended)
                     if o: orders.append({"id": o.id, "kind": act.kind, "status": o.status, "fill_price": o.fill_price})
-            self._set_sym_state(symbol, {})
-            return Result("executed", f"flattened ({current}→0)", acts, orders, symbol, 0)
+            final = int(round(self.broker.position(symbol)))
+            if final == 0:
+                self._set_sym_state(symbol, {})
+            return Result("executed" if final == 0 else "partial",
+                          f"flattened ({current}→{final})", acts, orders, symbol, 0)
 
         reversing = current != 0 and _sign(current) != _sign(target)
         if alert.is_entry or reversing or current == 0:
@@ -374,14 +412,26 @@ class ExecutionEngine:
                 acts.append(act)
                 o = self._run_action(act, symbol, aid, extended)
                 if o: orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl, "status": o.status})
-            self._set_sym_state(symbol, {"side": "long" if target > 0 else "short", "shares": target, "stop_price": sl,
-                                         "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
-                                         "entry_fill": ref, "tv_ref": levels.ref_price, "system": alert.system,
-                                         "updated": time.time(), "mode": "bracket"})
-            return Result("executed", f"brackets placed: {legs} sl={sl}", acts, orders, symbol, target)
+            final = int(round(self.broker.position(symbol)))
+            bad_status = any(str(o.get("status")) in ("rejected", "canceled", "expired", "unknown") for o in orders)
+            if final == target and not bad_status:
+                self._set_sym_state(symbol, {"side": "long" if target > 0 else "short", "shares": target, "stop_price": sl,
+                                             "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
+                                             "entry_fill": ref, "tv_ref": levels.ref_price, "system": alert.system,
+                                             "updated": time.time(), "mode": "bracket"})
+                return Result("executed", f"brackets placed: {legs} sl={sl}", acts, orders, symbol, target)
+            if final != 0 and _sign(final) == _sign(target):
+                self._set_sym_state(symbol, {"side": "long" if final > 0 else "short", "shares": final, "stop_price": sl,
+                                             "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
+                                             "entry_fill": ref, "tv_ref": levels.ref_price, "system": alert.system,
+                                             "updated": time.time(), "mode": "bracket"})
+            return Result("partial", f"brackets incomplete: broker {final} vs TV {target}; legs={legs}",
+                          acts, orders, symbol, target)
 
-        # a reduction fill from TV (TP1 etc.) — the broker's own brackets handle it; journal only
-        return Result("executed", f"bracket mode: TV reduction {alert.comment} noted; broker legs manage exits", [], [], symbol, target)
+        # A reduction fill from TV (TP1 etc.) — the broker's own brackets
+        # handle it, so this bridge did not place an order. Report that
+        # truthfully instead of claiming an execution it never performed.
+        return Result("journaled", f"bracket mode: TV reduction {alert.comment} noted; broker legs manage exits", [], [], symbol, target)
 
     # ── STOP UPDATE (net-BE / BE / trail moves from the strategy) ──
     def _handle_stop_update(self, alert: Alert, symbol: str, aid: int) -> Result:
@@ -405,21 +455,30 @@ class ExecutionEngine:
             if current < 0 and new_stop > float(old_stop) + 1e-9:
                 return Result("skipped_loosen", f"refused to loosen short stop {old_stop}→{new_stop}", symbol=symbol)
         # replace: prefer in-place replace on resting stop legs, else cancel+resubmit
-        replaced = False
+        replace_failed = False
+        replace_ok = False
         for o in self.broker.open_orders(symbol):
             if o.kind == "stop" or (o.kind == "bracket" and o.legs):
                 targets = [o] if o.kind == "stop" else [l for l in o.legs if l.kind == "stop"]
                 for leg in targets:
                     try:
-                        self.broker.replace_stop(leg.id, new_stop)
-                        replaced = True
+                        res = self.broker.replace_stop(leg.id, new_stop)
+                        # A broker may accept the call but reject the replacement.
+                        # Treating that as success leaves the old stop resting.
+                        if res is None or res.status in ("rejected", "canceled", "expired"):
+                            replace_failed = True
+                        else:
+                            replace_ok = True
                     except Exception:
-                        pass
+                        replace_failed = True
+        replaced = replace_ok and not replace_failed
         if not replaced:
             self.broker.cancel_orders(symbol)
             o = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy", abs(current), new_stop)
             self.journal.add_order(aid, symbol, o.side, abs(current), "stop", "stop", stop_price=new_stop,
                                    broker_order_id=o.id, status=o.status, note=f"stop_update {alert.meta.get('tag','')}")
+            if o.status in ("rejected", "canceled", "expired"):
+                return Result("error", f"stop replacement failed ({o.status})", symbol=symbol)
         else:
             self.journal.add_order(aid, symbol, "sell" if current > 0 else "buy", abs(current), "replace_stop", "stop",
                                    stop_price=new_stop, status="done", note=f"stop_update {alert.meta.get('tag','')}")
@@ -433,7 +492,8 @@ class ExecutionEngine:
     # ── admin ──
     def flatten_all(self, reason: str = "manual") -> Dict[str, Any]:
         with self._lock:
-            out = {"cancelled": 0, "closed": []}
+            out: Dict[str, Any] = {"cancelled": 0, "closed": [], "failed": []}
+            failed_symbols = set()
             try:
                 out["cancelled"] = self.broker.cancel_orders(None)
             except Exception as ex:
@@ -444,11 +504,15 @@ class ExecutionEngine:
                     out["closed"].append({"symbol": p["symbol"], "qty": p["qty"], "order": o.id if o else None})
                     self.journal.add_order(None, p["symbol"], "sell" if p["qty"] > 0 else "buy", abs(p["qty"]), "market",
                                            "flatten", broker_order_id=o.id if o else "", status=o.status if o else "n/a", note=reason)
+                    if o is not None and o.status in ("rejected", "canceled", "expired", "unknown"):
+                        failed_symbols.add(p["symbol"])
                 except Exception as ex:
                     out["closed"].append({"symbol": p["symbol"], "error": str(ex)})
+                    failed_symbols.add(p["symbol"])
             for k in list(self.journal.all_state().keys()):
-                if k.startswith("sym:"):
+                if k.startswith("sym:") and str(k)[4:] not in failed_symbols:
                     self.journal.set_state(k, {})
+            out["failed"] = sorted(failed_symbols)
             self._log("WARN", f"FLATTEN ALL ({reason}): {out}")
             return out
 

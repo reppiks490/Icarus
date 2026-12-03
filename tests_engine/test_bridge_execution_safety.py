@@ -1,0 +1,166 @@
+"""Regression coverage for bridge actions that can silently misstate risk."""
+from __future__ import annotations
+
+from icarus_bridge.brokers import BrokerOrder
+from icarus_bridge.brokers.shadow import ShadowBroker
+from icarus_bridge.config import Settings
+from icarus_bridge.executor import ExecutionEngine
+from icarus_bridge.journal import Journal
+from icarus_bridge.models import Alert
+
+
+def _engine(tmp_path, broker=None, **overrides):
+    kwargs = dict(execution_mode="shadow", db_path=str(tmp_path / "bridge.db"),
+                  log_path=str(tmp_path / "bridge.log"))
+    kwargs.update(overrides)
+    cfg = Settings(**kwargs)
+    journal = Journal(cfg.db_path)
+    return cfg, journal, ExecutionEngine(cfg, broker or ShadowBroker({"QQQ": 100.0}), journal)
+
+
+def _stop_alert(**meta):
+    return Alert(event="stop_update", meta={"sys": "RATE", "side": "long", "stop": 95.0,
+                                            "ref": 100.0, **meta})
+
+
+def test_stop_update_without_ticker_refuses_ambiguous_open_symbols(tmp_path):
+    cfg, journal, engine = _engine(tmp_path, ShadowBroker({"QQQ": 100.0, "SPY": 100.0}))
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+    journal.set_state("sym:SPY", {"shares": 10, "stop_price": 90.0})
+    journal.set_state("last_symbol", "SPY")
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "skipped_unmapped"
+    assert "more than one symbol" in res.note
+    assert journal.get_state("sym:QQQ")["stop_price"] == 90.0
+    assert journal.get_state("sym:SPY")["stop_price"] == 90.0
+
+
+def test_stop_update_without_ticker_uses_a_sole_open_symbol(tmp_path):
+    broker = ShadowBroker({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "executed", res.note
+    assert res.symbol == "QQQ"
+    assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
+
+
+def test_stop_update_with_unknown_explicit_ticker_does_not_fall_back(tmp_path):
+    broker = ShadowBroker({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+    journal.set_state("last_symbol", "QQQ")
+
+    res = engine.handle_alert(Alert(event="stop_update", ticker="NOPE",
+                                    meta={"sys": "RATE", "side": "long", "stop": 95.0, "ref": 100.0}))
+
+    assert res.status == "skipped_unmapped"
+    assert journal.get_state("sym:QQQ")["stop_price"] == 90.0
+
+
+def test_rejected_stop_replacement_falls_back_to_a_fresh_stop(tmp_path):
+    class RejectingReplace(ShadowBroker):
+        def replace_stop(self, order_id, stop_price):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="stop", status="rejected", stop_price=stop_price)
+
+    broker = RejectingReplace({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "executed", res.note
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert len(stops) == 1
+    assert stops[0].status in ("accepted", "new")
+    assert stops[0].stop_price == 95.0
+
+
+def test_flatten_all_keeps_state_for_a_failed_close(tmp_path):
+    class FailingClose(ShadowBroker):
+        def close_position(self, symbol):
+            raise RuntimeError("broker unavailable")
+
+    broker = FailingClose({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    out = engine.flatten_all("test")
+
+    assert out["failed"] == ["QQQ"]
+    assert journal.get_state("sym:QQQ")["shares"] == 10
+
+
+def test_failed_mirror_flat_does_not_clear_position_state(tmp_path):
+    class RejectedClose(ShadowBroker):
+        def close_position(self, symbol):
+            q = self.position(symbol)
+            return BrokerOrder(id="rejected-close", symbol=symbol, side="sell", qty=abs(q),
+                               kind="market", status="rejected")
+
+        def wait_filled(self, order_id, timeout=10.0):
+            return self._orders.get(order_id) or BrokerOrder(
+                id=order_id, symbol="QQQ", side="sell", qty=10, kind="market", status="rejected")
+
+    broker = RejectedClose({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(Alert(event="order_fill", ticker="QQQ", action="sell", contracts=10,
+                                    position_size=0, market_position="flat",
+                                    prev_market_position="long", order_id="Long"))
+
+    assert res.status == "partial"
+    assert journal.get_state("sym:QQQ")["shares"] == 10
+
+
+def test_rejected_entry_does_not_leave_a_protective_stop_for_unfilled_shares(tmp_path):
+    class RejectingEntry(ShadowBroker):
+        def submit_market(self, symbol, side, qty, *, extended=False):
+            return BrokerOrder(id="rejected-entry", symbol=symbol, side=side, qty=qty,
+                               kind="market", status="rejected")
+
+        def wait_filled(self, order_id, timeout=10.0):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="buy", qty=10,
+                               kind="market", status="rejected")
+
+    broker = RejectingEntry({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker)
+    res = engine.handle_alert(Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                                    position_size=10, market_position="long",
+                                    prev_market_position="flat", order_id="Long"))
+
+    assert res.status == "partial"
+    assert broker.open_orders("QQQ") == []
+    assert journal.get_state("sym:QQQ", {}) == {}
+
+
+def test_bracket_reduction_is_not_reported_as_an_executed_order(tmp_path):
+    cfg, journal, engine = _engine(
+        tmp_path,
+        ShadowBroker({"QQQ": 100.0}),
+        execution_mode="bracket",
+        sizing_mode="fixed_shares",
+        fixed_shares_per_contract=20,
+        max_position_shares=400,
+    )
+    engine.broker.submit_market("QQQ", "buy", 400)
+    alert = Alert(event="order_fill", ticker="QQQ", action="sell", contracts=5,
+                  position_size=5, market_position="long", prev_market_position="long",
+                  order_id="Long", meta={"ref": 100.0})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "journaled", res.note
+    assert res.orders == []

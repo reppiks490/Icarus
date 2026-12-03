@@ -79,6 +79,27 @@ def test_parse_alert_short_signs_position_and_checks_secret():
         parse_alert(body, expected_secret="wrong")
 
 
+def test_parse_alert_rejects_missing_position_size_and_unknown_events():
+    # A missing size used to default to 0.0, which looks like a flat/exit.
+    with pytest.raises(AlertParseError, match="position_size"):
+        parse_alert('{"event":"order_fill","ticker":"NQ1!","secret":"x"}', expected_secret="x")
+    with pytest.raises(AlertParseError, match="unsupported event"):
+        parse_alert('{"event":"oder_fill","position_size":1,"secret":"x"}', expected_secret="x")
+
+
+def test_parse_alert_rejects_contradictory_or_nonfinite_order_fills():
+    with pytest.raises(AlertParseError, match="flat"):
+        parse_alert('{"event":"order_fill","position_size":3,"market_position":"flat","secret":"x"}',
+                    expected_secret="x")
+    with pytest.raises(AlertParseError, match="finite"):
+        parse_alert('{"event":"order_fill","position_size":"nan","secret":"x"}', expected_secret="x")
+
+
+def test_stop_dedup_keys_are_scoped_to_the_resolved_symbol():
+    a = Alert(event="stop_update", meta={"sys": "RATE", "side": "long", "stop": 95})
+    assert a.dedup_key("QQQ") != a.dedup_key("SPY")
+
+
 def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
     plant = tmp_path / "plant"
     repo = tmp_path / "repo"

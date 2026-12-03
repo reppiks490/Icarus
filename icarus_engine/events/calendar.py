@@ -61,10 +61,10 @@ def seed_events():
              "scope": "rates,equity,metals,dollar", "source": "inputs", "surprise": None}
             for day in fomc_days()]
 
-def load_event_csv(path: Path):
+def load_event_csv(path: Path, *, strict: bool = False):
     rows = []
     with Path(path).open("r", encoding="utf-8-sig", newline="") as fh:
-        for raw in csv.DictReader(fh):
+        for line_no, raw in enumerate(csv.DictReader(fh), start=2):
             keys = {k.lower().strip(): k for k in raw}
             def g(*names):
                 for n in names:
@@ -73,6 +73,8 @@ def load_event_csv(path: Path):
                 return ""
             ts_s = g("ts", "time", "timestamp", "date", "ts_or_date")
             if not ts_s:
+                if strict:
+                    raise ValueError(f"row {line_no} has no event timestamp")
                 continue
             kind = (g("kind", "type") or "other").lower()
             # A wall clock without an offset is still a clock. Treat it as UTC
@@ -85,6 +87,8 @@ def load_event_csv(path: Path):
                 ts, time_precision = int(record.epoch_seconds), "timestamp"
             elif has_clock:
                 # Malformed clock values must not silently become date-only events.
+                if strict:
+                    raise ValueError(f"row {line_no} has an invalid event clock {ts_s!r}")
                 continue
             else:
                 # A date without a clock cannot establish a release minute. Do
@@ -92,6 +96,8 @@ def load_event_csv(path: Path):
                 # make it available at the end of the UTC date instead.
                 end_of_day = _date_end_of_day(ts_s)
                 if end_of_day is None:
+                    if strict:
+                        raise ValueError(f"row {line_no} has an invalid event date {ts_s!r}")
                     continue
                 ts, time_precision = end_of_day, "date"
             surprise = g("surprise", "actual_minus_consensus")
@@ -112,7 +118,7 @@ def load_events(root=None, *, strict=False):
             if p.name.endswith(".example.csv"):
                 continue
             try:
-                events.extend(load_event_csv(p))
+                events.extend(load_event_csv(p, strict=strict))
             except (OSError, UnicodeError, csv.Error, ValueError) as ex:
                 if strict:
                     raise ValueError(f"event file {p.name} refused: {ex}") from ex

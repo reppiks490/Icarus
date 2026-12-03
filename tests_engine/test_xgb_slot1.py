@@ -371,9 +371,17 @@ def test_qualify_rejects_holdout_reuse(trained, tmp_path, claim):
     lambda d: d.update(holdout_acc=d["holdout_acc"] - 0.01),
     lambda d: d["baseline"].update(logit_logloss=d["baseline"]["logit_logloss"] + 0.05),
     lambda d: d["baseline"].update(null_logloss=d["baseline"]["null_logloss"] + 0.05),
+    lambda d: d["baseline"].update(logit_acc=d["baseline"]["logit_acc"] - 0.01),
+    lambda d: d.update(n_hold=d["n_hold"] + 1),
+    lambda d: d["calibration"].update(rows=d["calibration"]["rows"] + 1),
+    lambda d: d["calibration"].update(fitted_on="validation"),
+    lambda d: d["calibration"]["y"].__setitem__(0, d["calibration"]["y"][0] + 0.01),
+    lambda d: d["significance"]["vs_logit"].update(mean=d["significance"]["vs_logit"]["mean"] - 0.01),
+    lambda d: d["significance"].update(method="unpaired t-test"),
     lambda d: d.update(best_iteration=d["best_iteration"] - 1),
     lambda d: d.update(incremental_value_status="FAIL"),
-], ids=["logloss", "acc", "logit", "null", "rounds", "gate"])
+], ids=["logloss", "acc", "logit", "null", "logit-acc", "counts", "cal-rows", "cal-fitted-on",
+        "cal-shape", "sig-mean", "sig-method", "rounds", "gate"])
 def test_qualify_replays_the_holdout_and_rejects_forged_numbers(trained, tmp_path, edit):
     assert _state(_copy(trained["out"], tmp_path, edit=edit), trained) == "BLOCKED_PROVENANCE"
 

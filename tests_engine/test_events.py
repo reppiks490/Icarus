@@ -115,3 +115,23 @@ def test_malformed_event_file_is_refused_in_strict_mode(tmp_path):
     with pytest.raises(ValueError, match="event file"):
         load_events(tmp_path, strict=True)
     assert isinstance(load_events(tmp_path), list)
+
+
+def test_strict_mode_refuses_a_row_without_a_timestamp(tmp_path):
+    from icarus_engine.events.calendar import load_events
+    folder = tmp_path / "history" / "events"
+    folder.mkdir(parents=True)
+    (folder / "missing.csv").write_text("ts,name,kind,scope\n,CPI,cpi,equity\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="row 2 has no event timestamp"):
+        load_events(tmp_path, strict=True)
+    assert len(load_events(tmp_path)) == len(seed_events())
+
+
+def test_strict_mode_refuses_a_malformed_clock_instead_of_silently_dropping_it(tmp_path):
+    from icarus_engine.events.calendar import load_events
+    folder = tmp_path / "history" / "events"
+    folder.mkdir(parents=True)
+    (folder / "bad-clock.csv").write_text("ts,name,kind,scope\n2026-10-15T25:99:00Z,CPI,cpi,equity\n",
+                                          encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid event clock"):
+        load_events(tmp_path, strict=True)

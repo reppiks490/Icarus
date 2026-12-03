@@ -1,0 +1,34 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T022702Z-plan-exhaustive-evolution",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "at_utc": "2026-12-03T02:27:02Z",
+  "type": "PLAN",
+  "phase": "exhaustive-evolution-discovery",
+  "summary": "Resume from committed 19cf67f3. Read the local coordination mirror and shared data doctrine; canonical bus and Engine remain unreachable. Discover fresh correctness/security gaps across bridge, engine feeds/runtime, event/trainer lineage, and verification surfaces; publish evidence-backed repairs and tests. Paper/shadow only.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    "icarus_bridge/",
+    "icarus_engine/",
+    "icarus_plant/",
+    "tests_engine/",
+    "tests/",
+    "coordination/bus/"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_bridge/"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_plant/"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/"},
+    {"repo": "reppiks490/Icarus", "path": "tests/"}
+  ],
+  "dependencies": ["freebuff-20261201-integration-worker-4"],
+  "evidence": [
+    "HEAD 19cf67f3; working tree clean at start",
+    "local mirror: 1 previous session/summary, canonical bus unreachable",
+    "docs/AI_DATA_ACCESS.md and GITHUB_NATIVE_DATA_FEDERATION.md read"
+  ],
+  "next_action": "Read targeted runtime/feed/provider paths, run focused probes, then implement only reproduced defects.",
+  "coordination_mode": "independent",
+  "cooperates_with": ["freebuff-20261201-integration-worker-4", "role:DATA", "role:SCIENCE", "role:RELIABILITY"]
+}

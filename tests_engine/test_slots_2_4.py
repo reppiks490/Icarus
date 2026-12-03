@@ -158,6 +158,28 @@ def test_rank_artifact_replays_from_the_rows(tmp_path):
     assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_EXECUTION_AUTHORITY"
 
 
+def test_rank_validator_rejects_forged_counts_baselines_and_significance(tmp_path):
+    from icarus_engine.trainers.qualify import qualify_rank
+    from icarus_engine.trainers.rank_slot import rank_rows
+    ex, cands = _rated_market(n=3000, rates=(0.75, 0.25))
+    rows = rank_rows(ex, cands, EMPTY, floored=False)
+    r, out = _train(tmp_path, rows)
+    assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "VALID_RANKER"
+    original = json.loads(out.read_text())
+    edits = [
+        lambda d: d.update(n_hold=d["n_hold"] + 1),
+        lambda d: d.update(valid_logloss=d["valid_logloss"] + 0.01),
+        lambda d: d["baseline"].update(null_p=d["baseline"]["null_p"] + 0.01),
+        lambda d: d["significance"].update(alpha=0.5),
+        lambda d: d["significance"]["vs_naive"].update(n=d["significance"]["vs_naive"]["n"] + 1),
+    ]
+    for edit in edits:
+        d = json.loads(json.dumps(original))
+        edit(d)
+        out.write_text(json.dumps(d))
+        assert qualify_rank(out, "NQ", "clock_minutes", rows, ledger_path=tmp_path / "l.sqlite3")[0] == "BLOCKED_PROVENANCE"
+
+
 def test_rank_cli_trains_from_files(tmp_path):
     from icarus_engine.trainers.__main__ import main
     ex, cands = _market(700)

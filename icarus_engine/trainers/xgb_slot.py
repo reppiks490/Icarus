@@ -33,7 +33,9 @@ def _vec(row):
     return [float(row["x"].get(k) or 0.0) for k in FEATURE_KEYS]
 
 def rows_sha256(rows) -> str:
-    return sha(canon([[r["ts"], r["y"], _vec(r)] for r in rows]))
+    # label_ts is part of the row's temporal evidence. Omitting it let two
+    # datasets with different label availability hash identically.
+    return sha(canon([[r["ts"], r.get("label_ts"), r["y"], _vec(r)] for r in rows]))
 
 def matrix(xgb, np, rows, labels=True):
     X = np.array([_vec(r) for r in rows], dtype=float)

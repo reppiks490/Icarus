@@ -129,7 +129,8 @@ def test_non_ascii_secrets_are_compared_without_a_500(tmp_path):
         assert client.get("/admin/config", headers={"Authorization": "Bearer admin"}).status_code == 200
         assert client.get("/admin/config", headers={"Authorization": "Bearer nope"}).status_code == 401
         response = client.post("/webhook", json={"event": "order_fill", "ticker": "NQ1!",
-                                                  "secret": "sécret", "action": "buy", "contracts": 1})
+                                                  "secret": "sécret", "action": "buy", "contracts": 1,
+                                                  "position_size": 1, "market_position": "long"})
     assert response.status_code == 200
 
 

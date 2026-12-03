@@ -8,6 +8,7 @@ from pathlib import Path
 from icarus_engine.spec import FEATURE_KEYS, XGB_CLASSIFIER
 from . import ledger, xgb_slot
 from .artifact import close, finite, read_json, sha
+from .calibrate import isotonic_fit
 
 VALID = "VALID_RAW_CHALLENGER"
 VALID_RANKER = "VALID_RANKER"
@@ -61,9 +62,57 @@ def _claim_state(d, slot, ledger_path, start, end):
     return None
 
 def _same_significance(got, stored, baseline):
-    keys = (f"vs_{baseline}", "vs_null")
-    return (got["significant"] == stored.get("significant")
-            and all(isinstance(stored.get(k), dict) and close(got[k]["p"], stored[k].get("p")) for k in keys))
+    """Replay the complete significance payload, not only the convenient p-values."""
+    if not isinstance(stored, dict) or got.get("significant") != stored.get("significant"):
+        return False
+    if got.get("method") != stored.get("method") or not close(got.get("alpha"), stored.get("alpha")):
+        return False
+    if got.get("minimum_lag") != stored.get("minimum_lag"):
+        return False
+    for key in (f"vs_{baseline}", "vs_null"):
+        a, b = got.get(key), stored.get(key)
+        if not isinstance(b, dict) or not isinstance(a, dict):
+            return False
+        if a.get("n") != b.get("n") or a.get("lag") != b.get("lag"):
+            return False
+        if not all(close(a.get(k), b.get(k)) for k in ("mean", "se", "p")):
+            return False
+        if a.get("z") is None or b.get("z") is None:
+            if a.get("z") is not None or b.get("z") is not None:
+                return False
+        elif not close(a.get("z"), b.get("z")):
+            return False
+    return True
+
+
+def _same_baseline(got, stored):
+    """Every reported baseline value must be reproduced from the rows."""
+    return (isinstance(stored, dict)
+            and all(close(got.get(k), stored.get(k)) for k in got))
+
+
+def _same_counts(got, d):
+    return all(isinstance(d.get(k), int) and not isinstance(d.get(k), bool) and d.get(k) == got[k]
+               for k in ("n_train", "n_valid", "n_hold"))
+
+
+def _same_calibration(cal, raw, ys):
+    """The isotonic layer is fitted on this exact raw holdout; replay it."""
+    if not isinstance(cal, dict) or cal.get("fitted_on") != "terminal_holdout":
+        return False
+    if not isinstance(cal.get("rows"), int) or isinstance(cal.get("rows"), bool) or cal.get("rows") != len(ys):
+        return False
+    xs, yv = cal.get("x"), cal.get("y")
+    if not isinstance(xs, list) or not isinstance(yv, list) or not xs or len(xs) != len(yv):
+        return False
+    if not all(finite(v) for v in (*xs, *yv)):
+        return False
+    if any(u > v for u, v in zip(xs, xs[1:])) or any(v < 0 or v > 1 for v in yv):
+        return False
+    expected = isotonic_fit(raw, ys)
+    return (len(xs) == len(expected["x"])
+            and all(close(a, b) for a, b in zip(xs, expected["x"]))
+            and all(close(a, b) for a, b in zip(yv, expected["y"])))
 
 def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_path=None):
     """(state, reason). Only VALID_RAW_CHALLENGER may unlock swap_recommend."""
@@ -128,12 +177,20 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
     # Replay: the rows must be the rows it was trained on, and the numbers must be what the model produces.
     if labeled is None:
         return "UNKNOWN", "unverifiable without the execution dataset rows"
-    if xgb_slot.rows_sha256(labeled) != d["rows_sha256"]:
+    try:
+        rows_hash = xgb_slot.rows_sha256(labeled)
+    except (TypeError, ValueError, KeyError, OverflowError):
+        return "BLOCKED_MALFORMED", "labeled rows are not hashable feature rows"
+    if rows_hash != d["rows_sha256"]:
         return "BLOCKED_IDENTITY_MISMATCH", "artifact was trained on different rows"
     try:
-        if xgb_slot.split_bounds(labeled) != {k: s[k] for k in xgb_slot.split_bounds(labeled)}:
+        row_bounds = xgb_slot.split_bounds(labeled)
+        if row_bounds != {k: s[k] for k in row_bounds}:
             return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries differ from the rows' 60/20/20 split"
-    except (ValueError, KeyError):
+        train_rows, valid_rows, hold = xgb_slot.slices(labeled)
+        if not _same_counts({"n_train": len(train_rows), "n_valid": len(valid_rows), "n_hold": len(hold)}, d):
+            return "BLOCKED_PROVENANCE", "reported row counts differ from the split rows"
+    except (ValueError, KeyError, IndexError):
         return "BLOCKED_TEMPORAL_INTEGRITY", "rows cannot be split 60/20/20"
     try:
         import numpy as np
@@ -150,15 +207,17 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
             return "BLOCKED_PROVENANCE", "model feature names differ from spec.FEATURE_KEYS"
         if booster.num_boosted_rounds() != bi + 1:
             return "BLOCKED_PROVENANCE", "model rounds differ from best_iteration + 1"
-        hold = xgb_slot.slices(labeled)[2]
         raw = [float(v) for v in booster.predict(xgb_slot.matrix(xgb, np, hold, labels=False))]
     except Exception as exc:          # any load/predict failure means the file is not the model it claims
         return "BLOCKED_PROVENANCE", f"model cannot be replayed: {type(exc).__name__}"
-    got = xgb_slot.evaluate(labeled, raw)
+    try:
+        got = xgb_slot.evaluate(labeled, raw)
+    except (TypeError, ValueError, KeyError, ZeroDivisionError):
+        return "BLOCKED_MALFORMED", "replayed metrics could not be computed from the rows"
     if not (close(got["holdout_logloss"], d["holdout_logloss"]) and close(got["holdout_acc"], d["holdout_acc"])
-            and close(got["baseline"]["logit_logloss"], b["logit_logloss"])
-            and close(got["baseline"]["null_logloss"], b["null_logloss"])
+            and _same_baseline(got["baseline"], b)
             and got["incremental_value_status"] == d["incremental_value_status"]
+            and _same_calibration(cal, raw, [r["y"] for r in hold])
             and _same_significance(got["significance"], d["significance"], "logit")):
         return "BLOCKED_PROVENANCE", "reported holdout numbers differ from the replayed model"
     if got["incremental_value_status"] != "PASS":
@@ -184,7 +243,11 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
         return "BLOCKED_IDENTITY_MISMATCH", "symbol, family or inputs differ"
     if rows is None:
         return "UNKNOWN", "unverifiable without the ranker rows"
-    if rank_slot.rows_sha256(rows) != d.get("rows_sha256"):
+    try:
+        rows_hash = rank_slot.rows_sha256(rows)
+    except (TypeError, ValueError, KeyError, IndexError, OverflowError):
+        return "BLOCKED_MALFORMED", "ranker rows are not hashable feature rows"
+    if rows_hash != d.get("rows_sha256"):
         return "BLOCKED_IDENTITY_MISMATCH", "artifact was trained on different rows"
     try:
         hold = rank_slot.purged_slices(rows)[2]
@@ -197,14 +260,17 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
     state = _claim_state(d, "rank", ledger_path, start, end)
     if state:
         return state
-    got = rank_slot.evaluate(rows)
+    try:
+        got = rank_slot.evaluate(rows)
+    except (TypeError, ValueError, KeyError, ZeroDivisionError):
+        return "BLOCKED_MALFORMED", "ranker metrics could not be computed from the rows"
     b, m = d["baseline"], d.get("model")
     same_model = (isinstance(m, dict) and all(isinstance(m.get(k), list) and len(m[k]) == len(got["model"][k])
                                               and all(close(u, v) for u, v in zip(got["model"][k], m[k]))
                                               for k in ("w", "mu", "sd")))
-    if not (close(got["holdout_logloss"], d["holdout_logloss"]) and close(got["holdout_acc"], d["holdout_acc"])
-            and close(got["baseline"]["null_logloss"], b.get("null_logloss"))
-            and close(got["baseline"]["naive_logloss"], b.get("naive_logloss"))
+    if not (_same_counts(got, d) and close(got["valid_logloss"], d.get("valid_logloss"))
+            and close(got["holdout_logloss"], d["holdout_logloss"]) and close(got["holdout_acc"], d["holdout_acc"])
+            and _same_baseline(got["baseline"], b)
             and got["incremental_value_status"] == d["incremental_value_status"] and same_model
             and _same_significance(got["significance"], d["significance"], "naive")):
         return "BLOCKED_PROVENANCE", "reported numbers differ from the replayed ranker"

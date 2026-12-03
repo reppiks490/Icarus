@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
 import re
 import time as _time
 from dataclasses import dataclass, field
@@ -133,11 +134,15 @@ class Alert:
     def is_flat_after(self) -> bool:
         return self.event == "order_fill" and (self.market_position == "flat" or abs(self.position_size) < 1e-9)
 
-    def dedup_key(self) -> str:
+    def dedup_key(self, symbol: str = "") -> str:
         if self.event == "order_fill":
             return f"fill|{self.ticker}|{self.time}|{self.order_id}|{self.action}|{self.contracts}|{self.position_size}"
         if self.event == "stop_update":
-            return f"stop|{self.meta.get('sys','')}|{self.meta.get('side','')}|{self.meta.get('stop','')}"
+            # The same TradingView stop template carries no ticker. Two symbols
+            # can legitimately share sys/side/stop values, so a dedup key without
+            # the resolved broker symbol suppresses a real update on the other.
+            ident = symbol or self.ticker
+            return f"stop|{ident}|{self.meta.get('sys','')}|{self.meta.get('side','')}|{self.meta.get('stop','')}"
         return f"text|{self.raw.get('text','')[:120]}"
 
     def to_dict(self) -> Dict[str, Any]:
@@ -184,6 +189,29 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     if not event:
         # Heuristic: order-fill templates always carry an action or position field
         event = "order_fill" if ("action" in data or "position_size" in data) else "text"
+
+    # Never let a typo ("oder_fill") fall through to the fill branch: an
+    # unknown event used to be treated as an order fill by callers and could
+    # move a position from a payload the bridge did not understand.
+    if event not in ("order_fill", "stop_update", "text"):
+        raise AlertParseError(f"unsupported event: {event!r}")
+
+    if event == "order_fill":
+        # A missing position_size defaults to 0.0 today, which makes a
+        # malformed fill look like a flat/exit and can close a live position.
+        raw_size = data.get("position_size")
+        if raw_size is None or str(raw_size).strip() == "":
+            raise AlertParseError("order_fill requires position_size (signed size after the fill)")
+        size = _num(raw_size)
+        if size is None or not math.isfinite(size):
+            raise AlertParseError("order_fill position_size must be a finite number")
+        mp = str(data.get("market_position", "")).strip().lower()
+        if mp not in ("long", "short", "flat", ""):
+            raise AlertParseError(f"order_fill market_position must be long/short/flat, got {mp!r}")
+        if mp == "flat" and abs(size) > 1e-9:
+            raise AlertParseError("order_fill says flat but position_size is non-zero")
+        if mp == "long" and size < 0:
+            raise AlertParseError("order_fill says long but position_size is negative")
 
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":

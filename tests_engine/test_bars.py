@@ -7,7 +7,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from icarus_engine.assets import parse_spec
-from icarus_engine.calendar import _from_ny, holiday_coverage
+from icarus_engine.calendar import _from_ny, get_calendar, holiday_coverage
 from icarus_engine.cli import main as engine_main
 from icarus_engine.feeds.bars import (
     FileFeed,
@@ -284,6 +284,58 @@ def test_merge_bars_unions_by_ts_incoming_wins():
     assert [x.ts for x in m] == [ET_0930, ET_0930 + 60, ET_0930 + 120]
     assert m[1].c == 9
     assert merge_bars([], a) == a
+
+
+def test_merge_bars_rejects_conflicting_duplicates_inside_one_dump():
+    a = [Bar(ET_0930, 1, 2, 0.5, 1.5, 1), Bar(ET_0930, 9, 9, 9, 9, 9)]
+    try:
+        merge_bars(a, [])
+    except ValueError as ex:
+        assert "conflicting duplicate" in str(ex)
+    else:
+        raise AssertionError("conflicting duplicates must not be silently collapsed")
+
+
+def test_filefeed_sorts_and_deduplicates_directly_constructed_bars():
+    late = Bar(ET_0930 + 60, 20, 21, 19, 20.5, 1)
+    early = Bar(ET_0930, 10, 11, 9, 10.5, 1)
+    feed = FileFeed([late, early], mintick=0.25)
+    assert [b.ts for b in feed._bars] == [ET_0930, ET_0930 + 60]
+    five = feed.candles("NQ", 300, ET_0930, ET_0930 + 600)
+    assert len(five) == 1 and five[0].o == 10 and five[0].c == 20.5
+
+
+def test_filefeed_clears_bars_when_the_source_is_deleted(tmp_path):
+    p = tmp_path / "NQ_1m.csv"
+    write_canonical(str(p), [Bar(ET_0930, 1, 2, 0.5, 1.5, 1)])
+    feed = FileFeed.from_csv(str(p))
+    assert feed.ticker("NQ") == 1.5
+    p.unlink()
+    assert feed.ticker("NQ") is None
+    assert feed.candles("NQ", 60, 0, 2**31 - 1) == []
+
+
+def test_historyhub_stops_serving_a_deleted_history_file(tmp_path):
+    hist = tmp_path / "history"
+    hist.mkdir()
+    p = hist / "NQ_1m.csv"
+    write_canonical(str(p), [Bar(ET_0930, 10, 11, 9, 10.5, 1)])
+    hub = HistoryHub(str(tmp_path))
+    assert hub.ticker("NQ=F") == 10.5
+    p.unlink()
+    assert hub.ticker("NQ=F") is None
+    assert hub.recent("NQ=F", 60) == []
+
+
+def test_filefeed_daily_buckets_use_the_cme_session_clock():
+    cal = get_calendar("cme", session="eth")
+    before = _from_ny(2026, 9, 14, 17, 30)
+    after = _from_ny(2026, 9, 14, 18, 30)
+    feed = FileFeed([Bar(before, 1, 2, 0.5, 1.5, 3), Bar(after, 2, 3, 1.5, 2.5, 4)],
+                    mintick=0.25, calendar=cal)
+    daily = feed.candles("NQ", 86400, 0, 2**31 - 1)
+    assert [b.ts for b in daily] == [_from_ny(2026, 9, 13, 18, 0), _from_ny(2026, 9, 14, 18, 0)]
+    assert [b.v for b in daily] == [3.0, 4.0]
 
 
 def test_ingest_bars_merges_second_dump(tmp_path, monkeypatch, capsys):

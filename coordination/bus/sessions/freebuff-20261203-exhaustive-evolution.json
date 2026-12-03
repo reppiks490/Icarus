@@ -1,0 +1,16 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "actor": "Buffy (Freebuff)",
+  "model_family": "freebuff",
+  "goal": "Continue exhaustive ICARUS discovery and enhancement from commit 19cf67f3: identify fresh cross-subsystem integrity gaps, implement the smallest safe repairs with regression tests, and preserve paper/shadow and execution_authorized=false boundaries. No merge, push, live restart, broker arming, or strategy rewrite.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (unreachable from this workspace; local mirror only)",
+  "started_at_utc": "2026-12-03T02:27:02Z",
+  "stale_after_minutes": 240,
+  "capabilities": ["offline-python-tests", "read-only-local-bus-mirror"],
+  "initial_dependencies": ["freebuff-20261201-integration-worker-4", "role:DATA", "role:SCIENCE", "role:RELIABILITY"]
+}
