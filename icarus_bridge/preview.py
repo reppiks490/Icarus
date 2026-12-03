@@ -29,7 +29,8 @@ from .brokers.shadow import ShadowBroker
 from .config import Settings
 from .executor import ExecutionEngine
 from .journal import Journal
-from .models import AlertParseError, parse_alert
+from .models import AlertParseError, constant_time_equal, parse_alert
+from .privacy import public_alert, redact
 
 
 def _fill(secret: str, side: str, contracts: float, pos_after: float, prev: str, comment: str = "", px: float = 20000.0,
@@ -52,8 +53,10 @@ class Demo:
     def __init__(self, port: int = 8790, speed: float = 1.0):
         self.cfg = Settings()
         self.cfg.execution_mode = "shadow"
-        self.cfg.webhook_secret = "demo"
-        self.cfg.admin_token = "demo"
+        # Distinct from the public "demo" prefix in the sample URL; otherwise
+        # the generic redactor would rewrite the demo's own public URL.
+        self.cfg.webhook_secret = "demo-webhook-secret"
+        self.cfg.admin_token = "demo-admin-token"
         self.port = port
         self.speed = speed
         self.tmp = tempfile.mkdtemp(prefix="icarus-demo-")
@@ -130,7 +133,7 @@ class Demo:
         gap = self.journal.tv_vs_paper(60)
         lat = sorted(r["latency_sec"] for r in gap if r.get("latency_sec") is not None)
         slip = sorted(r["slippage_bps"] for r in gap if r.get("slippage_bps") is not None)
-        return {
+        payload = {
             "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
             "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
             "last_alert_age_sec": st["last_alert_age_sec"], "last_error": st["last_error"],
@@ -139,7 +142,8 @@ class Demo:
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
+            "alerts": [public_alert(r, self.cfg) for r in self.journal.recent_alerts(25)],
+            "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
             "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -149,6 +153,7 @@ class Demo:
                        "leverage_factor": self.cfg.leverage_factor, "symbol_map": self.cfg.symbol_map},
             "public_url": self.public_url, "broker_error": st.get("broker_error"),
         }
+        return redact(payload, self.cfg)
 
 
 def serve(port: int = 8790, speed: float = 1.0, open_browser: bool = False) -> None:
@@ -169,8 +174,8 @@ def serve(port: int = 8790, speed: float = 1.0, open_browser: bool = False) -> N
             self.wfile.write(body)
 
         def _auth(self) -> bool:
-            tok = self.headers.get("Authorization", "").replace("Bearer", "", 1).strip()
-            return tok == demo.cfg.admin_token
+            scheme, _, tok = self.headers.get("Authorization", "").partition(" ")
+            return scheme.lower() == "bearer" and constant_time_equal(tok.strip(), demo.cfg.admin_token)
 
         def do_GET(self) -> None:  # noqa: N802
             p = urlparse(self.path)

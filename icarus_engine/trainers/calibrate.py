@@ -6,6 +6,8 @@ EPS = 1e-6
 
 def isotonic_fit(ps, ys):
     """Non-decreasing step map from score to P(y=1). Tied scores share one block."""
+    if len(ps) != len(ys) or not ps:
+        raise ValueError("isotonic_fit requires aligned, non-empty inputs")
     blocks = []  # [upper score, sum y, weight]
     for p, y in sorted(zip((float(p) for p in ps), (1.0 if y > 0 else 0.0 for y in ys))):
         if blocks and blocks[-1][0] == p:

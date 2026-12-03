@@ -29,6 +29,24 @@ def test_score_pair_blocks_without_xgb():
     r = score_pair(_bars(), _bars(), seed_events(), "AAPL", "NQ", require_xgb=True)
     assert r["status"] == "blocked"
 
+
+def test_score_pair_passes_event_context_to_the_artifact_validator(monkeypatch, tmp_path):
+    import icarus_engine.audit.run as audit_run
+    seen = {}
+
+    def fake_attach(bars, family, events=None, asset=""):
+        seen["events"] = events
+        seen["asset"] = asset
+        return []
+
+    monkeypatch.setattr(audit_run, "attach_labels", fake_attach)
+    monkeypatch.setattr(audit_run, "qualify_xgb", lambda *args, **kwargs: ("UNKNOWN", "test"))
+    artifact = tmp_path / "xgb.json"
+    artifact.write_text("{}", encoding="utf-8")
+    events = [{"ts": 1_700_000_000, "kind": "cpi", "scope": "AAPL"}]
+    score_pair(_bars(), _bars(), events, "AAPL", "NQ", xgb_path=artifact)
+    assert seen == {"events": events, "asset": "NQ"}
+
 def test_losers_skip_missing_db(tmp_path):
     assert losers_from_journal(tmp_path / "no.db")["status"] == "skipped"
 

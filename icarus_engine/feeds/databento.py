@@ -246,15 +246,30 @@ class Databento:
         if value is None:
             return None
         try:
+            if isinstance(value, datetime):
+                if value.tzinfo is None:
+                    value = value.replace(tzinfo=timezone.utc)
+                return int(value.timestamp())
             if hasattr(value, "timestamp"):
                 return int(float(value.timestamp()))
             if isinstance(value, (int, float)):
                 x = float(value)
-                if abs(x) > 10_000_000_000:
+                # Databento and pandas expose ns/us/ms epochs as well as seconds.
+                # Treating a millisecond epoch as nanoseconds silently turns 2026
+                # into 1970 and disables reconnect-gap detection.
+                magnitude = abs(x)
+                if magnitude > 100_000_000_000_000_000:
                     x /= 1_000_000_000.0
+                elif magnitude > 100_000_000_000_000:
+                    x /= 1_000_000.0
+                elif magnitude > 100_000_000_000:
+                    x /= 1_000.0
                 return int(x)
             text = str(value).strip().replace("Z", "+00:00")
-            return int(datetime.fromisoformat(text).timestamp())
+            parsed = datetime.fromisoformat(text)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            return int(parsed.timestamp())
         except Exception:
             return None
 

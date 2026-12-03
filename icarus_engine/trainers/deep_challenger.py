@@ -348,6 +348,8 @@ def train_source(
     raw_bytes: bytes | None = None,
     extra=None,
     min_rows: int = 0,
+    events=None,
+    root: str = ".",
 ):
     """Trusted loader/trainer; callers cannot supply labeled rows or a digest."""
     symbol = str(symbol or "").upper()
@@ -356,6 +358,12 @@ def train_source(
         "lane": "deep_learning_challenger", "model": "gru", "schema": SCHEMA,
         "symbol": symbol, "family": family, **(extra or {}),
     }
+    if events is None:
+        from icarus_engine.events.calendar import load_events
+        try:
+            events = load_events(root, strict=True)
+        except ValueError as exc:
+            return _locked({**head, "status": "blocked", "reason": str(exc)})
     try:
         raw = source_path.read_bytes() if raw_bytes is None else raw_bytes
         if not isinstance(raw, bytes):
@@ -390,7 +398,8 @@ def train_source(
             raise ValueError("training/validation source prefix failed integrity checks")
         # valid_slice[1] excludes the embargoed decision immediately before
         # holdout; its next-close label would read the holdout boundary.
-        pre_hold_rows = attach_label_range(pre_bars, family, 0, valid_slice[1], include_source_index=True)
+        pre_hold_rows = attach_label_range(pre_bars, family, 0, valid_slice[1], include_source_index=True,
+                                          asset=symbol, events=events)
 
         def position(bound: int) -> int:
             for index, row in enumerate(pre_hold_rows):
@@ -456,7 +465,8 @@ def train_source(
                 or bars[:len(pre_bars)] != pre_bars):
             raise ValueError("full source differs from the claimed deterministic timestamp/prefix construction")
         head["dataset_manifest"] = manifest
-        scored_rows = attach_label_range(bars, family, 0, hold_slice[1], include_source_index=True)
+        scored_rows = attach_label_range(bars, family, 0, hold_slice[1], include_source_index=True, asset=symbol,
+                                          events=events)
         hold_start_pos = next((i for i, row in enumerate(scored_rows)
                                if row["_source_index"] >= hold_slice[0]), len(scored_rows))
         hold_stop_pos = next((i for i, row in enumerate(scored_rows)

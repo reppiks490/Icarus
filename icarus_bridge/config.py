@@ -1,6 +1,7 @@
 """Settings — read once from environment / .env (python-dotenv is optional)."""
 from __future__ import annotations
 
+import ipaddress
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,11 +85,12 @@ class Settings:
     alpaca_paper: bool = True
 
     # ── HTTP ──
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8787
     webhook_secret: str = "change-me"
     admin_token: str = "change-me-too"
     enforce_ip_allowlist: bool = False
+    trusted_proxies: List[str] = field(default_factory=lambda: ["127.0.0.1", "::1", "localhost"])
     allowed_ips: List[str] = field(default_factory=lambda: [
         # TradingView's published webhook source IPs
         "52.89.214.238", "34.212.75.30", "54.218.53.128", "52.32.178.7",
@@ -96,6 +98,7 @@ class Settings:
 
     # ── Execution ──
     execution_mode: str = "mirror"          # mirror | bracket | shadow
+    allow_live_orders: bool = False          # explicit owner unlock; live arming remains disabled
     symbol_map: Dict[str, str] = field(default_factory=lambda: _symbol_map(None))
     leverage_factor: float = 1.0            # 1.0 for QQQ, 3.0 for TQQQ (scales % levels)
     sizing_mode: str = "notional"           # notional | fixed_shares | risk
@@ -123,13 +126,15 @@ class Settings:
             alpaca_api_key=e("ALPACA_API_KEY", ""),
             alpaca_secret_key=e("ALPACA_SECRET_KEY", ""),
             alpaca_paper=_bool(e("ALPACA_PAPER"), True),
-            host=e("HOST", "0.0.0.0"),
+            host=e("HOST", "127.0.0.1"),
             port=_int(e("PORT"), 8787),
             webhook_secret=e("WEBHOOK_SECRET", "change-me"),
             admin_token=e("ADMIN_TOKEN", "change-me-too"),
             enforce_ip_allowlist=_bool(e("ENFORCE_IP_ALLOWLIST"), False),
+            trusted_proxies=_list(e("TRUSTED_PROXIES"), ["127.0.0.1", "::1", "localhost"]),
             allowed_ips=_list(e("ALLOWED_IPS"), cls().allowed_ips),
             execution_mode=e("EXECUTION_MODE", "mirror").strip().lower(),
+            allow_live_orders=_bool(e("ALLOW_LIVE_ORDERS"), False),
             symbol_map=_symbol_map(e("SYMBOL_MAP")),
             leverage_factor=_float(e("LEVERAGE_FACTOR"), 1.0),
             sizing_mode=e("SIZING_MODE", "notional").strip().lower(),
@@ -152,6 +157,34 @@ class Settings:
         if s.sizing_mode not in ("notional", "fixed_shares", "risk"):
             s.sizing_mode = "notional"
         return s
+
+    def is_loopback_bind(self) -> bool:
+        """True only for an exact loopback address or the literal localhost."""
+        value = (self.host or "").strip().lower()
+        if value == "localhost":
+            return True
+        try:
+            return ipaddress.ip_address(value).is_loopback
+        except ValueError:
+            return False
+
+    def validate_serve(self) -> str:
+        """Return a refusal reason for an unsafe remote bind, or an empty string."""
+        if self.is_loopback_bind():
+            return ""
+        if not self.enforce_ip_allowlist:
+            return "non-loopback bind requires ENFORCE_IP_ALLOWLIST=true"
+        defaults = {"", "change-me", "change-me-too", "replace-me", "replace-me-too"}
+        if self.webhook_secret in defaults or self.admin_token in defaults:
+            return "non-loopback bind requires non-default WEBHOOK_SECRET and ADMIN_TOKEN"
+        return ""
+
+    def validate_public_exposure(self) -> str:
+        """A tunnel makes the dashboard/webhook public; default secrets are not acceptable."""
+        defaults = {"", "change-me", "change-me-too", "replace-me", "replace-me-too"}
+        if self.webhook_secret in defaults or self.admin_token in defaults:
+            return "public tunnel requires non-default WEBHOOK_SECRET and ADMIN_TOKEN"
+        return ""
 
     def public_dict(self) -> dict:
         """Config view safe to show in the dashboard / MCP (no secrets)."""

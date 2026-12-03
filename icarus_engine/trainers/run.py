@@ -60,7 +60,8 @@ def _too_short(bars, fam, fam_name, asset, path, manifest):
     return {"status": "skipped", "reason": f"{len(bars)} rows < min_rows {fam.min_rows}", "family": fam_name,
             "asset": asset, "path": str(path), "execution_authorized": False, "dataset_manifest": manifest}
 
-def train_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", *, raw_bytes=None):
+def train_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", *, raw_bytes=None,
+               events=None, root="."):
     if asset and ignored_symbol(asset):
         return {"status": "ignored", "reason": "MBT/SOL/ETHUSD are not traded",
                 "asset": asset, "execution_authorized": False}
@@ -73,7 +74,14 @@ def train_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", *, 
     short = _too_short(bars, fam, fam_name, asset, path, manifest)
     if short:
         return short
-    labeled = attach_labels(bars, fam_name)
+    if events is None:
+        from icarus_engine.events.calendar import load_events
+        try:
+            events = load_events(root, strict=True)
+        except ValueError as ex:
+            return {"status": "blocked", "reason": str(ex), "family": fam_name, "asset": asset,
+                    "execution_authorized": False, "dataset_manifest": manifest}
+    labeled = attach_labels(bars, fam_name, events=events, asset=asset)
     try:
         train, valid, hold = walk_slices(len(labeled))
     except ValueError as exc:
@@ -95,7 +103,8 @@ def train_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", *, 
                         "Labels are next-bar on THIS index only."],
     }
 
-def train_xgb_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", out=None, ledger=None, *, raw_bytes=None):
+def train_xgb_file(path, chart_type: str, schema: str = "ohlc", asset: str = "", out=None, ledger=None, *,
+                   raw_bytes=None, events=None, root="."):
     refusal = _preflight(asset, 1)
     if refusal:
         return refusal
@@ -108,8 +117,15 @@ def train_xgb_file(path, chart_type: str, schema: str = "ohlc", asset: str = "",
     short = _too_short(bars, fam, fam_name, asset, path, manifest)
     if short:
         return short
+    if events is None:
+        from icarus_engine.events.calendar import load_events
+        try:
+            events = load_events(root, strict=True)
+        except ValueError as ex:
+            return {"status": "blocked", "reason": str(ex), "family": fam_name, "asset": asset,
+                    "execution_authorized": False, "dataset_manifest": manifest}
     return xgb_slot.train(
-        attach_labels(bars, fam_name), asset, fam_name,
+        attach_labels(bars, fam_name, events=events, asset=asset), asset, fam_name,
         out_path=Path(out) if out else Path(artifact(asset, fam_name, "xgb")),
         ledger_path=ledger, dataset_sha256=manifest["raw_sha256"],
         extra={"path": str(path), "index": fam.index, "label": fam.label, "n_bars": len(bars),
@@ -160,7 +176,12 @@ def train_rank_file(path, chart_type: str, schema: str = "ohlc", asset: str = ""
         return {"status": "blocked", "reason": "every candidate file was refused", "refused_candidates": refused,
                 "asset": asset, "execution_authorized": False, "dataset_manifest": manifest}
     exact = bool(cand_chart) and family_for(cand_chart).startswith("clock_")
-    rows = rank_slot.rank_rows(bars, series, load_events(root), fam_name, future=asset, floored=not exact)
+    try:
+        events = load_events(root, strict=True)
+    except ValueError as ex:
+        return {"status": "blocked", "reason": str(ex), "asset": asset,
+                "execution_authorized": False, "dataset_manifest": manifest}
+    rows = rank_slot.rank_rows(bars, series, events, fam_name, future=asset, floored=not exact)
     return rank_slot.train(
         rows, asset, fam_name,
         out_path=Path(out) if out else Path(artifact(asset, fam_name, "rank")),

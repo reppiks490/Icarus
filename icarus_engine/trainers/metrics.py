@@ -9,10 +9,22 @@ def row_loss(p, y):
     p = min(max(p, _EPS), 1 - _EPS)
     return -math.log(p) if y > 0 else -math.log(1 - p)
 
+
+def _aligned(*arrays):
+    """Reject silent truncation: every metric input must describe the same rows."""
+    sizes = {len(a) for a in arrays}
+    if len(sizes) != 1:
+        raise ValueError("metric inputs must have equal lengths")
+    if not sizes or next(iter(sizes)) == 0:
+        raise ValueError("metrics require at least one row")
+
+
 def logloss(ps, ys):
+    _aligned(ps, ys)
     return sum(row_loss(p, y) for p, y in zip(ps, ys)) / len(ps)
 
 def sign_accuracy(ps, ys):
+    _aligned(ps, ys)
     return sum(1 for p, y in zip(ps, ys) if (1 if p >= 0.5 else -1) == y) / len(ys)
 
 def incremental_status(model_ll, baseline_ll, null_ll):
@@ -23,12 +35,20 @@ def paired_test(d, lag=None, minimum_lag=0):
     share features, so the variance of the mean uses Newey-West with at least the usual lag floor(4 (n/100)^(2/9)).
     ``minimum_lag`` supports additional known serial dependence, such as overlapping input windows."""
     n = len(d)
+    if n == 0:
+        raise ValueError("paired_test requires at least one row")
     mean = sum(d) / n
     if isinstance(minimum_lag, bool) or not isinstance(minimum_lag, int) or minimum_lag < 0:
         raise ValueError("minimum_lag must be a non-negative integer")
+    if lag is not None and (isinstance(lag, bool) or not isinstance(lag, int) or lag < 0):
+        raise ValueError("lag must be None or a non-negative integer")
     lag = int(4 * (n / 100) ** (2 / 9)) if lag is None else lag
     lag = max(lag, minimum_lag)
     dev = [x - mean for x in d]
+    # A constant difference has no sampling variance. Treat it as uninformative
+    # rather than letting floating-point residue create a huge z-score.
+    if max(d) == min(d) or n == 1:
+        return {"n": n, "mean": mean, "se": 0.0, "lag": lag, "z": None, "p": 1.0}
     var = sum(v * v for v in dev) / n
     for k in range(1, min(lag, n - 1) + 1):
         var += 2 * (1 - k / (lag + 1)) * sum(dev[t] * dev[t - k] for t in range(k, n)) / n
@@ -42,6 +62,9 @@ def paired_test(d, lag=None, minimum_lag=0):
 
 def significance(ps, base_ps, null_p, ys, baseline, *, minimum_lag=0):
     """Paired tests of the model's per-row holdout loss against a baseline's and the constant null's."""
+    _aligned(ps, base_ps, ys)
+    if len(ps) < 1:
+        raise ValueError("significance requires at least one row")
     model = [row_loss(p, y) for p, y in zip(ps, ys)]
     vs_base = paired_test([m - row_loss(b, y) for m, b, y in zip(model, base_ps, ys)],
                           minimum_lag=minimum_lag)

@@ -16,4 +16,4 @@ def annotate_bar(bar, events, asset="", prev=None, vix_z=0.0, tnx_z=0.0, dxy_z=0
             "micro": csv_micro(bar, prev, vix_z, tnx_z, dxy_z)}
 
 def plant_events(root):
-    return load_events(root)
+    return load_events(root, strict=True)

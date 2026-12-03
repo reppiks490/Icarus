@@ -126,6 +126,42 @@ def test_an_unreadable_ledger_is_unknown_not_reuse(tmp_path):
     assert qualify_xgb(tmp_path / "x.json", "NQ", "clock_minutes", labeled=labeled, ledger_path=led)[0] == "UNKNOWN"
 
 
+def test_xgb_code_hash_must_match_the_current_trainer(tmp_path):
+    from icarus_engine.trainers.dataset import attach_labels, load_ohlc
+    from icarus_engine.trainers.qualify import qualify_xgb
+    from icarus_engine.trainers.run import train_xgb_file
+    csv = _pattern_csv(tmp_path / "NQ.csv")
+    artifact = tmp_path / "x.json"
+    led = tmp_path / "l.sqlite3"
+    result = train_xgb_file(csv, "minutes", "ohlc", "NQ", out=artifact, ledger=led)
+    assert result["status"] == "fitted"
+    doc = json.loads(artifact.read_text(encoding="utf-8"))
+    doc["code_sha256"] = "0" * 64
+    artifact.write_text(json.dumps(doc), encoding="utf-8")
+    labeled = attach_labels(load_ohlc(csv), "clock_minutes")
+    state, reason = qualify_xgb(artifact, "NQ", "clock_minutes", labeled=labeled, ledger_path=led)
+    assert state == "BLOCKED_PROVENANCE"
+    assert "code" in reason.lower()
+
+
+def test_xgb_study_hash_must_match_the_current_contract(tmp_path):
+    from icarus_engine.trainers.dataset import attach_labels, load_ohlc
+    from icarus_engine.trainers.qualify import qualify_xgb
+    from icarus_engine.trainers.run import train_xgb_file
+    csv = _pattern_csv(tmp_path / "NQ.csv")
+    artifact = tmp_path / "x.json"
+    led = tmp_path / "l.sqlite3"
+    result = train_xgb_file(csv, "minutes", "ohlc", "NQ", out=artifact, ledger=led)
+    assert result["status"] == "fitted"
+    doc = json.loads(artifact.read_text(encoding="utf-8"))
+    doc["study_sha256"] = "0" * 64
+    artifact.write_text(json.dumps(doc), encoding="utf-8")
+    labeled = attach_labels(load_ohlc(csv), "clock_minutes")
+    state, reason = qualify_xgb(artifact, "NQ", "clock_minutes", labeled=labeled, ledger_path=led)
+    assert state == "BLOCKED_PROVENANCE"
+    assert "study" in reason.lower()
+
+
 # ---- B3: the export's last bar may still be forming --------------------------------------------------------
 
 def test_the_last_row_of_an_export_is_never_used(tmp_path):

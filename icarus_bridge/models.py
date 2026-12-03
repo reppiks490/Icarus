@@ -22,15 +22,26 @@ escape quotes inside {{strategy.order.alert_message}}.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import time as _time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
+from .privacy import SECRET_KEYS
+
 
 class AlertParseError(ValueError):
     pass
+
+
+def constant_time_equal(got: str, expected: str) -> bool:
+    """Constant-time string compare that also works for non-ASCII secrets."""
+    try:
+        return hmac.compare_digest(str(got).encode("utf-8"), str(expected).encode("utf-8"))
+    except (TypeError, UnicodeError):
+        return False
 
 
 _PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
@@ -177,7 +188,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":
         got = str(data.get("secret", ""))
-        if got != expected_secret:
+        if not constant_time_equal(got, str(expected_secret)):
             raise AlertParseError("bad or missing secret")
 
     a = Alert(
@@ -194,7 +205,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         bar_close=_num(data.get("bar_close")),
         time=str(data.get("time", "")).strip(),
         meta=parse_meta(data.get("meta")),
-        raw={k: v for k, v in data.items() if k != "secret"},
+        raw={k: v for k, v in data.items() if str(k).lower() not in SECRET_KEYS},
     )
     # stop_update / other alert() JSON: promote top-level fields into meta
     if event != "order_fill":

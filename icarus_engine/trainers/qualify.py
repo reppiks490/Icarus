@@ -97,13 +97,18 @@ def qualify_xgb(path, symbol, family, dataset_sha256=None, labeled=None, ledger_
     if not all(finite(v) for v in bounds) or not (bounds[0] < bounds[1] <= bounds[2] < bounds[3] <= bounds[4]):
         return "BLOCKED_TEMPORAL_INTEGRITY", "split boundaries are not strictly time-ordered"
 
+    for key in ("dataset_sha256", "rows_sha256", "study_sha256", "code_sha256", "model_sha256"):
+        if not _hex64(d.get(key)):
+            return "BLOCKED_PROVENANCE", f"{key} missing"
+    if d["code_sha256"] != xgb_slot.code_sha256():
+        return "BLOCKED_PROVENANCE", "artifact was produced by different trainer code"
+    if d["study_sha256"] != xgb_slot.study_sha256():
+        return "BLOCKED_PROVENANCE", "artifact study hash differs from the current trainer contract"
+
     state = _claim_state(d, "xgb", ledger_path, bounds[3], bounds[4])
     if state:
         return state
 
-    for key in ("dataset_sha256", "rows_sha256", "study_sha256", "code_sha256", "model_sha256"):
-        if not _hex64(d.get(key)):
-            return "BLOCKED_PROVENANCE", f"{key} missing"
     model_name = d["model_file"]
     if Path(model_name).name != model_name or model_name in ("", ".", ".."):
         return "BLOCKED_PROVENANCE", "model_file must sit beside the artifact"
@@ -168,6 +173,13 @@ def qualify_rank(path, symbol, family, rows, ledger_path=None):
     d, bad = _load(path, rank_slot.SCHEMA, "rank")
     if bad:
         return bad
+    for key in ("rows_sha256", "study_sha256", "code_sha256"):
+        if not _hex64(d.get(key)):
+            return "BLOCKED_PROVENANCE", f"{key} missing"
+    if d["code_sha256"] != rank_slot.code_sha256():
+        return "BLOCKED_PROVENANCE", "artifact was produced by different ranker code"
+    if d["study_sha256"] != rank_slot.study_sha256():
+        return "BLOCKED_PROVENANCE", "artifact study hash differs from the current ranker contract"
     if d["symbol"] != symbol.upper() or d["family"] != family or d["features"] != list(rank_slot.RANK_KEYS):
         return "BLOCKED_IDENTITY_MISMATCH", "symbol, family or inputs differ"
     if rows is None:

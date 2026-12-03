@@ -24,7 +24,7 @@ def main(argv=None):
                    help="block unless run/trainers/{FUTURE}_{family}_xgb.json qualifies for --exec")
     p.add_argument("--xgb", default="", help="explicit XGB artifact path")
     args = p.parse_args(argv)
-    ev = load_events(args.root)
+    ev = load_events(args.root, strict=True)
     try:
         exec_bars, cand_bars = load_ohlc(args.exec), load_ohlc(args.cand)
         cand_floored = not (args.cand_chart and family_for(args.cand_chart).startswith("clock_"))

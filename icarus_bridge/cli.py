@@ -94,7 +94,20 @@ def cmd_serve(args: argparse.Namespace) -> int:
         cfg.port = args.port
     if args.mode:
         cfg.execution_mode = args.mode
-    app = create_app(cfg)
+    problem = cfg.validate_serve()
+    if problem:
+        print(f"  [XX] {problem}", file=sys.stderr)
+        return 2
+    if (args.tunnel or "none").lower() != "none":
+        problem = cfg.validate_public_exposure()
+        if problem:
+            print(f"  [XX] {problem}", file=sys.stderr)
+            return 2
+    try:
+        app = create_app(cfg)
+    except RuntimeError as ex:
+        print(f"  [XX] {ex}", file=sys.stderr)
+        return 2
 
     print(f"\nICARUS Bridge  mode={cfg.execution_mode}  broker={getattr(app.state.broker, 'name', '?')}  port={cfg.port}")
     print(f"  dashboard : http://127.0.0.1:{cfg.port}/")

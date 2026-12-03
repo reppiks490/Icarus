@@ -26,6 +26,15 @@ from icarus_futures.contracts import parse_continuous
 NS = 1_000_000_000
 
 
+def test_reconnect_timestamp_normalization_handles_all_epoch_magnitudes():
+    base = 1_789_000_000
+    for value in (base, base * 1_000, base * 1_000_000, base * 1_000_000_000):
+        assert Databento._timestamp_sec(value) == base
+    assert Databento._timestamp_sec("2026-09-30T10:00:00") == 1_790_762_400
+    assert Databento._timestamp_sec("2026-09-30T10:00:00Z") == 1_790_762_400
+    assert Databento._timestamp_sec(datetime(2026, 9, 30, 10, 0, 0)) == 1_790_762_400
+
+
 class Ohlcv:
     def __init__(self, ts, o, h, l, c, v=1):
         self.ts_event = int(ts * NS)

@@ -47,9 +47,14 @@ def rows_sha256(rows) -> str:
     return sha(canon([[r["ts"], r["label_ts"], r["candidate"], r["y"], [r["x"][k] for k in RANK_KEYS]]
                       for r in rows]))
 
+
+def code_sha256() -> str:
+    return code_digest(CODE_FILES)
+
+
 def study_sha256() -> str:
     return sha(canon({"schema": SCHEMA, "features": list(RANK_KEYS), "window": WINDOW, "fit": FIT,
-                      "code": code_digest(CODE_FILES)}))
+                      "code": code_sha256()}))
 
 def evaluate(rows):
     """Fit on train and score the holdout once. Deterministic, so the validator can replay it."""
@@ -93,7 +98,7 @@ def train(rows, symbol, family, out_path, ledger_path=None, extra=None):
     except ValueError as exc:
         return lock({**head, "status": "skipped", "reason": str(exc), "holdout_claim": claim_rec})
     report = lock({**head, "status": "fitted", **scored, "holdout_claim": claim_rec,
-                   "rows_sha256": rsha, "study_sha256": study})
+                   "rows_sha256": rsha, "study_sha256": study, "code_sha256": code_sha256()})
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     write_json_atomic(out_path, report)

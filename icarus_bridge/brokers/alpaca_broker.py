@@ -84,8 +84,15 @@ class AlpacaBroker:
     def position(self, symbol: str) -> float:
         try:
             p = self.tc.get_open_position(symbol)
-        except Exception:
-            return 0.0
+        except Exception as ex:
+            # A real flat account and a broker/transport failure are different
+            # states. Treating a timeout or 401 as flat can duplicate a position.
+            status = getattr(ex, "status_code", None)
+            if status is None:
+                status = getattr(getattr(ex, "response", None), "status_code", None)
+            if status == 404:
+                return 0.0
+            raise
         q = float(p.qty)
         side = str(getattr(getattr(p, "side", None), "value", getattr(p, "side", "long"))).lower()
         return -abs(q) if side == "short" else abs(q)
