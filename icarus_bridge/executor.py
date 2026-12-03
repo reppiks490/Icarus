@@ -858,6 +858,15 @@ class ExecutionEngine:
                 o = self._run_action(act, symbol, aid, extended)
                 if o:
                     legs_ok = self._bracket_legs_valid(symbol, o, q, tp, sl)
+                    if not legs_ok:
+                        # Do not leave a wrong-side or invisible exit resting
+                        # while a replacement cover is being arranged.
+                        for leg in (o.legs or []):
+                            if leg.status in ("new", "accepted"):
+                                try:
+                                    self.broker.cancel_order(leg.id)
+                                except Exception:
+                                    pass
                     orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl,
                                    "status": o.status if legs_ok else "bad_legs",
                                    "legs": [{"id": leg.id, "kind": leg.kind, "status": leg.status, "qty": leg.qty}
