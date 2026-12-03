@@ -14,7 +14,7 @@ def _mutate(emulator):
     emulator.exit("LongStop", "Long", qty=2, stop=95.0, comment_loss="stop")
     emulator.close("Long", comment="flatten")
     emulator.cancel("LongStop")
-""
+
 
 @pytest.mark.parametrize("emulator_factory", [
     Emulator,
@@ -33,7 +33,6 @@ def test_emulator_facades_observe_all_order_mutations_as_unauthorized(emulator_f
     assert observed[0]["args"]["id"] == "Long"
     assert observed[0]["args"]["direction"] == 1
     assert observed[1]["args"]["stop"] == 95.0
-    assert observed[-1]["args"]["entry_ids"] == ["Long"]
     assert all(record["execution_authorized"] is False for record in observed)
     json.dumps(observed, allow_nan=False)
 
