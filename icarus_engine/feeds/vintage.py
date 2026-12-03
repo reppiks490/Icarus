@@ -232,12 +232,12 @@ def _verify_ledger_connection(con: sqlite3.Connection, path: str) -> dict:
             "note": "No integrity claim is made for a partial source schema.",
         }
     if not source_tables:
-        if {"ledger_chain", "ledger_meta"} & tables:
+        if {"ledger_chain", "ledger_meta", "legacy_entities"} & tables:
             return {
                 "status": "INVALID",
                 "ledger_path": path,
                 "errors": ["market-data vintage source tables are missing"],
-                "note": "No integrity claim is made for a chain without its source rows.",
+                "note": "No integrity claim is made for a chain or marker without its source rows.",
             }
         return {
             "status": "EMPTY",

@@ -11,6 +11,7 @@ from icarus_engine.doctor import inspect
 from icarus_engine.feeds.bars import parse_ohlcv_csv
 from icarus_engine.feeds.vintage import (
     MarketDataVintageLedger,
+    file_sha256,
     ledger_path,
     verify_vintage_ledger,
     vintage_as_of,
@@ -371,11 +372,14 @@ def test_vintage_as_of_reconstructs_only_visible_revisions(tmp_path):
     assert before["revision_count"] == 0
     assert before["execution_authorized"] is False
     assert before["chain_head_sha256"].startswith("sha256:")
+    assert before["view_sha256"].startswith("sha256:")
 
     after = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
     assert after["bar_count"] == 2
     assert after["bars"][0].c == pytest.approx(24700.6)
     assert after["revision_count"] >= 1
+    assert after["view_sha256"] != before["view_sha256"]
+    assert after["view_chain_seq_max"] > 0
 
     none = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=50)
     assert none["status"] == "NO_OBSERVATIONS"
@@ -401,6 +405,24 @@ def test_vintage_as_of_same_observed_time_uses_chain_order(tmp_path):
     view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=100)
     assert view["bars"][0].c == pytest.approx(24700.6)
     assert view["revision_count"] >= 1
+
+
+def test_erased_source_and_chain_schema_with_marker_fails_closed(tmp_path):
+    _record_two_vintages(tmp_path)
+    path = ledger_path(str(tmp_path))
+    with sqlite3.connect(path) as con:
+        for table in ("bar_observations", "ingest_batches", "ledger_chain", "ledger_meta"):
+            con.execute(f"DROP TABLE {table}")
+
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("source tables are missing" in error for error in report["errors"])
+    doctor = inspect(str(tmp_path), today=date(2026, 9, 20))
+    item = {entry["name"]: entry for entry in doctor["items"]}["market-data vintage chain"]
+    assert item["ok"] is False and item["level"] == "fail"
+
+    with pytest.raises(ValueError, match="integrity check"):
+        vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
 
 
 def test_vintage_as_of_refuses_a_tampered_chain(tmp_path):
@@ -444,6 +466,14 @@ def test_cli_vintage_as_of_protects_the_ledger_and_canonical_history(tmp_path, c
     ]) == 2
     assert canonical.read_text(encoding="utf-8") == "sentinel\n"
 
+    other = tmp_path / "history" / "ES_1m.csv"
+    other.write_text("other sentinel\n", encoding="utf-8")
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "150", "--out", str(other),
+    ]) == 2
+    assert other.read_text(encoding="utf-8") == "other sentinel\n"
+
     ledger = ledger_path(str(tmp_path))
     assert engine_main([
         "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
@@ -477,6 +507,7 @@ def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
     assert '"rows_written": 2' in payload
     assert '"view_sha256": "sha256:' in payload
     assert '"output_sha256": "sha256:' in payload
+    assert file_sha256(str(out)) in payload
 
     iso = tmp_path / "pit-iso.csv"
     assert engine_main([

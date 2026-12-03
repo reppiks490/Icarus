@@ -383,11 +383,12 @@ def _vintage_output_is_protected(root: str, symbol: str, minutes: int, out: str)
     from .feeds.vintage import ledger_path
 
     target = os.path.normcase(os.path.realpath(os.path.abspath(out)))
+    history_dir = os.path.normcase(os.path.realpath(os.path.join(root, "history")))
     protected = {
         os.path.normcase(os.path.realpath(ledger_path(root))),
         os.path.normcase(os.path.realpath(history_path(root, symbol, minutes))),
     }
-    if target in protected:
+    if target in protected or target == history_dir or target.startswith(history_dir + os.sep):
         return True
     return any(
         os.path.exists(target) and os.path.exists(item) and os.path.samefile(target, item)
@@ -553,7 +554,7 @@ def main(argv: Optional[list] = None) -> int:
     a.add_argument("--symbol", required=True, help="asset symbol recorded in the ledger, e.g. NQ")
     a.add_argument("--minutes", type=int, default=1, help="bar size in minutes (default 1)")
     a.add_argument("--as-of", required=True, help="cutoff: nanoseconds since epoch or ISO-8601 timestamp")
-    a.add_argument("--out", required=True, help="output OHLCV CSV; never the live/canonical history file")
+    a.add_argument("--out", required=True, help="output OHLCV CSV; must be outside history/ to protect evidence")
     a.set_defaults(fn=cmd_vintage_as_of)
 
     args = p.parse_args(argv)

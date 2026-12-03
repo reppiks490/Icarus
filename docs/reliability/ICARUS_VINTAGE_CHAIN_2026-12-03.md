@@ -77,9 +77,10 @@ Selection is deterministic: for each event timestamp the latest visible
 `observed_ns` wins; ties use the chain sequence, then the legacy rowid. The manifest
 reports the cutoff, row and revision counts, full-ledger head, selected chain-sequence
 maximum, `view_sha256` over the selected rows and cutoff, `output_sha256` over the
-written CSV, `provenance_status`, and `execution_authorized: false`. It refuses to
-write to the ledger or the canonical `history/{SYMBOL}_{MINUTES}m.csv` path, including
-case and symlink aliases. The CSV can be passed to a backtest by the operator; this
+written CSV, `provenance_status`, and `execution_authorized: false`. It refuses any
+output path under `history/`, plus the ledger and its case/symlink aliases, so no
+canonical history file can be overwritten accidentally. The CSV can be passed to a
+backtest by the operator; this
 command does not alter live state or grant replay-derived authority.
 
 ## Integration
@@ -118,8 +119,8 @@ Focused tests cover:
 
 The full engine suite was **4,286 passed, 284 skipped, 113 subtests** on the tree
 before the as-of feature (19 failures and 31 errors were existing optional
-dependency/platform gates). The as-of slice currently has 37 focused vintage/doctor
-tests passing; the full suite is rerun after adversarial review.
+dependency/platform gates). The hardened as-of slice currently has 38 focused
+vintage/doctor tests passing; the full suite is rerun after adversarial review.
 
 ## Limits
 
