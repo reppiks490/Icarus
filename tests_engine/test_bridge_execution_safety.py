@@ -274,6 +274,60 @@ def test_duplicate_bracket_entry_restores_protection_for_an_unprotected_position
     assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
 
 
+def test_filled_bracket_without_live_legs_is_not_reported_as_executed(tmp_path):
+    class LeglessBracket(ShadowBroker):
+        def submit_bracket(self, symbol, side, qty, take_profit, stop_loss):
+            order = super().submit_bracket(symbol, side, qty, take_profit, stop_loss)
+            for leg in order.legs:
+                self._orders.pop(leg.id, None)
+            order.legs = []
+            return order
+
+    broker = LeglessBracket({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker, execution_mode="bracket",
+                                   sizing_mode="fixed_shares", fixed_shares_per_contract=1,
+                                   max_position_shares=100)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert sum(o.qty for o in stops) == 10
+    assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
+
+
+def test_failed_stop_restore_flattens_instead_of_advertising_the_old_stop(tmp_path):
+    class FailAfterSetUp(ShadowBroker):
+        def __init__(self, prices):
+            super().__init__(prices)
+            self.fail_stops = False
+
+        def replace_stop(self, order_id, stop_price):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="stop", status="rejected", stop_price=stop_price)
+
+        def submit_stop(self, symbol, side, qty, stop_price):
+            if self.fail_stops:
+                raise RuntimeError("stop endpoint unavailable")
+            return super().submit_stop(symbol, side, qty, stop_price)
+
+    broker = FailAfterSetUp({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
+    broker.fail_stops = True
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "partial"
+    assert broker.position("QQQ") == 0
+    assert journal.get_state("sym:QQQ", {}) == {}
+
+
 
 def test_re_anchor_rejection_keeps_the_existing_stop(tmp_path):
     class RejectTighter(ShadowBroker):

@@ -450,6 +450,45 @@ class ExecutionEngine:
                     return True
         return False
 
+    def _fail_stop_update(self, symbol: str, current: int, old_stop: Any, aid: int, note: str) -> Result:
+        """Do not leave a failed stop update advertising protection it lacks."""
+        protected, protection = self._ensure_protection(symbol, old_stop, aid, "failed stop update")
+        if protected:
+            return Result("error", f"{note}; {protection}", symbol=symbol)
+        recovered, recovery = self._recover_unprotected(symbol, aid, note)
+        if recovered:
+            return Result("partial", f"{note}; {recovery}", symbol=symbol)
+        try:
+            remaining = int(round(self.broker.position(symbol)))
+        except Exception:
+            remaining = current
+        st = self._sym_state(symbol)
+        if remaining == 0:
+            cleared, _flat_error = self._cancel_after_flat(symbol)
+            if cleared:
+                self._set_sym_state(symbol, {})
+        else:
+            st["shares"] = remaining
+            st["stop_price"] = None
+            st["updated"] = time.time()
+            self._set_sym_state(symbol, st)
+        return Result("error", f"{note}; {protection}; {recovery}", symbol=symbol)
+
+    def _bracket_legs_valid(self, order, qty: float, take_profit: float, stop_price: float) -> bool:
+        """A filled parent is not protection unless both live legs exist."""
+        try:
+            legs = list(order.legs or [])
+        except Exception:
+            return False
+        stops = [leg for leg in legs if leg.kind == "stop" and leg.status in ("new", "accepted")]
+        limits = [leg for leg in legs if leg.kind == "limit" and leg.status in ("new", "accepted")]
+        return any(abs(float(leg.qty) - float(qty)) <= 1e-6
+                   and leg.stop_price is not None
+                   and abs(float(leg.stop_price) - float(stop_price)) <= 1e-6 for leg in stops) and any(
+                   abs(float(leg.qty) - float(qty)) <= 1e-6
+                   and leg.limit_price is not None
+                   and abs(float(leg.limit_price) - float(take_profit)) <= 1e-6 for leg in limits)
+
     # ── MIRROR ──
     def _handle_fill_mirror(self, alert: Alert, symbol: str, aid: int) -> Result:
         ok, why = self._market_ok()
@@ -751,12 +790,14 @@ class ExecutionEngine:
                 acts.append(act)
                 o = self._run_action(act, symbol, aid, extended)
                 if o:
-                    orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl, "status": o.status,
+                    legs_ok = self._bracket_legs_valid(o, q, tp, sl)
+                    orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl,
+                                   "status": o.status if legs_ok else "bad_legs",
                                    "legs": [{"id": leg.id, "kind": leg.kind, "status": leg.status, "qty": leg.qty}
                                             for leg in (o.legs or [])]})
             final = int(round(self.broker.position(symbol)))
             bad_status = any(
-                str(o.get("status")) in ("rejected", "canceled", "expired", "unknown", "partially_filled", "held")
+                str(o.get("status")) in ("rejected", "canceled", "expired", "unknown", "partially_filled", "held", "bad_legs")
                 or any(str(leg.get("status")) in ("rejected", "canceled", "expired", "unknown", "partially_filled", "held")
                        for leg in o.get("legs", []))
                 for o in orders)
@@ -900,6 +941,8 @@ class ExecutionEngine:
                                                                  "stop replacement position change")
                 if not _protected:
                     self._log("ERROR", f"[{symbol}] {protection}")
+                    return self._fail_stop_update(symbol, after_replace, old_stop, aid,
+                                                  "stop replacement changed position without protection")
             return Result("partial",
                           f"stop replacement changed position {current}->{after_replace}; state not advanced",
                           symbol=symbol)
@@ -930,11 +973,17 @@ class ExecutionEngine:
                              if o.kind == "stop" or any(l.kind == "stop" for l in o.legs)]
                 if not remaining and self._restore_stop(symbol, current, old_stop, aid, "restored old stop"):
                     return Result("error", f"old stop cancellation failed; restored {old_stop}", symbol=symbol)
+                if not remaining:
+                    return self._fail_stop_update(symbol, current, old_stop, aid,
+                                                  "could not cancel the old stop")
                 return Result("error", "could not cancel the old stop; refusing to leave duplicate stops", symbol=symbol)
             try:
                 o = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy", abs(current), new_stop)
             except Exception as ex:
                 restored = self._restore_stop(symbol, current, old_stop, aid, "restored old stop after submit error")
+                if not restored:
+                    return self._fail_stop_update(symbol, current, old_stop, aid,
+                                                  f"new stop submission failed ({type(ex).__name__})")
                 return Result("error",
                               f"new stop submission failed ({type(ex).__name__}); "
                               + (f"restored {old_stop}" if restored else "old stop could not be restored"),
@@ -944,13 +993,20 @@ class ExecutionEngine:
             if o.status in ("rejected", "canceled", "expired"):
                 if self._restore_stop(symbol, current, old_stop, aid, "restored old stop"):
                     return Result("error", f"new stop rejected ({o.status}); restored {old_stop}", symbol=symbol)
-                return Result("error", f"stop replacement failed ({o.status}); old stop could not be restored", symbol=symbol)
+                return self._fail_stop_update(symbol, current, old_stop, aid,
+                                              f"stop replacement failed ({o.status})")
             if not self._stop_visible(symbol, new_stop, abs(current)):
                 _protected, protection = self._ensure_protection(symbol, old_stop, aid, "stop visibility")
+                if not _protected:
+                    return self._fail_stop_update(symbol, current, old_stop, aid,
+                                                  "broker accepted but did not expose the new stop")
                 return Result("error", f"broker accepted but did not expose the new stop; {protection}", symbol=symbol)
         else:
             if not self._stop_visible(symbol, new_stop, abs(current)):
                 _protected, protection = self._ensure_protection(symbol, old_stop, aid, "replacement visibility")
+                if not _protected:
+                    return self._fail_stop_update(symbol, current, old_stop, aid,
+                                                  "broker accepted but did not expose the replacement")
                 return Result("error", f"broker accepted but did not expose the replacement; {protection}", symbol=symbol)
             self.journal.add_order(aid, symbol, "sell" if current > 0 else "buy", abs(current), "replace_stop", "stop",
                                    stop_price=new_stop, status="done", note=f"stop_update {alert.meta.get('tag','')}")
@@ -965,6 +1021,8 @@ class ExecutionEngine:
                                                                  "stop submission position change")
                 if not _protected:
                     self._log("ERROR", f"[{symbol}] {protection}")
+                    return self._fail_stop_update(symbol, after_submit, old_stop or new_stop, aid,
+                                                  "stop submission changed position without protection")
             return Result("partial",
                           f"stop submission changed position {current}->{after_submit}; state not advanced",
                           symbol=symbol)
