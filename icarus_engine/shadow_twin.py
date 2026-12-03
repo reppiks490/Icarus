@@ -191,7 +191,7 @@ class MirroredEmulator:
         for queue in self._pending_entry_intents.values():
             queue[:] = [row for row in queue if row["id"] != id]
 
-    def cancel_pending_entries(self, entry_ids: set[str]) -> None:
+    def _cancel_pending_entries(self, entry_ids: set[str]) -> None:
         """Mirror runtime's administrative cancellation, including attached orphan exits."""
         if not entry_ids:
             return
