@@ -31,6 +31,7 @@
     "External signature/venue attestation and whole-database replacement remain outside the guarantee."
   ],
   "next_action": "Handoff; wire as-of into a qualified backtest path only after explicit approval.",
+  "superseded_by": "20261203T090000Z-update-codex-handoff-marker",
   "coordination_mode": "independent",
   "cooperates_with": []
 }

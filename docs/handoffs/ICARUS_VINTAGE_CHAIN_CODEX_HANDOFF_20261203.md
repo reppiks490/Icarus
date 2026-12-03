@@ -46,11 +46,27 @@ Commits through `500426d88649f96792a561123328200ed1776d51` closed several bounda
 
 The detailed record is in the two reliability documents linked above. The final pre-vintage full suite was **4,264 passed, 284 skipped, 113 subtests**, with 21 failures and 31 errors: 19 environment gates and 2 load-sensitive tests that passed in isolation.
 
+#### Reliability finding index
+
+`R*`, `H*`, and `B*` are stable finding IDs in `docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md` and `docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md`.
+
+| Area | Findings | Evidence |
+|---|---|---|
+| Bridge ingress/auth | R1, R9, R10, R14, R16; day-one bridge section | audit doc; history doc §2 |
+| Request/resource bounds | R2, R3, R11, H5 | audit doc; corrected 2026-12-02 |
+| Runtime recovery | R4, R8, R13, H2 | audit doc |
+| Paths/archive/poller | R12; archive/poller sections | history doc §§3-4 |
+| CI/token boundary | R5, R6, R7, R15, H1, H3, H4 | audit doc; reserved workflow handoff |
+| Token/credential parsing | R14, R16 | audit doc |
+| Coordination/remote | B1 | staged outbox; no canonical push credential |
+
+This table is an index, not a replacement for the finding-level reproduction and before/after evidence in the linked documents.
+
 ### Part B — tamper-evident vintage provenance and as-of replay
 
 The canonical history CSV is still the latest-view file used by the engine. `history/vintage.sqlite3` now preserves what was observed before that view was rewritten:
 
-- every ingest batch and bar observation has a canonical SHA-256 chain entry;
+- every batch and observation recorded after chain initialization has a canonical SHA-256 chain entry; pre-chain rows are marked `UNVERIFIED_LEGACY` instead;
 - a separately persisted head (`head_seq`, `head_sha256`) detects tail truncation and complete chain erasure;
 - `ingest_batches`, `bar_observations`, `ledger_chain`, and `legacy_entities` reject ordinary SQL updates/deletes through triggers; `ledger_meta` is intentionally mutable because it holds the advancing head;
 - verification is read-only and recomputes payloads, links, sequencing, coverage, orphans, and the recorded head;
@@ -325,6 +341,7 @@ All commits are local on this branch; there is no configured remote.
 | `d664e3ef56e352bff52c8ab346aab0ff8f169f62` | final coordination outbox |
 | `7ef8a423a9dfdf28db14b41627d96484db3460e5` | chain-era header marker and full-erasure regression |
 | `70b5b11bfce0af9aae00755bcba8cf741c1fc4a3` | initial Codex handoff and control-plane reconciliation |
+| `00defbc0323e8b5dc3be2a74dd471f8c41b302d2` | corrected handoff after the marker fix and audit |
 
 Coordination/evidence-only commits in the interval include `786a202a`, `2dabe593`, `9ecd3c4a`, `792c046d`, `0be9ea76`, `1f543451`, `eed2b881`, `c5675c91`, `d9e118ac`, `7921a190`. Use `git log --oneline 500426d8..HEAD` for the exact local sequence.
 
@@ -410,7 +427,7 @@ To make this branch remotely accessible, an authorized worker must configure the
 
 - [ ] Confirm branch and `git status`; do not assume the local commits are on GitHub.
 - [ ] Read `AGENTS.md` and the current coordination state.
-- [ ] Run the 40 focused vintage/doctor tests.
+- [ ] Run the 41 focused vintage/doctor tests.
 - [ ] Run `vintage-verify` on a disposable ledger and confirm status semantics.
 - [ ] Run `vintage-as-of` into `/tmp` and inspect the manifest.
 - [ ] Confirm no output is written under `history/`.

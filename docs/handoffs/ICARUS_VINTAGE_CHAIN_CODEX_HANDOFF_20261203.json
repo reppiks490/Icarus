@@ -41,7 +41,7 @@
         "legacy_entities"
       ],
       "properties": [
-        "Every batch and observation has a chain entry.",
+        "Every batch and observation recorded after chain initialization has a chain entry; pre-chain rows are legacy-marked.",
         "Persisted head detects tail truncation and chain erasure.",
         "Source and chain tables have update/delete rejection triggers.",
         "Verification opens the database read-only.",
@@ -99,8 +99,12 @@
       "manifest_fields_source": "vintage_as_of() report; output, output_sha256, and rows_written are added by cmd_vintage_as_of"
     }
   },
-  "documentation_commit": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
-  "documentation_commit_note": "Commit that introduced this handoff and manifest; later corrections are in branch history. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
+  "documentation_commit": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
+  "documentation_commits": [
+    "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
+    "00defbc0323e8b5dc3be2a74dd471f8c41b302d2"
+  ],
+  "documentation_commit_note": "Latest handoff commit recorded before this manifest update; later correction commits appear in git log. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
   "review_evidence": "Authoring-session adversarial review passes; no separate signed review artifact is claimed.",
   "commits": [
     {
@@ -159,7 +163,8 @@
     {"sha": "c5675c9113b340fc13aec84f46a1fa7a07c0da86", "summary": "coordination: correct recorded vintage commit hashes"},
     {"sha": "d9e118ac6ca62a09eaf7d1124ef1ec1b686df89c", "summary": "coordination: record the hardened as-of evidence"},
     {"sha": "7921a190b7742478209232fe76ba2c7e590f9ebe", "summary": "coordination: use the actual hardened as-of commit id"},
-    {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"}
+    {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"},
+    {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"}
   ],
   "tests": {
     "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",

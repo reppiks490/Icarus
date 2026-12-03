@@ -1,0 +1,41 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T090000Z-update-codex-handoff-marker",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T09:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Closed the full chain-table-erasure fail-open with a SQLite chain-era header marker and added the regression; reconciled the Codex handoff, machine manifest and control-plane pointers with the 41-test focused result and the pre-correction scope of the full-suite total.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
+    "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json",
+    "docs/handoffs/README.md",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md",
+    "docs/icarus-control-plane/HANDOFF_STATE.json",
+    "docs/icarus-control-plane/INTEGRATION_MANIFEST.json"
+  ],
+  "commit": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
+  "supersedes_commit": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+  "evidence": [
+    "Focused vintage/doctor suite: 41 passed.",
+    "A fresh ledger carries application_id=1229144402; dropping ledger_chain, ledger_meta and legacy_entities leaves verification INVALID, and a subsequent ingest raises the integrity error.",
+    "The new regression covers full chain-table erasure while source rows remain.",
+    "Code HEAD for the boundary fix is 7ef8a423a9dfdf28db14b41627d96484db3460e5; initial handoff commit is 70b5b11bfce0af9aae00755bcba8cf741c1fc4a3; correction commit is 00defbc0323e8b5dc3be2a74dd471f8c41b302d2.",
+    "Ruff F,E9,B,S110,B905 clean on the touched Python files.",
+    "The post-correction full suite was started but stopped at 7% under concurrent host load; no post-correction full-suite total is claimed."
+  ],
+  "limitations": [
+    "The header marker does not protect against whole-database replacement.",
+    "A pre-marker database that already lost all chain tables is indistinguishable from genuine legacy.",
+    "The full-suite total is explicitly pre-correction; only the 41 focused tests cover the marker change.",
+    "No remote is configured in this worktree, so the branch and commits remain local until an authorized push or patch transfer."
+  ],
+  "next_action": "Handoff to Codex; keep as-of replay explicit and require owner approval before automatic backtest wiring.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
