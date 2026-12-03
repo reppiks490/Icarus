@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 from .assets import REGISTRY
 from .calendar import holiday_coverage
 from .feeds.bars import find_history
+from .feeds.vintage import ledger_path, verify_vintage_ledger
 from .strategy.inputs import Inputs
 
 
@@ -90,6 +91,28 @@ def inspect(base_dir: str | None = None, *, today: date | None = None) -> Dict[s
         "invalid futures: " + ", ".join(invalid_futures) + " — expiring/month-coded contracts are forbidden",
         level="fail",
     )
+
+    vintage_path = ledger_path(root)
+    if os.path.isfile(vintage_path):
+        vintage = verify_vintage_ledger(root)
+        status = vintage.get("status")
+        if status in {"VALID", "EMPTY"}:
+            ok, level = True, "ok"
+        elif status == "UNVERIFIED_LEGACY":
+            ok, level = False, "warn"
+        else:
+            ok, level = False, "fail"
+        _check(
+            items,
+            "market-data vintage chain",
+            ok,
+            (
+                f"{status}: {vintage.get('chain_entries', 0)} chained entries, "
+                f"{vintage.get('legacy_unchained', 0)} legacy rows; "
+                f"{'; '.join(vintage.get('errors', [])) or 'no chain errors'}"
+            ),
+            level=level,
+        )
 
     found = []
     for spec in REGISTRY.values():

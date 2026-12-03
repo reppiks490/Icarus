@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 from icarus_engine.cli import main as engine_main
+from icarus_engine.doctor import inspect
 from icarus_engine.feeds.vintage import ledger_path, verify_vintage_ledger
 from icarus_plant.drop import ingest_file
 
@@ -214,6 +216,26 @@ def test_partial_chain_schema_and_source_loss_fail_closed(tmp_path):
     assert any("source tables are missing" in error for error in report["errors"])
 
 
+def test_malformed_scalar_and_removed_chain_tables_fail_closed(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+    path = ledger_path(str(tmp_path))
+
+    with sqlite3.connect(path) as con:
+        con.execute("DROP TRIGGER bar_observations_no_update")
+        con.execute("UPDATE bar_observations SET close='not-a-number'")
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+
+    with sqlite3.connect(path) as con:
+        con.execute("DROP TABLE ledger_chain")
+        con.execute("DROP TABLE ledger_meta")
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("chain tables are missing" in error for error in report["errors"])
+
+
 def test_vintage_missing_ledger_is_not_created_by_verification(tmp_path):
     report = verify_vintage_ledger(str(tmp_path))
     assert report["status"] == "MISSING"
@@ -241,3 +263,23 @@ def test_cli_vintage_verify_reports_a_corrupt_database(tmp_path, capsys):
     output = capsys.readouterr().out
     assert '"status": "INVALID"' in output
     assert "cannot be" in output
+
+
+def test_doctor_surfaces_vintage_chain_health(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    report = inspect(str(tmp_path), today=date(2026, 9, 20))
+    item = {entry["name"]: entry for entry in report["items"]}["market-data vintage chain"]
+    assert item["ok"] is True
+    assert item["level"] == "ok"
+    assert "VALID" in item["detail"]
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TRIGGER bar_observations_no_update")
+        con.execute("UPDATE bar_observations SET close=close+1")
+    report = inspect(str(tmp_path), today=date(2026, 9, 20))
+    item = {entry["name"]: entry for entry in report["items"]}["market-data vintage chain"]
+    assert item["ok"] is False and item["level"] == "fail"
+    assert report["ok"] is False

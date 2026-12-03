@@ -14,6 +14,7 @@ import os
 import sqlite3
 import time
 from collections.abc import Mapping
+from contextlib import closing
 from pathlib import Path
 from typing import Iterable
 
@@ -100,6 +101,13 @@ def verify_vintage_ledger(root: str) -> dict:
                     "note": "No integrity claim is made for a partial chain schema.",
                 }
             if not chain_tables:
+                if "legacy_entities" in tables:
+                    return {
+                        "status": "INVALID",
+                        "ledger_path": path,
+                        "errors": ["chain tables are missing after chain initialization"],
+                        "note": "Legal legacy rows are not a reason to remove a chain schema.",
+                    }
                 batch_count = con.execute(
                     "SELECT COUNT(*) FROM ingest_batches"
                 ).fetchone()[0] if "ingest_batches" in tables else 0
@@ -118,7 +126,7 @@ def verify_vintage_ledger(root: str) -> dict:
                     "note": "Rows predate the hash chain; verification did not modify the ledger.",
                 }
             return MarketDataVintageLedger._verify_connection(con, path)
-    except sqlite3.DatabaseError as exc:
+    except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
         return {
             "status": "INVALID",
             "ledger_path": path,
@@ -144,7 +152,7 @@ class MarketDataVintageLedger:
         return con
 
     def _init(self) -> None:
-        with self._connect() as con:
+        with closing(self._connect()) as con, con:
             con.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS ingest_batches (
@@ -400,7 +408,7 @@ class MarketDataVintageLedger:
         source_abs = os.path.abspath(source_path)
         inserted = 0
 
-        with self._connect() as con:
+        with closing(self._connect()) as con, con:
             exists = con.execute(
                 "SELECT 1 FROM ingest_batches WHERE batch_id=?",
                 (batch_id,),
@@ -532,7 +540,7 @@ class MarketDataVintageLedger:
         does not prove that an external attacker did not replace the whole database,
         and it does not prove venue publication or trading authority.
         """
-        with self._connect() as con:
+        with closing(self._connect()) as con:
             return self._verify_connection(con, self.path)
 
     @classmethod
