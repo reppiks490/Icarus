@@ -1,0 +1,63 @@
+Icarus published read-view contract — audit, concurrency and republish cost (2026-12-03)
+========================================================================================
+
+Scope
+-----
+The status endpoint (`/api/command-centers/<id>/status`, `/status/public`) reads only the runner's
+immutable published views (`AssetRunner._public_views = (_summary(), _chart())`). Every mutable input
+those views derive from must either republish the views on change, or be observed live when a
+nonblocking read serves a published view. Nothing else is allowed to leave `/status` stale.
+
+Attribute audit (empirical: direct assignment, then HTTP GET `/api/command-centers/cc1/status`)
+------------------------------------------------------------------------------------------------
+Attribute                          Verdict                                    Where
+subbars                            republishes (property setter)               runtime.py _subbars setter
+state                              observed live at read (_state_view)          runtime.py summary(nonblocking=True)
+warm                               observed live at read                       runtime.py summary(nonblocking=True)
+rewarming                          observed live at read                       runtime.py summary(nonblocking=True)
+paused                             observed live at read (pre-existing)        runtime.py summary(nonblocking=True)
+errors                             observed live at read (pre-existing)        runtime.py summary(nonblocking=True)
+last_error                         observed live at read (pre-existing)        runtime.py summary(nonblocking=True)
+
+Documented as not needing a republish test (`STATUS_INPUTS_THAT_CANNOT_GO_STALE` in
+tests_engine/test_workspace_api.py, each with a one-line mechanism):
+spec.chart_tf            engine-construction input; ensure_configurable() refuses configuration changes
+                         once live, so _build_engine/rewarm/admin config rebuild and republish
+em (trade book)          only the runner's own feed path mutates it and publishes at bar end
+_performance_guard       refreshed only in the feed, warm and reset paths, each followed by publish
+bars/overlays/recent_fills  chart view; the feed path appends the tape and publishes together
+inputs_base/inputs       configuration; rewarm and admin config rebuild the engine and republish
+chains/htf_tfs           _build_engine() output, rebuilt and republished by rewarm
+
+Tests (tests_engine/test_workspace_api.py)
+-----------------------------------------
+test_every_published_status_input_republishes_or_is_observed_live (7 params)
+test_read_view_inputs_without_a_republish_test_have_a_stated_reason
+test_unchanged_capabilities_publish_for_free
+test_concurrent_subbars_assignment_never_publishes_a_half_view
+test_runner_subbars_change_republishes_status_capabilities (pre-existing regression)
+
+Mutation proof: with the runtime change stashed, `[state]`, `[warm]` and
+test_unchanged_capabilities_publish_for_free FAIL; with it, all pass.
+
+Concurrency
+-----------
+Writer thread replaces the tape 60 times (alternating 1m and 5m tapes) and every 10th assignment is
+made from inside `with runner.lock:` (reentrant, the same RLock the setter takes). A reader thread
+issues 60 GETs of `/api/command-centers/cc1/status`. Assertions on every read:
+  cached_source_resolutions_minutes in ([], [1], [5])          -> no third/partial state
+  [1] => {1,2,5,10,20,30} subset of available_from_cache        -> no half-published capabilities
+  [5] => "1" not in available_from_cache                         -> no half-published capabilities
+Both threads join with a 30 s bound; a live thread is a deadlock failure. The test repeated 3x
+consecutively with no failure (cycle 1/2/3 all green).
+
+Measured republish cost (20,000-bar 1m tape, 200 rounds each, same process)
+--------------------------------------------------------------------------
+before (every assignment rebuilds summary+chart):  3.838 ms per assignment
+after  (unchanged capability signature):          1.685 ms per assignment
+speedup 2.3x
+
+The residual 1.685 ms is the O(20k) minute-set scan that proves the capabilities are unchanged;
+the version-counter short-circuit only removes the rebuild (summary + 2,000-bar chart + trades).
+Explicit `publish_read_views()` always rebuilds, so the feed path is unaffected.
+Tape assignment happens in tests/admin paths, not per bar; per bar the feed publishes once at bar end.

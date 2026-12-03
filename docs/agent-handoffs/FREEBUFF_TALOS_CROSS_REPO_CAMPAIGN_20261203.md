@@ -154,18 +154,23 @@ export TZ=UTC PYTHONPATH=<clone>
 
 Ordered by risk removed per unit of work. Items 1-3 are new; they are not in the plan doc or any evidence file.
 
-1. **Price the republish.** `publish_read_views()` now runs on every `subbars` assignment under the runner's
-   global lock; nobody has measured what that costs. Count calls and time them in a backtest-style loop
-   (e.g. 10k assignments on a 20k-bar tape) and, if the views are unchanged, short-circuit with a version
-   counter. Correctness first, but the lock serialises every reader during a write today.
-2. **Audit the same stale-view pattern on sibling state.** The invariant is now enforced for `subbars` only.
-   Grep every `publish_read_views()` call site and every mutable runner attribute a published view derives from
-   (`cached_source_resolutions_minutes`, `available_from_cache`, feed/timeframe lists). A test per sibling, same
-   shape as `test_runner_subbars_change_republishes_status_capabilities`, prevents the next instance of this bug.
-3. **Prove the lock choice with a concurrency test.** The regression test is single-threaded, so `RLock` vs
-   `Lock` is currently unverified: have one thread assign `subbars` (and call the setter re-entrantly from inside
-   a `with runner.lock:` block) while another polls `/status`; assert the reader never sees a half-published view
-   and that the re-entrant path does not deadlock.
+1. **Price the republish — CLOSED (measured).** 20,000-bar 1m tape, 200 rounds each: **3.838 ms** per
+   assignment before, **1.685 ms** after the capability-signature short-circuit (2.3x). The short-circuit lived
+   in `publish_read_views(unchanged_ok=True)`: an unchanged minute set skips the summary+chart rebuild. The
+   residual 1.685 ms is the O(20k) scan that proves the capabilities are unchanged. Explicit
+   `publish_read_views()` always rebuilds, so the feed path is untouched. Tape assignment is a test/admin
+   operation, not a per-bar one. Evidence: `coordination/evidence/icarus-read-view-contract-20261203.txt`.
+2. **Audit sibling state — CLOSED.** The contract now holds for every mutable input the published
+   status/capabilities view reads: `subbars` republishes (property), `state`/`warm`/`rewarming` are observed
+   live at read time (with `paused`/`errors`/`last_error`), and `spec.chart_tf`, the trade book,
+   `_performance_guard`, the bar/overlay/fill tape, `inputs_base`/`inputs` and `chains`/`htf_tfs` each carry a
+   one-line mechanism in `STATUS_INPUTS_THAT_CANNOT_GO_STALE` (tested by
+   `test_read_view_inputs_without_a_republish_test_have_a_stated_reason`). Every case has an HTTP test:
+   `test_every_published_status_input_republishes_or_is_observed_live`.
+3. **Prove the lock choice — CLOSED.** `test_concurrent_subbars_assignment_never_publishes_a_half_view`: one
+   thread replaces the tape (every 10th assignment re-entrant from inside `with runner.lock:`) while another
+   polls `/status`; 60 + 60 iterations, bounded 30 s joins, no half-published capabilities
+   (`[1]` always advertises all primaries, `[5]` never advertises `1`) and no deadlock. Repeated 3x green.
 4. **Drift check for the evidence itself.** Add a CI job that fails when a per-repository evidence file's command
    no longer matches the command list in `coordination/linked-repos-ci-commands-20261203.json`. Today a stale
    artifact can quietly claim a verification that was never re-run.
@@ -177,3 +182,24 @@ Ordered by risk removed per unit of work. Items 1-3 are new; they are not in the
    the evidence so a future run that suddenly reports more skips is visible as a diff, not as normal.
 8. **Make "surface-less" machine-checkable.** Encode the four cited verdicts as a schema in the JSON record so a
    bot can reject any future row claiming no executable surface without a citation or a real run.
+
+## 10. The read-view contract as it now stands (2026-12-03)
+
+Enforced, in `icarus_engine/runtime.py`:
+
+- `publish_read_views(*, unchanged_ok=False) -> bool` runs under the runner's `RLock`, memoises the
+  capability signature `(bool(tape), tuple(sorted({minutes})))` and returns whether it rebuilt. Only the
+  `subbars` setter passes `unchanged_ok=True`; every explicit call rebuilds.
+- `summary(nonblocking=True)` patches `paused`, `errors`, `last_error`, `warm`, `rewarming` and `state`
+  (`_state_view()`, the same `_STATE_VIEW_KEYS` filter `_summary()` uses) from live attributes, so those
+  can never be served stale. `state` in place is still written per bar by the strategy and published at
+  bar end; the live patch covers direct assignment (for example tests and admin code).
+- `test_every_published_status_input_republishes_or_is_observed_live` (7 cases) and
+  `test_unchanged_capabilities_publish_for_free` fail with the runtime change stashed, so they are
+  mutation-proven, not decorative.
+
+Measured: 3.838 -> 1.685 ms per tape assignment on a 20k-bar tape (2.3x). Concurrency:
+60 assignments (10 re-entrant) x 60 `/status` polls, 3x green, no half-published view, no deadlock.
+
+Still open from §9: the evidence drift check (4), pinning the counts (7), the schema for surface-less
+verdicts (8); `--junitxml` and the disk/basetemp notes (5, 6) live in §6 rather than as checks.

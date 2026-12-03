@@ -1159,3 +1159,140 @@ def test_off_refuses_contended_job_registry_without_blocking_main(workspace_http
         assert request('/api/workspace-runtime')[0] == 200
         assert request('/status/public')[0] == 200
         assert time.monotonic()-began < 1.5
+
+
+# ── published read-view contract ──
+# The status endpoint reads only the runner's immutable published views. Every
+# mutable input those views derive from is either covered by a test below that
+# proves a change republishes (or is observed live), or carries a one-line
+# reason in STATUS_INPUTS_THAT_CANNOT_GO_STALE. New derived inputs must land in
+# one of the two places.
+STATUS_INPUTS_THAT_CANNOT_GO_STALE = {
+    "spec.chart_tf": "engine-construction input: ensure_configurable() refuses configuration changes once live, "
+                     "so every supported path (_build_engine, rewarm, admin config) rebuilds and republishes",
+    "em (trade book)": "mutated only by the runner's own feed path, which publishes at the end of each bar",
+    "_performance_guard": "refreshed only inside the feed, warm and reset paths, each followed by publish_read_views()",
+    "bars/overlays/recent_fills": "chart view: the feed path appends the tape and publishes together; replacing the "
+                                  "tape outside the feed path is not a supported operation",
+    "inputs_base/inputs": "configuration: rewarm and admin config rebuild the engine and republish",
+    "chains/htf_tfs": "_build_engine() output, rebuilt and republished by rewarm",
+}
+
+
+def _status_asset(request, symbol='NQ'):
+    code, status, _ = request('/api/command-centers/cc1/status')
+    assert code == 200, status
+    return next(a for a in status['assets'] if a['symbol'] == symbol)
+
+
+def _minute_tape(runner, minutes, count):
+    start = 1_700_000_000 // 60 * 60
+    price = runner.last_price or 100
+    return [(Bar(start + k * minutes * 60, price + k, price + k + 2,
+                 price + k - 1, price + k + 1, 1), minutes)
+            for k in range(count)]
+
+
+@pytest.mark.parametrize('attribute, value, read', [
+    ('subbars', (1, 30), lambda a: a['chart_capabilities']['cached_source_resolutions_minutes'] == [1]),
+    ('state', {'rate_regime_str': 'TREND', 'cpi': 1}, lambda a: a['state']['rate_regime_str'] == 'TREND'),
+    ('warm', False, lambda a: a['warm'] is False),
+    ('rewarming', True, lambda a: a['rewarming'] is True),
+    ('paused', True, lambda a: a['paused'] is True),
+    ('errors', 3, lambda a: a['errors'] == 3),
+    ('last_error', 'injected', lambda a: a['last_error'] == 'injected'),
+])
+def test_every_published_status_input_republishes_or_is_observed_live(workspace_http, attribute, value, read):
+    # A plain assignment, no helper and no explicit publish. `subbars` is a
+    # property that republishes; `state`, `warm`, `rewarming`, `paused`,
+    # `errors` and `last_error` are observed live when the nonblocking status
+    # reads a published view. None of them may leave /status stale.
+    server, _, request = workspace_http
+    runner = server.command_centers.portfolios['cc1'].runners['NQ']
+    if attribute == 'subbars':
+        minutes, count = value
+        value = _minute_tape(runner, minutes, count)
+    setattr(runner, attribute, value)
+    assert read(_status_asset(request)), attribute
+
+
+def test_read_view_inputs_without_a_republish_test_have_a_stated_reason():
+    # The escape hatch is documentation, not silence: every entry must state why
+    # it cannot leave the status stale, and none of them may duplicate a tested
+    # attribute above.
+    tested = {'subbars', 'state', 'warm', 'rewarming', 'paused', 'errors', 'last_error'}
+    assert not tested & set(STATUS_INPUTS_THAT_CANNOT_GO_STALE)
+    # Each reason must name the mechanism that republishes (or refuses to leave
+    # the input mutable once live), not just assert that it is fine.
+    mechanisms = ('publish_read_views', 'rewarm', '_build_engine', 'feed path', 'ensure_configurable')
+    for attribute, reason in STATUS_INPUTS_THAT_CANNOT_GO_STALE.items():
+        assert reason and len(reason) > 40, attribute
+        assert '\n' not in reason, attribute
+        assert any(word in reason for word in mechanisms), attribute
+
+
+def test_unchanged_capabilities_publish_for_free(workspace_http):
+    server, _, _ = workspace_http
+    runner = server.command_centers.portfolios['cc1'].runners['NQ']
+    runner.subbars = _minute_tape(runner, 1, 30)
+    # An explicit publish always rebuilds, even when nothing changed.
+    assert runner.publish_read_views() is True
+    captured = runner._public_views[0][1]
+    # An equivalent tape (a new list with the same rebuildable minutes) is free.
+    runner.subbars = _minute_tape(runner, 1, 30)
+    assert runner._published_capability_signature == (True, (1,))
+    assert runner._public_views[0][1] == captured
+    # Changed minutes are a real capability change: the setter rebuilds.
+    runner.subbars = _minute_tape(runner, 5, 6)
+    published = runner._public_views[0][0]['chart_capabilities']
+    assert published['cached_source_resolutions_minutes'] == [5]
+    assert '1' not in published['available_from_cache']
+
+
+def test_concurrent_subbars_assignment_never_publishes_a_half_view(workspace_http):
+    # One thread replaces the tape while another polls /status, including a
+    # reentrant assignment from inside `with runner.lock:`. The published
+    # capabilities must stay atomic (never a half-published view) and the
+    # reentrant setter must not deadlock. Bounded joins make it CI-deterministic.
+    server, _, request = workspace_http
+    runner = server.command_centers.portfolios['cc1'].runners['NQ']
+    one = _minute_tape(runner, 1, 30)
+    five = _minute_tape(runner, 5, 6)
+    stop = threading.Event()
+    failures = []
+
+    def writer():
+        try:
+            for k in range(60):
+                if stop.is_set():
+                    break
+                runner.subbars = list(one if k % 2 == 0 else five)
+                if k % 10 == 0:
+                    with runner.lock:   # reentrant: the setter takes the same RLock
+                        runner.subbars = list(five if k % 2 == 0 else one)
+        except Exception as ex:
+            failures.append(('writer', repr(ex)))
+
+    def reader():
+        try:
+            for _ in range(60):
+                caps = _status_asset(request)['chart_capabilities']
+                minutes = caps['cached_source_resolutions_minutes']
+                if minutes not in ([], [1], [5]):
+                    failures.append(('minutes', minutes))
+                if minutes == [1] and not {'1', '2', '5', '10', '20', '30'} <= set(caps['available_from_cache']):
+                    failures.append(('half-published 1m', caps))
+                if minutes == [5] and '1' in caps['available_from_cache']:
+                    failures.append(('half-published 5m', caps))
+        except Exception as ex:
+            failures.append(('reader', repr(ex)))
+
+    threads = [threading.Thread(target=writer, daemon=True),
+               threading.Thread(target=reader, daemon=True)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    stop.set()
+    assert all(not thread.is_alive() for thread in threads), 'assign-while-poll deadlocked'
+    assert not failures, failures

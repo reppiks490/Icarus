@@ -603,6 +603,18 @@ class FlattenUnavailableError(RuntimeError):
     """Administrative flatten could not safely close an open position."""
 
 
+_STATE_VIEW_KEYS = ("ts", "c", "rate_uptrend", "rate_st_line", "rate_regime", "rate_regime_str", "hurst", "fdi",
+                                             "rate_adx", "atr14", "armed_long", "armed_short", "bars_since_flip", "htf_dirs", "htf_bull", "htf_bear",
+                                             "ltf", "votes", "final_l", "final_s", "eff_thresh", "gate_long", "gate_short", "conf_long", "conf_short",
+                                             "entry_allowed", "in_session", "diverge_veto_l", "diverge_veto_s", "cycle_rising", "phase_deg", "vwap", "kf_vel",
+                                             "pe_norm", "trc", "po3", "struct_bias", "pd_zone", "tide_hi", "tide_lo", "tide_broke_above",
+                                             "tide_broke_below", "tide_inrange_closes", "pulse_l", "pulse_s", "pulse_state", "shock_mult",
+                                             "families_l", "families_s", "rate_qty_open", "rate_pos_long", "rate_avg_price", "rate_qty_plan",
+                                             "rate_tp1_done", "rate_be_armed", "runner_stop", "runner_tag", "tp1_price", "tp2_price", "sl_price",
+                                             "h4_qty_open", "h4_pos_long", "h4_avg_price", "exec", "bars_since_stop", "daily_pnl",
+                                             "w_trade_count", "active_votes", "avg_weight", "tp1_dist", "tp2_dist", "sl_dist")
+
+
 class AssetRunner:
     def __init__(self, cfg: RunnerConfig, journal: Journal, feeds: Optional[Dict[str, Any]] = None):
         self.cfg = cfg
@@ -673,6 +685,7 @@ class AssetRunner:
         self._removed = False
         self.lock = threading.RLock()
         self._public_views = None
+        self._published_capability_signature = None
         self.recent_fills: Deque[Dict[str, Any]] = collections.deque(maxlen=300)
         self.recent_events: Deque[Dict[str, Any]] = collections.deque(maxlen=300)
 
@@ -695,7 +708,16 @@ class AssetRunner:
         with lock:
             self._subbars = value
             if self._public_views is not None:
-                self.publish_read_views()
+                # The published status/capabilities view derives the cached
+                # resolutions and the rebuildable timeframes from the tape's
+                # minute set only, so an unchanged set publishes for free
+                # (see the measured cost in the campaign handoff).
+                self.publish_read_views(unchanged_ok=True)
+
+    def _capability_signature(self) -> Tuple[bool, Tuple[int, ...]]:
+        """What the published capabilities depend on: emptiness and minutes."""
+        tape = self._subbars
+        return (bool(tape), tuple(sorted({int(minutes) for _, minutes in tape})))
 
     # ── engine construction (also used by re-warm) ──
     def _build_engine(self) -> None:
@@ -1584,10 +1606,23 @@ class AssetRunner:
         return {"open": self.cal.is_open(now), "calendar": self.cal.name, "describe": self.cal.describe(now),
                 "next_open": self.cal.next_open(now), "session": self.cal.session_id(now)}
 
-    def publish_read_views(self) -> None:
-        """Publish immutable display-only views while holding the runner lock."""
-        captured = time.time()
-        self._public_views = ((self._summary(), captured), (self._chart(self.bars.maxlen), captured))
+    def publish_read_views(self, *, unchanged_ok: bool = False) -> bool:
+        """Publish immutable display-only views while holding the runner lock.
+
+        Returns True when the views were rebuilt. `unchanged_ok` lets a
+        mutation-triggered republish skip the rebuild when the capability
+        signature the published status advertises is unchanged; an explicit
+        publish (default) always rebuilds.
+        """
+        with self.lock:
+            signature = self._capability_signature()
+            if (unchanged_ok and self._public_views is not None
+                    and signature == self._published_capability_signature):
+                return False
+            captured = time.time()
+            self._public_views = ((self._summary(), captured), (self._chart(self.bars.maxlen), captured))
+            self._published_capability_signature = signature
+            return True
 
     def _busy_read_view(self, index: int) -> Dict[str, Any]:
         views = self._public_views
@@ -1616,6 +1651,7 @@ class AssetRunner:
         # These scalar lifecycle/error observations do not require an emulator
         # scan. Keep their receipt distinct from the older market-data view.
         row.update(paused=self.paused, errors=self.errors, last_error=self.last_error,
+                   warm=self.warm, rewarming=self.rewarming, state=self._state_view(),
                    runtime_state_observed_at=time.time())
         for key in ("price_age", "bar_age", "poll_age"):
             age = row.get(key)
@@ -1668,8 +1704,12 @@ class AssetRunner:
             "regime_attribution": "entry_fill_previous_closed_bar" if entry_regime else "closure_time_fallback",
         }
 
-    def _summary(self) -> Dict[str, Any]:
+    def _state_view(self) -> Dict[str, Any]:
+        """The status `state` block: only the published keys of the strategy state."""
         st = self.state or {}
+        return {k: st.get(k) for k in _STATE_VIEW_KEYS}
+
+    def _summary(self) -> Dict[str, Any]:
         mark = self.last_price or (self.bars[-1].c if self.bars else None)
         open_trades = [{"id": t.entry_id, "dir": t.direction, "qty": t.qty, "qty_orig": t.qty_orig, "entry": t.entry_price, "entry_ts": t.entry_ts,
                         "upl": (t.direction * (mark - t.entry_price) * t.qty * self.em.contract_size) if mark else None} for t in self.em.open]
@@ -1735,16 +1775,7 @@ class AssetRunner:
             "trades_total": len(self.em.closed), "wins_total": wins,
             "performance_guard": getattr(self, "_performance_guard", {"status": "INSUFFICIENT_SAMPLE", "scorecards": {}}),
             "live_trades": len(live_trades), "live_profit": sum(t.profit for t in live_trades),
-            "state": {k: st.get(k) for k in ("ts", "c", "rate_uptrend", "rate_st_line", "rate_regime", "rate_regime_str", "hurst", "fdi",
-                                             "rate_adx", "atr14", "armed_long", "armed_short", "bars_since_flip", "htf_dirs", "htf_bull", "htf_bear",
-                                             "ltf", "votes", "final_l", "final_s", "eff_thresh", "gate_long", "gate_short", "conf_long", "conf_short",
-                                             "entry_allowed", "in_session", "diverge_veto_l", "diverge_veto_s", "cycle_rising", "phase_deg", "vwap", "kf_vel",
-                                             "pe_norm", "trc", "po3", "struct_bias", "pd_zone", "tide_hi", "tide_lo", "tide_broke_above",
-                                             "tide_broke_below", "tide_inrange_closes", "pulse_l", "pulse_s", "pulse_state", "shock_mult",
-                                             "families_l", "families_s", "rate_qty_open", "rate_pos_long", "rate_avg_price", "rate_qty_plan",
-                                             "rate_tp1_done", "rate_be_armed", "runner_stop", "runner_tag", "tp1_price", "tp2_price", "sl_price",
-                                             "h4_qty_open", "h4_pos_long", "h4_avg_price", "exec", "bars_since_stop", "daily_pnl",
-                                             "w_trade_count", "active_votes", "avg_weight", "tp1_dist", "tp2_dist", "sl_dist")},
+            "state": self._state_view(),
             "chains": {str(m): ch.state() for m, ch in self.chains.items()},
             "htf_tfs": self.htf_tfs,
         })
