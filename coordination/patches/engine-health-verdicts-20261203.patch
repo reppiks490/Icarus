@@ -1,5 +1,5 @@
 diff --git a/tests/test_data_sentinel.py b/tests/test_data_sentinel.py
-index 1c2a1486c..75c6454f3 100644
+index 1c2a1486c..8a6a82ad6 100644
 --- a/tests/test_data_sentinel.py
 +++ b/tests/test_data_sentinel.py
 @@ -104,6 +104,21 @@ def test_provider_manifest_points_to_real_external_fabric_evidence():
@@ -24,7 +24,7 @@ index 1c2a1486c..75c6454f3 100644
  def test_problems_sort_first_and_markdown_is_one_line_per_source(tmp_path):
      _receipt(tmp_path, "fred", credential_present=True, status="COLLECTED", collected_rows=50)
      feeds = tmp_path / "automation_intelligence/cl_lab/feeds_manifest.json"
-@@ -160,3 +175,45 @@ def test_report_carries_the_claude_chatgpt_mailbox(tmp_path):
+@@ -160,3 +175,64 @@ def test_report_carries_the_claude_chatgpt_mailbox(tmp_path):
          "From: Claude\nTo: ChatGPT\nDate: 2026-10-11\nSubject: Answer\nReply-needed: no\n"
          "Re: 20261011T0500Z-chatgpt-ask.md\n\nBody\n")
      assert ds.changed(quiet, ds.build(tmp_path, now=NOW))
@@ -58,6 +58,25 @@ index 1c2a1486c..75c6454f3 100644
 +    assert row["why"] == "last success 0.5 h ago"
 +
 +
++def test_recovered_age_comes_from_the_superseding_success(monkeypatch):
++    # Two successes: the newest by creation finished earlier than the older one, so the
++    # age must come from the success that actually superseded the cancel, not ok[0].
++    runs = [
++        {"status": "completed", "conclusion": "cancelled", "created_at": "2026-10-11T11:20:00Z",
++         "updated_at": "2026-10-11T11:21:00Z", "html_url": "u1"},
++        {"status": "completed", "conclusion": "success", "created_at": "2026-10-11T11:00:00Z",
++         "updated_at": "2026-10-11T11:05:00Z", "html_url": "u2"},
++        {"status": "completed", "conclusion": "success", "created_at": "2026-10-11T10:50:00Z",
++         "updated_at": "2026-10-11T11:30:00Z", "html_url": "u3"},
++    ]
++    monkeypatch.setattr(ds.urllib.request, "urlopen", lambda *a, **k: _Resp({"workflow_runs": runs}))
++    got = {s["source"]: s for s in ds.workflows("reppiks490/Icarus-engine", "t", NOW)}
++    row = got["workflow:interrepo-peer-intelligence.yml"]
++    assert row["verdict"] == "OK"
++    assert row["age_h"] == 0.5
++    assert row["why"] == "last success 0.5 h ago"
++
++
 +def test_unrecovered_cancelled_run_stays_failing(monkeypatch):
 +    runs = [
 +        {"status": "completed", "conclusion": "cancelled", "created_at": "2026-10-11T11:20:00Z",
@@ -71,7 +90,7 @@ index 1c2a1486c..75c6454f3 100644
 +    assert row["verdict"] == "FAILING"
 +    assert "latest run cancelled: u1" in row["why"]
 diff --git a/tools/data_sentinel.py b/tools/data_sentinel.py
-index 007d18a9c..7236a1f50 100644
+index 007d18a9c..682d56610 100644
 --- a/tools/data_sentinel.py
 +++ b/tools/data_sentinel.py
 @@ -153,11 +153,21 @@ def cl_feeds(root: Path, now: datetime) -> list[dict]:
@@ -101,10 +120,11 @@ index 007d18a9c..7236a1f50 100644
      return out
  
  
-@@ -228,6 +238,13 @@ def workflows(repo: str | None, token: str | None, now: datetime) -> list[dict]:
+@@ -228,7 +238,17 @@ def workflows(repo: str | None, token: str | None, now: datetime) -> list[dict]:
              continue
          last = done[0]
          ok = [r for r in done if r.get("conclusion") == "success"]
+-        age = _age_h(ok[0]["updated_at"], now) if ok else None
 +        # A run cancelled while queued never started a job, and a success that finished at
 +        # or after it means the lane delivered; the cancel is scheduler noise, not a failed
 +        # workflow. A cancel that nothing recovered stays FAILING below.
@@ -112,6 +132,10 @@ index 007d18a9c..7236a1f50 100644
 +                     if str(r.get("updated_at") or "") >= str(last.get("updated_at") or "")]
 +        if last.get("conclusion") == "cancelled" and recovered:
 +            last = max(recovered, key=lambda r: str(r.get("updated_at") or ""))
-         age = _age_h(ok[0]["updated_at"], now) if ok else None
++        # Age belongs to the run the verdict is about: the recovered success when one
++        # supersedes the cancel, otherwise the newest success on the lane.
++        stamp = last["updated_at"] if last.get("conclusion") == "success" else (ok[0]["updated_at"] if ok else None)
++        age = _age_h(stamp, now) if stamp else None
          if last.get("conclusion") != "success":
              verdict, why = "FAILING", f"latest run {last.get('conclusion')}: {last.get('html_url')}"
+         elif age is not None and age > stale_h:

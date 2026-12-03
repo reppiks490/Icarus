@@ -394,3 +394,43 @@ one-click owner action.
 Recorded in `coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md` and
 `coordination/audits/FEDERATION_HEALTH_DEEP_20261203.md`; the matrix gained section 8. No `main` push, no merge, no
 provider call, no credential, no live arming. `execution_authorized=false`.
+
+## 2026-12-03 — Talos (Freebuff): exhaustive pass over every linked repo, and the gates behind the last two reds
+
+Superseded the `b7d4a8f7` build from earlier today: the fix commit is now `6f23eb5f` (parent `3abe9f08`),
+thin bundle 2,683 B `9b359bbe…`, patch `e75716c5…` (141 lines). The third change is one I found reviewing my
+own fix: after a queued cancel is superseded by a success, `age_h` still came from `ok[0]` (newest by creation)
+instead of from the success that actually decided the verdict, so two successes could disagree on age. Now the
+age comes from `last`, pinned by `test_recovered_age_comes_from_the_superseding_success`. Restore executed from
+the published bundle on a fresh public clone: base `3abe9f08`, head `6f23eb5f`, 29/29 self-review suite, and the
+recount `{"BLOCKED":6,"DEGRADED":37,"FAILING":2,"OK":35,"STALE":6}`.
+
+Rebuilt the repo table from live data rather than reusing any cell: all 21 linked repos, tips from
+`git ls-remote` (full object id), latest `main` run and open-PR state from the server-rendered page payloads
+(no REST quota), suites run locally on each live tip. Everything green except the four known absences/reds,
+and four matrix corrections: **PR state was never recorded** (282 open PRs, all sampled ones drafts —
+cash-flow- 194, umbra 40, owner-actions 24, more-instructions 11, Engine 7, builds 2, ideas-reality 2, Icarus 1,
+divine 1); **C3 superseded** (Icarus `main` does now have runs — `46846008267` success); **two tutorial tips
+moved** (skills-expand `33ab6ee8`→`d26eb91f`, skills-scale `dd4be0b6`→`464afc97`); and **`new` is green with
+zero `main` coverage** (463 passed, 15 skipped on its default branch).
+
+Full Engine test surface, on the restored fix tree, not just the two health tests: `tests_engine` 654 passed +
+17 subtests, `tests` 805 passed, `tests_cl` 167 collected exit 0. Neighbouring behaviour is untouched.
+
+The two remaining Engine `FAILING` rows are not code defects. `cl-depth-sweep` fails at step 16 "Enforce paid
+sweep durability" because the primary receipt is `status: CAP_REACHED`, `bought: []`, `cap_usd 33.315377` vs
+`spent_before_usd 34.317511`, and the inventory reports `missing_paid_days: 22`; `databento-depth-research-context`
+fails at step 10 because the live context has no `primary` account (`accounts {secondary:67, third:64}`) and one
+of two source caches, which its own gate refuses by design. Both clear only when the primary account is funded
+again — an owner decision.
+
+Also local and green in this pass: Icarus 107, csv-lab 17 (needs `pip install -e .`), causal-router 50, aion 24,
+daedalus 59, divine 173+3 skipped, more-instructions 826, umbra 31, builds 22, stacks 64+16, `new` 463+15.
+`multi-level-csv`, `csv-data-multi-chart-type`, `ideas-reality` and `big-contracts-tracker` have no executable
+surface (recorded as an absence, not a pass). Bus `validate` passes 423/59/27; `compile` gives 32 active, 0
+collisions, and recompiling changes the published views only in the `Generated:` timestamp.
+
+Owner-blocked: Engine `contents:write`; primary Databento cap; the 282-draft PR triage; Icarus #485
+(`mergeable_state: dirty`, 2 unmerged files, one `dashboard.html` tab-bar block needing UI intent).
+No `main` push, no merge, no PR state change, no provider call, no credential, no live arming.
+`execution_authorized=false`.

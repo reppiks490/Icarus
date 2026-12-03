@@ -122,9 +122,79 @@ Engine `main` moved to `3abe9f08` (01:10:33Z). Its sentinel still has the cached
 newest non-skipped run was cancelled in the queue with **0 jobs** while a 14-step success finished at 22:05:11Z.
 That same success is the last peer packet, so `federation_health` flipped `GREEN` → `DEGRADED`
 (`peer_packet_age_s 11110.1`) for the first time in the window. Both defects are fixed in `b7d4a8f7` on the new
-base (bundle `6468ce00…`, restore executed from published bytes, 28/28 tests) and the fix is measured on live
+base (bundle `6468ce00…`, restore executed from published bytes, 28/28 tests; superseded by section 9: fix
+`6f23eb5f`, bundle `9b359bbe…`, 29/29) and the fix is measured on live
 inputs: baseline recount reproduces `{6,3,37,35,5}` exactly, patched recount is `{6,37,2,35,6}`.
 `umbra-sovereign-worlds`'s 2026-12-03 push is an empty `telemetry/myriad-live` ref update, not `main`. Details:
 `coordination/audits/FEDERATION_HEALTH_DEEP_20261203.md` and
 `coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md`. No `main` push, merge, provider call or credential.
 `execution_authorized=false`.
+
+## 9. 2026-12-03 exhaustive pass — every linked repo re-derived from live data (Talos)
+
+Scope: the 21 repositories these tables link. Window 2026-12-03T01:15Z–01:47Z. Tips from `git ls-remote` (full
+object id, no API quota). Runs and PR state from the server-rendered `react-app.embeddedData` payload on each
+repo's `/actions?query=branch%3Amain` and `/pulls` page, one query per repo, so the whole sweep cost no REST
+quota; four REST reads were used only for PR detail. Suites were run locally in this pass on a checkout of the
+live tip; where a suite needs its CI install step (`pip install -e .`, `numpy`/`pandas`, `trimesh`/`pillow`/
+`httpx`/`fastapi`/`networkx`), that step was run first and a bare run's import error is not counted as a defect.
+
+| repo | tip (full) | latest run on `main` | open PRs | this pass |
+|---|---|---|---|---|
+| Icarus | `9b960cc04ab37f2ca29caa59d565ccad1b689574` | `46846008267` **success** 2026-12-02T08:56:20Z `provider-exhaustive-collection.yml` | 1 | **C3 superseded**: `main` does run; latest is green. `pytest tests` 107 collected, exit 0. PR #485 draft, `mergeable_state: dirty` |
+| Icarus-engine | `3abe9f08fa330453a69f77dcac828926f5967d19` | `47009256600` **success** 2026-12-03T01:10:00Z `data-sentinel.yml` | 7 (4 drafts; #167 and #173 ready + clean) | two classifier defects fixed on `6f23eb5f`; suites 29 / 654+17 / 805 / 167 all green (section 8, receipt) |
+| icarus-csv-evidence-lab | `76ec8d5b3a9f6e377659df07df16a92f42895212` | `46897061321` **success** 2026-12-02T13:57:10Z `restored-five-native-liveness.yml` | 0 | **17 passed** after `pip install -e .`; a bare `unittest` run fails import (`csv_evidence`), which is the CI install step, not a defect |
+| divine-providence | `c7d57c3c9b7089ec834beaa180d4087481b05d60` | `46793530473` **success** 2026-12-02T02:14:34Z `icarus-institution.yml` | 1 | **173 passed, 3 skipped** after `pip install -e .` + numpy/pandas. PR #61: draft, `mergeable: clean`, 18/19 checks success, 0 review comments |
+| icarus-causal-router | `3239192f2497b3bbbc89ffca5cd17e8820eac227` | `46818857910` **success** 2026-12-02T05:40:42Z `assurance.yml` | 0 | **50 passed** |
+| icarus-owner-actions | `0277746151f3f9034ca6c37e1ce00216ca30663e` | `46899578093` **success** 2026-12-02T14:10:37Z `coordination-maintenance.yml` | **24** (18 drafts on page) | `validate` 423 events / 59 sessions / 27 summaries, valid; `compile` active 32, collisions 0, stale 32, terminal 28. Recompiling changes `ACTIVE.md`, `index.json` and `collisions.json` **only** in the `Generated:`/`generated_at_utc` timestamp, so the published views are current |
+| aion-parallax-research | `60954aa2c241612f464fcd5e8dc3d636d2e3e3dd` | `46810468195` **success** 2026-12-02T04:31:26Z `parallax-tests.yml` | 0 | **24 passed** |
+| daedalus-research-os | `b40ac86cfac985aaeb641ce845f2c24aefcbda6b` | `46813431432` **success** 2026-12-02T04:56:16Z `assurance.yml` | 0 | **59 passed** after numpy/pandas |
+| more-instructions-for-sol-and-astra-effort-swapping | `9725ba41da9bd356b6a9706b71dbd6b20065d77a` | `41376602736` **success** 2026-11-02T02:14:02Z `verse-static-validation.yml` | **11** (7 drafts) | **826 tests OK** (`unittest discover`), so the stale CI does not hide a failure |
+| multi-level-csv | `a441ec1fab7f50ce9ea5e8a0f58818a855fc102a` | **no runs at all** | 0 | CSV archives + markdown only; no code, no CI surface to run. Not a defect, an absence |
+| csv-data-multi-chart-type | `4585e1f6b49ea49fa777dc83fc0722ba6df7c087` | **no runs** | 0 | Same: one archive plus README |
+| ideas-reality | `de18f9ea31054aa4a0a02c0a7bc808dcc5ceb8db` | **no runs** | **2** (both drafts, #2 and #3) | Research corpus only; the matrix line "0 workflows" is exact. The two draft PRs are the only live work |
+| umbra-sovereign-worlds | `b18d8a1a68a46f634b7daf035ed07ff579b275e1` | `46904850088` **success** 2026-12-02T14:37:57Z `umbra-advanced-5000-ci.yml` | **40** (25/25 page drafts) | `node --test` **31 pass / 0 fail**. `pushed_at` moves hourly via empty `telemetry/myriad-live` ref updates; `main` unchanged |
+| builds | `eabb38ba6cd18f2b2e4b8391c45b34b9730ed52e` | `46849704530` **success** 2026-12-02T09:18:41Z `dish-evolution.yml` | **2** (drafts) | `test.cjs` **22 passed / 0 failed** |
+| new | `4bdd647fe979c0965d083d1029e4bd63ce8b7436` (`claude/effort-status-tjzcfd`) | **0 runs on `main`** | 0 | **463 passed, 15 skipped** after trimesh/pillow/httpx/fastapi/networkx; the one failure seen before `networkx` was import-only and passes after. Matrix's "87 runs on the default branch" stands |
+| all-of-the-build-as-they-are-as-of-2-13am-9-26-2026 | `c6fd858a1d15feb6cbd9acf4d0c8173c3d5a3ef0` | `45092135893` **failure** 2026-11-23T01:01:11Z `epoch-smoke.yml` | 0 | Unchanged: archive, single red run, not reproducible as a code defect, job log admin-only (C12) |
+| skills-expand-your-team-with-copilot | `d26eb91f4f14e4e0132c24bc9772e7b998372b84` | `36339022320` **success** 2026-09-27T18:00:25Z | 0 | Tutorial; **tip corrected**: the matrix recorded `33ab6ee8`, live is `d26eb91f` |
+| skills-scale-institutional-knowledge-using-copilot-spaces | `464afc97a402009d8a18ae275b342e200ab6bfa6` | `36339217475` **skipped**, `36339217459` **success** 2026-09-27T18:03:22Z | 0 | Tutorial with intentional step gating; **tip corrected**: matrix recorded `dd4be0b6`, live is `464afc97` |
+| big-contracts-tracker | `0741679319829ca9cfc68811a2f83a199a1a43ab` | **no runs** | 0 | 6 KB stub; no CI surface |
+| stacks-on-stacks | `f37cf0f214cab00f75ba62dba9c3a1339e6c40a8` | `41552515534` **success** 2026-11-03T00:23:34Z | 0 | **64 passed, 16 subtests** |
+| cash-flow- | `660149782e55e2b4286ce45f65b9f33da87d3ab1` | `46874870406` **failure** 2026-12-02T11:48:41Z `permit-source-watch.yml` | **194** (25/25 page drafts) | Red by design (C13): the review gate exits 1 on a source change or fetch failure. Not a broken build |
+
+### 9a. Matrix claims corrected in this pass
+
+1. **PR state was never recorded.** 282 open PRs are attached to the linked repos (cash-flow- 194, umbra 40,
+   owner-actions 24, more-instructions 11, Engine 7, builds 2, ideas-reality 2, Icarus 1, divine-providence 1).
+   Every sampled one is a **draft**; the sampled drafts are 18/24 (owner-actions), 25/25 (umbra, cash-flow-),
+   7/11 (more-instructions), 4/7 (Engine), 2/2 (builds, ideas-reality), 1/1 (Icarus, divine-providence).
+   Their blocker is draft status, not failing CI: Engine #167/#173 and divine #61 are `mergeable_state: clean`,
+   and divine #61 has 18/19 checks green. Only Icarus #485 is blocked by content: `mergeable_state: dirty`.
+2. **"The two Engine workflow rows are genuine failures" is now precise.** They are fail-closed gates: the paid
+   primary sweep is `CAP_REACHED` with `bought: []` (`cap_usd 33.315377` vs `spent_before_usd 34.317511`,
+   `missing_paid_days: 22`), and the context gate refuses an artifact with no `primary` account and 1 of 2
+   source caches. The gate is right; the lane is unfunded.
+3. **C3 is superseded, not wrong.** On 2026-12-02 `main` had no run; it does now, latest green.
+4. **Two tutorial tips moved**: skills-expand `33ab6ee8` → `d26eb91f`, skills-scale `dd4be0b6` → `464afc97`.
+5. **`new` is green despite zero `main` coverage**: 463 passed / 15 skipped on its default branch.
+
+### 9b. Limits of this pass
+
+The PR list shows the first 25 open PRs per repo; `openCount` is exact and the draft ratio is sampled, not
+enumerated for cash-flow- (194) or umbra (40). Job logs remain admin-only, so the failing step *names* above
+come from the public `/jobs` payload and the gate assertions from the workflows themselves, not from logs.
+`multi-level-csv`, `csv-data-multi-chart-type`, `ideas-reality` and `big-contracts-tracker` have no executable
+surface, which is recorded as an absence rather than a pass.
+
+### 9c. Owner-blocked, exact actions
+
+1. **Engine `contents:write`** — commands in `coordination/engine-fix/ENGINE_FIX_RECEIPT_20261203.md`.
+2. **Fund or raise the primary Databento cap** so `--account primary` can buy the 22 missing paid days, then
+   dispatch `cl-depth-sweep` and let `databento-depth-research-context` re-run; both `FAILING` rows clear only
+   that way.
+3. **PR backlog is an owner triage decision**, not a defect: mark ready + merge or close. Start with Engine
+   #167/#173 and divine #61 (clean, ready), then the 194 cash-flow- and 40 umbra drafts.
+4. **Icarus #485** needs a merge of `main` (`9b960cc0`) into `codex/icarus-cloud-readiness-20261026`: 2
+   unmerged files, `world-immersion.js` duplicate hunks, leaving one `dashboard.html` tab-bar block that needs a
+   UI-intent call.
