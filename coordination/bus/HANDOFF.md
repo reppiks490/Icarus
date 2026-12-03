@@ -4,10 +4,17 @@ Session `freebuff-20261201-data-worker-1`, branch `freebuff/icarus-data-readines
 (channel **LOCAL_MIRROR_ONLY**; the canonical `reppiks490/icarus-owner-actions`
 bus is not writable from this workspace). `git log -1 --oneline` verifies the tip.
 
-Fresh verification on this branch: **4,283 passed, 210 skipped, 0 failed** of
-4,493 collected. The optional 88-item Playwright dashboard suite is excluded
-because this machine has no Chromium and is not counted as passing. No provider
-call, credential use, live arming, merge or canonical-bus write occurred.
+Fresh verification on audited code commit
+`ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
+failed** of 4,495 collected (exit 0). The optional 88-item Playwright dashboard
+suite is excluded because this machine has no Chromium and is not counted as
+passing. No provider call, credential use, live arming, merge or canonical-bus
+write occurred.
+
+**Codex entry point:** read
+`docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md` first, then the
+full audit record `docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md`. Both live in
+this worktree and require relay with the records below.
 
 The audit covers creation history (4,827 commits from 2026-09-20), architecture
 and trust boundaries, data/evidence invariants and test quality. Concrete

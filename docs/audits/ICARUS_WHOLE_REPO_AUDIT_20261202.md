@@ -1,6 +1,9 @@
 # ICARUS whole-repository audit — 2026-12-02
 
 Status: **complete on the isolated branch** (`freebuff/icarus-data-readiness-audit`).
+Audited code commit: `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682` (first audit
+commit `92e68e6f`; base `47c1ab68`). Codex-facing handoff:
+`docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md`.
 This is an offline, read-mostly audit plus bounded hardening. It is not a claim
 that every historical line was read sequentially; it is a claim that every major
 surface was inventoried, the high-risk boundaries were opened and traced, and
@@ -31,7 +34,7 @@ by `AGENTS.md`, not as a collection of unrelated packages.
 - Pass 3 — tests and code quality: 4,581 test items collected across
   `tests_engine` and `tests/test_provider_corpus_intake.py`, a pre-change
   behavioral baseline, Windows path portability, focused regressions, and a
-  final 4,493-item run (the optional 88-item Playwright dashboard file is the
+  final 4,495-item run (the optional 88-item Playwright dashboard file is the
   only exclusion; this machine has no Chromium).
 
 No provider request, credential read, live arming, merge, or canonical-bus
@@ -128,10 +131,16 @@ architectural, or need a policy decision:
 - Focused suites passed: bridge, Evidence Lab, bars, Brain/Evolution sync,
   plant, dashboard JavaScript, workspace research panels, corpus intake, and
   coordination-bus validation.
-- Full suite on the current tree: **4,283 passed, 210 skipped, 0 failed** of
-  4,493 collected. The only excluded file is the optional 88-item
+- Final full suite on audited commit
+  `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
+  failed** of 4,495 collected, exit 0. The log has 4,285 `.` markers and 210
+  `s` markers; an independent `--collect-only` sum over the same paths gives
+  4,495 items. The only excluded file is the optional 88-item
   `tests_engine/test_workspace_dashboard_browser.py` (no Chromium binary on
   this machine); it is not counted as a pass.
+- A separate migration smoke check opened a pre-`authenticated` alerts database:
+  the column was added with default `0`, and its legacy text row stayed private
+  (`column 0 public []`).
 - Environment prerequisites for the final run: the optional Databento extra is
   installed; `PYTHONTZPATH` points at the venv's `tzdata/zoneinfo` so the
   Python 3.10 `-S` restart rehearsal can resolve `America/New_York`. Those are

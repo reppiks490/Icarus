@@ -5,7 +5,7 @@
   "at_utc": "2026-12-02T05:50:11Z",
   "type": "COMPLETE",
   "phase": "icarus-whole-repo-audit",
-  "summary": "Whole-repository three-pass audit and bounded hardening complete on isolated branch freebuff/icarus-data-readiness-audit (base 47c1ab68). The audit covered creation history (4,827 commits from 2026-09-20 to 2026-12-02), architecture/trust boundaries, data/evidence invariants and test quality across the bridge, engine, futures, plant, control, mobile, agent, tools and workspace surfaces. Repairs: webhook parse-error secret redaction and 1 MB body cap; strict constant-time bearer auth; forwarded-IP trust only from loopback; JSON text-event authentication; loopback bind plus tunnel/default-secret refusal; SQL column whitelist; escaped bridge alert fields; Evidence Lab non-RUN_PERSISTED degradation and 8 MB receipt cap; 16 MB Brain/Evolution receipt caps; 64 MB chart CSV cap; plant clock-ahead mtime guard; shared placeholder-secret detection and preview/admin body caps; Windows bus/test portability. Fresh verification: 4,283 passed, 210 skipped, 0 failed of 4,493 collected; optional 88-item Playwright dashboard suite excluded because this machine has no Chromium. No provider call, credential use, live arming, merge or canonical-bus write. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace.",
+  "summary": "Whole-repository three-pass audit and bounded hardening complete on isolated branch freebuff/icarus-data-readiness-audit (base 47c1ab68; audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682). The audit covered creation history (4,827 commits from 2026-09-20 to 2026-12-02), architecture/trust boundaries, data/evidence invariants and test quality across the bridge, engine, futures, plant, control, mobile, agent, tools and workspace surfaces. Repairs: webhook parse-error secret redaction and 1 MB body cap; strict constant-time bearer auth; forwarded-IP trust only from loopback; JSON text-event authentication; persisted alert-authentication column and guarded public projection; loopback bind plus tunnel/default-secret refusal; SQL column whitelist; escaped dashboard alert/position/order fields; Evidence Lab non-RUN_PERSISTED degradation and 8 MB receipt cap; 16 MB Brain/Evolution receipt caps; 64 MB chart CSV cap; plant clock-ahead mtime guard; shared placeholder-secret detection and preview/admin body caps; Windows bus/test portability. Fresh verification on the audited code commit: 4,285 passed, 210 skipped, 0 failed of 4,495 collected (exit 0); optional 88-item Playwright dashboard suite excluded because this machine has no Chromium. Codex handoff: docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md. No provider call, credential use, live arming, merge or canonical-bus write. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace.",
   "repos": [
     "reppiks490/Icarus"
   ],
@@ -14,6 +14,10 @@
     {
       "repo": "reppiks490/Icarus",
       "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md"
     },
     {
       "repo": "reppiks490/Icarus",
@@ -65,12 +69,13 @@
   ],
   "coordination_mode": "independent",
   "evidence": [
-    "full suite current tree: 4,283 passed, 210 skipped, 0 failed of 4,493 collected; command documented in docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
+    "full suite on audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682: 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0; command documented in docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
+    "Codex handoff docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md records exact access, verification commands, blockers and continuation checklist",
     "compileall passed for every changed first-party module and test",
     "optional Playwright dashboard file (88 items) excluded because this machine has no Chromium; not counted as passing",
     "focused regressions cover secret-log redaction, body caps, strict bearer auth, forwarded-IP spoofing, JSON text authentication, SQL column whitelist, Evidence Lab status/cap, Brain/Evolution caps, CSV cap, plant mtime guard, placeholder detection and dashboard escaping",
     "reserved files pyproject.toml, .github/workflows/test.yml, LICENSE.md and README.md were not modified",
     "audit record docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md records repairs, subsystem coverage and residual blockers"
   ],
-  "next_action": "Lead may review the isolated branch and relay the LOCAL_MIRROR_ONLY COMPLETE record. Execution remains unauthorized; credentials, entitlement, ToS, the optional browser suite and the canonical-bus write remain external blockers."
+  "next_action": "Codex should start with docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md, review the isolated branch at audited code commit ea4a79d2, and relay the LOCAL_MIRROR_ONLY COMPLETE record. Execution remains unauthorized; credentials, entitlement, ToS, the optional browser suite and the canonical-bus write remain external blockers."
 }

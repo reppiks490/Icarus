@@ -31,7 +31,8 @@
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
     "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
     "config/provider_licensing.json",
-    "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
+    "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
+    "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md"
   ],
   "handoff_digest": "coordination/bus/HANDOFF.md"
 }
