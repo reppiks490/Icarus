@@ -497,11 +497,15 @@ starter state, and `skills-expand-…` has only GitHub-event-scoped workflow ste
 
 ### The pushed tip itself was exercised
 
-`d1f032de` (the pushed tip) was cloned fresh and the designated command
-`pytest tests_engine tests/test_provider_corpus_intake.py -q` was run there verbatim, with no argument override
-and no substitution of an earlier commit: **exit 0**. To record counts, the same clone and selection were run a
-second time with `--junitxml`: 4553 entries, 0 failures, 0 errors, 20 skipped — i.e. 4422 passed + 111 subtests
-passed + 20 skipped, matching the earlier summary line on the same tree. The suite's session end truncates
-pytest's own summary line in redirected output, so the counts come from that report.
-Evidence: `coordination/evidence/icarus-main-suite-at-d1f032de.txt` and
-`coordination/evidence/icarus-main-suite-at-d1f032de-junit.txt`.
+The designated command `pytest tests_engine tests/test_provider_corpus_intake.py -q` was run verbatim (no argument
+override, no earlier commit substituted) in a fresh clone at each pushed tip of this branch, including the tip itself:
+
+| pushed tip | exit | counts |
+|---|---|---|
+| `d1f032de` (records + cited verdicts) | 0 | 4422 passed + 111 subtests + 20 skipped, 0 failed |
+| `e314dfd8` (adds the tip-run and citation records) | 0 | 4422 passed + 111 subtests + 20 skipped, 0 failed |
+| `7d61d1d3` (adds the `csv-data-multi-chart-type` name correction) | 0 | 4422 passed + 111 subtests + 20 skipped, 0 failed |
+
+Counts come from a `--junitxml` report of an identical second run in the same clone (4553 entries, 0 failures,
+0 errors, 20 skipped) because the suite's session end truncates pytest's own stdout summary line.
+Evidence: `coordination/evidence/icarus-main-suite-at-swept-tips.txt` with all three verbatim logs.

@@ -528,15 +528,27 @@
    }
   ]
  },
- "main_suite_at_pushed_tip": {
-  "commit": "d1f032de65e4f5802705ae100404943bb6716842",
+ "main_suite_at_pushed_tips": {
   "cmd": "pytest tests_engine tests/test_provider_corpus_intake.py -q",
-  "exit": 0,
-  "counts": "4422 passed + 111 subtests + 20 skipped, 0 failed (junit entries 4553/0/0/20)",
-  "note": "Run verbatim at the pushed tip in a fresh clone. Counts captured by an identical second run with --junitxml because the suite's session end truncates pytest's stdout summary.",
-  "evidence": [
-   "coordination/evidence/icarus-main-suite-at-d1f032de.txt",
-   "coordination/evidence/icarus-main-suite-at-d1f032de-junit.txt"
-  ]
+  "runs": [
+   {
+    "commit": "d1f032de65e4f5802705ae100404943bb6716842",
+    "exit": 0,
+    "why": "first pushed tip: sweep records + corrected citations"
+   },
+   {
+    "commit": "e314dfd836d010bb1c0de564450b2a6ce754eb99",
+    "exit": 0,
+    "why": "second tip: after the tip-run/verdicts/citation records"
+   },
+   {
+    "commit": "7d61d1d3ebbfca7c7dd8b67cb811b3546bac634a",
+    "exit": 0,
+    "why": "third tip: after the csv-data-multi-chart-type name correction"
+   }
+  ],
+  "counts": "4422 passed + 111 subtests + 20 skipped, 0 failed (junit entries 4553/0/0/20) per run",
+  "note": "Each run is a fresh clone of that exact pushed tip, command verbatim. Counts captured by an identical second run with --junitxml because the suite's session end truncates pytest's stdout summary.",
+  "evidence": "coordination/evidence/icarus-main-suite-at-swept-tips.txt"
  }
 }
