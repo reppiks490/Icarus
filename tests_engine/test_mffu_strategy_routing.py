@@ -14,7 +14,7 @@ def _mutate(emulator):
     emulator.exit("LongStop", "Long", qty=2, stop=95.0, comment_loss="stop")
     emulator.close("Long", comment="flatten")
     emulator.cancel("LongStop")
-    emulator.cancel_pending_entries({"Long"})
+    emulator._cancel_pending_entries({"Long"})
 
 
 @pytest.mark.parametrize("emulator_factory", [
