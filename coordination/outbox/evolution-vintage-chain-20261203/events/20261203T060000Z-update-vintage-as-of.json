@@ -1,0 +1,36 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T060000Z-update-vintage-as-of",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T06:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Made preserved vintages usable: vintage-as-of reconstructs the last observation visible at an explicit cutoff, verifies the chain in the same read snapshot, refuses invalid/legacy provenance in the CLI, and exports a research CSV plus provenance manifest.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "icarus_engine/cli.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md",
+    "docs/icarus-control-plane/AEGIS_IMPLEMENTATION_MATRIX.md",
+    "docs/icarus-control-plane/README.md"
+  ],
+  "commit": "609e73f7c36a0e1b16fbb10b13e88f6a23a50c4f",
+  "supersedes_commit": "1d3f952a24b38e351edb41c63e0f9e19e83f4c5f",
+  "evidence": [
+    "Vintage and doctor tests: 32 passed. New coverage includes as-of revision selection, ISO cutoff parsing, chain-tamper refusal, legacy refusal at the CLI, empty cutoffs, and no execution authority in the manifest.",
+    "The reconstruction query excludes later observations from the visibility window and verifies the chain again inside the same BEGIN read snapshot before returning bars.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "Point-in-time export is manual; backtest/runtime code does not yet consume an as-of view automatically.",
+    "Legacy rows can be reconstructed as evidence but are rejected by the CLI because they are not chain-verified.",
+    "External signature/venue attestation and whole-database replacement remain outside the guarantee.",
+    "Full engine suite after this feature has not yet been rerun; prior full run was on the preceding tree."
+  ],
+  "next_action": "Independent review of the as-of surface, then final full-suite evidence.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

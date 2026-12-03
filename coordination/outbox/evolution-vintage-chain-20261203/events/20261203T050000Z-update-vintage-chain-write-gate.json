@@ -31,5 +31,6 @@
   ],
   "next_action": "Final focused verification and handoff.",
   "coordination_mode": "independent",
-  "cooperates_with": []
+  "cooperates_with": [],
+  "superseded_by": "20261203T060000Z-update-vintage-as-of"
 }

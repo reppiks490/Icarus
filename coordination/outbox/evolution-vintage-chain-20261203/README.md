@@ -10,6 +10,7 @@ credential for it, so the session and events are recorded here for forwarding un
 | `events/20261203T030000Z-complete-vintage-chain.json` | same event directory |
 | `events/20261203T040000Z-update-vintage-chain-hardened.json` | same event directory (head anchor + read-only hardening) |
 | `events/20261203T050000Z-update-vintage-chain-write-gate.json` | same event directory (write gate + final hardening) |
+| `events/20261203T060000Z-update-vintage-as-of.json` | same event directory (point-in-time export) |
 
 ## Scope reminders
 
