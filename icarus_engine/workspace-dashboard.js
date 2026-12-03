@@ -50,6 +50,18 @@
   });
   document.querySelector(`nav a[href="/dashboards/${id}"]`).setAttribute('aria-current','page');
   async function get(path) { return IcarusPaperPnl.fetchJson(path); }
+  const firmRefresh=$('#propfirm-connection-refresh');
+  if(firmRefresh) firmRefresh.addEventListener('click',async()=>{
+    const target=$('#propfirm-connection-status'),token=$('#owner-token')?.value||'';
+    if(!token){target.textContent='Enter the owner access token above, then refresh to verify connection status.';return;}
+    target.textContent='Checking for a fresh read-only account connection…';
+    try{
+      const response=await fetch('/api/account-connections',{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw new Error('Authenticated account status is unavailable ('+response.status+').');
+      const data=await response.json(),rows=Array.isArray(data.dashboard_status)?data.dashboard_status:[];
+      target.textContent=rows.length?rows.map(x=>x.firm+' (selected firm label) · '+x.program+' · '+x.status+' · firm affiliation unverified; orders disarmed').join(' | '):'No fresh verified account connection. No prop firm is shown as connected.';
+    }catch(error){target.textContent=error.message||'Account status unavailable.';}
+  });
   async function admin(suffix, body) {
     const token=$('#owner-token').value;
     if(!token)throw new Error('Owner access token is required to change this paper workspace.');

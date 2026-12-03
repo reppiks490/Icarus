@@ -26,10 +26,12 @@ _FIELDS = {"id", "alias", "platform", "environment", "firm", "program", "credent
 _REFS = {
     "alpaca_paper": {"api_key": "ALPACA_API_KEY", "secret_key": "ALPACA_SECRET_KEY"},
     "projectx_topstep": {"api_key": "PROJECTX_API_KEY", "username": "PROJECTX_USERNAME"},
+    "tradovate_readonly": {"username": "TRADOVATE_USERNAME", "password": "TRADOVATE_PASSWORD", "app_id": "TRADOVATE_APP_ID", "app_version": "TRADOVATE_APP_VERSION", "cid": "TRADOVATE_CID", "sec": "TRADOVATE_SEC", "device_id": "TRADOVATE_DEVICE_ID"},
 }
 _URL = "https://paper-api.alpaca.markets/v2/account"
 _PROJECTX_AUTH = "https://api.topstepx.com/api/Auth/loginKey"
 _PROJECTX_ACCOUNTS = "https://api.topstepx.com/api/Account/search"
+_TRADOVATE_FIRMS = {"apex": "Apex Trader Funding", "lucid": "Lucid Trading", "myfundedfutures": "My Funded Futures", "goat": "Goat Funded Futures", "tradeify": "Tradeify", "takeprofittrader": "Take Profit Trader"}
 _LOCKS = {}
 _LOCK_GUARD = threading.Lock()
 _LIMIT = 1_048_576
@@ -64,7 +66,7 @@ def _validate_stored(row):
     connected = row["status"] == "CONNECTED_READ_ONLY"
     if connected and (readback is None or fingerprint is None or row["last_read_at"] is None or not approved):
         raise ValueError("connected account requires complete readback")
-    if connected and row["platform"] == "projectx_topstep" and fingerprint != row["account_selector"]:
+    if connected and row["platform"] in {"projectx_topstep", "tradovate_readonly"} and fingerprint != row["account_selector"]:
         raise ValueError("connected account selector mismatch")
     if not connected and (readback is not None or row["last_read_at"] is not None):
         raise ValueError("inactive account has inconsistent readback")
@@ -74,6 +76,16 @@ def _validate_stored(row):
                 raise ValueError("invalid account readback")
             _number(readback["balance"])
             if readback["currency"] is not None or readback["account_status"] != "VISIBLE" or type(readback["trading_blocked"]) is not bool:
+                raise ValueError("invalid account readback")
+            return
+        if row["platform"] == "tradovate_readonly":
+            expected = {"net_liquidation", "initial_margin", "maintenance_margin", "open_pnl", "currency", "account_status", "trading_blocked"}
+            if not isinstance(readback, dict) or set(readback) != expected or readback["account_status"] != "VISIBLE" or type(readback["trading_blocked"]) is not bool:
+                raise ValueError("invalid account readback")
+            for key in ("net_liquidation", "initial_margin", "maintenance_margin", "open_pnl"):
+                if readback[key] is not None:
+                    _number(readback[key])
+            if readback["currency"] is not None and (not isinstance(readback["currency"], str) or re.fullmatch(r"[A-Z]{3}", readback["currency"]) is None):
                 raise ValueError("invalid account readback")
             return
         if not isinstance(readback, dict) or set(readback) != {"equity", "cash", "currency", "account_status", "trading_blocked"}:
@@ -91,6 +103,13 @@ def _validate_selector(platform, environment, firm, selector):
             raise ValueError("Topstep readback supports only explicit simulated or evaluation accounts")
         if not isinstance(selector, str) or re.fullmatch(r"[0-9a-f]{64}", selector) is None:
             raise ValueError("an explicit account fingerprint is required")
+    elif platform == "tradovate_readonly":
+        if firm.casefold() not in {name.casefold() for name in _TRADOVATE_FIRMS.values()}:
+            raise ValueError("Tradovate read-only connection is limited to the six configured prop firms")
+        if environment not in {"evaluation", "simulated", "demo", "funded"}:
+            raise ValueError("unsupported Tradovate account environment")
+        if not isinstance(selector, str) or re.fullmatch(r"[0-9a-f]{64}", selector) is None:
+            raise ValueError("an explicit Tradovate account selector is required")
     elif selector is not None:
         raise ValueError("account selector unsupported for this platform")
 
@@ -161,6 +180,15 @@ def _transport(method, url, headers, payload):
     allowed = method == "GET" and url == _URL and payload is None
     if method == "POST" and isinstance(payload, dict):
         allowed = (url == _PROJECTX_AUTH and set(payload) == {"userName", "apiKey"}) or (url == _PROJECTX_ACCOUNTS and set(payload) == {"onlyActiveAccounts"} and payload["onlyActiveAccounts"] is True)
+        hosts = ("https://demo.tradovateapi.com/", "https://live.tradovateapi.com/")
+        if url.startswith(hosts) and url.endswith("/v1/auth/accesstokenrequest"):
+            allowed = set(payload) == {"name", "password", "appId", "appVersion", "cid", "sec", "deviceId"}
+        elif url.startswith(hosts) and url.endswith("/v1/account/list"):
+            allowed = payload is None
+        elif url.startswith(hosts) and url.endswith("/v1/cashBalance/getcashbalancesnapshot"):
+            allowed = isinstance(payload, dict) and set(payload) == {"accountId"} and type(payload["accountId"]) is int and payload["accountId"] > 0
+    if method == "GET" and payload is None and url.startswith(("https://demo.tradovateapi.com/", "https://live.tradovateapi.com/")) and url.endswith("/v1/account/list"):
+        allowed = True
     if not allowed:
         raise ValueError("unsupported account operation")
     class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -224,15 +252,85 @@ class ConnectionManager:
             raise ValueError("account store capacity exceeded")
         _write(self.root / "connections.json", raw)
 
+    def _windows_dpapi_key(self):
+        """Create or load the AES key wrapped to the current Windows user by DPAPI."""
+        import ctypes
+        from ctypes import wintypes
+
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+        crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        crypt32.CryptProtectData.argtypes = [ctypes.POINTER(DATA_BLOB), wintypes.LPCWSTR, ctypes.POINTER(DATA_BLOB),
+                                             ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DATA_BLOB)]
+        crypt32.CryptProtectData.restype = wintypes.BOOL
+        crypt32.CryptUnprotectData.argtypes = [ctypes.POINTER(DATA_BLOB), ctypes.POINTER(wintypes.LPWSTR),
+                                               ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p,
+                                               wintypes.DWORD, ctypes.POINTER(DATA_BLOB)]
+        crypt32.CryptUnprotectData.restype = wintypes.BOOL
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+
+        def blob(raw):
+            buf = (ctypes.c_ubyte * len(raw)).from_buffer_copy(raw)
+            return DATA_BLOB(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte))), buf
+
+        entropy_blob, entropy_buf = blob(b"ICARUS_CONNECTION_STORE_KEY_V1")
+        path = self.root / "connection-store.key.dpapi"
+        if path.is_symlink():
+            raise ValueError("unsafe encrypted credential key")
+        if path.exists():
+            protected = _read(path)
+        else:
+            key = os.urandom(32)
+            in_blob, in_buf = blob(key)
+            out_blob = DATA_BLOB()
+            if not crypt32.CryptProtectData(ctypes.byref(in_blob), "ICARUS connection store key",
+                    ctypes.byref(entropy_blob), None, None, 0, ctypes.byref(out_blob)):
+                raise ValueError("Windows user encryption unavailable")
+            try:
+                protected = ctypes.string_at(out_blob.pbData, out_blob.cbData)
+            finally:
+                kernel32.LocalFree(out_blob.pbData)
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(protected)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            except FileExistsError:
+                protected = _read(path)
+        in_blob, in_buf = blob(protected)
+        out_blob, description = DATA_BLOB(), wintypes.LPWSTR()
+        if not crypt32.CryptUnprotectData(ctypes.byref(in_blob), ctypes.byref(description),
+                ctypes.byref(entropy_blob), None, None, 0, ctypes.byref(out_blob)):
+            raise ValueError("Windows user key cannot be decrypted in this account")
+        try:
+            key = ctypes.string_at(out_blob.pbData, out_blob.cbData)
+        finally:
+            kernel32.LocalFree(out_blob.pbData)
+            if description:
+                kernel32.LocalFree(description)
+        if len(key) != 32:
+            raise ValueError("invalid Windows-protected credential key")
+        return key
+
     def _cipher(self):
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-            key = base64.b64decode(self.env.get("ICARUS_CONNECTION_STORE_KEY", ""), validate=True)
+            encoded = self.env.get("ICARUS_CONNECTION_STORE_KEY", "")
+            if encoded:
+                key = base64.b64decode(encoded, validate=True)
+            elif os.name == "nt":
+                key = self._windows_dpapi_key()
+            else:
+                raise ValueError()
             if len(key) != 32:
                 raise ValueError()
             return AESGCM(key)
-        except (ImportError, ValueError, TypeError):
-            raise ValueError("encrypted credential store requires a provisioned secure master key") from None
+        except (ImportError, ValueError, TypeError, OSError, AttributeError):
+            raise ValueError("encrypted credential store requires a provisioned key or current-user DPAPI") from None
 
     def _public(self, row):
         result = copy.deepcopy(row)
@@ -253,6 +351,8 @@ class ConnectionManager:
             return {"schema_version": "icarus.account-connections/1", "read_only": True,
                     "execution_authorized": False,
                     "connections": [self._public(self._records[key]) for key in sorted(self._records)],
+                    "dashboard_status": [{"firm": row["firm"], "firm_label_source": "OWNER_SELECTED", "program": row["program"], "status": "CONNECTED_READ_ONLY", "last_read_at": row["last_read_at"], "execution_authorized": False, "account_firm_verified": False}
+                        for row in self._records.values() if row["status"] == "CONNECTED_READ_ONLY" and 0 <= _number(self.clock()) - row.get("last_read_at", 0) <= 60],
                     "firms": rules.get("firms", []),
                     "topstep_configuration_phase": "LATER",
                     "platforms": [{"id": "manual_inventory", "implementation_status": "LOCAL_RECORDS_ONLY", "capabilities": ["LOCAL_ACCOUNT_INVENTORY"], "remote_connection": False, "local_cost_usd": 0},
@@ -265,6 +365,7 @@ class ConnectionManager:
                          "access_cost": "EXISTING_SUBSCRIPTION_REQUIRED_NO_ENROLLMENT",
                          "restrictions": ["Read-only monitoring", "No remote order operations", "No live funded API", "No purchase or subscription enrollment"]},
                         {"id": "rithmic", "implementation_status": "UNSUPPORTED"},
+                        {"id": "tradovate_readonly", "implementation_status": "CODED_UNVERIFIED_LIVE_ACCESS", "environments": ["demo", "simulated", "evaluation", "funded"], "capabilities": ["AUTHENTICATE", "ACCOUNT_LIST", "ACCOUNT_MARGIN_READ"], "markets": ["futures"], "supported_firms": list(_TRADOVATE_FIRMS.values()), "credential_refs": _REFS["tradovate_readonly"], "explicit_account_selector_required": True, "restrictions": ["Read-only account and margin snapshots", "No order operations", "Tradovate API entitlement and firm permission required", "No per-contract eligibility is inferred"]},
                         {"id": "tradovate", "implementation_status": "UNSUPPORTED"},
                         {"id": "ibkr", "implementation_status": "UNSUPPORTED"}],
                     "credential_entry": {"encrypted_local_store_available": self._store_available(),
@@ -387,6 +488,58 @@ class ConnectionManager:
         return row["account_selector"], {"balance": _number(account.get("balance")), "currency": None,
             "account_status": "VISIBLE", "trading_blocked": not account["canTrade"]}
 
+    def _tradovate_read(self, row, credentials):
+        now = _number(self.clock())
+        cached = self._tokens.get(row["id"])
+        digest = hashlib.sha256(_json(credentials)).hexdigest()
+        host = "https://live.tradovateapi.com" if row["environment"] == "funded" else "https://demo.tradovateapi.com"
+        if cached is None or cached[0] != row["revision"] or cached[3] != digest or not 0 <= cached[2] - now <= 3000:
+            self._tokens.pop(row["id"], None)
+            payload = {"name": credentials["username"], "password": credentials["password"],
+                       "appId": credentials["app_id"], "appVersion": credentials["app_version"],
+                       "cid": credentials["cid"], "sec": credentials["sec"], "deviceId": credentials["device_id"]}
+            response = self.transport("POST", host + "/v1/auth/accesstokenrequest",
+                {"Accept": "application/json", "Content-Type": "application/json"}, payload)
+            if not isinstance(response, dict) or not isinstance(response.get("accessToken"), str) or not response["accessToken"]:
+                raise _AccountFailure("AUTHENTICATION_FAILED")
+            cached = (row["revision"], response["accessToken"], now + 3000, digest)
+            self._tokens[row["id"]] = cached
+        headers = {"Accept": "application/json", "Authorization": "Bearer " + cached[1]}
+        accounts = self.transport("GET", host + "/v1/account/list", headers, None)
+        if not isinstance(accounts, list) or len(accounts) > 2000:
+            raise ValueError("invalid Tradovate account list")
+        firm_id = next((key for key, name in _TRADOVATE_FIRMS.items() if name.casefold() == row["firm"].casefold()), None)
+        if firm_id is None:
+            raise ValueError("unsupported prop firm")
+        matches = []
+        for account in accounts:
+            if not isinstance(account, dict) or type(account.get("id")) is not int or account["id"] <= 0:
+                raise ValueError("invalid Tradovate account identity")
+            fp = hashlib.sha256(("tradovate_readonly:" + firm_id + ":" + str(account["id"])).encode()).hexdigest()
+            if fp == row["account_selector"]:
+                matches.append((account, fp))
+        if len(matches) != 1:
+            raise ValueError("explicit Tradovate account unavailable or ambiguous")
+        account, fingerprint = matches[0]
+        if account.get("active") is False:
+            raise ValueError("Tradovate account is inactive")
+        balance = self.transport("POST", host + "/v1/cashBalance/getcashbalancesnapshot",
+            {**headers, "Content-Type": "application/json"}, {"accountId": account["id"]})
+        if not isinstance(balance, dict):
+            raise ValueError("invalid Tradovate margin snapshot")
+        def optional_number(key):
+            value = balance.get(key)
+            return None if value is None else _number(value)
+        readback = {"net_liquidation": optional_number("netLiq"),
+                    "initial_margin": optional_number("initialMargin"),
+                    "maintenance_margin": optional_number("maintenanceMargin"),
+                    "open_pnl": optional_number("openPnL"),
+                    "currency": balance.get("currency") if isinstance(balance.get("currency"), str) else None,
+                    "account_status": "VISIBLE", "trading_blocked": True}
+        if not any(readback[key] is not None for key in ("net_liquidation", "initial_margin", "maintenance_margin")):
+            raise ValueError("Tradovate margin fields unavailable")
+        return fingerprint, readback
+
     def _credentials(self, row):
         approved = _REFS[row["platform"]]
         if row.get("secret_ref"):
@@ -422,6 +575,8 @@ class ConnectionManager:
                     try:
                         if row["platform"] == "projectx_topstep":
                             fingerprint, readback = self._projectx_read(row, credentials)
+                        elif row["platform"] == "tradovate_readonly":
+                            fingerprint, readback = self._tradovate_read(row, credentials)
                         else:
                             response = self.transport("GET", _URL, {"Accept": "application/json",
                                 "APCA-API-KEY-ID": credentials["api_key"],
