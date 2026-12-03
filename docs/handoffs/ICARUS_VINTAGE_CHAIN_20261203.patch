@@ -1,7 +1,7 @@
 From 2a61ae60a52f39d7dd7f1933693e689b073acda2 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:28:48 -0600
-Subject: [PATCH 01/24] evidence: chain market-data vintages and verify them
+Subject: [PATCH 01/27] evidence: chain market-data vintages and verify them
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -672,7 +672,7 @@ index 5f018658..6bbaeb0e 100644
 From 786a202a524fa186e47c607ff23b0be201d7367f Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:29:19 -0600
-Subject: [PATCH 02/24] coordination: record vintage-chain claim and completion
+Subject: [PATCH 02/27] coordination: record vintage-chain claim and completion
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -820,7 +820,7 @@ index 00000000..9516dd3d
 From 68e4e385bcf184bbc65c692b9a77172e5b40f458 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:35:49 -0600
-Subject: [PATCH 03/24] evidence: anchor and verify the vintage chain head
+Subject: [PATCH 03/27] evidence: anchor and verify the vintage chain head
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -1382,7 +1382,7 @@ index 6bbaeb0e..d2ba2305 100644
 From 2dabe5938b550dba58d3b70406f7a3d8752a6d47 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:36:07 -0600
-Subject: [PATCH 04/24] coordination: record hardened vintage-chain
+Subject: [PATCH 04/27] coordination: record hardened vintage-chain
  verification
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1457,7 +1457,7 @@ index 00000000..fcb7ff89
 From c7c14c280d1b75aa8cd8a3a1b7561332c43b1537 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:44:07 -0600
-Subject: [PATCH 05/24] evidence: close vintage verifier failure paths
+Subject: [PATCH 05/27] evidence: close vintage verifier failure paths
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -1676,7 +1676,7 @@ index d2ba2305..b8c38adc 100644
 From 6758354dcb16fc459b34daaa7da6d260f243c150 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:45:12 -0600
-Subject: [PATCH 06/24] docs: describe vintage chain doctor and hardened
+Subject: [PATCH 06/27] docs: describe vintage chain doctor and hardened
  failure paths
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1727,7 +1727,7 @@ index af6bf070..91d43cd0 100644
 From 9ecd3c4af18e6d2c41ff26f1d1bbcf72937d780c Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:46:08 -0600
-Subject: [PATCH 07/24] coordination: refresh vintage-chain verification
+Subject: [PATCH 07/27] coordination: refresh vintage-chain verification
  evidence
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -1783,7 +1783,7 @@ index fcb7ff89..b3eceaf8 100644
 From 1d3f952a5545ceabfb02d3479e1df61b1ef48154 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:57:34 -0600
-Subject: [PATCH 08/24] evidence: refuse ingest into an invalid vintage chain
+Subject: [PATCH 08/27] evidence: refuse ingest into an invalid vintage chain
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2008,7 +2008,7 @@ index b8c38adc..55eccae2 100644
 From 792c046dbcaf7b36d7192f82cb94821e83739042 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 20:58:26 -0600
-Subject: [PATCH 09/24] docs: record the vintage write gate and final evidence
+Subject: [PATCH 09/27] docs: record the vintage write gate and final evidence
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2111,7 +2111,7 @@ index 91d43cd0..5fb7c19b 100644
 From 0be9ea764d4d37326c75a3b1cacf626c54d6c046 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:38:16 -0600
-Subject: [PATCH 10/24] docs: record the final vintage-chain suite evidence
+Subject: [PATCH 10/27] docs: record the final vintage-chain suite evidence
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2163,7 +2163,7 @@ index 5fb7c19b..533bdf86 100644
 From 1f54345144419326a72cdb410e167ffec98be1e4 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:38:25 -0600
-Subject: [PATCH 11/24] coordination: mark the superseded vintage hardening
+Subject: [PATCH 11/27] coordination: mark the superseded vintage hardening
  event
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -2197,7 +2197,7 @@ index b3eceaf8..e6271e7a 100644
 From 609e73f76d0a68fffe20fe2cf21b011a9fa2be40 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:42:07 -0600
-Subject: [PATCH 12/24] evidence: add point-in-time vintage replay export
+Subject: [PATCH 12/27] evidence: add point-in-time vintage replay export
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2657,7 +2657,7 @@ index 55eccae2..01139266 100644
 From eed2b8812dd03c71cb42c3a60ea9a9f7e1fc9160 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:42:17 -0600
-Subject: [PATCH 13/24] coordination: record the point-in-time replay export
+Subject: [PATCH 13/27] coordination: record the point-in-time replay export
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2747,7 +2747,7 @@ index 00000000..0172b15e
 From c5675c9113b340fc13aec84f46a1fa7a07c0da86 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:47:46 -0600
-Subject: [PATCH 14/24] coordination: correct recorded vintage commit hashes
+Subject: [PATCH 14/27] coordination: correct recorded vintage commit hashes
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -2797,7 +2797,7 @@ index 0172b15e..ade0cb94 100644
 From bf7b50f8ee8cd7bd379474d236d5ebd9bafd770b Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:47:58 -0600
-Subject: [PATCH 15/24] evidence: harden as-of replay selection and export
+Subject: [PATCH 15/27] evidence: harden as-of replay selection and export
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -3450,7 +3450,7 @@ index 01139266..6dd8577a 100644
 From ad480472f107b0776289daa6d56a64793da2ba5e Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:51:38 -0600
-Subject: [PATCH 16/24] evidence: close vintage schema-erasure and output-path
+Subject: [PATCH 16/27] evidence: close vintage schema-erasure and output-path
  bypasses
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -3626,7 +3626,7 @@ index 6dd8577a..67e9e055 100644
 From d9e118ac6ca62a09eaf7d1124ef1ec1b686df89c Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:52:07 -0600
-Subject: [PATCH 17/24] coordination: record the hardened as-of evidence
+Subject: [PATCH 17/27] coordination: record the hardened as-of evidence
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -3715,7 +3715,7 @@ index 00000000..982ad3da
 From 7921a190b7742478209232fe76ba2c7e590f9ebe Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 21:52:29 -0600
-Subject: [PATCH 18/24] coordination: use the actual hardened as-of commit id
+Subject: [PATCH 18/27] coordination: use the actual hardened as-of commit id
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -3748,7 +3748,7 @@ index 982ad3da..4d526303 100644
 From 7d38ede18482e92704d36672bfafb9e0eb495b1f Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 22:39:56 -0600
-Subject: [PATCH 19/24] evidence: block future bars from point-in-time replay
+Subject: [PATCH 19/27] evidence: block future bars from point-in-time replay
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -4096,7 +4096,7 @@ index 67e9e055..54be44a3 100644
 From d664e3ef56e352bff52c8ab346aab0ff8f169f62 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 22:40:09 -0600
-Subject: [PATCH 20/24] coordination: record the completed as-of slice
+Subject: [PATCH 20/27] coordination: record the completed as-of slice
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -4200,7 +4200,7 @@ index 7c8f7f19..0df4b04e 100644
 From 70b5b11bfce0af9aae00755bcba8cf741c1fc4a3 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 22:44:22 -0600
-Subject: [PATCH 21/24] docs: add the Codex handoff for vintage provenance and
+Subject: [PATCH 21/27] docs: add the Codex handoff for vintage provenance and
  as-of replay
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -5098,7 +5098,7 @@ index e8096d4d..15f29aa2 100644
 From 7ef8a423a9dfdf28db14b41627d96484db3460e5 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 22:55:52 -0600
-Subject: [PATCH 22/24] fix: keep chain-era identity across full chain-table
+Subject: [PATCH 22/27] fix: keep chain-era identity across full chain-table
  erasure
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -5247,7 +5247,7 @@ index 54be44a3..ea1923c1 100644
 From 00defbc0323e8b5dc3be2a74dd471f8c41b302d2 Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 22:56:50 -0600
-Subject: [PATCH 23/24] docs: correct the vintage handoff after the chain-era
+Subject: [PATCH 23/27] docs: correct the vintage handoff after the chain-era
  marker fix
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -5709,7 +5709,7 @@ index 15f29aa2..ccfdb9b6 100644
 From 19185d6cab37b98081844679a3d1c14da6e4854f Mon Sep 17 00:00:00 2001
 From: Codebuff <noreply@codebuff.com>
 Date: Wed, 2 Dec 2026 23:00:24 -0600
-Subject: [PATCH 24/24] docs: reconcile the handoff evidence and outbox after
+Subject: [PATCH 24/27] docs: reconcile the handoff evidence and outbox after
  audit
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -5889,6 +5889,329 @@ index 0063e2c0..ac2a1ef0 100644
  - [ ] Run `vintage-verify` on a disposable ledger and confirm status semantics.
  - [ ] Run `vintage-as-of` into `/tmp` and inspect the manifest.
  - [ ] Confirm no output is written under `history/`.
+-- 
+2.56.0.windows.2
+
+
+From 962928ceadcbd2238043f752fe3d85fef375bbb4 Mon Sep 17 00:00:00 2001
+From: Codebuff <noreply@codebuff.com>
+Date: Wed, 2 Dec 2026 23:00:52 -0600
+Subject: [PATCH 25/27] docs: attach a portable transfer patch to the Codex
+ handoff
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Include a git-am patch from the reliability base through the corrected
+handoff, record its digest and apply command, and link it from the index so
+the lane can be transferred without a configured remote.
+
+🤖 Generated with Codebuff
+Co-Authored-By: Codebuff <noreply@codebuff.com>
+---
+ ...US_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json | 17 ++++++++++++++---
+ ...ARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md |  4 ++--
+ docs/handoffs/README.md                         |  4 ++--
+ 3 files changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+index 01cbdf1b..63a6d845 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+@@ -21,6 +21,15 @@
+       "README.md"
+     ]
+   },
++  "transfer_patch": {
++    "path": "docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch",
++    "base_revision": "500426d88649f96792a561123328200ed1776d51",
++    "generated_through_revision": "19185d6cab37b98081844679a3d1c14da6e4854f",
++    "size_bytes": 306543,
++    "sha256": "9cd39d47bd2989e52bd05cb4f5f34ed8b9227d71d1e4cfb73d118dce806485a5",
++    "apply_command": "git am docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch",
++    "note": "Portable transfer artifact generated from the reported base through the pre-patch documentation commit; it excludes its own addition."
++  },
+   "handoff": {
+     "markdown": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
+     "manifest": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json",
+@@ -99,10 +108,11 @@
+       "manifest_fields_source": "vintage_as_of() report; output, output_sha256, and rows_written are added by cmd_vintage_as_of"
+     }
+   },
+-  "documentation_commit": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
++  "documentation_commit": "19185d6cab37b98081844679a3d1c14da6e4854f",
+   "documentation_commits": [
+     "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
+-    "00defbc0323e8b5dc3be2a74dd471f8c41b302d2"
++    "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
++    "19185d6cab37b98081844679a3d1c14da6e4854f"
+   ],
+   "documentation_commit_note": "Latest handoff commit recorded before this manifest update; later correction commits appear in git log. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
+   "review_evidence": "Authoring-session adversarial review passes; no separate signed review artifact is claimed.",
+@@ -164,7 +174,8 @@
+     {"sha": "d9e118ac6ca62a09eaf7d1124ef1ec1b686df89c", "summary": "coordination: record the hardened as-of evidence"},
+     {"sha": "7921a190b7742478209232fe76ba2c7e590f9ebe", "summary": "coordination: use the actual hardened as-of commit id"},
+     {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"},
+-    {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"}
++    {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"},
++    {"sha": "19185d6cab37b98081844679a3d1c14da6e4854f", "summary": "docs: reconcile the handoff evidence and outbox after audit"}
+   ],
+   "tests": {
+     "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+index ac2a1ef0..b7dcf234 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+@@ -7,7 +7,7 @@
+ - **Coordination revision at handoff:** `d664e3ef56e352bff52c8ab346aab0ff8f169f62`
+ - **Execution authority:** `false`
+ - **Live broker arming:** disabled
+-- **Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push or patch transfer.
++- **Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push. A portable patch is included at `docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch`.
+ 
+ This is the entry point for a Codex continuation. It documents the whole reliability/vintage lane completed on this branch, the exact code and test surfaces, the invariants that must not be weakened, the evidence already obtained, and the work that remains. It is written so a reader can continue from the repository without relying on the authoring chat.
+ 
+@@ -419,7 +419,7 @@ Before a Codex session changes shared code, workflows, UI, data contracts, or re
+ 4. Preserve `execution_authorized=false` and live broker arming disabled.
+ 5. Record fresh verification in a handoff/update event.
+ 
+-To make this branch remotely accessible, an authorized worker must configure the repository remote and push `freebuff/icarus-reliability-audit-and-claim` (or transfer a patch/bundle). Do not claim GitHub availability before that happens.
++To make this branch remotely accessible, an authorized worker must configure the repository remote and push `freebuff/icarus-reliability-audit-and-claim`. A portable transfer artifact is also included: `docs/handoffs/ICARUS_VINTAGE_CHAIN_20261203.patch` (base `500426d88649f96792a561123328200ed1776d51`; apply with `git am`). Verify the patch SHA-256 from the JSON manifest before use. Do not claim GitHub availability before a push happens.
+ 
+ ---
+ 
+diff --git a/docs/handoffs/README.md b/docs/handoffs/README.md
+index 97c968db..d85c5e38 100644
+--- a/docs/handoffs/README.md
++++ b/docs/handoffs/README.md
+@@ -2,7 +2,7 @@
+ 
+ Read `AGENTS.md` first for federation, coordination, and authority rules.
+ 
+-- [ICARUS vintage provenance and point-in-time replay — 2026-12-03](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md) — current reliability/vintage lane; machine manifest: [JSON](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json).
++- [ICARUS vintage provenance and point-in-time replay — 2026-12-03](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md) — current reliability/vintage lane; machine manifest: [JSON](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json); portable transfer: [patch](ICARUS_VINTAGE_CHAIN_20261203.patch).
+ - [Market Nocturne — Codex handoff](MARKET_NOCTURNE_CODEX.md) — prior lane retained for context.
+ 
+-The current branch is local-only because this worktree has no configured git remote. Do not assume a GitHub push occurred.
++The current branch is local-only because this worktree has no configured git remote. Do not assume a GitHub push occurred. The portable patch is generated from base `500426d88649f96792a561123328200ed1776d51` and can be applied with `git am`; verify its SHA-256 from the JSON manifest before use.
+-- 
+2.56.0.windows.2
+
+
+From a3cfdda806765cbd285597c44ab117a162ae1dfc Mon Sep 17 00:00:00 2001
+From: Codebuff <noreply@codebuff.com>
+Date: Wed, 2 Dec 2026 23:01:56 -0600
+Subject: [PATCH 26/27] docs: record the transfer patch revision in the handoff
+ manifest
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Point the manifest at the patch-bearing documentation commit and list the
+transfer artifact alongside the earlier handoff revisions.
+
+🤖 Generated with Codebuff
+Co-Authored-By: Codebuff <noreply@codebuff.com>
+---
+ .../ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json      | 8 +++++---
+ .../ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md        | 1 +
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+index 63a6d845..298a1c91 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+@@ -108,11 +108,12 @@
+       "manifest_fields_source": "vintage_as_of() report; output, output_sha256, and rows_written are added by cmd_vintage_as_of"
+     }
+   },
+-  "documentation_commit": "19185d6cab37b98081844679a3d1c14da6e4854f",
++  "documentation_commit": "962928ceadcbd2238043f752fe3d85fef375bbb4",
+   "documentation_commits": [
+     "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
+     "00defbc0323e8b5dc3be2a74dd471f8c41b302d2",
+-    "19185d6cab37b98081844679a3d1c14da6e4854f"
++    "19185d6cab37b98081844679a3d1c14da6e4854f",
++    "962928ceadcbd2238043f752fe3d85fef375bbb4"
+   ],
+   "documentation_commit_note": "Latest handoff commit recorded before this manifest update; later correction commits appear in git log. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
+   "review_evidence": "Authoring-session adversarial review passes; no separate signed review artifact is claimed.",
+@@ -175,7 +176,8 @@
+     {"sha": "7921a190b7742478209232fe76ba2c7e590f9ebe", "summary": "coordination: use the actual hardened as-of commit id"},
+     {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"},
+     {"sha": "00defbc0323e8b5dc3be2a74dd471f8c41b302d2", "summary": "docs: correct the vintage handoff after the chain-era marker fix"},
+-    {"sha": "19185d6cab37b98081844679a3d1c14da6e4854f", "summary": "docs: reconcile the handoff evidence and outbox after audit"}
++    {"sha": "19185d6cab37b98081844679a3d1c14da6e4854f", "summary": "docs: reconcile the handoff evidence and outbox after audit"},
++    {"sha": "962928ceadcbd2238043f752fe3d85fef375bbb4", "summary": "docs: attach a portable transfer patch to the Codex handoff"}
+   ],
+   "tests": {
+     "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+index b7dcf234..43d3e4e0 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+@@ -342,6 +342,7 @@ All commits are local on this branch; there is no configured remote.
+ | `7ef8a423a9dfdf28db14b41627d96484db3460e5` | chain-era header marker and full-erasure regression |
+ | `70b5b11bfce0af9aae00755bcba8cf741c1fc4a3` | initial Codex handoff and control-plane reconciliation |
+ | `00defbc0323e8b5dc3be2a74dd471f8c41b302d2` | corrected handoff after the marker fix and audit |
++| `962928ceadcbd2238043f752fe3d85fef375bbb4` | portable transfer patch and manifest links |
+ 
+ Coordination/evidence-only commits in the interval include `786a202a`, `2dabe593`, `9ecd3c4a`, `792c046d`, `0be9ea76`, `1f543451`, `eed2b881`, `c5675c91`, `d9e118ac`, `7921a190`. Use `git log --oneline 500426d8..HEAD` for the exact local sequence.
+ 
+-- 
+2.56.0.windows.2
+
+
+From ca80e1b6f604333fce18f0b933947465585c3c63 Mon Sep 17 00:00:00 2001
+From: Codebuff <noreply@codebuff.com>
+Date: Wed, 2 Dec 2026 23:04:53 -0600
+Subject: [PATCH 27/27] docs: scope the chain-era marker guarantee precisely
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Document that the SQLite header marker protects table-only erasure, while a
+deliberate header reset is outside the local-integrity guarantee. Correct
+the absolute ledger path, mutable metadata, and latest outbox event claims,
+and make the regression's boundary explicit.
+
+🤖 Generated with Codebuff
+Co-Authored-By: Codebuff <noreply@codebuff.com>
+---
+ .../ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json |  9 +++++----
+ .../ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md   | 10 +++++-----
+ docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md  | 12 +++++++-----
+ tests_engine/test_data_vintage.py                    |  2 ++
+ 4 files changed, 19 insertions(+), 14 deletions(-)
+
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+index 298a1c91..322cd05f 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json
+@@ -52,9 +52,9 @@
+       "properties": [
+         "Every batch and observation recorded after chain initialization has a chain entry; pre-chain rows are legacy-marked.",
+         "Persisted head detects tail truncation and chain erasure.",
+-        "Source and chain tables have update/delete rejection triggers.",
++        "ingest_batches, bar_observations, ledger_chain and legacy_entities have update/delete rejection triggers; ledger_meta remains mutable for head advancement.",
+         "Verification opens the database read-only.",
+-        "SQLite application_id marks chain-era databases so full chain-table erasure cannot be reclassified as legacy.",
++        "SQLite application_id marks chain-era databases so table-only erasure with the header intact cannot be reclassified as legacy; a header reset is outside the guarantee.",
+         "Legacy rows are marked UNVERIFIED_LEGACY and never silently certified.",
+         "Ingest fails closed before canonical history mutation on an invalid chain.",
+         "Future-dated bars are rejected before ingestion."
+@@ -221,7 +221,7 @@
+   "known_limits": [
+     "The chain is local integrity evidence, not an external signature or venue attestation.",
+     "Whole-database replacement including the head and SQLite header is outside the guarantee.",
+-    "The application_id marker protects chain-era databases created or migrated by this version; a pre-marker database that already lost all chain tables is indistinguishable from genuine legacy.",
++    "The application_id marker protects chain-era databases against table-only erasure; a caller that resets the header and drops the tables, a pre-marker database that already lost all chain tables, and whole-file replacement are indistinguishable from genuine legacy.",
+     "vintage-as-of is an explicit research export; the strategy/backtest runtime does not consume it automatically.",
+     "The full-ledger head may cover revisions newer than the cutoff; use view_sha256 and view_chain_seq_max for cutoff identity.",
+     "Verification is O(ledger size), not a tail lookup.",
+@@ -239,7 +239,8 @@
+     "canonical_bus": "reppiks490/icarus-owner-actions",
+     "bus_push_available": false,
+     "staged_outbox": "coordination/outbox/evolution-vintage-chain-20261203/",
+-    "latest_staged_event": "events/20261203T080000Z-complete-vintage-as-of.json",
++    "latest_staged_event": "events/20261203T090000Z-update-codex-handoff-marker.json",
++    "latest_staged_event_note": "The 080000 event remains historical evidence and is explicitly superseded by 090000.",
+     "instruction": "Read AGENTS.md and the outbox README before modifying shared paths; preserve execution_authorized=false."
+   },
+   "verification_checklist": [
+diff --git a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+index 43d3e4e0..419793d1 100644
+--- a/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
++++ b/docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md
+@@ -94,7 +94,7 @@ Path: `<root>/history/vintage.sqlite3`. The database is created only by the writ
+ 
+ `bar_observations` has `UNIQUE(batch_id, event_ts)`. Existing indexes cover stream/event/as-of access, including `idx_bar_observations_visible(symbol, minutes, observed_ns, event_ts)`.
+ 
+-The SQLite header field `application_id` is set to `0x49434152` when a database becomes chain-era. It lives outside the droppable tables, so dropping `ledger_chain`, `ledger_meta`, and `legacy_entities` while source rows remain is `INVALID`, not `UNVERIFIED_LEGACY`. It is not protection against replacing the entire database file.
++The SQLite header field `application_id` is set to `0x49434152` when a database becomes chain-era. While that header remains, dropping `ledger_chain`, `ledger_meta`, and `legacy_entities` with source rows present is `INVALID`, not `UNVERIFIED_LEGACY`. A caller who also resets `application_id` has removed the only local witness and is outside this guarantee; the marker protects table loss, not deliberate header replacement.
+ 
+ ### Canonical identity
+ 
+@@ -144,7 +144,7 @@ The as-of view has one additional status, `NO_OBSERVATIONS`, meaning no row is v
+ - inserts all rows and chain entries in one SQLite transaction;
+ - updates the persisted head in that same transaction.
+ 
+-The writer must never rebuild a missing head from the remaining chain rows. For a chain-era ledger, a deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger; the SQLite `application_id` marker survives dropping all chain tables, so the writer cannot reclassify that erasure as legacy. A whole-file replacement, including the SQLite header, remains outside this guarantee.
++The writer must never rebuild a missing head from the remaining chain rows. For a chain-era ledger with its header marker intact, a deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger; the marker survives dropping all chain tables, so the writer cannot reclassify that table erasure as legacy. A caller who also resets `application_id` has crossed into deliberate whole-database tampering and is outside this guarantee, as is whole-file replacement.
+ 
+ ---
+ 
+@@ -157,7 +157,7 @@ The writer must never rebuild a missing head from the remaining chain rows. For
+ - partial chain schema fails;
+ - no source tables and no chain/marker returns `EMPTY` for a pre-chain database; a chain-era `application_id` with missing source tables is `INVALID`;
+ - no source tables with a chain, head, or legacy marker returns `INVALID`;
+-- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when the chain-era header marker and chain/marker tables are all absent; a chain-era header marker makes the state `INVALID`;
++- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when the chain-era header marker and chain/marker tables are all absent; an intact chain-era header marker makes the state `INVALID` (a reset header is the documented outside-guarantee boundary);
+ - malformed values/read failures return `INVALID` rather than escaping as tracebacks.
+ 
+ `MarketDataVintageLedger.verify_chain()` uses the write connection for the ingestion gate. It must not migrate or repair the ledger as a side effect of verification.
+@@ -225,7 +225,7 @@ The manifest includes:
+ - full-ledger `chain_head_sha256`;
+ - cutoff-scoped `view_sha256` and `view_chain_seq_max`;
+ - `output_sha256` for the written CSV;
+-- the ledger path as resolved from `root` (which may be relative) and the absolute output path;
++- the absolute ledger path and the absolute output path;
+ - `execution_authorized: false` and a research-only note.
+ 
+ The `output`, `output_sha256`, and `rows_written` fields are added by the CLI export; `vintage_as_of()` itself returns the selected bars and provenance fields, not the written file.
+@@ -390,7 +390,7 @@ The matching tests remain the regression contract. Do not remove them to make a
+ ### Known limits
+ 
+ - The chain is local integrity evidence, not an external signature or venue attestation. Whole-database replacement including the head is outside the guarantee.
+-- The SQLite `application_id` marker protects chain-era databases created or migrated by this version. A pre-marker database that already lost all chain tables is indistinguishable from a genuine legacy ledger; open it with the writer before treating that boundary as closed.
++- The SQLite `application_id` marker protects chain-era databases created or migrated by this version against table-only erasure. A pre-marker database that already lost all chain tables, or a caller that resets the header and then drops the tables, is indistinguishable from a genuine legacy ledger; that is outside the local-integrity guarantee.
+ - `vintage-as-of` is an explicit research export. The strategy/backtest runtime does not consume it automatically.
+ - The manifest digest is useful for binding, but independent verification still requires the ledger.
+ - The full-ledger head is not cutoff-scoped; use `view_sha256`/`view_chain_seq_max`.
+diff --git a/docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md b/docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md
+index ccfdb9b6..0c558db1 100644
+--- a/docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md
++++ b/docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md
+@@ -34,9 +34,10 @@ continuity, entity coverage, and the absence of orphan references. A separately
+ persisted `head_seq`/`head_sha256` marker makes deletion of a tail row or the entire
+ chain detectable: the remaining entries cannot agree with the recorded head. The SQLite
+ header `application_id` is set when a database enters the chain era; it survives
+-dropping all chain tables, so a full table erasure with source rows still present is
++dropping all chain tables, so a table-only erasure with source rows still present is
+ `INVALID` and cannot be reclassified as a legal legacy ledger. It does not survive a
+-whole-file replacement.
++deliberate header reset or a whole-file replacement; those remove the local witness
++and are outside this guarantee.
+ 
+ ## Verification
+ 
+@@ -146,9 +147,10 @@ post-correction full-suite total is claimed.
+ The chain is local integrity evidence, not an external signature or a venue
+ attestation. An attacker who can replace the entire SQLite file, including the
+ chain and its head marker, is outside this guarantee. The SQLite `application_id`
+-marker protects chain-era databases created or migrated by this version even when all
+-chain tables are dropped; a pre-marker database that already lost its chain is
+-indistinguishable from a genuine legacy ledger. The chain detects ordinary row edits,
++marker protects chain-era databases against table-only erasure while the header is
++intact; a caller that resets the header and drops the tables, or a pre-marker database
++that already lost its chain, is indistinguishable from a genuine legacy ledger. The
++chain detects ordinary row edits,
+ middle/tail deletion and chain erasure while the head remains, but it does not prove
+ provider entitlement, venue publication, or execution authority; `execution_authorized`
+ remains false everywhere.
+diff --git a/tests_engine/test_data_vintage.py b/tests_engine/test_data_vintage.py
+index ea1923c1..5cae0c94 100644
+--- a/tests_engine/test_data_vintage.py
++++ b/tests_engine/test_data_vintage.py
+@@ -201,6 +201,8 @@ def test_writer_does_not_reclassify_removed_chain_tables_as_legacy(tmp_path):
+ 
+ 
+ def test_writer_does_not_reclassify_full_chain_table_erasure_as_legacy(tmp_path):
++    # Assumes the SQLite header marker remains intact; resetting it is a deliberate
++    # whole-database action outside this table-erasure guarantee.
+     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+     src.write_text(_CSV, encoding="utf-8")
+     ingest_file(str(src), root=str(tmp_path))
 -- 
 2.56.0.windows.2
 
