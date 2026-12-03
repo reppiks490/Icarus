@@ -47,7 +47,7 @@
     "Brain inventory selection: 18 passed, 47 deselected; no source change in this pass",
     "No-maxfail pre-change baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s; run started before these fixes and concurrent full-suite runs",
     "Native validation file alone: 17 passed; therefore its three baseline failures are not reproduced in isolation",
-    "execution_authorized=false; no push, merge, live arming, credential read, provider request, or runtime restart"
+    "Verified gap-expansion commit 2d51b1b0; execution_authorized=false; no push, merge, live arming, credential read, provider request, or runtime restart"
   ],
   "next_action": "Second audit of the uncommitted gap-expansion diff, then commit and rerun the full suite alone at the final head. Keep the Python 3.10 tzdata and Windows symlink failures explicit rather than treating them as passes. Canonical bus and Engine claims remain LOCAL_MIRROR_ONLY.",
   "coordination_mode": "independent",

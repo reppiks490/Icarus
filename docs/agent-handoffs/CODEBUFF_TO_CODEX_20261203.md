@@ -493,8 +493,8 @@ silently omitted.*
 
 ## 11. Gap-expansion pass after the first Codex handoff
 
-This section records work after the 05:35Z handoff. The branch base was `99aa03ee`; the changes below were
-uncommitted while they were tested. No release, merge, push, broker arming, credential read, provider call,
+This section records work after the 05:35Z handoff. The branch base was `99aa03ee`; the verified gap-expansion
+changes were committed as `2d51b1b0` after focused tests and three independent audits. No release, merge, push, broker arming, credential read, provider call,
 or runtime restart occurred. `execution_authorized=false` is unchanged.
 
 ### 11.1 ICARUS-RISK-001 dispatcher defense is now closed on this branch

@@ -123,7 +123,7 @@ preceding workspace test 2 passed, brain inventory selection 18 passed. A no-`ma
 skipped, 12 failed, 113 subtests in 6445.18s; it started before these fixes and concurrent full-suite runs, so it
 is not a green claim. Power tests now pass in the order that previously failed; a full rerun at the final head
 is still required. `execution_authorized=false`; no push, merge, live arming, provider call, credential read, or
-runtime restart.
+runtime restart. Verified gap-expansion commit: `2d51b1b0`.
 
 Delivered the read-only integration audit package and campaign packet, bridge stop/bracket protection
 hardening, session-aware feeds and event/trainer evidence replay, and scoped workspace admission retry.

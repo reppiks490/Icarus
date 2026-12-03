@@ -499,6 +499,7 @@
     "Codebuff": 19
   },
   "campaign_evidence_head": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
+  "gap_expansion_head": "2d51b1b0",
   "documentation_commit": "3bff493a9c92ef426a38b9f3a6f69338c2190173",
   "head_note": "head is the campaign evidence commit b3d9c5e9; the documentation commit is 3bff493a. Resolve the current checkout HEAD with git; later documentation-only corrections are not self-listed.",
   "local_report": {
