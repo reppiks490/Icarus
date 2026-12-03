@@ -203,3 +203,21 @@ Measured: 3.838 -> 1.685 ms per tape assignment on a 20k-bar tape (2.3x). Concur
 
 Still open from §9: the evidence drift check (4), pinning the counts (7), the schema for surface-less
 verdicts (8); `--junitxml` and the disk/basetemp notes (5, 6) live in §6 rather than as checks.
+
+### Full suite at the read-view tip (`ba6659ea`), verbatim
+
+`pytest tests_engine tests/test_provider_corpus_intake.py -q` in the documented rootless browser
+environment (`PLAYWRIGHT_BROWSERS_PATH=/tmp/pw`,
+`LD_LIBRARY_PATH=/tmp/sysroot/usr/lib/x86_64-linux-gnu:/tmp/sysroot/lib/x86_64-linux-gnu:/tmp/sysroot/usr/lib`,
+`FONTCONFIG_FILE=/tmp/fonts.conf`): **exit 0**. Companion run with `--junitxml`: **4563 entries, 0 failed,
+0 errors, 20 skipped, 4543 passed** — i.e. the previous 4553-entry baseline plus the 10 new contract tests,
+same 20 skips. The 11 contract cases (7 parametrised status inputs + the reason map + the free-publish
+short-circuit + the concurrency test + the pre-existing `subbars` regression) all appear in the run.
+
+**Trap, new:** without `LD_LIBRARY_PATH`/`PLAYWRIGHT_BROWSERS_PATH`, the browser-backed tests do not just
+skip — 123 of them skip and two (`test_connections_layout_browser.py::..._fit_narrow_viewport[320|390]`)
+**fail** with `chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0`, surfacing as
+`TargetClosedError`. That is a missing-libs environment failure, not a code failure: the same module passes
+(`..`) with the rootless environment. Always run the suite in the environment §6 describes before calling a
+browser failure a regression.
+
