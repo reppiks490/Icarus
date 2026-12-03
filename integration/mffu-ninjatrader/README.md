@@ -1,0 +1,32 @@
+# ICARUS MFFU / NinjaTrader connection
+
+This companion currently provides **read-only account telemetry**. It verifies a fresh NinjaTrader account snapshot in the ICARUS connection panel. It does not submit, change, cancel, or flatten orders. ICARUS broker arming therefore remains disabled.
+
+## Owner setup
+
+1. The MFFU account owner signs into NinjaTrader Desktop with their MFFU credentials and selects the MFFU-provided **My NinjaTrader** connection with Account Type **Simulation**.
+2. Start the ICARUS server on the same Windows computer. The local bridge only accepts a loopback ICARUS URL.
+3. In ICARUS, open Prop firm account connections, choose My Funded Futures, select the owner's exact program, stage, size and risk variant, enter the exact NinjaTrader account name, attest that the user owns the account and is using their own device, then create a one-time pairing code.
+4. From a PowerShell prompt on the account owner's computer, run `Install-IcarusMffuBridge.ps1` with the ICARUS loopback URL, pairing code and exact NinjaTrader account name. The script copies the AddOn source and writes only these local bridge settings. It never handles MFFU credentials.
+5. In NinjaTrader Desktop, open the NinjaScript Editor and compile the AddOn. Restart NinjaTrader if needed. Confirm ICARUS reports `CONNECTED_SIMULATED` and fresh account telemetry.
+
+Example:
+
+```powershell
+.\Install-IcarusMffuBridge.ps1 `
+  -ServerUrl 'http://127.0.0.1:8765' `
+  -PairingCode '<one-time code from ICARUS>' `
+  -AccountName 'Sim101'
+```
+
+The port must match the local ICARUS server. Pairing codes expire after five minutes and are consumed once. If one expires or ICARUS restarts, generate a new code in ICARUS and run the installer again.
+
+## Current execution blockers
+
+- No ICARUS-to-NinjaTrader order submission or order lifecycle route is implemented.
+- The exact MFFU account agreement, account stage, selected add-ons and current rules must be checked against the connected account.
+- Account identity is owner-attested; ICARUS does not receive firm-side proof of identity.
+- Per-contract margin and asset eligibility are not verified from the account snapshot.
+- The AddOn has not been compiled against the account owner's installed NinjaTrader SDK or tested against an MFFU account.
+
+Do not infer that telemetry connectivity means trading is authorized. New MFFU intents and broker arming remain blocked until those items are qualified.
