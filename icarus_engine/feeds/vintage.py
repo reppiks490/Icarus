@@ -22,6 +22,12 @@ from typing import Iterable
 from ..pine.timeframe import Bar
 
 
+# SQLite header marker for databases that have entered the chain era. It survives
+# dropping the chain tables, so a full table erasure cannot be reclassified as a
+# legal pre-chain ledger. It does not survive a whole-database replacement.
+_CHAIN_APPLICATION_ID = 0x49434152
+
+
 def _sha256_bytes(data: bytes) -> str:
     return "sha256:" + hashlib.sha256(data).hexdigest()
 
@@ -51,6 +57,12 @@ def ledger_path(root: str) -> str:
 
 def _readonly_connection(path: str) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True, timeout=10)
+
+
+def _application_id(con: sqlite3.Connection) -> int:
+    """Read the SQLite header marker without assuming the database is writable."""
+    row = con.execute("PRAGMA application_id").fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
 
 
 def vintage_as_of(
@@ -224,6 +236,7 @@ def _verify_ledger_connection(con: sqlite3.Connection, path: str) -> dict:
         str(row[0])
         for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
+    app_id = _application_id(con)
     source_tables = {"ingest_batches", "bar_observations"} & tables
     if source_tables and source_tables != {"ingest_batches", "bar_observations"}:
         return {
@@ -233,6 +246,13 @@ def _verify_ledger_connection(con: sqlite3.Connection, path: str) -> dict:
             "note": "No integrity claim is made for a partial source schema.",
         }
     if not source_tables:
+        if app_id == _CHAIN_APPLICATION_ID:
+            return {
+                "status": "INVALID",
+                "ledger_path": path,
+                "errors": ["market-data vintage source tables are missing from a chain-era ledger"],
+                "note": "No integrity claim is made for a chain-era database without its source tables.",
+            }
         if {"ledger_chain", "ledger_meta", "legacy_entities"} & tables:
             return {
                 "status": "INVALID",
@@ -260,7 +280,7 @@ def _verify_ledger_connection(con: sqlite3.Connection, path: str) -> dict:
             "note": "No integrity claim is made for a partial chain schema.",
         }
     if not chain_tables:
-        if "legacy_entities" in tables:
+        if app_id == _CHAIN_APPLICATION_ID or "legacy_entities" in tables:
             return {
                 "status": "INVALID",
                 "ledger_path": path,
@@ -423,6 +443,7 @@ class MarketDataVintageLedger:
                     BEGIN SELECT RAISE(ABORT, 'immutable legacy marker'); END;
                 """
             )
+            application_id = _application_id(con)
             marker = con.execute(
                 "SELECT value FROM ledger_meta WHERE key='chain_started'"
             ).fetchone()
@@ -431,7 +452,8 @@ class MarketDataVintageLedger:
                 prior_chain_tables = pre_tables & {
                     "ledger_chain", "ledger_meta", "legacy_entities"
                 }
-                if not chain_count and not prior_chain_tables:
+                chain_era = application_id == _CHAIN_APPLICATION_ID
+                if not chain_count and not prior_chain_tables and not chain_era:
                     # A ledger created before the chain existed must remain readable,
                     # but its old rows can never become chain-verified retroactively.
                     con.execute(
@@ -451,8 +473,15 @@ class MarketDataVintageLedger:
                     con.execute(
                         "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_sha256', NULL)"
                     )
+                if not chain_count and not prior_chain_tables:
+                    # Persist chain-era identity outside the droppable chain tables.
+                    con.execute(f"PRAGMA application_id = {_CHAIN_APPLICATION_ID}")
                 # Otherwise leave the metadata unanchored. Reconstructing a head from
                 # the last remaining row would launder a tampered/truncated chain.
+            elif application_id != _CHAIN_APPLICATION_ID:
+                # Upgrade a previously chained database so a later full table drop
+                # remains distinguishable from a genuinely pre-chain ledger.
+                con.execute(f"PRAGMA application_id = {_CHAIN_APPLICATION_ID}")
 
     @staticmethod
     def _value_hash(bar: Bar) -> str:

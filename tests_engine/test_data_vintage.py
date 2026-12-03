@@ -200,6 +200,25 @@ def test_writer_does_not_reclassify_removed_chain_tables_as_legacy(tmp_path):
     assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
 
 
+def test_writer_does_not_reclassify_full_chain_table_erasure_as_legacy(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TABLE ledger_chain")
+        con.execute("DROP TABLE ledger_meta")
+        con.execute("DROP TABLE legacy_entities")
+
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("chain tables are missing" in error for error in report["errors"])
+
+    with pytest.raises(ValueError, match="integrity check"):
+        ingest_file(str(src), root=str(tmp_path))
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+
 def test_vintage_full_chain_erasure_is_invalid_not_legacy(tmp_path):
     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
     src.write_text(_CSV, encoding="utf-8")
