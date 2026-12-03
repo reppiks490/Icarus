@@ -1,0 +1,36 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T080000Z-complete-vintage-as-of",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T08:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Completed the as-of replay slice: selection now requires both event and observation visibility, new ingest rejects future-dated bars, all history outputs are protected, schema erasure fails closed, and manifests bind selected rows/output bytes.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "icarus_engine/cli.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md",
+    "docs/icarus-control-plane/AEGIS_IMPLEMENTATION_MATRIX.md"
+  ],
+  "commit": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+  "supersedes_commit": "ad480472f107b0776289daa6d56a64793da2ba5e",
+  "evidence": [
+    "Vintage/doctor focused suite: 40 passed.",
+    "Full engine suite on the final tree: 4,298 passed, 284 skipped, 113 subtests; 20 failures + 31 errors, with 19 existing environment failures, 31 optional-XGBoost errors, and one server-bounds host connection flake that passes alone.",
+    "Regressions cover future event-time exclusion, future-bar ingest rejection, event/observation visibility, same-time chain ordering, schema erasure, EMPTY databases, bounded/nanosecond cutoffs, protected history paths, and digest binding.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "As-of is an explicit export; strategy/backtest code does not consume it automatically.",
+    "The manifest cannot be verified without the ledger, though view_sha256/output_sha256 bind selected rows and bytes.",
+    "The full-ledger head is not cutoff-scoped; view_sha256/view_chain_seq_max carry cutoff identity.",
+    "External signature/venue attestation and whole-database replacement remain outside the guarantee."
+  ],
+  "next_action": "Handoff; wire as-of into a qualified backtest path only after explicit approval.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
