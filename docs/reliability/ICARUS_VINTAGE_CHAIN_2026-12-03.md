@@ -36,7 +36,9 @@ chain detectable: the remaining entries cannot agree with the recorded head.
 icarus-engine vintage-verify [--root DIR]
 ```
 
-The command prints JSON and returns:
+The command prints JSON and returns. `icarus-engine doctor` also reports the chain
+when a ledger exists: `VALID`/`EMPTY` is healthy, legacy is a warning, and any
+`INVALID` status fails the doctor.
 
 | Status | Meaning | Exit |
 |---|---|---|
@@ -69,9 +71,11 @@ Focused tests cover:
 - legacy rows reporting `UNVERIFIED_LEGACY` rather than `VALID`,
 - a true legacy ledger remaining unmodified during verification,
 - mixed legacy/new rows remaining `UNVERIFIED_LEGACY` with a valid new sub-chain,
-- partial chain schema or missing source tables failing closed,
+- partial chain schema, removed chain tables and missing source tables failing closed,
+- malformed scalar values returning `INVALID` instead of raising,
 - missing ledgers remaining absent during verification,
-- the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database.
+- the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
+- the doctor surfacing valid and tampered ledger states.
 
 ## Limits
 
