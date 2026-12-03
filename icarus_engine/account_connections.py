@@ -212,6 +212,7 @@ class ConnectionManager:
     def __init__(self, base_dir, *, env=None, transport=None, clock=None):
         self.root = Path(base_dir).absolute() / ".account_connections"
         self.env = os.environ if env is None else env
+        self._allow_current_user_dpapi = env is None
         self.transport = _transport if transport is None else transport
         self.clock = time.time if clock is None else clock
         with _LOCK_GUARD:
@@ -322,7 +323,7 @@ class ConnectionManager:
             encoded = self.env.get("ICARUS_CONNECTION_STORE_KEY", "")
             if encoded:
                 key = base64.b64decode(encoded, validate=True)
-            elif os.name == "nt":
+            elif os.name == "nt" and self._allow_current_user_dpapi:
                 key = self._windows_dpapi_key()
             else:
                 raise ValueError()
