@@ -48,7 +48,8 @@
   input('tv_cid', 'Tradovate customer ID (CID)', 'password');
   input('tv_sec', 'Tradovate API secret (SEC)', 'password');
   input('tv_device_id', 'Tradovate device ID', 'text', globalThis.crypto?.randomUUID?.() || 'icarus-device');
-  input('owner_token', 'ICARUS owner token', 'password');
+  input('owner_token', 'Local ICARUS owner/admin token', 'password');
+  fields.owner_token.closest('label').append(el('small','Not an MFFU or NinjaTrader login; use the token configured when this local ICARUS server starts.'));
   const secretNotice = el('p', 'Credentials are submitted only to the local ICARUS service and require its encrypted credential store. They are never sent to chat or echoed back.');
   const mffuAccountName = el('input', null, {name:'mffu_account_name', type:'text', autocomplete:'off', maxlength:'128'});
   const mffuAccountLabel = el('label','Exact NinjaTrader account name');
