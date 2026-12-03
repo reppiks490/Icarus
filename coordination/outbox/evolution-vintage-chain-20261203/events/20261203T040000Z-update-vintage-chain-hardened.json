@@ -30,5 +30,6 @@
   ],
   "next_action": "Third independent audit and final focused verification.",
   "coordination_mode": "independent",
-  "cooperates_with": []
+  "cooperates_with": [],
+  "superseded_by": "20261203T050000Z-update-vintage-chain-write-gate"
 }
