@@ -1,0 +1,130 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from icarus_engine.emulator import Emulator
+from icarus_engine.runtime import AssetRunner
+from icarus_engine.shadow_twin import MirroredEmulator
+
+
+def _mutate(emulator):
+    emulator.entry("Long", 1, 2, limit=100.0, comment="entry")
+    emulator.exit("LongStop", "Long", qty=2, stop=95.0, comment_loss="stop")
+    emulator.close("Long", comment="flatten")
+    emulator.cancel("LongStop")
+    emulator.cancel_pending_entries({"Long"})
+
+
+@pytest.mark.parametrize("emulator_factory", [
+    Emulator,
+    lambda: MirroredEmulator(Emulator(), asset="MNQ"),
+])
+def test_emulator_facades_observe_all_order_mutations_as_unauthorized(emulator_factory):
+    emulator = emulator_factory()
+    observed = []
+    emulator.set_intent_observer(observed.append)
+
+    _mutate(emulator)
+
+    assert [record["method"] for record in observed] == [
+        "entry", "exit", "close", "cancel", "cancel_pending_entries",
+    ]
+    assert observed[0]["args"]["id"] == "Long"
+    assert observed[0]["args"]["direction"] == 1
+    assert observed[1]["args"]["stop"] == 95.0
+    assert observed[-1]["args"]["entry_ids"] == ["Long"]
+    assert all(record["execution_authorized"] is False for record in observed)
+    json.dumps(observed, allow_nan=False)
+
+
+def test_emulator_observer_is_optional_and_validated():
+    emulator = Emulator()
+    emulator.entry("Long", 1, 1)
+    with pytest.raises(TypeError, match="callable or None"):
+        emulator.set_intent_observer(object())
+
+
+class _ObserverEmulator:
+    def __init__(self):
+        self.observer = None
+
+    def set_intent_observer(self, observer):
+        self.observer = observer
+
+
+def _runner_for_intent_capture(sink):
+    runner = object.__new__(AssetRunner)
+    runner._strategy_intent_sink = sink
+    runner._strategy_intent_sink_failure = None
+    runner._strategy_intent_seq = 0
+    runner._strategy_intent_run_id = "run-1"
+    runner._capture_live_strategy_intents = False
+    runner._strategy_intent_bar_ts = 1700000000
+    runner.symbol = "MNQ"
+    runner.bar_index = 12
+    runner.runtime_error = ""
+    runner.paused = False
+    runner.strat = SimpleNamespace(paused=False)
+    runner.journal = SimpleNamespace(log=lambda level, message: None)
+    runner.em = _ObserverEmulator()
+    return runner
+
+
+def test_asset_runner_emits_only_live_strategy_proposals_and_never_authorizes():
+    observed = []
+    runner = _runner_for_intent_capture(observed.append)
+
+    runner.set_strategy_intent_sink(observed.append)
+    assert runner.em.observer == runner._on_strategy_order_intent
+    assert runner._strategy_intent_sink is observed.append
+    assert runner._capture_live_strategy_intents is False
+
+    runner._on_strategy_order_intent({
+        "method": "entry",
+        "args": {"id": "Long", "direction": 1, "qty": 1},
+    })
+    assert observed == []
+
+    runner._capture_live_strategy_intents = True
+    runner._on_strategy_order_intent({
+        "method": "entry",
+        "args": {"id": "Long", "direction": 1, "qty": 1, "price": float("nan")},
+    })
+
+    assert len(observed) == 1
+    assert observed[0] == {
+        "schema_version": "icarus.strategy-order-intent/1",
+        "intent_id": "MNQ:run-1:1",
+        "sequence": 1,
+        "source": "PulseStrategy",
+        "asset": "MNQ",
+        "bar_index": 12,
+        "bar_ts": 1700000000,
+        "method": "entry",
+        "args": {"id": "Long", "direction": 1, "qty": 1, "price": None},
+        "execution_authorized": False,
+    }
+    json.dumps(observed, allow_nan=False)
+
+
+def test_intent_sink_failure_latches_pause_and_does_not_retry_implicitly():
+    calls = []
+
+    def fail(record):
+        calls.append(record)
+        raise RuntimeError("gateway unavailable")
+
+    runner = _runner_for_intent_capture(fail)
+    runner.set_strategy_intent_sink(fail)
+    runner._capture_live_strategy_intents = True
+
+    intent = {"method": "entry", "args": {"id": "Long", "direction": 1, "qty": 1}}
+    runner._on_strategy_order_intent(intent)
+    runner._on_strategy_order_intent(intent)
+
+    assert len(calls) == 1
+    assert runner.paused is True
+    assert runner.strat.paused is True
+    assert "delivery failed" in runner.runtime_error
+    assert runner._strategy_intent_sink_failure.startswith("RuntimeError:")
