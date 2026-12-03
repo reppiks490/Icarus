@@ -19,5 +19,7 @@ credential for it, so the session and events are recorded here for forwarding un
 * Live broker arming, trading-authority changes, runtime restarts, provider collection and merges
   are not requested.
 * The reserved root `test.yml`, `pyproject.toml`, `LICENSE.md` and `README.md` were not modified.
-* The implementation is in `icarus_engine/feeds/vintage.py`; the operator-facing check is
-  `icarus-engine vintage-verify`.
+* The implementation is in `icarus_engine/feeds/vintage.py`; operator-facing checks are
+  `icarus-engine vintage-verify` and the explicit, research-only
+  `icarus-engine vintage-as-of` export. The full continuation record is
+  `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`.

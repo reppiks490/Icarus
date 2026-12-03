@@ -1,5 +1,9 @@
 # ICARUS Market-Data Vintage Chain — 2026-12-03
 
+> Codex continuation entry point: `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`.
+> That handoff includes the exact revisions, command/test evidence, limits, and the
+> no-remote access blocker. This note remains the concise implementation reference.
+
 ## Why this exists
 
 `icarus_engine/feeds/vintage.py` preserves owner-observed OHLCV batches before the

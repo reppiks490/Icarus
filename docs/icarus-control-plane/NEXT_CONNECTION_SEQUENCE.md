@@ -36,12 +36,20 @@ Order:
 No real provider adapter in Stage 1.
 
 ## 3. Strengthen market-data vintage provenance
-Build on PR #19:
-- authenticated hash chain/head
-- tamper regression
-- deterministic `as_of` reconstruction
-- stable canonical-history linkage
-- preserve first-captured-vs-original-publication distinction
+Status: **LOCAL SLICE COMPLETE** on `freebuff/icarus-reliability-audit-and-claim` at `7d38ede18482e92704d36672bfafb9e0eb495b1f`; PR #19 remains the stacked baseline.
+Completed locally:
+- authenticated SHA-256 chain and persisted head verification
+- tamper, truncation, erasure, schema, and malformed-data regressions
+- deterministic `as_of` reconstruction with cutoff-scoped view digest
+- canonical-history protection against replay output overwrite
+- future-bar rejection and explicit first-captured-vs-original-publication limits
+
+Remaining before automatic use:
+- external signature/venue attestation decision
+- owner-approved wiring into strategy/backtest replay with frozen-input semantics
+- Windows CI coverage when the reserved workflow is released
+
+Reference: `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`.
 
 ## 4. Fix AION integrity in owning repo
 - failing tamper test first

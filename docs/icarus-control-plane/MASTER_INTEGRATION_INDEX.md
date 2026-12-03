@@ -47,7 +47,8 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 - verified Actions run: `36065964176` = success
 - purpose: preserve observations/revisions before canonical CSV history mutation
 - state: implemented + green on stacked branch
-- residual hardening: append-only SQLite semantics are not yet a cryptographic verification chain; deterministic authenticated-head verification and full as-of reconstruction remain future proof obligations.
+- residual hardening: append-only SQLite semantics were not a cryptographic verification chain at the PR #19 head; deterministic head verification and an explicit as-of reconstruction are now implemented on the separate local branch `freebuff/icarus-reliability-audit-and-claim` at `7d38ede18482e92704d36672bfafb9e0eb495b1f`.
+- local continuation: **IMPLEMENTED_VERIFIED_LOCAL**; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signature/venue attestation and automatic strategy/backtest consumption remain open.
 
 ### OMNIVISION v2
 - branch: `codex/exotic-research-loop`
@@ -126,6 +127,7 @@ The overnight conversations also reported AEGIS hardening batches, isolated inte
 6. `HANDOFF_STATE.json`
 7. `UNIFIED_CYCLE_RUNBOOK.md`
 8. `SUBSYSTEM_ROTATION_FINDINGS.md`
+9. `../handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md` — current local vintage/as-of continuation
 
 ## Integration rule
 

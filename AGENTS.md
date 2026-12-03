@@ -2,6 +2,10 @@
 
 Every AI unit working in this repository must treat `reppiks490/Icarus` and `reppiks490/Icarus-engine` as one source-qualified research/evidence federation. There is **no model-specific task ownership**: Claude, ChatGPT, Codex, Grok, Atlas, local agents, and future workers coordinate by declared work/reservations and evidence, not permanent model gates.
 
+## Implementation handoffs
+
+Read `docs/handoffs/README.md` before continuing implementation work. The current Codex entry point is `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`; it records the local vintage/as-of lane, exact revisions, verification limits, and the branch's remote-access blocker. It does not alter the coordination or execution boundaries above.
+
 ## Mandatory many-chat coordination
 
 Before substantial work, read the canonical cooperation bus in `reppiks490/icarus-owner-actions`:

@@ -1,0 +1,210 @@
+{
+  "schema_version": "icarus-codex-handoff-v1",
+  "generated_at": "2026-12-03",
+  "title": "ICARUS vintage provenance and point-in-time replay",
+  "status": "IMPLEMENTED_VERIFIED_LOCAL",
+  "execution_authorized": false,
+  "live_broker_arming": "disabled",
+  "authority_note": "Documentation and local verification only. No merge, push, deployment, live restart, provider collection, broker arming, or trading-authority change was performed.",
+  "repository": {
+    "name": "reppiks490/Icarus",
+    "branch": "freebuff/icarus-reliability-audit-and-claim",
+    "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+    "coordination_revision_at_handoff": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
+    "reliability_base_revision": "500426d88649f96792a561123328200ed1776d51",
+    "remote_configured": false,
+    "remote_blocker": "No git remote is configured in this worktree. The branch and commits are local-only until an authorized remote push or patch transfer.",
+    "reserved_paths_not_modified": [
+      ".github/workflows/test.yml",
+      "pyproject.toml",
+      "LICENSE.md",
+      "README.md"
+    ]
+  },
+  "handoff": {
+    "markdown": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
+    "manifest": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json",
+    "index": "docs/handoffs/README.md",
+    "implementation_reference": "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md",
+    "coordination_outbox": "coordination/outbox/evolution-vintage-chain-20261203/"
+  },
+  "implemented": {
+    "vintage_chain": {
+      "module": "icarus_engine/feeds/vintage.py",
+      "ledger_path": "history/vintage.sqlite3",
+      "hash": "SHA-256, sha256: prefix, canonical JSON with sorted keys and compact separators",
+      "tables": [
+        "ingest_batches",
+        "bar_observations",
+        "ledger_chain",
+        "ledger_meta",
+        "legacy_entities"
+      ],
+      "properties": [
+        "Every batch and observation has a chain entry.",
+        "Persisted head detects tail truncation and chain erasure.",
+        "Source and chain tables have update/delete rejection triggers.",
+        "Verification opens the database read-only.",
+        "Legacy rows are marked UNVERIFIED_LEGACY and never silently certified.",
+        "Ingest fails closed before canonical history mutation on an invalid chain.",
+        "Future-dated bars are rejected before ingestion."
+      ]
+    },
+    "verification": {
+      "api": "verify_vintage_ledger(root)",
+      "cli": "icarus-engine vintage-verify [--root DIR]",
+      "doctor": "icarus-engine doctor --json reports the chain when a ledger exists",
+      "statuses": [
+        "VALID",
+        "EMPTY",
+        "MISSING",
+        "UNVERIFIED_LEGACY",
+        "INVALID"
+      ],
+      "exit_contract": "vintage-verify exits 0 for VALID/EMPTY, otherwise 1"
+    },
+    "point_in_time": {
+      "api": "vintage_as_of(root, symbol, minutes, cutoff_ns)",
+      "cli": "icarus-engine vintage-as-of --symbol SYMBOL --minutes N --as-of ISO_OR_NS --out FILE [--root DIR]",
+      "selection": [
+        "observed_ns <= cutoff_ns",
+        "event_ts <= cutoff_ns",
+        "latest observed_ns per event timestamp",
+        "ties by chain sequence, then legacy rowid"
+      ],
+      "snapshot": "chain verification and row selection share one read transaction",
+      "legacy_policy": "API can inspect legacy rows; CLI refuses export because provenance is UNVERIFIED_LEGACY",
+      "output_policy": "output must be outside history/ and must not alias the ledger or a canonical history file",
+      "manifest_fields": [
+        "schema_version",
+        "status",
+        "provenance_status",
+        "symbol",
+        "minutes",
+        "cutoff_ns",
+        "cutoff_utc",
+        "bar_count",
+        "revision_count",
+        "chain_head_sha256",
+        "ledger_path",
+        "view_sha256",
+        "view_chain_seq_max",
+        "output",
+        "output_sha256",
+        "execution_authorized",
+        "note"
+      ],
+      "execution_authorized": false
+    }
+  },
+  "commits": [
+    {
+      "sha": "2a61ae60a52f39d7dd7f1933693e689b073acda2",
+      "summary": "evidence: chain market-data vintages and verify them"
+    },
+    {
+      "sha": "68e4e385bcf184bbc65c692b9a77172e5b40f458",
+      "summary": "evidence: anchor and verify the vintage chain head"
+    },
+    {
+      "sha": "c7c14c280d1b75aa8cd8a3a1b7561332c43b1537",
+      "summary": "evidence: close vintage verifier failure paths"
+    },
+    {
+      "sha": "6758354dcb16fc459b34daaa7da6d260f243c150",
+      "summary": "docs: describe vintage chain doctor and hardened failure paths"
+    },
+    {
+      "sha": "1d3f952a5545ceabfb02d3479e1df61b1ef48154",
+      "summary": "evidence: refuse ingest into an invalid vintage chain"
+    },
+    {
+      "sha": "609e73f76d0a68fffe20fe2cf21b011a9fa2be40",
+      "summary": "evidence: add point-in-time vintage replay export"
+    },
+    {
+      "sha": "bf7b50f8ee8cd7bd379474d236d5ebd9bafd770b",
+      "summary": "evidence: harden as-of replay selection and export"
+    },
+    {
+      "sha": "ad480472f107b0776289daa6d56a64793da2ba5e",
+      "summary": "evidence: close vintage schema-erasure and output-path bypasses"
+    },
+    {
+      "sha": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+      "summary": "evidence: block future bars from point-in-time replay"
+    },
+    {
+      "sha": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
+      "summary": "coordination: record the completed as-of slice"
+    }
+  ],
+  "tests": {
+    "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",
+    "focused_result": "40 passed",
+    "full_command": "python -m pytest -o addopts=\"\" tests_engine --ignore=tests_engine/test_mcp_server.py -q",
+    "full_result": {
+      "passed": 4298,
+      "skipped": 284,
+      "subtests_passed": 113,
+      "failed": 20,
+      "errors": 31
+    },
+    "full_result_context": "19 failures and 31 errors are pre-existing environment gates (missing numpy/XGBoost and Windows symlink privileges). One server-bounds failure was a host ConnectionAbortedError under load and passed when run alone. No vintage/doctor test failed.",
+    "lint_command": "ruff check icarus_engine/feeds/vintage.py icarus_engine/cli.py tests_engine/test_data_vintage.py --select F,E9,B,S110,B905 --output-format concise",
+    "lint_result": "clean"
+  },
+  "prior_reliability_work": {
+    "range": "through 500426d88649f96792a561123328200ed1776d51",
+    "documents": [
+      "docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md",
+      "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
+    ],
+    "areas": [
+      "bridge ingress and bounded request handling",
+      "archive extraction and path containment",
+      "poller, relay, and mobile-gateway failure paths",
+      "token and malformed-credential handling",
+      "CI permissions, timeouts, and credential persistence",
+      "strict CSV/zip contracts and explicit logging"
+    ],
+    "full_suite_result_then": {
+      "passed": 4264,
+      "skipped": 284,
+      "subtests_passed": 113,
+      "failed": 21,
+      "errors": 31
+    }
+  },
+  "known_limits": [
+    "The chain is local integrity evidence, not an external signature or venue attestation.",
+    "Whole-database replacement including the head is outside the guarantee.",
+    "vintage-as-of is an explicit research export; the strategy/backtest runtime does not consume it automatically.",
+    "The full-ledger head may cover revisions newer than the cutoff; use view_sha256 and view_chain_seq_max for cutoff identity.",
+    "Verification is O(ledger size), not a tail lookup.",
+    "UNVERIFIED_LEGACY rows are readable but not chain-verified and must not be promoted in bulk."
+  ],
+  "next_work": [
+    "Wire an as-of view into a qualified backtest/replay path only with explicit owner approval and a frozen-input contract.",
+    "Add external attestation or a signed head only after an owner key-management decision; do not invent credentials.",
+    "Add a bounded/tail-optimized replay path if ledger size becomes material.",
+    "Add an integration test proving future-dated source files are rejected before canonical history changes.",
+    "Add the new test files to the reserved Windows CI list when its owner releases .github/workflows/test.yml."
+  ],
+  "coordination": {
+    "canonical_bus": "reppiks490/icarus-owner-actions",
+    "bus_push_available": false,
+    "staged_outbox": "coordination/outbox/evolution-vintage-chain-20261203/",
+    "latest_staged_event": "events/20261203T080000Z-complete-vintage-as-of.json",
+    "instruction": "Read AGENTS.md and the outbox README before modifying shared paths; preserve execution_authorized=false."
+  },
+  "verification_checklist": [
+    "Confirm branch and git status; do not assume these commits are remotely available.",
+    "Read AGENTS.md and current coordination state.",
+    "Run the focused vintage/doctor tests.",
+    "Run vintage-verify on a disposable ledger.",
+    "Run vintage-as-of into a temporary path and inspect the manifest.",
+    "Confirm no output is written under history/.",
+    "Record any new claim with revision, command, environment, and result."
+  ]
+}

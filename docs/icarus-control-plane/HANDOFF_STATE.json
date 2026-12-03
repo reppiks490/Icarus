@@ -34,6 +34,28 @@
       ]
     }
   },
+  "local_vintage_evolution": {
+    "status": "IMPLEMENTED_VERIFIED_LOCAL",
+    "branch": "freebuff/icarus-reliability-audit-and-claim",
+    "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+    "coordination_revision": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
+    "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
+    "focused_tests": "40 passed",
+    "full_suite": {
+      "passed": 4298,
+      "skipped": 284,
+      "subtests_passed": 113,
+      "failed": 20,
+      "errors": 31
+    },
+    "execution_authorized": false,
+    "remote_configured": false,
+    "residual": [
+      "external signature or venue attestation decision",
+      "owner-approved strategy/backtest as-of wiring",
+      "Windows CI coverage while the workflow remains reserved"
+    ]
+  },
   "sibling_evidence": {
     "AION": {
       "repo": "reppiks490/aion-parallax-research",

@@ -31,9 +31,14 @@
         36065964176
       ],
       "residual": [
-        "CRYPTOGRAPHIC_CHAIN_NOT_YET_IMPLEMENTED",
-        "FULL_AS_OF_RECONSTRUCTION_NOT_YET_VERIFIED"
-      ]
+        "CRYPTOGRAPHIC_CHAIN_NOT_YET_IMPLEMENTED_AT_PR19_HEAD",
+        "FULL_AS_OF_RECONSTRUCTION_NOT_YET_VERIFIED_AT_PR19_HEAD"
+      ],
+      "local_continuation": {
+        "status": "IMPLEMENTED_VERIFIED_LOCAL",
+        "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+        "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md"
+      }
     },
     "omnivision": {
       "branch": "codex/exotic-research-loop",
@@ -79,11 +84,33 @@
       "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED"
     }
   },
+  "local_vintage_evolution": {
+    "status": "IMPLEMENTED_VERIFIED_LOCAL",
+    "branch": "freebuff/icarus-reliability-audit-and-claim",
+    "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+    "coordination_revision": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
+    "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
+    "focused_tests": "40 passed",
+    "full_suite": {
+      "passed": 4298,
+      "skipped": 284,
+      "subtests_passed": 113,
+      "failed": 20,
+      "errors": 31
+    },
+    "execution_authorized": false,
+    "remote_configured": false,
+    "residual": [
+      "EXTERNAL_SIGNATURE_OR_VENUE_ATTESTATION_DECISION",
+      "AUTOMATIC_STRATEGY_BACKTEST_AS_OF_WIRING",
+      "WINDOWS_CI_COVERAGE_FOR_RESERVED_WORKFLOW"
+    ]
+  },
   "open_defects": [
     "CLI_PUBLIC_SUBCOMMAND_ROOT_CONTRACT",
     "AION_GAP_HISTORY_INTEGRITY_CHAIN",
     "DAEDALUS_STABLE_SOURCE_LINEAGE_FOR_PROTECTED_EXPOSURE",
-    "VINTAGE_LEDGER_TAMPER_EVIDENCE_AND_AS_OF_RECONSTRUCTION"
+    "VINTAGE_EXTERNAL_ATTESTATION_AND_AUTOMATIC_REPLAY_WIRING"
   ],
   "next_major_layer": "OMNIVISION_STAGE1_EPISTEMIC_CONTROL_PLANE",
   "prohibited_duplication": [
