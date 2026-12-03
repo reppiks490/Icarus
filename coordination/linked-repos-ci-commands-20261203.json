@@ -564,5 +564,13 @@
    "next steps"
   ],
   "coordination_bus": "coordination/bus-apply/bus/coordination/events/2026/12/03/freebuff-20261203-talos-1/20261203T113000Z-handoff-next-agent.json"
+ },
+ "linked_read_view_audit": {
+  "evidence": "coordination/evidence/linked-read-view-audit-20261203.md",
+  "table": "coordination/evidence/linked-read-view-audit-20261203.tsv",
+  "headline": "stale-view defect class is Icarus-only; every linked status surface is computed per request",
+  "unreachable": [],
+  "push_blocked": "fatal: could not read Username for 'https://github.com': No such device or address",
+  "pre_existing_failure": "icarus-owner-actions coordination_fabric validate: unqualified paths require exactly one repo (chatgpt-20261203-trading-risk-numeric-qualification event)"
  }
 }

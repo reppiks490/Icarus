@@ -1,0 +1,22 @@
+repo	verdict	suite_this_pass	read-view finding
+Icarus	FIXED+TESTED	4563 entries/0 failed/0 errors/20 skipped	cached published views; fixed
+Icarus-engine	no cached view	1459 entries/0 failed/0 errors/0 skipped	status computed per request
+divine-providence	no cached view	176 entries/0 failed/0 errors/3 skipped	SQL/HTTP per request
+daedalus-research-os	no cached view	59 entries/0 failed/0 errors/0 skipped	SQL per request
+cash-flow-	no status function	py OK / src OK(skipped=11) / node 26 pass 0 fail	HTTP per request
+new	no status view	467 passed, 14 skipped	lru_cache only static assets
+icarus-owner-actions	no status function	35 Ran OK; validate exit 1 pre-existing	coordination bus
+more-instructions-...	no status function	826 Ran OK	n/a
+icarus-causal-router	no status function	50 Ran OK	n/a
+aion-parallax-research	no status function	24 Ran OK	n/a
+stacks-on-stacks	no status function	64 Ran OK	n/a
+umbra-sovereign-worlds	no status function	node pass 31 fail 0	n/a
+icarus-csv-evidence-lab	no status function	17 Ran OK	n/a
+builds	no status function	{"passed":22,"failed":0} + worker ok 200/200	n/a
+all-of-the-build-...	no status function	ALL V3 SMOKE CHECKS PASSED	n/a
+csv-data-multi-chart-type	no executable surface (cited)	-	3 files
+multi-level-csv	no executable surface (cited)	-	13 files
+ideas-reality	no executable surface (cited)	-	326 md/json
+big-contracts-tracker	no executable surface (cited)	-	3 files
+skills-scale-...	real gate exit 1 (owner/platform)	-	exercise grader
+skills-expand-...	no static gate (owner/platform)	-	event-scoped

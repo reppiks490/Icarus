@@ -221,3 +221,41 @@ skip — 123 of them skip and two (`test_connections_layout_browser.py::..._fit_
 (`..`) with the rootless environment. Always run the suite in the environment §6 describes before calling a
 browser failure a regression.
 
+## 11. Carrying the read-view standard to the 20 linked repositories (2026-12-03)
+
+Full evidence: `coordination/evidence/linked-read-view-audit-20261203.md` (+ `.tsv`, one row per repo).
+
+**Enumeration** (not guessed): `coordination/linked-repos-ci-commands-20261203.json` `sweep_against_icarus_tip`
+(20 rows) == the §3 table; `git remote -v` shows only Icarus, no `.gitmodules`, no sibling checkout. All 20
+cloned fresh this pass — **none unreachable**. Push is owner-blocked everywhere outside Icarus:
+`git push --dry-run` -> `fatal: could not read Username for 'https://github.com'` (probed on
+Icarus-engine, cash-flow-, new, daedalus-research-os, icarus-csv-evidence-lab).
+
+**Result: the stale-view defect class is Icarus-only.** Every linked status/capabilities surface found is
+computed per request from the source of record:
+Icarus-engine `Portfolio.status()` (`runtime.py:1287-1299`) calls `r.summary()` per call; `market_sources.status()`
+(`:200-205`) and `orchestration.status()` (`:129`, `:224`) query SQLite per call; `mcp_control.status()` (`:345`)
+reloads JSON per call; `adaptation.status()` (`:106-112`) `self._read()` per call. divine-providence: janus
+`core.py:2484` SQL per call, `engine.py:54` is an HTTP client, `observatory/publish.py:528` writes files.
+daedalus `shadow.py:299` SQL per call. cash-flow- has no status function in package code. `new`'s only caches are
+`@lru_cache(maxsize=1)` loaders of static authored assets (`app/studio/parameters.py:11`,
+`app/studio/body_edits.py:13`), which nothing writes at runtime. Nine repos have no status/publish function at
+all; four have no code at all; the two `skills-*` repos are owner/platform-gated exercise repos.
+No stale-view defect existed outside Icarus, so nothing needed a fix there; and nothing could be pushed there
+(no credentials), so the one-line test-site reasons live in the Icarus evidence record with file:line citations.
+
+**Per-repo suites run this pass** (verbatim): Icarus 4563/0/0/20 · Icarus-engine `aca654b4` 1459/0/0/0 (its head
+moved to `de74a575` during the audit; the repo is actively pushed to) · divine-providence 176/0/0/3 ·
+daedalus 59/0/0/0 · new 467 passed/14 skipped · more-instructions 826 Ran OK · causal-router 50 Ran OK ·
+owner-actions 35 Ran OK then `coordination_fabric validate` exit 1 **pre-existing** (chatgpt session's bus event
+with unqualified paths) · stacks 64 Ran OK · aion 24 Ran OK · umbra `pass 31 fail 0` · csv-evidence-lab 17 Ran OK ·
+cash-flow- py OK + src OK(skipped=11) + node 26 pass 0 fail · builds 22 passed/0 failed + worker 200/200 ·
+all-of-the-build ALL V3 SMOKE CHECKS PASSED · csv-data-multi-chart-type / multi-level-csv / ideas-reality /
+big-contracts-tracker no executable surface (cited) · skills-scale real gate exit 1 (exercise grader) ·
+skills-expand no static gate (event-scoped).
+
+**Closed by this pass:** the earlier "audit sibling state" item is now closed across the federation, not just in
+Icarus. **Still open:** the four uncited-or-graded repo verdicts above, the pre-existing owner-actions validate
+failure, and porting the contract into any linked repo that later adopts a cached read view — the template is
+`tests_engine/test_workspace_api.py` here.
+
