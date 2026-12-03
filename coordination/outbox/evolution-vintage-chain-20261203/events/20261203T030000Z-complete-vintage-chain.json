@@ -1,0 +1,34 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T030000Z-complete-vintage-chain",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T03:00:00Z",
+  "type": "COMPLETE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Implemented and tested the vintage hash chain and read-only verifier. Every new batch/observation is chained; payload edits, chain deletion, missing entities, legacy rows and absent ledgers have explicit fail-closed statuses. Full worktree verification is reported separately in the final handoff.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "icarus_engine/cli.py",
+    "icarus_plant/drop.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
+  ],
+  "commit": "2a61ae60a52f39d7dd7f1933693e689b073acda2",
+  "evidence": [
+    "Focused tests: tests_engine/test_data_vintage.py 7 passed; plant + CSV access + source contract 63 passed / 1 skipped / 48 subtests.",
+    "CLI smoke: python -m icarus_engine.cli vintage-verify --help exposes the read-only verifier.",
+    "Tamper coverage: payload update, chain-entry deletion, missing ledger, legacy-only ledger, revision preservation and duplicate-source idempotence.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "The chain is local integrity evidence, not an external signature or venue attestation.",
+    "Latest-only canonical history can still be rewritten by a later import; the ledger preserves the observed revisions but does not make an old replay use them automatically.",
+    "No remote is configured; commits remain local."
+  ],
+  "next_action": "Independent audit, then reconcile any findings and rerun the focused checks.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

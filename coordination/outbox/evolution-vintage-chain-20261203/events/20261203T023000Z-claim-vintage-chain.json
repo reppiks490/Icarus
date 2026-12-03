@@ -1,0 +1,24 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T023000Z-claim-vintage-chain",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T02:30:00Z",
+  "type": "CLAIM",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Claiming the vintage-ledger integrity slice: add a canonical hash chain over ingest batches and observations, preserve legacy rows as UNVERIFIED_LEGACY, and expose read-only verification. No broker arming, live restart, provider collection, merge, or trading-authority change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "icarus_engine/cli.py",
+    "icarus_plant/drop.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
+  ],
+  "dependencies": [
+    "branch:freebuff/icarus-reliability-audit-and-claim"
+  ],
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

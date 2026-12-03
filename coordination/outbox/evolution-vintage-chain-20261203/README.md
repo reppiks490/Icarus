@@ -1,0 +1,18 @@
+# EVOLUTION bus outbox — 2026-12-03 (vintage chain)
+
+The canonical cooperation bus is `reppiks490/icarus-owner-actions`. This workspace has no push
+credential for it, so the session and events are recorded here for forwarding unchanged.
+
+| File | Destination |
+|---|---|
+| `session.json` | `coordination/sessions/freebuff-20261203-vintage-chain.json` |
+| `events/20261203T023000Z-claim-vintage-chain.json` | `coordination/events/2026/12/03/freebuff-20261203-vintage-chain/` |
+| `events/20261203T030000Z-complete-vintage-chain.json` | same event directory |
+
+## Scope reminders
+
+* Live broker arming, trading-authority changes, runtime restarts, provider collection and merges
+  are not requested.
+* The reserved root `test.yml`, `pyproject.toml`, `LICENSE.md` and `README.md` were not modified.
+* The implementation is in `icarus_engine/feeds/vintage.py`; the operator-facing check is
+  `icarus-engine vintage-verify`.
