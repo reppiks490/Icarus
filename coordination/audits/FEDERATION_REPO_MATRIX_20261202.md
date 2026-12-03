@@ -362,3 +362,24 @@ Partition: **268 draft + 4 stale-red + 5 conflicting + 1 stale-mergeable + 1 no-
 No PR was written, merged, closed or re-run by this session; the movement is the peer's. The census is
 timestamped three times in `coordination/CODEX_PR_WORK_QUEUE_20261203.md` and
 `coordination/pr-census-20261203.json` (`addendum_0305z`).
+
+### 9h. Exhaustive per-PR merge measurement (03:50Z): 238 clean, 41 conflicts, 0 unmeasured
+
+Every open PR (279) was merged into its repository's current `main` with
+`git merge-tree --write-tree --name-only` in blobless `--no-checkout` clones. Result: **238 clean, 41
+conflicting, 0 unmeasured**. The previous passes' "5 conflicting" was the non-draft subset only; **36 of the
+268 drafts also conflict**. Per repo (open / clean / conflict): cash-flow- 194/172/22; umbra 40/39/1;
+owner-actions 24/13/11; more-instructions 11/4/7; Engine 4/4/0; builds 2/2/0; ideas-reality 2/2/0;
+Icarus 1/1/0; divine 1/1/0.
+
+Conflict families: cash-flow's `products/revenue_recovery/**` (22 PRs, add/add duplicates); owner-actions'
+generated `coordination/ACTIVE.md` + `index.json` + `collisions.json` + licensing summary (11 PRs — compiler
+output, never hand-edit); more-instructions' append-only `docs/BUILD_CHANGE_LOG.md` (7 PRs; #65 also two
+`verse/sovereign` files); umbra's `.github/workflows/unit.yml` (1 PR). The four Engine drafts **merge
+cleanly**; the earlier conflict reading for them was stale-main.
+
+`pytest` was installed this pass (`/tmp/venv`, pytest 9.2.0) and the Engine suite ran for real: **641 tests
+collected, green run** on `main` `2ca3148d`. Zero PRs are ready (clean + green + fresh); the only conflict
+the compiled artifacts introduce is owner-actions, and the owner action there is close/rebase + let the
+maintenance workflow regenerate. Zero PR state, checks, or comments were mutated by this session. JSON v2:
+`coordination/pr-census-20261203.json`; queue: `coordination/CODEX_PR_WORK_QUEUE_20261203.md`.

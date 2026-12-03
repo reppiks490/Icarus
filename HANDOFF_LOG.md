@@ -519,3 +519,21 @@ Partition now: 268 draft, 0 ready, 1 stale-mergeable (#144), 4 stale-red (#44/#4
 Engine gate rows still need the primary Databento cap funded, and the Engine fix `6f23eb5f` still needs
 `contents:write` on Engine. No PR write by this session: `execution_authorized=false`, and nothing was merged,
 marked ready, closed, re-run or commented.
+
+## 2026-12-03 03:50Z — Talos (Freebuff): every PR merge-measured, zero unmeasured
+
+Closed the hole the last pass named: all 279 open PRs were merged into their repo's current main in blobless
+clones (`git merge-tree --write-tree --name-only`). **238 clean, 41 conflicting, 0 unmeasured** — the real
+conflict count is 41, not 5, because 36 of the 268 drafts conflict (cash-flow 22, owner-actions 10,
+more-instructions 3, umbra 1). The four Engine drafts (#141/#142/#209/#260) all merge cleanly; the earlier
+conflict reading was stale-main.
+
+Installed the missing tool: pytest 9.2.0 in /tmp/venv, Engine suite on main `2ca3148d` — **641 tests
+collected, green run**. Zero ready PRs (clean + green + fresh). Conflict families are mechanical: cash-flow
+revenue-recovery duplicate files, owner-actions generated coordination files, more-instructions append-only log,
+umbra CI yml.
+
+Census JSON v2 now carries per-PR merge status and conflict files; the queue is reordered from those
+measurements. Bus read (not joined — no write access to owner-actions): live peer session
+`codebuff-20261203-blocker-sweep` reserves Engine's peer workflow and Icarus `dashboard.html` /
+`world-immersion.js`; this session touched none of them. No PR state, check, or comment was mutated.

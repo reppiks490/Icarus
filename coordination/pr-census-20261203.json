@@ -1,54 +1,61 @@
 {
- "schema": "icarus-pr-census-v1",
- "taken_utc": "2026-12-03T02:45:00Z",
+ "schema": "icarus-pr-census-v2",
+ "taken_utc": "2026-12-03T03:50:00Z",
+ "method": "every open PR head merged into that repo's current main with git merge-tree --write-tree in a blobless no-checkout clone; conflict files parsed from CONFLICT lines",
  "repos": {
-  "Icarus": {
-   "open": 1,
-   "page_open_count": 1
-  },
-  "Icarus-engine": {
-   "open": 5,
-   "page_open_count": 5
-  },
-  "builds": {
-   "open": 2,
-   "page_open_count": 2
-  },
-  "cash-flow-": {
-   "open": 194,
-   "page_open_count": 194
-  },
-  "divine-providence": {
-   "open": 1,
-   "page_open_count": 1
-  },
-  "icarus-owner-actions": {
-   "open": 24,
-   "page_open_count": 24
-  },
-  "ideas-reality": {
-   "open": 2,
-   "page_open_count": 2
-  },
-  "more-instructions-for-sol-and-astra-effort-swapping": {
-   "open": 11,
-   "page_open_count": 11
-  },
-  "umbra-sovereign-worlds": {
-   "open": 40,
-   "page_open_count": 40
-  }
+  "Icarus-engine": 4,
+  "Icarus": 1,
+  "icarus-owner-actions": 24,
+  "cash-flow-": 194,
+  "more-instructions-for-sol-and-astra-effort-swapping": 11,
+  "umbra-sovereign-worlds": 40,
+  "builds": 2,
+  "ideas-reality": 2,
+  "divine-providence": 1
  },
- "total_open": 280,
+ "total_open": 279,
+ "merge": {
+  "clean": 238,
+  "conflict": 41,
+  "unmeasured": 0
+ },
  "partition": {
-  "draft": 268,
-  "ready": 1,
-  "stale-mergeable": 1,
-  "stale-red-ci-green-on-merge": 4,
+  "draft": 232,
+  "stale-green": 1,
+  "conflicting+draft": 36,
+  "stale-red": 4,
   "conflicting": 5,
-  "mergeable-no-checks": 1
+  "no-checks": 1
  },
- "note": "draft=268; only #293 is ready; the 4 owner-actions reds are stale CI on merge-green branches; #144 is the only stale-but-mergeable green PR; 5 conflict, 1 (#7) has no checks",
+ "conflict_by_repo": {
+  "Icarus-engine": 0,
+  "Icarus": 0,
+  "icarus-owner-actions": 11,
+  "cash-flow-": 22,
+  "more-instructions-for-sol-and-astra-effort-swapping": 7,
+  "umbra-sovereign-worlds": 1,
+  "builds": 0,
+  "ideas-reality": 0,
+  "divine-providence": 0
+ },
+ "history": [
+  {
+   "at": "2026-12-03T02:15:00Z",
+   "total": 283
+  },
+  {
+   "at": "2026-12-03T02:45:00Z",
+   "total": 280
+  },
+  {
+   "at": "2026-12-03T03:05:00Z",
+   "total": 279
+  },
+  {
+   "at": "2026-12-03T03:50:00Z",
+   "total": 279
+  }
+ ],
  "records": [
   {
    "repo": "Icarus",
@@ -58,22 +65,11 @@
    "branch": "codex/icarus-cloud-readiness-20261026",
    "base": "main",
    "head": "3a24eebc882f0c1693fb86ccbc95dd6d366f025b",
-   "updated": "2026-12-03T01:59:17Z",
+   "updated": "2026-12-03T02:28:49Z",
    "age_days": 0,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
-  },
-  {
-   "repo": "Icarus-engine",
-   "number": 293,
-   "title": "Never skip a peer-heartbeat entry point that occupies the chain queue",
-   "draft": false,
-   "branch": "codebuff/peer-heartbeat-noskip",
-   "base": "main",
-   "head": "476c6679be43e6af54f7a993a070b5431405ecd4",
-   "updated": "2026-12-03T02:17:58Z",
-   "age_days": 0,
-   "classification": "ready",
-   "evidence": "12/12 checks success; merge-tree clean (exit 0); created 2026-12-03; branch codebuff/peer-heartbeat-noskip"
   },
   {
    "repo": "Icarus-engine",
@@ -85,6 +81,8 @@
    "head": "0f49b38ed983740a8db417f97319d550e1e6fcfb",
    "updated": "2026-10-26T21:51:26Z",
    "age_days": 37,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -97,6 +95,8 @@
    "head": "15401aac4d51d70d031309f0b6520c00bd163bcc",
    "updated": "2026-10-25T16:18:15Z",
    "age_days": 38,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -109,6 +109,8 @@
    "head": "dfb18e96805faa905b687eaa4633d349a9f82eb2",
    "updated": "2026-10-11T19:19:53Z",
    "age_days": 52,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -121,6 +123,8 @@
    "head": "ba05a182b4aa947d81b26b6c4063e33adec9f147",
    "updated": "2026-10-25T15:24:28Z",
    "age_days": 38,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -133,6 +137,8 @@
    "head": "53487814dec90e79a77fcbc389bae30a0ada0db8",
    "updated": "2026-11-23T17:29:45Z",
    "age_days": 9,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -145,6 +151,8 @@
    "head": "459d50417e667403682b7913c69e499ac11803bf",
    "updated": "2026-11-23T17:34:23Z",
    "age_days": 9,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -157,6 +165,8 @@
    "head": "208bd68102bd4c7d33ee2e1178c178f2091384e6",
    "updated": "2026-11-14T16:32:28Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -169,6 +179,8 @@
    "head": "848525be823909ba034f11f650b0cf0b3f704420",
    "updated": "2026-11-14T15:32:09Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -181,6 +193,8 @@
    "head": "974c58eea50c3d50f26e9f029ce5d13410fdbcd7",
    "updated": "2026-11-14T15:25:24Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -193,6 +207,8 @@
    "head": "29f31c7b60aa0a7ae7fa4c49e5965d5c09af00a1",
    "updated": "2026-11-14T13:37:06Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -205,6 +221,8 @@
    "head": "dd98a7e7f3f1fe55fbfc8fd46b6f2c38bf2040f7",
    "updated": "2026-11-14T13:02:48Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -217,6 +235,8 @@
    "head": "b33b8cf31a6aecbd30d830952e6e88849859bd15",
    "updated": "2026-11-14T11:36:16Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -229,6 +249,8 @@
    "head": "8c64a3a9ee5bd1357edda7dec5072db34ef37c59",
    "updated": "2026-11-14T11:41:47Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -241,6 +263,8 @@
    "head": "9156cc271912a4fe674dc004581d205a87c7fb13",
    "updated": "2026-11-14T10:48:16Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -253,6 +277,8 @@
    "head": "a0e4f495b7336b8f185e7eb616fef3a4c38da8e9",
    "updated": "2026-11-14T09:40:55Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -265,6 +291,8 @@
    "head": "8be079fa2c5aa3ca9d9d7936f9245fb56e32976d",
    "updated": "2026-11-14T08:48:34Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -277,6 +305,8 @@
    "head": "95ffeabfb1e6a8953fb8605a75857823f05cbeef",
    "updated": "2026-11-14T06:10:09Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -289,6 +319,8 @@
    "head": "bffca3892ac31d206ac433cb73cef412fe326f17",
    "updated": "2026-11-14T06:48:46Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -301,6 +333,8 @@
    "head": "adb4ec7e93187d002e95d10bfa02dc5ba4fab4e7",
    "updated": "2026-11-14T06:39:17Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -313,6 +347,8 @@
    "head": "162bc706ffca5c059b65b8cd8e9733b196579b5d",
    "updated": "2026-11-14T05:47:10Z",
    "age_days": 18,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -324,7 +360,9 @@
    "base": "integration/rre-symlink-fix-qa-combined-20261113",
    "head": "2927b017ee38668a8732debfe07ea0ccabec3dbc",
    "updated": "2026-11-14T03:48:11Z",
-   "age_days": 18,
+   "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -336,7 +374,9 @@
    "base": "integration/rre02-provider-immutable-combined-20261113",
    "head": "987e6798c558952fedac87b478bff184cd116d70",
    "updated": "2026-11-14T03:12:37Z",
-   "age_days": 18,
+   "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -349,6 +389,8 @@
    "head": "c603d0748ea41e735d07f4e93e3f7899926a6f3b",
    "updated": "2026-11-14T01:51:32Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -361,6 +403,8 @@
    "head": "f556f1480a74ad98919fd4c7c1741bd9b2de3ed6",
    "updated": "2026-11-14T02:41:14Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -373,6 +417,8 @@
    "head": "5c1dda2dc1f0c453c4f5d232331af0401711c86c",
    "updated": "2026-11-13T23:47:24Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -385,6 +431,8 @@
    "head": "bf699a247c3ca76b8647c4de49088ca980eabc75",
    "updated": "2026-11-13T20:44:22Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -397,6 +445,8 @@
    "head": "8b8fa8aea5ec48a8679a4b5faae7d2b9910ccd73",
    "updated": "2026-11-13T20:03:35Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -409,6 +459,8 @@
    "head": "d47e411f886a7c6f0660afbce0534bb2d05fa024",
    "updated": "2026-11-13T17:50:50Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -421,6 +473,8 @@
    "head": "338a36502d5fffb5bb9101aac2036351941288f3",
    "updated": "2026-11-13T16:57:05Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -433,6 +487,8 @@
    "head": "a1884dd182d755bffb47436e8a2bd877c6a0a041",
    "updated": "2026-11-13T15:59:10Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -445,6 +501,8 @@
    "head": "9cd34169e1790bfb6421a16f7f3916338420e6fa",
    "updated": "2026-11-13T21:47:19Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -457,6 +515,8 @@
    "head": "e23cf656eb97d16a6eb72da612092d4c40b35d21",
    "updated": "2026-11-13T14:03:14Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -469,6 +529,8 @@
    "head": "942281745133600ad3466ba89e1dd8681d77ae63",
    "updated": "2026-11-13T14:42:24Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -481,6 +543,8 @@
    "head": "38736cbcaea9b1f94a4e46ea932f2c4e7d3ec527",
    "updated": "2026-11-13T11:56:08Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -493,6 +557,8 @@
    "head": "2df2131746c171a8a0b8dd00ec8a96c373ad9f25",
    "updated": "2026-11-13T10:49:19Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -505,6 +571,8 @@
    "head": "28d5eab72fe7c5c1cec777798714a23fd922b670",
    "updated": "2026-11-13T10:33:25Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -517,6 +585,8 @@
    "head": "d9182cad82f6581f85cb7e9d3a0f6eaa6b1bd45e",
    "updated": "2026-11-14T00:27:28Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -529,6 +599,8 @@
    "head": "60b1f0e7d4b7740b6d4792bdfcf9907132301070",
    "updated": "2026-11-13T08:54:36Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -541,6 +613,8 @@
    "head": "116561e884ac4fb2f6d937829d7dcaa3a7079572",
    "updated": "2026-11-13T07:17:29Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -553,6 +627,8 @@
    "head": "475edfafdf48abf29599f9a4e6f13f24979311ee",
    "updated": "2026-11-13T06:01:30Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -565,6 +641,8 @@
    "head": "41d169dbfad462f65ab82876de255055bd265884",
    "updated": "2026-11-13T05:45:32Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -577,6 +655,8 @@
    "head": "4b2e39734cf30ffbfc1a41428a4bfa4df1d957ba",
    "updated": "2026-11-13T05:38:01Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -588,7 +668,9 @@
    "base": "feature/rre-principal-recursive-js-gate-20261112",
    "head": "8da4151d1c4c5669dd7a55caca5ef314eff01fd2",
    "updated": "2026-11-13T02:59:31Z",
-   "age_days": 19,
+   "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -600,7 +682,9 @@
    "base": "main",
    "head": "b79bb960328d5749ef1445aed4c1d35f4d84a177",
    "updated": "2026-11-13T02:49:05Z",
-   "age_days": 19,
+   "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -613,6 +697,8 @@
    "head": "236309701231a706010f7d8e25be6ac384530fd9",
    "updated": "2026-11-13T00:49:55Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -625,6 +711,8 @@
    "head": "6234b34cafad419b255655e68cdf73285e17dac1",
    "updated": "2026-11-13T00:37:09Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -637,6 +725,8 @@
    "head": "a033097ab6baf2561c881ea28455bef98fe4cd63",
    "updated": "2026-11-12T21:00:03Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -649,6 +739,8 @@
    "head": "8b3c3d2ab36706a5fc7ed5bdaf86d421cc28a2d1",
    "updated": "2026-11-12T22:34:46Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -661,6 +753,8 @@
    "head": "95cd7797d51050bcf584fb935f935d30c49bc3ea",
    "updated": "2026-11-12T17:59:26Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -673,6 +767,8 @@
    "head": "1f288314c7e7d00b69813dc7a316ec6da22b1ffd",
    "updated": "2026-11-13T04:12:58Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -685,6 +781,8 @@
    "head": "bd5b4fba878e57638bebf3897db511c0aa9ab3b2",
    "updated": "2026-11-12T20:00:54Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -697,6 +795,8 @@
    "head": "8329ac0067f82acc9fbeb79f13b4071800432273",
    "updated": "2026-11-12T11:44:07Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -709,6 +809,8 @@
    "head": "e2322c385de160c192ba5a32fea1272b78a1bb94",
    "updated": "2026-11-12T11:11:17Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -721,6 +823,8 @@
    "head": "86671d9beb547734b55a2af72c89452019cfbec3",
    "updated": "2026-11-12T09:01:17Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -733,6 +837,8 @@
    "head": "1197cd1d819aab356719e37e37f435966b7fec95",
    "updated": "2026-11-12T07:02:57Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -745,6 +851,8 @@
    "head": "f59e187989f7fa6618134d933f603ed53980583e",
    "updated": "2026-11-12T06:04:20Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -757,6 +865,8 @@
    "head": "ff358bc9ed38fe28374d328774ac1e8f09527eff",
    "updated": "2026-11-12T06:11:25Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -769,6 +879,8 @@
    "head": "77d16863b9655a1888d2598fb59ed7405ec30d10",
    "updated": "2026-11-12T07:02:49Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -781,6 +893,8 @@
    "head": "dfbfc1f92c4b6dda7119861b3e90523ae492e2b7",
    "updated": "2026-11-12T02:16:30Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -793,6 +907,8 @@
    "head": "e82caf9a8ee8f1d0591493d664592d81b7137fdc",
    "updated": "2026-11-13T08:44:02Z",
    "age_days": 19,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -804,7 +920,9 @@
    "base": "main",
    "head": "ec682842695589f15acd01979af5b4130c3f4cd1",
    "updated": "2026-11-12T02:48:09Z",
-   "age_days": 20,
+   "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -817,6 +935,8 @@
    "head": "7c2c60ac238e27ea78ed7d8877548d11c9483711",
    "updated": "2026-11-12T19:25:21Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -829,6 +949,8 @@
    "head": "a35cdb54f5b7f22c33cad1ae2f08a80f504642e3",
    "updated": "2026-11-11T20:08:49Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -841,6 +963,8 @@
    "head": "6392d63f34c746644beb07d5e69967a629ae4a06",
    "updated": "2026-11-11T18:52:21Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -853,6 +977,8 @@
    "head": "7f7f286430ccee9200eb5c96103993a6c267ee57",
    "updated": "2026-11-11T14:50:34Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -865,6 +991,8 @@
    "head": "4722136fb9e2a597d49defdb4357c6fe89fdc95a",
    "updated": "2026-11-11T12:52:26Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -877,6 +1005,8 @@
    "head": "e4c3a7a983e3a8bd4c10774d87065007783e825c",
    "updated": "2026-11-11T13:23:39Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -889,6 +1019,8 @@
    "head": "c1b9cbc3e999982347181e6443c22aee822fb4e5",
    "updated": "2026-11-11T11:49:57Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -901,6 +1033,8 @@
    "head": "b0d6ffb33772d57d6debb632b7cb513d02c0c50d",
    "updated": "2026-11-11T23:12:38Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -913,6 +1047,8 @@
    "head": "d11f74ce71c0388e9319807b251907dfcb87efb4",
    "updated": "2026-11-11T09:46:19Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -925,6 +1061,8 @@
    "head": "f33f2b3cc0d467f33d308072298b8ef2c1f47e51",
    "updated": "2026-11-11T07:15:05Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -936,7 +1074,9 @@
    "base": "main",
    "head": "f91b64cc85030ee68754d1a6f1d73ebe07c92ada",
    "updated": "2026-11-13T03:39:32Z",
-   "age_days": 19,
+   "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -949,6 +1089,8 @@
    "head": "b89cbdc7ae49708d7fa695d8ecc998a0e0920012",
    "updated": "2026-11-11T03:57:21Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -961,6 +1103,8 @@
    "head": "8ad6750dcf23240cd44578ac5e156556cd227bd3",
    "updated": "2026-11-11T02:44:56Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -973,6 +1117,8 @@
    "head": "41cf39d0f21d687680f91ed96a556a149690f198",
    "updated": "2026-11-11T01:49:56Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -985,6 +1131,8 @@
    "head": "5a6308de56b74ee53b9401e067f884496e432932",
    "updated": "2026-11-10T23:44:58Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -997,6 +1145,8 @@
    "head": "2f2a0243a5ab7958e20996a633eda0aac9abaa14",
    "updated": "2026-11-10T23:10:14Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1009,6 +1159,8 @@
    "head": "aed07dac8e069f8f9f239808ff3886d02c55381a",
    "updated": "2026-11-10T21:04:53Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1021,6 +1173,8 @@
    "head": "0202b764f5aaa9fc888d313cb8571b291e15b65f",
    "updated": "2026-11-11T02:32:25Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1033,6 +1187,8 @@
    "head": "b52c095aeb234cd4f402623ebc9326a3394bffac",
    "updated": "2026-11-10T18:57:44Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1045,6 +1201,8 @@
    "head": "7d31a91b613b4f54684df887d0bbb1b0e1ed06bd",
    "updated": "2026-11-10T17:46:57Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1057,6 +1215,8 @@
    "head": "a5e64df41ceb105b76ce2c856545e23216d71c0d",
    "updated": "2026-11-10T22:47:06Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1069,6 +1229,8 @@
    "head": "c6443c6b34638fce477496f40f95373629ee192c",
    "updated": "2026-11-10T15:57:01Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1081,6 +1243,8 @@
    "head": "e400128762f02d88d2a28c7df425b9732cf44263",
    "updated": "2026-11-10T15:32:29Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1093,6 +1257,8 @@
    "head": "f8a24316adfa87fec5b4f77e165e9ebdf9e5375c",
    "updated": "2026-11-10T14:49:34Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1105,6 +1271,8 @@
    "head": "c1a555ba139edbf5ed8ffc8e09f9b0f866f9be07",
    "updated": "2026-11-10T12:58:14Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1117,6 +1285,8 @@
    "head": "e7ab939bee012cd5bfaf96b645dd806fce79bf1d",
    "updated": "2026-11-10T12:52:42Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1129,6 +1299,8 @@
    "head": "dd371b306a83734196dd4a62cdca8276fc6b6d46",
    "updated": "2026-11-10T11:00:10Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1141,6 +1313,8 @@
    "head": "91fd4a5474920579913286788f8eb93dad43490c",
    "updated": "2026-11-10T11:40:12Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1153,6 +1327,8 @@
    "head": "797ed67505acb2e1550c1b9efc164d2d63baa6f7",
    "updated": "2026-11-11T01:22:29Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1165,6 +1341,8 @@
    "head": "e67c351a00f1507c2c7c9e40da23ecd3fb18d948",
    "updated": "2026-11-10T08:02:55Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1177,6 +1355,8 @@
    "head": "0bdff21429816266905188956078f0ff23be69e0",
    "updated": "2026-11-10T04:48:01Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1189,6 +1369,8 @@
    "head": "ffc5c820bc09695cadb0d5722c8daefd73ca964a",
    "updated": "2026-11-10T06:05:27Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1201,6 +1383,8 @@
    "head": "057b115779968a6e5aadc1a98d00dfcbf0665d22",
    "updated": "2026-11-11T00:31:36Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1213,6 +1397,8 @@
    "head": "6c3a252989d2f5db7a95055745b327ec9ec3a168",
    "updated": "2026-11-10T01:49:01Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1225,6 +1411,8 @@
    "head": "b85126e6427d67265beefb87b293f4061b507254",
    "updated": "2026-11-10T00:58:49Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1237,6 +1425,8 @@
    "head": "359f92611c9e47b8339e50e3e0384432d78d8a24",
    "updated": "2026-11-10T06:23:31Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1249,6 +1439,8 @@
    "head": "d158e451928afc1b96870f415b109eceeeaf5e0a",
    "updated": "2026-11-09T23:51:33Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1261,6 +1453,8 @@
    "head": "d6b9a09c32bf7c2c47084df3e173b9783ee8b39d",
    "updated": "2026-11-11T06:23:49Z",
    "age_days": 21,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1273,6 +1467,8 @@
    "head": "a359ce7ed85b0847aae88538d21bc6acb227efd9",
    "updated": "2026-11-09T18:59:29Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1285,6 +1481,8 @@
    "head": "e820da9ea3794eba95ed3b206ae073b82447df8f",
    "updated": "2026-11-09T17:52:20Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1297,6 +1495,8 @@
    "head": "caa33db8a7ca7d98bf6222bb1ca5ff6702fca3fd",
    "updated": "2026-11-09T16:57:47Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1309,6 +1509,8 @@
    "head": "9567512f41a93daa482dde28201037aa37fef22e",
    "updated": "2026-11-09T15:51:41Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1321,6 +1523,8 @@
    "head": "7993cb5bdded4938e6cc79d26c0f3e63d9f64dc4",
    "updated": "2026-11-09T16:31:54Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1333,6 +1537,8 @@
    "head": "d82c21730eb25e36d6c54246168ee27d50b5f15e",
    "updated": "2026-11-09T16:36:02Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1345,6 +1551,8 @@
    "head": "f37a019760d355af0d43383c3d0bfbecac01be48",
    "updated": "2026-11-09T15:08:33Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1357,6 +1565,8 @@
    "head": "ff84183b708eb8cbd3552f919b9f3ba76cc476ec",
    "updated": "2026-11-09T15:04:51Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1368,7 +1578,9 @@
    "base": "main",
    "head": "a1b0fbf6cad813054283b3eab479760b90313d30",
    "updated": "2026-11-10T02:45:24Z",
-   "age_days": 22,
+   "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1381,6 +1593,8 @@
    "head": "4cf92dc4f87d485f5f44918c24cc04c8c87fe142",
    "updated": "2026-11-09T12:44:54Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1393,6 +1607,8 @@
    "head": "4c6081b17fdc11e6f95b05dd14a5564942d5b8fa",
    "updated": "2026-11-09T13:34:52Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1405,6 +1621,8 @@
    "head": "834c55e32fde2d2606b1203f0750a12adc3f4414",
    "updated": "2026-11-09T11:50:36Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1417,6 +1635,8 @@
    "head": "a7b9fef86c14e1aea63fc1d597516bfa1a61f782",
    "updated": "2026-11-09T10:50:07Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1429,6 +1649,8 @@
    "head": "9f0c634f36c0f55ee5d91199d73e758caa5ac267",
    "updated": "2026-11-09T06:01:30Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1441,6 +1663,8 @@
    "head": "0dd5e2ce7474e6856807553d51fa5017712dd270",
    "updated": "2026-11-10T22:23:56Z",
    "age_days": 22,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1453,6 +1677,8 @@
    "head": "56351b9885a636409bd52efcac5462efe1ffabb8",
    "updated": "2026-11-09T04:57:36Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1465,6 +1691,8 @@
    "head": "20868a02e89305c6645f06150896bebceb0ccf03",
    "updated": "2026-11-12T03:57:25Z",
    "age_days": 20,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1477,6 +1705,8 @@
    "head": "6c27c05dc9ec579e7442ad58e5628679815c4ac6",
    "updated": "2026-11-09T01:37:16Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1489,6 +1719,8 @@
    "head": "e6087174d685d896aee5368ad8967b7d1a00ad75",
    "updated": "2026-11-09T03:56:56Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1501,6 +1733,8 @@
    "head": "2e14d0b6a802e257627fddd604ae7f70eb904931",
    "updated": "2026-11-08T23:48:31Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1513,6 +1747,8 @@
    "head": "31ceef80d145e3d76a29664d173e63604508d4dd",
    "updated": "2026-11-09T10:25:50Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1525,6 +1761,8 @@
    "head": "4a62cec7251bafce0e19fb57c4d5e30cf0d41005",
    "updated": "2026-11-08T20:52:36Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1537,6 +1775,8 @@
    "head": "01990ebceeb1ef0994155cadfa7e839c7a4d55ac",
    "updated": "2026-11-09T10:32:01Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1549,6 +1789,8 @@
    "head": "75c63e64775c3c28266e884b09b8870b715931b0",
    "updated": "2026-11-08T20:28:44Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1561,6 +1803,8 @@
    "head": "f0dc811b8d372e2483f3d00d8656bd7daf850779",
    "updated": "2026-11-08T21:00:03Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1573,6 +1817,8 @@
    "head": "440f93324a5874091b98e7ca66ee1944042724f9",
    "updated": "2026-11-08T17:36:13Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1585,6 +1831,8 @@
    "head": "050f28a3fe10c4822dc26824903221691269b7fe",
    "updated": "2026-11-09T12:13:11Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1597,6 +1845,8 @@
    "head": "e5590b1e5b70d1904e5681c85558e8c36e53ad9e",
    "updated": "2026-11-08T22:00:36Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1609,6 +1859,8 @@
    "head": "8278dead1d658913403e80806ec86b52b475a110",
    "updated": "2026-11-08T15:52:51Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1621,6 +1873,8 @@
    "head": "93d3eaaf618e25709f375933b95d35cec485ff5b",
    "updated": "2026-11-09T17:23:47Z",
    "age_days": 23,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1633,6 +1887,8 @@
    "head": "d2e807568bc0fcc1aee351e5d323db8edb2963af",
    "updated": "2026-11-08T14:58:19Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1645,6 +1901,8 @@
    "head": "8b3cdd4b3daa0f1989b277e2c219739d1b5cd403",
    "updated": "2026-11-08T14:20:03Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1657,6 +1915,8 @@
    "head": "de28ee12ea16106eef5d418df9ffc431fd782ed0",
    "updated": "2026-11-08T13:35:30Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1669,6 +1929,8 @@
    "head": "dc394590558432b2a0457cfb3777779cfc917538",
    "updated": "2026-11-08T12:05:08Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1681,6 +1943,8 @@
    "head": "0d31a0b0fbf26ca5fa396c8f9b8a792dc45ba619",
    "updated": "2026-11-08T10:47:23Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1693,6 +1957,8 @@
    "head": "3b910d9a645f79025f79b767bf98b4003cfd38e0",
    "updated": "2026-11-08T11:34:30Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1705,6 +1971,8 @@
    "head": "a66017fd18e12ab4d97eb9915ec3ad88e9a823c7",
    "updated": "2026-11-08T10:38:42Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1717,6 +1985,8 @@
    "head": "91a2d39a3754f2b56d5cd6352d2c86157fa4c1f3",
    "updated": "2026-11-08T11:49:25Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1729,6 +1999,8 @@
    "head": "1a655e89e4d8f6f192ed93de06d3f219f5e99ea2",
    "updated": "2026-11-08T07:37:19Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1741,6 +2013,8 @@
    "head": "a7d61ce349bcdc6d082ed2d1c4ae25505e381264",
    "updated": "2026-11-08T13:13:31Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1753,6 +2027,8 @@
    "head": "fe36580a803d33ce3eac2f1dbf5d581275afe8b9",
    "updated": "2026-11-08T06:46:11Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1765,6 +2041,8 @@
    "head": "f23b42fd43687d3fa44687b54f8a186e735e79a6",
    "updated": "2026-11-08T06:32:13Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1777,6 +2055,8 @@
    "head": "5a5a5b363a1eb6c44b7afc8f03ae175c0908d33b",
    "updated": "2026-11-08T13:25:04Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1789,6 +2069,8 @@
    "head": "7624459f8099d12a2acd17ee96b8f467abd773d6",
    "updated": "2026-11-08T04:08:12Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1801,6 +2083,8 @@
    "head": "e4452775a6b617a74d222919c305b824f300dd1a",
    "updated": "2026-11-08T02:44:09Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1812,7 +2096,9 @@
    "base": "main",
    "head": "42a4db47710a830d5fb82db9171bee39e8ddba5e",
    "updated": "2026-11-08T03:39:39Z",
-   "age_days": 24,
+   "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1825,6 +2111,8 @@
    "head": "b355e0b3f7c012903a3d7575871d2c1ef2131f90",
    "updated": "2026-11-08T10:01:48Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1837,6 +2125,8 @@
    "head": "f910f83f27de3ac72d80d6eb3148b861b985b30a",
    "updated": "2026-11-08T00:36:28Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1849,6 +2139,8 @@
    "head": "84742798e2b79567b8858571f540da18fb6c15e0",
    "updated": "2026-11-08T01:12:27Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1861,6 +2153,8 @@
    "head": "9565298a597fa6f14090c1430547b0876e6d95d1",
    "updated": "2026-11-07T23:34:32Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1873,6 +2167,8 @@
    "head": "a85360a945931449ddcfc0c86e3e08f5b57adc38",
    "updated": "2026-11-07T23:09:14Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1885,6 +2181,8 @@
    "head": "2faa42ae0c1bf9c31699020a7bd65965990f14d1",
    "updated": "2026-11-07T22:44:50Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1897,6 +2195,8 @@
    "head": "ec5f4cefb8b1ad1b341af8a759efe9272744c793",
    "updated": "2026-11-08T15:32:40Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1909,6 +2209,8 @@
    "head": "1f8497599167bfdfa3302db96e4d8794a943a67e",
    "updated": "2026-11-07T19:50:04Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1921,6 +2223,8 @@
    "head": "d63e00df96bbc236d394c510c3aab5cb9f8d4af3",
    "updated": "2026-11-07T22:35:06Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1933,8 +2237,10 @@
    "head": "0c1711190b12ffc697862f20171aa83ee232f35a",
    "updated": "2026-11-08T02:26:08Z",
    "age_days": 25,
-   "classification": "stale-mergeable",
-   "evidence": "4/4 checks green; merge-tree clean (exit 0); 24 d since update"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "stale-green",
+   "checks_note": "4/4 green, merge clean, 24 d"
   },
   {
    "repo": "cash-flow-",
@@ -1946,6 +2252,8 @@
    "head": "5413d1882597e38020c45586a7f2d09077f9802a",
    "updated": "2026-11-07T20:13:58Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1958,6 +2266,8 @@
    "head": "eed9eb3bab42d2d59e1e7882c326ea64c6560096",
    "updated": "2026-11-07T23:03:39Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1970,6 +2280,8 @@
    "head": "ebdd1b0470cde48e249cb942f7f00b7a8add2acf",
    "updated": "2026-11-08T18:35:27Z",
    "age_days": 24,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -1982,7 +2294,11 @@
    "head": "1b42a91b16fe126ac76805fb694a6726a5bab86a",
    "updated": "2026-11-07T15:19:34Z",
    "age_days": 25,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/app.js"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -1994,6 +2310,8 @@
    "head": "715fd0395c3f600a9223845bbc910e0c1245e248",
    "updated": "2026-11-07T11:46:06Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2006,7 +2324,11 @@
    "head": "33125f83dfcab000216595bf10f74bd2990889f3",
    "updated": "2026-11-07T12:25:05Z",
    "age_days": 25,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/app.js"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2018,6 +2340,8 @@
    "head": "7ddb404dc2813d93248450838692142a30454cc8",
    "updated": "2026-11-07T11:05:01Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2030,6 +2354,8 @@
    "head": "fcab8f026aafeb8bf28504d4c733fc22a585ab13",
    "updated": "2026-11-07T09:48:16Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2042,6 +2368,8 @@
    "head": "f0eb95af6d7b8738d6c26e3e0d4eddaac8b1a5c7",
    "updated": "2026-11-07T10:49:39Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2054,7 +2382,11 @@
    "head": "be4d7206280efa568f8e9bd71ccf87b85bb438cb",
    "updated": "2026-11-07T10:49:38Z",
    "age_days": 25,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/ai_providers.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2066,6 +2398,8 @@
    "head": "e298ca70c692dc8c11cfbc55d7c85d425251a680",
    "updated": "2026-11-07T07:20:03Z",
    "age_days": 25,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2077,7 +2411,9 @@
    "base": "main",
    "head": "ee01156932bf2776efaf6841bdf65399ac7af0c8",
    "updated": "2026-11-07T02:58:56Z",
-   "age_days": 25,
+   "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2090,6 +2426,8 @@
    "head": "496f3f83f9f938b083290d1ff5541838d7b78251",
    "updated": "2026-11-06T22:43:32Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2102,7 +2440,12 @@
    "head": "578dbd2bc13daac4c334450c8ad99436bb16464f",
    "updated": "2026-11-07T00:49:08Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/app.js",
+    "products/revenue_recovery/web/test_app.mjs"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2114,7 +2457,12 @@
    "head": "8332c573441f2a15d197e1dbbee2166da052155d",
    "updated": "2026-11-06T23:58:00Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/RELEASE_BOUNDARY_CONTRACT.md"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2126,7 +2474,11 @@
    "head": "14d3e2ef290355cddf138686705f181a197b7a81",
    "updated": "2026-11-06T22:35:15Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/app.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2138,7 +2490,14 @@
    "head": "b1a366d466966bb3212daa44e7906de14648f78e",
    "updated": "2026-11-06T22:27:50Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/commercial/SCENARIO_CALCULATOR.md",
+    "products/revenue_recovery/commercial/scenario_calculator.py",
+    "products/revenue_recovery/commercial/test_economics.py",
+    "products/revenue_recovery/commercial/test_scenario_calculator.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2150,7 +2509,12 @@
    "head": "de347c18f9bb92ca310009decb1b40fa5a59585e",
    "updated": "2026-11-06T20:58:19Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/RELEASE_BOUNDARY_CONTRACT.md"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2162,7 +2526,11 @@
    "head": "5a9f276e07c5a2648cab22409e85140a4fce1e34",
    "updated": "2026-11-06T22:27:54Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/commercial/test_economics.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2174,7 +2542,13 @@
    "head": "8bc151354ff96e769cfcab5951863619a6aa0fff",
    "updated": "2026-11-06T22:24:36Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/REQUEST_STATE.md",
+    "products/revenue_recovery/web/app.js",
+    "products/revenue_recovery/web/view_races.test.cjs"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2186,7 +2560,11 @@
    "head": "58540aabbba625331554889e863b691ab50cf52d",
    "updated": "2026-11-06T22:32:08Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/contracts.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2198,6 +2576,8 @@
    "head": "2fb38960855e9e27f0fd6e96bf8921e69dbada79",
    "updated": "2026-11-06T20:01:36Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2210,7 +2590,16 @@
    "head": "6d2afc789aada155aa04ffb4524421ce3b82c20d",
    "updated": "2026-11-06T20:04:22Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/ARCHITECTURE.md",
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/README.md",
+    "products/revenue_recovery/backend/app.py",
+    "products/revenue_recovery/backend/smoke.py",
+    "products/revenue_recovery/backend/test_ingress_contract.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2222,7 +2611,13 @@
    "head": "0c5a075e1ac7aa17be9af8bf902634b3848d3f91",
    "updated": "2026-11-06T22:27:52Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/commercial/SCENARIO_CALCULATOR.md",
+    "products/revenue_recovery/commercial/scenario_calculator.py",
+    "products/revenue_recovery/commercial/test_scenario_calculator.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2234,6 +2629,8 @@
    "head": "05d7ab74ec3a2565264d56ea751c476de20ac68c",
    "updated": "2026-11-06T19:46:33Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2246,6 +2643,8 @@
    "head": "9157900acabd2c4c1b019acc979d2f04b074a1a3",
    "updated": "2026-11-06T20:03:13Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2258,7 +2657,12 @@
    "head": "999283dfce6c39748377a8234c3749b0b04a8c18",
    "updated": "2026-11-06T20:01:24Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/followups.py",
+    "products/revenue_recovery/backend/qualification.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2270,6 +2674,8 @@
    "head": "80983d0c9d01c70baf9ebade581a9bba65846fc9",
    "updated": "2026-11-06T19:25:52Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2282,7 +2688,11 @@
    "head": "6fc1d2e682492680cca34d7bf17a03be56392c4e",
    "updated": "2026-11-06T19:52:15Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/app.js"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2294,6 +2704,8 @@
    "head": "6a92d735c660449c7ade6d6c0310ced89a53a4f6",
    "updated": "2026-11-06T19:21:19Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2306,6 +2718,8 @@
    "head": "af4c92087d6af02f57a1db3f94ca73635aac8cab",
    "updated": "2026-11-06T19:18:50Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2318,7 +2732,14 @@
    "head": "4ac8a0823bc73c3315f446dbe5698710e5de38b9",
    "updated": "2026-11-06T19:29:02Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/ARCHITECTURE.md",
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/README.md",
+    "products/revenue_recovery/backend/test_ingress_contract.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2330,6 +2751,8 @@
    "head": "252eb043e0d19fc057c66554559c00963c004900",
    "updated": "2026-11-06T19:29:18Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2342,6 +2765,8 @@
    "head": "61a6449aa9233b7d29455484127e640076ef6adf",
    "updated": "2026-11-06T19:25:54Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2354,7 +2779,11 @@
    "head": "840ecbbaf4206102f30d8f1a1181d79242b16f39",
    "updated": "2026-11-06T19:52:17Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/dom_contract.test.cjs"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2366,6 +2795,8 @@
    "head": "c0f677e62a4fa9ea6a9035df4d93c7612c366ae0",
    "updated": "2026-11-06T17:33:32Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2378,6 +2809,8 @@
    "head": "15e80744be5ff2eb86a13d3a081da76881623e98",
    "updated": "2026-11-06T19:23:28Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2390,7 +2823,14 @@
    "head": "3292aa3c1e4a460198edd6decc7ec85aeda4ee1f",
    "updated": "2026-11-06T19:06:21Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/ARCHITECTURE.md",
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/README.md",
+    "products/revenue_recovery/backend/app.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2402,6 +2842,8 @@
    "head": "ab2d6991621317d8377a34636c5efd4337492915",
    "updated": "2026-11-06T17:52:21Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2414,6 +2856,8 @@
    "head": "3585fc4bf48f304055d8c498c4b4394c1d10fddd",
    "updated": "2026-11-06T16:37:56Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2426,7 +2870,11 @@
    "head": "68a9799eac1ecb16f4e26d3bc6010b3892431556",
    "updated": "2026-11-06T16:28:34Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/web/index.html"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2438,7 +2886,12 @@
    "head": "b049914388a0cfc9f819513102ae9e3eb4fe16cd",
    "updated": "2026-11-06T16:00:12Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/PROJECT_LEDGER.md",
+    "products/revenue_recovery/backend/app.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2450,6 +2903,8 @@
    "head": "237ffd220959fb93a08c5310d36a7ee00017d695",
    "updated": "2026-11-06T15:51:34Z",
    "age_days": 26,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2462,7 +2917,13 @@
    "head": "79d0b437b4359ca3c00479b028cd9baad85deb7d",
    "updated": "2026-11-06T15:52:41Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/onboarding.py",
+    "products/revenue_recovery/commercial/economics.py",
+    "products/revenue_recovery/commercial/test_economics.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "cash-flow-",
@@ -2474,7 +2935,15 @@
    "head": "2f9700a876f420a990260011835221a74a0246fc",
    "updated": "2026-11-06T15:21:12Z",
    "age_days": 26,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "products/revenue_recovery/backend/crm.py",
+    "products/revenue_recovery/web/app.js",
+    "products/revenue_recovery/web/index.html",
+    "products/revenue_recovery/web/styles.css",
+    "products/revenue_recovery/web/test_experience.py"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "divine-providence",
@@ -2486,6 +2955,8 @@
    "head": "d8b49aee67c4526877663bf309ab25693af71afa",
    "updated": "2026-10-26T22:18:52Z",
    "age_days": 37,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2497,8 +2968,15 @@
    "base": "codex/icarus-cloud-coordination-20261026",
    "head": "6072c10565f0abb57322945203a5b61b35f7be66",
    "updated": "2026-10-28T02:58:56Z",
-   "age_days": 35,
-   "classification": "draft"
+   "age_days": 36,
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2509,7 +2987,9 @@
    "base": "main",
    "head": "d5f1bd43e217f2ad7009bab1cff09e9fd422ecc5",
    "updated": "2026-10-28T02:46:58Z",
-   "age_days": 35,
+   "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2522,6 +3002,8 @@
    "head": "91d115781e0aebb008a732e3ae4367cff9b4917f",
    "updated": "2026-10-28T02:44:46Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2534,6 +3016,8 @@
    "head": "db10dde1bd57976992a46444b5ff2f9b8c673cf1",
    "updated": "2026-10-28T02:13:09Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2546,6 +3030,8 @@
    "head": "c2a84d993f60064c2d46d161c71925c8eec2737b",
    "updated": "2026-10-28T02:10:42Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2558,6 +3044,8 @@
    "head": "ce0ea06b5b66f72b279ac6d5365b72607bfef9a4",
    "updated": "2026-10-28T02:09:00Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2570,7 +3058,14 @@
    "head": "511a6a60b60f0eaf8451318302b7ab79933a3de8",
    "updated": "2026-10-28T01:57:01Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2582,7 +3077,14 @@
    "head": "fa620543862f98253c6a5d623be49ef79b678e39",
    "updated": "2026-10-28T01:31:27Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2594,7 +3096,14 @@
    "head": "9658480450e6d1ec411cab6f7e3f214c54f6d941",
    "updated": "2026-10-28T00:32:20Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2606,7 +3115,14 @@
    "head": "9fefd9eefefd5e6c4ebd1487ca1b0c2046a26965",
    "updated": "2026-10-27T23:28:53Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2618,7 +3134,14 @@
    "head": "4247f9c0ea9c5acfb29fedd35ff67a7bde32b6bd",
    "updated": "2026-10-27T22:29:18Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2630,7 +3153,14 @@
    "head": "bfdb7ef24e227ccb1cef5a30b6e80f8ca496ac00",
    "updated": "2026-10-27T21:35:33Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2642,7 +3172,14 @@
    "head": "8a6edf01a8d11310dc74ae02081441b921bf0a8a",
    "updated": "2026-10-27T20:27:33Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2654,7 +3191,14 @@
    "head": "6b5c21318dc0e1b913e8b6bd0952db7607866b9e",
    "updated": "2026-10-27T19:29:13Z",
    "age_days": 36,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2666,6 +3210,8 @@
    "head": "7c21ab0fd23e029f87a9db4b297492be5f69628c",
    "updated": "2026-10-27T18:25:47Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2678,6 +3224,8 @@
    "head": "7fb798e6e4636c2c7c0242a54515dfbec668b2b5",
    "updated": "2026-10-27T18:46:29Z",
    "age_days": 36,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2690,7 +3238,14 @@
    "head": "139c85db24077365b3520fec8d25b3cccbd3d76a",
    "updated": "2026-10-26T23:07:13Z",
    "age_days": 37,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json",
+    "coordination/summaries/codex-20261025-icarus-licensing.json"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2702,6 +3257,8 @@
    "head": "60a869027fedb68cda10abffc146cb7dcfd66379",
    "updated": "2026-10-17T23:20:16Z",
    "age_days": 46,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2714,8 +3271,10 @@
    "head": "ce6e20aa7dd94ee00e2958bf78498de37f711684",
    "updated": "2026-10-17T23:16:51Z",
    "age_days": 46,
-   "classification": "stale-red-ci-green-on-merge",
-   "evidence": "merge-tree clean; merged state: validate 426 events/61 sessions valid, compile ok, 33 coordination tests OK, 23 mission tests OK; CI red is from 2026-10-17T23:16Z, branch base 2026-10-17T18:13-05:00"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "stale-red",
+   "checks_note": "merged state passes: validate 426 events valid, compile ok, 33 coordination + 23 mission tests OK"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2727,8 +3286,10 @@
    "head": "ca73597d8d1d5b8a8aa39d1c67a6fdea872e3d09",
    "updated": "2026-10-17T23:07:57Z",
    "age_days": 46,
-   "classification": "stale-red-ci-green-on-merge",
-   "evidence": "merge-tree clean; merged state: validate 427 events valid, compile ok, tests OK; CI red from 2026-10-17T23:07Z, branch base 2026-10-16T20:18Z"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "stale-red",
+   "checks_note": "merged state passes: validate 427 events valid"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2740,8 +3301,10 @@
    "head": "08b15b243e5e2e68730cec3e15b870f472777bfe",
    "updated": "2026-10-17T23:06:41Z",
    "age_days": 46,
-   "classification": "stale-red-ci-green-on-merge",
-   "evidence": "merge-tree clean; merged state: validate 428 events valid, compile ok, tests OK; CI red from 2026-10-16T20:12Z, branch base 2026-10-16T13:39-05:00"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "stale-red",
+   "checks_note": "merged state passes: validate 428 events valid"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2753,8 +3316,10 @@
    "head": "3df007617a39726d94d43126efb1581aac702ec4",
    "updated": "2026-10-16T20:19:12Z",
    "age_days": 47,
-   "classification": "stale-red-ci-green-on-merge",
-   "evidence": "merge-tree clean; merged state: validate 425 events valid, compile ok, tests OK; CI red from 2026-10-16T19:52Z, branch base 2026-10-16T13:39-05:00"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "stale-red",
+   "checks_note": "merged state passes: validate 425 events valid"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2766,8 +3331,13 @@
    "head": "e39570f4a2c36b629e6ef5a005b24bf7524dab49",
    "updated": "2026-10-17T23:06:59Z",
    "age_days": 46,
-   "classification": "conflicting",
-   "evidence": "conflicts in ACTIVE.md, index.json, collisions.json (generated); validate still passes on conflicted tree (444 events/63 sessions); contract 3/3 red from 2026-10-17"
+   "merge": "conflict",
+   "conflict_files": [
+    "coordination/ACTIVE.md",
+    "coordination/collisions.json",
+    "coordination/index.json"
+   ],
+   "classification": "conflicting"
   },
   {
    "repo": "icarus-owner-actions",
@@ -2779,8 +3349,10 @@
    "head": "283250580361ba02ccd1824ad60ef8194844ddc5",
    "updated": "2026-10-07T23:04:21Z",
    "age_days": 56,
-   "classification": "mergeable-no-checks",
-   "evidence": "no check-runs at all; see merge-tree result in census doc"
+   "merge": "clean",
+   "conflict_files": [],
+   "classification": "no-checks",
+   "checks_note": "no check-runs exist; merge clean"
   },
   {
    "repo": "ideas-reality",
@@ -2792,6 +3364,8 @@
    "head": "e4ca967f29023b5f0f9be391c88197d73b961028",
    "updated": "2026-10-11T15:26:25Z",
    "age_days": 52,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2804,6 +3378,8 @@
    "head": "d54c689fcb0f3a2ed94c895de4d0cb569013efc6",
    "updated": "2026-10-04T21:14:54Z",
    "age_days": 59,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2816,6 +3392,8 @@
    "head": "6ae22006a84a79b07786aae70c5c591583b7814d",
    "updated": "2026-11-02T05:50:49Z",
    "age_days": 30,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2828,7 +3406,11 @@
    "head": "e438e3ffd078738c9fe93839856d22475e3eebf9",
    "updated": "2026-11-02T04:13:59Z",
    "age_days": 30,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2840,7 +3422,11 @@
    "head": "30b46ecfc5bc60a4e9ca1361a624787611c8a952",
    "updated": "2026-11-02T02:10:32Z",
    "age_days": 31,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2852,7 +3438,11 @@
    "head": "26a58dc8fcc62d4917a3f78277912bb4a2e3fecc",
    "updated": "2026-11-02T01:58:57Z",
    "age_days": 31,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2864,6 +3454,8 @@
    "head": "741637c9b0db3fd0fae7d600f05d6d9c72b19201",
    "updated": "2026-11-02T05:44:45Z",
    "age_days": 30,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2876,6 +3468,8 @@
    "head": "9fb37d5913d2f25467792d306b91aa54e5fa1718",
    "updated": "2026-11-02T01:17:25Z",
    "age_days": 31,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2888,8 +3482,11 @@
    "head": "954ded44fd86c76dc2664b5d8f1ce06e3ceb94ec",
    "updated": "2026-11-02T01:12:15Z",
    "age_days": 31,
-   "classification": "conflicting",
-   "evidence": "conflict only in docs/BUILD_CHANGE_LOG.md (append-only); 3/3 checks green"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2901,8 +3498,11 @@
    "head": "fd05105cc98b9555cbe80e7a3df3c0e49c4449f0",
    "updated": "2026-11-02T00:59:08Z",
    "age_days": 31,
-   "classification": "conflicting",
-   "evidence": "conflict only in docs/BUILD_CHANGE_LOG.md (append-only); 5/5 checks green"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2914,8 +3514,13 @@
    "head": "55621c6a707b78765811f881e97b70379e3ab1de",
    "updated": "2026-11-02T00:55:59Z",
    "age_days": 31,
-   "classification": "conflicting",
-   "evidence": "conflicts in docs/BUILD_CHANGE_LOG.md and verse/sovereign/sovereign_arsenal_runtime.verse + verse/sovereign/sovereign_fusion_device.verse; 3/3 checks green"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md",
+    "verse/sovereign/sovereign_arsenal_runtime.verse",
+    "verse/sovereign/sovereign_fusion_device.verse"
+   ],
+   "classification": "conflicting"
   },
   {
    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
@@ -2927,6 +3532,8 @@
    "head": "11a0124e9501db19503d1aa824c244a5aafeabf0",
    "updated": "2026-11-02T00:51:45Z",
    "age_days": 31,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2939,8 +3546,12 @@
    "head": "3314fe086bdcd1b7afe4fbece262cf096f8ebe08",
    "updated": "2026-11-02T00:49:44Z",
    "age_days": 31,
-   "classification": "conflicting+stale-red",
-   "evidence": "conflict only in docs/BUILD_CHANGE_LOG.md; on its own head validate_verse_static/migrate/session tests all pass, so the 2 red `validate` runs are stale"
+   "merge": "conflict",
+   "conflict_files": [
+    "docs/BUILD_CHANGE_LOG.md"
+   ],
+   "classification": "conflicting",
+   "checks_note": "conflict only in BUILD_CHANGE_LOG; validators pass on head"
   },
   {
    "repo": "umbra-sovereign-worlds",
@@ -2952,6 +3563,8 @@
    "head": "db756321f79377c7e99bdbacd63cbf2edf77a4df",
    "updated": "2026-11-28T18:24:17Z",
    "age_days": 4,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2964,6 +3577,8 @@
    "head": "f457eec7a73de531a43d2b3072fbe382eddab2c9",
    "updated": "2026-11-27T18:36:16Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2976,6 +3591,8 @@
    "head": "5815c23d1ee0d43c0291a2007c8a041f49faf773",
    "updated": "2026-11-27T15:52:35Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -2988,6 +3605,8 @@
    "head": "4bf0a68333956e23724ad40235c9aba11ad52e52",
    "updated": "2026-11-26T23:22:09Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3000,6 +3619,8 @@
    "head": "696a444057f38b7ea6ed0675322ef9a4f37bc823",
    "updated": "2026-11-26T23:18:01Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3012,6 +3633,8 @@
    "head": "840989b4a9aaef63bc951a8b274d300c1f1f3523",
    "updated": "2026-11-26T22:50:23Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3024,6 +3647,8 @@
    "head": "a51d6000a805b01b8f1525dd1ebcdbfc6a6c06bc",
    "updated": "2026-11-26T22:48:24Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3036,6 +3661,8 @@
    "head": "acfc354f79a4ff5a6800d400680706785cb83683",
    "updated": "2026-11-26T22:43:12Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3048,6 +3675,8 @@
    "head": "8168f64c0c4ac7b8974cea6c25b783b26587b7a2",
    "updated": "2026-11-26T22:40:45Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3060,6 +3689,8 @@
    "head": "440db438f0ee3b05c8b2c1cfce7d090c57155bb1",
    "updated": "2026-11-26T22:34:27Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3072,6 +3703,8 @@
    "head": "1b8994e7285a135ec46ffd791a89befccadb3f4b",
    "updated": "2026-11-26T22:21:41Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3084,6 +3717,8 @@
    "head": "c5e09c88999b4c4ffef683ea7938110ac949bc0c",
    "updated": "2026-11-26T21:31:18Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3096,6 +3731,8 @@
    "head": "05427099c0d52f854ded160eeaed7bb7e0291f92",
    "updated": "2026-11-26T21:25:42Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3108,6 +3745,8 @@
    "head": "ed8c8bb4b0162dcfa8736412eb6591bf48026c5c",
    "updated": "2026-11-26T21:21:06Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3120,6 +3759,8 @@
    "head": "1f6819f9dd651888652414c8032d156c40099d22",
    "updated": "2026-11-26T21:10:13Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3132,6 +3773,8 @@
    "head": "b0959b0cdf82c19f78aad4a9ca905e5795e81847",
    "updated": "2026-11-26T20:57:35Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3144,6 +3787,8 @@
    "head": "c70ee1df77ac1aa0d445578155200134816845bd",
    "updated": "2026-11-26T20:52:05Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3156,6 +3801,8 @@
    "head": "8bd25fd6779cab1bc3a845cf0ea6e7d9a1542fba",
    "updated": "2026-11-26T20:48:08Z",
    "age_days": 6,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3168,6 +3815,8 @@
    "head": "52f47f36962e4b612203457c68378837ed44f95c",
    "updated": "2026-11-28T01:25:54Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3180,6 +3829,8 @@
    "head": "36f7d592020378b8e7080f7156ea0f23fa0273c9",
    "updated": "2026-11-27T13:58:13Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3192,6 +3843,8 @@
    "head": "77ac8faa32e9ffec36a63fdf377f2019b9335c39",
    "updated": "2026-11-25T00:43:13Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3204,6 +3857,8 @@
    "head": "8998ade299bf82da080d9f52e9543bb986291a49",
    "updated": "2026-11-25T00:36:53Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3216,6 +3871,8 @@
    "head": "a3d5526591176a1d61c66f1f51a869dd3f028b39",
    "updated": "2026-11-25T00:14:27Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3228,6 +3885,8 @@
    "head": "590759bae9b98924dc827511ae6af863eedecf18",
    "updated": "2026-11-25T00:00:47Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3240,6 +3899,8 @@
    "head": "5e226b0f4085ecd01e8b36cebe5708c9c3ffe38c",
    "updated": "2026-11-24T23:37:53Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3252,6 +3913,8 @@
    "head": "78fc14c06e0d74e24b2be3b5c31d45ef0d12f198",
    "updated": "2026-11-27T13:58:15Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3264,6 +3927,8 @@
    "head": "666eca1187d416c0ecc832fcc78cdb63444df36d",
    "updated": "2026-11-27T13:54:43Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3276,6 +3941,8 @@
    "head": "f6778bc26fbf786ec0a3310d7721a320fcf3dafb",
    "updated": "2026-11-27T16:53:51Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3288,6 +3955,8 @@
    "head": "8d56d6420d9ced1bb6945a88c106707f2daa8df6",
    "updated": "2026-11-24T21:54:28Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3300,6 +3969,8 @@
    "head": "1a7358b7f1e523870ca06fbe93f09698bbae22a7",
    "updated": "2026-11-27T13:58:24Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3312,6 +3983,8 @@
    "head": "4fa553d403884fbe05a9838dc297eb861ea6c83c",
    "updated": "2026-11-24T21:20:29Z",
    "age_days": 8,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3324,6 +3997,8 @@
    "head": "0d252a03d24b9d09a891ed3a4a03f3d660aad926",
    "updated": "2026-11-23T17:04:51Z",
    "age_days": 9,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3336,6 +4011,8 @@
    "head": "4851f48db2ab418c435eb7ae133a6b54496e74ab",
    "updated": "2026-11-27T13:57:12Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3348,7 +4025,11 @@
    "head": "a939dd1be03c6bee5ff4b277df325acd9eb7cb94",
    "updated": "2026-11-24T21:52:05Z",
    "age_days": 8,
-   "classification": "draft"
+   "merge": "conflict",
+   "conflict_files": [
+    ".github/workflows/unit.yml"
+   ],
+   "classification": "conflicting+draft"
   },
   {
    "repo": "umbra-sovereign-worlds",
@@ -3360,6 +4041,8 @@
    "head": "62d82f337bbcbf5d235ec66ceacc429b3ecb8620",
    "updated": "2026-11-27T13:47:59Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3372,6 +4055,8 @@
    "head": "dd5cc3510a4fb38dc519548e27a88a24a5fbeb6a",
    "updated": "2026-11-23T04:11:29Z",
    "age_days": 9,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3384,6 +4069,8 @@
    "head": "7b71f16eac35063ec56c2675677c3e334dcdec44",
    "updated": "2026-11-27T13:45:24Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3396,6 +4083,8 @@
    "head": "1699d7eedea836c2b3fd4d67b6925463787db0a3",
    "updated": "2026-11-27T13:30:05Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3408,6 +4097,8 @@
    "head": "fb5fc3ca589801f00252ecc8b60bf97f6e1618ce",
    "updated": "2026-11-27T13:20:10Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   },
   {
@@ -3420,30 +4111,9 @@
    "head": "437304a74e3465ef1084cc429db0fae6a44c5159",
    "updated": "2026-11-27T13:21:56Z",
    "age_days": 5,
+   "merge": "clean",
+   "conflict_files": [],
    "classification": "draft"
   }
- ],
- "addendum_0305z": {
-  "taken_utc": "2026-12-03T03:05:00Z",
-  "total_open": 279,
-  "repos": {
-   "Icarus-engine": 4,
-   "Icarus": 1
-  },
-  "partition": {
-   "draft": 268,
-   "ready": 0,
-   "stale-mergeable": 1,
-   "stale-red-ci-green-on-merge": 4,
-   "conflicting": 5,
-   "mergeable-no-checks": 1
-  },
-  "changes_since_0245z": [
-   "Icarus-engine #293 merged: Engine main is now 476c6679, equal to #293's head; Engine has 4 open, all draft",
-   "Icarus #485 head changed to 3a24eebc: git merge-tree against main 200fbeb2 exits 0, so its conflict is resolved",
-   "Icarus #485 remains a draft and now has one failing check name (`engine-windows`, plus a duplicate entry); 29 success, 1 skipped",
-   "Icarus main advanced 9b960cc0 -> 200fbeb2"
-  ],
-  "consequence": "The one ready PR of the sweep (#293) was merged by the peer before this session could act. No mergeable+green non-draft PR now exists; the five mergeable non-draft PRs are #144 (stale), #44/#43/#42/#41 (stale red CI), #7 (no checks) and #28/#62 etc. are conflicting."
- }
+ ]
 }
