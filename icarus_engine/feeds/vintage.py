@@ -73,7 +73,15 @@ def verify_vintage_ledger(root: str) -> dict:
                 str(row[0])
                 for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
             }
-            if not {"ingest_batches", "bar_observations"} & tables:
+            source_tables = {"ingest_batches", "bar_observations"} & tables
+            if source_tables and source_tables != {"ingest_batches", "bar_observations"}:
+                return {
+                    "status": "INVALID",
+                    "ledger_path": path,
+                    "errors": ["market-data vintage source schema is incomplete"],
+                    "note": "No integrity claim is made for a partial source schema.",
+                }
+            if not source_tables:
                 if {"ledger_chain", "ledger_meta"} & tables:
                     return {
                         "status": "INVALID",
@@ -153,6 +161,10 @@ class MarketDataVintageLedger:
 
     def _init(self) -> None:
         with closing(self._connect()) as con, con:
+            pre_tables = {
+                str(row[0])
+                for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
             con.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS ingest_batches (
@@ -240,12 +252,10 @@ class MarketDataVintageLedger:
             ).fetchone()
             if marker is None:
                 chain_count = con.execute("SELECT COUNT(*) FROM ledger_chain").fetchone()[0]
-                if chain_count:
-                    last = con.execute(
-                        "SELECT seq, chain_sha256 FROM ledger_chain ORDER BY seq DESC LIMIT 1"
-                    ).fetchone()
-                    head_seq, head_sha = int(last[0]), str(last[1])
-                else:
+                prior_chain_tables = pre_tables & {
+                    "ledger_chain", "ledger_meta", "legacy_entities"
+                }
+                if not chain_count and not prior_chain_tables:
                     # A ledger created before the chain existed must remain readable,
                     # but its old rows can never become chain-verified retroactively.
                     con.execute(
@@ -256,18 +266,17 @@ class MarketDataVintageLedger:
                         "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
                         "SELECT 'OBSERVATION', observation_id FROM bar_observations"
                     )
-                    head_seq, head_sha = 0, None
-                con.execute(
-                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('chain_started', '1')"
-                )
-                con.execute(
-                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_seq', ?)",
-                    (str(head_seq),),
-                )
-                con.execute(
-                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_sha256', ?)",
-                    (head_sha,),
-                )
+                    con.execute(
+                        "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('chain_started', '1')"
+                    )
+                    con.execute(
+                        "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_seq', '0')"
+                    )
+                    con.execute(
+                        "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_sha256', NULL)"
+                    )
+                # Otherwise leave the metadata unanchored. Reconstructing a head from
+                # the last remaining row would launder a tampered/truncated chain.
 
     @staticmethod
     def _value_hash(bar: Bar) -> str:
@@ -407,6 +416,11 @@ class MarketDataVintageLedger:
         seen_ns = int(time.time_ns() if observed_ns is None else observed_ns)
         source_abs = os.path.abspath(source_path)
         inserted = 0
+
+        integrity = self.verify_chain()
+        if integrity["status"] == "INVALID":
+            detail = "; ".join(integrity.get("errors") or ["unknown chain error"])
+            raise ValueError(f"market-data vintage ledger failed integrity check: {detail}")
 
         with closing(self._connect()) as con, con:
             exists = con.execute(
@@ -663,10 +677,10 @@ class MarketDataVintageLedger:
                 else:
                     errors.append(f"unchained {kind}:{entity_id} was recorded after the chain began")
 
-        if not chain and not batches and not observations:
-            status = "EMPTY"
-        elif errors:
+        if errors:
             status = "INVALID"
+        elif not chain and not batches and not observations:
+            status = "EMPTY"
         elif legacy_count:
             status = "UNVERIFIED_LEGACY"
         else:

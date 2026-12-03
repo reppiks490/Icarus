@@ -4,6 +4,8 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from icarus_engine.cli import main as engine_main
 from icarus_engine.doctor import inspect
 from icarus_engine.feeds.vintage import ledger_path, verify_vintage_ledger
@@ -148,6 +150,49 @@ def test_vintage_chain_preserves_revisions_and_deduplicates_the_same_source(tmp_
     assert report["chain_entries"] == 6  # two batches + four observations
 
 
+def test_ingest_refuses_to_write_after_payload_tampering(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TRIGGER bar_observations_no_update")
+        con.execute("UPDATE bar_observations SET close=close+1")
+
+    with pytest.raises(ValueError, match="integrity check"):
+        ingest_file(str(src), root=str(tmp_path))
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+
+def test_writer_does_not_reconstruct_a_deleted_chain_head(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TABLE ledger_meta")
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+    with pytest.raises(ValueError, match="integrity check"):
+        ingest_file(str(src), root=str(tmp_path))
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+
+def test_writer_does_not_reclassify_removed_chain_tables_as_legacy(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TABLE ledger_chain")
+        con.execute("DROP TABLE ledger_meta")
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+    with pytest.raises(ValueError, match="integrity check"):
+        ingest_file(str(src), root=str(tmp_path))
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "INVALID"
+
+
 def test_vintage_full_chain_erasure_is_invalid_not_legacy(tmp_path):
     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
     src.write_text(_CSV, encoding="utf-8")
@@ -160,6 +205,32 @@ def test_vintage_full_chain_erasure_is_invalid_not_legacy(tmp_path):
     report = verify_vintage_ledger(str(tmp_path))
     assert report["status"] == "INVALID"
     assert any("chain head records" in error for error in report["errors"])
+
+
+def test_all_source_and_chain_rows_deleted_is_invalid(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        for trigger in ("bar_observations_no_delete", "ingest_batches_no_delete", "ledger_chain_no_delete"):
+            con.execute(f"DROP TRIGGER {trigger}")
+        con.execute("DELETE FROM ledger_chain")
+        con.execute("DELETE FROM bar_observations")
+        con.execute("DELETE FROM ingest_batches")
+
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert report["errors"]
+
+
+def test_legacy_schema_missing_one_source_table_fails_closed(tmp_path):
+    path = _write_legacy_ledger(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.execute("DROP TABLE bar_observations")
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("source schema is incomplete" in error for error in report["errors"])
 
 
 def test_true_legacy_ledger_is_not_modified_or_promoted(tmp_path):
