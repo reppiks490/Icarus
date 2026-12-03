@@ -1,0 +1,34 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T050000Z-update-vintage-chain-write-gate",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T05:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Closed the final write-side bypass found by independent review: every ingest now verifies the full chain before writing or deduplicating; a missing head or removed chain schema is never reconstructed/reclassified; recorded errors outrank EMPTY; incomplete legacy source schemas fail closed.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
+  ],
+  "commit": "1d3f952a24b38e351edb41c63e0f9e19e83f4c5f",
+  "supersedes_commit": "6758354dcb16fc459b34daaa7da6d260f243c150",
+  "evidence": [
+    "tests_engine/test_data_vintage.py: 20 passed; doctor: 7 passed. Combined vintage/doctor/plant/CSV/source run: 83 passed, 1 skipped, 48 subtests.",
+    "New regressions: re-ingest after payload tamper raises; writer reopen after deleting ledger_meta stays INVALID; writer reopen after removing chain tables stays INVALID; deleting every source and chain row is INVALID; legacy schema missing one source table is INVALID.",
+    "The write gate runs the full verifier before both duplicate return and insert, so canonical history is not rewritten from an unverified ledger.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "The chain is local integrity evidence; wholesale database replacement including the head marker is outside the guarantee.",
+    "A true pre-chain ledger remains UNVERIFIED_LEGACY and is allowed to receive new chain entries; old rows are never promoted.",
+    "Latest-only canonical history can still be rewritten by a later import; the ledger preserves observed revisions but does not automatically feed an old replay.",
+    "No remote is configured; commits remain local."
+  ],
+  "next_action": "Final focused verification and handoff.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

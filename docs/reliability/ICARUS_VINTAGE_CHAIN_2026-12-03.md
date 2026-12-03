@@ -54,6 +54,12 @@ readable but are never silently promoted to chain-verified evidence. New writes 
 normal chain rows. The CLI verifies through a read-only SQLite connection, so it does
 not create chain tables or legacy markers in an existing ledger.
 
+Before every ingest writes provenance, `ingest_file()` runs the full chain verifier
+and aborts on `INVALID`. A writer never reconstructs a deleted head or reclassifies a
+removed chain as legacy; those states remain fail-closed until an operator restores or
+explicitly retires the ledger. Recorded errors take precedence over `EMPTY`, so
+deleting every source and chain row is `INVALID`, not healthy.
+
 ## Integration
 
 `icarus_plant.drop.ingest_file()` records provenance before mutating canonical
@@ -73,6 +79,8 @@ Focused tests cover:
 - mixed legacy/new rows remaining `UNVERIFIED_LEGACY` with a valid new sub-chain,
 - partial chain schema, removed chain tables and missing source tables failing closed,
 - malformed scalar values returning `INVALID` instead of raising,
+- re-ingest and writer reopen refusing a tampered, headless or removed chain,
+- deletion of every source and chain row remaining `INVALID` rather than `EMPTY`,
 - missing ledgers remaining absent during verification,
 - the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
 - the doctor surfacing valid and tampered ledger states.
