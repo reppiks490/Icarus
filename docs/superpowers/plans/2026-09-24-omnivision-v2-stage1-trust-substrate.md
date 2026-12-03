@@ -11,8 +11,8 @@
 > Local evidence: 101 focused tests and 148 total OMNIVISION tests (2026-12-03).
 > Explicitly deferred: a governed SQLite `control_store`/ledger-writing `gateway` surface and a shared
 > `identity.py` module; the older `2026-09-24-omnivision-v2-stage1-control-plane.md` plan is superseded.
-> Stage 1 remains `PARTIAL` until its audit/checkpoint (Task 9) and the Python/Windows CI lanes
-> (Task 8) are recorded. No provider adapter is added and `execution_authorized=false` remains invariant.
+> Stage 1 remains `PARTIAL` until the Python matrix (Task 8) and the audit/checkpoint with native
+> Linux/Windows evidence (Task 9) are recorded. No provider adapter is added and `execution_authorized=false` remains invariant.
 
 **Goal:** Build the versioned Source Capability Registry, Semantic Relevance Firewall, Provenance DAG, and Search-Aware Trial Ledger that every future OMNIVISION source, hypothesis, validation run, and candidate must traverse before it can be treated as admissible research evidence.
 

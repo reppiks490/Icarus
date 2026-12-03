@@ -48,7 +48,7 @@
         "total_omnivision_tests": "148 passed",
         "reconciled_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md",
         "superseded_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md",
-        "deferred_from_plan": ["identity.py", "control_store.py", "gateway.py", "test_omnivision_gateway.py"],
+        "deferred_superseded_plan_surfaces": ["identity.py", "control_store.py", "gateway.py", "test_omnivision_gateway.py"],
         "contract_status": "RECONCILED: plan now names capability_id/valid_from; implemented contract is authoritative",
         "execution_authorized": false
       }

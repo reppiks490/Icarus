@@ -72,7 +72,7 @@
           "trials.TrialLedger",
           "admissibility.evaluate_admission"
         ],
-        "deferred_from_plan": [
+        "deferred_superseded_plan_surfaces": [
           "icarus_engine/omnivision/identity.py",
           "icarus_engine/omnivision/control_store.py",
           "icarus_engine/omnivision/gateway.py",
