@@ -332,3 +332,15 @@ slice that expects a real entrypoint. Per-PR: #250 gate returns 2 on the missing
 #255 nested discovery only top-level; #265 nested syntax never checked; #270/#271 whole-root `unittest` discovery
 collides on duplicate `test_smoke`; #272/#279 prune symlinks instead of failing closed; #280 raises `ValueError`
 where #272/#279 demand exit 2 (a policy choice for the owner).
+
+## 17. Gate/discovery repair is now implemented and measured
+
+`coordination/cash-flow-repair/` holds the repaired `integration_gate.py`, the per-PR harness
+`measure.py`, `apply.sh` and the measured before/after rows (`measure-before-main.json`,
+`measure-after-repair.json`). On each head merged onto `main` + repair, its own added test files run
+with `python3 -m unittest <module> -v` in their own processes: #255, #265, #270, #271, #272, #279,
+#280 pass; #250's remaining failure is only `FAIL: expected app.js browser entrypoint missing` in
+`test_gate_dashboard_entrypoint.py` (the named missing `web/dashboard.js` slice). The gate on the repair
+tree itself exits 0 (284 tests). Details and exact commands: `CASH_FLOW_BREAKER_REPAIR_PLAN_20261203.md`
+§ "Post-repair measurement". Still owner-only: creating `web/dashboard.js`, and the cash-flow- push
+credential (`apply.sh` takes it). No PR state was changed.

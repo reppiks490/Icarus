@@ -146,3 +146,101 @@ done
 - Each PR's own failing file was reproduced; the repository's full CI matrix was not re-run.
 - The Windows-only branches (`taskkill`, 8.3 short paths) are skipped on this Linux host; the failures named
   here are the portable ones and match the CI tails recorded in the census.
+
+## Post-repair measurement (implementation branch `codebuff/gate-discovery-repair-20261203`)
+
+The repair is one file — `products/revenue_recovery/integration_gate.py` — on a branch off
+current `main` (`6601497`). Nothing else is touched; no PR branch and no PR state is modified.
+The installed module is `coordination/cash-flow-repair/integration_gate.py`; `apply.sh` installs it
+into a cash-flow- clone and pushes the branch (see "What still needs the owner").
+
+### What changed (the capabilities the eight failures require)
+
+1. **Recursive JavaScript discovery** (`discover_js_tests`): walks `web/` recursively and skips
+   `node_modules`, `vendor`, `vendors`, `dist`, `build`, `coverage`, `.cache`, `__pycache__`, so
+   `web/regressions/nested.test.cjs` is found (#255); `.cjs` and `.mjs` are covered.
+2. **Recursive syntax stage** (`discover_js_sources`): `node --check` now runs for every recursively
+   discovered file, not only the top level (#265), and it stays before the Node stage: a naming-only
+   `node --test` sweep would not reject the malformed nested `invalid.js`.
+3. **Scoped unittest discovery**: `-s ROOT -t ROOT` (never `-s .` from the repo root), so `tests/` and
+   `backend/` duplicate `test_smoke` modules stop colliding (#270, #271). Temporary harness trees under
+   `/tmp` are skipped rather than imported, and test modules left in `sys.modules` by an earlier
+   discovery are purged, so the "module incorrectly imported" error cannot recur (#270).
+   The repository root is on `sys.path` only for discovery and the child run, so
+   `products.revenue_recovery.commercial` tests keep importing.
+4. **Fail-closed unsafe paths** (`main`): a symlink file or symlink directory anywhere under `web/`
+   (including `web/modules` pointing at a real directory, and a directory holding a valid test) is a named
+   `UnsafeJavaScriptPath` → exit 2. `discover_js_tests` itself stays non-raising for a plain list
+   caller, while `discover_js_sources` raises the named reason (#272, #279; #280's direct calls expect
+   `[]`). A missing `index.html` entrypoint now fails closed too.
+
+### Conflict resolution rule used in the proof
+
+Each PR head *adds* the gate file (it is absent on `main`), so a plain merge conflicts on that one file.
+The measurement merges with `git merge -X ours refs/pr/<n>`: the repaired gate wins exactly that file,
+the PR's test files and fixtures are taken as added. That is the state CI sees once the PR is rebased.
+
+### Before/after, measured (own test files, own processes)
+
+`measure.py` (this directory) creates a detached worktree per PR, merges the head with `-X ours`,
+then runs every test file the PR *adds* (from `git diff --name-status main refs/pr/<n>`) with
+`python3 -m unittest <module> -v` from that file's directory. Before: branch = `main` (same merge,
+no repair). Full machine-readable rows: `measure-before-main.json`, `measure-after-repair.json`.
+
+| PR | before (main) | after (main + repair) |
+| --- | --- | --- |
+| #250 | `test_gate_main_contract` 4 failures (`expected dashboard.js browser entrypoint missing`) | `test_gate_main_contract` OK; **1 failure** in `test_gate_dashboard_entrypoint`: `FAIL: expected app.js browser entrypoint missing` — the named missing-`web/dashboard.js` cause, unchanged |
+| #255 | `test_integration_gate_nested_discovery` 1 failure (`expected app.js … missing`) | **OK (all 10)** |
+| #265 | `test_gate_nested_browser_syntax` 1 failure (malformed nested module accepted) | **OK (all 13)** |
+| #270 | `test_gate_real_subprocess` 1 failure (`module incorrectly imported … test_smoke`) | **OK (all 15)** |
+| #271 | `test_gate_real_subprocess` 2 failures (malformed nested module reached interactions) | **OK (all 15)** |
+| #272 | `test_gate_symlink_directory` 1 failure (`symlinked … accepted`) | **OK (all 15)** |
+| #279 | `test_gate_symlink_node_test` 1 failure (`symlinked … accepted`) | **OK (all 17)** |
+| #280 | `test_gate_recursive_discovery` 1 error (`unsafe symlinked JavaScript test directory`) | **OK (all 16)** |
+
+So #255, #265, #270, #271, #272, #279, #280 each pass their own file; #250's failure is reduced to the
+single named missing-entrypoint cause (it was 4 failures in `test_gate_main_contract` before).
+
+### Verification commands (exact)
+
+```
+# install the repair and merge a head (repeat per PR, in a temp worktree)
+git clone --filter=blob:none https://github.com/reppiks490/cash-flow- /tmp/cash-flow
+cd /tmp/cash-flow
+git fetch origin '+refs/pull/*/head:refs/pr/*'
+git checkout -B codebuff/gate-discovery-repair-20261203 origin/main
+cp <icarus>/coordination/cash-flow-repair/integration_gate.py products/revenue_recovery/integration_gate.py
+git commit -am "gate: recursive JS discovery, scoped unittest discovery, fail-closed symlinks"
+git merge -X ours refs/pr/<n>
+
+# run that PR's own added test files, each in its own process, from its own directory
+PYTHONPATH=<tree>/products/revenue_recovery:<tree>/products/revenue_recovery/backend \
+  python3 -m unittest <test_module> -v
+
+# machine-driven: all eight, before and after
+python3 coordination/cash-flow-repair/measure.py /tmp/cash-flow \
+  --branch codebuff/gate-discovery-repair-20261203 --main 6601497 \
+  --json measure-after-repair.json
+```
+
+### Gate on the repair tree itself
+
+`cd /tmp/gatetip/products/revenue_recovery && python3 integration_gate.py` → exit 0,
+`DISCOVERED: 284 Python test cases and 9 JavaScript test files`,
+`PASS: local synthetic regression gate; NOT production certification`. (First run of the repair returned 1
+with four `commercial/` import errors, because `products` was not importable during discovery; the scoped
+`_repo_importable()` root path fixed it and the gate was re-run to 0.)
+
+### What still needs the owner (not repairable by tooling)
+
+1. **`web/dashboard.js`** — the open root slice (#250). Creating it is a product decision, so it was
+   deliberately not created: the gate now requires the entrypoint that `index.html` actually loads
+   (`web/app.js`), and #250's remaining failure is exactly its test's assertion that a dashboard-only tree
+   passes. A root slice adding `web/dashboard.js` (and the gate's entrypoint allowing it) closes #250;
+   that choice is the owner's.
+2. **Push to `reppiks490/cash-flow-`** needs a credential this workspace does not have
+   (`fatal: could not read Username for 'https://github.com': terminal prompts disabled`). The module and
+   `apply.sh` travel in the Icarus branch; `CASH_FLOW_TOKEN=… sh coordination/cash-flow-repair/apply.sh`
+   installs and pushes it.
+3. **The whole CI matrix** was not re-run: the proof is per-PR (own test files, own processes) plus the
+   gate on the repaired tree. Windows-only branches (`taskkill`, 8.3 paths) are skipped on this Linux host.
