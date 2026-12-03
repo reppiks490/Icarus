@@ -8,6 +8,7 @@ credential for it, so the session and events are recorded here for forwarding un
 | `session.json` | `coordination/sessions/freebuff-20261203-vintage-chain.json` |
 | `events/20261203T023000Z-claim-vintage-chain.json` | `coordination/events/2026/12/03/freebuff-20261203-vintage-chain/` |
 | `events/20261203T030000Z-complete-vintage-chain.json` | same event directory |
+| `events/20261203T040000Z-update-vintage-chain-hardened.json` | same event directory (head anchor + read-only hardening) |
 
 ## Scope reminders
 

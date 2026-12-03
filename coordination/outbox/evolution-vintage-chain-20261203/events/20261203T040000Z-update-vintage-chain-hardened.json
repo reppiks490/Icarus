@@ -1,0 +1,33 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T040000Z-update-vintage-chain-hardened",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T04:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Hardened the chain after independent review: a persisted head sequence/digest now detects tail truncation and full chain erasure; the CLI verifies through a read-only connection and does not migrate legacy ledgers; partial chain schemas and missing source tables fail closed; corrupt databases return JSON instead of a traceback.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
+  ],
+  "commit": "68e4e385bcf184bbc65c692b9a77172e5b40f458",
+  "supersedes_commit": "2a61ae60a52f39d7dd7f1933693e689b073acda2",
+  "evidence": [
+    "tests_engine/test_data_vintage.py: 13 passed; combined vintage/plant/CSV/source run: 69 passed, 1 skipped, 48 subtests.",
+    "Regression probes now cover payload tampering, middle and tail deletion, full chain erasure, true legacy read-only behavior, mixed legacy/new rows, missing ledgers, partial schemas, missing source tables, duplicate sources, revisions and corrupt databases.",
+    "CLI smoke: vintage-verify returns JSON MISSING/1 for an absent ledger and JSON INVALID/1 for corruption.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "The chain is local integrity evidence; a wholesale database replacement including the head marker is outside the guarantee.",
+    "Latest-only canonical history can still be rewritten by a later import; the ledger preserves observed revisions but does not automatically feed an old replay.",
+    "No remote is configured; commits remain local."
+  ],
+  "next_action": "Second independent audit and final focused verification.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}
