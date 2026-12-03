@@ -1,0 +1,3 @@
+junit report of the identical second run (same clone, same test selection), used for counts:
+tests=4553 failures=0 errors=0 skipped=20
+i.e. 4422 passed + 111 subtests + 20 skipped, 0 failed.

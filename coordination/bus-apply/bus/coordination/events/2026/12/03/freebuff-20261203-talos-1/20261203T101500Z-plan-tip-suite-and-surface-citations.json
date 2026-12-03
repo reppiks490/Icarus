@@ -1,0 +1,31 @@
+{
+ "schema_version": "icarus-coordination-event-v2",
+ "session_id": "freebuff-20261203-talos-1",
+ "kind": "PLAN",
+ "created_at_utc": "2026-12-03T09:58:52Z",
+ "repo_qualified_targets": [
+  {
+   "repo": "reppiks490/Icarus",
+   "path": "coordination/evidence/"
+  },
+  {
+   "repo": "reppiks490/Icarus",
+   "path": "coordination/audits/CASH_FLOW_BREAKER_REPAIR_PLAN_20261203.md"
+  },
+  {
+   "repo": "reppiks490/Icarus",
+   "path": "coordination/linked-repos-ci-commands-20261203.json"
+  },
+  {
+   "repo": "reppiks490/Icarus",
+   "path": "coordination/bus-apply/bus/coordination/"
+  }
+ ],
+ "intent": "Run the declared main Icarus suite at the pushed tip itself, and replace assumed not-applicable verdicts with cited evidence or real runs for the six linked repositories.",
+ "coordination_mode": "solo",
+ "constraints": [
+  "no_live_broker_arming",
+  "no_owner_credential_push",
+  "no_pr_state_change"
+ ]
+}

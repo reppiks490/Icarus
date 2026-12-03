@@ -1,29 +1,21 @@
-repo	exit	command	counts
-Icarus-engine	2	/tmp/venv/bin/python -m pytest tests tests_engine -q -o addopts= 	
-icarus-owner-actions	0	/tmp/venv/bin/python -m unittest discover -s tests -p test_coordination\*.py -v 	OK
-icarus-owner-actions	0	/tmp/venv/bin/python -m coordination_fabric validate 	{"events": 450, "sessions": 67, "summaries": 32, "valid": true}
-divine-providence	2	/tmp/venv/bin/python -m pytest -q tests 	E   ModuleNotFoundError: No module named 'divine_providence'
-icarus-csv-evidence-lab	1	/bin/sh -c /tmp/venv/bin/python\ -m\ compileall\ -q\ src\ tests\ \&\&\ /tmp/venv/bin/python\ -m\ unittest\ discover\ -s\ tests\ -v 	FAILED (errors=2)
-aion-parallax-research	0	/bin/sh -c /tmp/venv/bin/python\ -m\ compileall\ -q\ aion\ tests\ \&\&\ /tmp/venv/bin/python\ -m\ unittest\ discover\ -s\ tests\ -v 	OK
-daedalus-research-os	0	/bin/sh -c /tmp/venv/bin/python\ -m\ compileall\ -q\ src\ tests\ scripts\ \&\&\ /tmp/venv/bin/python\ -m\ pytest\ -W\ error::ResourceWarning\ -q 	
-icarus-causal-router	0	/bin/sh -c /tmp/venv/bin/python\ -m\ compileall\ -q\ causal_router\ tests\ \&\&\ /tmp/venv/bin/python\ -m\ unittest\ discover\ -s\ tests\ -v 	OK
-more-instructions-for-sol-and-astra-effort-swapping	0	/tmp/venv/bin/python -m unittest discover -s tests -v 	OK
-cash-flow-	0	/tmp/venv/bin/python -m unittest discover -s products/revenue_recovery -p test_\*.py -v 	OK
-cash-flow-	0	/bin/sh -c cd\ products/revenue_recovery/web\ \&\&\ node\ --test\ test_app.mjs\ dom_contract.test.cjs\ synthetic_gate.test.cjs 	✔ a single unsafe record invalidates entire response and shows offline fixtures (1.491139ms)
-cash-flow-	0	/bin/sh -c PYTHONPATH=src\ /tmp/venv/bin/python\ -m\ unittest\ discover\ -s\ tests\ -v 	OK (skipped=11)
-builds	0	/bin/sh -c node\ dish-malware-ai-v15-swarm-counterlearning/test.cjs 	{"passed":22,"failed":0,"version":15}
-builds	0	/bin/sh -c DISH_STEPS=200\ DISH_MAX_MS=20000\ node\ dish-malware-ai-v15-swarm-counterlearning/worker.cjs 	{"ok":true,"ran":200,"requested":200,"partial":false,"tick":821062,"round":265,"roundScore":{"red":104,"blue":102,"draw":58},"extinctionEpoch":45,"pathogenResurrections":544,"diversityGenes":{"armor":
-umbra-sovereign-worlds	0	/bin/sh -c npm\ test 	✔ court passes the eight engineering checks for a normal world and blocks real validation (85.347205ms)
-stacks-on-stacks	0	/tmp/venv/bin/python -m unittest discover -s tests -v 	OK
-new	0	/bin/sh -c /tmp/venv/bin/python\ -m\ pip\ install\ -e\ \".\[dev\]\"\ -q\ \&\&\ /tmp/venv/bin/python\ -m\ pytest\ -q\ -W\ error 	467 passed, 14 skipped in 25.24s
-all-of-the-build-as-they-are-as-of-2-13am-9-26-2026	0	/tmp/venv/bin/python tests/smoke.py 	ALL V3 SMOKE CHECKS PASSED
-multi-level-csv	0	/bin/sh -c echo\ \"no\ declared\ executable\ surface:\ \$\(find\ .\ -name\ \"\*.py\"\ -o\ -name\ \"\*.js\"\ \|\ grep\ -v\ .git\ \|\ wc\ -l\)\ code\ files\" 	
-ideas-reality	0	/bin/sh -c echo\ \"no\ declared\ executable\ surface:\ \$\(find\ .\ -name\ \"\*.py\"\ \|\ grep\ -v\ .git\ \|\ wc\ -l\)\ python\ files\" 	
-big-contracts-tracker	0	/bin/sh -c echo\ \"stub\ repository:\ \$\(find\ .\ -type\ f\ \|\ grep\ -v\ .git\ \|\ wc\ -l\)\ files\" 	
-skills-scale-institutional-knowledge-using-copilot-spaces	0	/bin/sh -c echo\ \"tutorial\ repository\,\ no\ tests:\ \$\(find\ .\ -type\ f\ \|\ grep\ -v\ .git\ \|\ wc\ -l\)\ files\" 	
-skills-expand-your-team-with-copilot	0	/bin/sh -c echo\ \"tutorial\ repository\,\ no\ tests:\ \$\(find\ .\ -type\ f\ \|\ grep\ -v\ .git\ \|\ wc\ -l\)\ files\" 	
-SWEEP_DONE
-Icarus-engine	0	python -m pytest tests tests_engine -q	1459 tests, 0 failures (junit)
-icarus-owner-actions	0	python -m unittest discover -s tests -p test_coordination*.py -v	Ran 35 tests OK
-divine-providence	0	pip install -e . ; pytest -q tests	176 tests, 3 skipped (junit)
-icarus-csv-evidence-lab	0	pip install -e . ; compileall ; unittest discover	Ran 17 tests OK
+repo	exit	command	counts	verdict
+Icarus-engine	0	python -m pytest tests tests_engine -q (repo pytest config runs, incl. -q --import-mode=importlib)	1459 tests, 0 failures, 0 errors (junit)	green
+icarus-owner-actions	0	python -m unittest discover -s tests -p 'test_coordination*.py' -v ; python -m coordination_fabric validate	35 tests OK; validate {"events":450,"sessions":67,"summaries":32,"valid":true}	green
+divine-providence	0	python -m pip install -e . ; python -m pytest -q tests	176 tests, 3 skipped (junit)	green
+icarus-csv-evidence-lab	0	python -m pip install -e . ; python -m compileall -q src tests ; python -m unittest discover -s tests -v	17 tests OK	green
+aion-parallax-research	0	python -m compileall -q aion tests && python -m unittest discover -s tests -v	24 tests OK	green
+daedalus-research-os	0	python -m compileall -q src tests scripts && python -m pytest -W error::ResourceWarning -q	59 tests, 0 failures	green
+icarus-causal-router	0	python -m compileall -q causal_router tests && python -m unittest discover -s tests -v	50 tests OK	green
+more-instructions-for-sol-and-astra-effort-swapping	0	python -m unittest discover -s tests -v	826 tests OK	green
+cash-flow-	0	python -m unittest discover -s products/revenue_recovery -p 'test_*.py' -v ; (web) node --test test_app.mjs dom_contract.test.cjs synthetic_gate.test.cjs ; PYTHONPATH=src python -m unittest discover -s tests -v	110 tests OK (skipped=11); node tests pass (incl. 1.49 ms unsigned-record gate); 284 tests OK	green
+builds	0	node dish-malware-ai-v15-swarm-counterlearning/test.cjs ; DISH_STEPS=200 DISH_MAX_MS=20000 node dish-malware-ai-v15-swarm-counterlearning/worker.cjs	tests {"passed":22,"failed":0,"version":15}; worker {"ok":true,"ran":200,"requested":200,"partial":false}	green
+umbra-sovereign-worlds	0	npm test	node --test pass 31, fail 0	green
+stacks-on-stacks	0	python -m unittest discover -s tests -v	64 tests OK	green
+new	0	python -m pip install -e '.[dev]' && python -m pytest -q -W error	467 passed, 14 skipped	green
+all-of-the-build-as-they-are-as-of-2-13am-9-26-2026	0	python tests/smoke.py	ALL V3 SMOKE CHECKS PASSED	green
+icarus-csv-data-multi-chart-type	0	no declared executable surface (listing only)	0 tests declared	not-applicable
+multi-level-csv	0	no declared executable surface (listing only)	13 tracked files (10 CSV zips + 2 markdown + LICENSE); 0 workflows; no manifest; 0 test files	not-applicable (cited)
+ideas-reality	0	no declared executable surface (listing only)	326 tracked files (research markdown/JSON); 0 workflows; no manifest; 0 test files	not-applicable (cited)
+big-contracts-tracker	0	stub repository (file listing only)	3 tracked files (README.md, data/mega_awards_snapshot.md, schema/contract_record.json); 0 workflows; no manifest; 0 test files	not-applicable (cited)
+skills-scale-institutional-knowledge-using-copilot-spaces	1	bash -c 'for doc in docs/octoacme-*.md; do grep -Fq "$(basename "$doc")" docs/README.md || exit 1; done'	8 ::error lines; docs/README.md absent; keyphrase check also fails (file missing)	real gate, fails at head (exercise grader; grading path owner/platform-blocked)
+skills-expand-your-team-with-copilot	n/a	no static gate: every check is GitHub-event-scoped	5 workflows; 0 test files; no exec manifest	no static gate (owner/platform-blocked: event changed-files + exercise issue + GH_TOKEN)

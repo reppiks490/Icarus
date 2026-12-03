@@ -466,7 +466,11 @@ Every linked repository was cloned fresh at its current head and run with the co
 for it. Three first-pass failures were harness-level, not repo code: `-o addopts=` erased Icarus-engine's
 required `--import-mode=importlib`, and `divine-providence` / `icarus-csv-evidence-lab` need the
 `pip install -e .` step their CI runs. Re-run exactly as declared, all three are green; no repository code
-needed repair. Evidence: `coordination/evidence/sweep-20261203-<repo>.md`, one file per repository.
+needed repair. The six surface-less verdicts are now cited, not assumed: four repositories hold only data or
+research files with no workflow/manifest/test path, `skills-scale-…` has a real exercise gate that exits 1 at its
+starter state, and `skills-expand-…` has only GitHub-event-scoped workflow steps. Evidence:
+`coordination/evidence/sweep-20261203-<repo>.md`, one file per repository, plus
+`coordination/evidence/sweep-20261203-results.tsv`.
 
 | Repository | Head | Command | Exit | Counts | Verdict |
 |---|---|---|---|---|---|
@@ -484,9 +488,20 @@ needed repair. Evidence: `coordination/evidence/sweep-20261203-<repo>.md`, one f
 | [stacks-on-stacks](evidence/sweep-20261203-stacks-on-stacks.md) | `f37cf0f` | `python -m unittest discover -s tests -v` | 0 | 64 tests OK | green |
 | [new](evidence/sweep-20261203-new.md) | `4bdd647` | `python -m pip install -e '.[dev]' && python -m pytest -q -W error` | 0 | 467 passed, 14 skipped | green |
 | [all-of-the-build-as-they-are-as-of-2-13am-9-26-2026](evidence/sweep-20261203-all-of-the-build-as-they-are-as-of-2-13am-9-26-2026.md) | `c6fd858` | `python tests/smoke.py` | 0 | ALL V3 SMOKE CHECKS PASSED | green |
-| [icarus-csv-data-multi-chart-type](evidence/sweep-20261203-icarus-csv-data-multi-chart-type.md) | `4585e1f` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
-| [multi-level-csv](evidence/sweep-20261203-multi-level-csv.md) | `a441ec1` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
-| [ideas-reality](evidence/sweep-20261203-ideas-reality.md) | `de18f9e` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
-| [big-contracts-tracker](evidence/sweep-20261203-big-contracts-tracker.md) | `0741679` | `stub repository (file listing only)` | 0 | 0 tests declared | not-applicable |
-| [skills-scale-institutional-knowledge-using-copilot-spaces](evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md) | `464afc9` | `tutorial repository (file listing only)` | 0 | 0 tests declared | not-applicable |
-| [skills-expand-your-team-with-copilot](evidence/sweep-20261203-skills-expand-your-team-with-copilot.md) | `d26eb91` | `tutorial repository (file listing only)` | 0 | 0 tests declared | not-applicable |
+| [csv-data-multi-chart-type](evidence/sweep-20261203-csv-data-multi-chart-type.md) | `4585e1f` | `no declared executable surface (cited: 3 files, no runner)` | 0 | 3 tracked files; 0 workflows; 0 test files | not-applicable (cited) |
+| [multi-level-csv](evidence/sweep-20261203-multi-level-csv.md) | `a441ec1` | `no declared executable surface (cited: CSV zips + markdown only)` | 0 | 13 tracked files; 0 workflows; 0 test files | not-applicable (cited) |
+| [ideas-reality](evidence/sweep-20261203-ideas-reality.md) | `de18f9e` | `no declared executable surface (cited: research markdown only)` | 0 | 326 tracked files; 0 workflows; 0 test files | not-applicable (cited) |
+| [big-contracts-tracker](evidence/sweep-20261203-big-contracts-tracker.md) | `0741679` | `no declared executable surface (cited: README + data + schema only)` | 0 | 3 tracked files; 0 workflows; 0 test files | not-applicable (cited) |
+| [skills-scale-institutional-knowledge-using-copilot-spaces](evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md) | `464afc9` | `2-step.yml:88-100 doc-link gate` | **1** | 8 ::error lines; docs/README.md absent | real gate (exercise grader; GitHub path owner-blocked) |
+| [skills-expand-your-team-with-copilot](evidence/sweep-20261203-skills-expand-your-team-with-copilot.md) | `d26eb91` | `no static gate: event-scoped `changed-files` + `GH_TOKEN` workflow steps` | n/a | 5 workflows; 0 test files | no static gate (owner/platform-blocked) |
+
+### The pushed tip itself was exercised
+
+`d1f032de` (the pushed tip) was cloned fresh and the designated command
+`pytest tests_engine tests/test_provider_corpus_intake.py -q` was run there verbatim, with no argument override
+and no substitution of an earlier commit: **exit 0**. To record counts, the same clone and selection were run a
+second time with `--junitxml`: 4553 entries, 0 failures, 0 errors, 20 skipped — i.e. 4422 passed + 111 subtests
+passed + 20 skipped, matching the earlier summary line on the same tree. The suite's session end truncates
+pytest's own summary line in redirected output, so the counts come from that report.
+Evidence: `coordination/evidence/icarus-main-suite-at-d1f032de.txt` and
+`coordination/evidence/icarus-main-suite-at-d1f032de-junit.txt`.

@@ -1,0 +1,9 @@
+{
+ "schema_version": "icarus-coordination-session-v1",
+ "session_id": "freebuff-20261203-talos-1",
+ "owner": "Freebuff/Talos",
+ "branch": "freebuff/5c9b5e4115b40807a0a3b8c9",
+ "opened_at_utc": "2026-12-03T09:58:52Z",
+ "status": "active",
+ "scope": "main Icarus suite at the pushed tip; surface-less verdict citations"
+}

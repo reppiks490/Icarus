@@ -480,46 +480,62 @@
     "head": "a441ec1",
     "cmd": "no declared executable surface (listing only)",
     "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-multi-level-csv.md"
+    "counts": "13 tracked files (10 CSV zips + 2 markdown + LICENSE); 0 workflows; no manifest; 0 test files",
+    "verdict": "not-applicable (cited)",
+    "evidence": "coordination/evidence/sweep-20261203-multi-level-csv.md",
+    "citation": "README.md 28 lines declares no command; no .github/workflows, pyproject.toml/setup.py/setup.cfg/package.json/Makefile/tox.ini/noxfile.py; no test path"
    },
    {
     "repo": "ideas-reality",
     "head": "de18f9e",
     "cmd": "no declared executable surface (listing only)",
     "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-ideas-reality.md"
+    "counts": "326 tracked files (research markdown/JSON); 0 workflows; no manifest; 0 test files",
+    "verdict": "not-applicable (cited)",
+    "evidence": "coordination/evidence/sweep-20261203-ideas-reality.md",
+    "citation": "README.md:34 mentions tests as research policy only; no .github/workflows, pyproject.toml/setup.py/setup.cfg/package.json/Makefile/tox.ini/noxfile.py; no test path"
    },
    {
     "repo": "big-contracts-tracker",
     "head": "0741679",
     "cmd": "stub repository (file listing only)",
     "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-big-contracts-tracker.md"
+    "counts": "3 tracked files (README.md, data/mega_awards_snapshot.md, schema/contract_record.json); 0 workflows; no manifest; 0 test files",
+    "verdict": "not-applicable (cited)",
+    "evidence": "coordination/evidence/sweep-20261203-big-contracts-tracker.md",
+    "citation": "README.md 76 lines documents a manual monthly data pull; no .github/workflows, pyproject.toml/setup.py/setup.cfg/package.json/Makefile/tox.ini/noxfile.py; no test path"
    },
    {
     "repo": "skills-scale-institutional-knowledge-using-copilot-spaces",
     "head": "464afc9",
-    "cmd": "tutorial repository (file listing only)",
-    "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md"
+    "cmd": "bash -c 'for doc in docs/octoacme-*.md; do grep -Fq \"$(basename \"$doc\")\" docs/README.md || exit 1; done'",
+    "exit": 1,
+    "counts": "8 ::error lines; docs/README.md absent; keyphrase check also fails (file missing)",
+    "verdict": "real gate, fails at head (exercise grader; grading path owner/platform-blocked)",
+    "evidence": "coordination/evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md",
+    "citation": ".github/workflows/2-step.yml:88-100 (doc-link check); :79-85 action-keyphrase-checker; :136 run exit 1; gh/issue checks at .github/workflows/1-step.yml:69-73, 3-last-step.yml:84-96"
    },
    {
     "repo": "skills-expand-your-team-with-copilot",
     "head": "d26eb91",
-    "cmd": "tutorial repository (file listing only)",
-    "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-skills-expand-your-team-with-copilot.md"
+    "cmd": "no static gate: every check is GitHub-event-scoped",
+    "exit": "n/a",
+    "counts": "5 workflows; 0 test files; no exec manifest",
+    "verdict": "no static gate (owner/platform-blocked: event changed-files + exercise issue + GH_TOKEN)",
+    "evidence": "coordination/evidence/sweep-20261203-skills-expand-your-team-with-copilot.md",
+    "citation": ".github/workflows/3-prepare-environment.yml:62 tj-actions/changed-files, :67/:86 actions/github-script, :122 run exit 1; 1-assign.yml:143-144 gh workflow enable/disable with secrets.GITHUB_TOKEN"
    }
+  ]
+ },
+ "main_suite_at_pushed_tip": {
+  "commit": "d1f032de65e4f5802705ae100404943bb6716842",
+  "cmd": "pytest tests_engine tests/test_provider_corpus_intake.py -q",
+  "exit": 0,
+  "counts": "4422 passed + 111 subtests + 20 skipped, 0 failed (junit entries 4553/0/0/20)",
+  "note": "Run verbatim at the pushed tip in a fresh clone. Counts captured by an identical second run with --junitxml because the suite's session end truncates pytest's stdout summary.",
+  "evidence": [
+   "coordination/evidence/icarus-main-suite-at-d1f032de.txt",
+   "coordination/evidence/icarus-main-suite-at-d1f032de-junit.txt"
   ]
  }
 }
