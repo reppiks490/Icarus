@@ -667,6 +667,10 @@ class ExecutionEngine:
                     if confirmed_flat:
                         try:
                             out["cancelled"] += self.broker.cancel_orders(symbol)
+                            residual = self.broker.open_orders(symbol)
+                            if residual:
+                                out["cancel_error"] = f"{len(residual)} residual order(s) still open"
+                                cancel_ok = False
                         except Exception as ex:
                             out["cancel_error"] = str(ex)
                             cancel_ok = False
