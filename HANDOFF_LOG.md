@@ -434,3 +434,17 @@ Owner-blocked: Engine `contents:write`; primary Databento cap; the 282-draft PR 
 (`mergeable_state: dirty`, 2 unmerged files, one `dashboard.html` tab-bar block needing UI intent).
 No `main` push, no merge, no PR state change, no provider call, no credential, no live arming.
 `execution_authorized=false`.
+
+### Bus moved again mid-pass, and a peer claimed the adjacent lane
+
+`icarus-owner-actions` advanced from `02777461` to `5a73b62d` at 01:49:58Z by its own maintenance workflow
+(`coordination: refresh compiled state retention=0d [skip ci]`). On that head `validate` passes
+424 events / 60 sessions / 27 summaries and `compile` gives 33 active / 0 collisions, with `ACTIVE.md` reading
+`Current sessions: 1`. The extra session is `codebuff-20261203-blocker-sweep` (PLAN 01:36:00Z, phase
+`peer-heartbeat-and-pr-unblock`), which claims Engine `.github/workflows/interrepo-peer-intelligence.yml` and
+`tests_engine/test_peer_intelligence_workflow.py`, plus Icarus `icarus_engine/dashboard.html` and
+`icarus_engine/world-immersion.js`. Those paths are disjoint from this pass's fix
+(`tools/data_sentinel.py`, `tests/test_data_sentinel.py`), so there is no collision. Its plan is a
+`workflow_dispatch` heartbeat chain inside the unchanged 1800 s bound — the same conclusion this pass reached
+from the observed 11,110 s packet age. My session still cannot publish a bus note, so that peer cannot see the
+`6f23eb5f` branch from the canonical bus; the write channel remains the single owner item.

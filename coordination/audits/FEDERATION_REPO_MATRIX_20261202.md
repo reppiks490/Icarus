@@ -146,7 +146,7 @@ live tip; where a suite needs its CI install step (`pip install -e .`, `numpy`/`
 | icarus-csv-evidence-lab | `76ec8d5b3a9f6e377659df07df16a92f42895212` | `46897061321` **success** 2026-12-02T13:57:10Z `restored-five-native-liveness.yml` | 0 | **17 passed** after `pip install -e .`; a bare `unittest` run fails import (`csv_evidence`), which is the CI install step, not a defect |
 | divine-providence | `c7d57c3c9b7089ec834beaa180d4087481b05d60` | `46793530473` **success** 2026-12-02T02:14:34Z `icarus-institution.yml` | 1 | **173 passed, 3 skipped** after `pip install -e .` + numpy/pandas. PR #61: draft, `mergeable: clean`, 18/19 checks success, 0 review comments |
 | icarus-causal-router | `3239192f2497b3bbbc89ffca5cd17e8820eac227` | `46818857910` **success** 2026-12-02T05:40:42Z `assurance.yml` | 0 | **50 passed** |
-| icarus-owner-actions | `0277746151f3f9034ca6c37e1ce00216ca30663e` | `46899578093` **success** 2026-12-02T14:10:37Z `coordination-maintenance.yml` | **24** (18 drafts on page) | `validate` 423 events / 59 sessions / 27 summaries, valid; `compile` active 32, collisions 0, stale 32, terminal 28. Recompiling changes `ACTIVE.md`, `index.json` and `collisions.json` **only** in the `Generated:`/`generated_at_utc` timestamp, so the published views are current |
+| icarus-owner-actions | `5a73b62dff737ea01d7fff4b9c15567928edca17` (moved during this pass from `02777461`) | `46899578093` **success** 2026-12-02T14:10:37Z `coordination-maintenance.yml`; new commit `5a73b62` "refresh compiled state retention=0d" at 01:49:58Z | **24** (18 drafts on page) | `validate` **424 events / 60 sessions / 27 summaries, valid**; `compile` **active 33, collisions 0**, stale 32, terminal 28; `ACTIVE.md` reads *Current sessions: 1*. Recompiling changes the views **only** in the generated timestamp. A newer session, `codebuff-20261203-blocker-sweep` (PLAN 01:36:00Z), is live and claims Engine `.github/workflows/interrepo-peer-intelligence.yml` + `tests_engine/test_peer_intelligence_workflow.py` and Icarus `icarus_engine/dashboard.html` + `world-immersion.js` |
 | aion-parallax-research | `60954aa2c241612f464fcd5e8dc3d636d2e3e3dd` | `46810468195` **success** 2026-12-02T04:31:26Z `parallax-tests.yml` | 0 | **24 passed** |
 | daedalus-research-os | `b40ac86cfac985aaeb641ce845f2c24aefcbda6b` | `46813431432` **success** 2026-12-02T04:56:16Z `assurance.yml` | 0 | **59 passed** after numpy/pandas |
 | more-instructions-for-sol-and-astra-effort-swapping | `9725ba41da9bd356b6a9706b71dbd6b20065d77a` | `41376602736` **success** 2026-11-02T02:14:02Z `verse-static-validation.yml` | **11** (7 drafts) | **826 tests OK** (`unittest discover`), so the stale CI does not hide a failure |
@@ -178,6 +178,14 @@ live tip; where a suite needs its CI install step (`pip install -e .`, `numpy`/`
 3. **C3 is superseded, not wrong.** On 2026-12-02 `main` had no run; it does now, latest green.
 4. **Two tutorial tips moved**: skills-expand `33ab6ee8` → `d26eb91f`, skills-scale `dd4be0b6` → `464afc97`.
 5. **`new` is green despite zero `main` coverage**: 463 passed / 15 skipped on its default branch.
+6. **The bus is live, not frozen.** `owner-actions` moved from `02777461` to `5a73b62d` at 01:49:58Z by its own
+   maintenance workflow, with a new session `codebuff-20261203-blocker-sweep` (PLAN 01:36:00Z,
+   phase `peer-heartbeat-and-pr-unblock`) — so a tip citation for that repo is time-bounded by design.
+   That session's claimed targets are disjoint from this pass's Engine fix
+   (`tools/data_sentinel.py`, `tests/test_data_sentinel.py`), so there is no collision; its plan (a
+   `workflow_dispatch` heartbeat chain inside the unchanged 1800 s bound) is the same conclusion this pass
+   reached from the other side. `freebuff-20261202-talos-1` still cannot publish its own bus note, so the peer
+   cannot see the `6f23eb5f` branch from the canonical bus — the write channel stays the one owner item.
 
 ### 9b. Limits of this pass
 
