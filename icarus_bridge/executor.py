@@ -74,8 +74,6 @@ def plan_mirror(current: int, target: int, *, protective_stop_price: Optional[fl
     # close naked. Same-direction size changes still need their exits
     # cleared before the new order.
     reverse = changing and current != 0 and target != 0 and _sign(current) != _sign(target)
-    if has_open_orders and changing and target != 0 and not reverse:
-        acts.append(Action("cancel_orders", purpose="housekeeping", note="clear resting exits before touching the position"))
     if changing:
         if current != 0 and target != 0 and _sign(current) != _sign(target):
             acts.append(Action("close", side="sell" if current > 0 else "buy", qty=abs(current), purpose="reverse",
@@ -87,6 +85,11 @@ def plan_mirror(current: int, target: int, *, protective_stop_price: Optional[fl
             delta = target - current
             purpose = "entry" if current == 0 else ("reduce" if abs(target) < abs(current) else "add")
             acts.append(Action("market", side="buy" if delta > 0 else "sell", qty=abs(delta), purpose=purpose))
+    # Clear the old exit only after the resizing order is confirmed. If the
+    # order fails, the existing stop stays in place instead of being
+    # canceled around an unchanged position.
+    if has_open_orders and changing and target != 0 and not reverse:
+        acts.append(Action("cancel_orders", purpose="housekeeping", note="clear resting exits after resizing"))
     if target != 0 and protective_stop_price is not None:
         acts.append(Action("stop", side="sell" if target > 0 else "buy", qty=abs(target), price=protective_stop_price,
                            purpose="stop"))
@@ -330,14 +333,30 @@ class ExecutionEngine:
                 if abs(live) != act.qty:
                     act = Action("stop", side=act.side, qty=abs(live), price=act.price,
                                  purpose=act.purpose, note=act.note)
+            if act.kind == "cancel_orders":
+                try:
+                    n = self.broker.cancel_orders(symbol)
+                except Exception as ex:
+                    return Result("partial", f"could not clear old exits: {ex}", actions, orders, symbol, target)
+                self.journal.add_order(aid, symbol, "", 0, "cancel", act.purpose, status="done",
+                                       note=f"cancelled {n} open order(s)")
+                residual = [oo for oo in self.broker.open_orders(symbol)
+                            if oo.kind in ("stop", "bracket") or any(l.kind == "stop" for l in oo.legs)]
+                if residual:
+                    return Result("partial", "old protective orders remain; new stop not submitted",
+                                  actions, orders, symbol, target)
+                continue
             o = self._run_action(act, symbol, aid, extended)
             if o is not None:
                 if act.kind == "stop" and o.status not in ("rejected", "canceled", "expired"):
                     stop_placed = True
                 orders.append({"id": o.id, "kind": act.kind, "side": act.side, "qty": act.qty, "status": o.status,
                                "fill_price": o.fill_price, "price": act.price})
-                if act.kind == "close" and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new"):
+                if act.kind == "close" and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new", "partially_filled"):
                     return Result("partial", f"close did not fill ({o.status}); existing protection left in place",
+                                  actions, orders, symbol, target)
+                if act.kind == "market" and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new", "partially_filled"):
+                    return Result("partial", f"market did not fill ({o.status}); existing protection left in place",
                                   actions, orders, symbol, target)
                 if act.kind in ("market", "close") and o.fill_price and act.purpose in ("entry", "reverse", "add"):
                     fill_px = o.fill_price
@@ -345,6 +364,19 @@ class ExecutionEngine:
         live_now = int(round(self.broker.position(symbol)))
         if stop_seen and not stop_placed:
             stop_price = None
+        if stop_seen and not stop_placed and live_now != 0:
+            # The resizing order filled but no protective stop exists.
+            # Flatten rather than report a protected position that is not.
+            try:
+                close = self.broker.close_position(symbol)
+                if close is not None:
+                    close = self.broker.wait_filled(close.id, 15.0)
+                if abs(float(self.broker.position(symbol))) < 1e-9:
+                    self._set_sym_state(symbol, {})
+                    return Result("partial", "protective stop failed; flattened the unprotected position",
+                                  actions, orders, symbol, 0)
+            except Exception:
+                pass
         if stop_price is not None and fill_px and target != 0 and _sign(live_now) == _sign(target) and (current == 0 or _sign(current) != _sign(target) or alert.is_entry):
             new_stop = round_price(apply_pct(fill_px, -levels.sl_pct if target > 0 else levels.sl_pct))
             if abs(new_stop - stop_price) / max(stop_price, 1e-9) > 0.0005:

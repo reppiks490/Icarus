@@ -316,3 +316,55 @@ def test_flatten_all_keeps_state_when_residual_orders_cannot_be_canceled(tmp_pat
     assert out["failed"] == ["QQQ"]
     assert out["closed"][0]["protection_cleared"] is False
     assert journal.get_state("sym:QQQ")["shares"] == 10
+
+
+
+def test_failed_resize_keeps_the_existing_stop(tmp_path):
+    class RejectResize(ShadowBroker):
+        def submit_market(self, symbol, side, qty, *, extended=False):
+            if side == "sell" and qty == 5:
+                return BrokerOrder(id="rejected-resize", symbol=symbol, side=side, qty=qty,
+                                   kind="market", status="rejected")
+            return super().submit_market(symbol, side, qty, extended=extended)
+
+        def wait_filled(self, order_id, timeout=10.0):
+            if order_id == "rejected-resize":
+                return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=5,
+                                   kind="market", status="rejected")
+            return super().wait_filled(order_id, timeout)
+
+    broker = RejectResize({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
+    cfg, journal, engine = _engine(tmp_path, broker, sizing_mode="fixed_shares",
+                                   fixed_shares_per_contract=1, max_position_shares=100)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+    alert = Alert(event="order_fill", ticker="QQQ", action="sell", contracts=5,
+                  position_size=5, market_position="long", prev_market_position="long",
+                  order_id="Long", meta={"ref": 100.0, "sl": 10, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    assert [o.stop_price for o in broker.open_orders("QQQ")] == [90.0]
+    assert journal.get_state("sym:QQQ")["shares"] == 10
+
+
+def test_failed_entry_stop_flattens_instead_of_leaving_a_naked_position(tmp_path):
+    class RejectStop(ShadowBroker):
+        def submit_stop(self, symbol, side, qty, stop_price):
+            return BrokerOrder(id="rejected-stop", symbol=symbol, side=side, qty=qty,
+                               kind="stop", status="rejected", stop_price=stop_price)
+
+    broker = RejectStop({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker, sizing_mode="fixed_shares",
+                                   fixed_shares_per_contract=1, max_position_shares=100)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 10, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    assert broker.position("QQQ") == 0
+    assert journal.get_state("sym:QQQ", {}) == {}
