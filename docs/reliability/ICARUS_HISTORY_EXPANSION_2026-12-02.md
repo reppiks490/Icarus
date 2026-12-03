@@ -97,10 +97,10 @@ and settings bounds.
 - The full suite exposed one real regression from the strict sweep: a short CSV row raised
   inside `inspect_ohlc` instead of being counted as `missing_ohlc`. That site is explicitly
   `strict=False`, and the source-data contract suite is green again.
-- Full suite after the correction (optional `mcp` module unavailable, so that test file was
-  ignored): **4,264 passed, 284 skipped, 113 subtests passed**. Of the 21 failures and 31 errors,
+- Full suite after the correction (`python -m pytest -o addopts="" tests_engine
+  --ignore=tests_engine/test_mcp_server.py`; optional `mcp` is absent): **4,264 passed, 284 skipped, 113 subtests passed**. Of the 21 failures and 31 errors,
   19 are environment gates (missing `numpy`/XGBoost, Windows symlink privileges, the Python 3.10
-  restart helper, Databento SDK) and 2 are load-sensitive timing tests (`test_access_control`,
+  restart helper) and 2 are load-sensitive timing tests (`test_access_control`,
   `test_learning_fabric`) that pass in isolation. No persistent non-environment failure remains.
 - Targeted post-sweep suites: **194 passed, 1 skipped** after the Databento test isolation;
   `test_databento.py` is **82 passed / 1 skipped**, and the source-data contract is **26 passed /

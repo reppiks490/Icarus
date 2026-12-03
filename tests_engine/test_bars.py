@@ -36,6 +36,14 @@ def test_missing_zoneinfo_falls_back_to_utc_lazily(monkeypatch):
     assert bars_module._default_timezone() is timezone.utc
 
 
+def test_missing_zoneinfo_parses_naive_csv_as_utc(monkeypatch):
+    monkeypatch.setattr(bars_module, "ZoneInfo", None)
+    raw = "time,open,high,low,close,volume\n2026-09-14 13:30,1,2,0.5,1.5,1\n"
+    bars = parse_ohlcv_csv(raw)
+    expected = int(datetime(2026, 9, 14, 13, 30, tzinfo=timezone.utc).timestamp())
+    assert [bar.ts for bar in bars] == [expected]
+
+
 def test_parse_unix_iso_naive_and_millis():
     assert parse_timestamp("1757842200", NY) == 1757842200
     assert parse_timestamp("1757842200000", NY) == 1757842200

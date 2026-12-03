@@ -96,7 +96,7 @@ Executed on the Windows host with `.venv/Scripts/python.exe` (Python 3.11):
 
 The 3 consolidated failures are environment-only: two restart-defaults tests need the
 `python3.10` binary with tzdata (this host's 3.10 cannot see `America/New_York`) and one
-Databento doctor test needs the Databento SDK. The bridge `.env` test and the three
+The Databento doctor test is now isolated from SDK installation; its SDK-dependent skip is separate. The bridge `.env` test and the three
 encrypted-store tests pass once the optional `python-dotenv` and `cryptography` packages are
 installed (both were installed for this run).
 
@@ -106,7 +106,7 @@ tree. Remaining findings are the reviewed/deferred classes below.
 Each repaired defect was checked non-vacuously: remove only the new guard, watch the regression
 fail, restore the file, compare sha256.
 
-### Deliberately not changed
+### Sweep status
 
 | Class | Count | Why |
 |---|---|---|
@@ -132,7 +132,7 @@ regression it caught (short CSV rows) are in `ICARUS_HISTORY_EXPANSION_2026-12-0
   `coordination/outbox/reliability-ultra-3-20261201/`.
 - **No configured git remote** in this worktree, so every reliability commit exists locally
   only. The branch is `freebuff/icarus-reliability-audit-and-claim`.
-- **Environment-only gaps:** the Databento SDK and `cryptography` are absent from the dev extras,
+- **Environment-only gaps:** the Databento SDK and `cryptography` are absent from the dev extras (the Databento doctor contract is now tested with an injected spec),
   and `python3.10` on this host cannot see tzdata. None are product defects.
 - **History expansion:** the follow-up pass over all 4,827 commits, the day-one bridge ingress
   and previously untested modules is recorded in `ICARUS_HISTORY_EXPANSION_2026-12-02.md`.
