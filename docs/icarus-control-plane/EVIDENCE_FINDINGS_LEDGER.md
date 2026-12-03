@@ -72,7 +72,7 @@ Verified `2026-12-03T08:38Z–08:57Z`:
 - H3 external evidence: dispatch `47069379605` succeeded while dispatch `47069412531` stayed queued; `47069412531` then started and succeeded instead of being cancelled.
 - Tests run `47069337858`: `engine` success; `engine-windows` success at `2026-12-03T09:11:20Z`; `engine-windows-python310-restart-setup` success; `mobile` failed on pre-existing Expo patch drift (`expo@57.0.31` vs `~57.0.34`, `expo-constants@57.0.22` vs `~57.0.25`, `expo-notifications@57.0.24` vs `~57.0.26`), the same failure present at `3768a747`. The overall run is red only because of mobile.
 - Engine evidence at `078316fe`: `data_health.json` generated `2026-12-03T08:26:27Z` with 86 sources (OK 34, FAILING 37, BLOCKED 6, DEGRADED 3, STALE 6; `execution_authorized=false`); manifest has 55 sources (sha256 `82c6649b…`); the provider gap ledger remains the 2026-10-16 audit.
-- NEXUS exists in-repo; its focused tests (`test_native_subsystem_sources.py`, `test_subsystem_connections.py`) passed **20 passed, 1 skipped, 21 collected** locally; ARGUS/ATHENA/ORACLE do not have canonical modules.
+- NEXUS exists in-repo; its focused tests (`test_native_subsystem_sources.py`, `test_subsystem_connections.py`) **20 passed, 1 skipped, 21 collected** locally; ARGUS/ATHENA/ORACLE do not have canonical modules.
 
 Boundary: no merge, deployment, provider collection, live broker arming or execution-authority change. Publication is not completion, and health counts are not entitlement.
 

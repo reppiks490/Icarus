@@ -46,7 +46,7 @@
     }
   ],
   "commit": "00a5cfdb2c409542749434d7a86974dd99e261e6",
-  "publication_state": "PUBLISHED_CANONICAL_BUS_67A462CE98A26E11F9144FC06E7DB914D2675318",
+  "publication_state": "CANONICAL_UPDATE_PENDING; BRANCH_00A5CFDB",
   "supersedes_event_id": "20261203T090133Z-update-connection-verified",
   "evidence": [
     "NEXUS focused tests: tests_engine/test_native_subsystem_sources.py + test_subsystem_connections.py: 20 passed, 1 skipped, 21 collected (2026-12-03).",

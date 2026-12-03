@@ -17,6 +17,5 @@
   "initial_dependencies": [
     "policy:live-execution-disabled",
     "constraint:no-live-broker-arming"
-  ],
-  "publication_state": "PUBLISHED_CANONICAL_BUS_AAFE18D"
+  ]
 }
