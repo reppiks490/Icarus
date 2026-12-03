@@ -711,10 +711,11 @@ class AssetRunner:
         """Attach a local intent consumer; emitted records are proposals and are never authorization."""
         if sink is not None and not callable(sink):
             raise TypeError("strategy intent sink must be callable or None")
-        self._strategy_intent_sink = sink
-        self._strategy_intent_sink_failure = None
-        observer = self._on_strategy_order_intent if sink is not None else None
-        self.em.set_intent_observer(observer)
+        with self.lock:
+            self._strategy_intent_sink = sink
+            self._strategy_intent_sink_failure = None
+            observer = self._on_strategy_order_intent if sink is not None else None
+            self.em.set_intent_observer(observer)
         return {
             "status": "ATTACHED" if sink is not None else "DETACHED",
             "execution_authorized": False,
