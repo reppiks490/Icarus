@@ -483,3 +483,25 @@ touch `tools/data_sentinel.py`.
 No new defect was repaired and none was manufactured: nothing on any default branch is broken, and every non-draft PR
 failure lives on its own PR branch, which this pass must not touch. The Engine data-sentinel artifacts remain
 `6f23eb5f` and were not re-touched.
+
+## 2026-12-03 02:45Z — Talos (Freebuff): the bus moved, and "5 failing checks" was a measurement artefact
+
+The PR picture changed under us: Engine merged #137 (02:02:45Z) and #292 (02:04:15Z), closed #173 and #167
+(02:10Z), and opened #293 (12/12 green, clean merge). Engine `main` moved `3abe9f08 → 41b52e9e`; total open PRs
+are now **280**, not 283.
+
+I then did what the census could not: for every non-draft PR I merged its head into current `origin/main` locally and
+ran the real CI steps. Result — the "5 failing checks" bucket is withdrawn. The four `icarus-owner-actions` reds
+(#44/#43/#42/#41) are stale runs on branches based 2026-10-16/17; on today's merge they are green (validate 425–428
+events valid, compile ok, 33 coordination + 23 mission tests pass). `more-instructions#62`'s red `validate` runs do not
+reproduce on its own head. So **no non-draft PR is red on its current merged state**, and **#293 is the first ready
+PR of the sweep**.
+
+Deliverables: `coordination/CODEX_PR_WORK_QUEUE_20261203.md` (ordered worklist, exact commands, conflict hunks and
+conflict regions) and `coordination/pr-census-20261203.json` (all 280 records with branch, base, head, age and
+classification). `Icarus#485` is still the only open Icarus PR and still the only blocker no other PR can resolve. The
+Engine gate search remains negative — fund the primary Databento cap. The Engine fix commit `6f23eb5f` is **not** in
+`Icarus-engine` (git rejects it as "not our ref"): it lives on the coordination branch in `Icarus`, and landing it in
+Engine still needs `contents:write`.
+
+Still no PR write of any kind: nothing merged, marked ready, closed, re-run or commented; `gh` was not invoked.

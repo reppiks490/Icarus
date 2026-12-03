@@ -213,6 +213,11 @@ surface, which is recorded as an absence rather than a pass.
 
 ### 9d. Exhaustive open-PR census (2026-12-03, 01:55Z–02:20Z)
 
+> **Superseded by §9f** — the bus moved at 02:02–02:17Z (two Engine merges, two closes, one new PR).
+> The method and per-PR evidence below are still valid; the totals and the "5 failing checks" bucket are
+> not current. Use `coordination/CODEX_PR_WORK_QUEUE_20261203.md` and
+> `coordination/pr-census-20261203.json` as the current classification.
+
 Method: every open PR was enumerated by paging `/pulls?page=N` (server-rendered `embeddedData`, no REST
 quota) — 17 page fetches for 283 PRs; per-PR draft state, `createdAt`, `updatedAt` and head SHA come from
 those pages. Mergeability for the 15 non-draft PRs was read twice: the REST endpoint (`15` calls; six
@@ -303,3 +308,41 @@ git clone --depth 1 https://github.com/reppiks490/Icarus-engine.git && cd Icarus
 git fetch origin refs/pull/292/head:pr292 && git checkout pr292
 python -m pip install "cryptography>=44,<47" pytest && python -m pytest -q tests_engine
 ```
+
+### 9f. Live movement and corrected classification (02:45Z)
+
+The federation bus is live, so a PR count is only valid with a timestamp. Between the §9d census (02:15Z, 283
+open) and this one (02:45Z, **280** open), the peer session:
+
+- **merged** `Icarus-engine#137` (02:02:45Z) and `Icarus-engine#292` (02:04:15Z) — Engine `main` advanced
+  from `3abe9f08` to `41b52e9e`;
+- **closed without merging** `Icarus-engine#173` (02:10:01Z) and `#167` (02:10:04Z);
+- **opened** `Icarus-engine#293` "Never skip a peer-heartbeat entry point that occupies the chain queue"
+  (`codebuff/peer-heartbeat-noskip` → `main`, head `476c6679`), non-draft, **12/12 checks green, clean merge**.
+
+So Engine is 5 open (was 8), and the totals are 280 = 194 (cash-flow-) + 40 (umbra) + 24 (owner-actions) +
+11 (more-instructions) + 5 (Engine) + 2 (builds) + 2 (ideas-reality) + 1 (Icarus) + 1 (divine). Every line equals
+both the page `openCount` and the REST open list at 02:45Z.
+
+**The classification is corrected, not just recounted.** Measured this pass by merging each non-draft PR head into
+current `origin/main` locally and running the real CI steps:
+
+| classification | count | PRs |
+|---|---|---|
+| ready (clean merge + all checks green + fresh) | **1** | `Icarus-engine#293` |
+| stale but mergeable, green | **1** | `cash-flow-#144` (24 d, 4/4) |
+| green on merge, red CI is stale (last run 2026-10-16/17) | **4** | `icarus-owner-actions#44`, `#43`, `#42`, `#41` |
+| conflicting | **5** | `icarus-owner-actions#28`; `more-instructions…#74`, `#68`, `#65`, `#62` |
+| mergeable, no checks at all | **1** | `icarus-owner-actions#7` (56 d) |
+| draft | **268** | per repo: 193 / 40 / 18 / 7 / 4 / 2 / 2 / 1 / 1 |
+
+1 + 1 + 4 + 5 + 1 + 268 = 280. **The "5 failing checks" bucket from §9d is withdrawn:** the four owner-actions
+reds are stale runs whose validator error (`unknown event type None: coordination/events/2026/10/16/…-claim.json`) no
+longer exists on `main`, and on the merged tree every contract step passes (validate 425–428 events valid, compile ok,
+33 coordination + 23 mission tests OK). `more-instructions#62`'s two red `validate` runs do not reproduce on its own
+head either. No non-draft PR is red on its current merged state, and only `#293` is ready.
+
+Actionable detail, per-PR commands and conflict hunks: `coordination/CODEX_PR_WORK_QUEUE_20261203.md`. Machine-readable
+record of all 280 (repo, number, title, branch, base, head, updated, age, classification, evidence):
+`coordination/pr-census-20261203.json`. The gate search of §9d remains a measured negative; the owner action is still
+to fund the primary Databento cap. Nothing was merged, marked ready, closed or re-run by this session.
