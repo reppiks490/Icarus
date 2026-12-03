@@ -70,7 +70,7 @@
     el('li','Run the installer from PowerShell with the local ICARUS URL, one-time code and exact account name. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/codex/six-firms-icarus-20261203/integration/mffu-ninjatrader/';
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/';
   for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));

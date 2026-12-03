@@ -109,8 +109,12 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             page.route(base + "/admin/mffu-bridge/pair", pair_route)
             page.goto(base + "/connections", wait_until="load")
             page.get_by_text("Owner setup for NinjaTrader Desktop").click()
-            assert page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href").endswith("/IcarusMffuBridge.cs")
-            assert page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href").endswith("/Install-IcarusMffuBridge.ps1")
+            addon_href = page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href")
+            installer_href = page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href")
+            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in addon_href
+            assert addon_href.endswith("/IcarusMffuBridge.cs")
+            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in installer_href
+            assert installer_href.endswith("/Install-IcarusMffuBridge.ps1")
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
             page.locator('[name="size"]').select_option("50000")
