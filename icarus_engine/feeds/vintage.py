@@ -14,6 +14,7 @@ import os
 import sqlite3
 import time
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Iterable
 
 from ..pine.timeframe import Bar
@@ -56,7 +57,76 @@ def verify_vintage_ledger(root: str) -> dict:
             "errors": ["market-data vintage ledger does not exist"],
             "note": "No integrity claim is made for absent provenance.",
         }
-    return MarketDataVintageLedger(root).verify_chain()
+    try:
+        con = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True, timeout=10)
+    except sqlite3.Error as exc:
+        return {
+            "status": "INVALID",
+            "ledger_path": path,
+            "errors": [f"market-data vintage ledger cannot be opened read-only: {exc}"],
+            "note": "No integrity claim is made for an unreadable ledger.",
+        }
+    try:
+        with con:
+            tables = {
+                str(row[0])
+                for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            }
+            if not {"ingest_batches", "bar_observations"} & tables:
+                if {"ledger_chain", "ledger_meta"} & tables:
+                    return {
+                        "status": "INVALID",
+                        "ledger_path": path,
+                        "errors": ["market-data vintage source tables are missing"],
+                        "note": "No integrity claim is made for a chain without its source rows.",
+                    }
+                return {
+                    "status": "EMPTY",
+                    "ledger_path": path,
+                    "chain_entries": 0,
+                    "batch_count": 0,
+                    "observation_count": 0,
+                    "legacy_unchained": 0,
+                    "last_chain_sha256": None,
+                    "errors": [],
+                    "note": "The database contains no market-data vintage tables.",
+                }
+            chain_tables = {"ledger_chain", "ledger_meta"} & tables
+            if chain_tables and chain_tables != {"ledger_chain", "ledger_meta"}:
+                return {
+                    "status": "INVALID",
+                    "ledger_path": path,
+                    "errors": ["market-data vintage chain schema is incomplete"],
+                    "note": "No integrity claim is made for a partial chain schema.",
+                }
+            if not chain_tables:
+                batch_count = con.execute(
+                    "SELECT COUNT(*) FROM ingest_batches"
+                ).fetchone()[0] if "ingest_batches" in tables else 0
+                observation_count = con.execute(
+                    "SELECT COUNT(*) FROM bar_observations"
+                ).fetchone()[0] if "bar_observations" in tables else 0
+                return {
+                    "status": "UNVERIFIED_LEGACY" if batch_count or observation_count else "EMPTY",
+                    "ledger_path": path,
+                    "chain_entries": 0,
+                    "batch_count": batch_count,
+                    "observation_count": observation_count,
+                    "legacy_unchained": batch_count + observation_count,
+                    "last_chain_sha256": None,
+                    "errors": [],
+                    "note": "Rows predate the hash chain; verification did not modify the ledger.",
+                }
+            return MarketDataVintageLedger._verify_connection(con, path)
+    except sqlite3.DatabaseError as exc:
+        return {
+            "status": "INVALID",
+            "ledger_path": path,
+            "errors": [f"market-data vintage ledger cannot be read: {exc}"],
+            "note": "No integrity claim is made for an unreadable ledger.",
+        }
+    finally:
+        con.close()
 
 
 class MarketDataVintageLedger:
@@ -126,6 +196,11 @@ class MarketDataVintageLedger:
                     UNIQUE(entity_kind, entity_id)
                 );
 
+                CREATE TABLE IF NOT EXISTS ledger_meta (
+                    key TEXT PRIMARY KEY,
+                    value TEXT
+                );
+
                 CREATE TRIGGER IF NOT EXISTS ingest_batches_no_update
                     BEFORE UPDATE ON ingest_batches
                     BEGIN SELECT RAISE(ABORT, 'immutable ingest batch'); END;
@@ -152,17 +227,38 @@ class MarketDataVintageLedger:
                     BEGIN SELECT RAISE(ABORT, 'immutable legacy marker'); END;
                 """
             )
-            chain_count = con.execute("SELECT COUNT(*) FROM ledger_chain").fetchone()[0]
-            if chain_count == 0:
-                # A ledger created before the chain existed must remain readable,
-                # but its old rows can never become chain-verified retroactively.
+            marker = con.execute(
+                "SELECT value FROM ledger_meta WHERE key='chain_started'"
+            ).fetchone()
+            if marker is None:
+                chain_count = con.execute("SELECT COUNT(*) FROM ledger_chain").fetchone()[0]
+                if chain_count:
+                    last = con.execute(
+                        "SELECT seq, chain_sha256 FROM ledger_chain ORDER BY seq DESC LIMIT 1"
+                    ).fetchone()
+                    head_seq, head_sha = int(last[0]), str(last[1])
+                else:
+                    # A ledger created before the chain existed must remain readable,
+                    # but its old rows can never become chain-verified retroactively.
+                    con.execute(
+                        "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
+                        "SELECT 'BATCH', batch_id FROM ingest_batches"
+                    )
+                    con.execute(
+                        "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
+                        "SELECT 'OBSERVATION', observation_id FROM bar_observations"
+                    )
+                    head_seq, head_sha = 0, None
                 con.execute(
-                    "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
-                    "SELECT 'BATCH', batch_id FROM ingest_batches"
+                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('chain_started', '1')"
                 )
                 con.execute(
-                    "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
-                    "SELECT 'OBSERVATION', observation_id FROM bar_observations"
+                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_seq', ?)",
+                    (str(head_seq),),
+                )
+                con.execute(
+                    "INSERT OR REPLACE INTO ledger_meta(key, value) VALUES ('head_sha256', ?)",
+                    (head_sha,),
                 )
 
     @staticmethod
@@ -228,10 +324,22 @@ class MarketDataVintageLedger:
         recorded_ns: int,
     ) -> str:
         payload_sha256 = _canonical_hash(dict(payload))
+        meta = dict(
+            con.execute("SELECT key, value FROM ledger_meta WHERE key IN ('head_seq','head_sha256')")
+        )
+        if "head_seq" not in meta:
+            raise ValueError("market-data vintage chain head marker is missing")
+        head_seq = int(meta["head_seq"])
+        head_sha256 = meta.get("head_sha256")
         previous = con.execute(
             "SELECT seq, chain_sha256 FROM ledger_chain ORDER BY seq DESC LIMIT 1"
         ).fetchone()
-        seq = 1 if previous is None else int(previous[0]) + 1
+        if previous is None:
+            if head_seq != 0 or head_sha256 is not None:
+                raise ValueError("market-data vintage chain is missing its recorded head")
+        elif int(previous[0]) != head_seq or str(previous[1]) != head_sha256:
+            raise ValueError("market-data vintage chain head does not match its last entry")
+        seq = head_seq + 1
         prev_chain_sha256 = None if previous is None else str(previous[1])
         chain_sha256 = _canonical_hash(
             {
@@ -254,6 +362,12 @@ class MarketDataVintageLedger:
                 seq, entity_kind, entity_id, payload_sha256,
                 prev_chain_sha256, chain_sha256, recorded_ns,
             ),
+        )
+        con.execute(
+            "UPDATE ledger_meta SET value=? WHERE key='head_seq'", (str(seq),)
+        )
+        con.execute(
+            "UPDATE ledger_meta SET value=? WHERE key='head_sha256'", (chain_sha256,)
         )
         return chain_sha256
 
@@ -418,36 +532,41 @@ class MarketDataVintageLedger:
         does not prove that an external attacker did not replace the whole database,
         and it does not prove venue publication or trading authority.
         """
-        errors: list[str] = []
         with self._connect() as con:
-            batches = {
-                str(row[0]): row
-                for row in con.execute(
-                    "SELECT batch_id, observed_ns, source_sha256, source_kind, "
-                    "source_path, symbol, minutes, row_count FROM ingest_batches"
-                )
-            }
-            observations = {
-                str(row[0]): row
-                for row in con.execute(
-                    "SELECT observation_id, batch_id, symbol, minutes, event_ts, "
-                    "observed_ns, disposition, value_sha256, open, high, low, close, "
-                    "volume, supersedes_observation_id FROM bar_observations"
-                )
-            }
-            chain = list(
-                con.execute(
-                    "SELECT seq, entity_kind, entity_id, payload_sha256, "
-                    "prev_chain_sha256, chain_sha256, recorded_ns "
-                    "FROM ledger_chain ORDER BY seq"
-                )
+            return self._verify_connection(con, self.path)
+
+    @classmethod
+    def _verify_connection(cls, con: sqlite3.Connection, path: str) -> dict:
+        errors: list[str] = []
+        batches = {
+            str(row[0]): row
+            for row in con.execute(
+                "SELECT batch_id, observed_ns, source_sha256, source_kind, "
+                "source_path, symbol, minutes, row_count FROM ingest_batches"
             )
-            legacy = {
-                (str(kind), str(entity_id))
-                for kind, entity_id in con.execute(
-                    "SELECT entity_kind, entity_id FROM legacy_entities"
-                )
-            }
+        }
+        observations = {
+            str(row[0]): row
+            for row in con.execute(
+                "SELECT observation_id, batch_id, symbol, minutes, event_ts, "
+                "observed_ns, disposition, value_sha256, open, high, low, close, "
+                "volume, supersedes_observation_id FROM bar_observations"
+            )
+        }
+        chain = list(
+            con.execute(
+                "SELECT seq, entity_kind, entity_id, payload_sha256, "
+                "prev_chain_sha256, chain_sha256, recorded_ns "
+                "FROM ledger_chain ORDER BY seq"
+            )
+        )
+        legacy = {
+            (str(kind), str(entity_id))
+            for kind, entity_id in con.execute(
+                "SELECT entity_kind, entity_id FROM legacy_entities"
+            )
+        }
+        meta = {str(key): value for key, value in con.execute("SELECT key, value FROM ledger_meta")}
 
         chained: set[tuple[str, str]] = set()
         previous_chain = None
@@ -468,7 +587,7 @@ class MarketDataVintageLedger:
             if kind == "BATCH":
                 source = batches.get(str(entity_id))
                 if source is not None:
-                    payload = self._batch_payload(
+                    payload = cls._batch_payload(
                         batch_id=str(source[0]), observed_ns=int(source[1]),
                         source_sha256=str(source[2]), source_kind=str(source[3]),
                         source_path=str(source[4]), symbol=str(source[5]),
@@ -477,7 +596,7 @@ class MarketDataVintageLedger:
             elif kind == "OBSERVATION":
                 source = observations.get(str(entity_id))
                 if source is not None:
-                    payload = self._observation_payload(
+                    payload = cls._observation_payload(
                         observation_id=str(source[0]), batch_id=str(source[1]),
                         symbol=str(source[2]), minutes=int(source[3]),
                         event_ts=int(source[4]), observed_ns=int(source[5]),
@@ -509,6 +628,23 @@ class MarketDataVintageLedger:
                 errors.append(f"chain row {seq}: chain digest mismatch")
             previous_chain = str(chain_sha256)
 
+        head_seq_text = meta.get("head_seq")
+        head_sha = meta.get("head_sha256")
+        if head_seq_text is None:
+            errors.append("chain head marker is missing")
+        else:
+            try:
+                head_seq = int(head_seq_text)
+            except (TypeError, ValueError):
+                errors.append("chain head sequence is invalid")
+            else:
+                if head_seq != len(chain):
+                    errors.append(
+                        f"chain head records {head_seq} entries but {len(chain)} remain"
+                    )
+                if previous_chain != head_sha:
+                    errors.append("chain head digest does not match the last remaining entry")
+
         legacy_count = 0
         for kind, rows in (("BATCH", batches), ("OBSERVATION", observations)):
             for entity_id in rows:
@@ -529,12 +665,13 @@ class MarketDataVintageLedger:
             status = "VALID"
         return {
             "status": status,
-            "ledger_path": self.path,
+            "ledger_path": path,
             "chain_entries": len(chain),
             "batch_count": len(batches),
             "observation_count": len(observations),
             "legacy_unchained": legacy_count,
             "last_chain_sha256": previous_chain,
+            "recorded_head_sha256": head_sha,
             "errors": errors,
             "note": (
                 "Append-only chain integrity only; this does not prove venue "

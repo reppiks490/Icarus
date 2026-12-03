@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 from icarus_engine.cli import main as engine_main
 from icarus_engine.feeds.vintage import ledger_path, verify_vintage_ledger
@@ -12,6 +13,34 @@ _CSV = (
     "2026-09-14T13:30:00Z,24700,24701,24699,24700.5,4\n"
     "2026-09-14T13:31:00Z,24700.5,24702,24700,24701,5\n"
 )
+
+
+def _write_legacy_ledger(tmp_path):
+    path = Path(ledger_path(str(tmp_path)))
+    path.parent.mkdir(parents=True)
+    with sqlite3.connect(path) as con:
+        con.executescript(
+            """
+            CREATE TABLE ingest_batches (
+                batch_id TEXT PRIMARY KEY, observed_ns INTEGER NOT NULL,
+                source_sha256 TEXT NOT NULL, source_kind TEXT NOT NULL,
+                source_path TEXT NOT NULL, symbol TEXT NOT NULL,
+                minutes INTEGER NOT NULL, row_count INTEGER NOT NULL
+            );
+            CREATE TABLE bar_observations (
+                observation_id TEXT PRIMARY KEY, batch_id TEXT NOT NULL,
+                symbol TEXT NOT NULL, minutes INTEGER NOT NULL,
+                event_ts INTEGER NOT NULL, observed_ns INTEGER NOT NULL,
+                disposition TEXT NOT NULL, value_sha256 TEXT NOT NULL,
+                open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL,
+                close REAL NOT NULL, volume REAL NOT NULL,
+                supersedes_observation_id TEXT
+            );
+            INSERT INTO ingest_batches VALUES ('b1', 1, 'sha256:x', 'OWNER_CSV', 'old.csv', 'NQ', 1, 1);
+            INSERT INTO bar_observations VALUES ('o1', 'b1', 'NQ', 1, 100, 1, 'FIRST_CAPTURED', 'sha256:y', 1, 2, 0.5, 1.5, 1, NULL);
+            """
+        )
+    return path
 
 
 def test_ingest_creates_append_only_market_data_observation_ledger(tmp_path):
@@ -73,6 +102,24 @@ def test_vintage_chain_rejects_a_missing_chain_entry(tmp_path):
     assert any("unchained OBSERVATION" in error for error in report["errors"])
 
 
+def test_vintage_chain_rejects_tail_truncation(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    with sqlite3.connect(ledger_path(str(tmp_path))) as con:
+        con.execute("DROP TRIGGER bar_observations_no_delete")
+        con.execute("DROP TRIGGER ledger_chain_no_delete")
+        con.execute(
+            "DELETE FROM bar_observations WHERE event_ts=(SELECT MAX(event_ts) FROM bar_observations)"
+        )
+        con.execute("DELETE FROM ledger_chain WHERE seq=(SELECT MAX(seq) FROM ledger_chain)")
+
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("chain head records" in error for error in report["errors"])
+
+
 def test_vintage_chain_preserves_revisions_and_deduplicates_the_same_source(tmp_path):
     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
     src.write_text(_CSV, encoding="utf-8")
@@ -99,7 +146,7 @@ def test_vintage_chain_preserves_revisions_and_deduplicates_the_same_source(tmp_
     assert report["chain_entries"] == 6  # two batches + four observations
 
 
-def test_vintage_legacy_rows_are_never_silently_upgraded_to_verified(tmp_path):
+def test_vintage_full_chain_erasure_is_invalid_not_legacy(tmp_path):
     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
     src.write_text(_CSV, encoding="utf-8")
     ingest_file(str(src), root=str(tmp_path))
@@ -109,9 +156,62 @@ def test_vintage_legacy_rows_are_never_silently_upgraded_to_verified(tmp_path):
         con.execute("DELETE FROM ledger_chain")
 
     report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("chain head records" in error for error in report["errors"])
+
+
+def test_true_legacy_ledger_is_not_modified_or_promoted(tmp_path):
+    path = _write_legacy_ledger(tmp_path)
+
+    report = verify_vintage_ledger(str(tmp_path))
     assert report["status"] == "UNVERIFIED_LEGACY"
-    assert report["legacy_unchained"] == 3
-    assert report["last_chain_sha256"] is None
+    assert report["legacy_unchained"] == 2
+    with sqlite3.connect(path) as con:
+        tables = {str(row[0]) for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "ledger_chain" not in tables
+    assert "ledger_meta" not in tables
+
+
+def test_mixed_legacy_and_new_rows_are_reported_as_legacy(tmp_path):
+    _write_legacy_ledger(tmp_path)
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "UNVERIFIED_LEGACY"
+    assert report["legacy_unchained"] == 2
+    assert report["chain_entries"] == 3
+    assert report["errors"] == []
+
+
+def test_empty_existing_ledger_verifies_as_empty(tmp_path):
+    from icarus_engine.feeds.vintage import MarketDataVintageLedger
+
+    MarketDataVintageLedger(str(tmp_path))
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "EMPTY"
+    assert report["chain_entries"] == 0
+
+
+def test_partial_chain_schema_and_source_loss_fail_closed(tmp_path):
+    src = tmp_path / "CME_MINI_NQ1!, 1.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ingest_file(str(src), root=str(tmp_path))
+    path = ledger_path(str(tmp_path))
+
+    with sqlite3.connect(path) as con:
+        con.execute("DROP TABLE ledger_meta")
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("schema is incomplete" in error for error in report["errors"])
+
+    with sqlite3.connect(path) as con:
+        con.execute("DROP TABLE bar_observations")
+        con.execute("DROP TABLE ingest_batches")
+    report = verify_vintage_ledger(str(tmp_path))
+    assert report["status"] == "INVALID"
+    assert any("source tables are missing" in error for error in report["errors"])
 
 
 def test_vintage_missing_ledger_is_not_created_by_verification(tmp_path):
@@ -130,3 +230,14 @@ def test_cli_vintage_verify_returns_nonzero_for_tampering(tmp_path):
         con.execute("DROP TRIGGER bar_observations_no_update")
         con.execute("UPDATE bar_observations SET volume=volume+1")
     assert engine_main(["vintage-verify", "--root", str(tmp_path)]) == 1
+
+
+def test_cli_vintage_verify_reports_a_corrupt_database(tmp_path, capsys):
+    path = Path(ledger_path(str(tmp_path)))
+    path.parent.mkdir(parents=True)
+    path.write_text("not a database", encoding="utf-8")
+
+    assert engine_main(["vintage-verify", "--root", str(tmp_path)]) == 1
+    output = capsys.readouterr().out
+    assert '"status": "INVALID"' in output
+    assert "cannot be" in output
