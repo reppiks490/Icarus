@@ -1759,6 +1759,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._send(200, (html_path.parent / "workspace-client.js").read_bytes(), "text/javascript")
             if p.path == "/workspace-ui.js":
                 return self._send(200, (html_path.parent / "workspace-ui.js").read_bytes(), "text/javascript")
+            if p.path == "/propfirm-status-ui.js":
+                return self._send(200, (html_path.parent / "propfirm-status-ui.js").read_bytes(), "text/javascript")
             if p.path == "/workspace-evidence-ui.js":
                 return self._send(200, (html_path.parent / "workspace-evidence-ui.js").read_bytes(), "text/javascript")
             if p.path == "/research-ui.js":
