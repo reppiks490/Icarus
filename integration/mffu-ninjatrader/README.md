@@ -27,6 +27,13 @@ The port must match the local ICARUS server. Pairing codes expire after five min
 - The exact MFFU account agreement, account stage, selected add-ons and current rules must be checked against the connected account.
 - Account identity is owner-attested; ICARUS does not receive firm-side proof of identity.
 - Per-contract margin and asset eligibility are not verified from the account snapshot.
+- ICARUS does not yet apply the MFFU news window and conduct rules to every new order. MFFU requires no open orders or positions from two minutes before through two minutes after releases; Tier 1 restrictions also depend on plan and stage.
 - The AddOn has not been compiled against the account owner's installed NinjaTrader SDK or tested against an MFFU account.
+
+## MFFU account-owner requirements
+
+MFFU requires the account owner alone to trade the account and prohibits using a device shared with another trader. The owner must connect and operate ICARUS on their own computer; do not share the account login, device, or trading operation. MFFU permits automated strategies tailored to the owner's settings only when they do not exploit simulated fills; high-frequency trading is prohibited. Copy trading other traders and hedging are also prohibited.
+
+Sources: [MFFU account-owner and shared-device rule](https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account), [automated trading and conduct rules](https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices), [news trading policy](https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy).
 
 Do not infer that telemetry connectivity means trading is authorized. New MFFU intents and broker arming remain blocked until those items are qualified.

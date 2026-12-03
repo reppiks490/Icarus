@@ -458,7 +458,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -483,7 +487,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -511,7 +519,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -539,7 +551,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -565,7 +581,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -592,7 +612,11 @@
       "confirmed_source_clauses": [
         "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
         "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
-        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
@@ -619,7 +643,11 @@
       "confirmed_source_clauses": [
         "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
         "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
-        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
@@ -646,7 +674,11 @@
       "confirmed_source_clauses": [
         "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
         "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
-        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
@@ -673,7 +705,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -698,7 +734,11 @@
       ],
       "confirmed_source_clauses": [
         "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
       "new_intents_blocked": true,
@@ -2080,7 +2120,11 @@
       "automation_status": "NOT_VERIFIED",
       "confirmed_restrictions": [
         "Signature 5K effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+        "Only the account owner may trade; shared devices and allowing another person to trade the account are prohibited.",
+        "High-frequency trading and strategies exploiting simulated fills are prohibited; automated strategies must use the trader's own settings.",
+        "No open orders or positions are allowed from two minutes before through two minutes after any news release; Tier 1 restrictions vary by account type and stage.",
+        "Copy-trading other traders and hedging positions in the same underlying are prohibited."
       ],
       "source_review": [
         {
@@ -2201,6 +2245,27 @@
           "final_url": "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide",
           "retrieved_at_utc": "2026-12-03T16:00:00+00:00",
           "coverage": "Current official Signature plans page read; account-specific agreements and Hyperprop order route not verified"
+        },
+        {
+          "id": "official-owner-only-device",
+          "url": "https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Account owner must be sole trader; shared devices prohibited."
+        },
+        {
+          "id": "official-automated-conduct",
+          "url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Automation, HFT, simulated-fill, copy-trading and hedging policy read."
+        },
+        {
+          "id": "official-news-window",
+          "url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Two-minute news window and Tier 1 stage restrictions read."
         }
       ],
       "faq_coverage_complete": false,

@@ -164,7 +164,15 @@
         el('p',policy.explanation||'Rule scope is not yet verified.'));
       const blockers=el('ul');
       for(const clause of [...(policy.unknown_clauses||[]),...(policy.unsupported_clauses||[])]) blockers.append(el('li',clause));
-      card.append(blockers); rulePanel.append(card);
+      card.append(blockers);
+      const confirmedClauses=policy.confirmed_source_clauses||[];
+      if(confirmedClauses.length) {
+        card.append(el('p','Confirmed from current firm sources:'));
+        const confirmed=el('ul');
+        for(const clause of confirmedClauses) confirmed.append(el('li',clause));
+        card.append(confirmed);
+      }
+      rulePanel.append(card);
     }
     if(!policies.length) rulePanel.append(el('p','No verified rule record matches the selected six firms. New intents stay blocked.'));
     for(const row of data.connections||[]) {
