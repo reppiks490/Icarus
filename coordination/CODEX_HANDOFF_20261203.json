@@ -1,0 +1,454 @@
+{
+  "schema_version": "icarus-codex-handoff-v1",
+  "generated_at_utc": "2026-12-03T05:32:50Z",
+  "owner": "Codebuff (Freebuff)",
+  "sessions": [
+    "freebuff-20261201-integration-worker-4",
+    "freebuff-20261203-exhaustive-evolution"
+  ],
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "head": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
+  "code_head": "171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8",
+  "integration_start": "fe4c2456",
+  "commit_count": 40,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "execution_authorized": false,
+  "live_broker_arming": "disabled",
+  "read_first": [
+    "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md",
+    "docs/integration/ULTRA_INTEGRATION_20261201/INTEGRATION_PLAN.md",
+    "coordination/bus/summaries/freebuff-20261203-exhaustive-evolution.json",
+    "coordination/bus/events/2026/12/03/freebuff-20261203-exhaustive-evolution/20261203T052815Z-complete-parallel-hardening.json",
+    "AGENTS.md"
+  ],
+  "workstreams": [
+    {
+      "id": "integration-audit",
+      "summary": "Read-only campaign auditor, conflict/terminality/authority gates, receipt/index/refs tooling, and integration packet.",
+      "paths": [
+        "icarus_control/integration_audit/",
+        "tests_engine/test_integration_audit.py",
+        "tests_engine/test_integration_audit_edges.py",
+        "tests_engine/test_refs.py",
+        "docs/integration/ULTRA_INTEGRATION_20261201/"
+      ]
+    },
+    {
+      "id": "bridge-safety",
+      "summary": "Redaction/auth boundaries, finite alert parsing, live stop/TP ownership, bracket partial coverage, failed replacement recovery, residual/flat cleanup.",
+      "paths": [
+        "icarus_bridge/executor.py",
+        "icarus_bridge/models.py",
+        "icarus_bridge/privacy.py",
+        "icarus_bridge/webhook.py",
+        "icarus_bridge/brokers/alpaca_broker.py",
+        "tests_engine/test_bridge_execution_safety.py",
+        "tests_engine/test_bridge_security.py"
+      ]
+    },
+    {
+      "id": "feed-event-trainer",
+      "summary": "Session-aware native/aggregated bars, Yahoo stale/non-finite rejection, CSV fail-closed freshness, asset-aware events, replayed trainer evidence.",
+      "paths": [
+        "icarus_engine/feeds/",
+        "icarus_engine/events/",
+        "icarus_engine/trainers/",
+        "icarus_engine/audit/",
+        "tests_engine/test_bars.py",
+        "tests_engine/test_yahoo_bars.py",
+        "tests_engine/test_events.py"
+      ]
+    },
+    {
+      "id": "workspace-final-pass",
+      "summary": "Exact busy-409 scoped retry, browser synchronization, final stop-side/visibility/bracket-ownership checks, legacy epoch fixture.",
+      "paths": [
+        "icarus_engine/workspace-client.js",
+        "tests_engine/test_workspace_client.py",
+        "tests_engine/test_workspace_dashboard_browser.py",
+        "tests_engine/test_workspace_power_browser.py",
+        "tests_engine/_futures_regression_legacy.py"
+      ]
+    }
+  ],
+  "verification": {
+    "current_focused": [
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py tests_engine/test_refs.py",
+        "result": "70 passed in 3.41s"
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_bridge.py tests_engine/test_bridge_security.py tests_engine/test_bridge_execution_safety.py tests_engine/test_bars.py tests_engine/test_yahoo_bars.py tests_engine/test_events.py tests_engine/test_workspace_client.py",
+        "result": "155 passed in 12.10s"
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_integration_audit.py tests_engine/test_integration_audit_edges.py tests_engine/test_refs.py tests_engine/test_bridge.py tests_engine/test_bridge_security.py tests_engine/test_bridge_execution_safety.py tests_engine/test_bars.py tests_engine/test_yahoo_bars.py tests_engine/test_events.py tests_engine/test_workspace_client.py",
+        "result": "225 passed in 17.36s"
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_futures.py::test_yahoo_parser_drops_nulls_quote_rows_and_placeholders",
+        "result": "passed after fixture correction"
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_slots_2_4.py tests_engine/test_xgb_slot1.py tests_engine/test_metrics_contract.py tests_engine/test_review_fixes.py tests_engine/test_databento.py tests_engine/test_audit.py",
+        "result": "196 passed in 59.51s"
+      }
+    ],
+    "earlier_parallel": [
+      {
+        "date": "2026-12-02",
+        "result": "204 passed, 104 skipped, 54 subtests passed",
+        "reproducible": false,
+        "note": "Historical session log; exact command and revision were not retained. Not acceptance evidence."
+      },
+      {
+        "date": "2026-12-02",
+        "result": "88 browser tests passed",
+        "reproducible": false,
+        "note": "Historical session log; exact commit and command were not retained. Not acceptance evidence."
+      }
+    ],
+    "full_suite": {
+      "revision": "49a9e34f",
+      "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider --maxfail=5",
+      "result": "4292 passed, 157 skipped, 5 failed, 113 subtests passed in 2512.31s",
+      "stop_reason": "maxfail reached after 5 failures; approximately 92% of the run completed; later tests unexecuted",
+      "observed_failures_only": true,
+      "later_failures_unknown": true,
+      "rerun_at_final_head": false
+    }
+  },
+  "known_failures": [
+    {
+      "test": "tests_engine/test_futures.py::test_yahoo_parser_drops_nulls_quote_rows_and_placeholders",
+      "status": "fixed and focused-passing at 171d4edd after correcting the legacy fixture",
+      "cause": "legacy fixture used pre-2000 synthetic epochs after production validation tightened"
+    },
+    {
+      "test": "tests_engine/test_restart_defaults.py::test_verified_helper_can_capture_before_checkout_and_apply_on_actual_python310[--capture-current]",
+      "status": "open",
+      "cause": "Python 3.10 ZoneInfoNotFoundError America/New_York"
+    },
+    {
+      "test": "tests_engine/test_restart_defaults.py::test_verified_helper_can_capture_before_checkout_and_apply_on_actual_python310[--prepare]",
+      "status": "open",
+      "cause": "Python 3.10 ZoneInfoNotFoundError America/New_York"
+    },
+    {
+      "test": "tests_engine/test_workspace_power_browser.py::test_starting_and_stopping_wait_for_real_http_readback",
+      "status": "open order-dependent failure",
+      "cause": "fails in full suite, passes in small pair; fixture/global isolation unresolved"
+    },
+    {
+      "test": "tests_engine/test_workspace_power_browser.py::test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback",
+      "status": "open order-dependent failure",
+      "cause": "fails after any preceding workspace test, passes alone; boundary wait added but isolation unresolved"
+    }
+  ],
+  "blockers": [
+    "Canonical reppiks490/icarus-owner-actions bus unreachable; records are LOCAL_MIRROR_ONLY",
+    "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
+    "Engine repository unreachable; no current Engine manifest/freshness claim made",
+    "SCIENCE absent, not passing; DATA and RELIABILITY merge-held at the packet snapshot",
+    "Full suite not green at final head; exact failures above"
+  ],
+  "next_actions": [
+    "Reproduce and fix the power-browser order-dependent isolation without skipping or weakening assertions",
+    "Rerun the full suite at the final head in a Python 3.10 tzdata + Chromium environment without --maxfail",
+    "Revalidate the integration packet and receipt before any merge",
+    "Do not merge, push, arm live brokers, read credentials, call providers, or restart the runtime without owner authorization"
+  ],
+  "commits": [
+    {
+      "sha": "fe4c2456d1fdf63b70b6f385fef0eb011846d81c",
+      "short_sha": "fe4c2456",
+      "date": "2026-12-01",
+      "subject": "Add the integration audit packet for the multi-worker campaign",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "bc27c7cdc004b8dc22eba4ab962b445949333958",
+      "short_sha": "bc27c7cd",
+      "date": "2026-12-01",
+      "subject": "Reconcile all three campaign lanes and close the pass-1 gaps",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "06ab7310fc92f391f9b029e431618c89af4660d4",
+      "short_sha": "06ab7310",
+      "date": "2026-12-01",
+      "subject": "Close the false-green paths an audit of the auditor found",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "17c29054c697974cc14e611064ee9998bef048ed",
+      "short_sha": "17c29054",
+      "date": "2026-12-01",
+      "subject": "Make the packet's exit status match the checks it prints",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "ff8475d39410520a8bec439ef9b27dbf8d77bde0",
+      "short_sha": "ff8475d3",
+      "date": "2026-12-02",
+      "subject": "Split the auditor and fold in the advanced main and bus reality",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "4cfa51365602ab996d9047a1e9e0f980e1f10b67",
+      "short_sha": "4cfa5136",
+      "date": "2026-12-02",
+      "subject": "Stop a sanctioned overlap and an abandoned lane from lying",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "c8b144bcdcc04575967d9681642b4cdfd983a089",
+      "short_sha": "c8b144bc",
+      "date": "2026-12-02",
+      "subject": "Make terminality one session fact, not a role-name accident",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "3309f2844863f4f38b631f9d019a7974fd258c6c",
+      "short_sha": "3309f284",
+      "date": "2026-12-02",
+      "subject": "Refuse to bless a completion with no evidence",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "8c890261ca54390ee4cbf0664c1cf88fd048be3c",
+      "short_sha": "8c890261",
+      "date": "2026-12-02",
+      "subject": "Re-pin DATA, audit the lead and Talos lanes, and recompute the bus",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "6dacaeef67a141a15db074db05626dd6f669946e",
+      "short_sha": "6dacaeef",
+      "date": "2026-12-02",
+      "subject": "Close two false-green audit paths and re-pin TALOS",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "28281d90e2c9871ef43fee3d6cebf52fc34cae1d",
+      "short_sha": "28281d90",
+      "date": "2026-12-02",
+      "subject": "Snapshot the moving lanes and fix two gate edge cases",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "aeca2879b955dee8f8f673cfb5bb2d275cdbf9f3",
+      "short_sha": "aeca2879",
+      "date": "2026-12-02",
+      "subject": "Make the reservation warning terminality aware and embed head pins",
+      "author": "Buffy (Freebuff)"
+    },
+    {
+      "sha": "3b5eb8bf553f4c8d4b27e48879406a3712279258",
+      "short_sha": "3b5eb8bf",
+      "date": "2026-12-01",
+      "subject": "Audit Icarus from its first commit and keep index paths portable",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "3e7cd7a1fd2465d9dfb8c3abc2db1e3f2957cccb",
+      "short_sha": "3e7cd7a1",
+      "date": "2026-12-01",
+      "subject": "Correct the lineage scope and make index paths cwd-invariant",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "86cdb8523ca54a76c4f3c2b0a2b19f13f3af2b19",
+      "short_sha": "86cdb852",
+      "date": "2026-12-01",
+      "subject": "Pin every downstream lineage count to the measured snapshot",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "20e43275b8d29088539e8777197b53762451edef",
+      "short_sha": "20e43275",
+      "date": "2026-12-01",
+      "subject": "Make the lineage records temporally honest",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "248876268d810d922a9bc5ea76e7a05633f5b621",
+      "short_sha": "24887626",
+      "date": "2026-12-01",
+      "subject": "Audit the 80 commits outside HEAD",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "13d6bc0ebf2974caed18a69ce0e2157d099821dc",
+      "short_sha": "13d6bc0e",
+      "date": "2026-12-01",
+      "subject": "Snapshot the out-of-HEAD refs on one clock",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "dd995d7c65ebcf4e454cd2ef92ee008c17174b0b",
+      "short_sha": "dd995d7c",
+      "date": "2026-12-01",
+      "subject": "Add a refs drift detector and refresh the snapshot",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "c0d996401bf5e8ab41d3728d6400978a11fb4ca3",
+      "short_sha": "c0d99640",
+      "date": "2026-12-01",
+      "subject": "Check cloud refs and fail refs cleanly",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "b62ed3f00dbdb56bfe263cc61a8c96fa647e1e6a",
+      "short_sha": "b62ed3f0",
+      "date": "2026-12-01",
+      "subject": "Keep the summary clock inside its completion time",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "78f89fa0d177ff244482b54b1a2fcac41a0e48ff",
+      "short_sha": "78f89fa0",
+      "date": "2026-12-01",
+      "subject": "Review the four unmerged lanes at file level",
+      "author": "reppiks490"
+    },
+    {
+      "sha": "e149944781849fbb3522b34f944e851494049149",
+      "short_sha": "e1499447",
+      "date": "2026-12-01",
+      "subject": "Run selected lane suites and record the blockers",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "7e85a2c8fc067d5e3e24d2c6ec9dd46c7514ad50",
+      "short_sha": "7e85a2c8",
+      "date": "2026-12-02",
+      "subject": "Verify lane fixes and make receipt terminality explicit",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "e5ef4b9fa5a21e4496d5fb8730b0564850803434",
+      "short_sha": "e5ef4b9f",
+      "date": "2026-12-02",
+      "subject": "Correct lane aggregates and stale owner evidence",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "19cf67f3f22fa05fa5b3fcdde9685fba56a066ef",
+      "short_sha": "19cf67f3",
+      "date": "2026-12-02",
+      "subject": "Harden bridge boundaries and event/trainer integrity",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "57cc84f96343cd17fea1b91f7ba195538ee6a3a1",
+      "short_sha": "57cc84f9",
+      "date": "2026-12-02",
+      "subject": "Harden alert parsing, feed freshness, and evidence replay",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "33558f29787c62be4ae4f04a4f20ccf82a7d65e7",
+      "short_sha": "33558f29",
+      "date": "2026-12-02",
+      "subject": "Close remaining bridge and evidence audit gaps",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "ad719d98e3c79763f1e43df870b373d5dd8044a0",
+      "short_sha": "ad719d98",
+      "date": "2026-12-02",
+      "subject": "Preserve exits through failed bridge actions",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "5510bef07575123f76745af97ad9e0d620873cc2",
+      "short_sha": "5510bef0",
+      "date": "2026-12-02",
+      "subject": "Keep bridge positions protected after failed replacements",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "0f84ff1b6d2d29d0ab6e6406e77aa8d56980457c",
+      "short_sha": "0f84ff1b",
+      "date": "2026-12-02",
+      "subject": "Harden mirror resizing and missing-stop recovery",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "93d570d543dbd7153453698332d00babe413aedb",
+      "short_sha": "93d570d5",
+      "date": "2026-12-02",
+      "subject": "Verify residual exits are gone before clearing flatten state",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "f42708f432513625905bd3cad9980270ab6049c1",
+      "short_sha": "f42708f4",
+      "date": "2026-12-02",
+      "subject": "Record local completion evidence for the exhaustive pass",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "7da2f1923d7cfeae2a50407a5610a2522297cb69",
+      "short_sha": "7da2f192",
+      "date": "2026-12-02",
+      "subject": "Close protection, feed, and workspace admission gaps",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "3c4d0a437b5e31b63359b0c00bbf1191bf1d162b",
+      "short_sha": "3c4d0a43",
+      "date": "2026-12-02",
+      "subject": "Verify protection and session policy at every read path",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "d0fd4f5fe29ad69c776a2587efa606b97b0a9432",
+      "short_sha": "d0fd4f5f",
+      "date": "2026-12-02",
+      "subject": "Require live bracket legs and recover failed stop updates",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "19f3a724b1c9b70f67c525a2622890091e5cd837",
+      "short_sha": "19f3a724",
+      "date": "2026-12-02",
+      "subject": "Verify stop side, visibility, and bracket leg ownership",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "49a9e34fee46a11d4c5396701ca29e46358e529c",
+      "short_sha": "49a9e34f",
+      "date": "2026-12-02",
+      "subject": "Cancel invalid bracket exits before covering exposure",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8",
+      "short_sha": "171d4edd",
+      "date": "2026-12-02",
+      "subject": "Keep regression epochs valid and wait for real power transitions",
+      "author": "Codebuff"
+    },
+    {
+      "sha": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
+      "short_sha": "b3d9c5e9",
+      "date": "2026-12-02",
+      "subject": "Record final parallel hardening evidence",
+      "author": "Codebuff"
+    }
+  ],
+  "superseded_outside_history": {
+    "sha": "6c377c33",
+    "subject": "Repair discovery-registry data readiness and adapter taxonomy",
+    "reverted_by": "368ca57f",
+    "note": "Reverted 34 seconds later; repair continued on the DATA lane and is not present in this branch HEAD."
+  },
+  "author_provenance": {
+    "Buffy (Freebuff)": 12,
+    "reppiks490": 10,
+    "Codebuff": 18
+  }
+}
