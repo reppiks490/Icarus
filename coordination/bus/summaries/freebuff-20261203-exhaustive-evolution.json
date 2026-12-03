@@ -1,0 +1,26 @@
+{
+  "schema_version": "icarus-coordination-summary-v2",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "completed_at_utc": "2026-12-03T03:34:58Z",
+  "result": "complete",
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "goal_result": "Completed an exhaustive bridge/feed/trainer integrity pass from 19cf67f3 through 93d570d5. The bridge now preserves or restores protective exits through rejected stop replacements, failed closes, failed resizes, partial bracket fills, and residual-order cancellation refusals; alert prices and stop geometry are finite; feed session buckets and duplicate handling are consistent; Yahoo quote arrays and stale metadata fail safe; event timestamps are strict; and qualification replay hashes include label timestamps. Execution remains paper/shadow only with execution_authorized=false. Three audits were run; all material audit findings were fixed and covered by focused regressions.",
+  "evidence": [
+    "Commits 57cc84f9, 33558f29, ad719d98, 5510bef0, 0f84ff1b, 93d570d5 on freebuff/icarus-integration-cross-agent-handoff",
+    "Final focused run: 88 passed across test_bridge_execution_safety, test_bridge, test_bridge_security, test_bars, test_events, test_yahoo_bars",
+    "Engine-focused run: 127 passed, 104 skipped, 48 subtests passed",
+    "Bridge focused runs: 39 then 42 tests passed; shadow-broker regressions cover rejected re-anchor, rejected new-stop restore, partial bracket cover, failed resize, failed entry stop flatten, and residual cancellation refusal",
+    "Full suite before the last bridge patch: 3944 passed, 156 skipped, 5 failed, 113 subtests passed; two failures are Python 3.10 ZoneInfo restart-default tests and three are Playwright workspace-dashboard browser tests",
+    "execution_authorized=false and paper/shadow mode unchanged; no broker arming, push, merge, or live restart performed",
+    "Canonical reppiks490/icarus-owner-actions and Engine repository were unreachable; this is a local mirror record"
+  ],
+  "residual_blockers": [
+    "Canonical coordination bus is unreachable from this workspace; records are LOCAL_MIRROR_ONLY",
+    "Icarus-engine repository is unreachable, so Engine-side manifests and freshness were not re-read",
+    "Full-suite failures: two Python 3.10 ZoneInfo America/New_York restart tests and three Playwright workspace-dashboard revision/disabled-option tests remain; they are not claimed as fixed",
+    "Full suite ran before the final small bridge patches; focused suites were rerun on the final head",
+    "No push or merge was performed"
+  ],
+  "execution_authorized": false
+}
