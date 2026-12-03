@@ -61,6 +61,8 @@
   const mffuPairCode = el('p', 'No MFFU bridge paired.', {role:'status','aria-live':'polite'});
   const mffuStatus = el('section', 'Refresh account status to load current MFFU rule preview and connection gates.', {'aria-label':'MFFU connection and rule status',role:'status','aria-live':'polite'});
   const mffuInstructions = el('p', 'MFFU login credentials are entered in NinjaTrader using the MFFU dashboard login. In NinjaTrader Desktop, configure My NinjaTrader and set Account Type to Simulation. ICARUS does not collect or store the MFFU password.');
+  const mffuLoginGuide=el('a','Official MFFU NinjaTrader login instructions',{href:'https://help.myfundedfutures.com/en/articles/10082979-ninjatrader-login-instructions',target:'_blank',rel:'noopener noreferrer'});
+  mffuInstructions.append(' ',mffuLoginGuide);
   const mffuSetup=el('details');
   mffuSetup.append(el('summary','Owner setup for NinjaTrader Desktop'));
   const mffuSteps=el('ol');

@@ -110,6 +110,8 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             page.route(base + "/admin/mffu-bridge/pair", pair_route)
             page.goto(base + "/connections", wait_until="load")
             page.get_by_text("Owner setup for NinjaTrader Desktop").click()
+            official_guide = page.get_by_role("link", name="Official MFFU NinjaTrader login instructions")
+            assert official_guide.get_attribute("href") == "https://help.myfundedfutures.com/en/articles/10082979-ninjatrader-login-instructions"
             owner_token_label = page.locator("label").filter(has=page.locator('[name="owner_token"]')).inner_text().lower()
             assert "local icarus owner/admin token" in owner_token_label
             assert "not an mffu or ninjatrader login" in owner_token_label
