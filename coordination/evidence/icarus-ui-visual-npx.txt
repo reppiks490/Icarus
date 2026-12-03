@@ -1,0 +1,6 @@
++ set -o pipefail; npx playwright install --with-deps chromium
+sudo: The "no new privileges" flag is set, which prevents sudo from running as root.
+sudo: If sudo is running in a container, you may need to adjust the container configuration to disable the flag.
+Failed to install browsers
+Error: Installation process exited with code: 1
+NPX_WITH_DEPS_EXIT=1

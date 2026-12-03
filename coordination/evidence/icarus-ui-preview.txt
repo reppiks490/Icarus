@@ -1,0 +1,2 @@
++ PYTHONPATH=. /tmp/venv/bin/python tests_engine/browser_preview_server.py > /tmp/icarus-ui-preview.log 2>&1 &
+PREVIEW_CURL_EXIT=0

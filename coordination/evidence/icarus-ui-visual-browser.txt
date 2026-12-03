@@ -1,0 +1,9 @@
++ PLAYWRIGHT_BROWSERS_PATH=/tmp/pw ICARUS_REQUIRE_WORKSPACE_BROWSER=1 pytest 4 browser files
+........................................................................ [ 76%]
+................s.....                                                   [100%]
+93 passed, 1 skipped in 314.82s (0:05:14)
+ROUTES_EXIT=0
++ pytest tests_engine/test_workspace_api.py -k real_browser/settings_/cached_page
+.....                                                                    [100%]
+5 passed, 137 deselected in 7.63s
+API_SEL_EXIT=0

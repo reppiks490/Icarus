@@ -1,0 +1,15 @@
++ npm install --no-save playwright
+
+added 2 packages in 1s
+NPM_EXIT=0
++ npx playwright install --with-deps chromium
+sudo: The "no new privileges" flag is set, which prevents sudo from running as root.
+sudo: If sudo is running in a container, you may need to adjust the container configuration to disable the flag.
+Failed to install browsers
+Error: Installation process exited with code: 1
+NPX_WITH_DEPS_EXIT=0
++ PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-npm npx playwright install chromium
+    at ChildProcess.<anonymous> (/workspace/chats/5c9b5e4115b40807a0a3b8c9/node_modules/playwright-core/lib/coreBundle.js:34127:32)
+    at ChildProcess.emit (node:events:514:28)
+    at ChildProcess._handle.onexit (node:internal/child_process:324:12)
+NPX_ROOTLESS_EXIT=0

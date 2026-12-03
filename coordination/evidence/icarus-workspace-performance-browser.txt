@@ -1,0 +1,7 @@
++ set -o pipefail; PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-npm npx playwright install chromium
+Error: Failed to download Chromium 141.0.7390.37 (playwright build v1194), caused by
+Error: Download failure, code=1
+    at ChildProcess.<anonymous> (/workspace/chats/5c9b5e4115b40807a0a3b8c9/node_modules/playwright-core/lib/server/registry/browserFetcher.js:94:32)
+    at ChildProcess.emit (node:events:514:28)
+    at ChildProcess._handle.onexit (node:internal/child_process:324:12)
+NPX_ROOTLESS_EXIT=1

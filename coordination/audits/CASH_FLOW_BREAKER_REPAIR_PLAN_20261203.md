@@ -357,6 +357,7 @@ is a product decision, not a gate repair. The gate itself needs no change for ei
 
 
 
+
 ## Linked repositories — post-install pass (2026-12-03, third pass)
 
 ### Discovery (unchanged)
@@ -365,54 +366,76 @@ No `.gitmodules`; `origin` only (`reppiks490/Icarus`, canonical); no sibling che
 repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sovereign-worlds`),
 `reppiks490/repos` excluded (REST path), all reachable; tips in `coordination/linked-repos-survey-20261203.json`.
 
-### The open item closed: Icarus's declared suite now passes after its own CI install
+### Icarus: the declared command now exits 0 on this branch's own tree
 
-- **The install was attempted first, verbatim**: `pip install -e ".[dev,ml,bridge,databento]"
-  "cryptography>=44,<47"` → **exit 0** (xgboost 3.4.1, databento 0.92.0, python-dotenv 1.2.4, mcp).
-  Log: `coordination/evidence/icarus-ci-install.txt` inside Icarus.
-- **Browser provisioning**: `python -m playwright install --with-deps chromium` → **exit 1** (`sudo: The "no
-  new privileges" flag is set…`, `Failed to install browsers`) recorded in
-  `coordination/evidence/icarus-playwright-install.txt`; the rootless equivalent
-  (`PLAYWRIGHT_BROWSERS_PATH=/tmp/pw … install chromium`) → **exit 0**, and
+- **The install was attempted first, verbatim** from `.github/workflows/test.yml`:
+  `pip install -e ".[dev,ml,bridge,databento]" "cryptography>=44,<47"` → **exit 0** (xgboost 3.4.1,
+  databento 0.92.0, python-dotenv 1.2.4, mcp). Log `coordination/evidence/icarus-ci-install.txt`.
+- **The declared run on this branch's tree**: `pytest tests_engine tests/test_provider_corpus_intake.py -q`
+  → **4421 passed, 20 skipped, 111 subtests passed, exit 0** in 17:06
+  (`coordination/evidence/icarus-declared-branch.txt`). Before the two harness repairs it was exit 1.
+  On the `main` clone (5,064 tests collected) the same workflow is exit 0
+  (`coordination/evidence/icarus-declared-clean.txt`).
+- **Browser provisioning**: `python -m playwright install --with-deps chromium` → **exit 1**
+  (`sudo: The "no new privileges" flag is set…`, `Failed to install browsers`) in
+  `coordination/evidence/icarus-playwright-install.txt`. The rootless equivalent →
+  `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw python -m playwright install chromium` **exit 0**, and
   `ICARUS_REQUIRE_WORKSPACE_BROWSER=1 pytest tests_engine/test_world_immersion.py` → **exit 0, 11 passed**
   (`icarus-browser-gate.txt`).
-- The suite was measured on the `main` clone at `463f5d3` (5,064 tests collected). This chat's branch tree
-  predates `icarus_engine/umbra_lab`, so it declares the same workflow; its own run is in the table below.
-- **The declared run**: `pytest tests_engine tests/test_provider_corpus_intake.py` (5,064 collected) went
-  26 failed / 31 errors → **8 failed / 0 errors** after the install → **exit 0** after the two repairs
-  (`icarus-declared-clean.txt`). The four following gate steps all exit 0 (`icarus-gate-tail-steps.txt`).
+- **The rest of the declared browser jobs were run on this branch's tree**:
+  `npm install --no-save playwright` → **0**, `npx playwright install --with-deps chromium` → **1**;
+  the eight presentation-invariant files → **135 passed, 2 skipped, exit 0**; the four real-browser routes
+  (`workspace_dashboard_browser`, `workspace_performance_browser`, `runtime_layout_browser`,
+  `connections_layout_browser`) with `ICARUS_REQUIRE_WORKSPACE_BROWSER=1` → **93 passed, 1 skipped, exit 0**;
+  `test_workspace_api.py -k 'real_browser or settings_ or cached_page'` → **5 passed, exit 0**; the preview
+  server answers 200 on 8879 (`icarus-ui-preview.txt`, `icarus-ui-visual-browser.txt`).
+- **`workspace-performance.yml` browser job**: `npm install --no-save playwright@1.56.1` → **0**;
+  `npx playwright install --with-deps chromium` → **1** (sudo blocker); the rootless retry also fails:
+  `Failed to download Chromium 141.0.7390.37 (playwright build v1194), caused by Download failure, code=1`
+  — the pinned browser image is `ubuntu-24.04`-only by its own comment
+  (`icarus-workspace-performance-browser.txt`).
+- Four following gate steps (plant setup, control CLI, gateway, doctor) all exit 0
+  (`icarus-gate-tail-steps.txt`).
 
-### The two code-fixable failures, repaired in Icarus's own history
+### The three repairs, each in Icarus's own history
 
-1. `icarus_engine.umbra_lab.agent_lab.available_ram()` re-raised `PermissionError` for
-   `/sys/fs/cgroup/freebuff/<chat>`; the cgroup cap is now best-effort and memory telemetry falls back to
-   `/proc/meminfo`. Committed as **`856c73a6`** (patch
-   `coordination/patches/umbra-agent-lab-cgroup-permission-20261202.patch`; this branch tree predates
-   `icarus_engine/umbra_lab`, so the patch is the repository's committed form; the same change was re-applied
-   in the `main` clone for the measured run).
-2. The power switches paint `STARTING` optimistically, so the tests' `assert event.is_set()` raced the server
-   worker start. The tests now wait for that event (same assertion, 10 s bound). Committed as **`8510ee23`**
-   (`tests_engine/test_workspace_power_browser.py`).
+1. **`856c73a6`** — `available_ram()` re-raised `PermissionError` for this container's unreadable
+   `/sys/fs/cgroup/...`; the cgroup cap is now best-effort and memory telemetry falls back to
+   `/proc/meminfo` (`coordination/patches/umbra-agent-lab-cgroup-permission-20261202.patch`; this branch
+   tree predates `icarus_engine/umbra_lab`, so the patch is its committed form; the same change was
+   re-applied in the `main` clone for the measured run).
+2. **`8510ee23`** — the power switches paint `STARTING` optimistically, so
+   `assert event.is_set()` raced the server worker start; the tests now wait for the same event (same
+   assertion, 10 s bound). `tests_engine/test_workspace_power_browser.py`.
+3. **`726c460e`** — the actual root cause of the dashboard backtest/CSV case:
+   `tests_engine/test_workspace_api.py:_job_tape` mutated `runner.spec` and `runner.subbars` without the
+   runner lock and without republishing the immutable read views. The native dashboard reads
+   `Portfolio.status(nonblocking=True)` → `Runner.summary(nonblocking=True)` → the published
+   `_public_views`, so the status advertised `cached_source_resolutions_minutes: []` and
+   `available_from_cache: ['20']`, disabling every other `#btTf` option and timing out
+   `select_option('1')`. Instrumented evidence on this branch: `assets [{NQ, tf 20, cache [], avail ['20']}]`;
+   the newer tree's helper republishes under the lock and reports `cache [1], all timeframes`. The helper
+   now does the same: **the case passes 3/3 standalone and inside the full declared run**.
 
 ### Remaining, with evidence in the tree
 
 | item | command / evidence | why it stays |
 |---|---|---|
-| branch dashboard browser case | `test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision` → **exit 1**, 3/3 standalone | `Locator.select_option: option being selected is not enabled`; the test and dashboard.html's timeframe block are identical between this branch and `main`, and the case passes on `main`'s newer tree — pre-existing in this branch's older server |
-| Windows jobs | `engine-windows*` workflows | `runs-on: windows-latest` only |
+| Windows jobs (`engine-windows*`) | `runs-on: windows-latest` | not runnable on Linux |
 | Icarus provider/network families | `tools.provider_*`, `cl_lab.feeds.*`, `tools.github_native_*` | owner/provider credentials |
-| archive `--with-deps` under a root runner | `epoch-smoke.yml` | GitHub's ubuntu runner allows sudo; local rootless equivalent passes 3/3 |
-| Engine push | `7995dfa671652b1a9319b71ec4ff6e66b0176d77` in `/tmp/linked/Icarus-engine` | needs a push credential; this workspace's is the Icarus branch |
-| cash-flow- push / `permit-source-watch` | `apply.sh`; `permit_source_watch.py` → exit 0 | push credential; review gate |
+| node Playwright 1.56.1 browser | `npx playwright install chromium` → exit 1, `Download failure, code=1` | its pinned image `ubuntu-24.04`; download blocked here |
+| Engine push | `7995dfa671652b1a9319b71ec4ff6e66b0176d77` in the Engine clone | needs a push credential; this workspace's is the Icarus branch |
+| cash-flow- push / review gate | `apply.sh`; `permit_source_watch.py` → exit 0 | push credential; review gate by design |
 | divine `scripts.institution.publish` | exit 1 `Missing trusted Actions identity metadata` | CI Actions identity |
 | icarus-owner-actions `prune` | exit 1 with empty/zero `RETENTION_DAYS` | owner/CI variable, not a defect |
+| archive `--with-deps` under a root runner | `epoch-smoke.yml` | GitHub's ubuntu runner allows sudo; rootless equivalent passes 3/3 |
 | `#250` Option B, gate `c560cd37` | unchanged | owner product decision |
 
 ### Per-repository verdicts (all 21)
 
 | repository | declared commands run | exit | tests run / passed | notes |
 |---|---|---|---|---|
-| `Icarus` | install + browser + `pytest tests_engine tests/test_provider_corpus_intake.py` + 4 gate steps + own suite + browser subset | 0 | 5064 collected → exit 0; 107; 11; 2; 16 | two repairs above |
+| `Icarus` | CI install; `pytest tests_engine tests/test_provider_corpus_intake.py`; browser gate; 8 UI-invariant files; 4 real-browser routes; api selection; preview server; own suite; power/layout files | 0 (with-deps installs 1) | 4421 + 111 subtests; 11; 135 + 2 skipped; 93 + 1 skipped; 5; 107; 16; 2 | three repairs above |
 | `Icarus-engine` | `pytest tests tests_engine`; subsets; `tools.data_sentinel`; demo/backtest/compare | 0 | 801; 641+17; 8; 7+1 skipped; sentinel `{BLOCKED 6, DEGRADED 37, OK 28}` | sentinel repair `7995dfa6` (local) |
 | `icarus-owner-actions` | coordination tests; validate/compile; mission compiler; certificate; `prune` | 0/1 | 33; `{active 33, collisions 0}`; valid | prune needs positive RETENTION_DAYS |
 | `divine-providence` | `pytest tests`; five institution steps; `publish` | 0/1 | 173 passed, 3 skipped | publish CI identity |
@@ -422,16 +445,17 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
 | `icarus-causal-router` | compileall + discover + build | 0 | 50 | — |
 | `more-instructions-…` | unittest discover | 0 | 826 | — |
 | `cash-flow-` | revenue_recovery + node + tests + moneyfall + permit watch | 0 | 284; 26; 110 (11 skipped); rank/demo 0; permit watch 0 | push credential, review gate |
-| `builds` | test.cjs + worker.cjs (default and CI env) | 0 | 22/0; `{"ok":true,"ran":9000}`; `{"ok":true,"ran":1300}` | checkpoint commit step is a push |
+| `builds` | test.cjs + worker.cjs (default and CI env) | 0 | 22/0; `{"ok":true,"ran":1300}`; `{"ok":true,"ran":9000}` | checkpoint commit step is a push |
 | `umbra-sovereign-worlds` | npm test + declared pattern at pinned ref | 0 | 31/31; 6 passed at `479ca2e1` | — |
 | `stacks-on-stacks` | discover + 2 patterns | 0 | 64; 9; 13 | — |
 | `new` | venv + `pip install -e '.[dev]'` + `pytest -q -W error` | 0 | 467 passed, 14 skipped | — |
-| `all-of-the-build-…` | `python -m playwright install --with-deps chromium` (exit 1) then `tests/smoke.py` with rootless libs | 1 then 0 | `desktop 1440x900: PASS`, `phone 390x844: PASS`, `tablet 768x1024: PASS`, `ALL V3 SMOKE CHECKS PASSED` | rootless libs; log `evidence/epoch-smoke-install.log` in that repository |
+| `all-of-the-build-…` | CI install attempt + smoke | 1 then 0 | `desktop 1440x900: PASS`, `phone 390x844: PASS`, `tablet 768x1024: PASS`, `ALL V3 SMOKE CHECKS PASSED` | rootless libs; `evidence/epoch-smoke-install.log` |
 | `multi-level-csv`, `ideas-reality`, `csv-data-multi-chart-type`, `big-contracts-tracker`, `skills-*` | none declared | n/a | 0 | no executable surface |
 
 ### Verification
 
-Fresh clone of `freebuff/5c9b5e4115b40807a0a3b8c9` = remote tip = local tip: the plan doc, this
-JSON record, `linked-repos-results-20261203.json` and `linked-repos-survey-20261203.json` read back
-byte-identically; the 21 rows, `8510ee23`, `856c73a6`, `7995dfa671652b1a9319b71ec4ff6e66b0176d77` and the
-archive PASS text all read back; the gate at `c560cd37` and `#250` Option B are untouched.
+Fresh clone of `freebuff/5c9b5e4115b40807a0a3b8c9` = remote tip = local tip: this doc and both JSON
+records read back byte-identically, the evidence files cited are present, `8510ee23`, `856c73a6`,
+`726c460e`, `c560cd37` resolve there, the archive's exact `ALL V3 SMOKE CHECKS PASSED` text reads back,
+the Engine clone still has `7995dfa671652b1a9319b71ec4ff6e66b0176d77`, and the declared
+`pytest tests_engine tests/test_provider_corpus_intake.py` was run there to exit 0.

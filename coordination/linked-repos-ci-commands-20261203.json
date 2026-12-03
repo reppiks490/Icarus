@@ -56,6 +56,36 @@
    "cmd": "python -m py_compile / tools.catalog_registry_ingest / ascendancy subsets / config_jobs / world_immersion (already recorded)",
    "exit": 0,
    "note": "unchanged from the previous pass"
+  },
+  {
+   "cmd": "npm install --no-save playwright && npx playwright install --with-deps chromium (ui-visual-contract.yml)",
+   "exit": "0 then 1",
+   "note": "npm exit 0; with-deps exits 1 on the same sudo/no-new-privileges blocker; rootless `npx playwright install chromium` also exits 1: `Failed to download Chromium 141.0.7390.37 (playwright build v1194), caused by Download failure, code=1`; the Python Playwright Chromium (1255) already provisioned for the archive gate is what the runs use; log coordination/evidence/icarus-ui-visual-install.txt"
+  },
+  {
+   "cmd": "python -m pytest tests_engine/test_dashboard_js.py test_reference_choreography.py test_intelligence_feed.py test_native_validation_ui.py test_evolution_ui_status.py test_world_assets.py test_world_cinema.py test_world_immersion.py -q",
+   "exit": 0,
+   "note": "135 passed, 2 skipped"
+  },
+  {
+   "cmd": "ICARUS_REQUIRE_WORKSPACE_BROWSER=1 pytest tests_engine/test_workspace_dashboard_browser.py test_workspace_performance_browser.py test_runtime_layout_browser.py test_connections_layout_browser.py -q",
+   "exit": 0,
+   "note": "93 passed, 1 skipped, including the dashboard backtest/CSV case that used to fail (log coordination/evidence/icarus-ui-visual-browser.txt)"
+  },
+  {
+   "cmd": "pytest tests_engine/test_workspace_api.py -k 'real_browser or settings_ or cached_page' -q",
+   "exit": 0,
+   "note": "5 passed, 137 deselected"
+  },
+  {
+   "cmd": "python tests_engine/browser_preview_server.py + curl --fail http://127.0.0.1:8879/",
+   "exit": 0,
+   "note": "preview answers 200 on the declared port (coordination/evidence/icarus-ui-preview.txt)"
+  },
+  {
+   "cmd": "npm install --no-save playwright@1.56.1 && npx playwright install --with-deps chromium && node -e 'chromium.executablePath exists' (workspace-performance.yml)",
+   "exit": "0 then 1",
+   "note": "npm pinned install exit 0; with-deps exit 1 (sudo blocker); rootless `PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-npm npx playwright install chromium` exits 1 `Failed to download Chromium 141.0.7390.37 (playwright build v1194)`; the pinned image is ubuntu-24.04-only by its own comment; log coordination/evidence/icarus-workspace-performance-browser.txt"
   }
  ],
  "Icarus-engine": [
@@ -282,6 +312,12 @@
    "commit": "8510ee23",
    "files": "tests_engine/test_workspace_power_browser.py",
    "why": "start/stop switches paint STARTING optimistically, so assert event.is_set() raced the server worker start; waits for the same event (same assertion, bounded 10s)."
+  },
+  {
+   "repo": "reppiks490/Icarus",
+   "commit": "726c460e2b26fa9ff20d81981b6cd83584e3ba8f",
+   "files": "tests_engine/test_workspace_api.py",
+   "why": "_job_tape mutated runner.spec/runner.subbars without the runner lock and without republishing the immutable read views; Portfolio.status(nonblocking=True) -> Runner.summary(nonblocking=True) serves the published snapshot, so the filtered status advertised cached_source_resolutions_minutes: [] and available_from_cache: ['20'], leaving every other #btTf option disabled and select_option('1') timing out. The helper now republishes under the lock; the case passes 3/3 standalone and in the full declared run."
   }
  ]
 }
