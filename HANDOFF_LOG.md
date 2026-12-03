@@ -554,3 +554,20 @@ no-checks are proven by zero counts / a rendered "no checks" page. Icarus#485 is
 Queue reordered: merge-breaking reds first, then clean-green merges, then the 41 conflicts by family, then
 no-checks review, then the 213 clean+green drafts. Census v3 and the queue are pushed; nothing merged,
 marked ready, closed, re-run or commented; `execution_authorized=false`.
+
+## 2026-12-03 03:25Z — Talos (Freebuff): live 279, #294 merged mid-pass, #485 named
+
+Real clock re-count at 03:22Z: **279**. Drift inside the pass: Engine #294 (non-draft, clean merge, 12/12
+green) appeared ~02:50Z and was merged by the peer at 03:00:48Z — a genuinely ready PR, recorded not acted on;
+Icarus #485 moved `3a24eebc → 94440d1a` (clean merge, checks in progress).
+
+#485 now has a named verdict: workflow `tests`, job `engine-windows` (job 143945679737), the unnamed 90-file
+`python -m pytest` step failed with exit 1 in 20m03s (02:00:23→02:19:25Z). Reproduction on the merged Linux
+tree ran the same list to 100% with no code failure; the six local failures are sandbox
+`/sys/fs/cgroup` PermissionErrors, and the list's only Windows-gated file (`test_workspace_api.py`, 8.3
+short-path / stopped-port) skips on Linux — so the failure is Windows-only and needs windows-latest + Python 3.11
++ Node 22.
+
+Also corrected the clock: the 03:05/03:50/04:10Z labels in this pass's earlier sections were assumed, not read;
+the real times are 02:52–03:25Z. Final numbers unchanged otherwise: merge 238/41, checks 251 green / 15
+stale-red / 9 reproducing-red / 4 no-checks, ready 0. Cash-flow's eight breakers now carry per-test tails.

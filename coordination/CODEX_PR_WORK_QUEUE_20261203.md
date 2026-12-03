@@ -126,3 +126,75 @@ per-job detail behind the 8 reproducing cash-flow PRs beyond the named failing t
 | 03:05 | 279 | — |
 | 03:50 | 279 | merge only |
 | **04:10** | **279** | **all four verdicts** |
+
+---
+
+## 11. Live re-count and clock correction (03:25Z)
+
+**First, a correction.** The real clock during this pass was **02:52Z–03:25Z**. The labels `03:05Z`, `03:50Z`
+and `04:10Z` in the earlier sections and in the matrix were *assumed*, not read from the clock; the `bdad98bf`
+commit carries its own author time. Treat every number after this line as the real clock, and the earlier
+labels as superseded.
+
+**Live count at 03:22Z (fresh API, 60/60 budget): 279 open.** Engine moved twice during the pass and is back
+to 4: **#294 "Queue the peer successor before the first export"** appeared around 02:50Z, non-draft, merge
+clean, **12/12 checks green**, and was **merged by the peer at 03:00:48Z**. It was a genuinely ready PR; this
+session recorded it and did not act. **Icarus #485** changed head `3a24eebc → 94440d1a` at 03:17Z; the new
+merge is clean and its checks were in progress at 03:25Z.
+
+**Before → after (counts and order):**
+
+| | before (merge-only, assumed clock) | after (both axes, real clock 03:25Z) |
+|---|---|---|
+| total | 279 | **279** (live) |
+| merge | 238 clean / 41 conflict | 238 clean / 41 conflict |
+| green | 251 | 251 |
+| stale-red | 15 | 15 |
+| reproducing-red | 8 | **9** (#485 now named) |
+| no-checks | 4 | 4 |
+| runner-specific red | 1 | **0** (reclassified) |
+| ready | 0 | **0** |
+
+Order of action, before → after: the old order was *eight cash reproducing reds, then #144, then #7, then the
+owner stale reds, then conflicts, then no-checks, then drafts*. The new order inserts **#485** right after the
+eight cash breakers (it is now named, not a placeholder), and the rest is unchanged: eight cash-flow
+reproducing reds → **#485 (Windows-only, named)** → `#144` → `#7` → owner stale reds → 41 conflicts →
+4 no-checks → 213 clean+green drafts.
+
+## 12. Icarus #485 — the exact job, the exact step, and the real verdict
+
+- **Workflow** `tests` (`test.yml`), run **47016044888**; **job** `engine-windows` (job id `143945679737`),
+  `windows-latest`, **failed in 20m03s**.
+- **Step:** the unnamed `run:` step (step 7) whose body is the **90-file `python -m pytest` list** from
+  `tests_engine/test_plant.py` … `tests_engine/test_mobile_gateway.py`. Server-rendered job data:
+  `data-number="7" data-conclusion="failure"`, started `2026-12-03T02:00:23Z`, completed `02:19:25Z`, exit code 1.
+  (The earlier "This step timed out" marker on the checks page belongs to a different run; the failing step here
+  is an exit-1 pytest step.)
+- **Reproduction attempted, and it is not a code failure on Linux.** On the merged tree (clean merge, main
+  `200fbeb2`) with `pip install -e ".[dev,ml,bridge,databento]"`, the same 90-file list ran to **100% with no
+  failure**. The six local failures that appeared in the sibling `engine` list are
+  `PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/…'` — a property of this sandbox's
+  cgroup, not of #485.
+- **Why it cannot execute here:** the failing step is Windows-only. The list's only Windows-gated file is
+  `tests_engine/test_workspace_api.py` (8.3 short-path and stopped-port branches); it skips on Linux, so the
+  Windows semantics never run. The step needs a `windows-latest` runner with **Python 3.11** (`setup-python`) and
+  **Node 22**, and a 20-minute budget — none of which a Linux workspace can provide.
+
+Verdict: **reproducing-red, Windows-only**, with the job and step named above.
+
+## 13. Cash-flow: the reproducing verdicts, per test
+
+`main` alone is green (`284 tests … OK`, reconfirmed at 02:5xZ). Merged with each PR it fails:
+
+| PR | failure tail |
+|---|---|
+| #250 | 4 FAIL, e.g. `GateMainContractTests.test_success_runs_all_discovered_commands_with_bounded_timeout` (`2 != 0`), `test_first_timeout_returns_two_and_stops`, `test_nonzero_exit_stops_before_next_command`, `test_spawn_failure_fails_closed` |
+| #255 | `NestedBrowserDiscoveryTests.test_nested_js_regression_is_executed` — nested browser regression silently skipped |
+| #265 | `NestedBrowserSyntaxGate.test_nested_invalid_js_cannot_escape_syntax_stage` — `0 != 1` |
+| #270 | `RealSubprocessGateAcceptance.test_real_python_node_and_nested_syntax_pass` — `test_smoke` module imported from the wrong temp root |
+| #271 | same real-subprocess failure (2 failures) |
+| #272 | `SymlinkedBrowserDirectoryGate.test_symlinked_browser_source_directory_rejected` — `0 != 2` |
+| #279 | `SymlinkedNodeTestGate.test_symlinked_node_test_rejected_even_with_valid_test_present` — `0 != 2` |
+| #280 | `RecursiveDiscoveryContracts.test_symlinked_file_and_directory_are_not_followed` — `ValueError: unsafe symlinked JavaScript test directory` |
+
+These eight are the only PRs proven to break `main` on merge, and they are all in one product tree.

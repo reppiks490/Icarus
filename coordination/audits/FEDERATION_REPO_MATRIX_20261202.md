@@ -414,3 +414,28 @@ clean-green non-draft merges second, then the 41 conflicts by family (with their
 no-checks review, then the 213 clean+green drafts. JSON v3: `coordination/pr-census-20261203.json`; queue:
 `coordination/CODEX_PR_WORK_QUEUE_20261203.md`. No PR state, check, or comment was mutated; no credentialed
 call was made.
+
+### 9j. Repo roster, clock correction and the final 279-state (03:25Z)
+
+**Repo roster (this is the complete linked set; every one is in the census).** `reppiks490/Icarus`,
+`reppiks490/Icarus-engine`, `reppiks490/icarus-owner-actions`,
+`reppiks490/more-instructions-for-sol-and-astra-effort-swapping`, `reppiks490/cash-flow-`,
+`reppiks490/umbra-sovereign-worlds`, `reppiks490/builds`, `reppiks490/ideas-reality`,
+`reppiks490/divine-providence`. Earlier matrix text named only four explicitly; this roster makes "every
+linked repository" true by construction, and the census asserts a record for each of the nine.
+
+**Clock correction.** Real UTC during this pass: 02:52Z–03:25Z. §9i's `04:10Z`, §9h's `03:50Z` and §9f's
+`03:05Z` were assumed labels, not clock readings; the `bdad98bf` commit's own author time is authoritative for
+that commit. This section supersedes those timestamps.
+
+**Live re-count at 03:22Z: 279.** Drift inside the pass: Engine #294 appeared ~02:50Z (non-draft, merge clean,
+12/12 green) and was **merged by the peer at 03:00:48Z** — a genuinely ready PR, recorded and not acted on;
+Icarus #485 moved `3a24eebc → 94440d1a` (03:17Z, clean merge, checks in progress).
+
+Final classification of the 279: **merge 238 clean / 41 conflict; checks 251 green / 15 stale-red / 9
+reproducing-red / 4 no-checks; ready 0.** Cross-tab: 213 clean+green, 13 clean+stale-red, 9
+clean+reproducing-red, 3 clean+no-checks, 38 conflict+green, 2 conflict+stale-red, 1 conflict+no-checks.
+The reproducing set is the eight cash-flow PRs (#250/#255/#265/#270/#271/#272/#279/#280, named tests in the
+queue §13) plus Icarus #485, whose verdict is now named: job `engine-windows`, the 90-file pytest step,
+exit 1 in 20m03s, Windows-only (the same list is green on the merged Linux tree; the only local failures are
+sandbox `/sys/fs/cgroup` PermissionErrors).

@@ -1,77 +1,73 @@
 {
- "schema": "icarus-pr-census-v3",
- "taken_utc": "2026-12-03T04:10:00Z",
+ "schema": "icarus-pr-census-v4",
+ "taken_utc": "2026-12-03T03:25:00Z",
+ "clock_note": "All times are the real UTC clock. Earlier labels 03:05Z/03:50Z/04:10Z in the bdad98bf-era docs were assumed values and are corrected here; the bdad98bf commit is dated by its own author time.",
  "method": {
-  "merge": "git merge-tree --write-tree --name-only in blobless no-checkout clones against current main",
-  "checks": "repo-level pull_request Actions runs keyed by head SHA (paged, reset header read); per-commit check-runs for 21 heads missed by the window; rendered HTML for 2 zero-run proofs",
-  "red_verdicts": "failing workflow steps re-run on the merged scratch tree; main-alone control run"
+  "merge": "git merge-tree --write-tree --name-only in blobless no-checkout clones against current main, every PR",
+  "checks": "repo `pull_request` Actions runs keyed by head SHA (paged; reset header read), per-commit check-runs for out-of-window heads, rendered HTML for zero-run proofs; red verdicts re-run on merged scratch trees with main-alone controls"
  },
- "drift_since_0350z": "none: same 279 PRs, no head or draft change",
- "repos": {
-  "Icarus-engine": 4,
-  "Icarus": 1,
-  "icarus-owner-actions": 24,
-  "cash-flow-": 194,
-  "more-instructions-for-sol-and-astra-effort-swapping": 11,
-  "umbra-sovereign-worlds": 40,
-  "builds": 2,
-  "ideas-reality": 2,
-  "divine-providence": 1
+ "live_count": {
+  "at": "2026-12-03T03:22Z",
+  "repos": {
+   "Icarus-engine": 4,
+   "Icarus": 1,
+   "icarus-owner-actions": 24,
+   "cash-flow-": 194,
+   "more-instructions-for-sol-and-astra-effort-swapping": 11,
+   "umbra-sovereign-worlds": 40,
+   "builds": 2,
+   "ideas-reality": 2,
+   "divine-providence": 1
+  },
+  "total": 279
  },
- "total_open": 279,
+ "drift_this_pass": {
+  "merged": [
+   {
+    "repo": "Icarus-engine",
+    "number": 294,
+    "branch": "codebuff/peer-heartbeat-dispatch-first",
+    "created_approx": "2026-12-03T02:50Z",
+    "merged_at": "2026-12-03T03:00:48Z",
+    "checks": "12/12 success",
+    "merge": "clean",
+    "verdict_at_0350z_census": "not yet open",
+    "note": "appeared and was merged during this pass; it was a genuinely ready PR and the peer merged it, this session did not act"
+   }
+  ],
+  "changed": [
+   {
+    "repo": "Icarus",
+    "number": 485,
+    "old_head": "3a24eebc",
+    "new_head": "94440d1a",
+    "updated": "2026-12-03T03:17:08Z"
+   }
+  ],
+  "added": [],
+  "closed": []
+ },
  "merge": {
   "clean": 238,
   "conflict": 41
  },
  "checks": {
-  "red-runner-specific": 1,
+  "reproducing-red": 9,
   "green": 251,
-  "reproducing-red": 8,
   "stale-red": 15,
   "no-checks": 4
  },
  "combined": {
   "clean+green": 213,
   "clean+stale-red": 13,
-  "clean+reproducing-red": 8,
+  "clean+reproducing-red": 9,
   "clean+no-checks": 3,
-  "clean+red-runner-specific": 1,
   "conflict+green": 38,
   "conflict+stale-red": 2,
   "conflict+reproducing-red": 0,
-  "conflict+no-checks": 1,
-  "conflict+red-runner-specific": 0
+  "conflict+no-checks": 1
  },
  "ready": 0,
- "history": [
-  {
-   "at": "2026-12-03T02:15:00Z",
-   "total": 283
-  },
-  {
-   "at": "2026-12-03T02:45:00Z",
-   "total": 280
-  },
-  {
-   "at": "2026-12-03T03:05:00Z",
-   "total": 279
-  },
-  {
-   "at": "2026-12-03T03:50:00Z",
-   "total": 279
-  },
-  {
-   "at": "2026-12-03T04:10:00Z",
-   "total": 279,
-   "checks": {
-    "red-runner-specific": 1,
-    "green": 251,
-    "reproducing-red": 8,
-    "stale-red": 15,
-    "no-checks": 4
-   }
-  }
- ],
  "records": [
   {
    "repo": "Icarus",
@@ -80,12 +76,12 @@
    "draft": true,
    "branch": "codex/icarus-cloud-readiness-20261026",
    "base": "main",
-   "head": "3a24eebc882f0c1693fb86ccbc95dd6d366f025b",
-   "updated": "2026-12-03T02:28:49Z",
+   "head": "94440d1aa956949fb2533eac6828b4730c9cedf9",
+   "updated": "2026-12-03T03:17:08Z",
    "merge": "clean",
    "conflict_files": [],
-   "check_verdict": "red-runner-specific",
-   "check_evidence": "workflow `tests`: a step is marked 'This step timed out'; anonymous job logs return HTTP 403; needs the browser/Chromium runner, not a logic assertion"
+   "check_verdict": "reproducing-red",
+   "check_evidence": "workflow `tests` (run 47016044888), job `engine-windows` (job 143945679737), failed in 20m03s; failing step is the unnamed 90-file `python -m pytest` list (step 7; started 2026-12-03T02:00:23Z, completed 02:19:25Z, exit code 1). Reproduced on the merged Linux tree: the same 90-file list ran to 100% with no code failure; the only local failures are in the sibling `engine` list and are `PermissionError: /sys/fs/cgroup/...` from this sandbox. The list's Windows-only file (tests_engine/test_workspace_api.py, 8.3 short-path / stopped-port branches) skips on Linux, so the verdict is Windows-only: needs windows-latest + Python 3.11 + Node 22. New head 94440d1a was pushed 03:17Z and its checks were in progress at 03:25Z."
   },
   {
    "repo": "Icarus-engine",
