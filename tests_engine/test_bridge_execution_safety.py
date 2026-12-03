@@ -217,6 +217,25 @@ def test_rejected_new_stop_restores_the_old_stop(tmp_path):
     assert [o.stop_price for o in broker.open_orders("QQQ")] == [90.0]
 
 
+def test_accepted_but_invisible_stop_replacement_does_not_advance_state(tmp_path):
+    class InvisibleReplace(ShadowBroker):
+        def replace_stop(self, order_id, stop_price):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="stop", status="accepted", stop_price=stop_price)
+
+    broker = InvisibleReplace({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "error"
+    assert [o.stop_price for o in broker.open_orders("QQQ")] == [90.0]
+    assert journal.get_state("sym:QQQ")["stop_price"] == 90.0
+
+
 def test_bracket_reduction_is_not_reported_as_an_executed_order(tmp_path):
     cfg, journal, engine = _engine(
         tmp_path,
@@ -235,6 +254,24 @@ def test_bracket_reduction_is_not_reported_as_an_executed_order(tmp_path):
 
     assert res.status == "journaled", res.note
     assert res.orders == []
+
+
+def test_duplicate_bracket_entry_restores_protection_for_an_unprotected_position(tmp_path):
+    broker = ShadowBroker({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker, execution_mode="bracket",
+                                   sizing_mode="fixed_shares", fixed_shares_per_contract=1,
+                                   max_position_shares=100)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "journaled"
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert [o.stop_price for o in stops] == [95.0]
+    assert journal.get_state("sym:QQQ")["stop_price"] == 95.0
 
 
 

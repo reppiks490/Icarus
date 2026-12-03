@@ -359,6 +359,22 @@ def test_filefeed_calendar_skips_weekend_trade_dates():
     assert feed.candles("NQ", 86400, 0, 2**31 - 1) == []
 
 
+def test_filefeed_native_resolution_uses_the_same_session_filter():
+    cal = get_calendar("cme", session="eth")
+    saturday = _from_ny(2026, 9, 19, 12, 0)
+    monday = _from_ny(2026, 9, 21, 12, 0)
+    feed = FileFeed([Bar(saturday, 1, 2, 0.5, 1.5, 3),
+                     Bar(monday, 2, 3, 1.5, 2.5, 4),
+                     Bar(monday + 60, 3, 4, 2.5, 3.5, 5),
+                     Bar(monday + 120, 4, 5, 3.5, 4.5, 6)], mintick=0.25, calendar=cal)
+
+    assert feed.candles("NQ", 60, 0, 2**31 - 1) == [
+        Bar(monday, 2, 3, 1.5, 2.5, 4),
+        Bar(monday + 60, 3, 4, 2.5, 3.5, 5),
+        Bar(monday + 120, 4, 5, 3.5, 4.5, 6),
+    ]
+
+
 def test_filefeed_aggregation_respects_the_requested_half_open_window():
     bars = [Bar(ET_0930 + 60 * k, 10 + k, 11 + k, 9 + k, 10.5 + k, 1) for k in range(5)]
     feed = FileFeed(bars, mintick=0.25)

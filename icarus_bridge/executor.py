@@ -432,6 +432,24 @@ class ExecutionEngine:
             self._log("ERROR", f"[{symbol}] flat but state retained: {error}")
         return cleared
 
+    def _stop_visible(self, symbol: str, price: float, qty: float) -> bool:
+        """Confirm an accepted stop is actually resting at the requested level."""
+        try:
+            orders = self.broker.open_orders(symbol)
+        except Exception:
+            return False
+        for order in orders:
+            legs = [order] if order.kind == "stop" else (
+                [leg for leg in order.legs if leg.kind == "stop"]
+                if order.kind == "bracket" else [])
+            for leg in legs:
+                if (leg.status in ("new", "accepted")
+                        and leg.stop_price is not None
+                        and abs(float(leg.stop_price) - float(price)) <= 1e-6
+                        and abs(float(leg.qty) - float(qty)) <= 1e-6):
+                    return True
+        return False
+
     # ── MIRROR ──
     def _handle_fill_mirror(self, alert: Alert, symbol: str, aid: int) -> Result:
         ok, why = self._market_ok()
@@ -497,7 +515,7 @@ class ExecutionEngine:
             o = self._run_action(act, symbol, aid, extended)
             if o is not None:
                 if act.kind == "stop" and o.status not in ("rejected", "canceled", "expired"):
-                    stop_placed = True
+                    stop_placed = self._stop_visible(symbol, float(act.price or 0.0), float(act.qty))
                 orders.append({"id": o.id, "kind": act.kind, "side": act.side, "qty": act.qty, "status": o.status,
                                "fill_price": o.fill_price, "price": act.price})
                 if act.kind == "close" and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new", "partially_filled"):
@@ -526,8 +544,10 @@ class ExecutionEngine:
                 if close is not None:
                     close = self.broker.wait_filled(close.id, 15.0)
                 if abs(float(self.broker.position(symbol))) < 1e-9:
-                    self._set_sym_state(symbol, {})
-                    return Result("partial", "protective stop failed; flattened the unprotected position",
+                    if self._clear_if_flat(symbol):
+                        return Result("partial", "protective stop failed; flattened the unprotected position",
+                                      actions, orders, symbol, 0)
+                    return Result("partial", "protective stop failed; flat but residual orders remain",
                                   actions, orders, symbol, 0)
             except Exception:
                 pass
@@ -556,21 +576,9 @@ class ExecutionEngine:
                     stop_price = float(st.get("stop_price") or stop_price)
                     stop_move_failed = True
                 else:
-                    cancel_failed = False
-                    for order_id in old_stops:
-                        try:
-                            if not self.broker.cancel_order(order_id):
-                                cancel_failed = True
-                        except Exception:
-                            cancel_failed = True
-                    if not cancel_failed:
-                        residual_stops = [oo for oo in self.broker.open_orders(symbol)
-                                          if oo.id != o.id
-                                          and (oo.kind == "stop" or any(l.kind == "stop" for l in oo.legs))]
-                        if residual_stops:
-                            cancel_failed = True
-                    if cancel_failed:
-                        # Do not keep two stops; prefer the known old one.
+                    if not self._stop_visible(symbol, new_stop, abs(live_now)):
+                        # An accepted receipt is not enough: if the tighter
+                        # stop is not resting, keep the old one.
                         try:
                             self.broker.cancel_order(o.id)
                         except Exception:
@@ -578,11 +586,37 @@ class ExecutionEngine:
                         stop_price = float(st.get("stop_price") or stop_price)
                         stop_move_failed = True
                         _protected, protection = self._ensure_protection(symbol, stop_price, aid,
-                                                                         "re-anchor cancellation")
+                                                                         "re-anchor visibility")
                         if not _protected:
                             self._log("ERROR", f"[{symbol}] {protection}")
                     else:
-                        stop_price = new_stop
+                        cancel_failed = False
+                        for order_id in old_stops:
+                            try:
+                                if not self.broker.cancel_order(order_id):
+                                    cancel_failed = True
+                            except Exception:
+                                cancel_failed = True
+                        if not cancel_failed:
+                            residual_stops = [oo for oo in self.broker.open_orders(symbol)
+                                              if oo.id != o.id
+                                              and (oo.kind == "stop" or any(l.kind == "stop" for l in oo.legs))]
+                            if residual_stops:
+                                cancel_failed = True
+                        if cancel_failed:
+                            # Do not keep two stops; prefer the known old one.
+                            try:
+                                self.broker.cancel_order(o.id)
+                            except Exception:
+                                pass
+                            stop_price = float(st.get("stop_price") or stop_price)
+                            stop_move_failed = True
+                            _protected, protection = self._ensure_protection(symbol, stop_price, aid,
+                                                                             "re-anchor cancellation")
+                            if not _protected:
+                                self._log("ERROR", f"[{symbol}] {protection}")
+                        else:
+                            stop_price = new_stop
         final = int(round(self.broker.position(symbol)))
         # Persist per-symbol state only when the broker agrees with what we
         # believe happened. A failed flat must not erase the state that keeps
@@ -659,7 +693,30 @@ class ExecutionEngine:
         reversing = current != 0 and _sign(current) != _sign(target)
         if current == target:
             # A duplicate entry alert must not close and re-open an already
-            # matched position just to place another pair of brackets.
+            # matched position just to place another pair of brackets. It must
+            # also not claim safety while the matched position has no stop.
+            if self.cfg.protective_stop:
+                protected, protection = self._ensure_protection(symbol, st.get("stop_price"), aid,
+                                                                 "duplicate bracket entry")
+                if protected:
+                    return Result("journaled",
+                                  f"broker already at target {target}; existing protection remains",
+                                  [], [], symbol, target)
+                ref = price or (levels.ref_price or 0.0)
+                sl = round_price(apply_pct(ref, -levels.sl_pct if target > 0 else levels.sl_pct))
+                if (ref > 0 and math.isfinite(sl) and sl > 0
+                        and self._restore_stop(symbol, current, sl, aid, "duplicate bracket protection")):
+                    st.update({"side": "long" if current > 0 else "short", "shares": current,
+                               "stop_price": sl, "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct,
+                               "tp2_pct": levels.tp2_pct, "entry_fill": price or st.get("entry_fill"),
+                               "tv_ref": levels.ref_price, "system": alert.system,
+                               "updated": time.time(), "mode": "bracket"})
+                    self._set_sym_state(symbol, st)
+                    return Result("journaled",
+                                  f"broker already at target {target}; restored protective stop {sl}",
+                                  [], [], symbol, target)
+                return Result("error", f"broker already at target {target} but is unprotected; {protection}",
+                              [], [], symbol, target)
             return Result("journaled", f"broker already at target {target}; no new brackets",
                           [], [], symbol, target)
         if alert.is_entry or reversing or current == 0:
@@ -729,8 +786,10 @@ class ExecutionEngine:
                             if close is not None:
                                 close = self.broker.wait_filled(close.id, 15.0)
                             if abs(float(self.broker.position(symbol))) < 1e-9:
-                                self._set_sym_state(symbol, {})
-                                return Result("partial", f"bracket leg failed; flattened over-covered {final} shares",
+                                if self._clear_if_flat(symbol):
+                                    return Result("partial", f"bracket leg failed; flattened over-covered {final} shares",
+                                                  acts, orders, symbol, 0)
+                                return Result("partial", "bracket leg failed; flat but residual orders remain",
                                               acts, orders, symbol, 0)
                         except Exception:
                             pass
@@ -751,8 +810,10 @@ class ExecutionEngine:
                             if close is not None:
                                 close = self.broker.wait_filled(close.id, 15.0)
                             if abs(float(self.broker.position(symbol))) < 1e-9:
-                                self._set_sym_state(symbol, {})
-                                return Result("partial", f"bracket leg failed; flattened {final} unprotected shares",
+                                if self._clear_if_flat(symbol):
+                                    return Result("partial", f"bracket leg failed; flattened {final} unprotected shares",
+                                                  acts, orders, symbol, 0)
+                                return Result("partial", "bracket leg failed; flat but residual orders remain",
                                               acts, orders, symbol, 0)
                         except Exception:
                             pass
@@ -884,7 +945,13 @@ class ExecutionEngine:
                 if self._restore_stop(symbol, current, old_stop, aid, "restored old stop"):
                     return Result("error", f"new stop rejected ({o.status}); restored {old_stop}", symbol=symbol)
                 return Result("error", f"stop replacement failed ({o.status}); old stop could not be restored", symbol=symbol)
+            if not self._stop_visible(symbol, new_stop, abs(current)):
+                _protected, protection = self._ensure_protection(symbol, old_stop, aid, "stop visibility")
+                return Result("error", f"broker accepted but did not expose the new stop; {protection}", symbol=symbol)
         else:
+            if not self._stop_visible(symbol, new_stop, abs(current)):
+                _protected, protection = self._ensure_protection(symbol, old_stop, aid, "replacement visibility")
+                return Result("error", f"broker accepted but did not expose the replacement; {protection}", symbol=symbol)
             self.journal.add_order(aid, symbol, "sell" if current > 0 else "buy", abs(current), "replace_stop", "stop",
                                    stop_price=new_stop, status="done", note=f"stop_update {alert.meta.get('tag','')}")
         after_submit = int(round(self.broker.position(symbol)))

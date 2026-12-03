@@ -302,23 +302,16 @@ class FileFeed:
         if g < src:
             return []  # cannot invent a finer bar from a coarser dump
         if g == src:
-            return [b for b in self._bars if start_ts <= b.ts < end_ts]
+            return [b for b in self._bars if start_ts <= b.ts < end_ts and self._session_ok(b.ts, g)]
         buckets: Dict[int, Bar] = {}
         span = g
         for b in self._bars:
             if not (start_ts <= b.ts < end_ts):
                 continue
             bk = (b.ts // span) * span
+            if not self._session_ok(b.ts, g):
+                continue
             if self._calendar is not None:
-                # CME's daily bucket maps a weekend print onto the last
-                # trade date even though the exchange was closed. Drop bars
-                # whose trade date has no session before aligning them.
-                if hasattr(self._calendar, "trade_date") and hasattr(self._calendar, "is_trade_date"):
-                    try:
-                        if not self._calendar.is_trade_date(self._calendar.trade_date(int(b.ts))):
-                            continue
-                    except (AttributeError, TypeError, ValueError):
-                        continue
                 # Align to the asset's session clock (CME 18:00 ET, RTH 09:30),
                 # not UTC midnight; otherwise a daily/intraday bucket mixes two
                 # trading sessions and attributes volume to the wrong day.
@@ -338,6 +331,25 @@ class FileFeed:
         # a 5m bucket at 09:30 when the caller asked from 09:31). Returning it
         # would violate the half-open [start_ts, end_ts) candles contract.
         return [buckets[k] for k in sorted(buckets) if start_ts <= k < end_ts]
+
+    def _session_ok(self, ts: int, granularity: int) -> bool:
+        """Apply the same session policy to native and aggregated reads."""
+        if self._calendar is None:
+            return True
+        # CME's daily bucket maps a weekend print onto the last trade date
+        # even though the exchange was closed. Drop bars whose trade date has
+        # no session before aligning or returning them.
+        if hasattr(self._calendar, "trade_date") and hasattr(self._calendar, "is_trade_date"):
+            try:
+                if not self._calendar.is_trade_date(self._calendar.trade_date(int(ts))):
+                    return False
+            except (AttributeError, TypeError, ValueError):
+                return False
+        try:
+            self._calendar.bucket_start(int(ts), max(1, int(granularity) // 60))
+        except (ValueError, AttributeError):
+            return False
+        return True
 
     def recent_ex(self, symbol: str, granularity: int = 60, since_ts: Optional[int] = None):
         bars = self.candles(symbol, granularity, since_ts or 0, 2**31 - 1)

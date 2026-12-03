@@ -300,6 +300,7 @@ def test_common_backtest_job_and_csv_retain_accepted_source_revision(workspace_h
                 and response.status in (200,202) else None)
         page.evaluate("async()=>{await refresh();setView('backtest')}")
         page.locator('#btPreset').select_option('')
+        assert page.evaluate("()=>document.querySelector('#btTf option[value=\"1\"]')?.disabled===true")
         page.locator('#btTf').select_option('20')
         page.locator('#btRun').click()
         try:
