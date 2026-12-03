@@ -137,7 +137,7 @@ architectural, or need a policy decision:
 - Final full suite on audited commit
   `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
   failed** of 4,495 collected, exit 0. Preserved evidence:
-  `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.log`
+  `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt`
   (4,285 `.` and 210 `s` markers),
   `..._collect_only.txt` (independent 4,495-item sum) and
   `..._pytest_exit.txt` (`0`). The only excluded file is the optional 88-item

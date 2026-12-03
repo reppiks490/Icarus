@@ -33,7 +33,7 @@
     "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
     "config/provider_licensing.json",
     "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
-    "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.log",
+    "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt",
     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt",
     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt",
     "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
