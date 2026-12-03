@@ -56,18 +56,24 @@ def test_topology_rebuild_retains_scroll_highlight_in_real_browser():
             }""")
             page.wait_for_function("()=>document.querySelector('.world-topology .scroll-active')")
             page.evaluate("""()=>{
+                const focused=document.querySelector('#view .world-scroll-focus');
                 window.previousViewBox=document.querySelector('.world-topology').getAttribute('viewBox');
-                window.previousTopologyCircle=document.querySelector('.world-topology circle');
-                document.querySelector('#view .asset').style.height='260px';
+                const replacement=focused.cloneNode(true);
+                replacement.classList.remove('world-scroll-focus');
+                focused.replaceWith(replacement);
+                window.replacementPanel=replacement;
+                document.querySelectorAll('.world-topology .scroll-active').forEach(el=>el.classList.remove('scroll-active'));
+                replacement.style.height='260px';
                 IcarusWorldImmersion.refresh();
             }""")
             page.wait_for_function(
                 "()=>document.querySelector('.world-topology').getAttribute('viewBox')!==previousViewBox"
             )
-            # Rebuilds deliberately retain live SVG node identity; only the
-            # highlight classes are rebuilt. Assert both halves of that contract.
-            assert page.evaluate(
-                "()=>document.querySelector('.world-topology circle')===previousTopologyCircle"
+            # The focused panel was replaced and every highlight cleared. Only the
+            # rebuild's forced updateScrollFocus(true) can restore them, so this
+            # fails if that reconciliation is removed.
+            page.wait_for_function(
+                "()=>document.querySelector('#view .world-scroll-focus')===replacementPanel"
             )
             assert page.locator('.world-topology .scroll-active').count() > 0
             assert page.locator('#view .world-scroll-focus').count() > 0
