@@ -467,13 +467,14 @@
     "evidence": "coordination/evidence/sweep-20261203-all-of-the-build-as-they-are-as-of-2-13am-9-26-2026.md"
    },
    {
-    "repo": "icarus-csv-data-multi-chart-type",
+    "repo": "csv-data-multi-chart-type",
     "head": "4585e1f",
-    "cmd": "no declared executable surface (listing only)",
+    "cmd": "no declared executable surface (cited: 3 files, no runner)",
     "exit": 0,
-    "counts": "0 tests declared",
-    "verdict": "not-applicable",
-    "evidence": "coordination/evidence/sweep-20261203-icarus-csv-data-multi-chart-type.md"
+    "counts": "3 tracked files (Csv indexes.zip, LICENSE.md, README.md); 0 workflows; no exec manifest; 0 test files",
+    "verdict": "not-applicable (cited)",
+    "evidence": "coordination/evidence/sweep-20261203-csv-data-multi-chart-type.md",
+    "citation": "git ls-files = 3 files; no .github/workflows, pyproject.toml/setup.py/setup.cfg/package.json/Makefile/tox.ini/noxfile.py; no test path; extension census 2 *.md + 1 *.zip"
    },
    {
     "repo": "multi-level-csv",

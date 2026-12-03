@@ -13,7 +13,7 @@ umbra-sovereign-worlds	0	npm test	node --test pass 31, fail 0	green
 stacks-on-stacks	0	python -m unittest discover -s tests -v	64 tests OK	green
 new	0	python -m pip install -e '.[dev]' && python -m pytest -q -W error	467 passed, 14 skipped	green
 all-of-the-build-as-they-are-as-of-2-13am-9-26-2026	0	python tests/smoke.py	ALL V3 SMOKE CHECKS PASSED	green
-icarus-csv-data-multi-chart-type	0	no declared executable surface (listing only)	0 tests declared	not-applicable
+csv-data-multi-chart-type	0	no declared executable surface (cited: 3 files, no runner)	3 tracked files (Csv indexes.zip, LICENSE.md, README.md); 0 workflows; no exec manifest; 0 test files	not-applicable (cited)
 multi-level-csv	0	no declared executable surface (listing only)	13 tracked files (10 CSV zips + 2 markdown + LICENSE); 0 workflows; no manifest; 0 test files	not-applicable (cited)
 ideas-reality	0	no declared executable surface (listing only)	326 tracked files (research markdown/JSON); 0 workflows; no manifest; 0 test files	not-applicable (cited)
 big-contracts-tracker	0	stub repository (file listing only)	3 tracked files (README.md, data/mega_awards_snapshot.md, schema/contract_record.json); 0 workflows; no manifest; 0 test files	not-applicable (cited)
