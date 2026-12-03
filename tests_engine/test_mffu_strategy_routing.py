@@ -1,4 +1,5 @@
 import json
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -68,6 +69,7 @@ def _runner_for_intent_capture(sink):
     runner.strat = SimpleNamespace(paused=False)
     runner.journal = SimpleNamespace(log=lambda level, message: None)
     runner.em = _ObserverEmulator()
+    runner.lock = threading.RLock()
     return runner
 
 
