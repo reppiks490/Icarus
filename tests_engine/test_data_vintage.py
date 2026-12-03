@@ -201,6 +201,8 @@ def test_writer_does_not_reclassify_removed_chain_tables_as_legacy(tmp_path):
 
 
 def test_writer_does_not_reclassify_full_chain_table_erasure_as_legacy(tmp_path):
+    # Assumes the SQLite header marker remains intact; resetting it is a deliberate
+    # whole-database action outside this table-erasure guarantee.
     src = tmp_path / "CME_MINI_NQ1!, 1.csv"
     src.write_text(_CSV, encoding="utf-8")
     ingest_file(str(src), root=str(tmp_path))

@@ -94,7 +94,7 @@ Path: `<root>/history/vintage.sqlite3`. The database is created only by the writ
 
 `bar_observations` has `UNIQUE(batch_id, event_ts)`. Existing indexes cover stream/event/as-of access, including `idx_bar_observations_visible(symbol, minutes, observed_ns, event_ts)`.
 
-The SQLite header field `application_id` is set to `0x49434152` when a database becomes chain-era. It lives outside the droppable tables, so dropping `ledger_chain`, `ledger_meta`, and `legacy_entities` while source rows remain is `INVALID`, not `UNVERIFIED_LEGACY`. It is not protection against replacing the entire database file.
+The SQLite header field `application_id` is set to `0x49434152` when a database becomes chain-era. While that header remains, dropping `ledger_chain`, `ledger_meta`, and `legacy_entities` with source rows present is `INVALID`, not `UNVERIFIED_LEGACY`. A caller who also resets `application_id` has removed the only local witness and is outside this guarantee; the marker protects table loss, not deliberate header replacement.
 
 ### Canonical identity
 
@@ -144,7 +144,7 @@ The as-of view has one additional status, `NO_OBSERVATIONS`, meaning no row is v
 - inserts all rows and chain entries in one SQLite transaction;
 - updates the persisted head in that same transaction.
 
-The writer must never rebuild a missing head from the remaining chain rows. For a chain-era ledger, a deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger; the SQLite `application_id` marker survives dropping all chain tables, so the writer cannot reclassify that erasure as legacy. A whole-file replacement, including the SQLite header, remains outside this guarantee.
+The writer must never rebuild a missing head from the remaining chain rows. For a chain-era ledger with its header marker intact, a deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger; the marker survives dropping all chain tables, so the writer cannot reclassify that table erasure as legacy. A caller who also resets `application_id` has crossed into deliberate whole-database tampering and is outside this guarantee, as is whole-file replacement.
 
 ---
 
@@ -157,7 +157,7 @@ The writer must never rebuild a missing head from the remaining chain rows. For 
 - partial chain schema fails;
 - no source tables and no chain/marker returns `EMPTY` for a pre-chain database; a chain-era `application_id` with missing source tables is `INVALID`;
 - no source tables with a chain, head, or legacy marker returns `INVALID`;
-- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when the chain-era header marker and chain/marker tables are all absent; a chain-era header marker makes the state `INVALID`;
+- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when the chain-era header marker and chain/marker tables are all absent; an intact chain-era header marker makes the state `INVALID` (a reset header is the documented outside-guarantee boundary);
 - malformed values/read failures return `INVALID` rather than escaping as tracebacks.
 
 `MarketDataVintageLedger.verify_chain()` uses the write connection for the ingestion gate. It must not migrate or repair the ledger as a side effect of verification.
@@ -225,7 +225,7 @@ The manifest includes:
 - full-ledger `chain_head_sha256`;
 - cutoff-scoped `view_sha256` and `view_chain_seq_max`;
 - `output_sha256` for the written CSV;
-- the ledger path as resolved from `root` (which may be relative) and the absolute output path;
+- the absolute ledger path and the absolute output path;
 - `execution_authorized: false` and a research-only note.
 
 The `output`, `output_sha256`, and `rows_written` fields are added by the CLI export; `vintage_as_of()` itself returns the selected bars and provenance fields, not the written file.
@@ -390,7 +390,7 @@ The matching tests remain the regression contract. Do not remove them to make a 
 ### Known limits
 
 - The chain is local integrity evidence, not an external signature or venue attestation. Whole-database replacement including the head is outside the guarantee.
-- The SQLite `application_id` marker protects chain-era databases created or migrated by this version. A pre-marker database that already lost all chain tables is indistinguishable from a genuine legacy ledger; open it with the writer before treating that boundary as closed.
+- The SQLite `application_id` marker protects chain-era databases created or migrated by this version against table-only erasure. A pre-marker database that already lost all chain tables, or a caller that resets the header and then drops the tables, is indistinguishable from a genuine legacy ledger; that is outside the local-integrity guarantee.
 - `vintage-as-of` is an explicit research export. The strategy/backtest runtime does not consume it automatically.
 - The manifest digest is useful for binding, but independent verification still requires the ledger.
 - The full-ledger head is not cutoff-scoped; use `view_sha256`/`view_chain_seq_max`.

@@ -52,9 +52,9 @@
       "properties": [
         "Every batch and observation recorded after chain initialization has a chain entry; pre-chain rows are legacy-marked.",
         "Persisted head detects tail truncation and chain erasure.",
-        "Source and chain tables have update/delete rejection triggers.",
+        "ingest_batches, bar_observations, ledger_chain and legacy_entities have update/delete rejection triggers; ledger_meta remains mutable for head advancement.",
         "Verification opens the database read-only.",
-        "SQLite application_id marks chain-era databases so full chain-table erasure cannot be reclassified as legacy.",
+        "SQLite application_id marks chain-era databases so table-only erasure with the header intact cannot be reclassified as legacy; a header reset is outside the guarantee.",
         "Legacy rows are marked UNVERIFIED_LEGACY and never silently certified.",
         "Ingest fails closed before canonical history mutation on an invalid chain.",
         "Future-dated bars are rejected before ingestion."
@@ -221,7 +221,7 @@
   "known_limits": [
     "The chain is local integrity evidence, not an external signature or venue attestation.",
     "Whole-database replacement including the head and SQLite header is outside the guarantee.",
-    "The application_id marker protects chain-era databases created or migrated by this version; a pre-marker database that already lost all chain tables is indistinguishable from genuine legacy.",
+    "The application_id marker protects chain-era databases against table-only erasure; a caller that resets the header and drops the tables, a pre-marker database that already lost all chain tables, and whole-file replacement are indistinguishable from genuine legacy.",
     "vintage-as-of is an explicit research export; the strategy/backtest runtime does not consume it automatically.",
     "The full-ledger head may cover revisions newer than the cutoff; use view_sha256 and view_chain_seq_max for cutoff identity.",
     "Verification is O(ledger size), not a tail lookup.",
@@ -239,7 +239,8 @@
     "canonical_bus": "reppiks490/icarus-owner-actions",
     "bus_push_available": false,
     "staged_outbox": "coordination/outbox/evolution-vintage-chain-20261203/",
-    "latest_staged_event": "events/20261203T080000Z-complete-vintage-as-of.json",
+    "latest_staged_event": "events/20261203T090000Z-update-codex-handoff-marker.json",
+    "latest_staged_event_note": "The 080000 event remains historical evidence and is explicitly superseded by 090000.",
     "instruction": "Read AGENTS.md and the outbox README before modifying shared paths; preserve execution_authorized=false."
   },
   "verification_checklist": [

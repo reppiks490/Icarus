@@ -34,9 +34,10 @@ continuity, entity coverage, and the absence of orphan references. A separately
 persisted `head_seq`/`head_sha256` marker makes deletion of a tail row or the entire
 chain detectable: the remaining entries cannot agree with the recorded head. The SQLite
 header `application_id` is set when a database enters the chain era; it survives
-dropping all chain tables, so a full table erasure with source rows still present is
+dropping all chain tables, so a table-only erasure with source rows still present is
 `INVALID` and cannot be reclassified as a legal legacy ledger. It does not survive a
-whole-file replacement.
+deliberate header reset or a whole-file replacement; those remove the local witness
+and are outside this guarantee.
 
 ## Verification
 
@@ -146,9 +147,10 @@ post-correction full-suite total is claimed.
 The chain is local integrity evidence, not an external signature or a venue
 attestation. An attacker who can replace the entire SQLite file, including the
 chain and its head marker, is outside this guarantee. The SQLite `application_id`
-marker protects chain-era databases created or migrated by this version even when all
-chain tables are dropped; a pre-marker database that already lost its chain is
-indistinguishable from a genuine legacy ledger. The chain detects ordinary row edits,
+marker protects chain-era databases against table-only erasure while the header is
+intact; a caller that resets the header and drops the tables, or a pre-marker database
+that already lost its chain, is indistinguishable from a genuine legacy ledger. The
+chain detects ordinary row edits,
 middle/tail deletion and chain erasure while the head remains, but it does not prove
 provider entitlement, venue publication, or execution authority; `execution_authorized`
 remains false everywhere.
