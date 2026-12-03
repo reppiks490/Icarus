@@ -11,9 +11,11 @@
 
 ## 1. NEXUS
 
-Status: **UNVERIFIED**
+Status: **PARTIAL — MODULE FOUND 2026-12-03; CONTRACT UNVERIFIED**
 
-Accessible ICARUS repositories did not establish a canonical NEXUS implementation or ownership contract. No responsibility was inferred from the name.
+Update 2026-12-03: the original discovery pass missed an in-repository NEXUS module. It exists at `icarus_engine/native_subsystems/_divine/nexus/{__init__,contracts,source_health}.py`, is imported by `icarus_engine/subsystem_connections.py`, and has focused tests. Its ownership/contract/version still require verification; the admission invariant below remains the gate, and presence is not authority.
+
+At the time of the original search, accessible ICARUS repositories did not establish a canonical NEXUS implementation or ownership contract. No responsibility was inferred from the name.
 
 ### Artifact: NEXUS subsystem admission invariant
 
@@ -37,7 +39,7 @@ UNVERIFIED => no authority, no inferred adapters, no synthetic substitute,
               no silent qualification.
 ```
 
-Proof obligation: locate canonical NEXUS implementation/architecture evidence and validate the above contract.
+Proof obligation: validate the in-repo NEXUS module against the above contract, including version, responsibility, timing/provenance, replay and failure semantics.
 
 ---
 

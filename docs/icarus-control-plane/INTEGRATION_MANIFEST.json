@@ -81,38 +81,64 @@
         "contract_status": "RECONCILED: plan now names capability_id/valid_from; implemented contract is authoritative",
         "execution_authorized": false
       }
+    },
+    "reliability": {
+      "branch": "freebuff/icarus-reliability-audit-and-claim",
+      "remote_base": "3768a747201af4d5659a86779563cce43be5ace3",
+      "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+      "status": "PUBLISHED_CODE_HEAD_ENGINE_AND_WINDOWS_PASS",
+      "ci_run": 47069337858,
+      "execution_authorized": false
     }
   },
   "sibling_repos": {
     "AION": {
       "repo": "reppiks490/aion-parallax-research",
       "revision": "12a7cb8ef99e84ce50b766db0aea1592b3906f80",
-      "status": "VERIFIED_BOUNDARY_OPEN_DEFECT"
+      "status": "VERIFIED_BOUNDARY_OPEN_DEFECT",
+      "observed_head": "60954aa2c241612f464fcd5e8dc3d636d2e3e3dd",
+      "observed_at": "2026-12-03",
+      "note": "Revalidated at observed head 60954aa2: immutable gap-history triggers exist, but gap history is outside the hash chain and verify_chain; defect persists."
     },
     "DAEDALUS": {
       "repo": "reppiks490/daedalus-research-os",
       "revision": "74ad94149b02ddd3f69d535ee5fdc00c1fdbe096",
-      "status": "VERIFIED_BOUNDARY_OPEN_DEFECT"
+      "status": "VERIFIED_BOUNDARY_OPEN_DEFECT",
+      "observed_head": "b40ac86cfac985aaeb641ce845f2c24aefcbda6b",
+      "observed_at": "2026-12-03",
+      "note": "Revalidated at observed head b40ac86c: holdout exposures remain source_sha256-keyed; no lineage module/test; defect persists."
     },
     "ARGUS": {
       "repo": null,
       "revision": null,
-      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED"
+      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED",
+      "evidence": "code-atlas/MCP evidence events only; no canonical .py module observed on Icarus or Engine main 2026-12-03"
     },
     "ATHENA": {
       "repo": null,
       "revision": null,
-      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED"
+      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED",
+      "evidence": "code-atlas/MCP evidence events only; no canonical .py module observed on Icarus or Engine main 2026-12-03"
     },
     "NEXUS": {
-      "repo": null,
-      "revision": null,
-      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED"
+      "repo": "reppiks490/Icarus",
+      "revision": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+      "module": "icarus_engine/native_subsystems/_divine/nexus",
+      "files": [
+        "__init__.py",
+        "contracts.py",
+        "source_health.py"
+      ],
+      "wired_from": "icarus_engine/subsystem_connections.py",
+      "status": "CANONICAL_MODULE_FOUND_CONTRACT_UNVERIFIED",
+      "note": "Exists in-repo; contract/version/admission semantics still require review. No execution authority.",
+      "focused_tests": "19 passed, 1 skipped (2026-12-03)"
     },
     "ORACLE": {
       "repo": null,
       "revision": null,
-      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED"
+      "status": "CANONICAL_REPO_NOT_FOUND_FAIL_CLOSED",
+      "evidence": "code-atlas/MCP evidence events only; no canonical .py module observed on Icarus or Engine main 2026-12-03"
     }
   },
   "local_vintage_evolution": {
@@ -132,19 +158,21 @@
       "errors": 31
     },
     "execution_authorized": false,
-    "remote_configured": false,
+    "remote_configured": true,
     "residual": [
       "EXTERNAL_SIGNATURE_OR_VENUE_ATTESTATION_DECISION",
       "AUTOMATIC_STRATEGY_BACKTEST_AS_OF_WIRING",
-      "WINDOWS_CI_COVERAGE_FOR_RESERVED_WORKFLOW"
-    ]
+      "WINDOWS_CI_COVERAGE_FOR_VINTAGE_SLICE_WHILE_WORKFLOW_RESERVED"
+    ],
+    "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee"
   },
   "open_defects": [
     "AION_GAP_HISTORY_INTEGRITY_CHAIN",
     "DAEDALUS_STABLE_SOURCE_LINEAGE_FOR_PROTECTED_EXPOSURE",
     "VINTAGE_EXTERNAL_ATTESTATION_AND_AUTOMATIC_REPLAY_WIRING",
     "OMNIVISION_STAGE1_AUDIT_CHECKPOINT_NOT_RECORDED",
-    "WINDOWS_CI_COVERAGE_FOR_RESERVED_WORKFLOW"
+    "MOBILE_EXPO_DEPENDENCY_DRIFT_PREEXISTING_AT_3768A747",
+    "H1_RESERVED_WORKFLOW_EDIT_HANDOFF"
   ],
   "gap_registry": {
     "markdown": "docs/icarus-control-plane/GAP_AND_GOAL_REGISTRY.md",
@@ -160,5 +188,72 @@
     "inferred missing subsystem implementation",
     "synthetic bars as empirical evidence",
     "Pulse rewrite"
-  ]
+  ],
+  "connection_verification": {
+    "verified_at_utc": "2026-12-03T08:45:00Z",
+    "desktop": {
+      "host": "NQMoney_Machine",
+      "user": "tripl",
+      "write_probe": "ok"
+    },
+    "github_account": "reppiks490",
+    "github_scopes": [
+      "gist",
+      "read:org",
+      "repo",
+      "workflow"
+    ],
+    "remote": "https://github.com/reppiks490/Icarus.git",
+    "branch": "freebuff/icarus-reliability-audit-and-claim",
+    "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+    "remote_base": "3768a747201af4d5659a86779563cce43be5ace3",
+    "canonical_bus": {
+      "repo": "reppiks490/icarus-owner-actions",
+      "head": "aafe18d887c326ec9f5127a9e9cc5001bc8c68c8",
+      "validation": "valid:true"
+    },
+    "ci": {
+      "tests_run": 47069337858,
+      "tests_jobs_observed": {
+        "engine": "success",
+        "engine-windows": "success",
+        "engine-windows-python310-restart-setup": "success",
+        "mobile": "failure_preexisting_at_3768a747",
+        "engine-windows_completed_at_utc": "2026-12-03T09:11:20Z"
+      },
+      "mobile_failure": "expo install --check: expo@57.0.31 vs ~57.0.34, expo-constants@57.0.22 vs ~57.0.25, expo-notifications@57.0.24 vs ~57.0.26; same job failed at 3768a747 before this branch",
+      "federation_gate_runs": [
+        47069379605,
+        47069412531
+      ],
+      "federation_gate_result": "47069379605 success; 47069412531 stayed queued while the first ran, then success (not cancelled)",
+      "tests_run_conclusion": "failure_only_on_preexisting_mobile",
+      "tests_run_completed_at_utc": "2026-12-03T09:11:21Z"
+    },
+    "engine_evidence": {
+      "repo": "reppiks490/Icarus-engine",
+      "head": "078316fe25608520b47459028d8bfcb673fb759e",
+      "data_health_sha256": "2de406f7ea0eb9137ada0e7991adb12cbf9af88651350dc5efcb4383f6383c24",
+      "data_health_generated_at": "2026-12-03T08:26:27Z",
+      "manifest_sha256": "82c6649b3037c905559dfcc2c8ff7758556c7631d4ebc99e2007cb9024ebbcfd",
+      "sources": 55,
+      "health_counts": {
+        "OK": 34,
+        "FAILING": 37,
+        "BLOCKED": 6,
+        "DEGRADED": 3,
+        "STALE": 6
+      },
+      "execution_authorized": false
+    },
+    "nexus_focused_tests": "19 passed, 1 skipped",
+    "code_head_ci": {
+      "code_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+      "engine_linux": "success",
+      "engine_windows": "success",
+      "restart_setup": "success",
+      "mobile": "failure_preexisting",
+      "overall": "failure_only_on_preexisting_mobile"
+    }
+  }
 }

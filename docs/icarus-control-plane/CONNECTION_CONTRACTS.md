@@ -127,8 +127,8 @@ Admission requires:
 
 ## NEXUS / ORACLE -> ICARUS
 
-No canonical repository was discovered in the latest installed-repository search.
-No adapter should be invented from names alone.
+NEXUS is present in this repository at `icarus_engine/native_subsystems/_divine/nexus/` and is wired into `icarus_engine/subsystem_connections.py`; its contract/version and admission semantics remain unverified. ORACLE has no canonical code tree in the observed repository set.
+No adapter should be invented from names alone, and module presence is not ownership proof.
 Connection requires canonical repository, immutable revision, responsibility, I/O contracts, timing/provenance, uncertainty, replay, and regression evidence.
 
 ## OMNIVISION Stage 1

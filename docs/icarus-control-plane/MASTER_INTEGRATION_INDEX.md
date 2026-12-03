@@ -68,17 +68,18 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 
 ### AION
 - repo: `reppiks490/aion-parallax-research`
-- pinned/current head observed: `12a7cb8ef99e84ce50b766db0aea1592b3906f80`
-- open proof obligation: replay-significant `source_gap_history` is not authenticated by the main integrity chain.
+- pinned evidence head: `12a7cb8ef99e84ce50b766db0aea1592b3906f80`; observed head `60954aa2c241612f464fcd5e8dc3d636d2e3e3dd` on 2026-12-03
+- open proof obligation: replay-significant `source_gap_history` is not authenticated by the main integrity chain. Revalidated at `60954aa2`: immutable triggers exist, but gap history is still outside `verify_chain`; defect persists.
 
 ### DAEDALUS
 - repo: `reppiks490/daedalus-research-os`
-- pinned/current head observed: `74ad94149b02ddd3f69d535ee5fdc00c1fdbe096`
-- open proof obligation: protected-holdout exposure identity is snapshot-SHA keyed without a proven stable logical-source lineage across append-only descendants.
+- pinned evidence head: `74ad94149b02ddd3f69d535ee5fdc00c1fdbe096`; observed head `b40ac86cfac985aaeb641ce845f2c24aefcbda6b` on 2026-12-03
+- open proof obligation: protected-holdout exposure identity is snapshot-SHA keyed without a proven stable logical-source lineage across append-only descendants. Revalidated at `b40ac86c`: still `source_sha256`-keyed, no lineage module; defect persists.
 
 ### ARGUS / ATHENA / NEXUS / ORACLE
-No installed canonical repository was found for these names during the latest repository discovery pass.
-They remain fail-closed for integration authority until canonical repository + immutable revision + ownership/contracts are established.
+**NEXUS is present in this repository** at `icarus_engine/native_subsystems/_divine/nexus/` (contracts, source-health tracking, tests, and `subsystem_connections` wiring). Focused run 2026-12-03: **19 passed, 1 skipped**. Its contract/version and admission semantics still need verification; presence is not authority.
+
+No canonical code tree was found for ARGUS, ATHENA or ORACLE during the 2026-12-03 discovery pass; only code-atlas and MCP evidence events were observed. They remain fail-closed until canonical repository + immutable revision + ownership/contracts are established.
 
 ## Highest-value verified findings
 
@@ -86,7 +87,7 @@ They remain fail-closed for integration authority until canonical repository + i
    - The PR #18 CI workaround used `icarus-plant --root DIR setup`.
    - The local worktree now accepts the documented `icarus-plant setup --root DIR` form while retaining the global form.
    - Verified 2026-12-03: `test_plant_cli_setup_accepts_root_after_subcommand` and `test_plant_cli_setup_writes_next_txt` both pass.
-   - Classification: VERIFIED_LOCAL; external Windows/CI confirmation remains part of H1.
+   - Classification: VERIFIED_LOCAL; Windows run `47069337858` passed at `3f2ee16a`, while the workflow itself remains reserved under H1.
 
 2. **Disconnected multi-automation control plane**
    - independent S1..S5 automations did not have guaranteed authoritative same-cycle handoff transport.

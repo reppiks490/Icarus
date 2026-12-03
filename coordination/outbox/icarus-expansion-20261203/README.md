@@ -1,28 +1,39 @@
 # EVOLUTION bus outbox — 2026-12-03 (parallel gap expansion)
 
-The canonical cooperation bus is `reppiks490/icarus-owner-actions`. This workspace has no push
-credential for it, so this session and events are staged here for forwarding. They are
-not claims that the canonical bus has received them.
+The canonical cooperation bus is `reppiks490/icarus-owner-actions`. This host now has a working
+GitHub credential, so the session and CLAIM were published at
+`aafe18d887c326ec9f5127a9e9cc5001bc8c68c8` after `python -m coordination_fabric validate`
+reported `valid: true`. **The canonical bus is authoritative; this folder is the local mirror and
+the original staging record.**
 
-The `COMPLETE` event is anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`;
-the anchor field was recorded in the follow-up reconciliation commit, and it is a local Git fact,
-not canonical delivery.
+The staged event timestamps `12:00Z–14:00Z` were drafted on an incorrect clock. The Git commit
+timestamps (`06:48Z–08:37Z`) and the canonical bus records (`08:45Z`) are authoritative. Do not
+republish the staged events as if those times were real; the bus already has the accurate session
+and claim.
 
-| File | Destination |
-|---|---|
-| `session.json` | `coordination/sessions/freebuff-20261203-parallel-expansion.json` |
-| `events/20261203T120000Z-claim-parallel-expansion.json` | `coordination/events/2026/12/03/freebuff-20261203-parallel-expansion/` |
-| `events/20261203T130000Z-update-parallel-expansion.json` | same event directory |
-| `events/20261203T140000Z-complete-parallel-expansion.json` | same event directory |
+The `COMPLETE` event remains anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`;
+that anchor is a local Git fact. The branch is published at
+`3f2ee16ac333785fba77cd8cceb830f1d0e7ebee` (remote base `3768a747`).
+
+| File | Destination | State |
+|---|---|---|
+| `session.json` | `coordination/sessions/freebuff-20261203-parallel-expansion.json` | published in `aafe18d` |
+| `events/20261203T120000Z-claim-parallel-expansion.json` | `coordination/events/2026/12/03/freebuff-20261203-parallel-expansion/` | superseded by the canonical claim at `08:45Z`; retained as a draft |
+| `events/20261203T130000Z-update-parallel-expansion.json` | same event directory | draft; not republished |
+| `events/20261203T140000Z-complete-parallel-expansion.json` | same event directory | draft; not republished |
+| `events/20261203T090133Z-update-connection-verified.json` | same event directory | connection-phase evidence; mirrored to the bus |
 
 ## Scope reminders
 
-* The work covers F-001 control-plane reconciliation, H3 acceptance-persistence cancellation
-  and pending-run queueing, H2 opt-in bounded supervisor restarts, and the consolidated gap/goal registry.
-* Live broker arming, trading-authority changes, runtime restarts, provider collection and merges
-  are not authorized or performed.
+* The work covers F-001 control-plane reconciliation, H3 acceptance-persistence cancellation,
+  H2 opt-in bounded supervisor restarts, the consolidated gap/goal registry, and the
+  connection-phase evidence refresh.
+* Live broker arming, trading-authority changes, runtime restarts, provider collection, merges
+  and deployments are not authorized or performed.
 * The reserved `.github/workflows/test.yml`, `pyproject.toml`, `LICENSE.md` and root `README.md`
   were not modified.
-* H1 remains reserved; the registry records the exact handoff rather than editing that workflow.
-* No remote is configured in this worktree; this local branch and outbox remain unpublished until an
-  authorized worker transfers them.
+* H1 remains reserved. Windows coverage was observed at `3f2ee16a` (run `47069337858`:
+  `engine-windows` success at `09:11:20Z`); the mobile job's Expo patch-drift failure is
+  pre-existing at `3768a747` and is the only red job in that run.
+* Engine health counts are an observation, not provider entitlement. NEXUS presence is not an
+  admission-contract or ownership verification.

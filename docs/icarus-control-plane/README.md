@@ -33,14 +33,17 @@ No documentation, test, PR, checkpoint or research maturity state may silently g
 
 - PR #17: durable handoff package
 - PR #18: repo-verifiable control receipt chain, pending final-head CI; the PR branch used the global-root workaround, while the documented subcommand-root contract is now repaired and locally verified in this worktree (`test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand`)
-- PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending; the branch has no configured remote.
+- PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending. The branch is now published for CI at `3f2ee16ac333785fba77cd8cceb830f1d0e7ebee`.
 - OMNIVISION Stage 0: verified GO on temporal/boundary scope
 - OMNIVISION Stage 1: partial; capability/provenance/trial/admission primitives pass 101 focused tests, and the plan/code naming is reconciled to `capability_id`/`valid_from`; the governed `control_store`/`gateway` path is explicitly deferred
-- AION: canonical repo pinned; gap-history integrity defect open
-- DAEDALUS: canonical repo pinned; protected-evidence source-lineage defect open
-- ARGUS/ATHENA/NEXUS/ORACLE: canonical repositories not established in latest discovery; fail closed
+- AION: canonical repo pinned; gap-history integrity defect open; observed head `60954aa2` on 2026-12-03
+- DAEDALUS: canonical repo pinned; protected-evidence source-lineage defect open; observed head `b40ac86c` on 2026-12-03
+- NEXUS: present in-repo at `icarus_engine/native_subsystems/_divine/nexus` and wired into `subsystem_connections`; contract/version still needs verification
+- ARGUS/ATHENA/ORACLE: no canonical code tree established; code-atlas/MCP evidence only; fail closed
 - provider capability architecture: specified from live admission evidence; adapter breadth deferred until Stage 1 governance is complete
-- H3 acceptance-persistence cancellation: repaired with `cancel-in-progress: false` and `queue: max` in the federation workflow, pinned by the workflow-hardening contract
+- H3 acceptance-persistence cancellation: repaired with `cancel-in-progress: false` and `queue: max` in the federation workflow, pinned by the workflow-hardening contract; externally demonstrated on 2026-12-03 (runs `47069379605` and `47069412531`, the second queued rather than cancelling the first)
+- Branch CI at code head `3f2ee16a`: run `47069337858` passed the Linux `engine` and Windows `engine-windows` jobs; the overall run is red only because the pre-existing mobile Expo check still fails at the same base revision
+- Connection and data evidence: `origin` was configured, the branch was fast-forwarded `3768a747..3f2ee16a`, the canonical bus claim was published at `aafe18d`, and Engine `data_health.json` was observed at `078316fe` (`2026-12-03T08:26:27Z`: 86 sources, OK 34 / FAILING 37 / BLOCKED 6 / DEGRADED 3 / STALE 6, `execution_authorized=false`)
 - H2 supervisor crash-loop: opt-in `icarus-plant start --max-restarts N` policy implemented with a stable-uptime streak reset; default `0` remains unlimited pending owner policy; a terminal `crash_loop` requires recreating the plant after the root cause is fixed
 
 ## Continuation discipline
@@ -58,9 +61,13 @@ ARGUS / ATHENA:
 - saved ownership snapshots were available through AION's code-atlas documents only.
 - therefore implementation-level claims for ARGUS/ATHENA remain partial until their current working trees are recovered.
 
-NEXUS / ORACLE:
-- no canonical implementation/ownership evidence was established in accessible repositories.
-- they remain fail-closed / unverified.
+NEXUS:
+- present in `icarus_engine/native_subsystems/_divine/nexus/` in this repository, with contracts, source-health tracking and subsystem wiring.
+- verify contract/version/admission semantics before treating presence as ownership or authority.
+
+ORACLE:
+- no canonical code tree was established in accessible repositories; MCP evidence events only.
+- remains fail-closed / unverified.
 
 ## Read next
 
@@ -75,6 +82,7 @@ NEXUS / ORACLE:
 - No ICARUS trading code was modified.
 - No AION or DAEDALUS repository was modified.
 - No broker/execution permission was changed.
+- No merge or deployment was performed; the branch and coordination claim were published because the connection task explicitly requested it.
 - No subsystem was declared production-ready.
 - No new model edge was declared empirically validated.
 - No automated scheduler state was committed into this repository as if it were a repo-native daemon.

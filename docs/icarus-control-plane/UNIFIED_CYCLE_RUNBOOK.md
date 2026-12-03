@@ -291,7 +291,7 @@ Highest-value current proof obligations:
 2. DAEDALUS stable source-lineage protected-holdout accounting.
 3. ARGUS live repo recovery and provenance ingress contract.
 4. ATHENA live repo recovery and uncertainty-lineage contract.
-5. NEXUS canonical identity recovery.
+5. NEXUS contract/ownership verification (module is present in Icarus).
 6. ORACLE canonical identity recovery.
 
 Do not implement sibling-owned behavior in ICARUS merely because another repository is unavailable.
