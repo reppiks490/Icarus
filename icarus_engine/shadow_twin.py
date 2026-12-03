@@ -196,7 +196,6 @@ class MirroredEmulator:
         if not entry_ids:
             return
         self._intent("cancel_pending_entries", {"entry_ids": sorted(entry_ids)})
-        intent_record = self.intents[-1]
         for queue in self._pending_entry_intents.values():
             queue[:] = [row for row in queue if row["id"] not in entry_ids]
         def cancel(engine: Emulator) -> None:
@@ -212,7 +211,6 @@ class MirroredEmulator:
                 cancel(self.shadow)
             except Exception as exc:
                 self._degrade(f"shadow administrative cancellation failed: {type(exc).__name__}: {exc}")
-        self._notify_intent(intent_record)
 
     def process_administrative_flatten(self, primary_bar: Optional[Bar], bar_index: int,
                                        entry_ids: set[str], *, reason: str) -> None:
