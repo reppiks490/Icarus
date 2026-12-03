@@ -1,0 +1,2 @@
++ PLAYWRIGHT_BROWSERS_PATH=/tmp/pw /tmp/venv/bin/python -m playwright install chromium
+PW_ROOTLESS_EXIT=0

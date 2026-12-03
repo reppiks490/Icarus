@@ -1,0 +1,3 @@
++ TZ=UTC ICARUS_REQUIRE_WORKSPACE_BROWSER=1 PLAYWRIGHT_BROWSERS_PATH=/tmp/pw LD_LIBRARY_PATH=/tmp/sysroot/... /tmp/venv/bin/python -m pytest tests_engine/test_world_immersion.py -q
+...........                                                              [100%]
+BROWSER_GATE_EXIT=0

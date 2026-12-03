@@ -1,0 +1,124 @@
++ /tmp/venv/bin/python -m pip install -e ".[dev,ml,bridge,databento]" "cryptography>=44,<47"
+Obtaining file:///tmp/linked/Icarus
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: cryptography<47,>=44 in /tmp/venv/lib/python3.12/site-packages (46.0.7)
+Requirement already satisfied: cffi>=2.0.0 in /tmp/venv/lib/python3.12/site-packages (from cryptography<47,>=44) (2.1.1)
+Requirement already satisfied: tzdata in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (2026.6)
+Requirement already satisfied: openpyxl<4,>=3.1 in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (3.1.5)
+Requirement already satisfied: fastapi in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (0.163.2)
+Requirement already satisfied: uvicorn in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (0.55.0)
+Requirement already satisfied: httpx in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (0.29.0)
+Requirement already satisfied: mcp<3,>=2 in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (2.3.0)
+Collecting python-dotenv<2,>=1 (from icarus==0.1.0)
+  Using cached python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+Requirement already satisfied: pytest in /tmp/venv/lib/python3.12/site-packages (from icarus==0.1.0) (9.2.0)
+Collecting xgboost>=2.0 (from icarus==0.1.0)
+  Using cached xgboost-3.4.1-py3-none-manylinux_2_28_x86_64.whl.metadata (2.0 kB)
+Collecting databento<1,>=0.87 (from icarus==0.1.0)
+  Using cached databento-0.92.0-py3-none-any.whl.metadata (7.6 kB)
+Requirement already satisfied: pycparser in /tmp/venv/lib/python3.12/site-packages (from cffi>=2.0.0->cryptography<47,>=44) (3.12)
+Collecting aiohttp<4.0.0,>=3.9.0 (from databento<1,>=0.87->icarus==0.1.0)
+  Using cached aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (8.3 kB)
+Requirement already satisfied: certifi>=2026.10.19 in /tmp/venv/lib/python3.12/site-packages (from databento<1,>=0.87->icarus==0.1.0) (2026.11.20)
+Collecting databento-dbn~=0.76.0 (from databento<1,>=0.87->icarus==0.1.0)
+  Using cached databento_dbn-0.76.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.8 kB)
+Requirement already satisfied: numpy>=1.26.0 in /tmp/venv/lib/python3.12/site-packages (from databento<1,>=0.87->icarus==0.1.0) (2.5.5)
+Requirement already satisfied: pandas<4.0.0,>=1.5.3 in /tmp/venv/lib/python3.12/site-packages (from databento<1,>=0.87->icarus==0.1.0) (2.3.3)
+Collecting pyarrow>=13.0.0 (from databento<1,>=0.87->icarus==0.1.0)
+  Using cached pyarrow-26.0.1-cp312-cp312-manylinux_2_28_x86_64.whl.metadata (3.0 kB)
+Collecting requests>=2.27.0 (from databento<1,>=0.87->icarus==0.1.0)
+  Using cached requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting zstandard>=0.21.0 (from databento<1,>=0.87->icarus==0.1.0)
+  Using cached zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.3 kB)
+Collecting anyio>=4.9 (from mcp<3,>=2->icarus==0.1.0)
+  Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Requirement already satisfied: httpx2>=2.10.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (2.17.0)
+Requirement already satisfied: jsonschema>=4.20.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (4.26.0)
+Requirement already satisfied: mcp-types==2.3.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (2.3.0)
+Requirement already satisfied: opentelemetry-api>=1.28.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (1.45.3)
+Requirement already satisfied: pydantic>=2.12.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (2.14.4)
+Requirement already satisfied: pyjwt>=2.10.1 in /tmp/venv/lib/python3.12/site-packages (from pyjwt[crypto]>=2.10.1->mcp<3,>=2->icarus==0.1.0) (2.15.1)
+Requirement already satisfied: python-multipart>=0.0.9 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (0.0.34)
+Requirement already satisfied: sse-starlette>=3.0.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (3.7.1)
+Requirement already satisfied: starlette>=0.27 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (0.52.1)
+Requirement already satisfied: typing-extensions>=4.13.0 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (4.16.0)
+Requirement already satisfied: typing-inspection>=0.4.1 in /tmp/venv/lib/python3.12/site-packages (from mcp<3,>=2->icarus==0.1.0) (0.4.5)
+Requirement already satisfied: et-xmlfile in /tmp/venv/lib/python3.12/site-packages (from openpyxl<4,>=3.1->icarus==0.1.0) (2.0.0)
+Requirement already satisfied: click>=7.0 in /tmp/venv/lib/python3.12/site-packages (from uvicorn->icarus==0.1.0) (8.5.1)
+Requirement already satisfied: h11>=0.8 in /tmp/venv/lib/python3.12/site-packages (from uvicorn->icarus==0.1.0) (0.16.0)
+Requirement already satisfied: scipy in /tmp/venv/lib/python3.12/site-packages (from xgboost>=2.0->icarus==0.1.0) (1.18.1)
+Collecting nvidia-nccl-cu13 (from xgboost>=2.0->icarus==0.1.0)
+  Using cached nvidia_nccl_cu13-2.32.7-py3-none-manylinux_2_27_x86_64.whl.metadata (2.1 kB)
+Requirement already satisfied: annotated-doc>=0.0.2 in /tmp/venv/lib/python3.12/site-packages (from fastapi->icarus==0.1.0) (0.0.7)
+Requirement already satisfied: httpcore==1.* in /tmp/venv/lib/python3.12/site-packages (from httpx->icarus==0.1.0) (1.0.9)
+Requirement already satisfied: idna in /tmp/venv/lib/python3.12/site-packages (from httpx->icarus==0.1.0) (3.20)
+Requirement already satisfied: iniconfig>=2 in /tmp/venv/lib/python3.12/site-packages (from pytest->icarus==0.1.0) (2.3.1)
+Requirement already satisfied: packaging>=24 in /tmp/venv/lib/python3.12/site-packages (from pytest->icarus==0.1.0) (26.4)
+Requirement already satisfied: pluggy<2,>=1.6 in /tmp/venv/lib/python3.12/site-packages (from pytest->icarus==0.1.0) (1.7.0)
+Requirement already satisfied: pygments>=2.15 in /tmp/venv/lib/python3.12/site-packages (from pytest->icarus==0.1.0) (2.21.0)
+Collecting aiohappyeyeballs>=2.5.0 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl.metadata (5.9 kB)
+Collecting aiosignal>=1.4.0 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached aiosignal-1.4.0-py3-none-any.whl.metadata (3.7 kB)
+Requirement already satisfied: attrs>=17.3.0 in /tmp/venv/lib/python3.12/site-packages (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0) (26.1.0)
+Collecting frozenlist>=1.1.1 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (20 kB)
+Collecting multidict<8.0,>=4.5 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached multidict-7.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+Collecting propcache>=0.2.0 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (25 kB)
+Collecting yarl<2.0,>=1.25.1 (from aiohttp<4.0.0,>=3.9.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (111 kB)
+Requirement already satisfied: httpcore2==2.17.0 in /tmp/venv/lib/python3.12/site-packages (from httpx2>=2.10.0->mcp<3,>=2->icarus==0.1.0) (2.17.0)
+Requirement already satisfied: truststore>=0.10 in /tmp/venv/lib/python3.12/site-packages (from httpx2>=2.10.0->mcp<3,>=2->icarus==0.1.0) (0.10.5)
+Requirement already satisfied: jsonschema-specifications>=2023.03.6 in /tmp/venv/lib/python3.12/site-packages (from jsonschema>=4.20.0->mcp<3,>=2->icarus==0.1.0) (2025.9.1)
+Requirement already satisfied: referencing>=0.28.4 in /tmp/venv/lib/python3.12/site-packages (from jsonschema>=4.20.0->mcp<3,>=2->icarus==0.1.0) (0.37.0)
+Requirement already satisfied: rpds-py>=0.25.0 in /tmp/venv/lib/python3.12/site-packages (from jsonschema>=4.20.0->mcp<3,>=2->icarus==0.1.0) (2026.9.1)
+Requirement already satisfied: python-dateutil>=2.8.2 in /tmp/venv/lib/python3.12/site-packages (from pandas<4.0.0,>=1.5.3->databento<1,>=0.87->icarus==0.1.0) (4.0.0)
+Requirement already satisfied: pytz>=2020.1 in /tmp/venv/lib/python3.12/site-packages (from pandas<4.0.0,>=1.5.3->databento<1,>=0.87->icarus==0.1.0) (2026.6)
+Requirement already satisfied: annotated-types>=0.6.0 in /tmp/venv/lib/python3.12/site-packages (from pydantic>=2.12.0->mcp<3,>=2->icarus==0.1.0) (0.8.0)
+Requirement already satisfied: pydantic-core==2.50.5 in /tmp/venv/lib/python3.12/site-packages (from pydantic>=2.12.0->mcp<3,>=2->icarus==0.1.0) (2.50.5)
+Collecting charset_normalizer<4,>=2 (from requests>=2.27.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+Collecting urllib3<3,>=1.26 (from requests>=2.27.0->databento<1,>=0.87->icarus==0.1.0)
+  Using cached urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Using cached databento-0.92.0-py3-none-any.whl (101 kB)
+Using cached python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Using cached xgboost-3.4.1-py3-none-manylinux_2_28_x86_64.whl (57.6 MB)
+Using cached aiohttp-3.14.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.9 MB)
+Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Using cached databento_dbn-0.76.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.8 MB)
+Using cached pyarrow-26.0.1-cp312-cp312-manylinux_2_28_x86_64.whl (55.0 MB)
+Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Using cached zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.5 MB)
+Using cached nvidia_nccl_cu13-2.32.7-py3-none-manylinux_2_27_x86_64.whl (206.6 MB)
+Using cached aiohappyeyeballs-2.7.1-py3-none-any.whl (15 kB)
+Using cached aiosignal-1.4.0-py3-none-any.whl (7.5 kB)
+Using cached charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+Using cached frozenlist-1.8.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (242 kB)
+Using cached multidict-7.2.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (516 kB)
+Using cached propcache-0.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (250 kB)
+Using cached urllib3-2.8.0-py3-none-any.whl (135 kB)
+Using cached yarl-1.25.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (117 kB)
+Checking if build backend supports build_editable: started
+Checking if build backend supports build_editable: finished with status 'done'
+Building wheels for collected packages: icarus
+  Building editable for icarus (pyproject.toml): started
+  Building editable for icarus (pyproject.toml): finished with status 'done'
+  Created wheel for icarus: filename=icarus-0.1.0-0.editable-py3-none-any.whl size=6592 sha256=a083ccc8d5346550fddca4050e2b061d52c48cf0ebdabd1e14c49f6d4b30d26e
+  Stored in directory: /tmp/pip-ephem-wheel-cache-c9vsqqu4/wheels/15/8a/ce/1a0128aef05916bbc0ab0c12653bd5b127beef934cfd4ecc7a
+Successfully built icarus
+Installing collected packages: zstandard, urllib3, python-dotenv, pyarrow, propcache, nvidia-nccl-cu13, multidict, frozenlist, databento-dbn, charset_normalizer, anyio, aiohappyeyeballs, yarl, xgboost, requests, icarus, aiosignal, aiohttp, databento
+  Attempting uninstall: anyio
+    Found existing installation: anyio 4.3.0
+    Uninstalling anyio-4.3.0:
+      Successfully uninstalled anyio-4.3.0
+Successfully installed aiohappyeyeballs-2.7.1 aiohttp-3.14.5 aiosignal-1.4.0 anyio-4.16.0 charset_normalizer-3.5.3 databento-0.92.0 databento-dbn-0.76.0 frozenlist-1.8.0 icarus-0.1.0 multidict-7.2.1 nvidia-nccl-cu13-2.32.7 propcache-0.5.4 pyarrow-26.0.1 python-dotenv-1.2.4 requests-2.34.2 urllib3-2.8.0 xgboost-3.4.1 yarl-1.25.1 zstandard-0.25.0
+PIP_EXIT=0

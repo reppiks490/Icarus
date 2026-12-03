@@ -1,0 +1,18 @@
++ python -m icarus_plant --root /tmp/icarus-plant-ci setup
+A CME pack does not stream into this process.
+
+  [!! ] NQ history — none yet — export 1-minute NQ1! from TradingView and copy the CSV into /tmp/icarus-plant-ci/history/drop
+PLANT_SETUP_EXIT=0
++ icarus-control --help
+usage: icarus-control [-h] {digest,validate-receipt,validate-cycle} ...
+
+CONTROL_HELP_EXIT=0
++ icarus-mobile-gateway --help
+usage: icarus-mobile-gateway [-h] [--root ROOT]
+                             {serve,doctor,devices,revoke} ...
+GATEWAY_HELP_EXIT=0
++ python -m icarus_engine.cli doctor --json
+    "icarus-plant start --offline supervises the engine on FileFeed; drop Supercharts CSVs in history/drop/."
+  ]
+}
+DOCTOR_EXIT=0
