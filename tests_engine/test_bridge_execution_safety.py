@@ -118,12 +118,14 @@ def test_flatten_all_keeps_state_for_a_failed_close(tmp_path):
 
     broker = FailingClose({"QQQ": 100.0})
     broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
     cfg, journal, engine = _engine(tmp_path, broker)
     journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
 
     out = engine.flatten_all("test")
 
     assert out["failed"] == ["QQQ"]
+    assert [o.stop_price for o in broker.open_orders("QQQ")] == [90.0]
     assert journal.get_state("sym:QQQ")["shares"] == 10
 
 
@@ -170,6 +172,49 @@ def test_rejected_entry_does_not_leave_a_protective_stop_for_unfilled_shares(tmp
     assert res.status == "partial"
     assert broker.open_orders("QQQ") == []
     assert journal.get_state("sym:QQQ", {}) == {}
+
+
+def test_rejected_bracket_stop_replacement_preserves_take_profit(tmp_path):
+    class RejectingBracketReplace(ShadowBroker):
+        def replace_stop(self, order_id, stop_price):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="stop", status="rejected", stop_price=stop_price)
+
+    broker = RejectingBracketReplace({"QQQ": 100.0})
+    broker.submit_bracket("QQQ", "buy", 10, take_profit=110.0, stop_loss=90.0)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "error"
+    kinds = sorted(o.kind for o in broker.open_orders("QQQ"))
+    assert kinds == ["limit", "stop"]
+    assert journal.get_state("sym:QQQ")["stop_price"] == 90.0
+
+
+def test_rejected_new_stop_restores_the_old_stop(tmp_path):
+    class RejectNewStop(ShadowBroker):
+        def replace_stop(self, order_id, stop_price):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="stop", status="rejected", stop_price=stop_price)
+
+        def submit_stop(self, symbol, side, qty, stop_price):
+            if stop_price == 95.0:
+                return BrokerOrder(id="rejected-new", symbol=symbol, side=side, qty=qty,
+                                   kind="stop", status="rejected", stop_price=stop_price)
+            return super().submit_stop(symbol, side, qty, stop_price)
+
+    broker = RejectNewStop({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "sell", 10, 90.0)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    res = engine.handle_alert(_stop_alert())
+
+    assert res.status == "error" and "restored" in res.note
+    assert [o.stop_price for o in broker.open_orders("QQQ")] == [90.0]
 
 
 def test_bracket_reduction_is_not_reported_as_an_executed_order(tmp_path):

@@ -69,7 +69,12 @@ def plan_mirror(current: int, target: int, *, protective_stop_price: Optional[fl
     to `target`, then (optionally) leaves a protective stop for the whole target."""
     acts: List[Action] = []
     changing = current != target
-    if has_open_orders and (changing or protective_stop_price is not None):
+    # A close/flip is delegated to the broker's close_position(), which
+    # cancels its own held exits. Cancelling here first would leave a failed
+    # close naked. Same-direction size changes still need their exits
+    # cleared before the new order.
+    reverse = changing and current != 0 and target != 0 and _sign(current) != _sign(target)
+    if has_open_orders and changing and target != 0 and not reverse:
         acts.append(Action("cancel_orders", purpose="housekeeping", note="clear resting exits before touching the position"))
     if changing:
         if current != 0 and target != 0 and _sign(current) != _sign(target):
@@ -330,6 +335,9 @@ class ExecutionEngine:
                     stop_placed = True
                 orders.append({"id": o.id, "kind": act.kind, "side": act.side, "qty": act.qty, "status": o.status,
                                "fill_price": o.fill_price, "price": act.price})
+                if act.kind == "close" and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new"):
+                    return Result("partial", f"close did not fill ({o.status}); existing protection left in place",
+                                  actions, orders, symbol, target)
                 if act.kind in ("market", "close") and o.fill_price and act.purpose in ("entry", "reverse", "add"):
                     fill_px = o.fill_price
         # re-anchor the stop to the actual fill on entries (tighter fidelity than the pre-trade quote)
@@ -402,6 +410,9 @@ class ExecutionEngine:
                     if act.kind != "noop":
                         o = self._run_action(act, symbol, aid, extended)
                         if o: orders.append({"id": o.id, "kind": act.kind, "status": o.status, "fill_price": o.fill_price})
+                    if act.kind == "close" and o and o.status in ("rejected", "canceled", "expired", "unknown", "accepted", "new"):
+                        return Result("partial", f"reverse close did not fill ({o.status}); brackets not placed",
+                                      [], orders, symbol, target)
             ref = price or (levels.ref_price or 0.0)
             side = "buy" if target > 0 else "sell"
             sgn = 1 if target > 0 else -1
@@ -445,8 +456,10 @@ class ExecutionEngine:
         if current == 0:
             return Result("skipped_flat", "stop update with no open position", symbol=symbol)
         stop_fut = alert.meta.get("stop"); ref_fut = alert.meta.get("ref")
-        if not isinstance(stop_fut, (int, float)) or not isinstance(ref_fut, (int, float)) or ref_fut <= 0:
-            return Result("skipped_bad_payload", "stop_update needs numeric 'stop' and 'ref'", symbol=symbol)
+        if (not isinstance(stop_fut, (int, float)) or isinstance(stop_fut, bool)
+                or not isinstance(ref_fut, (int, float)) or isinstance(ref_fut, bool)
+                or not math.isfinite(float(stop_fut)) or not math.isfinite(float(ref_fut)) or ref_fut <= 0):
+            return Result("skipped_bad_payload", "stop_update needs finite numeric 'stop' and 'ref'", symbol=symbol)
         price = self.broker.latest_price(symbol) or float(st.get("entry_fill") or 0.0)
         if price <= 0:
             return Result("skipped_no_quote", "no proxy quote", symbol=symbol)
@@ -460,9 +473,12 @@ class ExecutionEngine:
             if current < 0 and new_stop > float(old_stop) + 1e-9:
                 return Result("skipped_loosen", f"refused to loosen short stop {old_stop}→{new_stop}", symbol=symbol)
         # replace: prefer in-place replace on resting stop legs, else cancel+resubmit
+        open_orders = self.broker.open_orders(symbol)
+        has_limit_exit = any(o.kind in ("limit", "bracket") or any(l.kind == "limit" for l in o.legs)
+                             for o in open_orders)
         replace_failed = False
         replace_ok = False
-        for o in self.broker.open_orders(symbol):
+        for o in open_orders:
             if o.kind == "stop" or (o.kind == "bracket" and o.legs):
                 targets = [o] if o.kind == "stop" else [l for l in o.legs if l.kind == "stop"]
                 for leg in targets:
@@ -478,10 +494,12 @@ class ExecutionEngine:
                         replace_failed = True
         replaced = replace_ok and not replace_failed
         if not replaced:
+            if has_limit_exit:
+                return Result("error", "stop replacement failed; preserving bracket/take-profit exits", symbol=symbol)
             # Cancel only the old stop legs. Cancelling every open order
             # would also remove an unrelated take-profit leg.
             cancel_failed = False
-            for o in self.broker.open_orders(symbol):
+            for o in open_orders:
                 targets = [o] if o.kind == "stop" else (
                     [l for l in o.legs if l.kind == "stop"] if o.kind == "bracket" else [])
                 for leg in targets:
@@ -496,7 +514,18 @@ class ExecutionEngine:
             self.journal.add_order(aid, symbol, o.side, abs(current), "stop", "stop", stop_price=new_stop,
                                    broker_order_id=o.id, status=o.status, note=f"stop_update {alert.meta.get('tag','')}")
             if o.status in ("rejected", "canceled", "expired"):
-                return Result("error", f"stop replacement failed ({o.status})", symbol=symbol)
+                restored = None
+                if old_stop is not None:
+                    try:
+                        restored = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy",
+                                                           abs(current), float(old_stop))
+                    except Exception:
+                        restored = None
+                if restored is not None and restored.status not in ("rejected", "canceled", "expired"):
+                    self.journal.add_order(aid, symbol, restored.side, abs(current), "stop", "stop", stop_price=old_stop,
+                                           broker_order_id=restored.id, status=restored.status, note="restored old stop")
+                    return Result("error", f"new stop rejected ({o.status}); restored {old_stop}", symbol=symbol)
+                return Result("error", f"stop replacement failed ({o.status}); old stop could not be restored", symbol=symbol)
         else:
             self.journal.add_order(aid, symbol, "sell" if current > 0 else "buy", abs(current), "replace_stop", "stop",
                                    stop_price=new_stop, status="done", note=f"stop_update {alert.meta.get('tag','')}")
@@ -512,10 +541,6 @@ class ExecutionEngine:
         with self._lock:
             out: Dict[str, Any] = {"cancelled": 0, "closed": [], "failed": []}
             failed_symbols = set()
-            try:
-                out["cancelled"] = self.broker.cancel_orders(None)
-            except Exception as ex:
-                out["cancel_error"] = str(ex)
             for p in self.broker.positions():
                 symbol = p["symbol"]
                 try:
@@ -529,6 +554,11 @@ class ExecutionEngine:
                             status = "unknown"
                     remaining = float(self.broker.position(symbol))
                     confirmed_flat = abs(remaining) < 1e-9
+                    if confirmed_flat:
+                        try:
+                            out["cancelled"] += self.broker.cancel_orders(symbol)
+                        except Exception as ex:
+                            out["cancel_error"] = str(ex)
                     out["closed"].append({"symbol": symbol, "qty": p["qty"], "order": o.id if o else None,
                                           "remaining": remaining, "confirmed_flat": confirmed_flat})
                     self.journal.add_order(None, symbol, "sell" if p["qty"] > 0 else "buy", abs(p["qty"]), "market",

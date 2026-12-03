@@ -217,6 +217,18 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         if mp == "" and abs(size) < 1e-9:
             raise AlertParseError("order_fill has no market_position and a zero size")
 
+    # Reject non-finite numbers before they can become a price, stop, or
+    # order size. NaN/Infinity pass float() and then corrupt geometry.
+    contracts_raw = _num(data.get("contracts"), 0.0)
+    if contracts_raw is None or not math.isfinite(contracts_raw) or contracts_raw < 0:
+        raise AlertParseError("contracts must be a finite non-negative number")
+    order_price = _num(data.get("order_price"))
+    if order_price is not None and not math.isfinite(order_price):
+        raise AlertParseError("order_price must be finite")
+    bar_close = _num(data.get("bar_close"))
+    if bar_close is not None and not math.isfinite(bar_close):
+        raise AlertParseError("bar_close must be finite")
+
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":
         got = str(data.get("secret", ""))
@@ -227,14 +239,14 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         event=event,
         ticker=str(data.get("ticker", "")).strip().upper(),
         action=str(data.get("action", "")).strip().lower(),
-        contracts=abs(_num(data.get("contracts"), 0.0) or 0.0),
+        contracts=abs(contracts_raw),
         order_id=str(data.get("order_id", "")).strip(),
         comment=str(data.get("comment", "")).strip(),
-        order_price=_num(data.get("order_price")),
+        order_price=order_price,
         position_size=_num(data.get("position_size"), 0.0) or 0.0,
         market_position=str(data.get("market_position", "")).strip().lower(),
         prev_market_position=str(data.get("prev_market_position", "")).strip().lower(),
-        bar_close=_num(data.get("bar_close")),
+        bar_close=bar_close,
         time=str(data.get("time", "")).strip(),
         meta=parse_meta(data.get("meta")),
         raw={k: v for k, v in data.items() if str(k).lower() not in SECRET_KEYS},
@@ -248,6 +260,16 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
             a.meta["stop"] = _num(a.meta["stop"])
         if "ref" in a.meta:
             a.meta["ref"] = _num(a.meta["ref"])
+        if event == "stop_update":
+            for key in ("stop", "ref"):
+                if key in a.meta and (not isinstance(a.meta[key], (int, float))
+                                      or not math.isfinite(a.meta[key])):
+                    raise AlertParseError(f"stop_update {key} must be finite")
+
+    for key in ("ref", "tp1", "tp2", "sl", "stop", "q1", "q2"):
+        value = a.meta.get(key)
+        if isinstance(value, float) and not math.isfinite(value):
+            raise AlertParseError(f"meta {key} must be finite")
 
     # TV's market_position is the state AFTER the fill; make position_size sign agree with it
     if a.event == "order_fill":

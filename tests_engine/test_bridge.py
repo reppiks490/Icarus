@@ -93,6 +93,14 @@ def test_parse_alert_rejects_contradictory_or_nonfinite_order_fills():
                     expected_secret="x")
     with pytest.raises(AlertParseError, match="finite"):
         parse_alert('{"event":"order_fill","position_size":"nan","secret":"x"}', expected_secret="x")
+    with pytest.raises(AlertParseError, match="finite"):
+        parse_alert('{"event":"order_fill","position_size":1,"order_price":"inf","secret":"x"}',
+                    expected_secret="x")
+    with pytest.raises(AlertParseError, match="finite"):
+        parse_alert('{"event":"stop_update","stop":"inf","ref":100,"secret":"x"}', expected_secret="x")
+    with pytest.raises(AlertParseError, match="finite"):
+        parse_alert('{"event":"order_fill","position_size":1,"meta":{"ref":Infinity},"secret":"x"}',
+                    expected_secret="x")
     for raw in (
         '{"event":"order_fill","position_size":"0","market_position":"long","secret":"x"}',
         '{"event":"order_fill","position_size":"0","market_position":"short","secret":"x"}',
