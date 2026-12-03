@@ -328,6 +328,48 @@ def test_failed_stop_restore_flattens_instead_of_advertising_the_old_stop(tmp_pa
     assert journal.get_state("sym:QQQ", {}) == {}
 
 
+def test_wrong_side_stop_is_not_counted_as_protection(tmp_path):
+    broker = ShadowBroker({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    broker.submit_stop("QQQ", "buy", 10, 110.0)
+    cfg, journal, engine = _engine(tmp_path, broker, execution_mode="bracket",
+                                   sizing_mode="fixed_shares", fixed_shares_per_contract=1,
+                                   max_position_shares=100)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 110.0})
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status in ("journaled", "partial")
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert all(o.side == "sell" for o in stops)
+    assert [o.stop_price for o in stops] == [95.0]
+
+
+def test_wrong_side_bracket_stop_is_not_reported_as_protected(tmp_path):
+    class WrongStopSide(ShadowBroker):
+        def submit_bracket(self, symbol, side, qty, take_profit, stop_loss):
+            order = super().submit_bracket(symbol, side, qty, take_profit, stop_loss)
+            order.legs[1].side = "buy"
+            return order
+
+    broker = WrongStopSide({"QQQ": 100.0})
+    cfg, journal, engine = _engine(tmp_path, broker, execution_mode="bracket",
+                                   sizing_mode="fixed_shares", fixed_shares_per_contract=1,
+                                   max_position_shares=100)
+    alert = Alert(event="order_fill", ticker="QQQ", action="buy", contracts=10,
+                  position_size=10, market_position="long", prev_market_position="flat",
+                  order_id="Long", meta={"ref": 100.0, "sl": 5, "tp1": 10, "tp2": 20})
+
+    res = engine.handle_alert(alert)
+
+    assert res.status == "partial"
+    stops = [o for o in broker.open_orders("QQQ") if o.kind == "stop"]
+    assert any(o.side == "sell" and o.stop_price == 95.0 for o in stops)
+
+
 
 def test_re_anchor_rejection_keeps_the_existing_stop(tmp_path):
     class RejectTighter(ShadowBroker):

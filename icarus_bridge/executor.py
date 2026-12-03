@@ -356,11 +356,19 @@ class ExecutionEngine:
         try:
             if not math.isfinite(float(old_stop)) or float(old_stop) <= 0:
                 return False
+            quote = self.broker.latest_price(symbol)
+            if quote is not None:
+                if current > 0 and float(old_stop) >= float(quote):
+                    return False
+                if current < 0 and float(old_stop) <= float(quote):
+                    return False
             restored = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy",
                                                abs(current), float(old_stop))
         except Exception:
             return False
         if restored is None or restored.status in ("rejected", "canceled", "expired"):
+            return False
+        if not self._stop_visible(symbol, float(old_stop), abs(current)):
             return False
         self.journal.add_order(aid or None, symbol, restored.side, abs(current), "stop", "stop",
                                stop_price=old_stop, broker_order_id=restored.id,
@@ -374,11 +382,34 @@ class ExecutionEngine:
             if current == 0:
                 return True, ""
             orders = self.broker.open_orders(symbol)
+            quote = self.broker.latest_price(symbol)
         except Exception as ex:
             return False, f"could not inspect protection: {type(ex).__name__}: {ex}"
-        covered = sum(float(o.qty) if o.kind == "stop" else
-                      sum(float(l.qty) for l in o.legs if l.kind == "stop" and l.status in ("new", "accepted"))
-                      for o in orders if o.status in ("new", "accepted"))
+        invalid = []
+        for order in orders:
+            if order.status not in ("new", "accepted"):
+                continue
+            stop_legs = [order] if order.kind == "stop" else (
+                [leg for leg in order.legs if leg.kind == "stop"] if order.kind == "bracket" else [])
+            for leg in stop_legs:
+                if leg.status in ("new", "accepted") and not self._protective_stop_valid(symbol, leg, current, quote):
+                    invalid.append(leg)
+        for leg in invalid:
+            try:
+                self.broker.cancel_order(leg.id)
+            except Exception:
+                return False, "invalid stop could not be canceled"
+        if invalid:
+            orders = self.broker.open_orders(symbol)
+        covered = 0.0
+        for order in orders:
+            if order.status not in ("new", "accepted"):
+                continue
+            stop_legs = [order] if order.kind == "stop" else (
+                [leg for leg in order.legs if leg.kind == "stop"] if order.kind == "bracket" else [])
+            for leg in stop_legs:
+                if self._protective_stop_valid(symbol, leg, current, quote):
+                    covered += float(leg.qty)
         if covered > abs(current) + 1e-9:
             # A stop for more shares than remain can open a reverse position
             # when triggered. Replace the oversized exits with a right-sized
@@ -406,7 +437,8 @@ class ExecutionEngine:
                 if not math.isfinite(float(last_stop)) or float(last_stop) <= 0:
                     return False, "partial protection with an invalid last stop"
                 extra = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy", missing, float(last_stop))
-                if extra.status not in ("rejected", "canceled", "expired"):
+                if (extra.status not in ("rejected", "canceled", "expired")
+                        and self._stop_visible(symbol, float(last_stop), missing)):
                     self.journal.add_order(aid or None, symbol, extra.side, missing, "stop", "cover",
                                            stop_price=last_stop, broker_order_id=extra.id,
                                            status=extra.status, note=f"cover missing protection after {reason}")
@@ -438,20 +470,48 @@ class ExecutionEngine:
             orders = self.broker.open_orders(symbol)
         except Exception:
             return False
+        try:
+            current = int(round(self.broker.position(symbol)))
+            quote = self.broker.latest_price(symbol)
+        except Exception:
+            current, quote = 0, None
         for order in orders:
             legs = [order] if order.kind == "stop" else (
                 [leg for leg in order.legs if leg.kind == "stop"]
                 if order.kind == "bracket" else [])
             for leg in legs:
-                if (leg.status in ("new", "accepted")
+                if (self._protective_stop_valid(symbol, leg, current, quote)
                         and leg.stop_price is not None
                         and abs(float(leg.stop_price) - float(price)) <= 1e-6
                         and abs(float(leg.qty) - float(qty)) <= 1e-6):
                     return True
         return False
 
+    def _protective_stop_valid(self, symbol: str, leg, current: int, quote: Optional[float]) -> bool:
+        """A stop protects only if it reduces the current side at a non-marketable level."""
+        if leg is None or leg.stop_price is None or leg.status not in ("new", "accepted"):
+            return False
+        expected_side = "sell" if current > 0 else "buy"
+        if str(leg.side) != expected_side:
+            return False
+        if quote is not None:
+            stop = float(leg.stop_price)
+            if current > 0 and stop >= float(quote):
+                return False
+            if current < 0 and stop <= float(quote):
+                return False
+        return True
+
     def _fail_stop_update(self, symbol: str, current: int, old_stop: Any, aid: int, note: str) -> Result:
         """Do not leave a failed stop update advertising protection it lacks."""
+        try:
+            if abs(float(self.broker.position(symbol))) < 1e-9:
+                cleared, _flat_error = self._cancel_after_flat(symbol)
+                if cleared:
+                    self._set_sym_state(symbol, {})
+                return Result("error", f"{note}; position is flat", symbol=symbol)
+        except Exception:
+            pass
         protected, protection = self._ensure_protection(symbol, old_stop, aid, "failed stop update")
         if protected:
             return Result("error", f"{note}; {protection}", symbol=symbol)
@@ -474,18 +534,25 @@ class ExecutionEngine:
             self._set_sym_state(symbol, st)
         return Result("error", f"{note}; {protection}; {recovery}", symbol=symbol)
 
-    def _bracket_legs_valid(self, order, qty: float, take_profit: float, stop_price: float) -> bool:
+    def _bracket_legs_valid(self, symbol: str, order, qty: float, take_profit: float, stop_price: float) -> bool:
         """A filled parent is not protection unless both live legs exist."""
         try:
             legs = list(order.legs or [])
         except Exception:
             return False
-        stops = [leg for leg in legs if leg.kind == "stop" and leg.status in ("new", "accepted")]
-        limits = [leg for leg in legs if leg.kind == "limit" and leg.status in ("new", "accepted")]
-        return any(abs(float(leg.qty) - float(qty)) <= 1e-6
+        expected_side = "sell" if str(order.side) == "buy" else "buy"
+        try:
+            live_ids = {o.id for o in self.broker.open_orders(symbol)}
+        except Exception:
+            return False
+        stops = [leg for leg in legs if leg.kind == "stop" and leg.status in ("new", "accepted")
+                 and str(leg.side) == expected_side]
+        limits = [leg for leg in legs if leg.kind == "limit" and leg.status in ("new", "accepted")
+                  and str(leg.side) == expected_side]
+        return any(leg.id in live_ids and abs(float(leg.qty) - float(qty)) <= 1e-6
                    and leg.stop_price is not None
                    and abs(float(leg.stop_price) - float(stop_price)) <= 1e-6 for leg in stops) and any(
-                   abs(float(leg.qty) - float(qty)) <= 1e-6
+                   leg.id in live_ids and abs(float(leg.qty) - float(qty)) <= 1e-6
                    and leg.limit_price is not None
                    and abs(float(leg.limit_price) - float(take_profit)) <= 1e-6 for leg in limits)
 
@@ -790,7 +857,7 @@ class ExecutionEngine:
                 acts.append(act)
                 o = self._run_action(act, symbol, aid, extended)
                 if o:
-                    legs_ok = self._bracket_legs_valid(o, q, tp, sl)
+                    legs_ok = self._bracket_legs_valid(symbol, o, q, tp, sl)
                     orders.append({"id": o.id, "kind": "bracket", "qty": q, "tp": tp, "sl": sl,
                                    "status": o.status if legs_ok else "bad_legs",
                                    "legs": [{"id": leg.id, "kind": leg.kind, "status": leg.status, "qty": leg.qty}
