@@ -60,7 +60,23 @@
   const mffuPairCode = el('p', 'No MFFU bridge paired.', {role:'status','aria-live':'polite'});
   const mffuStatus = el('section', 'Refresh account status to load current MFFU rule preview and connection gates.', {'aria-label':'MFFU connection and rule status',role:'status','aria-live':'polite'});
   const mffuInstructions = el('p', 'MFFU login credentials are entered in NinjaTrader using the MFFU dashboard login. In NinjaTrader Desktop, configure My NinjaTrader and set Account Type to Simulation. ICARUS does not collect or store the MFFU password.');
-  mffuPanel.append(el('h2','My Funded Futures / NinjaTrader Desktop'),mffuInstructions,mffuAccountLabel,mffuOwnerLabel,mffuPair,mffuPairCode,mffuStatus);
+  const mffuSetup=el('details');
+  mffuSetup.append(el('summary','Owner setup for NinjaTrader Desktop'));
+  const mffuSteps=el('ol');
+  mffuSteps.append(
+    el('li','On the account owner’s own Windows computer, sign in to NinjaTrader Desktop with MFFU-issued credentials. Select the MFFU My NinjaTrader connection and Simulation account type.'),
+    el('li','Download the ICARUS AddOn source and pairing installer below. In NinjaTrader’s NinjaScript Editor, import or place the AddOn under Documents\\NinjaTrader 8\\bin\\Custom\\AddOns and compile it.'),
+    el('li','Start the ICARUS server on that same computer. Select the exact MFFU program, stage, size and variant; enter the NinjaTrader account name; attest ownership; then create a one-time code.'),
+    el('li','Run the installer from PowerShell with the local ICARUS URL, one-time code and exact account name. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
+  );
+  const mffuDownloads=el('p');
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/codex/six-firms-icarus-20261203/integration/mffu-ninjatrader/';
+  for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
+    const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
+    mffuDownloads.append(link,el('br'));
+  }
+  mffuSetup.append(mffuSteps,mffuDownloads);
+  mffuPanel.append(el('h2','My Funded Futures / NinjaTrader Desktop'),mffuInstructions,mffuSetup,mffuAccountLabel,mffuOwnerLabel,mffuPair,mffuPairCode,mffuStatus);
   const submit = el('button', 'Save secure account configuration', {type: 'submit'});
   const refresh = el('button', 'Refresh account inventory', {type: 'button'});
   form.append(secretNotice, submit);
