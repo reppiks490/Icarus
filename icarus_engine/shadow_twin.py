@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from statistics import median
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from .emulator import Emulator
 from .pine.timeframe import Bar
@@ -33,6 +33,7 @@ class MirroredEmulator:
         self.reason: Optional[str] = None
         self.intent_seq = 0
         self.intents: list[dict[str, Any]] = []
+        self._intent_observer: Optional[Callable[[dict[str, Any]], None]] = None
         self._pending_entry_intents: dict[str, list[dict[str, Any]]] = {"primary": [], "shadow": []}
         self._entry_fill_pairs: dict[int, dict[str, Any]] = {}
         self._bar_index = -1
@@ -51,6 +52,16 @@ class MirroredEmulator:
     def __getattr__(self, name: str) -> Any:
         # Strategy and existing runtime diagnostics see canonical state only.
         return getattr(self.primary, name)
+
+    def set_intent_observer(self, observer: Optional[Callable[[dict[str, Any]], None]]) -> None:
+        """Attach a local observer for strategy order mutations; execution remains unauthorized."""
+        if observer is not None and not callable(observer):
+            raise TypeError("intent observer must be callable or None")
+        self._intent_observer = observer
+
+    def _notify_intent(self, record: dict[str, Any]) -> None:
+        if self._intent_observer is not None:
+            self._intent_observer(dict(record))
 
     @staticmethod
     def mutator_contract() -> frozenset[str]:
@@ -80,6 +91,7 @@ class MirroredEmulator:
                 getattr(self.shadow, method)(*call_args, **call_kwargs)
             except Exception as exc:  # fail-isolated: primary must remain authoritative
                 self._degrade(f"shadow {method} failed: {type(exc).__name__}: {exc}")
+        self._notify_intent(self.intents[-1])
         return intent_seq
 
     def _register_entry_intent(self, intent_seq: int, args: dict[str, Any]) -> None:
@@ -184,6 +196,7 @@ class MirroredEmulator:
         if not entry_ids:
             return
         self._intent("cancel_pending_entries", {"entry_ids": sorted(entry_ids)})
+        intent_record = self.intents[-1]
         for queue in self._pending_entry_intents.values():
             queue[:] = [row for row in queue if row["id"] not in entry_ids]
         def cancel(engine: Emulator) -> None:
@@ -199,6 +212,7 @@ class MirroredEmulator:
                 cancel(self.shadow)
             except Exception as exc:
                 self._degrade(f"shadow administrative cancellation failed: {type(exc).__name__}: {exc}")
+        self._notify_intent(intent_record)
 
     def process_administrative_flatten(self, primary_bar: Optional[Bar], bar_index: int,
                                        entry_ids: set[str], *, reason: str) -> None:
