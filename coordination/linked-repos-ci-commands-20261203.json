@@ -550,5 +550,19 @@
   "counts": "4422 passed + 111 subtests + 20 skipped, 0 failed (junit entries 4553/0/0/20) per run",
   "note": "Each run is a fresh clone of that exact pushed tip, command verbatim. Counts captured by an identical second run with --junitxml because the suite's session end truncates pytest's stdout summary.",
   "evidence": "coordination/evidence/icarus-main-suite-at-swept-tips.txt"
+ },
+ "handoff": {
+  "next_agent_entry_point": "docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md",
+  "covers": [
+   "code repairs",
+   "exercised tips",
+   "per-repo sweep results",
+   "cited surface-less verdicts",
+   "reproduction commands",
+   "sweep traps",
+   "owner-blocked items",
+   "next steps"
+  ],
+  "coordination_bus": "coordination/bus-apply/bus/coordination/events/2026/12/03/freebuff-20261203-talos-1/20261203T113000Z-handoff-next-agent.json"
  }
 }
