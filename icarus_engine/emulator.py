@@ -26,7 +26,7 @@ process_orders_on_close = false:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from .pine.timeframe import Bar
 
@@ -145,6 +145,8 @@ class Emulator:
         self._seq = 0
         self.bar_index = -1
         self.last_bar: Optional[Bar] = None
+        self._intent_observer: Optional[Callable[[Dict[str, Any]], None]] = None
+        self._intent_seq = 0
 
     # ── helpers ──
     def _nseq(self) -> int:
@@ -174,12 +176,34 @@ class Emulator:
         entry_fees = self.commission * sum(t.qty for t in self.open)
         return self.initial_capital + self.netprofit - entry_fees + (self.open_profit(m) if m is not None else 0.0)
 
+    def _set_intent_observer(self, observer: Optional[Callable[[Dict[str, Any]], None]]) -> None:
+        """Attach a local observer for strategy order mutations; this never authorizes execution."""
+        if observer is not None and not callable(observer):
+            raise TypeError("intent observer must be callable or None")
+        self._intent_observer = observer
+
+    def _notify_intent(self, method: str, args: Dict[str, Any]) -> None:
+        observer = self._intent_observer
+        if observer is None:
+            return
+        self._intent_seq += 1
+        observer({
+            "intent_seq": self._intent_seq,
+            "bar_index": int(self.bar_index),
+            "bar_ts": int(self.last_bar.ts) if self.last_bar is not None else None,
+            "method": str(method),
+            "args": dict(args),
+            "execution_authorized": False,
+        })
+
     # ── script API (effective from the next bar) ──
     def entry(self, id: str, direction: int, qty: int, limit: Optional[float] = None, comment: str = "",
               alert_message: str = "") -> None:
         self._pending_entries = [p for p in self._pending_entries if p.id != id]
         self._pending_entries.append(PendingEntry(id, int(direction), int(qty), limit, comment, alert_message,
                                                   self.bar_index, self._nseq()))
+        self._notify_intent("entry", {"id": id, "direction": direction, "qty": qty, "limit": limit,
+                                       "comment": comment, "alert_message": alert_message})
 
     def exit(self, id: str, from_entry: str, qty: Optional[int] = None, profit: Optional[float] = None,
              loss: Optional[float] = None, limit: Optional[float] = None, stop: Optional[float] = None,
@@ -190,15 +214,32 @@ class Emulator:
         if self.qty_open(from_entry) > 0:
             self._resolve_exit(ex, self._avg_price(from_entry), self._dir(from_entry))
         self._exits[id] = ex
+        self._notify_intent("exit", {"id": id, "from_entry": from_entry, "qty": qty,
+                                      "profit": profit, "loss": loss, "limit": limit, "stop": stop,
+                                      "comment_profit": comment_profit, "comment_loss": comment_loss})
 
     def close(self, entry_id: str, comment: str = "") -> None:
         if self.qty_open(entry_id) > 0 or any(p.id == entry_id for p in self._pending_entries):
             self._pending_closes = [c for c in self._pending_closes if c.entry_id != entry_id]
             self._pending_closes.append(PendingClose(entry_id, comment, self._nseq()))
+            self._notify_intent("close", {"entry_id": entry_id, "comment": comment})
 
     def cancel(self, id: str) -> None:
         self._pending_entries = [p for p in self._pending_entries if p.id != id]
         self._exits.pop(id, None)
+        self._notify_intent("cancel", {"id": id})
+
+    def _cancel_pending_entries(self, entry_ids: set[str]) -> None:
+        """Cancel pending strategy entries and dependent orphan exits without touching live positions."""
+        ids = {str(entry_id) for entry_id in entry_ids}
+        if not ids:
+            return
+        self._pending_entries = [pending for pending in self._pending_entries if pending.id not in ids]
+        for exit_id, order in list(self._exits.items()):
+            if order.from_entry in ids and not self.qty_open(order.from_entry):
+                self._exits.pop(exit_id, None)
+        self._pending_closes = [close for close in self._pending_closes
+                                if close.entry_id not in ids or self.qty_open(close.entry_id)]
 
     # ── internals ──
     def _avg_price(self, entry_id: str) -> float:
