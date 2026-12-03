@@ -606,3 +606,13 @@ red is a flake, not a content regression.** Receipt:
 #485 → **stale-red with merged-tree evidence** (`flake_candidate: true`); reproducing-red set is exactly the eight
 cash-flow PRs. Distribution: 251 green / 16 stale-red / 8 reproducing-red / 4 no-checks; merge 238/41; ready 0;
 live 279 at 04:03Z with no drift since 03:47Z. Identical numbers in census v6, queue §15 and matrix §9l.
+
+## 2026-12-03 census automation + cash-flow breaker triage
+
+- New reusable script `coordination/tools/pr_census.py` reproduces the nine-repo census (live count, merge
+  measurement, conflict files, check measurement, drift). Validated against census v6: 26 records, 0 mismatches,
+  drift empty, 11/11 conflict records with their files.
+- New `coordination/audits/CASH_FLOW_BREAKER_REPAIR_PLAN_20261203.md`: all eight cash-flow breakers
+  reproduced on a merge into current `main`, exact failing assertions named, with a per-PR repair and a ranked
+  order. Root cause: the chain has no open slice adding `web/dashboard.js`.
+- No PR state changed: nothing merged, marked ready, closed, re-run or commented.

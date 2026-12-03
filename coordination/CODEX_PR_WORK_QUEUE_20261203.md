@@ -299,3 +299,36 @@ evidence screenshots were written (`astral.png`, `cinema-mobile.png`, `dense-bra
   **16** stale-red / **8** reproducing-red / 4 no-checks. Order: the eight cash-flow reproducing reds, then
   #485 (flake, stale-red), then the 14 other stale reds, then conflicts, no-checks, drafts. Merge split and all
   repo totals unchanged (238 clean / 41 conflict; 279 total; ready 0).
+
+---
+
+## 16. Census automation and the eight-breaker repair plan
+
+**The census is now a script:** `coordination/tools/pr_census.py` (stdlib only, no repo writes). It reproduces
+this pass end to end: live count (paginated `/pulls`), merge test (`git merge-tree --write-tree --name-only` in
+blobless no-checkout clones against current `main`, with `refs/pull/*/head` fetched), conflict-file extraction,
+check measurement (`actions/runs?head_sha=`, where `failure`/`timed_out`/`startup_failure` are red and
+`cancelled`/`skipped` are not), drift versus a previous census, and a JSON census (`icarus-pr-census-v7`).
+`--verdicts` applies the verified axis (the stale-red / reproducing-red split needs merged-tree reproduction,
+which stays a deliberate manual step). Usage:
+
+```sh
+python3 coordination/tools/pr_census.py --out coordination/pr-census.json \
+    --previous coordination/pr-census-20261203.json
+python3 coordination/tools/pr_census.py --repos builds,Icarus --limit 5 --skip-merge   # smoke
+```
+
+**Validated against this pass's census, not just compiled:** a run over `builds,ideas-reality,divine-providence`
+reproduced census v6 with **0 mismatches** on merge, conflict files, checks, head and draft (5 records), and a
+run over `icarus-owner-actions,builds --verdicts coordination/pr-census-20261203.json` reproduced census v6
+with **0 mismatches** on merge, conflict files, checks, head and draft (26 records; 11/11
+conflict records carried their files; drift empty).
+
+**Eight-breaker triage** — `coordination/audits/CASH_FLOW_BREAKER_REPAIR_PLAN_20261203.md`. Each of the eight
+was reproduced on a merge of its head into current `main`, per file, and the failing assertion is named. The
+root cause shared by all eight: the stack has **no open root slice** adding
+`products/revenue_recovery/web/dashboard.js`, so `integration_gate.py`'s dashboard requirement fails every
+slice that expects a real entrypoint. Per-PR: #250 gate returns 2 on the missing entrypoint (4 test failures);
+#255 nested discovery only top-level; #265 nested syntax never checked; #270/#271 whole-root `unittest` discovery
+collides on duplicate `test_smoke`; #272/#279 prune symlinks instead of failing closed; #280 raises `ValueError`
+where #272/#279 demand exit 2 (a policy choice for the owner).
