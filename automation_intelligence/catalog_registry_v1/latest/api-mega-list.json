@@ -4,7 +4,7 @@
   "execution_authorized": false,
   "import_summary": {
     "catalog_id": "api-mega-list",
-    "duplicate_groups": 783,
+    "duplicate_groups": 356,
     "execution_authorized": false,
     "imported_entries": 11021,
     "parse_failures": 18,
@@ -17,7 +17,7 @@
   },
   "parser_revision": "catalog-registry-v3",
   "production_decision_authorized": false,
-  "retrieved_at": "2026-11-28T13:31:20.683872Z",
+  "retrieved_at": "2026-12-03T04:13:03.238568Z",
   "snapshot_id": "622cf841fdc80aecdc39d12b510f7c66b4504eb5f8506adb820e69c53a8b6ef2",
   "status": "SUCCESS",
   "upstream_commit": "67659c9679e4c9299384679ccbf61576aa1fc517",
