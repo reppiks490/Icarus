@@ -645,7 +645,7 @@ class AssetRunner:
         self.last_price: Optional[float] = None
         self.last_price_ts: float = 0.0
         self.last_bar_wall: float = 0.0
-        self.subbars: List[Tuple[Bar, int]] = []            # everything fed since T_w (for fast re-warm)
+        self._subbars: List[Tuple[Bar, int]] = []           # everything fed since T_w (for fast re-warm)
         self.deep: Dict[int, List[Tuple[Bar, int]]] = {}    # chain minutes → deep history (before T_w)
         self.T_w: Optional[int] = None
         self._build_engine()
@@ -675,6 +675,27 @@ class AssetRunner:
         self._public_views = None
         self.recent_fills: Deque[Dict[str, Any]] = collections.deque(maxlen=300)
         self.recent_events: Deque[Dict[str, Any]] = collections.deque(maxlen=300)
+
+    @property
+    def subbars(self) -> List[Tuple[Bar, int]]:
+        """Cached tape since T_w; it decides which timeframes can be rebuilt."""
+        return self._subbars
+
+    @subbars.setter
+    def subbars(self, value: List[Tuple[Bar, int]]) -> None:
+        # The dashboard and the workspace status only read the immutable
+        # published views, and those advertise which timeframes the cached tape
+        # can rebuild. Republish here so no caller that replaces the tape can
+        # leave status advertising stale capabilities (the disabled-backtest-
+        # timeframe bug), instead of every caller having to remember to.
+        lock = getattr(self, "lock", None)
+        if lock is None:
+            self._subbars = value
+            return
+        with lock:
+            self._subbars = value
+            if self._public_views is not None:
+                self.publish_read_views()
 
     # ── engine construction (also used by re-warm) ──
     def _build_engine(self) -> None:

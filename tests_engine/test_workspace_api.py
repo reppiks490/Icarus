@@ -502,18 +502,43 @@ def _finished_job(request, workspace, receipt):
 
 def _job_tape(server, workspace):
     runner = server.command_centers.portfolios[workspace].runners["NQ"]
-    # The native dashboard intentionally consumes the immutable published runner
-    # snapshots. Hold the runner lock and republish after injecting the tape, so
-    # the tape and the advertised cached timeframe capabilities stay consistent
-    # without enabling unsupported timeframes.
-    with runner.lock:
-        runner.spec.calendar = "crypto"
-        runner.spec.session = "eth"
-        runner.subbars = [(Bar(1_700_000_000 // 60 * 60 + k * 60,
-                              runner.last_price + k, runner.last_price + k + 2,
-                              runner.last_price + k - 1, runner.last_price + k + 1, 1), 1)
-                          for k in range(30)]
-        runner.publish_read_views()
+    # Runner.subbars republishes the immutable read views itself, so the native
+    # dashboard sees the injected tape's cached timeframes without this helper
+    # having to publish (and without enabling unsupported timeframes).
+    runner.spec.calendar = "crypto"
+    runner.spec.session = "eth"
+    runner.subbars = [(Bar(1_700_000_000 // 60 * 60 + k * 60,
+                          runner.last_price + k, runner.last_price + k + 2,
+                          runner.last_price + k - 1, runner.last_price + k + 1, 1), 1)
+                      for k in range(30)]
+
+
+def test_runner_subbars_change_republishes_status_capabilities(workspace_http):
+    # Replacing the cached tape directly (no helper, no explicit publish) must
+    # make the status advertise the rebuilt timeframes, so a caller cannot leave
+    # the backtest timeframe control disabled with stale capabilities.
+    server, _, request = workspace_http
+    runner = server.command_centers.portfolios["cc1"].runners["NQ"]
+    assert runner.chart_capability_view()["cached_source_resolutions_minutes"] == []
+    runner.subbars = [(Bar(1_700_000_000 // 60 * 60 + k * 60,
+                           runner.last_price + k, runner.last_price + k + 2,
+                           runner.last_price + k - 1, runner.last_price + k + 1, 1), 1)
+                      for k in range(30)]
+    code, status, _ = request("/api/command-centers/cc1/status")
+    assert code == 200, status
+    asset = next(a for a in status["assets"] if a["symbol"] == "NQ")
+    caps = asset["chart_capabilities"]
+    assert caps["cached_source_resolutions_minutes"] == [1], caps
+    assert {"1", "2", "5", "10", "20", "30"}.issubset(set(caps["available_from_cache"])), caps
+    # Replacing with a 5m tape narrows the cache to what 5m can rebuild.
+    runner.subbars = [(Bar(1_700_000_000 // 60 * 60 + k * 300,
+                           runner.last_price + k, runner.last_price + k + 2,
+                           runner.last_price + k - 1, runner.last_price + k + 1, 1), 5)
+                      for k in range(6)]
+    assert runner.chart_capability_view()["cached_source_resolutions_minutes"] == [5]
+    code, status, _ = request("/api/command-centers/cc1/status")
+    asset = next(a for a in status["assets"] if a["symbol"] == "NQ")
+    assert asset["chart_capabilities"]["cached_source_resolutions_minutes"] == [5]
 
 
 @pytest.mark.parametrize("suffix,settings", [

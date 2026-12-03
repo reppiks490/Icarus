@@ -372,7 +372,7 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
   `pip install -e ".[dev,ml,bridge,databento]" "cryptography>=44,<47"` → **exit 0** (xgboost 3.4.1,
   databento 0.92.0, python-dotenv 1.2.4, mcp). Log `coordination/evidence/icarus-ci-install.txt`.
 - **The declared run on this branch's tree**: `pytest tests_engine tests/test_provider_corpus_intake.py -q`
-  → **4421 passed, 20 skipped, 111 subtests passed, exit 0** in 17:06
+  → **4422 passed, 20 skipped, 111 subtests passed, exit 0** in 16:44
   (`coordination/evidence/icarus-declared-branch.txt`). Before the two harness repairs it was exit 1.
   On the `main` clone (5,064 tests collected) the same workflow is exit 0
   (`coordination/evidence/icarus-declared-clean.txt`).
@@ -397,7 +397,7 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
 - Four following gate steps (plant setup, control CLI, gateway, doctor) all exit 0
   (`icarus-gate-tail-steps.txt`).
 
-### The three repairs, each in Icarus's own history
+### The four repairs, each in Icarus's own history
 
 1. **`856c73a6`** — `available_ram()` re-raised `PermissionError` for this container's unreadable
    `/sys/fs/cgroup/...`; the cgroup cap is now best-effort and memory telemetry falls back to
@@ -435,7 +435,7 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
 
 | repository | declared commands run | exit | tests run / passed | notes |
 |---|---|---|---|---|
-| `Icarus` | CI install; `pytest tests_engine tests/test_provider_corpus_intake.py`; browser gate; 8 UI-invariant files; 4 real-browser routes; api selection; preview server; own suite; power/layout files | 0 (with-deps installs 1) | 4421 + 111 subtests; 11; 135 + 2 skipped; 93 + 1 skipped; 5; 107; 16; 2 | three repairs above |
+| `Icarus` | CI install; `pytest tests_engine tests/test_provider_corpus_intake.py`; browser gate; 8 UI-invariant files; 4 real-browser routes; api selection; preview server; own suite; power/layout files | 0 (with-deps installs 1) | 4422 + 111 subtests; 11; 135 + 2 skipped; 93 + 1 skipped; 5; 107; 16; 2 | four repairs above |
 | `Icarus-engine` | `pytest tests tests_engine`; subsets; `tools.data_sentinel`; demo/backtest/compare | 0 | 801; 641+17; 8; 7+1 skipped; sentinel `{BLOCKED 6, DEGRADED 37, OK 28}` | sentinel repair `7995dfa6` (local) |
 | `icarus-owner-actions` | coordination tests; validate/compile; mission compiler; certificate; `prune` | 0/1 | 33; `{active 33, collisions 0}`; valid | prune needs positive RETENTION_DAYS |
 | `divine-providence` | `pytest tests`; five institution steps; `publish` | 0/1 | 173 passed, 3 skipped | publish CI identity |
