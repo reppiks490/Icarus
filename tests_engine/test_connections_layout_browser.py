@@ -37,6 +37,7 @@ def test_connections_long_alias_and_controls_fit_narrow_viewport(workspace_http,
               return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,
                 aliasLines:[...range.getClientRects()].map(r=>({left:r.left,right:r.right})),
                 controls:[...document.querySelectorAll('#connections input,#connections select,#connections button')]
+                  .filter(el=>el.getClientRects().length>0)
                   .map(el=>({name:el.name||el.id||el.textContent,left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right}))};
             }""")
             assert bounds["scrollWidth"] <= width, bounds

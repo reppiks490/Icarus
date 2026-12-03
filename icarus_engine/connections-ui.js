@@ -61,7 +61,7 @@
   const mffuInstructions = el('p', 'MFFU login credentials are entered in NinjaTrader using the MFFU dashboard login. In NinjaTrader Desktop, configure My NinjaTrader and set Account Type to Simulation. ICARUS does not collect or store the MFFU password.');
   mffuPanel.append(el('h2','My Funded Futures / NinjaTrader Desktop'),mffuInstructions,mffuAccountLabel,mffuOwnerLabel,mffuPair,mffuPairCode);
   const submit = el('button', 'Save secure account configuration', {type: 'submit'});
-  const refresh = el('button', 'Refresh account status', {type: 'button'});
+  const refresh = el('button', 'Refresh account inventory', {type: 'button'});
   form.append(secretNotice, submit);
   root.append(heading, notice, status, verified, mffuPanel, list, rulePanel, form, refresh);
   submit.disabled = true;
@@ -248,7 +248,11 @@
     try {
       await loadAccounts();
       const bridge=await request('/api/mffu-bridge',{headers:auth()});
-      mffuPairCode.textContent=bridge.connection_status+' · '+(bridge.armed?'armed':'not armed')+' · firm identity '+(bridge.account_identity_verified_by_firm?'verified by firm':'not verified by firm')+'. '+(bridge.blockers||[]).join(', ');
+      const limits=bridge.public_rule_preview?.limits;
+      const preview=limits
+        ? ' Public rule preview only (inactive): '+limits.max_minis+' minis / '+limits.max_micros+' micros; max loss $'+limits.max_loss_usd+(limits.daily_loss_usd==null?'':'; daily loss $'+limits.daily_loss_usd+' '+limits.daily_loss_behavior)+'; Tier 1 news '+(limits.tier1_news_allowed?'allowed by plan preview':'blocked by plan preview')+'.'
+        : ' No exact public plan preview; selected account remains blocked.';
+      mffuPairCode.textContent=bridge.connection_status+' · '+(bridge.armed?'armed':'not armed')+' · firm identity '+(bridge.account_identity_verified_by_firm?'verified by firm':'not verified by firm')+'. '+(bridge.blockers||[]).join(', ')+preview;
       status.textContent='Fresh account status loaded; '+(bridge.execution_authorized?'execution gate qualified':'MFFU orders remain blocked pending complete rule and execution verification')+'.';
     } catch(e){status.textContent=e.message;}
   });

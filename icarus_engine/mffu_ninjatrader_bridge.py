@@ -6,6 +6,7 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 """
 from __future__ import annotations
 
+from .mffu_policy import resolve_mffu_program
 from collections import deque
 import hashlib
 import hmac
@@ -180,6 +181,7 @@ class MffuBridge:
                 "account_identity_verified_by_firm": False,
                 "owner_attestation_required": True,
                 "policy_status": "UNVERIFIED",
+                "public_rule_preview": resolve_mffu_program(profile),
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
                 "per_contract_margin_verified": False,
                 "asset_eligibility_filter_active": False,

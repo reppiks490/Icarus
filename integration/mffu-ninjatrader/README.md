@@ -1,6 +1,6 @@
 # ICARUS MFFU / NinjaTrader connection
 
-This companion currently provides **read-only account telemetry**. It verifies a fresh NinjaTrader account snapshot in the ICARUS connection panel. It does not submit, change, cancel, or flatten orders. ICARUS broker arming therefore remains disabled.
+This companion currently provides **read-only account telemetry** plus a source-derived public-rule preview for the exact selected MFFU program, stage, size and variant. The preview is marked inactive and does not qualify the account or authorize an order. It does not submit, change, cancel, or flatten orders. ICARUS broker arming therefore remains disabled.
 
 ## Owner setup
 
@@ -23,6 +23,7 @@ The port must match the local ICARUS server. Pairing codes expire after five min
 
 ## Current execution blockers
 
+- The panel can display public source-based MLL, daily-loss, contract, Tier 1 news and temporary instrument restrictions for supported current plans. These are explicitly a preview; they are not applied to live intents because a qualified order route does not exist.
 - No ICARUS-to-NinjaTrader order submission or order lifecycle route is implemented.
 - The exact MFFU account agreement, account stage, selected add-ons and current rules must be checked against the connected account.
 - Account identity is owner-attested; ICARUS does not receive firm-side proof of identity.

@@ -61,8 +61,12 @@
       const data=await response.json(),rows=Array.isArray(data.dashboard_status)?data.dashboard_status:[];
       const bridgeResponse=await fetch('/api/mffu-bridge',{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
       const bridge=bridgeResponse.ok?await bridgeResponse.json():null;
+      const limits=bridge?.public_rule_preview?.limits;
+      const rulePreview=limits
+        ? ' · public limits preview only (inactive): '+limits.max_minis+' minis / '+limits.max_micros+' micros; max loss $'+limits.max_loss_usd+(limits.daily_loss_usd==null?'':'; daily loss $'+limits.daily_loss_usd)+'; Tier 1 news '+(limits.tier1_news_allowed?'allowed by plan preview':'blocked by plan preview')
+        : '';
       const mffu=bridge?.connection_status==='CONNECTED_SIMULATED'
-        ? 'My Funded Futures · '+bridge.profile.program+' · NinjaTrader connected (Simulation) · owner-attested connection; firm identity unverified; orders blocked'
+        ? 'My Funded Futures · '+bridge.profile.program+' · NinjaTrader connected (Simulation) · owner-attested connection; firm identity unverified; orders blocked'+rulePreview
         : null;
       const liveRows=rows.map(x=>x.firm+' (selected firm label) · '+x.program+' · '+x.status+' · firm affiliation unverified; orders disarmed');
       if(mffu)liveRows.push(mffu);

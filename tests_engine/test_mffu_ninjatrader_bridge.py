@@ -9,7 +9,7 @@ def config():
         "program": "Rapid EOD",
         "stage": "Evaluation",
         "size_usd": 50000,
-        "variant": "Default",
+        "variant": "Default: no Daily Loss Limit",
         "account_name": "Sim101",
         "owner_attested": True,
     }
@@ -82,6 +82,11 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert result["account"]["buying_power"] == 50000.0
     assert result["per_contract_margin_verified"] is False
     assert result["asset_eligibility_filter_active"] is False
+    preview = result["public_rule_preview"]
+    assert preview["status"] == "UNVERIFIED_DISPLAY_ONLY"
+    assert preview["limits"]["max_minis"] == 3
+    assert preview["limits"]["max_micros"] == 30
+    assert preview["execution_authorized"] is False
     assert bridge.commands(token) == {"commands": [], "execution_authorized": False}
     now[0] += 6
     stale = bridge.status()
