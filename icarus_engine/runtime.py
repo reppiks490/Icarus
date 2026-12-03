@@ -693,7 +693,7 @@ class AssetRunner:
         self.em = (MirroredEmulator(primary_emulator, asset=self.symbol)
                    if self.cfg.shadow_real_fills else primary_emulator)
         if self._strategy_intent_sink is not None:
-            self.em.set_intent_observer(self._on_strategy_order_intent)
+            self.em._set_intent_observer(self._on_strategy_order_intent)
         self.strat: Optional[PulseStrategy] = None
         ib = self.inputs_base
         self.htf_tfs = [tf_minutes(t) for t in (ib.htf_tf_1, ib.htf_tf_2, ib.htf_tf_3, ib.htf_tf_4, ib.htf_tf_5)]
@@ -715,7 +715,7 @@ class AssetRunner:
             self._strategy_intent_sink = sink
             self._strategy_intent_sink_failure = None
             observer = self._on_strategy_order_intent if sink is not None else None
-            self.em.set_intent_observer(observer)
+            self.em._set_intent_observer(observer)
         return {
             "status": "ATTACHED" if sink is not None else "DETACHED",
             "execution_authorized": False,
