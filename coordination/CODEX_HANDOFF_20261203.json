@@ -10,7 +10,7 @@
   "head": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
   "code_head": "171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8",
   "integration_start": "fe4c2456",
-  "commit_count": 40,
+  "commit_count": 41,
   "publication_channel": "LOCAL_MIRROR_ONLY",
   "execution_authorized": false,
   "live_broker_arming": "disabled",
@@ -146,11 +146,12 @@
     }
   ],
   "blockers": [
+    "Local integration report exits 1 on lifetime overlap between the two same-owner sessions; validate passes but report does not",
     "Canonical reppiks490/icarus-owner-actions bus unreachable; records are LOCAL_MIRROR_ONLY",
     "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
     "Engine repository unreachable; no current Engine manifest/freshness claim made",
     "SCIENCE absent, not passing; DATA and RELIABILITY merge-held at the packet snapshot",
-    "Full suite not green at final head; exact failures above"
+    "Full suite not green and not exhausted at final head; exact first five failures recorded"
   ],
   "next_actions": [
     "Reproduce and fix the power-browser order-dependent isolation without skipping or weakening assertions",
@@ -162,282 +163,289 @@
     {
       "sha": "fe4c2456d1fdf63b70b6f385fef0eb011846d81c",
       "short_sha": "fe4c2456",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-01",
-      "subject": "Add the integration audit packet for the multi-worker campaign",
-      "author": "Buffy (Freebuff)"
+      "subject": "Add the integration audit packet for the multi-worker campaign"
     },
     {
       "sha": "bc27c7cdc004b8dc22eba4ab962b445949333958",
       "short_sha": "bc27c7cd",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-01",
-      "subject": "Reconcile all three campaign lanes and close the pass-1 gaps",
-      "author": "Buffy (Freebuff)"
+      "subject": "Reconcile all three campaign lanes and close the pass-1 gaps"
     },
     {
       "sha": "06ab7310fc92f391f9b029e431618c89af4660d4",
       "short_sha": "06ab7310",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-01",
-      "subject": "Close the false-green paths an audit of the auditor found",
-      "author": "Buffy (Freebuff)"
+      "subject": "Close the false-green paths an audit of the auditor found"
     },
     {
       "sha": "17c29054c697974cc14e611064ee9998bef048ed",
       "short_sha": "17c29054",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-01",
-      "subject": "Make the packet's exit status match the checks it prints",
-      "author": "Buffy (Freebuff)"
+      "subject": "Make the packet's exit status match the checks it prints"
     },
     {
       "sha": "ff8475d39410520a8bec439ef9b27dbf8d77bde0",
       "short_sha": "ff8475d3",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Split the auditor and fold in the advanced main and bus reality",
-      "author": "Buffy (Freebuff)"
+      "subject": "Split the auditor and fold in the advanced main and bus reality"
     },
     {
       "sha": "4cfa51365602ab996d9047a1e9e0f980e1f10b67",
       "short_sha": "4cfa5136",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Stop a sanctioned overlap and an abandoned lane from lying",
-      "author": "Buffy (Freebuff)"
+      "subject": "Stop a sanctioned overlap and an abandoned lane from lying"
     },
     {
       "sha": "c8b144bcdcc04575967d9681642b4cdfd983a089",
       "short_sha": "c8b144bc",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Make terminality one session fact, not a role-name accident",
-      "author": "Buffy (Freebuff)"
+      "subject": "Make terminality one session fact, not a role-name accident"
     },
     {
       "sha": "3309f2844863f4f38b631f9d019a7974fd258c6c",
       "short_sha": "3309f284",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Refuse to bless a completion with no evidence",
-      "author": "Buffy (Freebuff)"
+      "subject": "Refuse to bless a completion with no evidence"
     },
     {
       "sha": "8c890261ca54390ee4cbf0664c1cf88fd048be3c",
       "short_sha": "8c890261",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Re-pin DATA, audit the lead and Talos lanes, and recompute the bus",
-      "author": "Buffy (Freebuff)"
+      "subject": "Re-pin DATA, audit the lead and Talos lanes, and recompute the bus"
     },
     {
       "sha": "6dacaeef67a141a15db074db05626dd6f669946e",
       "short_sha": "6dacaeef",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Close two false-green audit paths and re-pin TALOS",
-      "author": "Buffy (Freebuff)"
+      "subject": "Close two false-green audit paths and re-pin TALOS"
     },
     {
       "sha": "28281d90e2c9871ef43fee3d6cebf52fc34cae1d",
       "short_sha": "28281d90",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Snapshot the moving lanes and fix two gate edge cases",
-      "author": "Buffy (Freebuff)"
+      "subject": "Snapshot the moving lanes and fix two gate edge cases"
     },
     {
       "sha": "aeca2879b955dee8f8f673cfb5bb2d275cdbf9f3",
       "short_sha": "aeca2879",
+      "author": "Buffy (Freebuff)",
       "date": "2026-12-02",
-      "subject": "Make the reservation warning terminality aware and embed head pins",
-      "author": "Buffy (Freebuff)"
+      "subject": "Make the reservation warning terminality aware and embed head pins"
     },
     {
       "sha": "3b5eb8bf553f4c8d4b27e48879406a3712279258",
       "short_sha": "3b5eb8bf",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Audit Icarus from its first commit and keep index paths portable",
-      "author": "reppiks490"
+      "subject": "Audit Icarus from its first commit and keep index paths portable"
     },
     {
       "sha": "3e7cd7a1fd2465d9dfb8c3abc2db1e3f2957cccb",
       "short_sha": "3e7cd7a1",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Correct the lineage scope and make index paths cwd-invariant",
-      "author": "reppiks490"
+      "subject": "Correct the lineage scope and make index paths cwd-invariant"
     },
     {
       "sha": "86cdb8523ca54a76c4f3c2b0a2b19f13f3af2b19",
       "short_sha": "86cdb852",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Pin every downstream lineage count to the measured snapshot",
-      "author": "reppiks490"
+      "subject": "Pin every downstream lineage count to the measured snapshot"
     },
     {
       "sha": "20e43275b8d29088539e8777197b53762451edef",
       "short_sha": "20e43275",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Make the lineage records temporally honest",
-      "author": "reppiks490"
+      "subject": "Make the lineage records temporally honest"
     },
     {
       "sha": "248876268d810d922a9bc5ea76e7a05633f5b621",
       "short_sha": "24887626",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Audit the 80 commits outside HEAD",
-      "author": "reppiks490"
+      "subject": "Audit the 80 commits outside HEAD"
     },
     {
       "sha": "13d6bc0ebf2974caed18a69ce0e2157d099821dc",
       "short_sha": "13d6bc0e",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Snapshot the out-of-HEAD refs on one clock",
-      "author": "reppiks490"
+      "subject": "Snapshot the out-of-HEAD refs on one clock"
     },
     {
       "sha": "dd995d7c65ebcf4e454cd2ef92ee008c17174b0b",
       "short_sha": "dd995d7c",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Add a refs drift detector and refresh the snapshot",
-      "author": "reppiks490"
+      "subject": "Add a refs drift detector and refresh the snapshot"
     },
     {
       "sha": "c0d996401bf5e8ab41d3728d6400978a11fb4ca3",
       "short_sha": "c0d99640",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Check cloud refs and fail refs cleanly",
-      "author": "reppiks490"
+      "subject": "Check cloud refs and fail refs cleanly"
     },
     {
       "sha": "b62ed3f00dbdb56bfe263cc61a8c96fa647e1e6a",
       "short_sha": "b62ed3f0",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Keep the summary clock inside its completion time",
-      "author": "reppiks490"
+      "subject": "Keep the summary clock inside its completion time"
     },
     {
       "sha": "78f89fa0d177ff244482b54b1a2fcac41a0e48ff",
       "short_sha": "78f89fa0",
+      "author": "reppiks490",
       "date": "2026-12-01",
-      "subject": "Review the four unmerged lanes at file level",
-      "author": "reppiks490"
+      "subject": "Review the four unmerged lanes at file level"
     },
     {
       "sha": "e149944781849fbb3522b34f944e851494049149",
       "short_sha": "e1499447",
+      "author": "Codebuff",
       "date": "2026-12-01",
-      "subject": "Run selected lane suites and record the blockers",
-      "author": "Codebuff"
+      "subject": "Run selected lane suites and record the blockers"
     },
     {
       "sha": "7e85a2c8fc067d5e3e24d2c6ec9dd46c7514ad50",
       "short_sha": "7e85a2c8",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Verify lane fixes and make receipt terminality explicit",
-      "author": "Codebuff"
+      "subject": "Verify lane fixes and make receipt terminality explicit"
     },
     {
       "sha": "e5ef4b9fa5a21e4496d5fb8730b0564850803434",
       "short_sha": "e5ef4b9f",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Correct lane aggregates and stale owner evidence",
-      "author": "Codebuff"
+      "subject": "Correct lane aggregates and stale owner evidence"
     },
     {
       "sha": "19cf67f3f22fa05fa5b3fcdde9685fba56a066ef",
       "short_sha": "19cf67f3",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Harden bridge boundaries and event/trainer integrity",
-      "author": "Codebuff"
+      "subject": "Harden bridge boundaries and event/trainer integrity"
     },
     {
       "sha": "57cc84f96343cd17fea1b91f7ba195538ee6a3a1",
       "short_sha": "57cc84f9",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Harden alert parsing, feed freshness, and evidence replay",
-      "author": "Codebuff"
+      "subject": "Harden alert parsing, feed freshness, and evidence replay"
     },
     {
       "sha": "33558f29787c62be4ae4f04a4f20ccf82a7d65e7",
       "short_sha": "33558f29",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Close remaining bridge and evidence audit gaps",
-      "author": "Codebuff"
+      "subject": "Close remaining bridge and evidence audit gaps"
     },
     {
       "sha": "ad719d98e3c79763f1e43df870b373d5dd8044a0",
       "short_sha": "ad719d98",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Preserve exits through failed bridge actions",
-      "author": "Codebuff"
+      "subject": "Preserve exits through failed bridge actions"
     },
     {
       "sha": "5510bef07575123f76745af97ad9e0d620873cc2",
       "short_sha": "5510bef0",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Keep bridge positions protected after failed replacements",
-      "author": "Codebuff"
+      "subject": "Keep bridge positions protected after failed replacements"
     },
     {
       "sha": "0f84ff1b6d2d29d0ab6e6406e77aa8d56980457c",
       "short_sha": "0f84ff1b",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Harden mirror resizing and missing-stop recovery",
-      "author": "Codebuff"
+      "subject": "Harden mirror resizing and missing-stop recovery"
     },
     {
       "sha": "93d570d543dbd7153453698332d00babe413aedb",
       "short_sha": "93d570d5",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Verify residual exits are gone before clearing flatten state",
-      "author": "Codebuff"
+      "subject": "Verify residual exits are gone before clearing flatten state"
     },
     {
       "sha": "f42708f432513625905bd3cad9980270ab6049c1",
       "short_sha": "f42708f4",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Record local completion evidence for the exhaustive pass",
-      "author": "Codebuff"
+      "subject": "Record local completion evidence for the exhaustive pass"
     },
     {
       "sha": "7da2f1923d7cfeae2a50407a5610a2522297cb69",
       "short_sha": "7da2f192",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Close protection, feed, and workspace admission gaps",
-      "author": "Codebuff"
+      "subject": "Close protection, feed, and workspace admission gaps"
     },
     {
       "sha": "3c4d0a437b5e31b63359b0c00bbf1191bf1d162b",
       "short_sha": "3c4d0a43",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Verify protection and session policy at every read path",
-      "author": "Codebuff"
+      "subject": "Verify protection and session policy at every read path"
     },
     {
       "sha": "d0fd4f5fe29ad69c776a2587efa606b97b0a9432",
       "short_sha": "d0fd4f5f",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Require live bracket legs and recover failed stop updates",
-      "author": "Codebuff"
+      "subject": "Require live bracket legs and recover failed stop updates"
     },
     {
       "sha": "19f3a724b1c9b70f67c525a2622890091e5cd837",
       "short_sha": "19f3a724",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Verify stop side, visibility, and bracket leg ownership",
-      "author": "Codebuff"
+      "subject": "Verify stop side, visibility, and bracket leg ownership"
     },
     {
       "sha": "49a9e34fee46a11d4c5396701ca29e46358e529c",
       "short_sha": "49a9e34f",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Cancel invalid bracket exits before covering exposure",
-      "author": "Codebuff"
+      "subject": "Cancel invalid bracket exits before covering exposure"
     },
     {
       "sha": "171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8",
       "short_sha": "171d4edd",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Keep regression epochs valid and wait for real power transitions",
-      "author": "Codebuff"
+      "subject": "Keep regression epochs valid and wait for real power transitions"
     },
     {
       "sha": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
       "short_sha": "b3d9c5e9",
+      "author": "Codebuff",
       "date": "2026-12-02",
-      "subject": "Record final parallel hardening evidence",
-      "author": "Codebuff"
+      "subject": "Record final parallel hardening evidence"
+    },
+    {
+      "sha": "3bff493a9c92ef426a38b9f3a6f69338c2190173",
+      "short_sha": "3bff493a",
+      "author": "Codebuff",
+      "date": "2026-12-02",
+      "subject": "Document the full Codebuff campaign for Codex"
     }
   ],
   "superseded_outside_history": {
@@ -449,6 +457,26 @@
   "author_provenance": {
     "Buffy (Freebuff)": 12,
     "reppiks490": 10,
-    "Codebuff": 18
+    "Codebuff": 19
+  },
+  "campaign_evidence_head": "b3d9c5e9ce50fde3c1305c18113969b23518f9d2",
+  "documentation_commit": "3bff493a9c92ef426a38b9f3a6f69338c2190173",
+  "head_note": "head is the campaign evidence commit b3d9c5e9; the documentation commit is 3bff493a. Resolve the current checkout HEAD with git; later documentation-only corrections are not self-listed.",
+  "local_report": {
+    "command": "python -m icarus_control.integration_audit report --mirror coordination/bus --reproduction docs/integration/ULTRA_INTEGRATION_20261201/REPRODUCTION.json --heads docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json",
+    "exit_code": 1,
+    "status": "compatible VALID, live CLEAR, lifetime OVERLAP",
+    "overlap": {
+      "sessions": [
+        "freebuff-20261201-integration-worker-4",
+        "freebuff-20261203-exhaustive-evolution"
+      ],
+      "paths": [
+        "tests_engine/",
+        "tests_engine/test_integration_audit.py",
+        "tests_engine/test_integration_audit_edges.py"
+      ]
+    },
+    "interpretation": "Same-owner historical reservation overlap; not a live reservation or authority change. The local gate is not green; record cooperation or narrow the reservation through a reviewed record before claiming report passes."
   }
 }

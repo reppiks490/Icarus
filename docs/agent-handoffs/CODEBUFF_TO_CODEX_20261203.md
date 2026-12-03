@@ -5,13 +5,17 @@
 
 **Branch:** `freebuff/icarus-integration-cross-agent-handoff`
 
-**Current HEAD:** `b3d9c5e9ce50fde3c1305c18113969b23518f9d2`  
-**Code HEAD (last source/test change):** `171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8`  
-**Integration work begins at:** `fe4c2456` (40 commits reachable from HEAD).
+**Campaign evidence HEAD:** `b3d9c5e9ce50fde3c1305c18113969b23518f9d2`
+**Code HEAD (last source/test change):** `171d4edd2b7053e6249c9f7c8ef1d5e45e5764c8`
+**First documentation commit:** `3bff493a9c92ef426a38b9f3a6f69338c2190173`
+**Ledger scope:** 41 commits from `fe4c2456` through `3bff493a` (40 campaign commits plus the first
+documentation commit). Documentation-only correction commits made after this snapshot are intentionally
+not self-listed; resolve the checkout's actual HEAD with `git rev-parse HEAD` rather than assuming it equals
+a hash written here.
 
-**Author provenance:** the 40-commit ledger is the branch's campaign window, not a claim that every
-commit was authored by the same identity. It contains 30 commits authored by Codebuff/Freebuff and 10
-owner-authored coordination/lineage commits; the ledger's Author column preserves that distinction.
+**Author provenance:** this is a branch campaign window, not a claim that every commit was authored by the
+same identity. It contains 31 commits authored by Codebuff/Freebuff and 10 owner-authored
+coordination/lineage commits; the ledger's Author column preserves that distinction.
 
 **Boundary:** paper/shadow and research only. `execution_authorized=false`. Live broker arming,
 execution-gate changes, merges, pushes, restarts, phone pairing, provider calls, and credential reads were
@@ -217,8 +221,8 @@ Implemented behavior:
   admission state.
 - Browser tests pause polling, wait for idle state, and explicitly assert that disabled timeframe `1` is
   disabled before selecting a cached timeframe.
-- Three previously failing dashboard browser tests were repaired; the browser file passed 88 tests at the
-  parallel-fix commit.
+- Three previously failing dashboard browser tests were repaired. A historical session log also recorded 88
+  browser tests passing, but its exact commit and command were not retained; it is not acceptance evidence.
 - Power browser tests now wait for the mocked provider boundary to signal before asserting the transition.
   This fixed a timing assertion, not the separate order-dependent isolation failure in §7.
 
@@ -226,7 +230,7 @@ Implemented behavior:
 
 ## 6. Workstream D — commits and files
 
-### 6.1 Commit ledger (40 commits reachable from HEAD)
+### 6.1 Commit ledger (41 commits: 40 campaign + this documentation commit)
 
 | # | Commit | Author | Date | Workstream / outcome |
 |---:|---|---|---|---|
@@ -270,6 +274,7 @@ Implemented behavior:
 | 38 | `49a9e34f` | Codebuff | 2026-12-02 | Canceled invalid bracket exits before covering exposure. |
 | 39 | `171d4edd` | Codebuff | 2026-12-02 | Fixed the legacy Yahoo fixture epoch and waited for the real power boundary. |
 | 40 | `b3d9c5e9` | Codebuff | 2026-12-02 | Recorded final local hardening evidence. |
+| 41 | `3bff493a` | Codebuff | 2026-12-02 | Published this 41-commit Codex work log, manifest, bus handoff, and chronological log entry. |
 
 ### 6.2 Superseded attempt outside HEAD history
 
@@ -357,20 +362,28 @@ focused-verified. Failures 2–5 remain open, and tests after the stop point rem
 
 ## 8. Blockers and risks Codex must preserve
 
-1. **Canonical coordination is unreachable.** Records here are `LOCAL_MIRROR_ONLY`; do not claim canonical
+1. **The local integration `report` gate exits 1.** At the documentation snapshot it reports
+   `compatible VALID`, `live CLEAR`, but `lifetime OVERLAP` between
+   `freebuff-20261201-integration-worker-4` and `freebuff-20261203-exhaustive-evolution`: the earlier
+   lane's broad `tests_engine/` claim overlaps the later lane's specific
+   `tests_engine/test_integration_audit*.py` paths. This is a same-owner historical reservation overlap,
+   not a live reservation and not an execution-authority change, but **`report` does not pass**. Codex must
+   either record explicit cooperation between the sessions or narrow the reservation through a new,
+   reviewed record; do not claim the gate is green. `validate` alone passing is not enough.
+2. **Canonical coordination is unreachable.** Records here are `LOCAL_MIRROR_ONLY`; do not claim canonical
    publication. The canonical bus's checked-out tree also failed its own validator on legacy records at the
    packet snapshot; re-check before relaying.
-2. **Engine evidence is not re-read.** The Engine repository was unreachable from this workspace, so no
+3. **Engine evidence is not re-read.** The Engine repository was unreachable from this workspace, so no
    current Engine freshness, manifest, or data-gap claim is made here.
-3. **SCIENCE is absent, not passing.** The integration packet must not be read as a four-lane green.
-4. **DATA and RELIABILITY remain merge-held** at the packet snapshot. Their exact heads are snapshots; use
+4. **SCIENCE is absent, not passing.** The integration packet must not be read as a four-lane green.
+5. **DATA and RELIABILITY remain merge-held** at the packet snapshot. Their exact heads are snapshots; use
    `HEADS.json` and re-run reproduction rather than trusting this prose.
-5. **Full suite is not green and was not exhausted.** Fix test isolation and rerun on the final commit
+6. **Full suite is not green and was not exhausted.** Fix test isolation and rerun on the final commit
    without `--maxfail`; the Python 3.10 timezone failures need a proper `tzdata` environment or a
    controlled CI environment. The recorded count is a maxfail-limited observation, not a complete inventory.
-6. **No live authority.** Never convert paper/shadow tests, browser tests, or a green replay into live
+7. **No live authority.** Never convert paper/shadow tests, browser tests, or a green replay into live
    authorization. `execution_authorized=false` is invariant.
-7. **No visual/manual runtime check was performed.** Browser tests are headless receipt tests, not an
+8. **No visual/manual runtime check was performed.** Browser tests are headless receipt tests, not an
    operator UI review or a running broker observation.
 
 ---

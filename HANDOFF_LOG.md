@@ -108,8 +108,8 @@ early POST rejection drains the body; +HHMM offsets parse on Python 3.10; shared
 
 ## 2026-12-03 — Codebuff: integration audit + parallel bridge/feed/workspace hardening
 
-Branch `freebuff/icarus-integration-cross-agent-handoff`, HEAD `b3d9c5e9` (code through
-`171d4edd`). Read the complete Codex-facing record:
+Branch `freebuff/icarus-integration-cross-agent-handoff`, campaign evidence `b3d9c5e9` (code through
+`171d4edd`; first documentation commit `3bff493a`). Read the complete Codex-facing record:
 [docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md](docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md)
 and machine-readable [coordination/CODEX_HANDOFF_20261203.json](coordination/CODEX_HANDOFF_20261203.json).
 
@@ -119,6 +119,7 @@ Focused verification: 70 audit/refs tests, 155 bridge/feed/event/client tests, 2
 trainer/audit tests pass. The maxfail-limited full suite at `49a9e34f` reported **4292 passed, 157 skipped,
 5 failed, 113 subtests** before stopping; later tests were unexecuted. The stale Yahoo fixture was fixed
 afterward and passes, while two Python 3.10 timezone failures and two order-dependent power-browser
-failures remain. The full suite was not rerun at the final head. Canonical coordination
+failures remain. The local integration `report` also exits 1 on a same-owner lifetime reservation overlap;
+`validate` passes but the gate does not. The full suite was not rerun at the final head. Canonical coordination
 and Engine repositories were unreachable, so records are `LOCAL_MIRROR_ONLY`. No push, merge, live arming,
 credential read, provider call, or runtime restart. `execution_authorized=false`.

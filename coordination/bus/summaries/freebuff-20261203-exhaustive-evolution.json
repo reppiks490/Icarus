@@ -20,7 +20,8 @@
     "Icarus-engine repository is unreachable, so Engine-side manifests and freshness were not re-read",
     "Full suite is not green at 171d4edd: two Python 3.10 ZoneInfo restart tests and two workspace power browser order-dependent tests remain; the stale Yahoo fixture failure was fixed afterward and passes focused",
     "The full suite was run at 49a9e34f, before the final test-only commit; focused suites were rerun at 171d4edd",
-    "No push or merge was performed"
+    "No push or merge was performed",
+    "Local integration report exits 1 on a same-owner lifetime reservation overlap (tests_engine/ versus specific integration test paths); validate passes but the report gate does not."
   ],
   "execution_authorized": false
 }
