@@ -15,7 +15,7 @@
     "tests_engine/test_data_vintage.py",
     "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
   ],
-  "commit": "ad480472f9febf8e9f188b5e1323746421e4a47e",
+  "commit": "ad480472f107b0776289daa6d56a64793da2ba5e",
   "supersedes_commit": "609e73f76d0a68fffe20fe2cf21b011a9fa2be40",
   "evidence": [
     "Vintage/doctor focused suite: 38 passed.",
