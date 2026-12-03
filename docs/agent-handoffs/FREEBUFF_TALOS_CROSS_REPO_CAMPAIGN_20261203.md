@@ -259,3 +259,10 @@ Icarus. **Still open:** the four uncited-or-graded repo verdicts above, the pre-
 failure, and porting the contract into any linked repo that later adopts a cached read view — the template is
 `tests_engine/test_workspace_api.py` here.
 
+### Re-run of the suite at the read-view audit tip (`1ed097fa`)
+
+`pytest tests_engine tests/test_provider_corpus_intake.py -q` in the same rootless environment, run again
+in this pass at `1ed097fa` (code unchanged since `ba6659ea`; only records moved): **exit 0, 4563 entries,
+0 failed, 0 errors, 20 skipped, 4543 passed**, no `FAILED` line in the log. So the counts above are not
+carried over: they were reproduced at the tip that is pushed.
+
