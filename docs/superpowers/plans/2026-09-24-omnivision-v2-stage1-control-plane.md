@@ -24,7 +24,7 @@
 
 **Goal:** Build the Stage 1 epistemic control plane that version-governs every source capability, preserves end-to-end provenance as an immutable DAG, records every meaningful research attempt in a search-aware trial ledger, and admits evidence only through a relevance- and capability-aware gateway.
 
-**Architecture:** Stage 1 adds three tightly coupled but separately testable control-plane subsystems around the already-verified OMNIVISION foundation: immutable source capability versions, an append-only provenance DAG, and an append-only trial ledger. A governed evidence gateway composes them with the existing `AdvisoryLedger` without adding any provider adapter or live execution authority. The existing evidence ledger remains the immutable raw evidence store; the new control database records governance facts and lineage, and a governed projection refuses to treat an event as accepted OMNIVISION evidence unless its admission/provenance proof exists.
+**Architecture (historical):** Stage 1 adds three tightly coupled but separately testable control-plane subsystems around the already-verified OMNIVISION foundation: immutable source capability versions, an append-only provenance DAG, and an append-only trial ledger. A governed evidence gateway (deferred in the executed plan) was to compose them with the existing `AdvisoryLedger` without adding any provider adapter or live execution authority. The existing evidence ledger remains the immutable raw evidence store; the new control database records governance facts and lineage, and a governed projection refuses to treat an event as accepted OMNIVISION evidence unless its admission/provenance proof exists.
 
 **Tech Stack:** Python 3.10+ standard library, dataclasses, SQLite, SHA-256 canonical JSON identities, pytest, existing `AdvisoryLedger`, existing OMNIVISION contracts, existing `research.py` holdout ledger. No new runtime dependency.
 
@@ -68,19 +68,21 @@
 > The implemented files are `capabilities.py` (registry), `provenance.py` (DAG), `trials.py` (ledger), and
 > `admissibility.py` (admission); see the reconciliation banner at the top of this plan.
 
-**Create**
-- `icarus_engine/omnivision/identity.py` — dependency-light canonical JSON/hash helpers and shared bounded identity validators for Stage 1 records.
+**Create (implemented in the active plan)**
 - `icarus_engine/omnivision/capabilities.py` — immutable `SourceCapability`, strict vocabularies, expiry/review semantics, purpose/role firewall, upstream independence helpers.
 - `icarus_engine/omnivision/provenance.py` — immutable `ProvenanceNode`, `ProvenanceEdge`, allowed node/edge classes, deterministic IDs.
 - `icarus_engine/omnivision/trials.py` — immutable `TrialRecord`, split definitions, trial/family/search metadata, terminal-state rules.
-- `icarus_engine/omnivision/control_store.py` — append-only SQLite storage for capability versions, provenance nodes/edges, admissions, invalidations, and trials; as-of queries and recursive traversal.
-- `icarus_engine/omnivision/gateway.py` — governed `EvidenceGateway` that checks capability/relevance/timing, delegates raw evidence ingestion to `AdvisoryLedger`, writes admission/provenance, and provides governed projection.
 - `tests_engine/test_omnivision_capabilities.py`
 - `tests_engine/test_omnivision_provenance.py`
 - `tests_engine/test_omnivision_trials.py`
-- `tests_engine/test_omnivision_gateway.py`
 - `tests_engine/test_omnivision_stage1_integration.py`
 - `docs/audits/2026-09-24-omnivision-v2-stage1-audit.md` — created during execution, finalized only after runtime verification.
+
+**Superseded — do not create**
+- `icarus_engine/omnivision/identity.py` — dependency-light canonical JSON/hash helpers and shared bounded identity validators for Stage 1 records.
+- `icarus_engine/omnivision/control_store.py` — append-only SQLite storage for capability versions, provenance nodes/edges, admissions, invalidations, and trials; as-of queries and recursive traversal.
+- `icarus_engine/omnivision/gateway.py` — governed `EvidenceGateway` that checks capability/relevance/timing, delegates raw evidence ingestion to `AdvisoryLedger`, writes admission/provenance, and provides governed projection.
+- `tests_engine/test_omnivision_gateway.py`
 
 **Modify**
 - `icarus_engine/omnivision/__init__.py` — export only stable Stage 1 public contracts.
@@ -124,7 +126,7 @@
 - Documentation: Stage 1 audit explicitly distinguishes trial accounting from the existing holdout authorization ledger.
 - Rules: dataset hashes remain evidence, never fresh-holdout authorization keys.
 
-### Batch D — governed evidence gateway
+### Batch D — governed evidence gateway (deferred in the executed plan)
 - Code: `gateway.py`, stable exports in `__init__.py`.
 - Tests: `test_omnivision_gateway.py`, `test_omnivision_stage1_integration.py`.
 - Documentation: Stage 1 audit records partial-write/reconciliation semantics.

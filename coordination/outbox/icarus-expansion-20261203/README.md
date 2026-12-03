@@ -5,7 +5,8 @@ credential for it, so this session and events are staged here for forwarding. Th
 not claims that the canonical bus has received them.
 
 The `COMPLETE` event is anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`;
-the anchor is a local Git fact, not canonical delivery.
+the anchor field was recorded in the follow-up reconciliation commit, and it is a local Git fact,
+not canonical delivery.
 
 | File | Destination |
 |---|---|
