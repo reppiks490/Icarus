@@ -2,6 +2,12 @@
 
 Every AI unit working in this repository must treat `reppiks490/Icarus` and `reppiks490/Icarus-engine` as one source-qualified research/evidence federation. There is **no model-specific task ownership**: Claude, ChatGPT, Codex, Grok, Atlas, local agents, and future workers coordinate by declared work/reservations and evidence, not permanent model gates.
 
+## Continuing the Freebuff/Talos cross-repository campaign?
+
+Start with [the campaign handoff](docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md). It records the code repairs, the tips actually exercised, the
+per-repository sweep results, the cited surface-less verdicts, the reproduction commands and the traps that
+produced false failures, and the owner-blocked items that must not be retried.
+
 ## Mandatory many-chat coordination
 
 Before substantial work, read the canonical cooperation bus in `reppiks490/icarus-owner-actions`:

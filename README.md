@@ -18,6 +18,9 @@ Paper trading engine, local Plant supervisor and selected-workspace dashboards. 
 
 **[Current restart: START_HERE.md](START_HERE.md).** The current paper code release is pinned to `a21507b8b9bb46ec418a0a9b89fae448fb3eae96`. The operator guide backs up existing private state, applies the all-asset defaults, and verifies warm local health. Live execution is disabled; hosted checks do not certify the owner's PC or phone.
 
+**[Continuing an agent session: Freebuff/Talos cross-repository campaign](docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md).** The campaign handoff for the
+next agent — code repairs, exercised tips, per-repository sweep results, reproduction commands and owner-blocked items.
+
 **[APEX Ω research layer](docs/icarus/APEX_OMEGA.md).** APEX is an evidence-bounded, research/shadow-only layer; it does not authorize execution or production decisions.
 
 The previous README and operator instructions are preserved in [the historical archive](docs/recovery/archive/2026-10-23/INDEX.md). Their startup commands are superseded by the current guide. Existing technical specifications and source evidence retain their original scope.

@@ -150,3 +150,30 @@ export TZ=UTC PYTHONPATH=<clone>
    fabricate results for them.
 4. Do not weaken the browser gate, the archive smoke gate, `#250` Option B, the `c560cd37` gate, or the 21-repo
    discovery to make anything look green.
+## 9. Most valuable follow-ups — including ones nobody has raised yet
+
+Ordered by risk removed per unit of work. Items 1-3 are new; they are not in the plan doc or any evidence file.
+
+1. **Price the republish.** `publish_read_views()` now runs on every `subbars` assignment under the runner's
+   global lock; nobody has measured what that costs. Count calls and time them in a backtest-style loop
+   (e.g. 10k assignments on a 20k-bar tape) and, if the views are unchanged, short-circuit with a version
+   counter. Correctness first, but the lock serialises every reader during a write today.
+2. **Audit the same stale-view pattern on sibling state.** The invariant is now enforced for `subbars` only.
+   Grep every `publish_read_views()` call site and every mutable runner attribute a published view derives from
+   (`cached_source_resolutions_minutes`, `available_from_cache`, feed/timeframe lists). A test per sibling, same
+   shape as `test_runner_subbars_change_republishes_status_capabilities`, prevents the next instance of this bug.
+3. **Prove the lock choice with a concurrency test.** The regression test is single-threaded, so `RLock` vs
+   `Lock` is currently unverified: have one thread assign `subbars` (and call the setter re-entrantly from inside
+   a `with runner.lock:` block) while another polls `/status`; assert the reader never sees a half-published view
+   and that the re-entrant path does not deadlock.
+4. **Drift check for the evidence itself.** Add a CI job that fails when a per-repository evidence file's command
+   no longer matches the command list in `coordination/linked-repos-ci-commands-20261203.json`. Today a stale
+   artifact can quietly claim a verification that was never re-run.
+5. **Make the counts honest by default.** `--junitxml` was needed because the suite truncates pytest's own
+   summary. Put that recipe in the evidence template so no future agent repeats the "counts missing" detour.
+6. **Keep the disk reality visible.** Record the ~800 MB per basetemp and the 9.8 GB ENOSPC in the template
+   together with `--basetemp=/tmp/bt-*` cleanup; one ENOSPC already turned a green close into exit 1.
+7. **Pin the expected numbers.** Store the junit totals (4553 entries, 0 failed, 0 errors, 20 skipped) next to
+   the evidence so a future run that suddenly reports more skips is visible as a diff, not as normal.
+8. **Make "surface-less" machine-checkable.** Encode the four cited verdicts as a schema in the JSON record so a
+   bot can reject any future row claiming no executable surface without a citation or a real run.
