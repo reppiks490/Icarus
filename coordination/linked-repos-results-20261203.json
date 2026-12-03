@@ -1,0 +1,194 @@
+{
+ "before_after_untouched": true,
+ "repos": {
+  "Icarus": {
+   "found": "origin remote (`git remote -v`); recovery-evidence `name`; INTEGRATION_MANIFEST `canonical_repo`",
+   "gate": "python3 -m pytest tests (own pytest-style suite; `unittest discover -s tests` finds 0 tests)",
+   "exit": "0",
+   "tests": "107 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "Icarus-engine": {
+   "found": "1077 mentions; recovery-evidence `name`; AGENTS.md federation; `config/*.json` consumers",
+   "gate": "pytest tests tests_engine -q (tests.yml), then `python -m icarus demo/backtest/compare`",
+   "exit": "0",
+   "tests": "801 passed (tests) + 641 passed / 17 subtests (tests_engine)",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "icarus-owner-actions": {
+   "found": "coordination bus; recovery-evidence `name`; AGENTS.md START_HERE",
+   "gate": "python3 -m unittest discover -s tests -p 'test_coordination*.py'; python3 -m coordination_fabric validate/compile; python3 -m mission.compiler validate mission/register.json",
+   "exit": "0",
+   "tests": "33 passed; validate {active 33, collisions 0}; register valid",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "divine-providence": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX satellite; 56 mentions",
+   "gate": "python3 -m pip install -e . && python3 -m pytest -q tests",
+   "exit": "0",
+   "tests": "173 passed, 3 skipped",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "icarus-csv-evidence-lab": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX; 22 mentions",
+   "gate": "python3 -m compileall -q src tests && python3 -m unittest discover -s tests -v",
+   "exit": "0",
+   "tests": "17 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "aion-parallax-research": {
+   "found": "recovery-evidence `name`; INTEGRATION_MANIFEST `sibling_repos.AION`; 11 mentions",
+   "gate": "python3 -m compileall -q aion tests && python3 -m unittest discover -s tests -v",
+   "exit": "0",
+   "tests": "24 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "daedalus-research-os": {
+   "found": "recovery-evidence `name`; INTEGRATION_MANIFEST `sibling_repos.DAEDALUS`; 11 mentions",
+   "gate": "python3 -m pip install -e . && python3 -m pytest -q (assurance.yml)",
+   "exit": "0",
+   "tests": "59 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "icarus-causal-router": {
+   "found": "recovery-evidence `name`; 7 mentions",
+   "gate": "python3 -m compileall -q causal_router tests && python3 -m unittest discover -s tests -v",
+   "exit": "0",
+   "tests": "50 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "multi-level-csv": {
+   "found": "recovery-evidence `name`; 9 mentions",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 13 files, 0 .py, 0 .js, 0 test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "no executable surface (evidence: file inventory)"
+  },
+  "more-instructions-for-sol-and-astra-effort-swapping": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX satellite; 6 mentions",
+   "gate": "python3 -m unittest discover -s tests -v (verse-static-validation.yml)",
+   "exit": "0",
+   "tests": "826 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "ideas-reality": {
+   "found": "recovery-evidence `name`; 6 mentions",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 326 files, 0 .py, 0 .js, 0 test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "research corpus only (evidence: file inventory)"
+  },
+  "cash-flow-": {
+   "found": "cash-flow-repair plan; FEDERATION_REPO_MATRIX; recovery-evidence `name`; 4 mentions",
+   "gate": "python3 -m unittest discover -s products/revenue_recovery -p 'test_*.py' -v; node --test web contracts; PYTHONPATH=src python3 -m unittest discover -s tests -v",
+   "exit": "0",
+   "tests": "284 passed; 26 node passed/0 failed; 110 passed (11 skipped)",
+   "fail": "none",
+   "change": "none",
+   "blocker": "push credential for this repo; `permit-source-watch.yml` red by design (review gate)"
+  },
+  "csv-data-multi-chart-type": {
+   "found": "recovery-evidence `name`; 4 mentions",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 3 files, no code, no test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "no executable surface (evidence: file inventory)"
+  },
+  "builds": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX; 2 mentions",
+   "gate": "node dish-malware-ai-v15-swarm-counterlearning/test.cjs (dish-evolution.yml)",
+   "exit": "0",
+   "tests": "{\"passed\":22,\"failed\":0}",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "umbra-sovereign-worlds": {
+   "found": "FEDERATION_REPO_MATRIX (owner-requested); recovery matrix \u00a73; 1 mention",
+   "gate": "npm test \u2192 node --test tests/*.test.mjs",
+   "exit": "0",
+   "tests": "31 tests, 31 passed, 0 failed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "stacks-on-stacks": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX \u00a73; 1 mention",
+   "gate": "python3 -m unittest discover -s tests -v",
+   "exit": "0",
+   "tests": "64 passed",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014"
+  },
+  "skills-scale-institutional-knowledge-using-copilot-spaces": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX \u00a73",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 59 files, 0 .py, 0 .js, 0 test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "tutorial repo (evidence: file inventory)"
+  },
+  "skills-expand-your-team-with-copilot": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX \u00a73",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 73 files, 6 .py, 1 .js, 0 test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "tutorial repo (evidence: file inventory)"
+  },
+  "big-contracts-tracker": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX \u00a73",
+   "gate": "none \u2014 no gate to run",
+   "exit": "n/a",
+   "tests": "0: 3-file stub, no code, no test files, no workflows",
+   "fail": "none",
+   "change": "none",
+   "blocker": "stub repo (evidence: file inventory)"
+  },
+  "all-of-the-build-as-they-are-as-of-2-13am-9-26-2026": {
+   "found": "recovery-evidence `name`; FEDERATION_REPO_MATRIX \u00a73",
+   "gate": "python3 tests/smoke.py (epoch-smoke.yml), playwright install chromium",
+   "exit": "1",
+   "tests": "0: browser launch closed before any check (`TargetClosedError: BrowserType.launch` / `kill ESRCH`)",
+   "fail": "environment: headless Chromium cannot launch in this container",
+   "change": "none",
+   "blocker": "environment (its CI runs `playwright install --with-deps chromium` on Ubuntu); not a code defect"
+  },
+  "new": {
+   "found": "recovery-evidence `name` (role UNRELATED_CHARACTER3D)",
+   "gate": "python3 -m pip install -e '.[dev]' && python3 -m pytest -q -W error (ci.yml)",
+   "exit": "0",
+   "tests": "467 passed, 14 skipped",
+   "fail": "none",
+   "change": "none",
+   "blocker": "\u2014 (runtime-only install hits 12 anyio DeprecationWarnings; its own dev pin anyio<4.4 clears them)"
+  }
+ }
+}
