@@ -265,7 +265,7 @@ Tests pin:
 - `valid_until > valid_from` when present;
 - `review_after >= valid_from` when present;
 - a source cannot list itself in `upstream_source_ids`;
-- `negative_control` cannot claim `primary_observation` semantics through a second field;
+- `negative_control` must list `research_evidence` in `forbidden_uses`; it cannot claim `primary_observation` semantics through a second field;
 - deterministic capability ID changes when any epistemically material field changes.
 
 Representative test:

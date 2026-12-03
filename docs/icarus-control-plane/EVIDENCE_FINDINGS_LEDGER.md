@@ -29,7 +29,7 @@ at revision `511814e1d4f4a2527abaa3b6e3472a66df666281`.
 Coverage includes non-reused walk-forward boundaries, decision-time/availability-time safety, boundary tests and Python 3.10-3.13 verification.
 Status: **VERIFIED GO FOR STAGE-0 SCOPE**.
 
-### F-005 — OMNIVISION Stage 1 partially implemented; plan/code divergence
+### F-005 — OMNIVISION Stage 1 partially implemented; plan reconciled, store/gateway deferred
 The local worktree now contains executable Stage 1 primitives:
 - `SourceCapability` / `SourceCapabilityRegistry`
 - `ProvenanceDAG`
@@ -38,9 +38,9 @@ The local worktree now contains executable Stage 1 primitives:
 - `tests_engine/test_omnivision_stage1_integration.py`
 
 Verified 2026-12-03:
-- full OMNIVISION suite: **148 passed**
-- Stage 1 focused slice (capabilities/provenance/trials/admissibility/contracts/integration): **101 passed**
-- Stage 1 integration file alone: **6 passed**
+- full OMNIVISION suite: **148 passed** (rerun 2026-12-03)
+- Stage 1 focused slice (capabilities/provenance/trials/admissibility/contracts/integration): **101 passed** (rerun 2026-12-03)
+- Stage 1 integration file alone: **3 passed** (re-collected 2026-12-03; the earlier “6 passed” record did not match the file’s three tests)
 
 Plan/code reconciliation (2026-12-03): the Stage 1 plan was renormalized to the implemented contract. The reconciled plan is `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`; it names `capability_id`/`valid_from` and the in-module registry/DAG/ledger/admission. The older `2026-09-24-omnivision-v2-stage1-control-plane.md` plan (`identity.py`, `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id`/`available_at`) is superseded and was not executed.
 Status: **PARTIAL / PLAN_RECONCILED**; the governed store/gateway is **explicitly deferred**, not implemented.

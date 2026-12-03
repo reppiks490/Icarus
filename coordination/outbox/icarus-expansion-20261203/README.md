@@ -1,12 +1,11 @@
 # EVOLUTION bus outbox — 2026-12-03 (parallel gap expansion)
 
 The canonical cooperation bus is `reppiks490/icarus-owner-actions`. This workspace has no push
-credential for it, so this session and events are staged here for forwarding unchanged. They are
+credential for it, so this session and events are staged here for forwarding. They are
 not claims that the canonical bus has received them.
 
-The `COMPLETE` event is anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`
-(`fix: bound plant crash loops and preserve federation queue`). The anchor is a local Git fact only;
-it does not claim canonical delivery.
+The `COMPLETE` event is anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`;
+the anchor is a local Git fact, not canonical delivery.
 
 | File | Destination |
 |---|---|

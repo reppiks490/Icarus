@@ -43,6 +43,7 @@
     "H2 remains opt-in and defaults to unlimited; the owner still decides any positive default.",
     "H1 is reserved and unedited; Windows CI coverage is not available here.",
     "AEGIS 019-030 and external sibling/provider items remain status tracking, not completed assurance.",
+    "Test counts were recorded in the 2026-12-03 session; the exact pytest selections were not recorded, so the plant/CLI/recovery counts are not reproducible from this file alone.",
     "The registry is not a release or trading-authority verdict."
   ],
   "next_action": "Forward the local patch and outbox with the branch; an authorized worker must publish and run CI.",

@@ -20,9 +20,11 @@ Verified locally:
 
 Remaining: run the reserved Windows/CI plant lane when H1 is released; keep the doctor smoke gate. Do not restore the workaround-only path or duplicate the parser.
 
-## 2. Finish OMNIVISION Stage 1 plan/code reconciliation
-Use the existing plan:
-`docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`
+## 2. Complete OMNIVISION Stage 1 audit and CI after the plan/code reconciliation
+Reconciled plan:
+`docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`
+
+The older `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md` is superseded; do not execute it.
 
 Status: **PARTIAL / PLAN_RECONCILED** (2026-12-03). The capability registry, provenance DAG, trial ledger and admission evaluator are implemented; 101 focused tests and 148 total OMNIVISION tests pass. The plan now points to the reconciled counterpart, `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`, which names the implemented `capability_id`/`valid_from` contract. The older `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id` and `available_at` plan is superseded; those surfaces are **explicitly deferred**, not silently reimplemented.
 
