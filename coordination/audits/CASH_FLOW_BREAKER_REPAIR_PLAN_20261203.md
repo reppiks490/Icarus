@@ -244,3 +244,72 @@ with four `commercial/` import errors, because `products` was not importable dur
    installs and pushes it.
 3. **The whole CI matrix** was not re-run: the proof is per-PR (own test files, own processes) plus the
    gate on the repaired tree. Windows-only branches (`taskkill`, 8.3 paths) are skipped on this Linux host.
+
+## Re-derived from the shipped artifact (verification of this document)
+
+Everything above was re-run from the pushed tip, treating the working tree as unverified.
+
+- Tip checked: `git ls-remote https://github.com/reppiks490/Icarus.git refs/heads/freebuff/5c9b5e4115b40807a0a3b8c9`
+  → `7652eb8f2727cb9811ebf87daf6268bcc4f7942b`; fresh `git clone --branch freebuff/…` gives the same
+  HEAD and gate sha256 `9e15de948d2d582a81dce6326db9134916629061ecfa7fb73f7ddf9fd5da2bb1`.
+- PR heads: fresh `git clone https://github.com/reppiks490/cash-flow-` + `git fetch origin
+  '+refs/pull/*/head:refs/pr/*'` → 284 refs, `main = 660149782e55e2b4286ce45f65b9f33da87d3ab1`,
+  heads #250 `95cd779`, #255 `2363097`, #265 `2df2131`, #270 `a1884dd`, #271 `338a365`, #272 `d47e411`,
+  #279 `2927b01`, #280 `162bc70`.
+- Repair tree: that clone checked out at `6601497`, with the **shipped** gate copied in from the
+  Icarus clone, committed as `e41d2b2`.
+- Harness: the **shipped** `coordination/cash-flow-repair/measure.py`, executed from inside the Icarus
+  clone:
+
+```
+cd /tmp/ship-icarus
+python3 coordination/cash-flow-repair/measure.py /tmp/ship-cf \
+  --branch codebuff/gate-discovery-repair-20261203 --main 6601497 \
+  --worktrees /tmp/ship-wt-after --json /tmp/ship_after.json     # after
+python3 coordination/cash-flow-repair/measure.py /tmp/ship-cf \
+  --branch 6601497 --main 6601497 \
+  --worktrees /tmp/ship-wt-before --json /tmp/ship_before.json    # before
+```
+
+Every PR merges cleanly (`merge_exit=0`) in both modes; each PR's own added `test_*.py` files run in
+their own process from their own directory. The re-derived rows are **identical** to the table above
+(111 test rows before, 111 after): #255, #265, #270, #271, #272, #279, #280 fully `OK`; #250 one
+failure in `test_gate_dashboard_entrypoint.py` → `FAIL: expected app.js browser entrypoint missing`.
+So `measure-before-main.json` / `measure-after-repair.json` were re-checked against this run and match;
+nothing had to be corrected.
+
+### Symlink contract resolution (the one place the PRs disagree)
+
+- #272 and #279 assert *fail-closed*: a symlinked JavaScript source/test path is refused with a named
+  reason and exit 2. Implemented as `UnsafeJavaScriptPath("unsafe symlinked JavaScript path: …")`; the
+  `test_smoke` symlink case is refused too.
+- #280 calls `discover_js_tests` directly on trees containing a symlinked file *and* a symlinked
+  directory (with a valid test inside) and expects `[]` — no raise, no traversal. Resolved by keeping
+  the public list helper lenient (unsafe entries are simply not returned, never followed) while
+  `discover_js_sources` and `main()` fail closed with the named reason. So #280 needs no assertion
+  change and **no #280 conflict remains**; the earlier observed `ValueError: unsafe symlinked
+  JavaScript test directory` was the pre-repair gate, and this run shows it green.
+- A symlink replacing the whole `web/` directory itself is checked before walking and is refused as
+  `UnsafeJavaScriptPath` (exit 2) rather than being silently pruned.
+
+### Gate on the repaired tree
+
+```
+cd /tmp/ship-cf/products/revenue_recovery && python3 integration_gate.py
+# exit 0
+# DISCOVERED: 284 Python test cases and 9 JavaScript test files
+# Ran 284 tests in 13.955s
+# PASS: local synthetic regression gate; NOT production certification
+```
+
+The earlier `products` import regression class (four `commercial/` test modules importing
+`products.revenue_recovery…`) is fixed in the shipped gate by scoping the repository root onto
+`sys.path` only for discovery and the child run; no further regression appeared in this run.
+
+### Verified vs unverified in this document
+
+- Verified from the shipped tip this turn: the tip and gate hashes above, all eight before/after rows,
+  the gate exit and discovery counts on the repaired tree.
+- Unverified / not run: the full CI matrix, Windows-only test branches (`taskkill`, 8.3 paths) — the
+  host is Linux, so those report `skipped`, not `OK`; no browser UI was exercised (none of these test
+  files drive one).
