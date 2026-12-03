@@ -105,7 +105,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             def pair_route(route):
                 pairing_requests.append(route.request.post_data)
                 route.fulfill(status=200, content_type="application/json",
-                    body=json.dumps({"pairing_code": "one-time-pair-code", "expires_in_seconds": 300}))
+                    body=json.dumps({"pairing_code": "one-time-pair-code", "expires_in_seconds": 1}))
             page.route(base + "/admin/mffu-bridge/pair", pair_route)
             page.goto(base + "/connections", wait_until="load")
             page.get_by_text("Owner setup for NinjaTrader Desktop").click()
@@ -130,5 +130,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "4 minis / 40 micros" in status
             assert "Restricted products: HG, NG, PL, QG, SI" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
+            page.wait_for_timeout(1100)
+            assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
         finally:
             browser.close()

@@ -83,7 +83,10 @@
   root.append(heading, notice, status, verified, mffuPanel, list, rulePanel, form, refresh);
   submit.disabled = true;
   for(const name of ['account_id','tv_username','tv_password','tv_app_id','tv_app_version','tv_cid','tv_sec','tv_device_id']) fields[name].disabled = true;
-  let firms = [], busy = false, secureStore = false, mffuPairIssued = false;
+  let firms = [], busy = false, secureStore = false, mffuPairIssued = false, mffuPairExpiryTimer = null;
+  function clearMffuPairExpiry() {
+    if(mffuPairExpiryTimer!==null) { clearTimeout(mffuPairExpiryTimer); mffuPairExpiryTimer=null; }
+  }
 
   async function request(path, options = {}) {
     const response = await fetch(path, {credentials:'same-origin', cache:'no-store', ...options});
@@ -146,6 +149,7 @@
   function invalidateMffuPair() {
     if(!mffuPairIssued) return;
     mffuPairIssued=false;
+    clearMffuPairExpiry();
     mffuPairCode.textContent='No MFFU bridge paired.';
     updateRoute();
   }
@@ -267,9 +271,16 @@
         variant:fields.variant.value?p.variants?.[Number(fields.variant.value)]||'selected variant':'Default / no add-on',
         account_name:mffuAccountName.value.trim(),owner_attested:true
       })});
+      clearMffuPairExpiry();
       mffuPairIssued=true;
       mffuPairCode.replaceChildren(el('strong','One-time pairing code: '),el('code',result.pairing_code),
         el('span',' · expires in '+result.expires_in_seconds+' seconds. Enter this on the account owner’s NinjaTrader desktop using the ICARUS MFFU bridge AddOn.'));
+      const ttlSeconds=Math.min(300,Math.max(1,Number(result.expires_in_seconds)||300));
+      mffuPairExpiryTimer=setTimeout(()=>{
+        mffuPairIssued=false;
+        mffuPairExpiryTimer=null;
+        mffuPairCode.textContent='Pairing code expired. Create a new one.';
+      },ttlSeconds*1000);
       status.textContent='Pairing code created. Platform telemetry is not connected until the NinjaTrader AddOn completes pairing.';
     } catch(e) {mffuPairCode.textContent=e.message;}
     finally {busy=false;fields.owner_token.value='';updateRoute();}
