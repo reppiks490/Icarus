@@ -94,6 +94,7 @@ def ingest_file(
         "symbol": sym, "minutes": minutes, "bars": n, "merged_from": merged_from,
         "added": max(0, n - merged_from), "dest": dest, "src": os.path.abspath(path),
         "vintage_batch_id": vintage["batch_id"],
+        "vintage_chain_sha256": vintage.get("chain_sha256"),
         "source_sha256": vintage["source_sha256"],
         "observations_recorded": vintage["observations_inserted"],
         "duplicate_source_batch": vintage["duplicate_batch"],

@@ -8,6 +8,7 @@
   icarus-engine doctor       [--json]                                                             # Grok (xAI) 2026-09-20
   icarus-engine paper-export [--out paper-trades.csv] [--live-only]                               # Grok (xAI) 2026-09-20
   icarus-engine databento-corpus --start YYYY-MM-DD [--end ...] [--minutes 5] [--assets ALL|NQ,ES,...]
+  icarus-engine vintage-verify [--root DIR]                                                  -> verify the market-data provenance hash chain
   icarus-engine inputs       [--profile nq|crypto] [--preset NAME]                            -> the effective inputs as JSON
   icarus-engine assets                                                                        -> the asset registry
 
@@ -335,6 +336,15 @@ def cmd_databento_corpus(args: argparse.Namespace) -> int:
     return 0 if report["ok_count"] else 2
 
 
+def cmd_vintage_verify(args: argparse.Namespace) -> int:
+    """Verify append-only vintage rows against their hash chain."""
+    from .feeds.vintage import verify_vintage_ledger
+
+    report = verify_vintage_ledger(args.root or _base_dir())
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0 if report["status"] in {"VALID", "EMPTY"} else 1
+
+
 def cmd_parity(args: argparse.Namespace) -> int:
     from .parity import compare
     journal = Journal(args.db or ":memory:")
@@ -436,6 +446,10 @@ def main(argv: Optional[list] = None) -> int:
     c.add_argument("--roll-rule", default="v", choices=["v", "n", "c"], help="Databento continuous roll: volume/open-interest/calendar")
     c.add_argument("--out", default=None, help="output directory (default $ICARUS_HOME/corpus/databento)")
     c.set_defaults(fn=cmd_databento_corpus)
+
+    v = sub.add_parser("vintage-verify", help="verify the market-data provenance hash chain")
+    v.add_argument("--root", default=None, help="plant root (default $ICARUS_HOME or cwd)")
+    v.set_defaults(fn=cmd_vintage_verify)
 
     args = p.parse_args(argv)
     if getattr(args, "preset", None) == "":

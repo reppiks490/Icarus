@@ -13,6 +13,7 @@ import json
 import os
 import sqlite3
 import time
+from collections.abc import Mapping
 from typing import Iterable
 
 from ..pine.timeframe import Bar
@@ -43,6 +44,19 @@ def file_sha256(path: str) -> str:
 
 def ledger_path(root: str) -> str:
     return os.path.join(os.path.abspath(root), "history", "vintage.sqlite3")
+
+
+def verify_vintage_ledger(root: str) -> dict:
+    """Verify the ledger without creating a missing database."""
+    path = ledger_path(root)
+    if not os.path.isfile(path):
+        return {
+            "status": "MISSING",
+            "ledger_path": path,
+            "errors": ["market-data vintage ledger does not exist"],
+            "note": "No integrity claim is made for absent provenance.",
+        }
+    return MarketDataVintageLedger(root).verify_chain()
 
 
 class MarketDataVintageLedger:
@@ -95,6 +109,23 @@ class MarketDataVintageLedger:
                 CREATE INDEX IF NOT EXISTS idx_bar_observations_asof
                     ON bar_observations(symbol, minutes, event_ts, observed_ns);
 
+                CREATE TABLE IF NOT EXISTS legacy_entities (
+                    entity_kind TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
+                    PRIMARY KEY (entity_kind, entity_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS ledger_chain (
+                    seq INTEGER PRIMARY KEY,
+                    entity_kind TEXT NOT NULL,
+                    entity_id TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    prev_chain_sha256 TEXT,
+                    chain_sha256 TEXT NOT NULL,
+                    recorded_ns INTEGER NOT NULL,
+                    UNIQUE(entity_kind, entity_id)
+                );
+
                 CREATE TRIGGER IF NOT EXISTS ingest_batches_no_update
                     BEFORE UPDATE ON ingest_batches
                     BEGIN SELECT RAISE(ABORT, 'immutable ingest batch'); END;
@@ -107,8 +138,32 @@ class MarketDataVintageLedger:
                 CREATE TRIGGER IF NOT EXISTS bar_observations_no_delete
                     BEFORE DELETE ON bar_observations
                     BEGIN SELECT RAISE(ABORT, 'immutable bar observation'); END;
+                CREATE TRIGGER IF NOT EXISTS ledger_chain_no_update
+                    BEFORE UPDATE ON ledger_chain
+                    BEGIN SELECT RAISE(ABORT, 'immutable ledger chain'); END;
+                CREATE TRIGGER IF NOT EXISTS ledger_chain_no_delete
+                    BEFORE DELETE ON ledger_chain
+                    BEGIN SELECT RAISE(ABORT, 'immutable ledger chain'); END;
+                CREATE TRIGGER IF NOT EXISTS legacy_entities_no_update
+                    BEFORE UPDATE ON legacy_entities
+                    BEGIN SELECT RAISE(ABORT, 'immutable legacy marker'); END;
+                CREATE TRIGGER IF NOT EXISTS legacy_entities_no_delete
+                    BEFORE DELETE ON legacy_entities
+                    BEGIN SELECT RAISE(ABORT, 'immutable legacy marker'); END;
                 """
             )
+            chain_count = con.execute("SELECT COUNT(*) FROM ledger_chain").fetchone()[0]
+            if chain_count == 0:
+                # A ledger created before the chain existed must remain readable,
+                # but its old rows can never become chain-verified retroactively.
+                con.execute(
+                    "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
+                    "SELECT 'BATCH', batch_id FROM ingest_batches"
+                )
+                con.execute(
+                    "INSERT OR IGNORE INTO legacy_entities(entity_kind, entity_id) "
+                    "SELECT 'OBSERVATION', observation_id FROM bar_observations"
+                )
 
     @staticmethod
     def _value_hash(bar: Bar) -> str:
@@ -122,6 +177,85 @@ class MarketDataVintageLedger:
                 "volume": float(bar.v),
             }
         )
+
+    @staticmethod
+    def _batch_payload(
+        *, batch_id: str, observed_ns: int, source_sha256: str, source_kind: str,
+        source_path: str, symbol: str, minutes: int, row_count: int,
+    ) -> dict:
+        return {
+            "batch_id": batch_id,
+            "observed_ns": observed_ns,
+            "source_sha256": source_sha256,
+            "source_kind": source_kind,
+            "source_path": source_path,
+            "symbol": symbol,
+            "minutes": minutes,
+            "row_count": row_count,
+        }
+
+    @staticmethod
+    def _observation_payload(
+        *, observation_id: str, batch_id: str, symbol: str, minutes: int,
+        event_ts: int, observed_ns: int, disposition: str, value_sha256: str,
+        open_: float, high: float, low: float, close: float, volume: float,
+        supersedes_observation_id: str | None,
+    ) -> dict:
+        return {
+            "observation_id": observation_id,
+            "batch_id": batch_id,
+            "symbol": symbol,
+            "minutes": minutes,
+            "event_ts": event_ts,
+            "observed_ns": observed_ns,
+            "disposition": disposition,
+            "value_sha256": value_sha256,
+            "open": float(open_),
+            "high": float(high),
+            "low": float(low),
+            "close": float(close),
+            "volume": float(volume),
+            "supersedes_observation_id": supersedes_observation_id,
+        }
+
+    def _append_chain(
+        self,
+        con: sqlite3.Connection,
+        *,
+        entity_kind: str,
+        entity_id: str,
+        payload: Mapping,
+        recorded_ns: int,
+    ) -> str:
+        payload_sha256 = _canonical_hash(dict(payload))
+        previous = con.execute(
+            "SELECT seq, chain_sha256 FROM ledger_chain ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        seq = 1 if previous is None else int(previous[0]) + 1
+        prev_chain_sha256 = None if previous is None else str(previous[1])
+        chain_sha256 = _canonical_hash(
+            {
+                "seq": seq,
+                "entity_kind": entity_kind,
+                "entity_id": entity_id,
+                "payload_sha256": payload_sha256,
+                "prev_chain_sha256": prev_chain_sha256,
+                "recorded_ns": recorded_ns,
+            }
+        )
+        con.execute(
+            """
+            INSERT INTO ledger_chain(
+                seq, entity_kind, entity_id, payload_sha256,
+                prev_chain_sha256, chain_sha256, recorded_ns
+            ) VALUES (?,?,?,?,?,?,?)
+            """,
+            (
+                seq, entity_kind, entity_id, payload_sha256,
+                prev_chain_sha256, chain_sha256, recorded_ns,
+            ),
+        )
+        return chain_sha256
 
     def record_source(
         self,
@@ -158,11 +292,16 @@ class MarketDataVintageLedger:
                 (batch_id,),
             ).fetchone()
             if exists:
+                batch_chain = con.execute(
+                    "SELECT chain_sha256 FROM ledger_chain WHERE entity_kind='BATCH' AND entity_id=?",
+                    (batch_id,),
+                ).fetchone()
                 return {
                     "batch_id": batch_id,
                     "source_sha256": source_hash,
                     "observations_inserted": 0,
                     "duplicate_batch": True,
+                    "chain_sha256": None if batch_chain is None else str(batch_chain[0]),
                 }
 
             con.execute(
@@ -183,7 +322,17 @@ class MarketDataVintageLedger:
                     len(rows),
                 ),
             )
-
+            batch_chain = self._append_chain(
+                con,
+                entity_kind="BATCH",
+                entity_id=batch_id,
+                payload=self._batch_payload(
+                    batch_id=batch_id, observed_ns=seen_ns, source_sha256=source_hash,
+                    source_kind=source_kind, source_path=source_abs,
+                    symbol=str(symbol).upper(), minutes=int(minutes), row_count=len(rows),
+                ),
+                recorded_ns=seen_ns,
+            )
             for bar in rows:
                 value_hash = self._value_hash(bar)
                 prior = con.execute(
@@ -237,6 +386,21 @@ class MarketDataVintageLedger:
                         supersedes,
                     ),
                 )
+                self._append_chain(
+                    con,
+                    entity_kind="OBSERVATION",
+                    entity_id=observation_id,
+                    payload=self._observation_payload(
+                        observation_id=observation_id, batch_id=batch_id,
+                        symbol=str(symbol).upper(), minutes=int(minutes),
+                        event_ts=int(bar.ts), observed_ns=seen_ns,
+                        disposition=disposition, value_sha256=value_hash,
+                        open_=float(bar.o), high=float(bar.h), low=float(bar.l),
+                        close=float(bar.c), volume=float(bar.v),
+                        supersedes_observation_id=supersedes,
+                    ),
+                    recorded_ns=seen_ns,
+                )
                 inserted += 1
 
         return {
@@ -244,4 +408,136 @@ class MarketDataVintageLedger:
             "source_sha256": source_hash,
             "observations_inserted": inserted,
             "duplicate_batch": False,
+            "chain_sha256": batch_chain,
+        }
+
+    def verify_chain(self) -> dict:
+        """Recompute the append-only hash chain and every referenced entity.
+
+        This proves that the current SQLite rows agree with the recorded chain. It
+        does not prove that an external attacker did not replace the whole database,
+        and it does not prove venue publication or trading authority.
+        """
+        errors: list[str] = []
+        with self._connect() as con:
+            batches = {
+                str(row[0]): row
+                for row in con.execute(
+                    "SELECT batch_id, observed_ns, source_sha256, source_kind, "
+                    "source_path, symbol, minutes, row_count FROM ingest_batches"
+                )
+            }
+            observations = {
+                str(row[0]): row
+                for row in con.execute(
+                    "SELECT observation_id, batch_id, symbol, minutes, event_ts, "
+                    "observed_ns, disposition, value_sha256, open, high, low, close, "
+                    "volume, supersedes_observation_id FROM bar_observations"
+                )
+            }
+            chain = list(
+                con.execute(
+                    "SELECT seq, entity_kind, entity_id, payload_sha256, "
+                    "prev_chain_sha256, chain_sha256, recorded_ns "
+                    "FROM ledger_chain ORDER BY seq"
+                )
+            )
+            legacy = {
+                (str(kind), str(entity_id))
+                for kind, entity_id in con.execute(
+                    "SELECT entity_kind, entity_id FROM legacy_entities"
+                )
+            }
+
+        chained: set[tuple[str, str]] = set()
+        previous_chain = None
+        for expected_seq, row in enumerate(chain, start=1):
+            seq, kind, entity_id, payload_sha256, prev, chain_sha256, recorded_ns = row
+            key = (str(kind), str(entity_id))
+            if int(seq) != expected_seq:
+                errors.append(f"chain sequence gap: expected {expected_seq}, got {seq}")
+            if (prev is None) != (expected_seq == 1):
+                errors.append(f"chain row {seq}: invalid first/later predecessor")
+            elif prev != previous_chain:
+                errors.append(f"chain row {seq}: predecessor digest mismatch")
+            if key in chained:
+                errors.append(f"chain row {seq}: duplicate entity reference {key[0]}:{key[1]}")
+            chained.add(key)
+
+            payload = None
+            if kind == "BATCH":
+                source = batches.get(str(entity_id))
+                if source is not None:
+                    payload = self._batch_payload(
+                        batch_id=str(source[0]), observed_ns=int(source[1]),
+                        source_sha256=str(source[2]), source_kind=str(source[3]),
+                        source_path=str(source[4]), symbol=str(source[5]),
+                        minutes=int(source[6]), row_count=int(source[7]),
+                    )
+            elif kind == "OBSERVATION":
+                source = observations.get(str(entity_id))
+                if source is not None:
+                    payload = self._observation_payload(
+                        observation_id=str(source[0]), batch_id=str(source[1]),
+                        symbol=str(source[2]), minutes=int(source[3]),
+                        event_ts=int(source[4]), observed_ns=int(source[5]),
+                        disposition=str(source[6]), value_sha256=str(source[7]),
+                        open_=float(source[8]), high=float(source[9]),
+                        low=float(source[10]), close=float(source[11]),
+                        volume=float(source[12]),
+                        supersedes_observation_id=source[13],
+                    )
+            else:
+                errors.append(f"chain row {seq}: unknown entity kind {kind!r}")
+
+            if payload is None:
+                errors.append(f"chain row {seq}: referenced {kind}:{entity_id} is missing")
+            elif _canonical_hash(payload) != payload_sha256:
+                errors.append(f"chain row {seq}: {kind}:{entity_id} payload digest mismatch")
+
+            expected_chain = _canonical_hash(
+                {
+                    "seq": int(seq),
+                    "entity_kind": str(kind),
+                    "entity_id": str(entity_id),
+                    "payload_sha256": str(payload_sha256),
+                    "prev_chain_sha256": prev,
+                    "recorded_ns": int(recorded_ns),
+                }
+            )
+            if expected_chain != chain_sha256:
+                errors.append(f"chain row {seq}: chain digest mismatch")
+            previous_chain = str(chain_sha256)
+
+        legacy_count = 0
+        for kind, rows in (("BATCH", batches), ("OBSERVATION", observations)):
+            for entity_id in rows:
+                if (kind, str(entity_id)) in chained:
+                    continue
+                if (kind, str(entity_id)) in legacy:
+                    legacy_count += 1
+                else:
+                    errors.append(f"unchained {kind}:{entity_id} was recorded after the chain began")
+
+        if not chain and not batches and not observations:
+            status = "EMPTY"
+        elif errors:
+            status = "INVALID"
+        elif legacy_count:
+            status = "UNVERIFIED_LEGACY"
+        else:
+            status = "VALID"
+        return {
+            "status": status,
+            "ledger_path": self.path,
+            "chain_entries": len(chain),
+            "batch_count": len(batches),
+            "observation_count": len(observations),
+            "legacy_unchained": legacy_count,
+            "last_chain_sha256": previous_chain,
+            "errors": errors,
+            "note": (
+                "Append-only chain integrity only; this does not prove venue "
+                "publication, entitlement, or execution authority."
+            ),
         }
