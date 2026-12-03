@@ -376,6 +376,8 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
   (`PLAYWRIGHT_BROWSERS_PATH=/tmp/pw … install chromium`) → **exit 0**, and
   `ICARUS_REQUIRE_WORKSPACE_BROWSER=1 pytest tests_engine/test_world_immersion.py` → **exit 0, 11 passed**
   (`icarus-browser-gate.txt`).
+- The suite was measured on the `main` clone at `463f5d3` (5,064 tests collected). This chat's branch tree
+  predates `icarus_engine/umbra_lab`, so it declares the same workflow; its own run is in the table below.
 - **The declared run**: `pytest tests_engine tests/test_provider_corpus_intake.py` (5,064 collected) went
   26 failed / 31 errors → **8 failed / 0 errors** after the install → **exit 0** after the two repairs
   (`icarus-declared-clean.txt`). The four following gate steps all exit 0 (`icarus-gate-tail-steps.txt`).
@@ -424,7 +426,7 @@ repositories are the recovery-evidence `name` list (incl. `new` and `umbra-sover
 | `umbra-sovereign-worlds` | npm test + declared pattern at pinned ref | 0 | 31/31; 6 passed at `479ca2e1` | — |
 | `stacks-on-stacks` | discover + 2 patterns | 0 | 64; 9; 13 | — |
 | `new` | venv + `pip install -e '.[dev]'` + `pytest -q -W error` | 0 | 467 passed, 14 skipped | — |
-| `all-of-the-build-…` | CI install attempt + smoke | 1 then 0 | 3/3 viewports PASS | rootless libs |
+| `all-of-the-build-…` | `python -m playwright install --with-deps chromium` (exit 1) then `tests/smoke.py` with rootless libs | 1 then 0 | `desktop 1440x900: PASS`, `phone 390x844: PASS`, `tablet 768x1024: PASS`, `ALL V3 SMOKE CHECKS PASSED` | rootless libs; log `evidence/epoch-smoke-install.log` in that repository |
 | `multi-level-csv`, `ideas-reality`, `csv-data-multi-chart-type`, `big-contracts-tracker`, `skills-*` | none declared | n/a | 0 | no executable surface |
 
 ### Verification
