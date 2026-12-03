@@ -67,7 +67,7 @@
     el('li','On the account owner’s own Windows computer, sign in to NinjaTrader Desktop with MFFU-issued credentials. Select the MFFU My NinjaTrader connection and Simulation account type.'),
     el('li','Download the ICARUS AddOn source and pairing installer below. In NinjaTrader’s NinjaScript Editor, import or place the AddOn under Documents\\NinjaTrader 8\\bin\\Custom\\AddOns and compile it.'),
     el('li','Start the ICARUS server on that same computer. Select the exact MFFU program, stage, size and variant; enter the NinjaTrader account name; attest ownership; then create a one-time code.'),
-    el('li','Run the installer from PowerShell with the local ICARUS URL, one-time code and exact account name. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
+    el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
   const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/';
@@ -278,6 +278,17 @@
       mffuPairExpired=false;
       mffuPairCode.replaceChildren(el('strong','One-time pairing code: '),el('code',result.pairing_code),
         el('span',' · expires in '+result.expires_in_seconds+' seconds. Enter this on the account owner’s NinjaTrader desktop using the ICARUS MFFU bridge AddOn.'));
+      const copyCommand=el('button','Copy PowerShell installer command',{type:'button'});
+      copyCommand.addEventListener('click',async()=>{
+        const accountName=mffuAccountName.value.trim().replace(/'/g,"''");
+        const command=".\\Install-IcarusMffuBridge.ps1 -ServerUrl '"+globalThis.location.origin+"' -PairingCode '"+result.pairing_code+"' -AccountName '"+accountName+"'";
+        try {
+          if(!globalThis.navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+          await globalThis.navigator.clipboard.writeText(command);
+          status.textContent='PowerShell installer command copied. Run it from the folder containing the downloaded ICARUS files.';
+        } catch(e) { status.textContent='Clipboard unavailable. Copy the installer command manually from the pairing code and account details.'; }
+      });
+      mffuPairCode.append(copyCommand);
       const ttlSeconds=Math.min(300,Math.max(1,Number(result.expires_in_seconds)||300));
       mffuPairExpiryTimer=setTimeout(()=>{
         mffuPairIssued=false;

@@ -95,6 +95,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
         try:
             page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.add_init_script("window.__copiedText=''; Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.__copiedText=value}}})")
             page.on("pageerror", lambda error: browser_errors.append(str(error)))
             page.route(base + "/api/prop-firm-catalog", lambda route: route.fulfill(
                 status=200, content_type="application/json", body=json.dumps(catalog)))
@@ -125,6 +126,12 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             page.wait_for_timeout(250)
             pair_text = page.locator('[aria-label="My Funded Futures NinjaTrader connection"] p[role="status"]').inner_text()
             assert "one-time-pair-code" in pair_text, f"Pairing response not rendered: {pair_text!r}; requests={pairing_requests!r}; browser_errors={browser_errors!r}"
+            copy_command = page.get_by_role("button", name="Copy PowerShell installer command")
+            assert copy_command.count() == 1
+            copy_command.click()
+            copied = page.evaluate("window.__copiedText")
+            assert "Install-IcarusMffuBridge.ps1" in copied and "-ServerUrl 'http://127.0.0.1:" in copied
+            assert "-PairingCode 'one-time-pair-code'" in copied and "-AccountName 'Sim101'" in copied
             page.locator('[name="owner_token"]').fill("api-owner")
             page.get_by_role("button", name="Refresh account inventory", exact=True).click()
             page.get_by_text("Public limits preview only; inactive and not an account qualification.").wait_for()
