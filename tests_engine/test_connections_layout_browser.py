@@ -1,4 +1,5 @@
 """Connections must retain readable records and usable controls on narrow screens."""
+import json
 import os
 import shutil
 
@@ -45,5 +46,86 @@ def test_connections_long_alias_and_controls_fit_narrow_viewport(workspace_http,
             assert all(0 <= line["left"] < line["right"] <= width for line in bounds["aliasLines"]), bounds
             assert all(0 <= control["left"] < control["right"] <= width for control in bounds["controls"]), bounds
             assert not errors and not writes, (errors, writes)
+        finally:
+            browser.close()
+
+
+def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
+    playwright = pytest.importorskip("playwright.sync_api")
+    server, _, _ = workspace_http
+    base = f"http://127.0.0.1:{server.server_port}"
+    catalog = {"firms": [{
+        "id": "myfundedfutures", "name": "My Funded Futures",
+        "account_types": [{
+            "name": "Builder", "stages": ["Evaluation", "Sim Funded"],
+            "documented_sizes_usd": [50000], "variants": ["Default MLL"],
+            "integration_route": "NINJATRADER_DESKTOP_SIMULATION",
+        }],
+    }]}
+    account_state = {
+        "schema_version": "icarus.account-connections/1",
+        "credential_entry": {"encrypted_local_store_available": False},
+        "connections": [], "dashboard_status": [], "rules": [],
+    }
+    bridge_state = {
+        "schema_version": "icarus.mffu-bridge-status/1",
+        "provider": "My Funded Futures", "platform": "NinjaTrader Desktop",
+        "profile": {"program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL"},
+        "connection_status": "DISCONNECTED_OR_STALE", "account_identity_verified_by_firm": False,
+        "execution_authorized": False, "armed": False, "blockers": ["ORDER_ROUTE_NOT_QUALIFIED"],
+        "public_rule_preview": {"limits": {
+            "program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL",
+            "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": 1000,
+            "daily_loss_behavior": "SOFT_PAUSE", "max_minis": 4, "max_micros": 40,
+            "max_combined_mini_equivalent": 4, "tier1_news_allowed": True,
+            "all_news_flatten_minutes_before_after": 2, "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
+            "micro_metal_total_cap": 5, "session_start": "18:00", "session_end": "16:10",
+            "session_timezone": "America/New_York",
+            "conduct_rules": {"high_frequency_trading_allowed": False,
+                "simulated_fill_exploitation_allowed": False, "same_price_order_manipulation_allowed": False,
+                "hedging_allowed": False, "copy_trading_other_traders_allowed": False,
+                "shared_device_allowed": False},
+            "profit_target_usd": 3000, "consistency_percent": None, "minimum_trading_days": 1,
+        }},
+    }
+    browser_errors = []
+    pairing_requests = []
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.on("pageerror", lambda error: browser_errors.append(str(error)))
+            page.route(base + "/api/prop-firm-catalog", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(catalog)))
+            page.route(base + "/api/account-connections", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(account_state)))
+            page.route(base + "/api/mffu-bridge", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(bridge_state)))
+            def pair_route(route):
+                pairing_requests.append(route.request.post_data)
+                route.fulfill(status=200, content_type="application/json",
+                    body=json.dumps({"pairing_code": "one-time-pair-code", "expires_in_seconds": 300}))
+            page.route(base + "/admin/mffu-bridge/pair", pair_route)
+            page.goto(base + "/connections", wait_until="load")
+            page.locator('[name="mffu_account_name"]').fill("Sim101")
+            page.locator('[name="mffu_owner_attested"]').check()
+            page.locator('[name="size"]').select_option("50000")
+            page.locator('[name="owner_token"]').fill("api-owner")
+            pair_button = page.get_by_role("button", name="Create one-time NinjaTrader pairing code")
+            assert pair_button.is_enabled(), f"Pair button disabled; stage={page.locator('[name=stage]').input_value()}, size={page.locator('[name=size]').input_value()}"
+            pair_button.click()
+            page.wait_for_timeout(250)
+            pair_text = page.locator('[aria-label="My Funded Futures NinjaTrader connection"] p[role="status"]').inner_text()
+            assert "one-time-pair-code" in pair_text, f"Pairing response not rendered: {pair_text!r}; requests={pairing_requests!r}; browser_errors={browser_errors!r}"
+            page.locator('[name="owner_token"]').fill("api-owner")
+            page.get_by_role("button", name="Refresh account inventory", exact=True).click()
+            page.get_by_text("Public limits preview only; inactive and not an account qualification.").wait_for()
+            assert "one-time-pair-code" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
+            status = page.locator('[aria-label="MFFU connection and rule status"]').inner_text()
+            assert "DISARMED" in status
+            assert "4 minis / 40 micros" in status
+            assert "Restricted products: HG, NG, PL, QG, SI" in status
+            assert "ORDER_ROUTE_NOT_QUALIFIED" in status
         finally:
             browser.close()

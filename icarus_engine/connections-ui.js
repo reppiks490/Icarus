@@ -58,15 +58,16 @@
   mffuOwnerLabel.prepend(mffuOwner);
   const mffuPair = el('button', 'Create one-time NinjaTrader pairing code', {type:'button', disabled:'disabled'});
   const mffuPairCode = el('p', 'No MFFU bridge paired.', {role:'status','aria-live':'polite'});
+  const mffuStatus = el('section', 'Refresh account status to load current MFFU rule preview and connection gates.', {'aria-label':'MFFU connection and rule status',role:'status','aria-live':'polite'});
   const mffuInstructions = el('p', 'MFFU login credentials are entered in NinjaTrader using the MFFU dashboard login. In NinjaTrader Desktop, configure My NinjaTrader and set Account Type to Simulation. ICARUS does not collect or store the MFFU password.');
-  mffuPanel.append(el('h2','My Funded Futures / NinjaTrader Desktop'),mffuInstructions,mffuAccountLabel,mffuOwnerLabel,mffuPair,mffuPairCode);
+  mffuPanel.append(el('h2','My Funded Futures / NinjaTrader Desktop'),mffuInstructions,mffuAccountLabel,mffuOwnerLabel,mffuPair,mffuPairCode,mffuStatus);
   const submit = el('button', 'Save secure account configuration', {type: 'submit'});
   const refresh = el('button', 'Refresh account inventory', {type: 'button'});
   form.append(secretNotice, submit);
   root.append(heading, notice, status, verified, mffuPanel, list, rulePanel, form, refresh);
   submit.disabled = true;
   for(const name of ['account_id','tv_username','tv_password','tv_app_id','tv_app_version','tv_cid','tv_sec','tv_device_id']) fields[name].disabled = true;
-  let firms = [], busy = false, secureStore = false;
+  let firms = [], busy = false, secureStore = false, mffuPairIssued = false;
 
   async function request(path, options = {}) {
     const response = await fetch(path, {credentials:'same-origin', cache:'no-store', ...options});
@@ -116,12 +117,24 @@
     mffuPanel.hidden=!isMffu;
     mffuPair.disabled=!isMffu||!ntRoute;
     submit.disabled=isMffu||!secureStore;
-    if(isMffu&&!ntRoute) mffuPairCode.textContent='This MFFU plan uses Hyperprop; the NinjaTrader route is unavailable for it.';
-    else if(isMffu&&ntRoute) mffuPairCode.textContent='Use MFFU-issued credentials in NinjaTrader Desktop, then pair this local account.';
+    if(!mffuPairIssued) {
+      if(isMffu&&!ntRoute) mffuPairCode.textContent='This MFFU plan uses Hyperprop; the NinjaTrader route is unavailable for it.';
+      else if(isMffu&&ntRoute) mffuPairCode.textContent='Use MFFU-issued credentials in NinjaTrader Desktop, then pair this local account.';
+      else mffuPairCode.textContent='No MFFU bridge paired.';
+    }
   }
   function updateEnvironment() {
     const value=stage.value.toLowerCase();
     environment.value=value.includes('live')&&!value.includes('sim')?'funded':value.includes('eval')||value==='qualification'?'evaluation':'simulated';
+  }
+  function invalidateMffuPair() {
+    if(!mffuPairIssued) return;
+    mffuPairIssued=false;
+    mffuPairCode.textContent='No MFFU bridge paired.';
+    updateRoute();
+  }
+  for(const field of [firm,program,stage,size,variant,mffuAccountName]) {
+    field.addEventListener(field===mffuAccountName?'input':'change', invalidateMffuPair);
   }
   firm.addEventListener('change', updatePrograms);
   program.addEventListener('change', updateStages);
@@ -238,6 +251,7 @@
         variant:fields.variant.value?p.variants?.[Number(fields.variant.value)]||'selected variant':'Default / no add-on',
         account_name:mffuAccountName.value.trim(),owner_attested:true
       })});
+      mffuPairIssued=true;
       mffuPairCode.replaceChildren(el('strong','One-time pairing code: '),el('code',result.pairing_code),
         el('span',' · expires in '+result.expires_in_seconds+' seconds. Enter this on the account owner’s NinjaTrader desktop using the ICARUS MFFU bridge AddOn.'));
       status.textContent='Pairing code created. Platform telemetry is not connected until the NinjaTrader AddOn completes pairing.';
@@ -264,9 +278,9 @@
       rows.push('Orders are blocked. Identity is not firm-verified; margin, exact agreement, asset eligibility and full account rules are not qualified.');
       const ruleList=el('ul');
       for(const row of rows) ruleList.append(el('li',row));
-      mffuPairCode.replaceChildren(el('strong',bridge.connection_status+' · '+(bridge.armed?'ARMED':'DISARMED')),ruleList);
+      mffuStatus.replaceChildren(el('strong',bridge.connection_status+' · '+(bridge.armed?'ARMED':'DISARMED')),ruleList);
       if(bridge.blockers?.length) {
-        mffuPairCode.append(el('p','Blocking gates: '+bridge.blockers.join(' · ')));
+        mffuStatus.append(el('p','Blocking gates: '+bridge.blockers.join(' · ')));
       }
       status.textContent='Fresh account status loaded; '+(bridge.execution_authorized?'execution gate qualified':'MFFU orders remain blocked pending complete rule and execution verification')+'.';
     } catch(e){status.textContent=e.message;}
