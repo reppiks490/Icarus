@@ -24,7 +24,7 @@ def _mutate(emulator):
 def test_emulator_facades_observe_all_order_mutations_as_unauthorized(emulator_factory):
     emulator = emulator_factory()
     observed = []
-    emulator.set_intent_observer(observed.append)
+    emulator._set_intent_observer(observed.append)
 
     _mutate(emulator)
 
@@ -43,14 +43,14 @@ def test_emulator_observer_is_optional_and_validated():
     emulator = Emulator()
     emulator.entry("Long", 1, 1)
     with pytest.raises(TypeError, match="callable or None"):
-        emulator.set_intent_observer(object())
+        emulator._set_intent_observer(object())
 
 
 class _ObserverEmulator:
     def __init__(self):
         self.observer = None
 
-    def set_intent_observer(self, observer):
+    def _set_intent_observer(self, observer):
         self.observer = observer
 
 
