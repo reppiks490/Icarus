@@ -276,13 +276,21 @@ Implemented behavior:
 | 40 | `b3d9c5e9` | Codebuff | 2026-12-02 | Recorded final local hardening evidence. |
 | 41 | `3bff493a` | Codebuff | 2026-12-02 | Published this 41-commit Codex work log, manifest, bus handoff, and chronological log entry. |
 
-### 6.2 Superseded attempt outside HEAD history
+### 6.2 Documentation corrections after the ledger
+
+The 41-row ledger stops at the first documentation commit, `3bff493a`, so a checkout may contain later
+docs-only commits. `6db49fce` is the next recorded correction: it separates the campaign, code, and
+documentation revisions, adds author provenance, and records the local gate state. The documentation commit
+containing this paragraph is intentionally not self-listed; use `git log --oneline fe4c2456^..HEAD` for the
+exact checkout delta. These entries do not change code or execution authority.
+
+### 6.3 Superseded attempt outside HEAD history
 
 `6c377c33` ("Repair discovery-registry data readiness and adapter taxonomy") was reverted 34 seconds later
 by `368ca57f` by the same author. The repair was rebuilt on the DATA lane and is **not** present in this
 branch's HEAD. Do not resurrect or revert it from this handoff; the DATA lane owns that decision.
 
-### 6.3 Primary file map
+### 6.4 Primary file map
 
 | Area | Files |
 |---|---|
@@ -315,6 +323,7 @@ not from the focused 3.11 runs.
 | Both sets combined (10 files) | **225 passed** in 17.36s |
 | `pytest tests_engine/test_futures.py::test_yahoo_parser_drops_nulls_quote_rows_and_placeholders` | **passed** after the fixture correction |
 | `pytest tests_engine/test_slots_2_4.py tests_engine/test_xgb_slot1.py tests_engine/test_metrics_contract.py tests_engine/test_review_fixes.py tests_engine/test_databento.py tests_engine/test_audit.py` | **196 passed** in 59.51s |
+| `python -m icarus_control.integration_audit report --mirror coordination/bus --reproduction docs/integration/ULTRA_INTEGRATION_20261201/REPRODUCTION.json --heads docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json` | **exit 0**: compatible `VALID`, live `CLEAR`, lifetime `CLEAR`; 32 events / 2 sessions / 2 summaries |
 
 The exact commands above include the `tests_engine/` prefix and are runnable from the repository root.
 An earlier session log also recorded a **204 passed, 104 skipped, 54 subtests** focused run and an
@@ -362,14 +371,12 @@ focused-verified. Failures 2–5 remain open, and tests after the stop point rem
 
 ## 8. Blockers and risks Codex must preserve
 
-1. **The local integration `report` gate exits 1.** At the documentation snapshot it reports
-   `compatible VALID`, `live CLEAR`, but `lifetime OVERLAP` between
-   `freebuff-20261201-integration-worker-4` and `freebuff-20261203-exhaustive-evolution`: the earlier
-   lane's broad `tests_engine/` claim overlaps the later lane's specific
-   `tests_engine/test_integration_audit*.py` paths. This is a same-owner historical reservation overlap,
-   not a live reservation and not an execution-authority change, but **`report` does not pass**. Codex must
-   either record explicit cooperation between the sessions or narrow the reservation through a new,
-   reviewed record; do not claim the gate is green. `validate` alone passing is not enough.
+1. **The local report gate is green only because explicit cooperation is recorded.** The two same-owner
+   sessions published matching `UPDATE` records declaring `coordination_mode: cooperate`; `report` then
+   exits 0 with compatible `VALID`, live `CLEAR`, and lifetime `CLEAR`. The underlying historical overlap
+   remains visible: the earlier lane's broad `tests_engine/` claim intersected the later specific
+   `tests_engine/test_integration_audit*.py` paths. Do not remove the cooperation records or describe the
+   overlap as a live collision. `validate` alone is not the gate; run `report`.
 2. **Canonical coordination is unreachable.** Records here are `LOCAL_MIRROR_ONLY`; do not claim canonical
    publication. The canonical bus's checked-out tree also failed its own validator on legacy records at the
    packet snapshot; re-check before relaying.

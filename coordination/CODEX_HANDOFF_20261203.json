@@ -146,7 +146,6 @@
     }
   ],
   "blockers": [
-    "Local integration report exits 1 on lifetime overlap between the two same-owner sessions; validate passes but report does not",
     "Canonical reppiks490/icarus-owner-actions bus unreachable; records are LOCAL_MIRROR_ONLY",
     "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
     "Engine repository unreachable; no current Engine manifest/freshness claim made",
@@ -464,19 +463,26 @@
   "head_note": "head is the campaign evidence commit b3d9c5e9; the documentation commit is 3bff493a. Resolve the current checkout HEAD with git; later documentation-only corrections are not self-listed.",
   "local_report": {
     "command": "python -m icarus_control.integration_audit report --mirror coordination/bus --reproduction docs/integration/ULTRA_INTEGRATION_20261201/REPRODUCTION.json --heads docs/integration/ULTRA_INTEGRATION_20261201/HEADS.json",
-    "exit_code": 1,
-    "status": "compatible VALID, live CLEAR, lifetime OVERLAP",
-    "overlap": {
-      "sessions": [
-        "freebuff-20261201-integration-worker-4",
-        "freebuff-20261203-exhaustive-evolution"
-      ],
-      "paths": [
-        "tests_engine/",
-        "tests_engine/test_integration_audit.py",
-        "tests_engine/test_integration_audit_edges.py"
-      ]
+    "exit_code": 0,
+    "status": "compatible VALID, live CLEAR, lifetime CLEAR",
+    "counts": {
+      "events": 32,
+      "sessions": 2,
+      "summaries": 2
     },
-    "interpretation": "Same-owner historical reservation overlap; not a live reservation or authority change. The local gate is not green; record cooperation or narrow the reservation through a reviewed record before claiming report passes."
-  }
+    "cooperation_records": [
+      "coordination/bus/events/2026/12/03/freebuff-20261201-integration-worker-4/20261203T054500Z-update-cooperative-integration-overlap.json",
+      "coordination/bus/events/2026/12/03/freebuff-20261203-exhaustive-evolution/20261203T054500Z-update-cooperative-integration-overlap.json"
+    ],
+    "interpretation": "The historical broad tests_engine/ claim and later specific integration-test claims are explicitly cooperative between the same-owner sessions. Report passes; validate alone is not the gate."
+  },
+  "documentation_corrections": [
+    {
+      "commit": "6db49fce",
+      "scope": "Clarified campaign/code/documentation revisions, added author provenance and the local gate state."
+    },
+    {
+      "scope": "The documentation commit containing this correction is intentionally not self-listed; resolve with git log."
+    }
+  ]
 }

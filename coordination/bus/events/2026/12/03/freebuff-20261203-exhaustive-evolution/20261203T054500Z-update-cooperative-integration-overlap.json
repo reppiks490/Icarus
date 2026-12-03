@@ -1,0 +1,44 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T054500Z-update-cooperative-integration-overlap",
+  "session_id": "freebuff-20261203-exhaustive-evolution",
+  "at_utc": "2026-12-03T05:45:00Z",
+  "type": "UPDATE",
+  "phase": "cooperative-overlap-clarification",
+  "summary": "Explicitly confirm same-owner cooperation between the integration audit lane and the exhaustive hardening lane. The historical lifetime scan sees the earlier broad tests_engine/ claim and the later specific test files; the lanes were consecutive workstreams of the same owner, not competing reservations. This UPDATE records that fact without changing code, execution authority, or either lane's terminal summary.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_bridge_execution_safety.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_bars.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_yahoo_bars.py"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "icarus_bridge/executor.py"
+    }
+  ],
+  "dependencies": [
+    "freebuff-20261201-integration-worker-4"
+  ],
+  "evidence": [
+    "Same-owner consecutive workstreams: integration audit followed by exhaustive hardening",
+    "No live reservation remains; both sessions are terminal",
+    "Local lifetime report previously showed an overlap only because the earlier broad tests_engine/ claim intersected later specific test paths"
+  ],
+  "next_action": "Re-run the local report; retain the historical records and treat the overlap as explicitly cooperative, not as a live collision.",
+  "coordination_mode": "cooperate",
+  "cooperates_with": [
+    "freebuff-20261201-integration-worker-4"
+  ]
+}

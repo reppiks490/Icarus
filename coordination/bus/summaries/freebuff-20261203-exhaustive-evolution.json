@@ -8,20 +8,20 @@
   "goal_result": "Completed the parallel bridge/feed/workspace hardening pass through 171d4edd. Bridge protection now validates live stop side, quantity, price geometry and broker visibility; bracket parents require live stop and take-profit legs; hidden bracket legs are canceled before cover; duplicate entries restore protection; failed stop updates flatten or clear stale state; residual orders gate flat-state cleanup. Feeds share native/aggregated session policy, Yahoo rejects stale epochs and non-finite quotes, and event surprises stay finite. Workspace scoped GET/POST retries only the server pre-admission busy receipt. Execution remains paper/shadow only with execution_authorized=false.",
   "evidence": [
     "Commits 7da2f192, 3c4d0a43, d0fd4f5f, 19f3a724, 49a9e34f, 171d4edd on freebuff/icarus-integration-cross-agent-handoff",
-    "Final focused bridge/feed/client run: 204 passed, 104 skipped, 54 subtests; final targeted post-fix run 75 passed",
-    "Full suite at 49a9e34f before the final test-only commit: 4292 passed, 157 skipped, 5 failed, 113 subtests passed in 41m52s",
+    "Focused at the documentation head: 70 audit/refs tests, 155 bridge/feed/event/client tests, 225 combined, and 196 trainer/audit tests",
+    "Maxfail-limited full suite at 49a9e34f: 4292 passed, 157 skipped, first 5 failures, 113 subtests; stopped with later tests unexecuted",
     "Full-suite failures: stale Yahoo regression fixture (fixed post-run and passing), two Python 3.10 ZoneInfo restart tests, and two workspace power browser tests that fail after a preceding browser test but pass in isolation",
-    "Three dashboard browser tests previously failing now pass; full browser file passed 88 tests at the parallel-fix commit",
+    "Historical session log recorded 88 browser tests, but its exact revision/command was not retained; not acceptance evidence",
     "execution_authorized=false and paper/shadow mode unchanged; no broker arming, push, merge, or live restart performed",
-    "Canonical reppiks490/icarus-owner-actions and Engine repository were unreachable; local mirror only"
+    "Canonical reppiks490/icarus-owner-actions and Engine repository were unreachable; local mirror only",
+    "Local integration report exits 0 after matching same-owner cooperation UPDATEs (32 events, lifetime CLEAR); validate alone is not the gate."
   ],
   "residual_blockers": [
     "Canonical coordination bus is unreachable from this workspace; records are LOCAL_MIRROR_ONLY",
     "Icarus-engine repository is unreachable, so Engine-side manifests and freshness were not re-read",
     "Full suite is not green at 171d4edd: two Python 3.10 ZoneInfo restart tests and two workspace power browser order-dependent tests remain; the stale Yahoo fixture failure was fixed afterward and passes focused",
     "The full suite was run at 49a9e34f, before the final test-only commit; focused suites were rerun at 171d4edd",
-    "No push or merge was performed",
-    "Local integration report exits 1 on a same-owner lifetime reservation overlap (tests_engine/ versus specific integration test paths); validate passes but the report gate does not."
+    "No push or merge was performed"
   ],
   "execution_authorized": false
 }

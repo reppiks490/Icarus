@@ -119,7 +119,7 @@ Focused verification: 70 audit/refs tests, 155 bridge/feed/event/client tests, 2
 trainer/audit tests pass. The maxfail-limited full suite at `49a9e34f` reported **4292 passed, 157 skipped,
 5 failed, 113 subtests** before stopping; later tests were unexecuted. The stale Yahoo fixture was fixed
 afterward and passes, while two Python 3.10 timezone failures and two order-dependent power-browser
-failures remain. The local integration `report` also exits 1 on a same-owner lifetime reservation overlap;
-`validate` passes but the gate does not. The full suite was not rerun at the final head. Canonical coordination
+failures remain. The local integration `report` exits 0 after matching same-owner cooperation updates
+(32 events, lifetime CLEAR); `validate` alone is not the gate. The full suite was not rerun at the final head. Canonical coordination
 and Engine repositories were unreachable, so records are `LOCAL_MIRROR_ONLY`. No push, merge, live arming,
 credential read, provider call, or runtime restart. `execution_authorized=false`.
