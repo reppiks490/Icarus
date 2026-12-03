@@ -1,0 +1,35 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T070000Z-update-vintage-as-of-hardened",
+  "session_id": "freebuff-20261203-vintage-chain",
+  "at_utc": "2026-12-03T07:00:00Z",
+  "type": "UPDATE",
+  "phase": "market-data-vintage-integrity",
+  "summary": "Closed the second review's fail-open and output-path findings: marker-only databases are invalid after schema erasure, every path under history/ is protected, same-time revisions use chain order, and as-of manifests bind the selected rows and output bytes.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/vintage.py",
+    "icarus_engine/cli.py",
+    "tests_engine/test_data_vintage.py",
+    "docs/reliability/ICARUS_VINTAGE_CHAIN_2026-12-03.md"
+  ],
+  "commit": "ad480472f9febf8e9f188b5e1323746421e4a47e",
+  "supersedes_commit": "609e73f76d0a68fffe20fe2cf21b011a9fa2be40",
+  "evidence": [
+    "Vintage/doctor focused suite: 38 passed.",
+    "Regressions cover same-observed-time chain ordering, marker-only schema erasure, protected paths across history/, EMPTY databases, out-of-range cutoffs, nanosecond ISO cutoffs, and digest binding.",
+    "One read snapshot now performs schema/chain verification and as-of selection; selected rows are bound by view_sha256 and the CSV by output_sha256.",
+    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+  ],
+  "limitations": [
+    "As-of is an explicit export, not automatic strategy/backtest consumption.",
+    "Full engine suite after this slice has not yet been rerun.",
+    "The manifest's full-ledger head is not cutoff-scoped; view_sha256/view_chain_seq_max carry cutoff identity.",
+    "External signature/venue attestation and whole-database replacement remain outside the guarantee."
+  ],
+  "next_action": "Third independent review, then final full-suite evidence.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

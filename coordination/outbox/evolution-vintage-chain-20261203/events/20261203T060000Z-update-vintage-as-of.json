@@ -32,5 +32,6 @@
   ],
   "next_action": "Independent review of the as-of surface, then final full-suite evidence.",
   "coordination_mode": "independent",
-  "cooperates_with": []
+  "cooperates_with": [],
+  "superseded_by": "20261203T070000Z-update-vintage-as-of-hardened"
 }
