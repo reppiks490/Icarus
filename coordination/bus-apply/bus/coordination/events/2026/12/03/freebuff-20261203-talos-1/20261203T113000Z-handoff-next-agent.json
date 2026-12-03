@@ -1,0 +1,41 @@
+{
+ "schema_version": "icarus-coordination-event-v2",
+ "session_id": "freebuff-20261203-talos-1",
+ "kind": "HANDOFF",
+ "created_at_utc": "2026-12-03T11:43:13Z",
+ "repo_qualified_targets": [
+  {
+   "repo": "reppiks490/Icarus",
+   "path": "docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md"
+  }
+ ],
+ "next_agent_entry_point": "docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md",
+ "state": {
+  "tip": "cbfcaf240a458d6a52fc5e1cef7c45169327cc50",
+  "runner_repair": "55dad33064c9b476e456103b894b438210bca4",
+  "main_suite": "exit 0 at the pushed tip; 4422 passed + 111 subtests + 20 skipped",
+  "linked_repos": 20,
+  "green": 14,
+  "cited_surface_less": 4,
+  "real_gate_failing": 1,
+  "no_static_gate": 1
+ },
+ "owner_blocked": [
+  "skills-scale graded path",
+  "skills-expand workflow context",
+  "Icarus-engine push",
+  "cash-flow- push",
+  "divine publish identity",
+  "owner-actions prune RETENTION_DAYS",
+  "all-of-the-build root runner",
+  "Node Playwright image download",
+  "Windows-only jobs",
+  "provider/network families",
+  "issue #250"
+ ],
+ "constraints": [
+  "no_live_broker_arming",
+  "no_owner_credential_push",
+  "no_pr_state_change"
+ ]
+}

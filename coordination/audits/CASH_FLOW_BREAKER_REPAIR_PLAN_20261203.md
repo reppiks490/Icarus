@@ -509,3 +509,9 @@ override, no earlier commit substituted) in a fresh clone at each pushed tip of 
 Counts come from a `--junitxml` report of an identical second run in the same clone (4553 entries, 0 failures,
 0 errors, 20 skipped) because the suite's session end truncates pytest's own stdout summary line.
 Evidence: `coordination/evidence/icarus-main-suite-at-swept-tips.txt` with all three verbatim logs.
+
+## Handoff for the next agent
+
+Start here: `docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md`. It records the code repairs, the exercised tips, what was
+verified how, the sweep results per repository, the cited surface-less verdicts, the reproduction commands,
+the traps that produced three false failures, and the owner-blocked items that must not be retried.

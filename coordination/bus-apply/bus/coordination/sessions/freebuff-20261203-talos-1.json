@@ -4,6 +4,9 @@
  "owner": "Freebuff/Talos",
  "branch": "freebuff/5c9b5e4115b40807a0a3b8c9",
  "opened_at_utc": "2026-12-03T09:58:52Z",
- "status": "active",
- "scope": "main Icarus suite at the pushed tip; surface-less verdict citations"
+ "status": "handoff",
+ "scope": "main Icarus suite at the pushed tip; surface-less verdict citations",
+ "last_event_utc": "2026-12-03T11:43:13Z",
+ "handoff": "docs/agent-handoffs/FREEBUFF_TALOS_CROSS_REPO_CAMPAIGN_20261203.md",
+ "tip": "cbfcaf240a458d6a52fc5e1cef7c45169327cc50"
 }
