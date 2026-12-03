@@ -198,3 +198,59 @@ Verdict: **reproducing-red, Windows-only**, with the job and step named above.
 | #280 | `RecursiveDiscoveryContracts.test_symlinked_file_and_directory_are_not_followed` — `ValueError: unsafe symlinked JavaScript test directory` |
 
 These eight are the only PRs proven to break `main` on merge, and they are all in one product tree.
+
+---
+
+## 14. Icarus #485 is settled on its current head 94440d1a — and it is a different failure
+
+**Live count at 03:47Z: 279, unchanged since 03:22Z** (final re-count in this pass; nothing added, merged,
+closed or changed head/draft/ready between 03:25Z and 03:47Z).
+
+**#485's current head: `94440d1a956949fb2533eac6828b4730c9cedf9`** (commit "tests: make the scroll-highlight
+rebuild test a true regression", authored 03:17:04Z; the PR stayed draft). All 13 workflow runs for it are now
+terminal:
+
+| workflow | id | result |
+|---|---|---|
+| `tests` (pull_request) | 47026462065 | **success** 03:17:12→03:38:01Z |
+| `tests` (push) | 47026457682 | **success** 03:17:10→03:43:18Z |
+| `ui-visual-contract` | 47026462088 | **failure** 03:17:12→03:25:45Z |
+| 9 other contracts (`live-engine-historical-context-gate`, `dashboard-scroll-browser` ×2, `Four portfolio performance`, `configuration-job-contract`, `OMNIGENESIS`, `background-process-contract`, `source-data-contract`, `intelligence-feed-contract`, `engine-federation-consumer-contract`) | … | success |
+
+**The pytest work is green on this head.** Both `tests` runs completed success; the `engine`, `engine-windows`,
+`engine-windows-python310-restart-setup` and `mobile` jobs are all success. The earlier
+**`engine-windows` 90-file `python -m pytest` failure is gone on 94440d1a**, and it is also green when reproduced
+on the merged Linux tree (149 files, main `200fbeb2`; `100%`, no code failure; only sandbox `/sys/fs/cgroup`
+`PermissionError`s in the sibling `engine` list).
+
+**The still-red check is a *different step and a distinct failure*:** `ui-visual-contract`, run **47026462088**,
+job **`browser`** (**143980475940**), step **10 `Run world browser contracts`** —
+`node tests_engine/browser_shadow_twin.cjs`, `browser_depth.cjs`, `browser_cinema.cjs`, `browser_worlds.cjs`
+against `ICARUS_PREVIEW_URL=http://127.0.0.1:8879`, `ICARUS_REQUIRE_WEBGL=1`. Job started 03:18:01Z, completed
+**03:25:44Z (7m43s)**, `Process completed with exit code 1` on the step page. It is not the pytest list, not
+`engine-windows`, and not the same failing tests.
+
+**Evidence that it is a suspected flake, not this commit's regression:** at the **previous** head
+`4634bd2e8b3584f7fec229f117fdac34e7584e0b` the same workflow (run **47023899976**) was **success**, while
+`tests` was `cancelled` by concurrency. The entire diff `4634bd2e → 94440d1a` is **one file,
+`tests_engine/test_world_immersion.py`**, which step 7 (`Run focused presentation invariants`) runs and passes.
+So a green→red flip across a one-test-file diff is a flake signal, not a product regression.
+
+**What is still undetermined, and why:** the failing *assertion* (which of the four `.cjs` contracts and which
+check failed). Job logs are HTTP 403 anonymously; the `icarus-ui-visual-evidence` artifact (31,201,212 bytes) returns
+**HTTP 401** on download; and the commit's check-runs (43, all success/skipped) contain **no failing `browser`
+check-run**, so there is no annotation to read. Local reproduction of the step was attempted on the merged tree of
+94440d1a (preview server started and answered **HTTP 200**, Playwright Chromium 159.0.8154.6 installed):
+Chromium exits **127** with `libglib-2.0.so.0: cannot open shared object file`, and **20** system libraries are
+missing; `--with-deps` cannot run because this workspace is non-root with `no_new_privileges`. That is the concrete
+reason the browser step cannot execute here — it is not a timeout or budget issue.
+
+**Verdict for #485:** `reproducing-red` on its current head (pytest green, browser contract red at the named step,
+suspected flake), `flake_candidate: true` in the census. No superseded head is left standing — `3a24eebc` and
+`4634bd2e` are both superseded by `94440d1a` and their runs are only cited as comparison.
+
+**Before → after:** v4 (live 279, #485 = engine-windows pytest red) → v5 (live 279, #485 = pytest green,
+`ui-visual-contract` browser step red, suspected flake). Counts are identical: **279 = 238 clean + 41 conflict;
+251 green + 15 stale-red + 9 reproducing-red + 4 no-checks; ready 0; runner 0**; cross-tab 213 clean+green,
+13 clean+stale-red, 9 clean+reproducing-red, 3 clean+no-checks, 38 conflict+green, 2 conflict+stale-red,
+1 conflict+no-checks. Only #485's *evidence* changed; no other record moved.

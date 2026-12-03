@@ -571,3 +571,23 @@ short-path / stopped-port) skips on Linux — so the failure is Windows-only and
 Also corrected the clock: the 03:05/03:50/04:10Z labels in this pass's earlier sections were assumed, not read;
 the real times are 02:52–03:25Z. Final numbers unchanged otherwise: merge 238/41, checks 251 green / 15
 stale-red / 9 reproducing-red / 4 no-checks, ready 0. Cash-flow's eight breakers now carry per-test tails.
+
+## 2026-12-03 03:47Z — Talos (Freebuff): #485 settled (pytest green, browser contract red, flake), live 279
+
+Re-counted live at 03:47Z: **279**, no drift since 03:22Z in any of the nine repos.
+
+**Icarus #485 is now settled on its current head `94440d1a`.** All 13 runs terminal: `tests` **success** twice
+(47026462065 03:38:01Z; 47026457682 03:43:18Z), every job (engine, engine-windows, engine-windows-python310,
+mobile) green — and the merged Linux tree reproduces the 90-file list to 100% with no code failure. So the old
+`engine-windows` pytest verdict is retired as **green**; the earlier failure was on head `3a24eebc`.
+
+The red that remains is **different**: `ui-visual-contract` run **47026462088**, job **`browser`**
+(**143980475940**), step **10 `Run world browser contracts`**, exit **1**, job 03:18:01→03:25:44Z (7m43s).
+The previous head `4634bd2e` passed that same workflow (47023899976), and the only diff is
+`tests_engine/test_world_immersion.py` — recorded as a **suspected flake**, not this commit's regression.
+The failing assertion is still undetermined: job logs 403, the 31 MB visual-evidence artifact 401, and no
+failing `browser` check-run in the commit rollup. Local reproduction: preview server HTTP 200, Chromium exit 127
+(`libglib-2.0.so.0`, 20 missing libs, non-root / `no_new_privileges` blocks `--with-deps`).
+
+Numbers unchanged: merge 238/41; checks 251 green / 15 stale-red / 9 reproducing-red / 4 no-checks; ready 0;
+flake candidates: Icarus #485. Census v5, queue §14 and matrix §9k carry the same numbers.

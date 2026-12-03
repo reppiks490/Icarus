@@ -439,3 +439,23 @@ The reproducing set is the eight cash-flow PRs (#250/#255/#265/#270/#271/#272/#2
 queue §13) plus Icarus #485, whose verdict is now named: job `engine-windows`, the 90-file pytest step,
 exit 1 in 20m03s, Windows-only (the same list is green on the merged Linux tree; the only local failures are
 sandbox `/sys/fs/cgroup` PermissionErrors).
+
+### 9k. #485 settled on 94440d1a: pytest green, browser contract red (flake candidate) — 03:47Z
+
+Live count at 03:47Z: **279**, identical to 03:22Z across all nine repos (Icarus-engine 4, Icarus 1,
+icarus-owner-actions 24, cash-flow- 194, more-instructions 11, umbra-sovereign-worlds 40, builds 2,
+ideas-reality 2, divine-providence 1). No drift in 25 minutes.
+
+Icarus #485 (draft, head `94440d1a956949fb2533eac6828b4730c9cedf9`, updated 03:17:08Z): all 13 runs terminal.
+`tests` **success** twice (47026462065 at 03:38:01Z, 47026457682 at 03:43:18Z; engine, engine-windows,
+engine-windows-python310 and mobile jobs all success), and the merged Linux tree reproduces the 90-file list to
+100% with no code failure. So the old `engine-windows` pytest verdict is closed: **green**.
+
+The remaining red is **`ui-visual-contract` run 47026462088, job `browser` (143980475940), step 10
+`Run world browser contracts` (four Playwright node contracts), exit code 1, 03:18:01→03:25:44Z**. The previous
+head `4634bd2e` passed the same workflow (47023899976) and the diff is one test file, so this is recorded as a
+**suspected flake**, not a regression. The failing assertion is unavailable: logs 403, artifact 401, no failing
+check-run. Locally Chromium cannot launch (`libglib-2.0.so.0`, 20 missing libs, non-root / `no_new_privileges`).
+
+Counts: merge 238 clean / 41 conflict; checks 251 green / 15 stale-red / 9 reproducing-red / 4 no-checks;
+ready 0; flake candidates: Icarus #485. Same numbers in the census (v5), queue §14 and the handoff entry.

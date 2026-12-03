@@ -1,13 +1,14 @@
 {
- "schema": "icarus-pr-census-v4",
- "taken_utc": "2026-12-03T03:25:00Z",
- "clock_note": "All times are the real UTC clock. Earlier labels 03:05Z/03:50Z/04:10Z in the bdad98bf-era docs were assumed values and are corrected here; the bdad98bf commit is dated by its own author time.",
+ "schema": "icarus-pr-census-v5",
+ "taken_utc": "2026-12-03T03:47:00Z",
+ "clock_note": "Real UTC throughout; earlier 03:05/03:50/04:10Z labels were assumed and are corrected in the queue \u00a711.",
  "method": {
   "merge": "git merge-tree --write-tree --name-only in blobless no-checkout clones against current main, every PR",
   "checks": "repo `pull_request` Actions runs keyed by head SHA (paged; reset header read), per-commit check-runs for out-of-window heads, rendered HTML for zero-run proofs; red verdicts re-run on merged scratch trees with main-alone controls"
  },
+ "merge_method": null,
  "live_count": {
-  "at": "2026-12-03T03:22Z",
+  "at": "2026-12-03T03:47Z",
   "repos": {
    "Icarus-engine": 4,
    "Icarus": 1,
@@ -20,6 +21,11 @@
    "divine-providence": 1
   },
   "total": 279
+ },
+ "drift_since_v4": {
+  "added": [],
+  "closed": [],
+  "changed": []
  },
  "drift_this_pass": {
   "merged": [
@@ -68,6 +74,12 @@
   "conflict+no-checks": 1
  },
  "ready": 0,
+ "flake_candidates": [
+  {
+   "repo": "Icarus",
+   "number": 485
+  }
+ ],
  "records": [
   {
    "repo": "Icarus",
@@ -81,7 +93,8 @@
    "merge": "clean",
    "conflict_files": [],
    "check_verdict": "reproducing-red",
-   "check_evidence": "workflow `tests` (run 47016044888), job `engine-windows` (job 143945679737), failed in 20m03s; failing step is the unnamed 90-file `python -m pytest` list (step 7; started 2026-12-03T02:00:23Z, completed 02:19:25Z, exit code 1). Reproduced on the merged Linux tree: the same 90-file list ran to 100% with no code failure; the only local failures are in the sibling `engine` list and are `PermissionError: /sys/fs/cgroup/...` from this sandbox. The list's Windows-only file (tests_engine/test_workspace_api.py, 8.3 short-path / stopped-port branches) skips on Linux, so the verdict is Windows-only: needs windows-latest + Python 3.11 + Node 22. New head 94440d1a was pushed 03:17Z and its checks were in progress at 03:25Z."
+   "check_evidence": "CURRENT HEAD 94440d1a: pytest list GREEN \u2014 `tests` runs 47026462065 (pull_request) and 47026457682 (push) both completed success (03:38:01Z / 03:43:18Z; jobs engine, engine-windows, mobile all success). But `ui-visual-contract` run 47026462088 FAILED: job `browser` (143980475940), step 10 `Run world browser contracts` (node tests_engine/browser_shadow_twin.cjs, browser_depth.cjs, browser_cinema.cjs, browser_worlds.cjs), `Process completed with exit code 1`, 03:18:01\u219203:25:44Z (7m43s). At the PREVIOUS head 4634bd2e the same workflow run 47023899976 was success, and the only diff 4634bd2e\u219294440d1a is tests_engine/test_world_immersion.py \u2014 so the red is a suspected flake, not a code regression. Assertion not visible: logs HTTP 403, artifact HTTP 401, no failure check-run in the commit rollup. Local reproduction of the browser step: Chromium exits 127 `libglib-2.0.so.0: cannot open shared object file` (20 missing system libs; no root / no_new_privileges blocks `--with-deps`); the preview server itself started and answered HTTP 200. The earlier `engine-windows` 90-file pytest failure is a DIFFERENT step and a distinct failure; that list is green on this head and on the merged Linux tree.",
+   "flake_candidate": true
   },
   {
    "repo": "Icarus-engine",
