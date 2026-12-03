@@ -210,8 +210,12 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
             raise AlertParseError(f"order_fill market_position must be long/short/flat, got {mp!r}")
         if mp == "flat" and abs(size) > 1e-9:
             raise AlertParseError("order_fill says flat but position_size is non-zero")
+        if mp in ("long", "short") and abs(size) < 1e-9:
+            raise AlertParseError(f"order_fill says {mp} but position_size is zero")
         if mp == "long" and size < 0:
             raise AlertParseError("order_fill says long but position_size is negative")
+        if mp == "" and abs(size) < 1e-9:
+            raise AlertParseError("order_fill has no market_position and a zero size")
 
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":

@@ -127,6 +127,16 @@ def test_strict_mode_refuses_a_row_without_a_timestamp(tmp_path):
     assert len(load_events(tmp_path)) == len(seed_events())
 
 
+def test_date_parser_rejects_trailing_garbage(tmp_path):
+    from icarus_engine.events.calendar import load_events
+    folder = tmp_path / "history" / "events"
+    folder.mkdir(parents=True)
+    (folder / "trailing.csv").write_text("ts,name,kind,scope\n2026-10-15junk,CPI,cpi,equity\n",
+                                          encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid event date"):
+        load_events(tmp_path, strict=True)
+
+
 def test_strict_mode_refuses_a_malformed_clock_instead_of_silently_dropping_it(tmp_path):
     from icarus_engine.events.calendar import load_events
     folder = tmp_path / "history" / "events"

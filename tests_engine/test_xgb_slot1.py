@@ -386,6 +386,18 @@ def test_qualify_replays_the_holdout_and_rejects_forged_numbers(trained, tmp_pat
     assert _state(_copy(trained["out"], tmp_path, edit=edit), trained) == "BLOCKED_PROVENANCE"
 
 
+def test_qualify_rejects_forged_claim_bounds(trained, tmp_path):
+    p = _copy(trained["out"], tmp_path,
+              edit=lambda d: d["holdout_claim"].update(hold_start_ts=d["split"]["hold_start_ts"] + 60))
+    assert _state(p, trained) == "BLOCKED_TEMPORAL_INTEGRITY"
+
+
+def test_qualify_fails_closed_on_malformed_labeled_rows(trained, tmp_path):
+    bad = [dict(r) for r in trained["labeled"]]
+    bad[0]["x"] = dict(bad[0]["x"], ret_1=float("nan"))
+    assert _state(trained["out"], trained, labeled=bad) == "BLOCKED_MALFORMED"
+
+
 def test_qualify_rejects_a_forged_model_even_with_a_matching_hash(trained, tmp_path):
     p = _copy(trained["out"], tmp_path)
     d = json.loads(p.read_text())

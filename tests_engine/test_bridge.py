@@ -93,6 +93,13 @@ def test_parse_alert_rejects_contradictory_or_nonfinite_order_fills():
                     expected_secret="x")
     with pytest.raises(AlertParseError, match="finite"):
         parse_alert('{"event":"order_fill","position_size":"nan","secret":"x"}', expected_secret="x")
+    for raw in (
+        '{"event":"order_fill","position_size":"0","market_position":"long","secret":"x"}',
+        '{"event":"order_fill","position_size":"0","market_position":"short","secret":"x"}',
+        '{"event":"order_fill","position_size":"0","secret":"x"}',
+    ):
+        with pytest.raises(AlertParseError, match="zero"):
+            parse_alert(raw, expected_secret="x")
 
 
 def test_stop_dedup_keys_are_scoped_to_the_resolved_symbol():

@@ -70,6 +70,9 @@ def test_rejected_stop_replacement_falls_back_to_a_fresh_stop(tmp_path):
             return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
                                kind="stop", status="rejected", stop_price=stop_price)
 
+        def cancel_orders(self, symbol=None):
+            raise AssertionError("fallback must cancel only the old stop leg")
+
     broker = RejectingReplace({"QQQ": 100.0})
     broker.submit_market("QQQ", "buy", 10)
     broker.submit_stop("QQQ", "sell", 10, 90.0)
@@ -83,6 +86,29 @@ def test_rejected_stop_replacement_falls_back_to_a_fresh_stop(tmp_path):
     assert len(stops) == 1
     assert stops[0].status in ("accepted", "new")
     assert stops[0].stop_price == 95.0
+
+
+def test_flatten_all_does_not_clear_state_for_an_unconfirmed_close(tmp_path):
+    class AcceptedClose(ShadowBroker):
+        def close_position(self, symbol):
+            q = self.position(symbol)
+            return BrokerOrder(id="pending-close", symbol=symbol, side="sell", qty=abs(q),
+                               kind="market", status="accepted")
+
+        def wait_filled(self, order_id, timeout=10.0):
+            return BrokerOrder(id=order_id, symbol="QQQ", side="sell", qty=10,
+                               kind="market", status="accepted")
+
+    broker = AcceptedClose({"QQQ": 100.0})
+    broker.submit_market("QQQ", "buy", 10)
+    cfg, journal, engine = _engine(tmp_path, broker)
+    journal.set_state("sym:QQQ", {"shares": 10, "stop_price": 90.0})
+
+    out = engine.flatten_all("test")
+
+    assert out["failed"] == ["QQQ"]
+    assert out["closed"][0]["confirmed_flat"] is False
+    assert journal.get_state("sym:QQQ")["shares"] == 10
 
 
 def test_flatten_all_keeps_state_for_a_failed_close(tmp_path):

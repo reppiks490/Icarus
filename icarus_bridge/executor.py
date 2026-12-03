@@ -343,7 +343,11 @@ class ExecutionEngine:
                 o = self.broker.submit_stop(symbol, "sell" if target > 0 else "buy", abs(live_now), new_stop)
                 self.journal.add_order(aid, symbol, o.side, abs(live_now), "stop", "stop", stop_price=new_stop,
                                        broker_order_id=o.id, status=o.status, note="re-anchored to fill")
-                stop_price = new_stop
+                if o.status in ("rejected", "canceled", "expired"):
+                    stop_price = None
+                    stop_placed = False
+                else:
+                    stop_price = new_stop
         final = int(round(self.broker.position(symbol)))
         # Persist per-symbol state only when the broker agrees with what we
         # believe happened. A failed flat must not erase the state that keeps
@@ -358,7 +362,7 @@ class ExecutionEngine:
                 "entry_fill": fill_px or st.get("entry_fill") or price, "tv_ref": levels.ref_price,
                 "system": alert.system, "updated": time.time(),
             })
-        status = "executed" if final == target else "partial"
+        status = "executed" if final == target and (not stop_seen or stop_placed) else "partial"
         note = f"{current}→{target} shares ({alert.position_size:+g} contracts × {spc:.2f}); stop={stop_price}; levels={levels.source}"
         if status == "partial":
             note += f"; broker shows {final}"
@@ -421,7 +425,8 @@ class ExecutionEngine:
                                              "updated": time.time(), "mode": "bracket"})
                 return Result("executed", f"brackets placed: {legs} sl={sl}", acts, orders, symbol, target)
             if final != 0 and _sign(final) == _sign(target):
-                self._set_sym_state(symbol, {"side": "long" if final > 0 else "short", "shares": final, "stop_price": sl,
+                self._set_sym_state(symbol, {"side": "long" if final > 0 else "short", "shares": final,
+                                             "stop_price": None if bad_status else sl,
                                              "sl_pct": levels.sl_pct, "tp1_pct": levels.tp1_pct, "tp2_pct": levels.tp2_pct,
                                              "entry_fill": ref, "tv_ref": levels.ref_price, "system": alert.system,
                                              "updated": time.time(), "mode": "bracket"})
@@ -473,7 +478,20 @@ class ExecutionEngine:
                         replace_failed = True
         replaced = replace_ok and not replace_failed
         if not replaced:
-            self.broker.cancel_orders(symbol)
+            # Cancel only the old stop legs. Cancelling every open order
+            # would also remove an unrelated take-profit leg.
+            cancel_failed = False
+            for o in self.broker.open_orders(symbol):
+                targets = [o] if o.kind == "stop" else (
+                    [l for l in o.legs if l.kind == "stop"] if o.kind == "bracket" else [])
+                for leg in targets:
+                    try:
+                        if not self.broker.cancel_order(leg.id):
+                            cancel_failed = True
+                    except Exception:
+                        cancel_failed = True
+            if cancel_failed:
+                return Result("error", "could not cancel the old stop; refusing to leave duplicate stops", symbol=symbol)
             o = self.broker.submit_stop(symbol, "sell" if current > 0 else "buy", abs(current), new_stop)
             self.journal.add_order(aid, symbol, o.side, abs(current), "stop", "stop", stop_price=new_stop,
                                    broker_order_id=o.id, status=o.status, note=f"stop_update {alert.meta.get('tag','')}")
@@ -499,16 +517,27 @@ class ExecutionEngine:
             except Exception as ex:
                 out["cancel_error"] = str(ex)
             for p in self.broker.positions():
+                symbol = p["symbol"]
                 try:
-                    o = self.broker.close_position(p["symbol"])
-                    out["closed"].append({"symbol": p["symbol"], "qty": p["qty"], "order": o.id if o else None})
-                    self.journal.add_order(None, p["symbol"], "sell" if p["qty"] > 0 else "buy", abs(p["qty"]), "market",
-                                           "flatten", broker_order_id=o.id if o else "", status=o.status if o else "n/a", note=reason)
-                    if o is not None and o.status in ("rejected", "canceled", "expired", "unknown"):
-                        failed_symbols.add(p["symbol"])
+                    o = self.broker.close_position(symbol)
+                    status = o.status if o else "n/a"
+                    if o is not None and status in ("new", "accepted", "partially_filled"):
+                        try:
+                            o = self.broker.wait_filled(o.id, 15.0)
+                            status = o.status
+                        except Exception:
+                            status = "unknown"
+                    remaining = float(self.broker.position(symbol))
+                    confirmed_flat = abs(remaining) < 1e-9
+                    out["closed"].append({"symbol": symbol, "qty": p["qty"], "order": o.id if o else None,
+                                          "remaining": remaining, "confirmed_flat": confirmed_flat})
+                    self.journal.add_order(None, symbol, "sell" if p["qty"] > 0 else "buy", abs(p["qty"]), "market",
+                                           "flatten", broker_order_id=o.id if o else "", status=status, note=reason)
+                    if not confirmed_flat or status in ("rejected", "canceled", "expired", "unknown"):
+                        failed_symbols.add(symbol)
                 except Exception as ex:
-                    out["closed"].append({"symbol": p["symbol"], "error": str(ex)})
-                    failed_symbols.add(p["symbol"])
+                    out["closed"].append({"symbol": symbol, "error": str(ex)})
+                    failed_symbols.add(symbol)
             for k in list(self.journal.all_state().keys()):
                 if k.startswith("sym:") and str(k)[4:] not in failed_symbols:
                     self.journal.set_state(k, {})

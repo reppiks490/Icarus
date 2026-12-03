@@ -43,8 +43,10 @@ def _date_end_of_day(ts_s: str):
     """Parse common calendar-only forms without treating YYYYMMDD as a 1970 epoch."""
     for fmt, size in (("%Y-%m-%d", 10), ("%Y%m%d", 8), ("%m/%d/%Y", 10),
                       ("%d.%m.%Y", 10), ("%Y/%m/%d", 10)):
+        if len(ts_s) != size:
+            continue
         try:
-            return _epoch(datetime.strptime(ts_s[:size], fmt).strftime("%Y-%m-%d"), 23)
+            return _epoch(datetime.strptime(ts_s, fmt).strftime("%Y-%m-%d"), 23)
         except (TypeError, ValueError):
             continue
     return None

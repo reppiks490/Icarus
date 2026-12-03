@@ -51,6 +51,8 @@ def _claim_state(d, slot, ledger_path, start, end):
         return "UNKNOWN", str(exc)
     if claim.get("status") not in QUALIFYING_CLAIMS:
         return "BLOCKED_HOLDOUT_REUSE", f"holdout claim {claim.get('status')!r}"
+    if not (close(claim.get("hold_start_ts"), start) and close(claim.get("hold_end_ts"), end)):
+        return "BLOCKED_TEMPORAL_INTEGRITY", "holdout claim bounds differ from the rows' holdout"
     if Path(claim["ledger"]).resolve() != expected:
         return "BLOCKED_HOLDOUT_REUSE", f"claim was recorded in {claim['ledger']}, not the canonical ledger {expected}"
     recorded = ledger.holdout_recorded(expected, d["symbol"], d["family"], start, end,
