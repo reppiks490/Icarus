@@ -459,3 +459,34 @@ records read back byte-identically, the evidence files cited are present, `8510e
 `726c460e`, `c560cd37` resolve there, the archive's exact `ALL V3 SMOKE CHECKS PASSED` text reads back,
 the Engine clone still has `7995dfa671652b1a9319b71ec4ff6e66b0176d77`, and the declared
 `pytest tests_engine tests/test_provider_corpus_intake.py` was run there to exit 0.
+
+## Cross-repository sweep at Icarus tip `dc2b0442`
+
+Every linked repository was cloned fresh at its current head and run with the command this plan designates
+for it. Three first-pass failures were harness-level, not repo code: `-o addopts=` erased Icarus-engine's
+required `--import-mode=importlib`, and `divine-providence` / `icarus-csv-evidence-lab` need the
+`pip install -e .` step their CI runs. Re-run exactly as declared, all three are green; no repository code
+needed repair. Evidence: `coordination/evidence/sweep-20261203-<repo>.md`, one file per repository.
+
+| Repository | Head | Command | Exit | Counts | Verdict |
+|---|---|---|---|---|---|
+| [Icarus-engine](evidence/sweep-20261203-icarus-engine.md) | `32cd9a64` | `python -m pytest tests tests_engine -q (repo pytest config runs, incl. -q --import-mode=importlib)` | 0 | 1459 tests, 0 failures, 0 errors (junit) | green |
+| [icarus-owner-actions](evidence/sweep-20261203-icarus-owner-actions.md) | `98d5724` | `python -m unittest discover -s tests -p 'test_coordination*.py' -v ; python -m coordination_fabric validate` | 0 | 35 tests OK; validate {"events":450,"sessions":67,"summaries":32,"valid":true} | green |
+| [divine-providence](evidence/sweep-20261203-divine-providence.md) | `c7d57c3` | `python -m pip install -e . ; python -m pytest -q tests` | 0 | 176 tests, 3 skipped (junit) | green |
+| [icarus-csv-evidence-lab](evidence/sweep-20261203-icarus-csv-evidence-lab.md) | `e19d50e` | `python -m pip install -e . ; python -m compileall -q src tests ; python -m unittest discover -s tests -v` | 0 | 17 tests OK | green |
+| [aion-parallax-research](evidence/sweep-20261203-aion-parallax-research.md) | `60954aa` | `python -m compileall -q aion tests && python -m unittest discover -s tests -v` | 0 | 24 tests OK | green |
+| [daedalus-research-os](evidence/sweep-20261203-daedalus-research-os.md) | `b40ac86` | `python -m compileall -q src tests scripts && python -m pytest -W error::ResourceWarning -q` | 0 | 59 tests, 0 failures | green |
+| [icarus-causal-router](evidence/sweep-20261203-icarus-causal-router.md) | `3239192` | `python -m compileall -q causal_router tests && python -m unittest discover -s tests -v` | 0 | 50 tests OK | green |
+| [more-instructions-for-sol-and-astra-effort-swapping](evidence/sweep-20261203-more-instructions-for-sol-and-astra-effort-swapping.md) | `9725ba4` | `python -m unittest discover -s tests -v` | 0 | 826 tests OK | green |
+| [cash-flow-](evidence/sweep-20261203-cash-flow-.md) | `6601497` | `python -m unittest discover -s products/revenue_recovery -p 'test_*.py' -v ; (web) node --test test_app.mjs dom_contract.test.cjs synthetic_gate.test.cjs ; PYTHONPATH=src python -m unittest discover -s tests -v` | 0 | 110 tests OK (skipped=11); node tests pass (incl. 1.49 ms unsigned-record gate); 284 tests OK | green |
+| [builds](evidence/sweep-20261203-builds.md) | `eabb38b` | `node dish-malware-ai-v15-swarm-counterlearning/test.cjs ; DISH_STEPS=200 DISH_MAX_MS=20000 node dish-malware-ai-v15-swarm-counterlearning/worker.cjs` | 0 | tests {"passed":22,"failed":0,"version":15}; worker {"ok":true,"ran":200,"requested":200,"partial":false} | green |
+| [umbra-sovereign-worlds](evidence/sweep-20261203-umbra-sovereign-worlds.md) | `b18d8a1` | `npm test` | 0 | node --test pass 31, fail 0 | green |
+| [stacks-on-stacks](evidence/sweep-20261203-stacks-on-stacks.md) | `f37cf0f` | `python -m unittest discover -s tests -v` | 0 | 64 tests OK | green |
+| [new](evidence/sweep-20261203-new.md) | `4bdd647` | `python -m pip install -e '.[dev]' && python -m pytest -q -W error` | 0 | 467 passed, 14 skipped | green |
+| [all-of-the-build-as-they-are-as-of-2-13am-9-26-2026](evidence/sweep-20261203-all-of-the-build-as-they-are-as-of-2-13am-9-26-2026.md) | `c6fd858` | `python tests/smoke.py` | 0 | ALL V3 SMOKE CHECKS PASSED | green |
+| [icarus-csv-data-multi-chart-type](evidence/sweep-20261203-icarus-csv-data-multi-chart-type.md) | `4585e1f` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
+| [multi-level-csv](evidence/sweep-20261203-multi-level-csv.md) | `a441ec1` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
+| [ideas-reality](evidence/sweep-20261203-ideas-reality.md) | `de18f9e` | `no declared executable surface (listing only)` | 0 | 0 tests declared | not-applicable |
+| [big-contracts-tracker](evidence/sweep-20261203-big-contracts-tracker.md) | `0741679` | `stub repository (file listing only)` | 0 | 0 tests declared | not-applicable |
+| [skills-scale-institutional-knowledge-using-copilot-spaces](evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md) | `464afc9` | `tutorial repository (file listing only)` | 0 | 0 tests declared | not-applicable |
+| [skills-expand-your-team-with-copilot](evidence/sweep-20261203-skills-expand-your-team-with-copilot.md) | `d26eb91` | `tutorial repository (file listing only)` | 0 | 0 tests declared | not-applicable |

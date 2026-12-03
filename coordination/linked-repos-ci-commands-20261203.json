@@ -335,5 +335,191 @@
    "files": "icarus_engine/runtime.py; tests_engine/test_workspace_api.py",
    "why": "Runner.subbars became a property whose setter republishes the published read views under the runner lock; _job_tape reverts to a plain assignment; test_runner_subbars_change_republishes_status_capabilities proves a direct replacement shows up in status"
   }
- ]
+ ],
+ "sweep_against_icarus_tip": {
+  "tip": "dc2b0442408b044092a59479deb2e7d4bcdc2995",
+  "harness_note": "Three apparent failures were sweep-harness errors (pytest addopts override; missing editable install that each repo's CI performs); re-run as declared, all green. No repo-owned code repair was required.",
+  "repos": [
+   {
+    "repo": "Icarus-engine",
+    "head": "32cd9a64",
+    "cmd": "python -m pytest tests tests_engine -q (repo pytest config runs, incl. -q --import-mode=importlib)",
+    "exit": 0,
+    "counts": "1459 tests, 0 failures, 0 errors (junit)",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-icarus-engine.md"
+   },
+   {
+    "repo": "icarus-owner-actions",
+    "head": "98d5724",
+    "cmd": "python -m unittest discover -s tests -p 'test_coordination*.py' -v ; python -m coordination_fabric validate",
+    "exit": 0,
+    "counts": "35 tests OK; validate {\"events\":450,\"sessions\":67,\"summaries\":32,\"valid\":true}",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-icarus-owner-actions.md"
+   },
+   {
+    "repo": "divine-providence",
+    "head": "c7d57c3",
+    "cmd": "python -m pip install -e . ; python -m pytest -q tests",
+    "exit": 0,
+    "counts": "176 tests, 3 skipped (junit)",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-divine-providence.md"
+   },
+   {
+    "repo": "icarus-csv-evidence-lab",
+    "head": "e19d50e",
+    "cmd": "python -m pip install -e . ; python -m compileall -q src tests ; python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "17 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-icarus-csv-evidence-lab.md"
+   },
+   {
+    "repo": "aion-parallax-research",
+    "head": "60954aa",
+    "cmd": "python -m compileall -q aion tests && python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "24 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-aion-parallax-research.md"
+   },
+   {
+    "repo": "daedalus-research-os",
+    "head": "b40ac86",
+    "cmd": "python -m compileall -q src tests scripts && python -m pytest -W error::ResourceWarning -q",
+    "exit": 0,
+    "counts": "59 tests, 0 failures",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-daedalus-research-os.md"
+   },
+   {
+    "repo": "icarus-causal-router",
+    "head": "3239192",
+    "cmd": "python -m compileall -q causal_router tests && python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "50 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-icarus-causal-router.md"
+   },
+   {
+    "repo": "more-instructions-for-sol-and-astra-effort-swapping",
+    "head": "9725ba4",
+    "cmd": "python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "826 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-more-instructions-for-sol-and-astra-effort-swapping.md"
+   },
+   {
+    "repo": "cash-flow-",
+    "head": "6601497",
+    "cmd": "python -m unittest discover -s products/revenue_recovery -p 'test_*.py' -v ; (web) node --test test_app.mjs dom_contract.test.cjs synthetic_gate.test.cjs ; PYTHONPATH=src python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "110 tests OK (skipped=11); node tests pass (incl. 1.49 ms unsigned-record gate); 284 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-cash-flow-.md"
+   },
+   {
+    "repo": "builds",
+    "head": "eabb38b",
+    "cmd": "node dish-malware-ai-v15-swarm-counterlearning/test.cjs ; DISH_STEPS=200 DISH_MAX_MS=20000 node dish-malware-ai-v15-swarm-counterlearning/worker.cjs",
+    "exit": 0,
+    "counts": "tests {\"passed\":22,\"failed\":0,\"version\":15}; worker {\"ok\":true,\"ran\":200,\"requested\":200,\"partial\":false}",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-builds.md"
+   },
+   {
+    "repo": "umbra-sovereign-worlds",
+    "head": "b18d8a1",
+    "cmd": "npm test",
+    "exit": 0,
+    "counts": "node --test pass 31, fail 0",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-umbra-sovereign-worlds.md"
+   },
+   {
+    "repo": "stacks-on-stacks",
+    "head": "f37cf0f",
+    "cmd": "python -m unittest discover -s tests -v",
+    "exit": 0,
+    "counts": "64 tests OK",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-stacks-on-stacks.md"
+   },
+   {
+    "repo": "new",
+    "head": "4bdd647",
+    "cmd": "python -m pip install -e '.[dev]' && python -m pytest -q -W error",
+    "exit": 0,
+    "counts": "467 passed, 14 skipped",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-new.md"
+   },
+   {
+    "repo": "all-of-the-build-as-they-are-as-of-2-13am-9-26-2026",
+    "head": "c6fd858",
+    "cmd": "python tests/smoke.py",
+    "exit": 0,
+    "counts": "ALL V3 SMOKE CHECKS PASSED",
+    "verdict": "green",
+    "evidence": "coordination/evidence/sweep-20261203-all-of-the-build-as-they-are-as-of-2-13am-9-26-2026.md"
+   },
+   {
+    "repo": "icarus-csv-data-multi-chart-type",
+    "head": "4585e1f",
+    "cmd": "no declared executable surface (listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-icarus-csv-data-multi-chart-type.md"
+   },
+   {
+    "repo": "multi-level-csv",
+    "head": "a441ec1",
+    "cmd": "no declared executable surface (listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-multi-level-csv.md"
+   },
+   {
+    "repo": "ideas-reality",
+    "head": "de18f9e",
+    "cmd": "no declared executable surface (listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-ideas-reality.md"
+   },
+   {
+    "repo": "big-contracts-tracker",
+    "head": "0741679",
+    "cmd": "stub repository (file listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-big-contracts-tracker.md"
+   },
+   {
+    "repo": "skills-scale-institutional-knowledge-using-copilot-spaces",
+    "head": "464afc9",
+    "cmd": "tutorial repository (file listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-skills-scale-institutional-knowledge-using-copilot-spaces.md"
+   },
+   {
+    "repo": "skills-expand-your-team-with-copilot",
+    "head": "d26eb91",
+    "cmd": "tutorial repository (file listing only)",
+    "exit": 0,
+    "counts": "0 tests declared",
+    "verdict": "not-applicable",
+    "evidence": "coordination/evidence/sweep-20261203-skills-expand-your-team-with-copilot.md"
+   }
+  ]
+ }
 }
