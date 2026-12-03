@@ -83,7 +83,7 @@
   root.append(heading, notice, status, verified, mffuPanel, list, rulePanel, form, refresh);
   submit.disabled = true;
   for(const name of ['account_id','tv_username','tv_password','tv_app_id','tv_app_version','tv_cid','tv_sec','tv_device_id']) fields[name].disabled = true;
-  let firms = [], busy = false, secureStore = false, mffuPairIssued = false, mffuPairExpiryTimer = null;
+  let firms = [], busy = false, secureStore = false, mffuPairIssued = false, mffuPairChanged = false, mffuPairExpired = false, mffuPairExpiryTimer = null;
   function clearMffuPairExpiry() {
     if(mffuPairExpiryTimer!==null) { clearTimeout(mffuPairExpiryTimer); mffuPairExpiryTimer=null; }
   }
@@ -137,7 +137,9 @@
     mffuPair.disabled=!isMffu||!ntRoute;
     submit.disabled=isMffu||!secureStore;
     if(!mffuPairIssued) {
-      if(isMffu&&!ntRoute) mffuPairCode.textContent='This MFFU plan uses Hyperprop; the NinjaTrader route is unavailable for it.';
+      if(isMffu&&mffuPairChanged) mffuPairCode.textContent='Previous code is hidden but remains valid until it expires or is used once. Verify the current account details before creating another code.';
+      else if(isMffu&&mffuPairExpired) mffuPairCode.textContent='Pairing code expired. Create a new one.';
+      else if(isMffu&&!ntRoute) mffuPairCode.textContent='This MFFU plan uses Hyperprop; the NinjaTrader route is unavailable for it.';
       else if(isMffu&&ntRoute) mffuPairCode.textContent='Use MFFU-issued credentials in NinjaTrader Desktop, then pair this local account.';
       else mffuPairCode.textContent='No MFFU bridge paired.';
     }
@@ -149,8 +151,7 @@
   function invalidateMffuPair() {
     if(!mffuPairIssued) return;
     mffuPairIssued=false;
-    clearMffuPairExpiry();
-    mffuPairCode.textContent='No MFFU bridge paired.';
+    mffuPairChanged=true;
     updateRoute();
   }
   for(const field of [firm,program,stage,size,variant,mffuAccountName]) {
@@ -273,11 +274,15 @@
       })});
       clearMffuPairExpiry();
       mffuPairIssued=true;
+      mffuPairChanged=false;
+      mffuPairExpired=false;
       mffuPairCode.replaceChildren(el('strong','One-time pairing code: '),el('code',result.pairing_code),
         el('span',' · expires in '+result.expires_in_seconds+' seconds. Enter this on the account owner’s NinjaTrader desktop using the ICARUS MFFU bridge AddOn.'));
       const ttlSeconds=Math.min(300,Math.max(1,Number(result.expires_in_seconds)||300));
       mffuPairExpiryTimer=setTimeout(()=>{
         mffuPairIssued=false;
+        mffuPairChanged=false;
+        mffuPairExpired=true;
         mffuPairExpiryTimer=null;
         mffuPairCode.textContent='Pairing code expired. Create a new one.';
       },ttlSeconds*1000);

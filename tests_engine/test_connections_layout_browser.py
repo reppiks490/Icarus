@@ -125,6 +125,9 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             page.get_by_role("button", name="Refresh account inventory", exact=True).click()
             page.get_by_text("Public limits preview only; inactive and not an account qualification.").wait_for()
             assert "one-time-pair-code" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
+            page.locator('[name="mffu_account_name"]').fill("Sim102")
+            changed = page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
+            assert "Previous code is hidden" in changed and "remains valid until it expires or is used once" in changed
             status = page.locator('[aria-label="MFFU connection and rule status"]').inner_text()
             assert "DISARMED" in status
             assert "4 minis / 40 micros" in status
