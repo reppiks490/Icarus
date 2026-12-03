@@ -240,7 +240,6 @@ class Emulator:
                 self._exits.pop(exit_id, None)
         self._pending_closes = [close for close in self._pending_closes
                                 if close.entry_id not in ids or self.qty_open(close.entry_id)]
-        self._notify_intent("cancel_pending_entries", {"entry_ids": sorted(ids)})
 
     # ── internals ──
     def _avg_price(self, entry_id: str) -> float:
