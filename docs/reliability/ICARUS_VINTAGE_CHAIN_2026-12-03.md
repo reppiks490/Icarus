@@ -85,6 +85,11 @@ Focused tests cover:
 - the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
 - the doctor surfacing valid and tampered ledger states.
 
+Full engine suite on the final tree (`pytest -o addopts="" tests_engine
+--ignore=tests_engine/test_mcp_server.py -q`): **4,286 passed, 284 skipped,
+113 subtests**, with 19 failures and 31 errors that are existing optional
+dependency/platform gates (missing `numpy`/XGBoost, Windows symlink privileges).
+
 ## Limits
 
 The chain is local integrity evidence, not an external signature or a venue

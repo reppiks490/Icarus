@@ -20,7 +20,8 @@
     "tests_engine/test_data_vintage.py: 20 passed; doctor: 7 passed. Combined vintage/doctor/plant/CSV/source run: 83 passed, 1 skipped, 48 subtests.",
     "New regressions: re-ingest after payload tamper raises; writer reopen after deleting ledger_meta stays INVALID; writer reopen after removing chain tables stays INVALID; deleting every source and chain row is INVALID; legacy schema missing one source table is INVALID.",
     "The write gate runs the full verifier before both duplicate return and insert, so canonical history is not rewritten from an unverified ledger.",
-    "Ruff F,E9,B,S110,B905 clean on touched Python files."
+    "Ruff F,E9,B,S110,B905 clean on touched Python files.",
+    "Full engine suite on the final tree: 4,286 passed, 284 skipped, 113 subtests, 19 failures + 31 errors, all existing optional-dependency/platform gates (numpy/XGBoost absent, Windows symlink privileges)."
   ],
   "limitations": [
     "The chain is local integrity evidence; wholesale database replacement including the head marker is outside the guarantee.",
