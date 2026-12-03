@@ -724,8 +724,13 @@ class AssetRunner:
 
     def _on_strategy_order_intent(self, intent: Dict[str, Any]) -> None:
         sink = self._strategy_intent_sink
-        if (not self._capture_live_strategy_intents or sink is None
-                or self._strategy_intent_sink_failure is not None):
+        if not isinstance(intent, dict):
+            return
+        source = str(intent.get("source", "PulseStrategy"))
+        method = str(intent.get("method", ""))
+        is_admin_cancel = source == "ICARUS_ADMIN" and method == "cancel_pending_entries"
+        if ((not self._capture_live_strategy_intents and not is_admin_cancel)
+                or sink is None or self._strategy_intent_sink_failure is not None):
             return
         raw_args = intent.get("args")
         if not isinstance(raw_args, dict):
@@ -735,11 +740,11 @@ class AssetRunner:
             "schema_version": "icarus.strategy-order-intent/1",
             "intent_id": f"{self.symbol}:{self._strategy_intent_run_id}:{self._strategy_intent_seq}",
             "sequence": self._strategy_intent_seq,
-            "source": "PulseStrategy",
+            "source": source,
             "asset": self.symbol,
             "bar_index": int(self.bar_index),
             "bar_ts": self._strategy_intent_bar_ts,
-            "method": str(intent.get("method", "")),
+            "method": method,
             "args": _clean(dict(raw_args)),
             "execution_authorized": False,
         }
@@ -1458,6 +1463,12 @@ class AssetRunner:
             # shadow-only remainder before processing another bar.
             ids.update(p.id for p in self.em.shadow._pending_entries)
         self.em._cancel_pending_entries(ids)
+        if ids:
+            self._on_strategy_order_intent({
+                "source": "ICARUS_ADMIN",
+                "method": "cancel_pending_entries",
+                "args": {"entry_ids": sorted(ids)},
+            })
         if self.strat is not None:
             # RATE snapshots are appended when intent is submitted. Filled/closed
             # positions still own the earlier queue entries; only remove the tail.
