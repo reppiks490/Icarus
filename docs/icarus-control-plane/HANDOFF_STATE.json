@@ -82,7 +82,8 @@
       "owner-approved strategy/backtest as-of wiring",
       "Windows coverage for the vintage slice while the workflow remains reserved"
     ],
-    "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee"
+    "tested_code_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+    "docs_head_observed": "00a5cfdb2c409542749434d7a86974dd99e261e6"
   },
   "sibling_evidence": {
     "AION": {
@@ -118,7 +119,7 @@
       "revision": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
       "module": "icarus_engine/native_subsystems/_divine/nexus",
       "state": "CANONICAL_MODULE_FOUND_CONTRACT_UNVERIFIED",
-      "focused_tests": "19 passed, 1 skipped (2026-12-03)"
+      "focused_tests": "20 passed, 1 skipped, 21 collected (2026-12-03)"
     },
     "ORACLE": {
       "repo": null,
@@ -186,7 +187,6 @@
     "recover current ATHENA implementation",
     "verify the in-repo NEXUS contract/version and ownership boundary",
     "establish canonical ORACLE implementation/ownership",
-    "publish the terminal bus event for session freebuff-20261203-parallel-expansion",
     "triage Engine FAILING/STALE sources with explicit external blockers"
   ],
   "connection": {
@@ -201,15 +201,13 @@
     ],
     "remote": "https://github.com/reppiks490/Icarus.git",
     "branch": "freebuff/icarus-reliability-audit-and-claim",
-    "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
-    "canonical_bus_head": "aafe18d887c326ec9f5127a9e9cc5001bc8c68c8",
     "tests_run": 47069337858,
     "federation_gate_runs": [
       47069379605,
       47069412531
     ],
     "mobile_failure_preexisting": "expo install --check at 3768a747 and at 3f2ee16a: expo/expo-constants/expo-notifications below expected patch versions",
-    "nexus_focused_tests": "19 passed, 1 skipped",
+    "nexus_focused_tests": "20 passed, 1 skipped, 21 collected",
     "tests_run_jobs": {
       "engine": "success",
       "engine-windows": "success",
@@ -217,6 +215,12 @@
       "mobile": "failure_preexisting"
     },
     "tests_run_conclusion": "failure_only_on_preexisting_mobile",
-    "tests_run_completed_at_utc": "2026-12-03T09:11:21Z"
+    "tests_run_completed_at_utc": "2026-12-03T09:11:21Z",
+    "tested_code_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+    "docs_head_observed": "00a5cfdb2c409542749434d7a86974dd99e261e6",
+    "canonical_bus_claim_head": "aafe18d887c326ec9f5127a9e9cc5001bc8c68c8",
+    "canonical_bus_update_head": "c2a572d93fc4362838b9a8bafa8245e8291f8d4c",
+    "canonical_bus_current_head_observed": "caed10814d249392fc6a1e95ac78a15836554792",
+    "canonical_bus_final_evidence_head": "67a462ce98a26e11f9144fc06e7db914d2675318"
   }
 }

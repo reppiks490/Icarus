@@ -27,7 +27,7 @@
     "coordination/outbox/icarus-expansion-20261203"
   ],
   "commit": "52a6c537eef8aad423c74a8b85b462501ed3567a",
-  "publication_state": "LOCAL_UNPUBLISHED",
+  "publication_state": "DRAFT_SUPERSEDED",
   "supersedes_event_id": "20261203T130000Z-update-parallel-expansion",
   "evidence": [
     "F-001 public CLI contract: 2 passed.",
@@ -48,5 +48,7 @@
   ],
   "next_action": "Forward the local patch and outbox with the branch; an authorized worker must publish and run CI.",
   "coordination_mode": "independent",
-  "cooperates_with": []
+  "cooperates_with": [],
+  "superseded_by": "CANONICAL_BUS_AAFE18D",
+  "timestamp_note": "Draft timestamp; commit timestamps and canonical bus records are authoritative."
 }

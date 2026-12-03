@@ -77,7 +77,7 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 - open proof obligation: protected-holdout exposure identity is snapshot-SHA keyed without a proven stable logical-source lineage across append-only descendants. Revalidated at `b40ac86c`: still `source_sha256`-keyed, no lineage module; defect persists.
 
 ### ARGUS / ATHENA / NEXUS / ORACLE
-**NEXUS is present in this repository** at `icarus_engine/native_subsystems/_divine/nexus/` (contracts, source-health tracking, tests, and `subsystem_connections` wiring). Focused run 2026-12-03: **19 passed, 1 skipped**. Its contract/version and admission semantics still need verification; presence is not authority.
+**NEXUS is present in this repository** at `icarus_engine/native_subsystems/_divine/nexus/` (contracts, source-health tracking, tests, and `subsystem_connections` wiring). Focused run 2026-12-03: **20 passed, 1 skipped, 21 collected**. Its contract/version and admission semantics still need verification; presence is not authority.
 
 No canonical code tree was found for ARGUS, ATHENA or ORACLE during the 2026-12-03 discovery pass; only code-atlas and MCP evidence events were observed. They remain fail-closed until canonical repository + immutable revision + ownership/contracts are established.
 

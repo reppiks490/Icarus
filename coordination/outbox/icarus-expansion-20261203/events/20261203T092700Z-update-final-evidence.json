@@ -1,0 +1,74 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T092700Z-update-final-evidence",
+  "session_id": "freebuff-20261203-parallel-expansion",
+  "at_utc": "2026-12-03T09:27:00Z",
+  "type": "UPDATE",
+  "phase": "connection-enabled-verification",
+  "summary": "Corrected and appended final evidence for the connection phase. The NEXUS focused-test count is 20 passed, 1 skipped, 21 collected. The tested code head 3f2ee16a passed both engine and Windows in run 47069337858; the docs-only head 00a5cfdb passed engine in run 47073905345, with Windows still in progress at this update. The H3 queue behavior, Engine data-health snapshot, AION/DAEDALUS defect persistence, and NEXUS presence are recorded. This event is appended after the 09:01 event rather than rewriting it; no merge, deployment, provider collection, or execution authority.",
+  "repos": [
+    "reppiks490/Icarus",
+    "reppiks490/Icarus-engine",
+    "reppiks490/icarus-owner-actions"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/icarus-control-plane"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "coordination/outbox/icarus-expansion-20261203"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": ".github/workflows/live-engine-federation-gate.yml"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "tests_engine/test_workflow_hardening.py"
+    },
+    {
+      "repo": "reppiks490/Icarus-engine",
+      "path": "config/data_ingestion_manifest.json"
+    },
+    {
+      "repo": "reppiks490/Icarus-engine",
+      "path": "automation_intelligence/sentinel/data_health.json"
+    },
+    {
+      "repo": "reppiks490/Icarus-engine",
+      "path": "docs/agent-handoffs"
+    },
+    {
+      "repo": "reppiks490/icarus-owner-actions",
+      "path": "coordination/events/2026/12/03/freebuff-20261203-parallel-expansion"
+    }
+  ],
+  "commit": "00a5cfdb2c409542749434d7a86974dd99e261e6",
+  "publication_state": "PUBLISHED_CANONICAL_BUS_67A462CE98A26E11F9144FC06E7DB914D2675318",
+  "supersedes_event_id": "20261203T090133Z-update-connection-verified",
+  "evidence": [
+    "NEXUS focused tests: tests_engine/test_native_subsystem_sources.py + test_subsystem_connections.py: 20 passed, 1 skipped, 21 collected (2026-12-03).",
+    "Code head 3f2ee16a, run 47069337858: engine success; engine-windows success at 2026-12-03T09:11:20Z; engine-windows-python310-restart-setup success; mobile failure pre-existing at 3768a747; overall red only on mobile.",
+    "Docs head 00a5cfdb, run 47073905345: engine success at 2026-12-03T09:24:34Z; engine-windows in progress at this update; mobile failure pre-existing.",
+    "H3: dispatch 47069379605 succeeded while 47069412531 stayed queued, then 47069412531 ran and succeeded.",
+    "Engine data_health at 078316fe: generated 2026-12-03T08:26:27Z; 86 sources; OK 34, FAILING 37, BLOCKED 6, DEGRADED 3, STALE 6; execution_authorized=false; sha256 2de406f7...",
+    "Engine manifest: 55 sources; sha256 82c6649b...; schema icarus-data-ingestion-manifest-v1.",
+    "AION revalidated at 60954aa2: source_gap_history has immutable triggers but no hash chain and verify_chain ignores it; F-006 persists.",
+    "DAEDALUS revalidated at b40ac86c: holdout_exposures still keyed by source_sha256; no lineage module/test; F-007 persists.",
+    "Bus: claim aafe18d887c326ec9f5127a9e9cc5001bc8c68c8; update c2a572d93fc4362838b9a8bafa8245e8291f8d4c; current remote head caed10814d249392fc6a1e95ac78a15836554792.",
+    "NEXUS: icarus_engine/native_subsystems/_divine/nexus/{__init__,contracts,source_health}.py, imported by icarus_engine/subsystem_connections.py."
+  ],
+  "limitations": [
+    "The docs-only head 00a5cfdb had Windows still in progress at this update; do not claim its Windows result.",
+    "The overall tests run remains red because the mobile job fails on pre-existing Expo patch drift; engine and Windows passed.",
+    "NEXUS presence is not ownership or admission-contract verification.",
+    "Engine health counts are an observation, not provider entitlement or proof of collection.",
+    "No merge, deployment, provider collection, live broker arming or execution-authority change.",
+    "This event corrects the NEXUS count and appends the later Windows evidence; the 09:01 event remains unchanged."
+  ],
+  "next_action": "Publish the terminal COMPLETE event after the final documentation commit, carrying the final head and observed CI results.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

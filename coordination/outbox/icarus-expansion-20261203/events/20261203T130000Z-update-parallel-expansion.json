@@ -44,5 +44,8 @@
   ],
   "next_action": "Forward this outbox record with the local patch; do not claim canonical publication or CI success.",
   "coordination_mode": "independent",
-  "cooperates_with": []
+  "cooperates_with": [],
+  "publication_state": "DRAFT_SUPERSEDED",
+  "superseded_by": "CANONICAL_BUS_AAFE18D",
+  "timestamp_note": "Draft timestamp; commit timestamps and canonical bus records are authoritative."
 }

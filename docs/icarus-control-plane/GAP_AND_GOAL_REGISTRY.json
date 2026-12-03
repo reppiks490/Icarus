@@ -4,7 +4,12 @@
       "snapshot": {
       "branch": "freebuff/icarus-reliability-audit-and-claim",
       "base_head": "3768a747201af4d5659a86779563cce43be5ace3",
-      "published_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+      "tested_code_head": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
+      "docs_head_observed": "00a5cfdb2c409542749434d7a86974dd99e261e6",
+      "canonical_bus_claim_head": "aafe18d887c326ec9f5127a9e9cc5001bc8c68c8",
+      "canonical_bus_update_head": "c2a572d93fc4362838b9a8bafa8245e8291f8d4c",
+      "canonical_bus_current_head_observed": "caed10814d249392fc6a1e95ac78a15836554792",
+      "canonical_bus_final_evidence_head": "67a462ce98a26e11f9144fc06e7db914d2675318",
       "connection_verified_at_utc": "2026-12-03T08:45:00Z",
       "note": "Includes the H2/H3/F-001 reconciliation and the OMNIVISION Stage 1 plan/code reconciliation. H3 now also carries external runs 47069379605/47069412531; tests run 47069337858 passed engine and Windows at 3f2ee16a (overall red only on pre-existing mobile Expo drift); Engine data-health and NEXUS presence were observed.",
       "execution_authorized": false,
@@ -13,6 +18,7 @@
     },
   "status_vocabulary": {
     "VERIFIED_LOCAL": "Implemented with fresh local evidence.",
+    "VERIFIED_REMOTE": "Published to a remote and observed there; not a merge, deployment, or authority grant.",
     "VERIFIED_LOCAL_SLICE": "Named slice implemented and locally verified; full stage/scope remains partial.",
     "VERIFIED_STACKED": "Implemented on a stacked branch/PR with recorded CI evidence; not merged here.",
     "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD": "Implemented on a stacked branch; final-head CI evidence outstanding.",
@@ -96,7 +102,7 @@
     {"id": "H3", "group": "handoff", "status": "VERIFIED_STACKED", "owner": ".github/workflows/live-engine-federation-gate.yml; tests_engine/test_workflow_hardening.py", "evidence": "cancel-in-progress: false plus queue: max; 15 local tests passed; external dispatch 47069379605 succeeded while 47069412531 queued, then 47069412531 ran and succeeded", "next": "Retain the non-cancelling policy; external evidence recorded 2026-12-03", "class": "repo_addressable_workflow", "lane": "P3"},
     {"id": "H4", "group": "handoff", "status": "OWNER_DECISION", "owner": "all workflows", "evidence": "Audit H4", "next": "Decide repo-wide SHA pinning and automate verification", "class": "owner_decision", "lane": "P3"},
     {"id": "H5", "group": "handoff", "status": "FIXED_RECORDED", "owner": "icarus_engine/server.py; test_engine_server_bounds.py", "evidence": "Audit H5/§7.2", "next": "Preserve in-flight cap and join-on-close", "class": "closed_recorded", "lane": "P3"},
-    {"id": "B1", "group": "handoff", "status": "VERIFIED_LOCAL", "owner": "reppiks490/icarus-owner-actions", "evidence": "Session and CLAIM published at aafe18d887c326ec9f5127a9e9cc5001bc8c68c8; validator reported valid:true; outbox retained as local mirror", "next": "Publish terminal event only with fresh evidence; never fabricate an event", "class": "publication_confirmed", "lane": "P6"},
+    {"id": "B1", "group": "handoff", "status": "VERIFIED_REMOTE", "owner": "reppiks490/icarus-owner-actions", "evidence": "Session and CLAIM published at aafe18d887c326ec9f5127a9e9cc5001bc8c68c8; validator reported valid:true; outbox retained as local mirror", "next": "Publish terminal event only with fresh evidence; never fabricate an event", "class": "publication_confirmed", "lane": "P6"},
 
     {"id": "OMN-0", "group": "omnivision", "status": "VERIFIED_STACKED", "owner": "OMNIVISION Stage 0; tests_engine/test_omnivision_stage0_*", "evidence": "Actions 36071102061/36071102460 at 511814e1", "next": "Preserve baseline", "class": "complete_for_scope", "lane": "P2"},
     {"id": "OMN-1", "group": "omnivision", "status": "PARTIAL", "secondary_status": "PLAN_RECONCILED", "owner": "icarus_engine/omnivision/capabilities.py, provenance.py, trials.py, admissibility.py", "evidence": "101 focused tests and 148 total OMNIVISION tests passed 2026-12-03; the plan now names capability_id/valid_from; governed control_store/gateway explicitly deferred", "next": "Record the Stage 1 audit/checkpoint; no provider adapters", "class": "repo_addressable", "lane": "P1/P2"},
@@ -110,7 +116,7 @@
     {"id": "SIB-DAEDALUS", "group": "sibling", "status": "OPEN_DEFECT", "owner": "reppiks490/daedalus-research-os @ 74ad9414", "evidence": "F-007; DAEDALUS-PROTECTED-LINEAGE-v4", "next": "Stable lineage + descendant mapping + no-recycling regression", "class": "sibling_owned", "lane": "P4"},
     {"id": "SIB-ARGUS", "group": "sibling", "status": "PARTIAL", "owner": "canonical ARGUS tree unavailable", "evidence": "SUBSYSTEM_ROTATION_FINDINGS.md; code-atlas and MCP evidence events only; no .py module on Icarus or Engine main observed 2026-12-03", "next": "Recover/pin canonical ARGUS; source-manifest/event-hash admission tests", "class": "blocked_external", "lane": "P4"},
     {"id": "SIB-ATHENA", "group": "sibling", "status": "PARTIAL", "owner": "canonical ATHENA tree unavailable", "evidence": "SUBSYSTEM_ROTATION_FINDINGS.md; code-atlas and MCP evidence events only; no .py module on Icarus or Engine main observed 2026-12-03", "next": "Recover/pin ATHENA; preserve contributor lineage for uncertainty", "class": "blocked_external", "lane": "P4"},
-    {"id": "SIB-NEXUS", "group": "sibling", "status": "PARTIAL", "owner": "reppiks490/Icarus:icarus_engine/native_subsystems/_divine/nexus", "evidence": "Contracts (StreamIdentity, StreamManifest, BarEvent, VectorEvent), source_health (SourceHealthPlane/Registry), and imports from icarus_engine/subsystem_connections.py; focused run 2026-12-03: 19 passed, 1 skipped", "next": "Verify contract/version/admission semantics; do not infer authority", "class": "in_repo_unverified_contract", "lane": "P4"},
+    {"id": "SIB-NEXUS", "group": "sibling", "status": "PARTIAL", "owner": "reppiks490/Icarus:icarus_engine/native_subsystems/_divine/nexus", "evidence": "Contracts (StreamIdentity, StreamManifest, BarEvent, VectorEvent), source_health (SourceHealthPlane/Registry), and imports from icarus_engine/subsystem_connections.py; focused run 2026-12-03: 20 passed, 1 skipped, 21 collected", "next": "Verify contract/version/admission semantics; do not infer authority", "class": "in_repo_unverified_contract", "lane": "P4"},
     {"id": "SIB-ORACLE", "group": "sibling", "status": "UNVERIFIED", "owner": "no canonical code tree found", "evidence": "SUBSYSTEM_ROTATION_FINDINGS.md; MCP evidence events only; no .py module on Icarus or Engine main observed 2026-12-03", "next": "Recover canonical implementation/ownership or record no-replacement; no inferred adapter", "class": "blocked_external", "lane": "P4"},
 
     {"id": "DATA-01", "group": "data", "status": "POLICY_INVARIANT", "owner": "Intrinio in Icarus; other K1 providers in Icarus-engine", "evidence": "GITHUB_NATIVE_DATA_FEDERATION.md; AGENTS.md", "next": "Preserve STANDBY_PREFERRED_OWNER and bounded failover", "class": "policy", "lane": "P5"},
@@ -123,7 +129,7 @@
     {"id": "AUTH-01", "group": "authority", "status": "POLICY_INVARIANT", "owner": "AGENTS.md; control plane", "evidence": "Live broker arming disabled", "next": "Preserve; no order authority", "class": "policy", "lane": "P6"},
     {"id": "AUTH-02", "group": "authority", "status": "POLICY_INVARIANT", "owner": "task/coordination boundary", "evidence": "Branch and bus publication performed only under this turn explicit connection request; no merge/deploy", "next": "Do not merge or deploy without an explicit request", "class": "policy", "lane": "P6"},
     {"id": "AUTH-03", "group": "authority", "status": "RESERVED", "owner": ".github/workflows/test.yml, pyproject.toml, LICENSE.md, README.md", "evidence": "AGENTS.md reservations", "next": "Use H1 handoff; do not edit", "class": "reserved_workflow", "lane": "P3/P6"},
-    {"id": "AUTH-04", "group": "authority", "status": "VERIFIED_LOCAL", "owner": "origin=https://github.com/reppiks490/Icarus.git; icarus-owner-actions", "evidence": "Branch fast-forwarded 3768a747..3f2ee16a; bus claim aafe18d published; validator valid:true", "next": "Preserve remote; future pushes only on explicit request", "class": "publication_confirmed", "lane": "P6"},
+    {"id": "AUTH-04", "group": "authority", "status": "VERIFIED_REMOTE", "owner": "origin=https://github.com/reppiks490/Icarus.git; icarus-owner-actions", "evidence": "Branch fast-forwarded 3768a747..3f2ee16a; bus claim aafe18d published; validator valid:true", "next": "Preserve remote; future pushes only on explicit request", "class": "publication_confirmed", "lane": "P6"},
     {"id": "AUTH-05", "group": "authority", "status": "POLICY_INVARIANT", "owner": "AGENTS.md; SPEC.md; AEGIS matrix", "evidence": "No synthetic bars, holdout recycling or invented features", "next": "Never weaken to obtain green", "class": "policy", "lane": "P6"},
     {"id": "AUTH-06", "group": "authority", "status": "POLICY_INVARIANT", "owner": "sibling rotation findings", "evidence": "No inferred implementation/adapters", "next": "Fail closed until canonical evidence exists", "class": "policy", "lane": "P4/P6"}
   ],

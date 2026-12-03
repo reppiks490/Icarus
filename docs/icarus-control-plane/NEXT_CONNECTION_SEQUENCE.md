@@ -8,7 +8,7 @@ Pin:
 - PR #18 head `76569e1962e721b0f4dc973df21358f40c31ce81`
 - PR #19 head `e05c122f7a8e5501d98251c7449cbe7ce3ec6dda`
 - OMNIVISION current planning head `9f3c792d44fd9142e0b98676224dfe50d740db3b`
-- Reliability branch `freebuff/icarus-reliability-audit-and-claim`, published head `3f2ee16ac333785fba77cd8cceb830f1d0e7ebee` (remote base `3768a747`)
+- Reliability branch `freebuff/icarus-reliability-audit-and-claim`, tested code head `3f2ee16ac333785fba77cd8cceb830f1d0e7ebee` (remote base `3768a747`)
 - AION pinned `12a7cb8ef99e84ce50b766db0aea1592b3906f80`; observed head `60954aa2c241612f464fcd5e8dc3d636d2e3e3dd`
 - DAEDALUS pinned `74ad94149b02ddd3f69d535ee5fdc00c1fdbe096`; observed head `b40ac86cfac985aaeb641ce845f2c24aefcbda6b`
 

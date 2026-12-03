@@ -3,7 +3,7 @@
 **Status:** registry only; no execution authority is granted by this file.
 
 **Authority:** this is the consolidated human-facing status index for this snapshot. `README.md`, `MASTER_INTEGRATION_INDEX.md`, and `EVIDENCE_FINDINGS_LEDGER.md` remain evidence/history and should link here rather than introduce conflicting status labels.
-**Snapshot:** branch `freebuff/icarus-reliability-audit-and-claim`, remote base `3768a747201af4d5659a86779563cce43be5ace3`, published local head `3f2ee16ac333785fba77cd8cceb830f1d0e7ebee` (2026-12-03). Connection was verified at `2026-12-03T08:45Z`: GitHub account `reppiks490`; canonical bus claim `aafe18d887c326ec9f5127a9e9cc5001bc8c68c8`; H2/H3/F-001 keep their local evidence, and H3 now also has external runs `47069379605` and `47069412531`.
+**Snapshot:** branch `freebuff/icarus-reliability-audit-and-claim`, remote base `3768a747201af4d5659a86779563cce43be5ace3`, tested code head `3f2ee16ac333785fba77cd8cceb830f1d0e7ebee`; docs-only head `00a5cfdb2c409542749434d7a86974dd99e261e6` at audit time. Connection was verified at `2026-12-03T08:45Z`: GitHub account `reppiks490`; canonical bus claim `aafe18d887c326ec9f5127a9e9cc5001bc8c68c8`; H2/H3/F-001 keep their local evidence, and H3 now also has external runs `47069379605` and `47069412531`.
 
 This registry is the cross-program index for what is known, owned, verified, blocked, reserved, or still only a goal. It deliberately links to the underlying finding documents instead of copying their long evidence. A status is not a release verdict, and a recorded fix is not re-proven merely by appearing here.
 
@@ -12,6 +12,7 @@ This registry is the cross-program index for what is known, owned, verified, blo
 | Status | Meaning |
 |---|---|
 | `VERIFIED_LOCAL` | Implemented and covered by fresh local evidence in this worktree. |
+| `VERIFIED_REMOTE` | Published to a remote and observed there; not a merge, deployment, or authority grant. |
 | `VERIFIED_LOCAL_SLICE` | A named slice is implemented and locally verified; the full stage/scope remains partial. |
 | `VERIFIED_STACKED` | Implemented on a stacked branch/PR with recorded CI evidence; not merged here. |
 | `IMPLEMENTED_STACKED_PENDING_FINAL_HEAD` | Implemented on a stacked branch, with final-head CI evidence still outstanding. |
@@ -133,7 +134,7 @@ Source: [`EVIDENCE_FINDINGS_LEDGER.md`](EVIDENCE_FINDINGS_LEDGER.md), sections R
 | H3 Acceptance persistence can be cancelled | `VERIFIED_STACKED` | `.github/workflows/live-engine-federation-gate.yml`; `tests_engine/test_workflow_hardening.py`; audit H3 | Workflow uses `cancel-in-progress: false` plus `queue: max` (up to 100 pending runs); the hardening test requires every main-writing workflow to use an explicit non-cancelling policy. External evidence on 2026-12-03: dispatch `47069379605` succeeded while dispatch `47069412531` stayed queued, then ran and succeeded after the first finished. **15 local tests passed.** | P3, workflow |
 | H4 Actions pinned by major tags | `OWNER_DECISION` | all workflows; audit H4 | Decide repo-wide SHA pinning and automate verification; not a single-workflow fix. | P3, owner/workflow |
 | H5 Engine in-flight cap | `FIXED_RECORDED` | `icarus_engine/server.py`; `test_engine_server_bounds.py` | Keep cap and non-daemon join behavior. | P3, repo-addressable |
-| B1 Canonical coordination bus cannot be pushed | `VERIFIED_LOCAL` | `reppiks490/icarus-owner-actions`; authenticated `gh` with `repo` scope | Session and CLAIM published at `aafe18d887c326ec9f5127a9e9cc5001bc8c68c8` after `python -m coordination_fabric validate` reported `valid: true`; outbox remains the local mirror. Publish the terminal event only with fresh evidence; never manufacture an event. | P6, publication confirmed |
+| B1 Canonical coordination bus cannot be pushed | `VERIFIED_REMOTE` | `reppiks490/icarus-owner-actions`; authenticated `gh` with `repo` scope | Session and CLAIM published at `aafe18d887c326ec9f5127a9e9cc5001bc8c68c8` after `python -m coordination_fabric validate` reported `valid: true`; outbox remains the local mirror. Publish the terminal event only with fresh evidence; never manufacture an event. | P6, publication confirmed |
 
 ---
 
@@ -165,7 +166,7 @@ Source: [`SUBSYSTEM_ROTATION_FINDINGS.md`](SUBSYSTEM_ROTATION_FINDINGS.md), [`CO
 | SIB-DAEDALUS | DAEDALUS research/holdout lineage | `OPEN_DEFECT` | Repo pinned `74ad9414`, observed head `b40ac86c`; F-007 | Stable lineage + descendant mapping + no-recycling test. | P4, sibling |
 | SIB-ARGUS | ARGUS microstructure | `PARTIAL` / unavailable | Code-atlas and MCP events only; no `.py` module observed 2026-12-03 | Recover/pin canonical ARGUS; implement source-manifest-vs-event-hash admission tests. | P4, blocked |
 | SIB-ATHENA | ATHENA uncertainty/advisory | `PARTIAL` / unavailable | Code-atlas and MCP events only; no `.py` module observed 2026-12-03 | Recover/pin ATHENA; preserve contributor lineage for uncertainty aggregates. | P4, blocked |
-| SIB-NEXUS | NEXUS | `PARTIAL` | `reppiks490/Icarus:icarus_engine/native_subsystems/_divine/nexus` at `3f2ee16a`; contracts + source-health + `subsystem_connections` wiring; focused run 2026-12-03: **19 passed, 1 skipped** | Verify contract/version/admission semantics; presence is not authority. | P4, in-repo |
+| SIB-NEXUS | NEXUS | `PARTIAL` | `reppiks490/Icarus:icarus_engine/native_subsystems/_divine/nexus` at `3f2ee16a`; contracts + source-health + `subsystem_connections` wiring; focused run 2026-12-03: **20 passed, 1 skipped, 21 collected** | Verify contract/version/admission semantics; presence is not authority. | P4, in-repo |
 | SIB-ORACLE | ORACLE | `UNVERIFIED` | No canonical code tree found; MCP events only | Recover canonical implementation/ownership or record no-replacement; no inferred function or adapter. | P4, blocked |
 
 The universal admission rule is in `CONNECTION_CONTRACTS.md`: missing canonical identity/timing/provenance/uncertainty/replay evidence means `UNVERIFIED`, no adapter, no authority.
@@ -196,7 +197,7 @@ The 2026-09-24 capability snapshot is evidence of that observation, not a curren
 | AUTH-01 Live broker arming disabled | `POLICY_INVARIANT` | `AGENTS.md`, control-plane docs | Preserve; no runtime restart or order authority. |
 | AUTH-02 No merge/deploy; publication only on explicit request | `POLICY_INVARIANT` | task/coordination boundary | Branch and bus publication were performed only because this turn explicitly requested the connection-dependent work; no merge or deployment. |
 | AUTH-03 Reserved paths | `RESERVED` | `.github/workflows/test.yml`, `pyproject.toml`, `LICENSE.md`, root `README.md` | Do not edit; use H1 handoff. |
-| AUTH-04 Git remote and canonical bus push | `VERIFIED_LOCAL` | `origin=https://github.com/reppiks490/Icarus.git`; branch fast-forwarded `3768a747..3f2ee16a`; bus claim `aafe18d` | Preserve the configured remote; future pushes still require an explicit request. |
+| AUTH-04 Git remote and canonical bus push | `VERIFIED_REMOTE` | `origin=https://github.com/reppiks490/Icarus.git`; branch fast-forwarded `3768a747..3f2ee16a`; bus claim `aafe18d` | Preserve the configured remote; future pushes still require an explicit request. |
 | AUTH-05 No synthetic bars / no holdout recycling / no invented features | `POLICY_INVARIANT` | `AGENTS.md`, `SPEC.md`, AEGIS matrix | Preserve; never weaken to obtain green. |
 | AUTH-06 No inferred sibling implementation | `POLICY_INVARIANT` | sibling rotation findings | Fail closed until canonical evidence exists. |
 

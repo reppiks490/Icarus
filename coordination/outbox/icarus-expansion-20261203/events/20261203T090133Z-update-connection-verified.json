@@ -12,65 +12,38 @@
     "reppiks490/icarus-owner-actions"
   ],
   "targets": [
-    {
-      "repo": "reppiks490/Icarus",
-      "path": "docs/icarus-control-plane"
-    },
-    {
-      "repo": "reppiks490/Icarus",
-      "path": "coordination/outbox/icarus-expansion-20261203"
-    },
-    {
-      "repo": "reppiks490/Icarus",
-      "path": ".github/workflows/live-engine-federation-gate.yml"
-    },
-    {
-      "repo": "reppiks490/Icarus",
-      "path": "tests_engine/test_workflow_hardening.py"
-    },
-    {
-      "repo": "reppiks490/Icarus-engine",
-      "path": "config/data_ingestion_manifest.json"
-    },
-    {
-      "repo": "reppiks490/Icarus-engine",
-      "path": "automation_intelligence/sentinel/data_health.json"
-    },
-    {
-      "repo": "reppiks490/Icarus-engine",
-      "path": "docs/agent-handoffs"
-    },
-    {
-      "repo": "reppiks490/icarus-owner-actions",
-      "path": "coordination/events/2026/12/03/freebuff-20261203-parallel-expansion"
-    }
+    {"repo": "reppiks490/Icarus", "path": "docs/icarus-control-plane"},
+    {"repo": "reppiks490/Icarus", "path": "coordination/outbox/icarus-expansion-20261203"},
+    {"repo": "reppiks490/Icarus", "path": ".github/workflows/live-engine-federation-gate.yml"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_workflow_hardening.py"},
+    {"repo": "reppiks490/Icarus-engine", "path": "config/data_ingestion_manifest.json"},
+    {"repo": "reppiks490/Icarus-engine", "path": "automation_intelligence/sentinel/data_health.json"},
+    {"repo": "reppiks490/Icarus-engine", "path": "docs/agent-handoffs"},
+    {"repo": "reppiks490/icarus-owner-actions", "path": "coordination/events/2026/12/03/freebuff-20261203-parallel-expansion"}
   ],
   "commit": "3f2ee16ac333785fba77cd8cceb830f1d0e7ebee",
-  "publication_state": "CANONICAL_CLAIM_AND_UPDATE_PUBLISHED; BRANCH_CODE_HEAD_3F2EE16A_WINDOWS_PASS",
+  "publication_state": "CANONICAL_CLAIM_PUBLISHED_AAFE18D; BRANCH_PUSHED_3F2EE16A",
   "evidence": [
     "gh auth status: account reppiks490; scopes gist, read:org, repo, workflow.",
     "Branch relationship before push: 36 ahead, 0 behind 3768a747; push was a fast-forward with no force.",
     "Canonical bus: session + CLAIM at aafe18d887c326ec9f5127a9e9cc5001bc8c68c8; validator valid:true (444 events, 66 sessions, 0 collisions).",
     "Federation gate: run 47069379605 success; run 47069412531 created 12s later, stayed pending while the first ran, then started and succeeded.",
-    "Tests run 47069337858: engine success; engine-windows success at 2026-12-03T09:11:20Z; engine-windows-python310-restart-setup success; mobile failure pre-existing at 3768a747; overall run red only on mobile.",
+    "Tests run 47069337858: engine success; engine-windows-python310-restart-setup success; engine-windows in progress at 2026-12-03T09:01Z; mobile failure pre-existing at 3768a747.",
     "Mobile failure detail: expo@57.0.31 vs ~57.0.34; expo-constants@57.0.22 vs ~57.0.25; expo-notifications@57.0.24 vs ~57.0.26.",
     "Engine data_health: generated 2026-12-03T08:26:27Z; 86 sources; OK 34, FAILING 37, BLOCKED 6, DEGRADED 3, STALE 6; execution_authorized=false; sha256 2de406f7...",
     "Engine manifest: 55 sources; sha256 82c6649b...; schema icarus-data-ingestion-manifest-v1.",
     "NEXUS: icarus_engine/native_subsystems/_divine/nexus/{__init__,contracts,source_health}.py, imported by icarus_engine/subsystem_connections.py.",
-    "ARGUS/ATHENA/ORACLE: no canonical .py module observed on Icarus or Engine main; code-atlas/MCP evidence only.",
-    "AION revalidated at 60954aa2: source_gap_history has immutable triggers but no hash chain; verify_chain still covers only sources/events; F-006 persists.",
-    "DAEDALUS revalidated at b40ac86c: holdout_exposures still keyed by source_sha256; no lineage module/test; F-007 persists.",
-    "NEXUS focused tests: tests_engine/test_native_subsystem_sources.py + test_subsystem_connections.py, 19 passed, 1 skipped (2026-12-03)."
+    "ARGUS/ATHENA/ORACLE: no canonical .py module observed on Icarus or Engine main; code-atlas/MCP evidence only."
   ],
   "limitations": [
+    "The Windows engine job had not completed at this update; do not claim its result.",
     "The mobile failure is pre-existing at the remote base and is not caused by this branch; the workflow still ends red.",
     "Engine health counts are an observation, not provider entitlement or proof of collection.",
-    "The overall tests run is still red because the mobile job fails on pre-existing Expo patch drift; the engine and Windows jobs passed.",
     "NEXUS presence is not ownership or admission-contract verification.",
     "No merge, deployment, provider collection, live broker arming or execution-authority change.",
     "The staged outbox events at 12:00Z-14:00Z were drafted on an incorrect clock; the canonical bus records use the actual 08:45Z time and the commit timestamps are authoritative."
   ],
-  "next_action": "Commit and push the evidence update, then publish the terminal COMPLETE event with the final head and CI results.",
+  "next_action": "Observe the Windows result, commit and push the registry/manifest updates, then publish the terminal COMPLETE event with fresh evidence.",
   "coordination_mode": "independent",
   "cooperates_with": []
 }
