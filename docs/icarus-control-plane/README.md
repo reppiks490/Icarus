@@ -35,7 +35,7 @@ No documentation, test, PR, checkpoint or research maturity state may silently g
 - PR #18: repo-verifiable control receipt chain, pending final-head CI; the PR branch used the global-root workaround, while the documented subcommand-root contract is now repaired and locally verified in this worktree (`test_plant.py::test_plant_cli_setup_accepts_root_after_subcommand`)
 - PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending; the branch has no configured remote.
 - OMNIVISION Stage 0: verified GO on temporal/boundary scope
-- OMNIVISION Stage 1: partial; capability/provenance/trial/admission primitives pass 101 focused tests, while the planned `control_store`/`gateway` path and plan/code naming still diverge
+- OMNIVISION Stage 1: partial; capability/provenance/trial/admission primitives pass 101 focused tests, and the plan/code naming is reconciled to `capability_id`/`valid_from`; the governed `control_store`/`gateway` path is explicitly deferred
 - AION: canonical repo pinned; gap-history integrity defect open
 - DAEDALUS: canonical repo pinned; protected-evidence source-lineage defect open
 - ARGUS/ATHENA/NEXUS/ORACLE: canonical repositories not established in latest discovery; fail closed

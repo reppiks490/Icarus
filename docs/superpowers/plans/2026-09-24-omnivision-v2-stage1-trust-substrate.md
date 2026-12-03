@@ -2,6 +2,18 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Reconciliation status (2026-12-03): ACTIVE — this plan matches the implemented Stage 1 contract.**
+>
+> Implemented: `icarus_engine/omnivision/capabilities.py` (`SourceCapability`, `capability_id`,
+> `valid_from`, `SourceCapabilityRegistry`), `provenance.py` (`ProvenanceDAG`), `trials.py`
+> (`TrialLedger`), `admissibility.py` (`evaluate_admission`), and
+> `tests_engine/test_omnivision_stage1_integration.py`.
+> Local evidence: 101 focused tests and 148 total OMNIVISION tests (2026-12-03).
+> Explicitly deferred: a governed SQLite `control_store`/ledger-writing `gateway` surface and a shared
+> `identity.py` module; the older `2026-09-24-omnivision-v2-stage1-control-plane.md` plan is superseded.
+> Stage 1 remains `PARTIAL` until its audit/checkpoint (Task 9) and the Python/Windows CI lanes
+> (Task 8) are recorded. No provider adapter is added and `execution_authorized=false` remains invariant.
+
 **Goal:** Build the versioned Source Capability Registry, Semantic Relevance Firewall, Provenance DAG, and Search-Aware Trial Ledger that every future OMNIVISION source, hypothesis, validation run, and candidate must traverse before it can be treated as admissible research evidence.
 
 **Architecture:** Stage 1 adds a dependency-light trust substrate beside the existing immutable `AdvisoryLedger`; it does not replace the ledger, world-state graph, or Stage 0 contracts. Capability state is append-only and queryable as-of time, semantic admission is deterministic and fail-closed, provenance is an explicit acyclic graph with backwards/forwards tracing, and research trials are append-only records that preserve the hidden search process instead of only the surviving result.

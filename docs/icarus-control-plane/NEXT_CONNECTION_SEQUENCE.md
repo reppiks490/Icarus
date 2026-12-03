@@ -24,14 +24,12 @@ Remaining: run the reserved Windows/CI plant lane when H1 is released; keep the 
 Use the existing plan:
 `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`
 
-Status: **PARTIAL**. The capability registry, provenance DAG, trial ledger and admission evaluator are implemented; 101 focused tests and 148 total OMNIVISION tests pass. The plan's `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id` and `available_at` expectations are not present in the current code.
+Status: **PARTIAL / PLAN_RECONCILED** (2026-12-03). The capability registry, provenance DAG, trial ledger and admission evaluator are implemented; 101 focused tests and 148 total OMNIVISION tests pass. The plan now points to the reconciled counterpart, `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`, which names the implemented `capability_id`/`valid_from` contract. The older `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id` and `available_at` plan is superseded; those surfaces are **explicitly deferred**, not silently reimplemented.
 
 Next order:
-1. reconcile the plan's identity/availability fields with the implemented `capability_id`/`valid_from` contract (or make a deliberate migration)
-2. implement the governed control store and EvidenceGateway only against the reconciled contract
-3. add the missing gateway negative-control and partial-write tests
-4. run Stage-1 integration + Python matrix + native CI
-5. audit/checkpoint
+1. run Stage-1 integration + Python matrix + native CI
+2. audit/checkpoint
+3. only then, with an owner decision, revisit the governed store/gateway against the reconciled contract
 
 No real provider adapter in Stage 1. No Stage 1 artifact grants live execution.
 

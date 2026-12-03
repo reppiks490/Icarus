@@ -26,6 +26,7 @@
     "docs/icarus-control-plane/HANDOFF_STATE.json",
     "coordination/outbox/icarus-expansion-20261203"
   ],
+  "commit": "52a6c537eef8aad423c74a8b85b462501ed3567a",
   "publication_state": "LOCAL_UNPUBLISHED",
   "supersedes_event_id": "20261203T130000Z-update-parallel-expansion",
   "evidence": [

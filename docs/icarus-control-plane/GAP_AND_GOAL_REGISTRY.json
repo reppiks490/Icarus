@@ -4,7 +4,7 @@
       "snapshot": {
       "branch": "freebuff/icarus-reliability-audit-and-claim",
       "base_head": "a4eafa1ba04dc09dfc055d24116904f7f3c5ec3e",
-      "note": "Includes the H2/H3/F-001 reconciliation work; H2/H3 rows now record local focused evidence, not pre-change placeholders.",
+      "note": "Includes the H2/H3/F-001 reconciliation and the OMNIVISION Stage 1 plan/code reconciliation; H2/H3 rows record local focused evidence, not pre-change placeholders.",
       "execution_authorized": false,
       "live_broker_arming": "disabled",
       "remote_configured": false
@@ -15,6 +15,8 @@
     "VERIFIED_STACKED": "Implemented on a stacked branch/PR with recorded CI evidence; not merged here.",
     "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD": "Implemented on a stacked branch; final-head CI evidence outstanding.",
     "PLAN_CODE_DIVERGENCE": "Written plan and implemented contract disagree; stage is not complete.",
+    "PLAN_RECONCILED": "Written plan now names the implemented contract; divergence closed without a code migration.",
+    "DEFERRED_EXPLICIT": "Named plan surface deliberately not implemented, with a recorded decision.",
     "CONTROL_PLANE_IMPLEMENTED_ENGINE_PARTIAL": "Control-plane contract exists; engine-wide enforcement is partial.",
     "RESIDUAL_OWNER": "Locally verified with a remaining owner decision.",
     "LOCAL_CHAIN_AND_PIT": "Local hash-chain and point-in-time evidence only.",
@@ -34,7 +36,7 @@
     "POLICY_INVARIANT": "Standing constraint, not a defect."
   },
   "parallel_lanes": [
-    {"id": "P1", "name": "Control-plane truth reconciliation", "ready": true, "boundary": "F-001/Stage 1 text reconciled; maintain links, no algorithm change."},
+    {"id": "P1", "name": "Control-plane truth reconciliation", "ready": true, "boundary": "F-001/Stage 1 plan-code text reconciled; governed store/gateway deferred; maintain links, no algorithm change."},
     {"id": "P2", "name": "Repo-native assurance / AEGIS", "ready": true, "boundary": "One proof obligation at a time; no maturity inflation."},
     {"id": "P3", "name": "Runtime and CI handoffs", "ready": "partial", "boundary": "H3 verified; H2 opt-in CLI with owner-controlled default; H1 reserved; no live restart."},
     {"id": "P4", "name": "Sibling contracts", "ready": false, "boundary": "AION/DAEDALUS sibling-owned; ARGUS/ATHENA/NEXUS/ORACLE unavailable."},
@@ -46,7 +48,7 @@
     {"id": "F-002", "group": "control", "status": "IMPLEMENTED_STACKED_PENDING_FINAL_HEAD", "owner": "icarus_control; docs/icarus-control-plane/contracts", "evidence": "PR #18; control receipt tests and contracts; ledger/manifest agree final-head CI is outstanding", "next": "Obtain final-head CI evidence before final verification", "class": "ci_bound", "lane": "P3"},
     {"id": "F-003", "group": "control", "status": "VERIFIED_LOCAL", "secondary_status": "RESIDUAL_OWNER", "owner": "icarus_engine/feeds/vintage.py; tests_engine/test_data_vintage.py", "evidence": "41 focused vintage/doctor tests; docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md", "next": "Decide external attestation and owner-approved runtime consumption; no silent fallback", "class": "owner_decision", "lane": "P2/P6"},
     {"id": "F-004", "group": "control", "status": "VERIFIED_STACKED", "owner": "OMNIVISION Stage 0; tests_engine/test_omnivision_stage0_*", "evidence": "Actions 36071102061 and 36071102460 at 511814e1", "next": "Preserve as Stage 1 baseline; do not promote whole program", "class": "repo_addressable", "lane": "P2"},
-    {"id": "F-005", "group": "control", "status": "PARTIAL", "secondary_status": "PLAN_CODE_DIVERGENCE", "owner": "icarus_engine/omnivision/{capabilities,provenance,trials,admissibility}.py", "evidence": "101 focused tests and 148 total OMNIVISION tests passed 2026-12-03; plan's control_store/gateway and version_id/available_at remain absent", "next": "Reconcile plan contract with capability_id/valid_from, then implement or explicitly defer governed store/gateway; no provider adapters", "class": "repo_addressable", "lane": "P1/P2"},
+    {"id": "F-005", "group": "control", "status": "PARTIAL", "secondary_status": "PLAN_RECONCILED", "owner": "icarus_engine/omnivision/{capabilities,provenance,trials,admissibility}.py", "evidence": "101 focused tests and 148 total OMNIVISION tests passed 2026-12-03; the plan now names capability_id/valid_from; control_store/gateway/version_id/available_at are superseded and not executed", "next": "Record the Stage 1 audit/checkpoint; governed store/gateway and shared identity helpers stay explicitly deferred; no provider adapters", "class": "repo_addressable", "lane": "P1/P2"},
     {"id": "F-006", "group": "control", "status": "OPEN_DEFECT", "owner": "reppiks490/aion-parallax-research @ 12a7cb8e", "evidence": "AION-GAP-INTEGRITY-v1; SUBSYSTEM_ROTATION_FINDINGS.md", "next": "Implement gap-history hash chain and mutation/deletion/reorder regressions in AION", "class": "sibling_owned", "lane": "P4"},
     {"id": "F-007", "group": "control", "status": "OPEN_DEFECT", "owner": "reppiks490/daedalus-research-os @ 74ad9414", "evidence": "DAEDALUS-PROTECTED-LINEAGE-v4; SUBSYSTEM_ROTATION_FINDINGS.md", "next": "Implement stable lineage, descendant mapping and no-holdout-recycling regression in DAEDALUS", "class": "sibling_owned", "lane": "P4"},
     {"id": "F-008", "group": "control", "status": "BLOCKED_EXTERNAL", "owner": "ARGUS/ATHENA/NEXUS/ORACLE", "evidence": "No canonical implementation found in accessible repositories", "next": "Recover canonical repo/revision/owner or record no-replacement decision", "class": "blocked_external", "lane": "P4"},
@@ -95,7 +97,7 @@
     {"id": "B1", "group": "handoff", "status": "BLOCKED_EXTERNAL", "owner": "reppiks490/icarus-owner-actions", "evidence": "No push credential; outbox staged", "next": "Authorized worker publishes outbox; do not fabricate canonical events", "class": "blocked_external", "lane": "P6"},
 
     {"id": "OMN-0", "group": "omnivision", "status": "VERIFIED_STACKED", "owner": "OMNIVISION Stage 0; tests_engine/test_omnivision_stage0_*", "evidence": "Actions 36071102061/36071102460 at 511814e1", "next": "Preserve baseline", "class": "complete_for_scope", "lane": "P2"},
-    {"id": "OMN-1", "group": "omnivision", "status": "PARTIAL", "secondary_status": "PLAN_CODE_DIVERGENCE", "owner": "icarus_engine/omnivision/capabilities.py, provenance.py, trials.py, admissibility.py", "evidence": "101 focused tests and 148 total OMNIVISION tests passed 2026-12-03; plan's control_store/gateway and version_id/available_at remain absent", "next": "Reconcile plan contract; implement or explicitly defer governed store/gateway; no provider adapters", "class": "repo_addressable", "lane": "P1/P2"},
+    {"id": "OMN-1", "group": "omnivision", "status": "PARTIAL", "secondary_status": "PLAN_RECONCILED", "owner": "icarus_engine/omnivision/capabilities.py, provenance.py, trials.py, admissibility.py", "evidence": "101 focused tests and 148 total OMNIVISION tests passed 2026-12-03; the plan now names capability_id/valid_from; governed control_store/gateway explicitly deferred", "next": "Record the Stage 1 audit/checkpoint; no provider adapters", "class": "repo_addressable", "lane": "P1/P2"},
     {"id": "OMN-2", "group": "omnivision", "status": "PLANNED", "owner": "spec §19 Stage 2", "evidence": "Design only", "next": "Calibration/confidence/abstention/staleness after Stage 1", "class": "planned_large", "lane": "P2"},
     {"id": "OMN-3", "group": "omnivision", "status": "PLANNED", "owner": "spec §19 Stage 3", "evidence": "Design only", "next": "Negative knowledge, novelty, search-aware statistics after Stage 2", "class": "planned_large", "lane": "P2"},
     {"id": "OMN-4", "group": "omnivision", "status": "PLANNED", "owner": "spec §19 Stage 4", "evidence": "Design only", "next": "Regime/changepoint and causal validation after trial accounting", "class": "planned_large", "lane": "P2"},
@@ -128,7 +130,7 @@
     {"id": "GOAL-02", "name": "Preserve explicit external blockers", "status": "ACTIVE", "evidence": "F-006/7/8, DATA-03/04, B1", "dependency": "Engine/sibling/provider access"},
     {"id": "GOAL-03", "name": "Deterministic provenance and replay", "status": "STRONG_PARTIAL", "evidence": "Vintage chain/as-of; OMNIVISION Stage 1; frozen replay", "dependency": "External attestation and runtime wiring"},
     {"id": "GOAL-04", "name": "Uncertainty cannot increase authority", "status": "POLICY", "evidence": "AEGIS/OMNIVISION contracts", "dependency": "All admission/promotion paths"},
-    {"id": "GOAL-05", "name": "Complete OMNIVISION stage ladder", "status": "STAGE_1_PARTIAL", "evidence": "OMN-0..6", "dependency": "Stage 1 governance; no provider adapters"},
+    {"id": "GOAL-05", "name": "Complete OMNIVISION stage ladder", "status": "STAGE_1_PARTIAL_PLAN_RECONCILED", "evidence": "OMN-0..6", "dependency": "Stage 1 governance and audit/checkpoint; no provider adapters"},
     {"id": "GOAL-06", "name": "Federated provider evidence with bounded ownership", "status": "PARTIAL", "evidence": "DATA-01..06", "dependency": "Engine health and licensing decisions"},
     {"id": "GOAL-07", "name": "Verified sibling integration", "status": "BLOCKED", "evidence": "SIB-* rows", "dependency": "Canonical sibling implementations"},
     {"id": "GOAL-08", "name": "Release evidence without authority inflation", "status": "ACTIVE", "evidence": "Control receipts; CI; pinned revisions", "dependency": "No live authority"}

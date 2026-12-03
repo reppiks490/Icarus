@@ -53,13 +53,14 @@
     "omnivision": {
       "branch": "codex/exotic-research-loop",
       "revision": "9f3c792d44fd9142e0b98676224dfe50d740db3b",
-      "status": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_CODE_DIVERGENCE",
+      "status": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_RECONCILED",
       "stage0_verified_runs": [
         36071102061,
         36071102460
       ],
       "stage0_verified_revision": "511814e1d4f4a2527abaa3b6e3472a66df666281",
-      "stage1_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md",
+      "stage1_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md",
+      "stage1_superseded_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md",
       "stage1_local_evidence": {
         "status": "PARTIAL",
         "verified_at": "2026-12-03",
@@ -71,12 +72,13 @@
           "trials.TrialLedger",
           "admissibility.evaluate_admission"
         ],
-        "missing_from_plan": [
+        "deferred_from_plan": [
+          "icarus_engine/omnivision/identity.py",
           "icarus_engine/omnivision/control_store.py",
           "icarus_engine/omnivision/gateway.py",
           "tests_engine/test_omnivision_gateway.py"
         ],
-        "contract_divergence": "plan expects version_id/available_at; current code exposes capability_id/valid_from",
+        "contract_status": "RECONCILED: plan now names capability_id/valid_from; implemented contract is authoritative",
         "execution_authorized": false
       }
     }
@@ -141,7 +143,7 @@
     "AION_GAP_HISTORY_INTEGRITY_CHAIN",
     "DAEDALUS_STABLE_SOURCE_LINEAGE_FOR_PROTECTED_EXPOSURE",
     "VINTAGE_EXTERNAL_ATTESTATION_AND_AUTOMATIC_REPLAY_WIRING",
-    "OMNIVISION_STAGE1_CONTROL_STORE_GATEWAY_PLAN_CODE_DIVERGENCE",
+    "OMNIVISION_STAGE1_AUDIT_CHECKPOINT_NOT_RECORDED",
     "WINDOWS_CI_COVERAGE_FOR_RESERVED_WORKFLOW"
   ],
   "gap_registry": {

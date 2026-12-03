@@ -38,7 +38,7 @@
     "omnivision": {
       "current_revision": "9f3c792d44fd9142e0b98676224dfe50d740db3b",
       "stage0_verified_revision": "511814e1d4f4a2527abaa3b6e3472a66df666281",
-      "state": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_CODE_DIVERGENCE",
+      "state": "STAGE0_VERIFIED_STAGE1_PARTIAL_PLAN_RECONCILED",
       "verified_runs": [
         36071102061,
         36071102460
@@ -46,8 +46,10 @@
       "stage1_local_evidence": {
         "focused_tests": "101 passed",
         "total_omnivision_tests": "148 passed",
-        "missing_from_plan": ["control_store.py", "gateway.py", "test_omnivision_gateway.py"],
-        "contract_divergence": "plan expects version_id/available_at; current code exposes capability_id/valid_from",
+        "reconciled_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md",
+        "superseded_plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md",
+        "deferred_from_plan": ["identity.py", "control_store.py", "gateway.py", "test_omnivision_gateway.py"],
+        "contract_status": "RECONCILED: plan now names capability_id/valid_from; implemented contract is authoritative",
         "execution_authorized": false
       }
     }
@@ -162,7 +164,7 @@
   "next_proof_obligations": [
     "final-head CI for repo-native control verifier branch",
     "reserved Windows CI confirmation of the repaired plant CLI contract",
-    "OMNIVISION Stage 1 control-store/gateway plan-code reconciliation",
+    "OMNIVISION Stage 1 audit/checkpoint after the plan-code reconciliation",
     "AION gap-history tamper detection",
     "DAEDALUS descendant-snapshot protected-evidence lineage",
     "recover current ARGUS implementation",

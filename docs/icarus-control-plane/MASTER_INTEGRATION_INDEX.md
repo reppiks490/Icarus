@@ -59,8 +59,8 @@ Main is intentionally not treated as equivalent to later stacked research/contro
   - Actions `36071102460` — native tests — success
   - both ran at `511814e1d4f4a2527abaa3b6e3472a66df666281`
 - Stage 0 status: VERIFIED GO on its stated temporal/boundary scope
-- Stage 1 status: PARTIAL — capability registry, provenance DAG, trial ledger and admission evaluator are implemented and pass 101 focused tests; the plan's `control_store.py`/`gateway.py` path is absent and the plan expects different capability field names
-- Stage 1 plan: `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`
+- Stage 1 status: PARTIAL — capability registry, provenance DAG, trial ledger and admission evaluator are implemented and pass 101 focused tests; the plan/code reconciliation is complete (implemented `capability_id`/`valid_from`), and the governed `control_store.py`/`gateway.py` path is explicitly deferred
+- Stage 1 plan: `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md` (reconciled counterpart; `2026-09-24-omnivision-v2-stage1-control-plane.md` is superseded)
 - Stage 1 scope: source capability registry + provenance DAG + search-aware trial ledger + governed evidence gateway
 - Stage 1 boundary: no provider adapters, no live execution; see `EVIDENCE_FINDINGS_LEDGER.md` F-005 and `GAP_AND_GOAL_REGISTRY.md` OMN-1
 

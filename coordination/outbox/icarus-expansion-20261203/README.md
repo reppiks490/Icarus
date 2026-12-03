@@ -4,6 +4,10 @@ The canonical cooperation bus is `reppiks490/icarus-owner-actions`. This workspa
 credential for it, so this session and events are staged here for forwarding unchanged. They are
 not claims that the canonical bus has received them.
 
+The `COMPLETE` event is anchored to local commit `52a6c537eef8aad423c74a8b85b462501ed3567a`
+(`fix: bound plant crash loops and preserve federation queue`). The anchor is a local Git fact only;
+it does not claim canonical delivery.
+
 | File | Destination |
 |---|---|
 | `session.json` | `coordination/sessions/freebuff-20261203-parallel-expansion.json` |

@@ -42,9 +42,9 @@ Verified 2026-12-03:
 - Stage 1 focused slice (capabilities/provenance/trials/admissibility/contracts/integration): **101 passed**
 - Stage 1 integration file alone: **6 passed**
 
-The plan still names `icarus_engine/omnivision/control_store.py`, `gateway.py`, and `tests_engine/test_omnivision_gateway.py`; those files are absent. The plan also expects `version_id`/`available_at`, while the current capability contract exposes `capability_id`/`valid_from`.
-Status: **PARTIAL / PLAN-CODE DIVERGENCE**.
-Boundary: no provider adapter and no execution authority. Reconcile the plan to the implemented contract, or implement the governed store/gateway, before calling Stage 1 complete.
+Plan/code reconciliation (2026-12-03): the Stage 1 plan was renormalized to the implemented contract. The reconciled plan is `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`; it names `capability_id`/`valid_from` and the in-module registry/DAG/ledger/admission. The older `2026-09-24-omnivision-v2-stage1-control-plane.md` plan (`identity.py`, `control_store.py`, `gateway.py`, `test_omnivision_gateway.py`, `version_id`/`available_at`) is superseded and was not executed.
+Status: **PARTIAL / PLAN_RECONCILED**; the governed store/gateway is **explicitly deferred**, not implemented.
+Boundary: no provider adapter and no execution authority. Stage 1 still needs its audit/checkpoint before it can be called complete.
 
 ### F-006 — AION replay gap history integrity gap
 Current pinned head: `12a7cb8ef99e84ce50b766db0aea1592b3906f80`.

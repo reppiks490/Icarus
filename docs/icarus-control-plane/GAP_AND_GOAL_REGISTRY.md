@@ -16,6 +16,8 @@ This registry is the cross-program index for what is known, owned, verified, blo
 | `VERIFIED_STACKED` | Implemented on a stacked branch/PR with recorded CI evidence; not merged here. |
 | `IMPLEMENTED_STACKED_PENDING_FINAL_HEAD` | Implemented on a stacked branch, with final-head CI evidence still outstanding. |
 | `PLAN_CODE_DIVERGENCE` | The written plan and implemented contract disagree; do not call the stage complete. |
+| `PLAN_RECONCILED` | The written plan now names the implemented contract; the divergence is closed without a code migration. |
+| `DEFERRED_EXPLICIT` | A named plan surface is deliberately not implemented, with a recorded decision and no hidden reimplementation. |
 | `CONTROL_PLANE_IMPLEMENTED_ENGINE_PARTIAL` | Control-plane contract exists; engine-wide enforcement remains partial. |
 | `RESIDUAL_OWNER` | Locally verified, with a remaining owner decision. |
 | `LOCAL_CHAIN_AND_PIT` | Local hash-chain and point-in-time reconstruction evidence only. |
@@ -38,7 +40,7 @@ This registry is the cross-program index for what is known, owned, verified, blo
 
 | Lane | Scope | Ready now? | Boundary |
 |---|---|---|---|
-| P1 | Control-plane truth reconciliation | Reconciled for F-001 and OMNIVISION Stage 1; maintain links | Preserve the corrected status text; no algorithm change was required for F-001. |
+| P1 | Control-plane truth reconciliation | Reconciled for F-001 and the OMNIVISION Stage 1 plan/code text; maintain links | Preserve the corrected status text; the governed store/gateway is explicitly deferred; no algorithm change was required for F-001. |
 | P2 | Repo-native assurance / AEGIS | Yes, one finding at a time | AEGIS 019–030; do not convert partial controls into maturity claims. |
 | P3 | Runtime and CI handoffs | H3 verified; H2 opt-in CLI with owner-controlled default; H1 reserved | No live restart, broker arming, or reserved workflow edit. |
 | P4 | Sibling contracts | No | AION/DAEDALUS are sibling-owned; ARGUS/ATHENA/NEXUS/ORACLE lack canonical access. |
@@ -57,7 +59,7 @@ Source: [`EVIDENCE_FINDINGS_LEDGER.md`](EVIDENCE_FINDINGS_LEDGER.md), [`MASTER_I
 | F-002 Repo-verifiable control receipts | `IMPLEMENTED_STACKED_PENDING_FINAL_HEAD` | `icarus_control`; contracts under `docs/icarus-control-plane/contracts/`; PR #18 evidence | Obtain final-head CI evidence for the documentation/matrix head before treating PR #18 as finally verified. | P3, CI-bound |
 | F-003 Market-data vintage preservation | `VERIFIED_LOCAL` with residual | `icarus_engine/feeds/vintage.py`; `tests_engine/test_data_vintage.py`; `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`; 41 focused tests recorded | Decide external signature/venue attestation and owner-approved runtime consumption; do not make as-of replay a silent fallback. | P2/P6, owner decision |
 | F-004 OMNIVISION Stage 0 | `VERIFIED_STACKED` | Runs `36071102061`, `36071102460` at `511814e1`; Stage 0 boundary tests | Preserve as the baseline for Stage 1; do not re-label the whole program from Stage 0. | P2, repo-addressable |
-| F-005 OMNIVISION Stage 1 | `PARTIAL` + `PLAN_CODE_DIVERGENCE` | `icarus_engine/omnivision/{capabilities,provenance,trials,admissibility}.py`; `tests_engine/test_omnivision_stage1_integration.py`; verified 2026-12-03: **101 passed** focused, **148 passed** total OMNIVISION suite. The plan's `control_store`/`gateway` path and `version_id`/`available_at` fields are absent; the older “planned, not implemented” text is now reconciled. | Reconcile the plan's contract with `capability_id`/`valid_from`, then implement or explicitly defer the governed store/gateway; no provider adapters. | P1/P2, repo-addressable |
+| F-005 OMNIVISION Stage 1 | `PARTIAL` + `PLAN_RECONCILED` | `icarus_engine/omnivision/{capabilities,provenance,trials,admissibility}.py`; `tests_engine/test_omnivision_stage1_integration.py`; verified 2026-12-03: **101 passed** focused, **148 passed** total OMNIVISION suite. The plan now points to the reconciled counterpart naming `capability_id`/`valid_from`; the older `control_store`/`gateway`/`version_id`/`available_at` plan is superseded and not executed. | Record the Stage 1 audit/checkpoint; the governed store/gateway and shared identity helpers stay explicitly deferred; no provider adapters. | P1/P2, repo-addressable |
 | F-006 AION gap-history integrity | `OPEN_DEFECT` | Sibling `reppiks490/aion-parallax-research` at `12a7cb8e`; artifact `AION-GAP-INTEGRITY-v1` | Implement in AION: chain `source_gap_history` transitions, verify as-of consumption, add mutation/deletion/reorder regressions. | P4, sibling-owned |
 | F-007 DAEDALUS protected-holdout lineage | `OPEN_DEFECT` | Sibling `reppiks490/daedalus-research-os` at `74ad9414`; artifact `DAEDALUS-PROTECTED-LINEAGE-v4` | Implement stable `source_lineage_id` + append-only descendant mapping and a no-holdout-recycling regression in DAEDALUS. | P4, sibling-owned |
 | F-008 Missing ARGUS/ATHENA/NEXUS/ORACLE | `BLOCKED_EXTERNAL` | `SUBSYSTEM_ROTATION_FINDINGS.md`; no canonical implementations found | Locate canonical repo/revision/owner or record an explicit no-replacement decision; do not infer adapters. | P4, blocked |
@@ -137,12 +139,12 @@ Source: [`EVIDENCE_FINDINGS_LEDGER.md`](EVIDENCE_FINDINGS_LEDGER.md), sections R
 
 ## 5. OMNIVISION program
 
-Source: [`docs/superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md`](../superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md), [`docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md`](../superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md), and current `icarus_engine/omnivision/`.
+Source: [`docs/superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md`](../superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md), [`docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`](../superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md) (reconciled counterpart; the [control-plane plan](../superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md) is superseded), and current `icarus_engine/omnivision/`.
 
 | ID | Stage / goal | Status | Evidence / remaining gap | Class |
 |---|---|---|---|---|
 | OMN-0 | Foundation verification / remediation | `VERIFIED_STACKED` | Stage 0 runs `36071102061`, `36071102460`; boundary tests. | P2, complete for scope |
-| OMN-1 | Capability registry + provenance DAG + search-aware trial ledger + governed admission | `PARTIAL` + `VERIFIED_LOCAL_SLICE` + `PLAN_CODE_DIVERGENCE` | `SourceCapabilityRegistry`, `ProvenanceDAG`, `TrialLedger`, `evaluate_admission`; **101 focused tests** and **148 total OMNIVISION tests** passed 2026-12-03. The plan's `control_store`/gateway path and `version_id`/`available_at` contract remain unimplemented. | P1/P2, repo-addressable |
+| OMN-1 | Capability registry + provenance DAG + search-aware trial ledger + governed admission | `PARTIAL` + `VERIFIED_LOCAL_SLICE` + `PLAN_RECONCILED` | `SourceCapabilityRegistry`, `ProvenanceDAG`, `TrialLedger`, `evaluate_admission`; **101 focused tests** and **148 total OMNIVISION tests** passed 2026-12-03. The plan now names `capability_id`/`valid_from`; the governed `control_store`/gateway path is explicitly deferred. | P1/P2, repo-addressable |
 | OMN-2 | Calibration, confidence decomposition, abstention, staleness | `PLANNED` | Spec §19 Stage 2; no implementation claim. | P2, repo-addressable |
 | OMN-3 | Negative knowledge, stronger novelty, search-aware statistics | `PLANNED` | Spec §19 Stage 3; depends on trial accounting. | P2, repo-addressable |
 | OMN-4 | Regime/changepoint and causal-validation layers | `PLANNED` | Spec §19 Stage 4; after trial accounting. | P2, repo-addressable |
@@ -208,7 +210,7 @@ The 2026-09-24 capability snapshot is evidence of that observation, not a curren
 | GOAL-02 Preserve explicit external blockers | Active | F-006/7/8, DATA-03/04, B1 | Record source, reason and owner; no silent omission. |
 | GOAL-03 Deterministic provenance and replay | Strong partial | vintage chain/as-of; OMNIVISION Stage 1; frozen replay | External attestation and runtime consumption remain open. |
 | GOAL-04 Uncertainty cannot increase authority | Policy | AEGIS/OMNIVISION contracts | Enforce in every promotion/admission path. |
-| GOAL-05 Complete OMNIVISION stage ladder | Stage 1 partial | OMN-0..6 | No provider adapters before Stage 1; no live execution. |
+| GOAL-05 Complete OMNIVISION stage ladder | Stage 1 partial (plan reconciled) | OMN-0..6 | No provider adapters before Stage 1; the governed store/gateway is deferred; no live execution. |
 | GOAL-06 Federated provider evidence with bounded ownership | Partial/policy | DATA-01..06 | Engine health and licensing decisions are external. |
 | GOAL-07 Verified sibling integration | Blocked | SIB-* rows | Recover canonical implementations before adapters. |
 | GOAL-08 Release evidence without authority inflation | Active | control receipts, CI, pinned revisions | Green CI/structural checks are not trading authority. |
@@ -217,7 +219,7 @@ The 2026-09-24 capability snapshot is evidence of that observation, not a curren
 
 ## 10. Immediate execution order
 
-1. **P1:** F-001 and OMNIVISION Stage 1 status text are now reconciled; keep them pinned to fresh tests. Do not reimplement the CLI.
+1. **P1:** F-001 and the OMNIVISION Stage 1 plan/code text are reconciled; keep them pinned to fresh tests. Next Stage 1 action is the audit/checkpoint; the governed store/gateway stays deferred. Do not reimplement the CLI.
 2. **P2:** first rerun the R-002 clean calibration/evaluation separation; then choose one AEGIS proof obligation (029 or 026 is the best next parity/leakage lever) and write the failing contract first. Do not claim parity from key-order checks alone.
 3. **P3:** H3 is repaired and pinned; H2 has an opt-in cap and CLI with an unchanged default, pending owner policy; H1 stays reserved.
 4. **P4:** do not touch sibling implementations from this repository; record handoffs instead.
@@ -230,7 +232,7 @@ The 2026-09-24 capability snapshot is evidence of that observation, not a curren
 - Assurance: [`AEGIS_IMPLEMENTATION_MATRIX.md`](AEGIS_IMPLEMENTATION_MATRIX.md), [`SUBSYSTEM_ROTATION_FINDINGS.md`](SUBSYSTEM_ROTATION_FINDINGS.md), [`CONNECTION_CONTRACTS.md`](CONNECTION_CONTRACTS.md).
 - Reliability: [`RELIABILITY_AUDIT_2026-12-01_ULTRA3.md`](../reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md), [`ICARUS_HISTORY_EXPANSION_2026-12-02.md`](../reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md), [`ICARUS_TRIPLE_ANALYSIS_2026-12-02.md`](../reliability/ICARUS_TRIPLE_ANALYSIS_2026-12-02.md).
 - Vintage continuation: [`ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`](../handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md).
-- OMNIVISION: [`design`](../superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md), [`Stage 1 plan`](../superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md).
+- OMNIVISION: [`design`](../superpowers/specs/2026-09-24-omnivision-epistemic-control-plane-v2-design.md), [`Stage 1 plan`](../superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md) (superseded counterpart: [`control-plane plan`](../superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md)).
 - Coordination/authority: [`AGENTS.md`](../../AGENTS.md), [`docs/AI_DATA_ACCESS.md`](../../docs/AI_DATA_ACCESS.md), [`GITHUB_NATIVE_DATA_FEDERATION.md`](../../GITHUB_NATIVE_DATA_FEDERATION.md).
 
 ## 12. Snapshot caveat

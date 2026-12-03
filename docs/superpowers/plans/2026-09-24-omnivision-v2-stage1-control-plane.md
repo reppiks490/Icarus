@@ -2,6 +2,26 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Reconciliation status (2026-12-03): SUPERSEDED — not executed against the current tree.**
+>
+> The implemented Stage 1 contract uses `capability_id`/`valid_from`. The reconciled counterpart is
+> `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`; its interfaces match
+> `icarus_engine/omnivision/`. The steps below remain the historical design, not the executed plan.
+>
+> | Superseded surface in this plan | Implemented surface (authoritative) |
+> |---|---|
+> | `identity.py` canonical helpers | per-module `_canon`/`_digest`/bounded validators |
+> | `SourceCapability.version_id`, `observed_at`, `available_at`, `allowed_assets` | `capability_id`, `version`, `valid_from`, `allowed_entities` |
+> | `ControlPlaneStore.put_capability`/`capability_as_of`/`capability_versions` | `SourceCapabilityRegistry.register`/`as_of`/`history`/`eligible` |
+> | `ControlPlaneStore` provenance/invalidation methods | `ProvenanceDAG` (deterministic, in-memory) |
+> | `ControlPlaneStore` trial methods | `TrialLedger.record`/`get`/`family`/`family_summary`/`search_burden` |
+> | `EvidenceGateway.admit_world_event` governed projection | `evaluate_admission` (pure decision; no raw-ledger write) |
+> | `control_store.py`, `gateway.py`, `test_omnivision_gateway.py` | **explicitly deferred**; no such files exist |
+>
+> Deferral decision: Stage 1 has no governed SQLite control store and no ledger-writing
+> `EvidenceGateway`. Revisit only after the Stage 1 audit/checkpoint is recorded and the owner approves;
+> still no provider adapter and `execution_authorized=false`.
+
 **Goal:** Build the Stage 1 epistemic control plane that version-governs every source capability, preserves end-to-end provenance as an immutable DAG, records every meaningful research attempt in a search-aware trial ledger, and admits evidence only through a relevance- and capability-aware gateway.
 
 **Architecture:** Stage 1 adds three tightly coupled but separately testable control-plane subsystems around the already-verified OMNIVISION foundation: immutable source capability versions, an append-only provenance DAG, and an append-only trial ledger. A governed evidence gateway composes them with the existing `AdvisoryLedger` without adding any provider adapter or live execution authority. The existing evidence ledger remains the immutable raw evidence store; the new control database records governance facts and lineage, and a governed projection refuses to treat an event as accepted OMNIVISION evidence unless its admission/provenance proof exists.
@@ -43,6 +63,10 @@
 ---
 
 ## Stage 1 File Map
+
+> **Superseded:** do not create `identity.py`, `control_store.py`, `gateway.py`, or `test_omnivision_gateway.py`.
+> The implemented files are `capabilities.py` (registry), `provenance.py` (DAG), `trials.py` (ledger), and
+> `admissibility.py` (admission); see the reconciliation banner at the top of this plan.
 
 **Create**
 - `icarus_engine/omnivision/identity.py` — dependency-light canonical JSON/hash helpers and shared bounded identity validators for Stage 1 records.
@@ -113,6 +137,11 @@
 - Context/memory: `.icarus_loop/state.json` records exact run IDs, commit, findings, residual Stage 2+ work, and next allowed action.
 
 ## Locked Stage 1 Interfaces
+
+> **Superseded:** the names below are the historical design. The authoritative shapes are in
+> `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`: `capability_id`, `version`,
+> `valid_from`, `allowed_entities`, `SourceCapabilityRegistry`, `ProvenanceDAG`, `TrialLedger`, and
+> `evaluate_admission`. Do not reintroduce `version_id`/`available_at` or a `ControlPlaneStore`.
 
 The following names and shapes are fixed by this plan so tasks can be executed independently without inventing neighboring APIs.
 

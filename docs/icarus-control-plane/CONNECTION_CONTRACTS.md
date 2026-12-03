@@ -139,7 +139,7 @@ Stage 1 is partially implemented:
 - search-aware trial ledger (`TrialLedger`)
 - admission evaluator (`evaluate_admission`)
 
-The plan's governed `ControlPlaneStore`/`EvidenceGateway` path is not yet implemented, and its `version_id`/`available_at` contract does not match the current `capability_id`/`valid_from` fields. Reconcile that divergence before treating Stage 1 as executable governance.
+The Stage 1 plan is reconciled to the implemented `capability_id`/`valid_from` contract (reconciled counterpart: `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md`; the older control-plane plan is superseded). The governed `ControlPlaneStore`/`EvidenceGateway` path is **explicitly deferred**, not implemented: admission is the pure `evaluate_admission` decision and no new store gates a raw-ledger write. Do not treat Stage 1 as executable governance until its audit/checkpoint exists.
 
 It MUST remain provider-agnostic during Stage 1.
 Provider adapters belong later, after the control plane is executable and verified.
