@@ -342,6 +342,7 @@ All commits are local on this branch; there is no configured remote.
 | `7ef8a423a9dfdf28db14b41627d96484db3460e5` | chain-era header marker and full-erasure regression |
 | `70b5b11bfce0af9aae00755bcba8cf741c1fc4a3` | initial Codex handoff and control-plane reconciliation |
 | `00defbc0323e8b5dc3be2a74dd471f8c41b302d2` | corrected handoff after the marker fix and audit |
+| `962928ceadcbd2238043f752fe3d85fef375bbb4` | portable transfer patch and manifest links |
 
 Coordination/evidence-only commits in the interval include `786a202a`, `2dabe593`, `9ecd3c4a`, `792c046d`, `0be9ea76`, `1f543451`, `eed2b881`, `c5675c91`, `d9e118ac`, `7921a190`. Use `git log --oneline 500426d8..HEAD` for the exact local sequence.
 
