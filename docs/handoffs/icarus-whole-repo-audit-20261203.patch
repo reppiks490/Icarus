@@ -1,0 +1,2242 @@
+diff --git a/.gitattributes b/.gitattributes
+index ca62130f..95a71fe6 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -4,3 +4,5 @@ tests_engine/fixtures/federation_v2/build_fixtures.py text eol=lf
+ icarus_engine/native_subsystems/_divine/** text eol=lf
+ # Provider context verifies its pinned snapshot byte-for-byte on every platform.
+ icarus_engine/provider-corpus.json text eol=lf
++# Format-patch exports carry diff syntax, including intentional blank context lines.
++docs/handoffs/*.patch -whitespace
+diff --git a/coordination/bus/HANDOFF.md b/coordination/bus/HANDOFF.md
+index 2d6a6709..10173597 100644
+--- a/coordination/bus/HANDOFF.md
++++ b/coordination/bus/HANDOFF.md
+@@ -1,7 +1,44 @@
+-# DATA checkpoint — relay required
++# WHOLE-REPOSITORY AUDIT checkpoint — relay required (2026-12-02)
+ 
+-Session `freebuff-20261201-data-worker-1`, branch `freebuff/4b0cdcfc958932111f212294`
+-(channel **LOCAL_MIRROR_ONLY**; verify the tip with `git log -1 --oneline`).
++Session `freebuff-20261201-data-worker-1`, branch `freebuff/icarus-data-readiness-audit`
++(channel **LOCAL_MIRROR_ONLY**; the canonical `reppiks490/icarus-owner-actions`
++bus is not writable from this workspace). `git log -1 --oneline` verifies the tip.
++
++Fresh verification on audited code commit
++`ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
++failed** of 4,495 collected (exit 0). The optional 88-item Playwright dashboard
++suite is excluded because this machine has no Chromium and is not counted as
++passing. No provider call, credential use, live arming, merge or canonical-bus
++write occurred.
++
++**Codex entry point:** read
++`docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md` first, then the
++full audit record `docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md`. Both live in
++this worktree and require relay with the records below.
++
++The audit covers creation history (4,827 commits from 2026-09-20), architecture
++and trust boundaries, data/evidence invariants and test quality. Concrete
++repairs include webhook secret-log redaction and 1 MB body caps, strict
++constant-time bearer auth, forwarded-IP trust only from loopback, JSON
++text-event authentication, loopback bind plus tunnel/default-secret refusal,
++SQL column whitelisting, escaped bridge alert fields, Evidence Lab
++`RUN_STATUS` fail-closed behavior and receipt caps, Brain/Evolution receipt
++caps, chart CSV bounds, plant clock-ahead mtime handling, shared placeholder
++detection and Windows test portability. Full detail:
++`docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md`.
++
++Residual blockers: external provider credentials/entitlement/ToS, the canonical
++bus write, the unexecuted optional Playwright suite, bare plain-text alerts
++(no secret field), and the documented corpus transport trust boundary. The
++lead should relay this COMPLETE record. Execution remains unauthorized.
++
++---
++
++# Historical DATA checkpoint — superseded by the whole-repository audit above
++
++Session `freebuff-20261201-data-worker-1`, historical branch before the current
++rename to `freebuff/icarus-data-readiness-audit` (channel **LOCAL_MIRROR_ONLY**;
++verify the current tip with `git log -1 --oneline`).
+ 
+ `reppiks490/icarus-owner-actions` is not writable from this workspace, so the
+ canonical bus holds none of these records. The lead must relay this digest and
+diff --git a/coordination/bus/INDEX.json b/coordination/bus/INDEX.json
+index 0add0a0d..73653a17 100644
+--- a/coordination/bus/INDEX.json
++++ b/coordination/bus/INDEX.json
+@@ -23,12 +23,21 @@
+     "coordination/bus/events/2026/12/20261201T190500Z-complete-data-final-pass3.json",
+     "coordination/bus/events/2026/12/20261202T025730Z-update-data-pass4-catalog-binding.json",
+     "coordination/bus/events/2026/12/20261202T032630Z-claim-data-pass5-receipt-catalog-provenance.json",
+-    "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json"
++    "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json",
++    "coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json",
++    "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json",
++    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json"
+   ],
+   "documents": [
+     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
+     "docs/icarus/CAPABILITY_DATA_DISCOVERY_REGISTRY.md",
+-    "config/provider_licensing.json"
++    "config/provider_licensing.json",
++    "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
++    "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt",
++    "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt",
++    "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt",
++    "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
++    "docs/handoffs/icarus-whole-repo-audit-20261203.patch"
+   ],
+   "handoff_digest": "coordination/bus/HANDOFF.md"
+ }
+diff --git a/coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json b/coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json
+new file mode 100644
+index 00000000..ebaad93d
+--- /dev/null
++++ b/coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json
+@@ -0,0 +1,70 @@
++{
++  "schema_version": "icarus-coordination-event-v2",
++  "event_id": "20261202T041456Z-claim-icarus-whole-repo-audit",
++  "session_id": "freebuff-20261201-data-worker-1",
++  "at_utc": "2026-12-02T04:14:56Z",
++  "type": "CLAIM",
++  "phase": "icarus-whole-repo-audit",
++  "summary": "Whole-repository three-pass audit and bounded hardening on isolated branch freebuff/icarus-data-readiness-audit (head 47c1ab68). Scope: inspect all 589 Python files / ~165k lines by subsystem and history, then repair only concrete weaknesses that can be tested offline. Candidate repairs under review: bridge webhook secret leakage through parse-error logs and unauthenticated plain-text events; non-constant-time admin/webhook secret checks and spoofable proxy allowlist; Journal.update_order dynamic SQL column names; CSV Evidence Lab FAILED/unknown RUN_STATUS reported as green and unbounded remote receipt reads; unbounded chart CSV ingestion. Preserve live-execution arming off, execution_authorized=false, provider ownership, no credentials, and no reserved paths. This is a LOCAL_MIRROR_ONLY record because reppiks490/icarus-owner-actions is not writable here.",
++  "repos": [
++    "reppiks490/Icarus"
++  ],
++  "paths": [],
++  "targets": [
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/webhook.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/models.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/journal.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/evidence_lab_sync.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/feeds/bars.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "tests_engine/test_bridge.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "tests_engine/test_evidence_lab_sync.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "tests_engine/test_bars.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
++    }
++  ],
++  "dependencies": [
++    "lead:codex-20261025-icarus-completion",
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "cooperates_with": [
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "coordination_mode": "independent",
++  "evidence": [
++    "repository inventory: 589 Python files, 165,615 Python lines, 4,827 commits at 47c1ab68",
++    "compileall passed for all first-party Python packages, tools and tests",
++    "full pytest suite started in background for a behavioral baseline",
++    "read-only trust/data reviews found the candidate defects listed in the summary"
++  ],
++  "next_action": "Implement each bounded repair with a focused regression, run the affected suites and full suite, then update the audit record and handoff."
++}
+diff --git a/coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json b/coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json
+new file mode 100644
+index 00000000..3c7d8777
+--- /dev/null
++++ b/coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json
+@@ -0,0 +1,81 @@
++{
++  "schema_version": "icarus-coordination-event-v2",
++  "event_id": "20261202T055011Z-complete-whole-repo-audit",
++  "session_id": "freebuff-20261201-data-worker-1",
++  "at_utc": "2026-12-02T05:50:11Z",
++  "type": "COMPLETE",
++  "phase": "icarus-whole-repo-audit",
++  "summary": "Whole-repository three-pass audit and bounded hardening complete on isolated branch freebuff/icarus-data-readiness-audit (base 47c1ab68; audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682). The audit covered creation history (4,827 commits from 2026-09-20 to 2026-12-02), architecture/trust boundaries, data/evidence invariants and test quality across the bridge, engine, futures, plant, control, mobile, agent, tools and workspace surfaces. Repairs: webhook parse-error secret redaction and 1 MB body cap; strict constant-time bearer auth; forwarded-IP trust only from loopback; JSON text-event authentication; persisted alert-authentication column and guarded public projection; loopback bind plus tunnel/default-secret refusal; SQL column whitelist; escaped dashboard alert/position/order fields; Evidence Lab non-RUN_PERSISTED degradation and 8 MB receipt cap; 16 MB Brain/Evolution receipt caps; 64 MB chart CSV cap; plant clock-ahead mtime guard; shared placeholder-secret detection and preview/admin body caps; Windows bus/test portability. Fresh verification on the audited code commit: 4,285 passed, 210 skipped, 0 failed of 4,495 collected (exit 0); optional 88-item Playwright dashboard suite excluded because this machine has no Chromium. Codex handoff: docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md. No provider call, credential use, live arming, merge or canonical-bus write. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace.",
++  "repos": [
++    "reppiks490/Icarus"
++  ],
++  "paths": [],
++  "targets": [
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/webhook.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/models.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_bridge/journal.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/evidence_lab_sync.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/brain_sync.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/evolution_sync.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_engine/feeds/bars.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "icarus_plant/downloads.py"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "tests_engine/test_bridge.py"
++    }
++  ],
++  "dependencies": [
++    "lead:codex-20261025-icarus-completion",
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "cooperates_with": [
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "coordination_mode": "independent",
++  "evidence": [
++    "full suite on audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682: 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0; command documented in docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
++    "Codex handoff docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md records exact access, verification commands, blockers and continuation checklist",
++    "compileall passed for every changed first-party module and test",
++    "optional Playwright dashboard file (88 items) excluded because this machine has no Chromium; not counted as passing",
++    "focused regressions cover secret-log redaction, body caps, strict bearer auth, forwarded-IP spoofing, JSON text authentication, SQL column whitelist, Evidence Lab status/cap, Brain/Evolution caps, CSV cap, plant mtime guard, placeholder detection and dashboard escaping",
++    "reserved files pyproject.toml, .github/workflows/test.yml, LICENSE.md and README.md were not modified",
++    "audit record docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md records repairs, subsystem coverage and residual blockers"
++  ],
++  "next_action": "Codex should start with docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md, review the isolated branch at audited code commit ea4a79d2, and relay the LOCAL_MIRROR_ONLY COMPLETE record. Execution remains unauthorized; credentials, entitlement, ToS, the optional browser suite and the canonical-bus write remain external blockers."
++}
+diff --git a/coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json b/coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json
+new file mode 100644
+index 00000000..afadd4d1
+--- /dev/null
++++ b/coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json
+@@ -0,0 +1,50 @@
++{
++  "schema_version": "icarus-coordination-event-v2",
++  "event_id": "20261203T013313Z-update-final-audit-evidence",
++  "session_id": "freebuff-20261201-data-worker-1",
++  "at_utc": "2026-12-03T01:33:13Z",
++  "type": "UPDATE",
++  "phase": "icarus-whole-repo-audit",
++  "summary": "Post-completion evidence reconciliation for the whole-repository audit. The earlier COMPLETE record keeps its original completion timestamp; this UPDATE identifies the final audited state. Audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682; documentation package commit a3742b29426aab23644b41f7b935c69f611ab555. Final full-suite evidence is 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0, excluding the 88-item Chromium-only browser file. The initial 4,581 collection included that browser file and predates two added bridge regressions; 4,581 - 88 = 4,493, then 4,493 + 2 = 4,495. The Codex handoff at docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md records access, exact state, repair inventory, reproduction, blockers and continuation steps. A single-diff export is stored in docs/handoffs/ for a Codex workspace that cannot use this local worktree. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace. Execution remains unauthorized; no provider call, credential use, live arming, merge, push or canonical-bus write occurred.",
++  "repos": [
++    "reppiks490/Icarus"
++  ],
++  "paths": [],
++  "targets": [
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json"
++    }
++  ],
++  "dependencies": [
++    "lead:codex-20261025-icarus-completion",
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "cooperates_with": [
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "coordination_mode": "independent",
++  "evidence": [
++    "audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
++    "documentation package commit a3742b29426aab23644b41f7b935c69f611ab555",
++    "full suite on the audited code commit: 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0",
++    "collection reconciliation: initial 4,581 includes the 88-item Chromium-only file; final 4,495 excludes it and includes two added bridge regressions",
++    "migration smoke check: pre-authenticated alerts database gained authenticated default 0; legacy text row stayed private",
++    "focused bridge, dashboard-JavaScript and coordination-bus suites exited 0 after the documentation update",
++    "no provider call, credential use, live arming, merge, push or canonical-bus write",
++    "single-diff export is stored alongside the Codex handoff for transport outside this worktree"
++  ],
++  "next_action": "Codex should read docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md, verify the audited code commit and branch state, and relay this LOCAL_MIRROR_ONLY UPDATE with the COMPLETE record. Execution remains unauthorized."
++}
+diff --git a/coordination/bus/sessions/freebuff-20261201-data-worker-1.json b/coordination/bus/sessions/freebuff-20261201-data-worker-1.json
+index 99d256fc..5b571126 100644
+--- a/coordination/bus/sessions/freebuff-20261201-data-worker-1.json
++++ b/coordination/bus/sessions/freebuff-20261201-data-worker-1.json
+@@ -3,14 +3,23 @@
+   "session_id": "freebuff-20261201-data-worker-1",
+   "actor": "Buffy (Freebuff)",
+   "model_family": "freebuff",
+-  "goal": "DATA worker 1 of 4: audit provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps; repair non-overlapping discovery-registry data defects with offline tests; preserve STANDBY_PREFERRED_OWNER, bounded failover and execution_authorized=false.",
++  "goal": "Whole-repository three-pass audit and bounded hardening across the Icarus federation; preserve execution_authorized=false, provider ownership/standby behavior and all execution/data safeguards.",
+   "home_repo": "reppiks490/Icarus",
+-  "branch": "freebuff/4b0cdcfc958932111f212294",
++  "branch": "freebuff/icarus-data-readiness-audit",
+   "pr": null,
+   "publication_channel": "LOCAL_MIRROR_ONLY",
+   "canonical_bus": "reppiks490/icarus-owner-actions (read-only from this workspace)",
+   "started_at_utc": "2026-12-01T18:18:20Z",
+   "stale_after_minutes": 240,
+-  "capabilities": ["github", "offline-python-tests", "read-only-bus-clone"],
+-  "initial_dependencies": ["lead:codex-20261025-icarus-completion", "role:SCIENCE", "role:RELIABILITY", "role:INTEGRATION"]
++  "capabilities": [
++    "github",
++    "offline-python-tests",
++    "read-only-bus-clone"
++  ],
++  "initial_dependencies": [
++    "lead:codex-20261025-icarus-completion",
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ]
+ }
+diff --git a/coordination/bus/summaries/freebuff-20261201-data-worker-1.json b/coordination/bus/summaries/freebuff-20261201-data-worker-1.json
+index 53eff6cd..5312cf9f 100644
+--- a/coordination/bus/summaries/freebuff-20261201-data-worker-1.json
++++ b/coordination/bus/summaries/freebuff-20261201-data-worker-1.json
+@@ -1,18 +1,19 @@
+ {
+   "schema_version": "icarus-coordination-summary-v2",
+   "session_id": "freebuff-20261201-data-worker-1",
+-  "completed_at_utc": "2026-12-02T03:55:00Z",
++  "completed_at_utc": "2026-12-02T05:50:11Z",
+   "result": "complete",
+-  "branch": "freebuff/4b0cdcfc958932111f212294",
++  "branch": "freebuff/icarus-data-readiness-audit",
+   "publication_channel": "LOCAL_MIRROR_ONLY",
+-  "goal_result": "Provider readiness, corpus provenance, adapter taxonomy and licensed-data gaps audited offline across five passes. Bounded non-overlapping repairs implemented with tests, including owner-standby recognition, mutation-endpoint exclusion, exact-route and path-template linkability, an offline readiness projection with a catalog admission census, binding-forgery rejection, a machine-checkable licensing ledger and a validated coordination mirror. External credential, entitlement and licence blockers recorded explicitly; endpoint-catalog provenance pins are not verified in-repo because the source files are absent, but an operator-supplied provenance_dir can verify declared hashes offline.",
++  "goal_result": "Whole-repository three-pass audit completed on the isolated branch. Creation history, architecture/trust boundaries, data/evidence invariants and test quality were reviewed across the bridge, engine, futures, plant, control, mobile, agent, tools and workspace surfaces. Bounded repairs cover webhook secret redaction and body caps, strict constant-time auth, forwarded-IP spoofing, JSON text authentication, loopback bind/tunnel guards, SQL column whitelisting, dashboard escaping, persisted alert-authentication provenance and a guarded public projection, Evidence Lab status and receipt caps, Brain/Evolution caps, chart CSV bounds, plant mtime handling, shared placeholder detection and Windows portability. Fresh verification on audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682: 4,285 passed, 210 skipped, 0 failed of 4,495 collected (exit 0); optional 88-item Playwright dashboard suite excluded because this machine has no Chromium. No provider call, credential use, live arming, merge or canonical-bus write.",
+   "evidence": [
+-    "259 passed: tests_engine/test_discovery_registry_*.py tests_engine/test_provider_readiness.py tests_engine/test_coordination_bus_records.py tests/test_catalog_registry_ingest.py",
+-    "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
+-    "config/provider_licensing.json",
+-    "coordination/bus/INDEX.json",
+-    "coordination/bus/events/2026/12/20261202T025730Z-update-data-pass4-catalog-binding.json",
+-    "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json"
++    "docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md",
++    "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json",
++    "full suite on audited code commit ea4a79d2cf32b4bc6c550420b73ef9cd300f6682: 4,285 passed, 210 skipped, 0 failed of 4,495 collected, exit 0",
++    "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
++    "compileall passed for every changed first-party module and test",
++    "focused regressions cover bridge secret redaction, body limits, constant-time auth, forwarded-IP trust, JSON text auth, SQL column whitelist, Evidence Lab status/read cap, Brain/Evolution read caps, CSV bound, plant mtime guard, placeholder detection and dashboard escaping",
++    "reserved files pyproject.toml, .github/workflows/test.yml, LICENSE.md and README.md were not modified"
+   ],
+   "residual_blockers": [
+     "nine provider lanes BLOCKED_MISSING_CREDENTIAL (external)",
+@@ -20,8 +21,11 @@
+     "vendor terms-of-service and Databento entitlement review outstanding (external)",
+     "preferred-owner provider lanes live in reppiks490/Icarus-engine",
+     "canonical coordination bus is not writable from this workspace; records are a validated local mirror",
+-    "two Quiver catalog operations have malformed paths with embedded query strings and are quarantined",
+-    "endpoint-catalog provenance pins are partial (4/11 providers) and not verified in-repo; the declared source files are absent, though provenance_dir can verify them offline"
++    "optional Playwright dashboard suite not executed because this machine has no Chromium binary",
++    "bare plain-text TradingView alert() messages have no secret field and are private in /status/public; use source-IP allowlisting when exposed"
+   ],
++  "verified_at_utc": "2026-12-03T01:33:13Z",
++  "audited_code_commit": "ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
++  "documentation_package_commit": "a3742b29426aab23644b41f7b935c69f611ab555",
+   "execution_authorized": false
+ }
+diff --git a/docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md b/docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md
+new file mode 100644
+index 00000000..c7005add
+--- /dev/null
++++ b/docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md
+@@ -0,0 +1,171 @@
++# ICARUS whole-repository audit — 2026-12-02
++
++Status: **complete on the isolated branch** (`freebuff/icarus-data-readiness-audit`).
++Audited code commit: `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682` (first audit
++commit `92e68e6f`; base `47c1ab68`). Codex-facing handoff:
++`docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md`.
++This is an offline, read-mostly audit plus bounded hardening. It is not a claim
++that every historical line was read sequentially; it is a claim that every major
++surface was inventoried, the high-risk boundaries were opened and traced, and
++every changed behavior has an executable regression except the explicitly noted
++preview body-cap branch, which was source-reviewed only.
++
++## Scope and method
++
++The repository was treated as the single source-qualified federation described
++by `AGENTS.md`, not as a collection of unrelated packages.
++
++- Creation history: 4,827 commits, first commit `312ff258` on 2026-09-20
++  ("Astra: Icarus engine, tests, bridge"), then the paper-plant, federation,
++  intelligence, evidence, discovery-registry and readiness eras through
++  2026-12-02. The audit started from the current branch tip and read the
++  repository instructions, `START_HERE`, `SPEC`, `GOAL`,
++  `GITHUB_NATIVE_DATA_FEDERATION.md`, `docs/AI_DATA_ACCESS.md`, the Engine
++  manifests, and the prior DATA audit.
++- Inventory: 6,062 files, 589 Python files, 165,615 Python lines at the audit
++  start. The package map covers the engine, bridge, futures, plant, control,
++  mobile gateway, agent, plant/federation tools, schemas, dashboards, studies,
++  and both test trees.
++- Pass 1 — history, architecture and trust boundaries: package boundaries,
++  bridge HTTP/auth/journal paths, futures execution gates, plant/control
++  surfaces, workspace routing, dashboards, and remote-sync transports.
++- Pass 2 — data, evidence and invariants: provider ownership and standby
++  behavior, corpus provenance, Evidence Lab receipts, run-status
++  classification, CSV/chart ingestion, and fail-closed evidence semantics.
++- Pass 3 — tests and code quality: 4,581 test items collected across
++  `tests_engine` and `tests/test_provider_corpus_intake.py`, a pre-change
++  behavioral baseline, Windows path portability, focused regressions, and a
++  final 4,495-item run. The initial 4,581 collection included the optional
++  88-item Playwright file (4,581 - 88 = 4,493); the final run excludes that
++  file and includes two added bridge regressions (4,493 + 2 = 4,495). This
++  machine has no Chromium, so the browser file is not counted as passing.
++
++No provider request, credential read, live arming, merge, or canonical-bus
++write was performed. Reserved files (`pyproject.toml`,
++`.github/workflows/test.yml`, `LICENSE.md`, `README.md`) were not modified.
++
++### Subsystem coverage
++
++`No change` means the surface was inspected and no defect worth a risky edit
++was confirmed in this pass; it is not an assertion that no future improvement
++exists.
++
++| Surface | Coverage | Result |
++| --- | --- | --- |
++| `icarus_engine` runtime, feeds, evidence/federation, workspace routes | inventory, targeted trace, tests | bounded remote reads, Evidence Lab status, chart CSV cap; no change to execution gates |
++| `icarus_bridge` HTTP, auth, journal, dashboard, preview | full trust-boundary trace | webhook/auth/body/journal/dashboard hardening; default-secret consistency and preview body cap added after audit |
++| `icarus_futures` execution core | order/risk/recovery and governance trace | no change; `EXECUTION_AUTHORIZED=False`, LIVE fails closed without a governance record |
++| `icarus_plant` downloads/drop/plant | lifecycle and ingest trace | clock-ahead mtime guard; no provider contact |
++| `icarus_control`, `icarus_agent`, `icarus_mobile_gateway` | route/CLI inventory | no confirmed defect in this pass; no live arming |
++| `tools/`, discovery registry, corpus intake | provenance and admission trace | no change beyond existing fail-closed behavior; external credential/ToS blockers retained |
++| Dashboards and browser surfaces | source/Node checks | bridge alert-field XSS escaped; optional Playwright suite excluded (no Chromium) |
++
++## What already holds
++
++- `icarus_futures.EXECUTION_AUTHORIZED` and
++  `PRODUCTION_DECISION_AUTHORIZED` remain `False`; LIVE construction requires a
++  LIVE venue and a separate production-governance record, and no such record
++  ships in the repository.
++- Provider ownership and `STANDBY_PREFERRED_OWNER` behavior are enforced in the
++  discovery/readiness federation; mutation operations are excluded from
++  discovery lineage and readiness requires a fresh linked evidence receipt.
++- Evidence consumers preserve `execution_authorized=false` and
++  `production_decision_authorized=false`; blocked or standby providers remain
++  unavailable evidence rather than zero-valued observations.
++- The Engine loopback server validates Host and bearer identity, and workspace
++  calls are context-scoped.
++
++## Repairs in this pass
++
++| Area | Defect found | Repair | Regression |
++| --- | --- | --- | --- |
++| Bridge webhook | A malformed webhook body was logged, including a supplied `secret`, and `/status/public` exposes the recent log. | Parse errors log only source, error text and body length. | `test_webhook_parse_errors_never_log_the_secret` |
++| Bridge webhook | The request body was read without a bound. | Reads stop at 1,000,000 bytes; declared or streamed oversize bodies return 413. | `test_webhook_rejects_oversized_bodies` |
++| Bridge auth | Admin bearer parsing accepted malformed schemes and used a non-constant-time comparison. | Strict `Bearer` scheme and `hmac.compare_digest`. | `test_admin_auth_uses_strict_bearer_scheme_and_constant_time_check` |
++| Bridge allowlist | `X-Forwarded-For`/`CF-Connecting-IP` were trusted from any peer. | Forwarded headers are honored only when the actual peer is loopback (the tunnel/proxy case). | `test_webhook_allowlist_ignores_spoofed_forwarded_ip` |
++| Bridge parsing | JSON `event="text"` bypassed secret validation and could inject dashboard content. | JSON events all require the configured secret; bare TradingView `alert()` text keeps its legacy journal path but is now filtered from `/status/public` (admin views still show it) because it has no field for a secret. | `test_json_text_events_require_a_secret_but_bare_alert_text_stays_legacy` |
++| Bridge bind | The default bind was `0.0.0.0`; known placeholder tokens could be exposed. | Default is `127.0.0.1`; a non-loopback bind or an actually started tunnel is refused while placeholder secrets are configured. | `test_settings_defaults_to_loopback_bind`, `test_serve_refuses_non_loopback_bind_with_default_secrets` |
++| Bridge journal | `update_order(**fields)` interpolated arbitrary keyword names into SQL. | Mutable columns are whitelisted; unknown names raise before SQL is built. | `test_journal_update_order_rejects_unknown_column_names` |
++| Bridge dashboard | Alert-, position-, quote- and order-derived fields were interpolated into `innerHTML` without escaping, including ladder metadata, gap rows and position/quote summaries. | Every externally sourced display field in those projections is escaped before rendering; alert authentication is serialized once with the alert rather than hand-injected. | Dashboard JavaScript suite, source regression |
++| Bridge public status | A bare plain-text `alert()` has no secret field and was visible on `/status/public`. | It remains journaled for admin review but is filtered from the public projection by one guarded `Journal.recent_public_alerts` method used by both the bridge and preview. Authentication provenance is persisted in the `alerts.authenticated` column, written only by the bridge's insert path; client or legacy `raw` metadata cannot promote an alert. The method pages through journal history so older public alerts are not hidden by a run of private text rows. Authenticated JSON text remains public. Pre-migration text rows default to private; this is the deliberate secure default, recoverable through the admin view. | `test_bare_text_is_journaled_but_not_exposed_on_public_status` |
++| Bridge public status | A malformed historical `raw` value was a string, so the public filter could raise and return 500. | The projection treats non-dict/malformed metadata as unauthenticated instead of dereferencing it. | `test_bare_text_is_journaled_but_not_exposed_on_public_status` |
++| Evidence Lab | Any `RUN_STATUS` other than `RUN_PERSISTED` became `green`; a missing or `FAILED` heartbeat was treated as durable. | Non-persisted or missing status now degrades with an explicit error. | `test_evidence_lab_failed_run_status_is_not_green` |
++| Evidence Lab | Remote receipt reads were unbounded. | An 8 MB cap is enforced before JSON/blob processing. | `test_evidence_lab_remote_receipt_read_is_bounded` |
++| Brain/Evolution sync | The two GitHub-backed readers had the same unbounded-read pattern. | Both now cap remote responses at 16 MB and fail with a clear error. | `test_brain_remote_read_is_bounded`, `test_evolution_remote_read_is_bounded` |
++| Chart ingestion | An operator-selected CSV could be read without a bound. | Text reads stop at 64 MB before decoding. | `test_read_text_csv_rejects_oversized_exports_before_decoding` |
++| Plant downloads | A file with an mtime slightly ahead of the clock was skipped even when the settle window was zero. | Apply the settle window only when it is positive. | `test_ingest_downloads_zero_settle_accepts_clock_ahead_mtime` |
++| Bridge config | `public_dict()` failed to recognize `replace-me` placeholders; the CLI and doctor had duplicate lists. | One shared placeholder set and `uses_default_secrets()` back the guard and status view. | `test_public_dict_recognizes_every_placeholder_secret` |
++| Bridge admin simulation | `/admin/simulate` and the preview demo read bodies without the new bound. | Both use the 1 MB cap; preview also rejects bad/negative/oversize content lengths. The cited regression exercises the admin endpoint; the preview branch was source-reviewed but not independently regression-tested here. | `test_admin_simulate_rejects_oversized_bodies` |
++| Coordination bus tests | Relative paths were compared with OS separators; Windows failed on a valid record. | Compare POSIX-normalized relative paths and write new index entries with `/`. | `test_coordination_bus_records.py` |
++| Test portability | Symlink rejection tests failed on Windows without `SeCreateSymbolicLinkPrivilege`. | Skip only when the runner cannot create the fixture symlink; supported runners still exercise it. | focused workspace/intake tests |
++
++## Residual risks and explicit blockers
++
++These are recorded rather than silently repaired because they are external,
++architectural, or need a policy decision:
++
++1. The canonical coordination bus `reppiks490/icarus-owner-actions` is not
++   writable from this workspace. The records here are a validated
++   `LOCAL_MIRROR_ONLY` mirror; the lead must relay them.
++2. External provider credentials, Intrinio authentication, vendor terms of
++   service, and Databento entitlement remain external. No provider was called.
++3. A bare plain-text TradingView `alert()` message cannot carry a secret field.
++   It remains journaled for operator/admin review but is filtered from
++   `/status/public`; an exposed bridge should still use
++   `ENFORCE_IP_ALLOWLIST`/the tunnel and must not use placeholder secrets. The
++   dashboard is escaped, so this path does not become script execution.
++4. `provider_corpus.consume_context` trusts its caller-supplied
++   `source_blob_sha`; the documented contract is that it comes from the
++   authenticated repository transport. The API does not independently re-hash
++   the bytes because it does not receive them.
++5. The Databento corpus manifest declares `timestamp_semantics=bar_open_utc`
++   but does not claim contract-level gap-free completeness. Treat its CSVs as
++   historical context, not as a complete execution tape.
++6. `/status/public` intentionally exposes account, position and alert state for
++   the local dashboard. The loopback default and the tunnel secret guard bound
++   that exposure; it is not an authenticated endpoint.
++7. The optional Playwright dashboard suite was not executed here because no
++   Chromium binary is installed; it is excluded from the green total rather
++   than reported as passing.
++
++## Verification
++
++- `compileall` passed for every changed first-party module and test.
++- Focused suites passed: bridge, Evidence Lab, bars, Brain/Evolution sync,
++  plant, dashboard JavaScript, workspace research panels, corpus intake, and
++  coordination-bus validation.
++- Final full suite on audited commit
++  `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
++  failed** of 4,495 collected, exit 0. Preserved evidence:
++  `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt`
++  (4,285 `.` and 210 `s` markers),
++  `..._collect_only.txt` (independent 4,495-item sum) and
++  `..._pytest_exit.txt` (`0`). The only excluded file is the optional 88-item
++  `tests_engine/test_workspace_dashboard_browser.py` (no Chromium binary on
++  this machine); it is not counted as a pass.
++- A separate migration smoke check opened a pre-`authenticated` alerts database:
++  the column was added with default `0`, and its legacy text row stayed private
++  (`column 0 public []`).
++- Environment prerequisites for the final run: the optional Databento extra is
++  installed; `PYTHONTZPATH` points at the venv's `tzdata/zoneinfo` so the
++  Python 3.10 `-S` restart rehearsal can resolve `America/New_York`. Those are
++  environment prerequisites, not code changes.
++- No network/provider call, credential use, live broker arming, merge, or
++  canonical-bus write occurred.
++
++## Reproduction
++
++```bash
++.venv/Scripts/python.exe -m compileall -q icarus_bridge icarus_engine tests_engine
++.venv/Scripts/python.exe -m pytest \
++  tests_engine/test_bridge.py \
++  tests_engine/test_evidence_lab_sync.py \
++  tests_engine/test_bars.py \
++  tests_engine/test_brain_sync.py \
++  tests_engine/test_evolution_sync.py \
++  tests_engine/test_dashboard_js.py \
++  tests_engine/test_coordination_bus_records.py -q
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest tests_engine tests/test_provider_corpus_intake.py \
++  --ignore=tests_engine/test_workspace_dashboard_browser.py -q
++```
+diff --git a/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt
+new file mode 100644
+index 00000000..583d552b
+--- /dev/null
++++ b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt
+@@ -0,0 +1,270 @@
++tests/test_provider_corpus_intake.py: 15
++tests_engine/test_a200_listing_crosswalk.py: 11
++tests_engine/test_a200_runtime_bridge.py: 21
++tests_engine/test_a200_runtime_feed.py: 15
++tests_engine/test_a200_schedule_cadence.py: 4
++tests_engine/test_access_control.py: 12
++tests_engine/test_account_connections.py: 74
++tests_engine/test_activation.py: 19
++tests_engine/test_activation_runtime.py: 26
++tests_engine/test_adaptation.py: 9
++tests_engine/test_advisory.py: 70
++tests_engine/test_agent.py: 2
++tests_engine/test_alert_template.py: 2
++tests_engine/test_apex_adapters.py: 3
++tests_engine/test_apex_ancestry.py: 5
++tests_engine/test_apex_beliefs.py: 5
++tests_engine/test_apex_cascade.py: 3
++tests_engine/test_apex_causal_persistence.py: 4
++tests_engine/test_apex_causality.py: 4
++tests_engine/test_apex_conscience.py: 4
++tests_engine/test_apex_contracts.py: 15
++tests_engine/test_apex_criticality.py: 4
++tests_engine/test_apex_crowdhunt.py: 3
++tests_engine/test_apex_docs.py: 2
++tests_engine/test_apex_epistemic_kernel.py: 6
++tests_engine/test_apex_evolution.py: 3
++tests_engine/test_apex_expectations.py: 3
++tests_engine/test_apex_force_field.py: 2
++tests_engine/test_apex_information_gain.py: 4
++tests_engine/test_apex_institutional.py: 2
++tests_engine/test_apex_kernel.py: 10
++tests_engine/test_apex_liquidity.py: 3
++tests_engine/test_apex_macro_state.py: 3
++tests_engine/test_apex_ontology_information.py: 2
++tests_engine/test_apex_participant_persistence.py: 3
++tests_engine/test_apex_participants.py: 5
++tests_engine/test_apex_reality_gap.py: 3
++tests_engine/test_apex_reflexivity.py: 2
++tests_engine/test_apex_self_model.py: 3
++tests_engine/test_apex_server.py: 9
++tests_engine/test_apex_store.py: 9
++tests_engine/test_apex_theory_persistence.py: 4
++tests_engine/test_apex_unknown_force.py: 3
++tests_engine/test_apex_world_persistence.py: 4
++tests_engine/test_apex_worlds.py: 3
++tests_engine/test_as_is_launcher.py: 18
++tests_engine/test_ascendancy_archive.py: 7
++tests_engine/test_ascendancy_autopilot.py: 9
++tests_engine/test_ascendancy_brain.py: 3
++tests_engine/test_ascendancy_capabilities.py: 6
++tests_engine/test_ascendancy_contribution.py: 9
++tests_engine/test_ascendancy_evaluator.py: 10
++tests_engine/test_ascendancy_executor.py: 8
++tests_engine/test_ascendancy_foundry.py: 9
++tests_engine/test_ascendancy_frontier.py: 7
++tests_engine/test_ascendancy_genome.py: 7
++tests_engine/test_ascendancy_governor.py: 8
++tests_engine/test_ascendancy_invention.py: 7
++tests_engine/test_ascendancy_mechanisms.py: 7
++tests_engine/test_ascendancy_server.py: 19
++tests_engine/test_ascendancy_unknowns.py: 11
++tests_engine/test_ascendancy_work_orders.py: 21
++tests_engine/test_asset_command_center.py: 6
++tests_engine/test_audit.py: 7
++tests_engine/test_autopilot.py: 12
++tests_engine/test_backtest_validation.py: 75
++tests_engine/test_backtest_window.py: 13
++tests_engine/test_bars.py: 22
++tests_engine/test_brain.py: 85
++tests_engine/test_brain_evidence.py: 30
++tests_engine/test_brain_historical_context_gate.py: 7
++tests_engine/test_brain_historical_context_v2.py: 30
++tests_engine/test_brain_status_freshness.py: 29
++tests_engine/test_brain_sync.py: 66
++tests_engine/test_brand.py: 9
++tests_engine/test_bridge.py: 21
++tests_engine/test_bridge_background.py: 2
++tests_engine/test_briefing.py: 3
++tests_engine/test_candidate_qualification.py: 11
++tests_engine/test_causal_events.py: 7
++tests_engine/test_champion_challenger.py: 7
++tests_engine/test_chart_history_pagination.py: 3
++tests_engine/test_chronofold.py: 10
++tests_engine/test_chronofold_integration.py: 2
++tests_engine/test_code_provenance.py: 2
++tests_engine/test_command_center_routes.py: 31
++tests_engine/test_commissioning.py: 10
++tests_engine/test_commissioning_integration.py: 2
++tests_engine/test_config_jobs.py: 12
++tests_engine/test_connections_layout_browser.py: 2
++tests_engine/test_control_plane.py: 30
++tests_engine/test_coordination_bus_records.py: 6
++tests_engine/test_corpus_evidence.py: 31
++tests_engine/test_corpus_expansion.py: 57
++tests_engine/test_corpus_intake.py: 104
++tests_engine/test_corpus_runtime_poll.py: 14
++tests_engine/test_correlations.py: 3
++tests_engine/test_cross_repo_federation.py: 5
++tests_engine/test_csv_access.py: 1
++tests_engine/test_dashboard_js.py: 73
++tests_engine/test_data_integrity.py: 11
++tests_engine/test_data_vintage.py: 1
++tests_engine/test_databento.py: 83
++tests_engine/test_databento_corpus.py: 4
++tests_engine/test_deep_learning_challenger.py: 15
++tests_engine/test_discovery_registry_contracts.py: 8
++tests_engine/test_discovery_registry_dedupe.py: 7
++tests_engine/test_discovery_registry_federation.py: 92
++tests_engine/test_discovery_registry_importers.py: 10
++tests_engine/test_discovery_registry_licensing.py: 25
++tests_engine/test_discovery_registry_normalize.py: 11
++tests_engine/test_discovery_registry_policy.py: 27
++tests_engine/test_discovery_registry_receipts.py: 3
++tests_engine/test_discovery_registry_service.py: 10
++tests_engine/test_discovery_registry_store.py: 7
++tests_engine/test_doctor.py: 7
++tests_engine/test_drop_candidates.py: 3
++tests_engine/test_emulator_regressions.py: 3
++tests_engine/test_engine.py: 15
++tests_engine/test_engine_control.py: 15
++tests_engine/test_events.py: 5
++tests_engine/test_evidence_graph.py: 5
++tests_engine/test_evidence_lab_sync.py: 7
++tests_engine/test_evolution_sync.py: 33
++tests_engine/test_evolution_ui_status.py: 33
++tests_engine/test_execution_controls.py: 68
++tests_engine/test_execution_costs.py: 7
++tests_engine/test_federation_acceptance.py: 9
++tests_engine/test_fomc.py: 3
++tests_engine/test_frozen_replay.py: 11
++tests_engine/test_futures.py: 34
++tests_engine/test_futures_catalog.py: 13
++tests_engine/test_futures_contract_families.py: 36
++tests_engine/test_futures_execution.py: 17
++tests_engine/test_futures_fee_reconciliation.py: 15
++tests_engine/test_golive.py: 3
++tests_engine/test_historical_trade_admission.py: 10
++tests_engine/test_history_source_consistency.py: 4
++tests_engine/test_ibkr_paper_venue.py: 29
++tests_engine/test_ignore_trade.py: 2
++tests_engine/test_integrity.py: 5
++tests_engine/test_intelligence_collaboration.py: 31
++tests_engine/test_intelligence_collaboration_delegation.py: 6
++tests_engine/test_intelligence_collaboration_delivery_separation.py: 1
++tests_engine/test_intelligence_collaboration_integrity.py: 13
++tests_engine/test_intelligence_collaboration_semantics.py: 17
++tests_engine/test_intelligence_collaboration_state.py: 23
++tests_engine/test_intelligence_command_plane.py: 3
++tests_engine/test_intelligence_delivery.py: 8
++tests_engine/test_intelligence_delivery_competing.py: 4
++tests_engine/test_intelligence_delivery_integrity.py: 5
++tests_engine/test_intelligence_delivery_observability.py: 5
++tests_engine/test_intelligence_delivery_retry.py: 5
++tests_engine/test_intelligence_fabric.py: 22
++tests_engine/test_intelligence_fabric_integrity.py: 1
++tests_engine/test_intelligence_feed.py: 13
++tests_engine/test_intelligence_gateway.py: 32
++tests_engine/test_intelligence_gateway_review.py: 4
++tests_engine/test_intelligence_gateway_security.py: 36
++tests_engine/test_intelligence_gateway_sse.py: 10
++tests_engine/test_intelligence_gateway_transport.py: 11
++tests_engine/test_intelligence_review_regressions.py: 39
++tests_engine/test_intuition_omega.py: 47
++tests_engine/test_latency_telemetry.py: 6
++tests_engine/test_learning_fabric.py: 77
++tests_engine/test_live_latency_wiring.py: 3
++tests_engine/test_market_sources.py: 18
++tests_engine/test_market_universe.py: 44
++tests_engine/test_mcp_control.py: 9
++tests_engine/test_mcp_server.py: 33
++tests_engine/test_metrics.py: 2
++tests_engine/test_metrics_regressions.py: 13
++tests_engine/test_microstructure.py: 14
++tests_engine/test_mobile_gateway.py: 12
++tests_engine/test_model_log.py: 1
++tests_engine/test_native_subsystem_sources.py: 5
++tests_engine/test_native_validation.py: 17
++tests_engine/test_native_validation_ui.py: 1
++tests_engine/test_omnivision_admissibility.py: 18
++tests_engine/test_omnivision_bridge.py: 3
++tests_engine/test_omnivision_candidates.py: 10
++tests_engine/test_omnivision_capabilities.py: 35
++tests_engine/test_omnivision_contracts.py: 14
++tests_engine/test_omnivision_falsification.py: 12
++tests_engine/test_omnivision_hypotheses.py: 4
++tests_engine/test_omnivision_integration.py: 2
++tests_engine/test_omnivision_novelty.py: 10
++tests_engine/test_omnivision_provenance.py: 7
++tests_engine/test_omnivision_stage0_boundaries.py: 3
++tests_engine/test_omnivision_stage0_temporal.py: 3
++tests_engine/test_omnivision_stage1_integration.py: 3
++tests_engine/test_omnivision_trials.py: 24
++tests_engine/test_operator_qualification.py: 4
++tests_engine/test_orchestration.py: 6
++tests_engine/test_overview_command_center.py: 3
++tests_engine/test_pantheon_aether.py: 90
++tests_engine/test_paper_pnl.py: 50
++tests_engine/test_paper_pnl_browser.py: 2
++tests_engine/test_paper_workspace_shared_feed.py: 2
++tests_engine/test_paper_workspaces.py: 56
++tests_engine/test_paper_workspaces_runtime.py: 2
++tests_engine/test_parallax_dreamstate.py: 50
++tests_engine/test_performance_guard.py: 5
++tests_engine/test_performance_proof.py: 12
++tests_engine/test_phone_access_proxy.py: 37
++tests_engine/test_plant.py: 31
++tests_engine/test_portfolio_risk.py: 6
++tests_engine/test_possibility.py: 69
++tests_engine/test_provider_corpus.py: 39
++tests_engine/test_provider_readiness.py: 24
++tests_engine/test_qualification_receipts.py: 6
++tests_engine/test_qualification_tape.py: 25
++tests_engine/test_reference_choreography.py: 6
++tests_engine/test_research.py: 50
++tests_engine/test_research_brain_sync.py: 4
++tests_engine/test_research_service.py: 26
++tests_engine/test_restart_defaults.py: 21
++tests_engine/test_restart_persistence.py: 1
++tests_engine/test_review_fixes.py: 22
++tests_engine/test_runtime_expiry_regression.py: 2
++tests_engine/test_runtime_layout_browser.py: 3
++tests_engine/test_runtime_status.py: 12
++tests_engine/test_schwab_guard.py: 3
++tests_engine/test_shadow_evidence_events.py: 9
++tests_engine/test_shadow_twin.py: 23
++tests_engine/test_sibyl.py: 13
++tests_engine/test_slots_2_4.py: 13
++tests_engine/test_source_data_contract.py: 26
++tests_engine/test_source_reliability.py: 5
++tests_engine/test_source_watch.py: 4
++tests_engine/test_spec.py: 3
++tests_engine/test_startup_warmup_retry.py: 1
++tests_engine/test_status_public.py: 3
++tests_engine/test_subsystem_connections.py: 16
++tests_engine/test_subsystem_connections_api.py: 12
++tests_engine/test_subsystem_connections_browser.py: 12
++tests_engine/test_system_audit.py: 14
++tests_engine/test_system_index.py: 7
++tests_engine/test_temporal_integrity.py: 9
++tests_engine/test_trainers.py: 7
++tests_engine/test_unified_intelligence.py: 6
++tests_engine/test_unusual_whales_intake.py: 52
++tests_engine/test_windows_background.py: 6
++tests_engine/test_workspace_access.py: 58
++tests_engine/test_workspace_api.py: 142
++tests_engine/test_workspace_chart_routes.py: 12
++tests_engine/test_workspace_client.py: 34
++tests_engine/test_workspace_config.py: 75
++tests_engine/test_workspace_context.py: 21
++tests_engine/test_workspace_golive.py: 11
++tests_engine/test_workspace_intelligence_panels.py: 28
++tests_engine/test_workspace_intuition_adapter.py: 4
++tests_engine/test_workspace_jobs.py: 45
++tests_engine/test_workspace_market_data.py: 11
++tests_engine/test_workspace_panels.py: 41
++tests_engine/test_workspace_performance.py: 45
++tests_engine/test_workspace_performance_browser.py: 1
++tests_engine/test_workspace_performance_routes.py: 6
++tests_engine/test_workspace_power.py: 39
++tests_engine/test_workspace_power_browser.py: 16
++tests_engine/test_workspace_research_panels.py: 29
++tests_engine/test_workspace_tools.py: 11
++tests_engine/test_workspace_ui.py: 16
++tests_engine/test_workspace_universe.py: 2
++tests_engine/test_world_assets.py: 1
++tests_engine/test_world_cinema.py: 1
++tests_engine/test_world_immersion.py: 9
++tests_engine/test_world_state.py: 6
++tests_engine/test_xgb_slot1.py: 51
++tests_engine/test_yahoo_request_pacing.py: 1
+diff --git a/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt
+new file mode 100644
+index 00000000..573541ac
+--- /dev/null
++++ b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt
+@@ -0,0 +1 @@
++0
+diff --git a/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt
+new file mode 100644
+index 00000000..03a7bbe2
+--- /dev/null
++++ b/docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt
+@@ -0,0 +1,61 @@
++........................................................................ [  1%]
++........................................................................ [  3%]
++........................................................................ [  4%]
++........................................................................ [  6%]
++........................................................................ [  8%]
++...........................................ssssssssssssssssss........... [  9%]
++........................................................................ [ 11%]
++........................................................................ [ 12%]
++........................................................................ [ 14%]
++........................................................................ [ 16%]
++..................................................sss....ss..ss.....s... [ 17%]
++........................................................................ [ 19%]
++........................................................................ [ 20%]
++.................................................................. [ 22%]
++...................................................s..s................. [ 23%]
++.........ss............................................................. [ 25%]
++..................................................s............sssssssss [ 27%]
++ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 28%]
++sssssssssssssssssssssss...........sss................................... [ 30%]
++........................................................................ [ 31%]
++........................................................................ [ 33%]
++........sss.sssss....................................................... [ 35%]
++........................................................................ [ 36%]
++.......................................................s................ [ 38%]
++........................................................................ [ 39%]
++........................................................................ [ 41%]
++........................................................................ [ 43%]
++........................................................................ [ 44%]
++............................................................................................................................................................. [ 48%]
++........................................................................ [ 49%]
++........................................................................ [ 51%]
++........................................................................ [ 53%]
++........................................................................ [ 54%]
++........................................................................ [ 56%]
++........................................................................ [ 57%]
++........................................................................ [ 59%]
++........................................................................ [ 61%]
++........................................................................ [ 62%]
++........................................................................ [ 64%]
++........................................................................ [ 65%]
++........................................................................ [ 67%]
++........................................................................ [ 69%]
++........................................................................ [ 70%]
++................s....................................................... [ 72%]
++.....................................................................ss. [ 73%]
++........................................................................ [ 75%]
++........................................................................ [ 77%]
++s.........................................sss........................... [ 78%]
++............................................................................................s... [ 80%]
++..................ssssssssssssss........................................ [ 82%]
++..........................................s.ssss.s...................... [ 83%]
++........................................................................ [ 85%]
++........................................................................ [ 87%]
++s.....ss.......s........................................................ [ 88%]
++........................................................................ [ 90%]
++........................................................................ [ 91%]
++........................................................................ [ 93%]
++........................................................................ [ 95%]
++............s.............................................ssssssssssssss [ 96%]
++ss...........................s.......................................ss. [ 98%]
++.........................................................sssss.s..sssss. [100%]
+diff --git a/docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md b/docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md
+new file mode 100644
+index 00000000..42bbdcad
+--- /dev/null
++++ b/docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md
+@@ -0,0 +1,275 @@
++# ICARUS whole-repository audit — Codex handoff
++
++Status: **COMPLETE on an isolated local branch — LOCAL_MIRROR_ONLY, relay required.**
++Audience: the Codex lead or any next ICARUS worker continuing from this audit.
++
++## Start here
++
++Read, in this order:
++
++1. `AGENTS.md` — federation rules, provider ownership, execution boundary and
++   the mandatory coordination bus.
++2. `docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md` — the full audit record,
++   subsystem coverage, every repair and the residual blockers.
++3. `docs/audits/DATA_PROVIDER_READINESS_20261201.md` — the preceding DATA
++   provider-readiness audit that this whole-repository pass builds on.
++4. This handoff — exact state, access instructions, verification commands and
++   the continuation checklist.
++5. `coordination/bus/HANDOFF.md` — the relay digest and role-specific notes.
++6. `coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json`
++   and `coordination/bus/summaries/freebuff-20261201-data-worker-1.json` —
++   machine-readable completion evidence.
++
++Canonical bus: `reppiks490/icarus-owner-actions`. It is **not writable from this
++workspace**. Everything under `coordination/bus/` is a validated local mirror;
++the lead must relay it. Do not present these records as already published to
++the canonical bus.
++
++## One-paragraph result
++
++A three-pass, whole-repository audit of the ICARUS federation was completed from
++creation history and architecture through data/evidence invariants and test
++quality. The work preserved `EXECUTION_AUTHORIZED=False`,
++`PRODUCTION_DECISION_AUTHORIZED=False`, the live-arming prohibition, provider
++ownership, `STANDBY_PREFERRED_OWNER`, bounded failover and the no-credential-copy
++rule. Concrete offline-testable defects were repaired at the bridge trust
++boundary, the unauthenticated dashboard projection, Evidence Lab status/read
++handling, GitHub-backed receipt readers, chart CSV ingestion, plant download
++settlement, preview/admin body handling and Windows test portability. The final
++run on the audited code commit is green: **4,285 passed, 210 skipped, 0 failed of 4,495
++collected**, with only the optional Chromium-dependent browser file excluded.
++
++## Exact repository state
++
++| Item | Value |
++| --- | --- |
++| Worktree used for the audit | `C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40` |
++| Branch | `freebuff/icarus-data-readiness-audit` (never `main`) |
++| Audit base | `47c1ab68` — `Reconcile collection receipts with catalog provenance` |
++| First audit commit | `92e68e6f` — `Complete ICARUS data readiness audit hardening` |
++| Final audited code commit | `ea4a79d2` — `Harden authenticated alert projection and dashboard escaping` |
++| Full SHA of audited code | `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682` |
++| Documentation package commit | `a3742b29` — `Document the ICARUS audit and publish a Codex handoff` |
++| Branch tip | run `git log -1 --oneline`; later evidence/export commits follow the documentation package |
++| Transportable export | `docs/handoffs/icarus-whole-repo-audit-20261203.patch` — a single `git diff` from `47c1ab68`; apply with `git apply --index` in a clean checkout at that base |
++| Remote | no Git remote is configured in this worktree; the branch is local and was not pushed or merged |
++| Reserved files | `pyproject.toml`, `.github/workflows/test.yml`, `LICENSE.md`, `README.md` were not modified |
++| Execution state | live arming disabled; no provider call, credential use, merge, push or canonical-bus write |
++
++If Codex is running against this same workspace, use the worktree and branch
++above. If it is running elsewhere, the export patch can be copied to a clean
++checkout of `47c1ab68` and applied with
++`git apply --index < icarus-whole-repo-audit-20261203.patch` after copying the
++file to `docs/handoffs/icarus-whole-repo-audit-20261203.patch` in that checkout.
++The patch preserves the audited content but not the commit objects; use the
++branch in this worktree when commit history is required. The export patch does
++not include itself. This handoff makes no claim that a remote contains the
++branch; the audit did not authorize or perform a push.
++
++## What was audited
++
++- **Creation history and architecture:** 4,827 commits from `312ff258` on
++  2026-09-20 through 2026-12-02; 6,062 files, 589 Python files and 165,615
++  Python lines at audit start.
++- **Pass 1, trust boundaries:** package boundaries, bridge HTTP/auth/journal
++  paths, futures gates, plant/control surfaces, workspace routing, dashboards
++  and remote-sync transports.
++- **Pass 2, data and evidence:** provider ownership/standby behavior, corpus
++  provenance, Evidence Lab receipts, run-status classification, CSV/chart
++  ingestion and fail-closed evidence semantics.
++- **Pass 3, tests and quality:** collected test inventory, focused regressions,
++  Windows path portability, dashboard source checks and a final full-suite run.
++
++`No change` in the audit record means the surface was inspected and no defect
++worth a risky edit was confirmed in this pass. It is not a claim that no future
++improvement exists.
++
++## Repairs Codex should know about
++
++Full defects, regressions and rationale are in the audit record. The bounded
++changes are:
++
++### Bridge trust boundary
++
++- Malformed webhook bodies no longer log the supplied secret; only source,
++  error text and body length are logged.
++- Webhook, admin-simulation and preview bodies are capped at 1 MB (preview also
++  rejects bad/negative/oversized `Content-Length`).
++- Admin bearer parsing requires the strict `Bearer` scheme and uses
++  `hmac.compare_digest`.
++- Forwarded client headers are trusted only when the actual peer is loopback.
++- JSON `event="text"` requires the configured webhook secret. Bare TradingView
++  `alert()` text has no secret field; it is journaled for admin review but
++  filtered from `/status/public`.
++- Authentication provenance is persisted in the real
++  `alerts.authenticated` column. Legacy/client `raw` metadata cannot promote an
++  alert. Pre-migration text rows default to private.
++- Public alert projection is one `Journal.recent_public_alerts` method shared by
++  the bridge and preview. It pages through history, tolerates malformed
++  metadata and handles non-positive limits.
++- Default bind is loopback; non-loopback bind or an actually started tunnel is
++  refused while placeholder secrets are configured.
++- `Journal.update_order` accepts only a whitelist of mutable column names.
++
++### Dashboard rendering
++
++- Alert-, position-, quote- and order-derived fields are escaped before being
++  interpolated into `innerHTML`; this covers the alert table, ladders, resting
++  orders, paper orders, gap rows, position/exposure summary, quote keys and log
++  levels. The dashboard stores an admin token in browser storage, so these were
++  treated as security fixes, not cosmetic ones.
++
++### Evidence and ingestion
++
++- Evidence Lab: any `RUN_STATUS != RUN_PERSISTED`, including missing/failed
++  heartbeat, degrades instead of showing green; remote receipts are capped at
++  8 MB.
++- Brain and Evolution remote reads are capped at 16 MB.
++- Chart CSV reads are capped at 64 MB before decoding.
++- Plant downloads apply the settle window only when it is positive, so a
++  clock-ahead mtime does not skip a file with a zero settle window.
++- Shared placeholder-secret detection backs the CLI, doctor and public status
++  view.
++
++### Portability and records
++
++- Windows coordination-bus tests use POSIX-normalized relative paths and `/`
++  index entries.
++- Symlink-rejection tests skip only when the runner cannot create the fixture
++  symlink; supported runners still exercise the behavior.
++- Coordination records, this handoff, the audit document and the validated
++  `LOCAL_MIRROR_ONLY` index were kept in sync.
++
++## Verification evidence
++
++Final full-suite command:
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest tests_engine tests/test_provider_corpus_intake.py \
++  -q --ignore=tests_engine/test_workspace_dashboard_browser.py
++```
++
++Result on audited code commit `ea4a79d2`: **4,285 passed, 210 skipped, 0 failed;
++4,495 collected; exit 0.** The preserved evidence at
++`docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt`
++contains 4,285 `.` markers and 210 `s` markers; the preserved
++`..._collect_only.txt` independently sums to 4,495 test items. The COMPLETE
++record keeps its historical timestamp; the
++`20261203T013313Z-update-final-audit-evidence` event is the final verification
++timestamp. The initial collection was 4,581 including the optional
++88-item Playwright file; 4,581 - 88 = 4,493, and the final count includes two
++added bridge regressions (4,493 + 2 = 4,495). The browser file was not run and
++is not counted as passing. The documentation commit `a3742b29` changed no code;
++after it, the focused bridge, dashboard-JavaScript and coordination-bus suites
++were rerun green.
++
++Additional checks:
++
++- `compileall` passed for every changed first-party module and test.
++- Focused bridge, dashboard-JavaScript and coordination-bus suites exited 0.
++- The preview body-cap branch was source-reviewed; the committed admin
++  `/admin/simulate` regression covers that endpoint, not the preview handler.
++- `git diff --check` passed.
++- Migration smoke check: opening a pre-column alerts database added
++  `alerts.authenticated` with default `0`; a legacy text row remained private
++  (`column 0 public []`).
++- Environment: project `.venv` Python 3.11.9 with `.[dev,bridge,ml]`,
++  `cryptography>=44,<47`, pandas and optional `databento 0.92.0`.
++  `PYTHONTZPATH` points at the venv's `tzdata/zoneinfo` so the Python 3.10
++  `-S` restart rehearsal can resolve `America/New_York`.
++
++Reproduction:
++
++```bash
++cd C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40
++.venv/Scripts/python.exe -m compileall -q icarus_bridge icarus_engine tests_engine
++.venv/Scripts/python.exe -m pytest \
++  tests_engine/test_bridge.py \
++  tests_engine/test_evidence_lab_sync.py \
++  tests_engine/test_bars.py \
++  tests_engine/test_brain_sync.py \
++  tests_engine/test_evolution_sync.py \
++  tests_engine/test_dashboard_js.py \
++  tests_engine/test_coordination_bus_records.py -q
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest tests_engine tests/test_provider_corpus_intake.py \
++  --ignore=tests_engine/test_workspace_dashboard_browser.py -q
++```
++
++The full suite takes roughly 20 minutes on this machine. Its pytest progress
++summary line may be absent in redirected output; use the exit status, the
++marker counts and `--collect-only` as above, or rerun without redirection.
++
++## Codex continuation checklist
++
++1. Run `git status -sb`, `git log -1 --oneline` and `git rev-parse HEAD` in the
++   worktree. Confirm the branch is
++   `freebuff/icarus-data-readiness-audit`, then read the audit and
++   documentation commits (`92e68e6f`, `ea4a79d2`, the docs package, and the
++   final evidence/export commit at the tip).
++2. Read the audit record and this handoff before touching code. Read the
++   canonical-bus instructions and preserve `LOCAL_MIRROR_ONLY` while the bus is
++   unwritable.
++3. Do not reinterpret paper/shadow connectivity as live authorization. Do not
++   arm live brokers, copy credentials, call providers or merge to `main` as
++   part of reviewing this audit.
++4. If relaying, copy the claim/complete events, `HANDOFF.md`, summary and the
++   audit/handoff documents into the canonical bus under the lead's authority,
++   then record the relay separately.
++5. If changing any repaired surface, rerun the focused suite that owns it and
++   then the full suite. If a new dashboard field is added, escape it before
++   rendering; the dashboard is not a trusted HTML sink.
++6. If changing the journal schema, preserve the additive migration pattern and
++   keep pre-migration text alerts private unless an explicit, reviewed
++   migration says otherwise.
++7. Check the optional Playwright suite in an environment that actually has
++   Chromium before claiming browser coverage.
++
++## Explicit blockers and unverified surfaces
++
++- Canonical coordination bus write is unavailable here; relay is required.
++- External provider credentials, Intrinio authentication, vendor terms of
++  service and Databento entitlement remain external. No provider was called.
++- The optional Playwright dashboard suite was not executed (no Chromium), so
++  browser-level interaction coverage is unverified.
++- Unprivileged Windows symlink creation was unavailable; those tests skip only
++  on that specific limitation.
++- `provider_corpus.consume_context` trusts the caller-supplied
++  `source_blob_sha`; the documented contract is that it comes from the
++  authenticated repository transport. The API does not receive the bytes and
++  therefore cannot independently re-hash them.
++- Databento corpus manifest timestamp semantics are `bar_open_utc`; it is
++  historical context, not a contract-level gap-free execution tape.
++- `/status/public` intentionally exposes account, position and alert state for
++  the local dashboard. It remains unauthenticated; use loopback and the tunnel
++  secret guard.
++- The branch is local-only and was not pushed. Codex must use the same worktree
++  or obtain an owner-authorized export.
++
++## Evidence map
++
++| Path | Purpose |
++| --- | --- |
++| `docs/audits/ICARUS_WHOLE_REPO_AUDIT_20261202.md` | Main audit record: scope, coverage, repairs, residuals, reproduction |
++| `docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md` | This Codex-facing state/access handoff |
++| `coordination/bus/HANDOFF.md` | Relay digest and role notes |
++| `coordination/bus/INDEX.json` | Validated local-mirror index |
++| `coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json` | Claim record |
++| `coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json` | Original completion record (keeps its original timestamp) |
++| `coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json` | Post-completion UPDATE with final audited code commit, counts, reconciliation and export/file references |
++| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_progress.txt` | Raw final pytest progress: 4,285 `.` and 210 `s` markers |
++| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt` | Independent collect-only sum: 4,495 items |
++| `docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt` | Full-suite exit status `0` |
++| `docs/handoffs/icarus-whole-repo-audit-20261203.patch` | Transportable single-diff export from base `47c1ab68` |
++| `coordination/bus/summaries/freebuff-20261201-data-worker-1.json` | Machine-readable summary and blockers |
++| `coordination/bus/sessions/freebuff-20261201-data-worker-1.json` | Session identity and capabilities |
++| `tests_engine/test_bridge.py` | Bridge/auth/public/dashboard regressions |
++| `tests_engine/test_evidence_lab_sync.py` | Evidence Lab status/read cap regressions |
++| `tests_engine/test_brain_sync.py`, `tests_engine/test_evolution_sync.py` | Remote-read cap regressions |
++| `tests_engine/test_bars.py` | Chart CSV bound regression |
++| `tests_engine/test_plant.py` | Download settle-window regression |
++| `tests_engine/test_coordination_bus_records.py` | Local-mirror schema/index validation |
++
++Execution remains unauthorized. This handoff is evidence and access
++documentation, not an instruction to trade, deploy, publish or merge.
+diff --git a/icarus_bridge/cli.py b/icarus_bridge/cli.py
+index 3b801461..381a6040 100644
+--- a/icarus_bridge/cli.py
++++ b/icarus_bridge/cli.py
+@@ -20,7 +20,7 @@ from typing import Optional
+ 
+ from icarus_engine import brand
+ from icarus_engine.process_launch import background_kwargs
+-from .config import Settings
++from .config import DEFAULT_ADMIN_TOKENS, DEFAULT_WEBHOOK_SECRETS, Settings
+ 
+ 
+ # ──────────────────────────────────────────────────────────────────────
+@@ -94,14 +94,19 @@ def cmd_serve(args: argparse.Namespace) -> int:
+         cfg.port = args.port
+     if args.mode:
+         cfg.execution_mode = args.mode
++    defaults = cfg.uses_default_secrets()
++    if defaults and cfg.host not in ("127.0.0.1", "localhost", "::1"):
++        print("  [X] refusing a non-loopback bind with default WEBHOOK_SECRET/ADMIN_TOKEN")
++        print("      set both values in .env, or keep HOST=127.0.0.1")
++        return 2
+     app = create_app(cfg)
+ 
+     print(f"\nICARUS Bridge  mode={cfg.execution_mode}  broker={getattr(app.state.broker, 'name', '?')}  port={cfg.port}")
+     print(f"  dashboard : http://127.0.0.1:{cfg.port}/")
+     print(f"  webhook   : http://127.0.0.1:{cfg.port}/webhook  (local - TradingView needs the tunnel URL below)")
+-    if cfg.webhook_secret in ("", "change-me"):
++    if cfg.webhook_secret in DEFAULT_WEBHOOK_SECRETS:
+         print("  [!] WEBHOOK_SECRET is the default - set a real one in .env before exposing this")
+-    if cfg.admin_token in ("", "change-me-too"):
++    if cfg.admin_token in DEFAULT_ADMIN_TOKENS:
+         print("  [!] ADMIN_TOKEN is the default - set a real one in .env")
+ 
+     def on_url(url: str) -> None:
+@@ -110,6 +115,11 @@ def cmd_serve(args: argparse.Namespace) -> int:
+         print(f"\n  * PUBLIC WEBHOOK URL -> {url}/webhook\n    paste this into the TradingView alert's Webhook URL box\n")
+ 
+     proc = start_tunnel(args.tunnel, cfg.port, on_url)
++    if proc and defaults:
++        proc.terminate()
++        print("  [X] refusing to expose the bridge with default WEBHOOK_SECRET/ADMIN_TOKEN")
++        print("      set both values in .env, then retry --tunnel")
++        return 2
+     try:
+         uvicorn.run(app, host=cfg.host, port=cfg.port, log_level="info", access_log=False)
+     finally:
+@@ -139,9 +149,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
+ 
+     # config
+     check("EXECUTION_MODE", True, cfg.execution_mode)
+-    _DEFAULT = ("", "change-me", "change-me-too", "replace-me", "replace-me-too")
+-    check("WEBHOOK_SECRET set", cfg.webhook_secret not in _DEFAULT, "default value - change it", warn=True)
+-    check("ADMIN_TOKEN set", cfg.admin_token not in _DEFAULT, "default value - change it", warn=True)
++    check("WEBHOOK_SECRET set", cfg.webhook_secret not in DEFAULT_WEBHOOK_SECRETS, "default value - change it", warn=True)
++    check("ADMIN_TOKEN set", cfg.admin_token not in DEFAULT_ADMIN_TOKENS, "default value - change it", warn=True)
+     check("Alpaca keys present", bool(cfg.alpaca_api_key and cfg.alpaca_secret_key),
+           "ALPACA_API_KEY / ALPACA_SECRET_KEY missing in .env", warn=(cfg.execution_mode == "shadow"))
+     check("symbol map has NQ1!", "NQ1!" in cfg.symbol_map, str(cfg.symbol_map.get("NQ1!")))
+diff --git a/icarus_bridge/config.py b/icarus_bridge/config.py
+index d9d83f48..45d824c4 100644
+--- a/icarus_bridge/config.py
++++ b/icarus_bridge/config.py
+@@ -76,6 +76,11 @@ def _symbol_map(v: str | None) -> Dict[str, str]:
+     return out
+ 
+ 
++MAX_REQUEST_BODY_BYTES = 1_000_000
++DEFAULT_WEBHOOK_SECRETS = frozenset({"", "change-me", "replace-me"})
++DEFAULT_ADMIN_TOKENS = frozenset({"", "change-me", "change-me-too", "replace-me", "replace-me-too"})
++
++
+ @dataclass
+ class Settings:
+     # ── Alpaca ──
+@@ -84,7 +89,8 @@ class Settings:
+     alpaca_paper: bool = True
+ 
+     # ── HTTP ──
+-    host: str = "0.0.0.0"
++    # Keep the default on loopback; exposing the bridge requires an explicit HOST.
++    host: str = "127.0.0.1"
+     port: int = 8787
+     webhook_secret: str = "change-me"
+     admin_token: str = "change-me-too"
+@@ -123,7 +129,7 @@ class Settings:
+             alpaca_api_key=e("ALPACA_API_KEY", ""),
+             alpaca_secret_key=e("ALPACA_SECRET_KEY", ""),
+             alpaca_paper=_bool(e("ALPACA_PAPER"), True),
+-            host=e("HOST", "0.0.0.0"),
++            host=e("HOST", "127.0.0.1"),
+             port=_int(e("PORT"), 8787),
+             webhook_secret=e("WEBHOOK_SECRET", "change-me"),
+             admin_token=e("ADMIN_TOKEN", "change-me-too"),
+@@ -153,11 +159,15 @@ class Settings:
+             s.sizing_mode = "notional"
+         return s
+ 
++    def uses_default_secrets(self) -> bool:
++        return (self.webhook_secret in DEFAULT_WEBHOOK_SECRETS
++                or self.admin_token in DEFAULT_ADMIN_TOKENS)
++
+     def public_dict(self) -> dict:
+         """Config view safe to show in the dashboard / MCP (no secrets)."""
+         d = self.__dict__.copy()
+         d["alpaca_api_key"] = ("set" if self.alpaca_api_key else "MISSING")
+         d["alpaca_secret_key"] = ("set" if self.alpaca_secret_key else "MISSING")
+-        d["webhook_secret"] = ("set" if self.webhook_secret not in ("", "change-me") else "DEFAULT — change it")
+-        d["admin_token"] = ("set" if self.admin_token not in ("", "change-me-too") else "DEFAULT — change it")
++        d["webhook_secret"] = ("set" if self.webhook_secret not in DEFAULT_WEBHOOK_SECRETS else "DEFAULT — change it")
++        d["admin_token"] = ("set" if self.admin_token not in DEFAULT_ADMIN_TOKENS else "DEFAULT — change it")
+         return d
+diff --git a/icarus_bridge/dashboard.html b/icarus_bridge/dashboard.html
+index 0faf6571..dbbfd498 100644
+--- a/icarus_bridge/dashboard.html
++++ b/icarus_bridge/dashboard.html
+@@ -344,11 +344,11 @@ function ladder(sym, st, pos, quote) {
+   const marks = lv.map(([k,v,c]) => k==='now' ? `<line x1="16" x2="${W-16}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="2"/><circle cx="${W-16}" cy="${y(v)}" r="4.5" fill="${c}" stroke="var(--surface-2)" stroke-width="2"/><text x="${W-26}" y="${y(v)-6}" text-anchor="end" font-size="11" fill="var(--ink)">${fmt(v,2)}</text>`
+     : `<line x1="16" x2="${W-40}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-width="1.5" stroke-dasharray="${k==='entry'?'3 3':'0'}"/><text x="18" y="${y(v)-4}" font-size="10.5" fill="var(--muted)">${k} ${fmt(v,2)}</text>`).join('');
+   const unreal = pos ? pos.unrealized_pl : null; const dist = quote && stop ? ((quote-stop)/quote*100*sgn).toFixed(2)+'% to stop' : '';
+-  return `<div class="ladder"><div class="meta"><b>${sym} <span class="chip ${st.system||'OTHER'}">${st.system||''}</span></b>
+-    <div class="q ${long?'pos':'neg'}">${pos? (pos.qty>0?'+':'')+pos.qty : '0'} <span class="small muted">sh</span></div>
++  return `<div class="ladder"><div class="meta"><b>${esc(sym)} <span class="chip ${esc(st.system||'OTHER')}">${esc(st.system||'')}</span></b>
++    <div class="q ${long?'pos':'neg'}">${pos? (pos.qty>0?'+':'')+esc(pos.qty) : '0'} <span class="small muted">sh</span></div>
+     <div>${long?'LONG':'SHORT'} · avg ${fmt(entry,2)}</div>
+     <div class="${(unreal||0)>=0?'pos':'neg'}">${unreal!=null? (unreal>=0?'+':'')+fmt$(unreal,2) : ''}</div>
+-    <div class="muted small">${st.stop_tag ? 'stop: '+st.stop_tag : ''} ${dist}</div></div>
++    <div class="muted small">${st.stop_tag ? 'stop: '+esc(st.stop_tag) : ''} ${dist}</div></div>
+     <svg viewBox="0 0 ${W} ${H}" height="${H}"><line x1="16" x2="16" y1="8" y2="${H-8}" stroke="var(--grid)"/>${marks}</svg></div>`;
+ }
+ 
+@@ -380,7 +380,7 @@ function render(d) {
+   $('#dayDate').textContent = d.day_start_date || '';
+   $('#equity').textContent = fmt$(acct.equity, 2); $('#bp').textContent = fmt$(acct.buying_power, 0);
+   const unreal = (d.positions||[]).reduce((s,p)=>s+(p.unrealized_pl||0),0); $('#unreal').textContent = (d.positions||[]).length ? (unreal>=0?'+':'')+fmt$(unreal,2) : '—'; $('#unreal').className = 'v tnum ' + (unreal>=0?'pos':'neg');
+-  const expo = (d.positions||[]).reduce((s,p)=>s+Math.abs(p.market_value||0),0); $('#exposure').innerHTML = expo ? fmt$(expo,0) + `<small>${(d.positions||[]).map(p=>p.symbol+' '+(p.qty>0?'+':'')+p.qty).join(', ')}</small>` : 'flat';
++  const expo = (d.positions||[]).reduce((s,p)=>s+Math.abs(p.market_value||0),0); $('#exposure').innerHTML = expo ? fmt$(expo,0) + `<small>${(d.positions||[]).map(p=>esc(p.symbol)+' '+(p.qty>0?'+':'')+esc(p.qty)).join(', ')}</small>` : 'flat';
+   // pipeline tiles
+   const c = d.counts_today || {}, bs = c.by_status || {}; const tot = Object.values(bs).reduce((a,b)=>a+b,0);
+   const ex = (bs.executed||0)+(bs.partial||0), er = (bs.error||0)+(bs.skipped_risk||0), sk = tot-ex-er;
+@@ -394,23 +394,23 @@ function render(d) {
+   // ladders
+   const stMap = d.symbol_state || {}; const posMap = Object.fromEntries((d.positions||[]).map(p=>[p.symbol,p]));
+   const syms = new Set([...Object.keys(stMap).filter(s=>stMap[s]&&Object.keys(stMap[s]).length), ...Object.keys(posMap)]);
+-  $('#ladders').innerHTML = syms.size ? [...syms].map(s => ladder(s, stMap[s]||{}, posMap[s], (d.quotes||{})[s])).join('') : `<div class="empty">Flat. Quotes: ${Object.entries(d.quotes||{}).filter(([k,v])=>v).map(([k,v])=>k+' '+fmt(v,2)).join(' · ') || '—'}</div>`;
++  $('#ladders').innerHTML = syms.size ? [...syms].map(s => ladder(s, stMap[s]||{}, posMap[s], (d.quotes||{})[s])).join('') : `<div class="empty">Flat. Quotes: ${Object.entries(d.quotes||{}).filter(([k,v])=>v).map(([k,v])=>esc(k)+' '+fmt(v,2)).join(' · ') || '—'}</div>`;
+   // resting orders
+   const flat = []; (d.open_orders||[]).forEach(o => { flat.push(o); (o.legs||[]).forEach(l => flat.push({...l, kind:'↳ '+l.kind})); });
+-  $('#oo tbody').innerHTML = flat.map(o => `<tr><td>${o.kind}</td><td class="side ${o.side}">${o.side}</td><td class="tnum">${o.qty}</td><td class="tnum">${fmt(o.stop_price)}</td><td class="tnum">${fmt(o.limit_price)}</td><td><span class="st ${o.status}">${o.status}</span></td></tr>`).join('') || '<tr><td colspan=6 class="empty">none resting</td></tr>';
++  $('#oo tbody').innerHTML = flat.map(o => `<tr><td>${esc(o.kind)}</td><td class="side ${esc(o.side)}">${esc(o.side)}</td><td class="tnum">${esc(o.qty)}</td><td class="tnum">${fmt(o.stop_price)}</td><td class="tnum">${fmt(o.limit_price)}</td><td><span class="st ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('') || '<tr><td colspan=6 class="empty">none resting</td></tr>';
+   // alerts
+-  $('#alerts tbody').innerHTML = (d.alerts||[]).map(a => `<tr class="${!first && !seenAlerts.has(a.id) ? 'new':''}"><td class="tnum">${tm(a.received_at)}</td><td><span class="chip ${a.system||'OTHER'}">${a.system||a.event}</span></td><td>${esc(a.ticker)}<span class="muted">→${esc(a.symbol||'?')}</span></td><td class="side ${a.action}">${a.action||a.event} ${a.contracts??''}</td><td>${esc(a.order_id)} <span class="muted">${esc(a.comment)}</span></td><td class="tnum">${fmt(a.order_price,2)}</td><td class="tnum">${a.position_size??''}</td><td><span class="st ${a.status}">${a.status}</span></td><td class="muted" title="${esc(a.note)}">${esc((a.note||'').slice(0,60))}</td></tr>`).join('') || '<tr><td colspan=9 class="empty">No alerts yet. Send one with <code>icarus-bridge test-alert</code> or the Controls → Sim buttons.</td></tr>';
++  $('#alerts tbody').innerHTML = (d.alerts||[]).map(a => `<tr class="${!first && !seenAlerts.has(a.id) ? 'new':''}"><td class="tnum">${tm(a.received_at)}</td><td><span class="chip ${esc(a.system||'OTHER')}">${esc(a.system||a.event)}</span></td><td>${esc(a.ticker)}<span class="muted">→${esc(a.symbol||'?')}</span></td><td class="side ${esc(a.action)}">${esc(a.action||a.event)} ${esc(a.contracts??'')}</td><td>${esc(a.order_id)} <span class="muted">${esc(a.comment)}</span></td><td class="tnum">${fmt(a.order_price,2)}</td><td class="tnum">${esc(a.position_size??'')}</td><td><span class="st ${esc(a.status)}">${esc(a.status)}</span></td><td class="muted" title="${esc(a.note)}">${esc((a.note||'').slice(0,60))}</td></tr>`).join('') || '<tr><td colspan=9 class="empty">No alerts yet. Send one with <code>icarus-bridge test-alert</code> or the Controls → Sim buttons.</td></tr>';
+   (d.alerts||[]).forEach(a => seenAlerts.add(a.id));
+   $('#lastAlert').textContent = 'last ' + age(d.last_alert_age_sec);
+   // orders
+-  $('#orders tbody').innerHTML = (d.orders||[]).map(o => `<tr class="${!first && !seenOrders.has(o.id)?'new':''}"><td class="tnum">${tm(o.ts)}</td><td>${o.symbol}</td><td class="side ${o.side}">${o.side}</td><td class="tnum">${o.qty}</td><td>${o.kind}</td><td>${o.purpose}</td><td class="tnum">${fmt(o.stop_price)}</td><td class="tnum">${fmt(o.fill_price)}</td><td><span class="st ${o.status}">${o.status}</span></td></tr>`).join('') || '<tr><td colspan=9 class="empty">no paper orders yet</td></tr>';
++  $('#orders tbody').innerHTML = (d.orders||[]).map(o => `<tr class="${!first && !seenOrders.has(o.id)?'new':''}"><td class="tnum">${tm(o.ts)}</td><td>${esc(o.symbol)}</td><td class="side ${esc(o.side)}">${esc(o.side)}</td><td class="tnum">${esc(o.qty)}</td><td>${esc(o.kind)}</td><td>${esc(o.purpose)}</td><td class="tnum">${fmt(o.stop_price)}</td><td class="tnum">${fmt(o.fill_price)}</td><td><span class="st ${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('') || '<tr><td colspan=9 class="empty">no paper orders yet</td></tr>';
+   (d.orders||[]).forEach(o => seenOrders.add(o.id));
+   // gap
+   barChart($('#latChart'), (d.gap&&d.gap.latency)||[], {fmtV:v=>v.toFixed(2), unit:'s'});
+   barChart($('#slipChart'), (d.gap&&d.gap.slippage_bps)||[], {diverging:true, fmtV:v=>v.toFixed(1), unit:''});
+-  $('#gap tbody').innerHTML = ((d.gap&&d.gap.rows)||[]).map(r => `<tr><td class="tnum">${tm(r.received_at)}</td><td class="side ${r.action}">${r.action} ${r.order_id}</td><td class="tnum">${fmt(r.proxy_quote,2)}</td><td class="tnum">${fmt(r.paper_fill_avg,2)}</td><td class="tnum ${r.slippage_bps>0?'neg':'pos'}">${r.slippage_bps!=null?(r.slippage_bps>=0?'+':'')+r.slippage_bps.toFixed(1):'—'}</td><td class="tnum">${r.latency_sec!=null?r.latency_sec.toFixed(2)+'s':'—'}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no pairs yet</td></tr>';
++  $('#gap tbody').innerHTML = ((d.gap&&d.gap.rows)||[]).map(r => `<tr><td class="tnum">${tm(r.received_at)}</td><td class="side ${esc(r.action)}">${esc(r.action)} ${esc(r.order_id)}</td><td class="tnum">${fmt(r.proxy_quote,2)}</td><td class="tnum">${fmt(r.paper_fill_avg,2)}</td><td class="tnum ${r.slippage_bps>0?'neg':'pos'}">${r.slippage_bps!=null?(r.slippage_bps>=0?'+':'')+r.slippage_bps.toFixed(1):'—'}</td><td class="tnum">${r.latency_sec!=null?r.latency_sec.toFixed(2)+'s':'—'}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no pairs yet</td></tr>';
+   // log
+-  $('#log').innerHTML = (d.log||[]).map(l => `<div class="${l.level}">${tm(l.ts)} ${l.level.padEnd(5)} ${esc(l.msg)}</div>`).join('');
++  $('#log').innerHTML = (d.log||[]).map(l => `<div class="${esc(l.level)}">${tm(l.ts)} ${esc(l.level.padEnd(5))} ${esc(l.msg)}</div>`).join('');
+   $('#uptime').textContent = `up ${age(d.uptime_sec).replace(' ago','')} · ${d.public_url ? d.public_url + '/webhook' : 'no tunnel'}`;
+   first = false;
+ }
+diff --git a/icarus_bridge/executor.py b/icarus_bridge/executor.py
+index e56d6e28..dc3418e4 100644
+--- a/icarus_bridge/executor.py
++++ b/icarus_bridge/executor.py
+@@ -179,7 +179,7 @@ class ExecutionEngine:
+                 # stop updates carry the system + side; resolve symbol from the last mapped ticker
+                 symbol = self.journal.get_state("last_symbol")
+             a = alert.to_dict()
+-            a["raw"] = dict(alert.raw, _dedup_key=alert.dedup_key(), _simulated=simulated)
++            a["raw"] = dict(a["raw"], _dedup_key=alert.dedup_key(), _simulated=simulated)
+ 
+             # de-dup (TradingView can re-fire on reconnects)
+             if alert.dedup_key() in self.journal.recent_dedup_keys(self.cfg.dedup_window_sec) and not simulated:
+diff --git a/icarus_bridge/journal.py b/icarus_bridge/journal.py
+index eb0e7ef2..29f30b8b 100644
+--- a/icarus_bridge/journal.py
++++ b/icarus_bridge/journal.py
+@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS alerts (
+   action TEXT, contracts REAL, order_id TEXT, comment TEXT,
+   order_price REAL, position_size REAL, market_position TEXT,
+   tv_time TEXT, meta TEXT, raw TEXT,
+-  status TEXT, note TEXT
++  status TEXT, note TEXT, authenticated INTEGER NOT NULL DEFAULT 0
+ );
+ CREATE TABLE IF NOT EXISTS orders (
+   id INTEGER PRIMARY KEY AUTOINCREMENT,
+@@ -44,6 +44,13 @@ CREATE INDEX IF NOT EXISTS idx_orders_ts ON orders(ts);
+ CREATE INDEX IF NOT EXISTS idx_log_ts ON log(ts);
+ """
+ 
++# update_order() accepts only known mutable order columns. Building SQL from
++# arbitrary **kwargs keys would turn a future caller mistake into injection.
++_ORDER_UPDATE_COLUMNS = frozenset({
++    "symbol", "side", "qty", "kind", "limit_price", "stop_price",
++    "broker_order_id", "status", "filled_qty", "fill_price", "purpose", "note",
++})
++
+ 
+ class Journal:
+     def __init__(self, path: str = "icarus_bridge.db"):
+@@ -56,7 +63,10 @@ class Journal:
+             self._conn.execute("PRAGMA synchronous=NORMAL")
+             self._conn.executescript(SCHEMA)
+             # migrations for databases created before these columns existed
+-            for stmt in ("ALTER TABLE alerts ADD COLUMN proxy_quote REAL",):
++            for stmt in (
++                "ALTER TABLE alerts ADD COLUMN proxy_quote REAL",
++                "ALTER TABLE alerts ADD COLUMN authenticated INTEGER NOT NULL DEFAULT 0",
++            ):
+                 try:
+                     self._conn.execute(stmt)
+                 except sqlite3.OperationalError:
+@@ -78,12 +88,13 @@ class Journal:
+                   proxy_quote: Optional[float] = None) -> int:
+         return self._exec(
+             """INSERT INTO alerts(received_at,event,ticker,symbol,system,action,contracts,order_id,comment,
+-               order_price,position_size,market_position,tv_time,meta,raw,status,note,proxy_quote)
+-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
++               order_price,position_size,market_position,tv_time,meta,raw,status,note,proxy_quote,authenticated)
++               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+             (a.get("received_at", time.time()), a.get("event"), a.get("ticker"), symbol, a.get("system"),
+              a.get("action"), a.get("contracts"), a.get("order_id"), a.get("comment"),
+              a.get("order_price"), a.get("position_size"), a.get("market_position"), a.get("time"),
+-             json.dumps(a.get("meta") or {}), json.dumps(a.get("raw") or {}, default=str), status, note, proxy_quote))
++             json.dumps(a.get("meta") or {}), json.dumps(a.get("raw") or {}, default=str), status, note,
++             proxy_quote, int(bool(a.get("authenticated")))))
+ 
+     def set_alert_quote(self, alert_id: int, proxy_quote: Optional[float]) -> None:
+         self._exec("UPDATE alerts SET proxy_quote=? WHERE id=?", (proxy_quote, alert_id))
+@@ -91,8 +102,9 @@ class Journal:
+     def update_alert(self, alert_id: int, status: str, note: str = "") -> None:
+         self._exec("UPDATE alerts SET status=?, note=? WHERE id=?", (status, note, alert_id))
+ 
+-    def recent_alerts(self, limit: int = 50) -> List[Dict[str, Any]]:
+-        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (int(limit),))
++    def recent_alerts(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
++        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ? OFFSET ?",
++                         (max(0, int(limit)), max(0, int(offset))))
+         for r in rows:
+             for k in ("meta", "raw"):
+                 try:
+@@ -101,6 +113,37 @@ class Journal:
+                     pass
+         return rows
+ 
++    def recent_public_alerts(self, limit: int = 25) -> List[Dict[str, Any]]:
++        """Recent alerts safe for the unauthenticated dashboard projection.
++
++        Bare TradingView ``alert()`` text carries no secret, so only
++        authenticated text alerts are public. Historical/legacy text rows stay
++        private, and malformed metadata cannot crash the feed.
++        """
++        limit = max(0, int(limit))
++        if limit == 0:
++            return []
++        out: List[Dict[str, Any]] = []
++        offset = 0
++        batch = max(100, limit * 2)
++        while len(out) < limit:
++            rows = self.recent_alerts(batch, offset)
++            if not rows:
++                break
++            for alert in rows:
++                # The persisted column is written only by the bridge's own
++                # insert path; values in legacy/client raw metadata are not
++                # trusted. Pre-migration rows default to private.
++                if alert.get("event") == "text" and not alert.get("authenticated"):
++                    continue
++                out.append(alert)
++                if len(out) >= limit:
++                    break
++            offset += len(rows)
++            if len(rows) < batch:
++                break
++        return out
++
+     def recent_dedup_keys(self, window_sec: float) -> List[str]:
+         cutoff = time.time() - window_sec
+         rows = self._rows("SELECT raw FROM alerts WHERE received_at >= ? AND status != 'duplicate'", (cutoff,))
+@@ -125,6 +168,9 @@ class Journal:
+     def update_order(self, order_row_id: int, **fields: Any) -> None:
+         if not fields:
+             return
++        unknown = set(fields) - _ORDER_UPDATE_COLUMNS
++        if unknown:
++            raise ValueError("unsupported order fields: " + ", ".join(sorted(unknown)))
+         cols = ", ".join(f"{k}=?" for k in fields)
+         self._exec(f"UPDATE orders SET {cols} WHERE id=?", (*fields.values(), order_row_id))
+ 
+diff --git a/icarus_bridge/models.py b/icarus_bridge/models.py
+index 2578d03b..2f6b12d9 100644
+--- a/icarus_bridge/models.py
++++ b/icarus_bridge/models.py
+@@ -22,6 +22,7 @@ escape quotes inside {{strategy.order.alert_message}}.
+ """
+ from __future__ import annotations
+ 
++import hmac
+ import json
+ import re
+ import time as _time
+@@ -95,6 +96,7 @@ class Alert:
+     time: str = ""
+     meta: Dict[str, Any] = field(default_factory=dict)
+     raw: Dict[str, Any] = field(default_factory=dict)
++    authenticated: bool = False
+     received_at: float = field(default_factory=_time.time)
+ 
+     # ── derived helpers ──
+@@ -137,6 +139,8 @@ class Alert:
+             "market_position": self.market_position, "prev_market_position": self.prev_market_position,
+             "bar_close": self.bar_close, "time": self.time, "meta": self.meta,
+             "system": self.system, "received_at": self.received_at,
++            "authenticated": self.authenticated,
++            "raw": self.raw,
+         }
+ 
+ 
+@@ -153,7 +157,8 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
+             "condition, not on the STRATEGY (use 'Order fills and alert() function calls')")
+ 
+     data: Dict[str, Any]
+-    if text.startswith("{"):
++    json_payload = text.startswith("{")
++    if json_payload:
+         try:
+             data = json.loads(text)
+         except json.JSONDecodeError as ex:
+@@ -174,10 +179,13 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
+         # Heuristic: order-fill templates always carry an action or position field
+         event = "order_fill" if ("action" in data or "position_size" in data) else "text"
+ 
+-    # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
+-    if expected_secret and event != "text":
++    # JSON events must carry the secret, including event="text": otherwise any
++    # caller could inject JSON into the operator's dashboard. A bare alert()
++    # message has no field to carry a secret, so it keeps the legacy journal-only
++    # path; enable the source-IP allowlist when the bridge is exposed.
++    if expected_secret and json_payload:
+         got = str(data.get("secret", ""))
+-        if got != expected_secret:
++        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
+             raise AlertParseError("bad or missing secret")
+ 
+     a = Alert(
+@@ -195,6 +203,8 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
+         time=str(data.get("time", "")).strip(),
+         meta=parse_meta(data.get("meta")),
+         raw={k: v for k, v in data.items() if k != "secret"},
++        # Only JSON can carry a secret; bare legacy alert() text cannot be verified.
++        authenticated=bool(expected_secret and json_payload),
+     )
+     # stop_update / other alert() JSON: promote top-level fields into meta
+     if event != "order_fill":
+diff --git a/icarus_bridge/preview.py b/icarus_bridge/preview.py
+index e715e125..b76bccf4 100644
+--- a/icarus_bridge/preview.py
++++ b/icarus_bridge/preview.py
+@@ -26,7 +26,7 @@ from urllib.parse import urlparse, parse_qs
+ 
+ from icarus_engine import brand
+ from .brokers.shadow import ShadowBroker
+-from .config import Settings
++from .config import MAX_REQUEST_BODY_BYTES, Settings
+ from .executor import ExecutionEngine
+ from .journal import Journal
+ from .models import AlertParseError, parse_alert
+@@ -139,7 +139,8 @@ class Demo:
+             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
+             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
+             "symbol_state": st.get("symbol_state", {}),
+-            "alerts": self.journal.recent_alerts(25), "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
++            "alerts": self.journal.recent_public_alerts(25),
++            "orders": self.journal.recent_orders(25), "log": self.journal.recent_log(40),
+             "equity_series": self.journal.equity_series(86400.0), "counts_today": self.journal.counts_today(),
+             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
+                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
+@@ -201,7 +202,12 @@ def serve(port: int = 8790, speed: float = 1.0, open_browser: bool = False) -> N
+ 
+         def do_POST(self) -> None:  # noqa: N802
+             p = urlparse(self.path)
+-            n = int(self.headers.get("Content-Length", "0") or 0)
++            try:
++                n = int(self.headers.get("Content-Length", "0") or 0)
++            except ValueError:
++                return self._send(400, b'{"detail":"invalid content-length"}')
++            if n < 0 or n > MAX_REQUEST_BODY_BYTES:
++                return self._send(413, b'{"detail":"request body too large"}')
+             body = self.rfile.read(n) if n else b""
+             if p.path == "/webhook":
+                 try:
+diff --git a/icarus_bridge/webhook.py b/icarus_bridge/webhook.py
+index 3c8d12f0..191791e8 100644
+--- a/icarus_bridge/webhook.py
++++ b/icarus_bridge/webhook.py
+@@ -20,6 +20,8 @@ server to localhost or put it behind the tunnel with the token kept private.
+ """
+ from __future__ import annotations
+ 
++import hmac
++import ipaddress
+ import json
+ import logging
+ import threading
+@@ -31,7 +33,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
+ from fastapi.responses import HTMLResponse, JSONResponse
+ 
+ from icarus_engine import brand
+-from .config import Settings
++from .config import MAX_REQUEST_BODY_BYTES, Settings
+ from .executor import ExecutionEngine
+ from .journal import Journal
+ from .models import AlertParseError, parse_alert
+@@ -39,6 +41,49 @@ from .models import AlertParseError, parse_alert
+ log = logging.getLogger("icarus_bridge")
+ 
+ 
++def _is_loopback(host: str) -> bool:
++    try:
++        return ipaddress.ip_address(host).is_loopback
++    except ValueError:
++        return host.strip().lower() == "localhost"
++
++
++def _source_ip(request: Request) -> str:
++    """Use forwarded headers only from a local trusted tunnel/proxy peer.
++
++    A remote caller can set X-Forwarded-For itself; trusting it directly would
++    let any client satisfy the TradingView IP allowlist.
++    """
++    peer = request.client.host if request.client else ""
++    if _is_loopback(peer):
++        forwarded = request.headers.get("cf-connecting-ip", "") or \
++            request.headers.get("x-forwarded-for", "")
++        candidate = forwarded.split(",", 1)[0].strip()
++        if candidate:
++            return candidate
++    return peer
++
++
++async def _bounded_body(request: Request, limit: int = MAX_REQUEST_BODY_BYTES) -> bytes:
++    """Read a request body with a hard cap before it can consume memory."""
++    declared = request.headers.get("content-length")
++    if declared:
++        try:
++            length = int(declared)
++        except ValueError:
++            raise HTTPException(status_code=400, detail="invalid content-length") from None
++        if length < 0 or length > limit:
++            raise HTTPException(status_code=413, detail="request body too large")
++    chunks: list[bytes] = []
++    total = 0
++    async for chunk in request.stream():
++        total += len(chunk)
++        if total > limit:
++            raise HTTPException(status_code=413, detail="request body too large")
++        chunks.append(chunk)
++    return b"".join(chunks)
++
++
+ def build_broker(cfg: Settings):
+     if cfg.execution_mode == "shadow":
+         from .brokers.shadow import ShadowBroker
+@@ -85,24 +130,27 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
+ 
+     # ── auth ──
+     def admin(authorization: str = Header(default="")) -> None:
+-        tok = authorization.replace("Bearer", "", 1).strip()
+-        if not cfg.admin_token or tok != cfg.admin_token:
++        scheme, _, tok = authorization.partition(" ")
++        if (scheme.lower() != "bearer" or not cfg.admin_token
++                or not hmac.compare_digest(tok.strip().encode("utf-8"),
++                                           cfg.admin_token.encode("utf-8"))):
+             raise HTTPException(status_code=401, detail="bad admin token")
+ 
+     # ── webhook ──
+     @app.post("/webhook")
+     async def webhook(request: Request):
+-        body = await request.body()
+-        client_ip = request.client.host if request.client else ""
+-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
+-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
++        src_ip = _source_ip(request)
+         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
+             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
+             raise HTTPException(status_code=403, detail="source ip not allowed")
++        body = await _bounded_body(request)
+         try:
+             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
+         except AlertParseError as ex:
+-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
++            # Never journal the body: a malformed alert may still contain the
++            # shared webhook secret, and /status/public exposes the recent log.
++            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | "
++                                 f"body_len={len(body)}")
+             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
+             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
+         res = engine.handle_alert(alert)
+@@ -141,7 +189,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
+             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
+             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
+             "symbol_state": st.get("symbol_state", {}),
+-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
++            "alerts": journal.recent_public_alerts(25),
++            "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
+             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
+                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
+@@ -194,7 +243,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
+ 
+     @app.post("/admin/simulate", dependencies=[Depends(admin)])
+     async def simulate(request: Request):
+-        body = await request.body()
++        body = await _bounded_body(request)
+         try:
+             alert = parse_alert(body)   # secret not required on the admin path
+         except AlertParseError as ex:
+@@ -222,7 +271,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
+ 
+ async def _json(request: Request) -> Dict[str, Any]:
+     try:
+-        raw = await request.body()
++        raw = await _bounded_body(request)
+         return json.loads(raw) if raw else {}
+-    except json.JSONDecodeError:
+-        raise HTTPException(status_code=400, detail="invalid JSON")
++    except (json.JSONDecodeError, UnicodeDecodeError):
++        raise HTTPException(status_code=400, detail="invalid JSON") from None
+diff --git a/icarus_engine/brain_sync.py b/icarus_engine/brain_sync.py
+index 7d761c39..558f2932 100644
+--- a/icarus_engine/brain_sync.py
++++ b/icarus_engine/brain_sync.py
+@@ -26,6 +26,7 @@ REMOTE_ROOT = "automation_intelligence/mcp_interface/events"
+ REMOTE_CONSUMER_CONTRACT = "automation_intelligence/mcp_interface/icarus_consumer_contract.json"
+ REMOTE_PRODUCER_CONTRACT = "automation_intelligence/mcp_interface/contract.json"
+ REMOTE_PEER_PACKET = "automation_intelligence/interrepo/latest.json"
++_MAX_REMOTE_RESPONSE_BYTES = 16_000_000
+ _REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
+ _REMOTE_CONSUMER_CONTRACT_API = (
+     f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_CONSUMER_CONTRACT}?ref={REMOTE_REF}"
+@@ -1427,7 +1428,10 @@ class BrainRemoteSync:
+             headers["Authorization"] = f"Bearer {self._token}"
+         req = Request(url, headers=headers)
+         with urlopen(req, timeout=15) as resp:
+-            return resp.read()
++            raw = resp.read(_MAX_REMOTE_RESPONSE_BYTES + 1)
++        if len(raw) > _MAX_REMOTE_RESPONSE_BYTES:
++            raise ValueError("remote Brain response exceeds size limit")
++        return raw
+ 
+     def _default_fetch_json(self, url: str) -> Any:
+         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))
+diff --git a/icarus_engine/evidence_lab_sync.py b/icarus_engine/evidence_lab_sync.py
+index fee7669a..e8b542c1 100644
+--- a/icarus_engine/evidence_lab_sync.py
++++ b/icarus_engine/evidence_lab_sync.py
+@@ -24,6 +24,7 @@ REMOTE_REF = "main"
+ REMOTE_ROOT = "automation_intelligence/advanced_csv"
+ _REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
+ _REQUIRED_FILES = ("icarus_consumer_contract.json", "evidence_state.json", "heartbeat.json", "latest.json", "finalization_state.json")
++_MAX_REMOTE_RECEIPT_BYTES = 8_000_000
+ 
+ 
+ def _utc_now() -> str:
+@@ -254,7 +255,10 @@ class EvidenceLabRemoteSync:
+             headers["Authorization"] = f"Bearer {self._token}"
+         req = Request(url, headers=headers)
+         with urlopen(req, timeout=15) as resp:
+-            return resp.read()
++            raw = resp.read(_MAX_REMOTE_RECEIPT_BYTES + 1)
++        if len(raw) > _MAX_REMOTE_RECEIPT_BYTES:
++            raise ValueError("remote receipt exceeds size limit")
++        return raw
+ 
+     def _default_fetch_json(self, url: str) -> Any:
+         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))
+@@ -309,6 +313,11 @@ class EvidenceLabRemoteSync:
+                 state["last_success_at"] = _utc_now()
+ 
+                 canonical_errors = []
++                if normalized["run_status"] != "RUN_PERSISTED":
++                    canonical_errors.append(
++                        f"heartbeat RUN_STATUS is {normalized['run_status'] or 'missing'}, "
++                        "not RUN_PERSISTED"
++                    )
+                 if normalized["run_status"] == "RUN_PERSISTED":
+                     if normalized["current_run_id"] is None:
+                         canonical_errors.append("RUN_PERSISTED heartbeat is missing RUN_ID")
+diff --git a/icarus_engine/evolution_sync.py b/icarus_engine/evolution_sync.py
+index 59636862..36b3fe5c 100644
+--- a/icarus_engine/evolution_sync.py
++++ b/icarus_engine/evolution_sync.py
+@@ -27,6 +27,7 @@ REMOTE_REPOSITORY = "reppiks490/Icarus"
+ REMOTE_REF = "main"
+ REMOTE_ROOT = "automation_intelligence/mcp_interface/events"
+ REMOTE_API = f"https://api.github.com/repos/{REMOTE_REPOSITORY}/contents/{REMOTE_ROOT}?ref={REMOTE_REF}"
++_MAX_REMOTE_RESPONSE_BYTES = 16_000_000
+ 
+ SCHEMA_VERSION = "icarus-interface-event-v1"
+ # Bump whenever deterministic interface validation semantics change. Persisted
+@@ -397,7 +398,10 @@ class EvolutionRemoteSync:
+             headers["Authorization"] = f"Bearer {self._token}"
+         req = Request(url, headers=headers)
+         with urlopen(req, timeout=15) as resp:
+-            return resp.read()
++            raw = resp.read(_MAX_REMOTE_RESPONSE_BYTES + 1)
++        if len(raw) > _MAX_REMOTE_RESPONSE_BYTES:
++            raise ValueError("remote evolution response exceeds size limit")
++        return raw
+ 
+     def _default_fetch_json(self, url: str) -> Any:
+         return json.loads(self._request(url, "application/vnd.github+json").decode("utf-8"))
+diff --git a/icarus_engine/feeds/bars.py b/icarus_engine/feeds/bars.py
+index 9ecac307..8e07d255 100644
+--- a/icarus_engine/feeds/bars.py
++++ b/icarus_engine/feeds/bars.py
+@@ -45,6 +45,9 @@ _LOW_KEYS = ("low", "l", "<low>")
+ _CLOSE_KEYS = ("close", "c", "<close>")
+ _VOL_KEYS = ("volume", "vol", "v", "<vol>")
+ _COMMON_TF = (60, 120, 180, 240, 300, 600, 900, 1200, 1800, 3600, 14400, 86400)
++# A chart export is operator-supplied input; reject an accidentally huge file
++# before decoding it into memory.
++_MAX_CHART_CSV_BYTES = 64_000_000
+ 
+ 
+ def read_text_csv(path: str) -> str:
+@@ -53,7 +56,9 @@ def read_text_csv(path: str) -> str:
+     Grok (xAI) — 2026-09-20. Does not scrape; only reads a file the owner already has.
+     """
+     with open(path, "rb") as fh:
+-        raw = fh.read()
++        raw = fh.read(_MAX_CHART_CSV_BYTES + 1)
++    if len(raw) > _MAX_CHART_CSV_BYTES:
++        raise ValueError("chart CSV exceeds size limit")
+     if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+         return raw.decode("utf-16")
+     if raw.startswith(b"\xef\xbb\xbf"):
+diff --git a/icarus_plant/downloads.py b/icarus_plant/downloads.py
+index 84af90a3..7b4ca62a 100644
+--- a/icarus_plant/downloads.py
++++ b/icarus_plant/downloads.py
+@@ -85,7 +85,9 @@ def ingest_downloads(root: Optional[str] = None, *, dirs: Optional[List[str]] =
+             if not os.path.isfile(src):
+                 continue
+             try:
+-                if time.time() - os.path.getmtime(src) < drop_mod._SETTLE_SEC:
++                # A zero settle window must not skip a just-written file merely
++                # because its filesystem mtime is a few ticks ahead of this clock.
++                if drop_mod._SETTLE_SEC > 0 and time.time() - os.path.getmtime(src) < drop_mod._SETTLE_SEC:
+                     continue
+             except OSError:
+                 continue
+diff --git a/tests/test_provider_corpus_intake.py b/tests/test_provider_corpus_intake.py
+index 162810a8..ec8937af 100644
+--- a/tests/test_provider_corpus_intake.py
++++ b/tests/test_provider_corpus_intake.py
+@@ -158,7 +158,10 @@ def test_manifest_autodiscovery_rejects_symlinks_before_consumer_import(tmp_path
+     manifest = Path(args[args.index("--vault-manifest") + 1])
+     real = manifest.with_name("real-manifest.json")
+     manifest.rename(real)
+-    manifest.symlink_to(real)
++    try:
++        manifest.symlink_to(real)
++    except OSError:
++        pytest.skip("runner cannot create an unprivileged file symlink")
+     monkeypatch.setattr(intake, "load_vault_bars", lambda *a, **k: pytest.fail("unsafe manifest discovered"))
+     assert intake.main(args) == 2
+     assert not private.exists() and not report.exists()
+diff --git a/tests_engine/test_bars.py b/tests_engine/test_bars.py
+index d5386e88..72079f3f 100644
+--- a/tests_engine/test_bars.py
++++ b/tests_engine/test_bars.py
+@@ -323,3 +323,14 @@ def test_read_text_csv_utf16_and_utf8(tmp_path):
+     p.write_text(text, encoding="utf-8")
+     assert "open" in read_text_csv(str(p))
+ 
++
++def test_read_text_csv_rejects_oversized_exports_before_decoding(tmp_path, monkeypatch):
++    import pytest
++    from icarus_engine.feeds import bars
++
++    monkeypatch.setattr(bars, "_MAX_CHART_CSV_BYTES", 16)
++    p = tmp_path / "too-big.csv"
++    p.write_bytes(b"x" * 17)
++    with pytest.raises(ValueError, match="size limit"):
++        bars.read_text_csv(str(p))
++
+diff --git a/tests_engine/test_brain_sync.py b/tests_engine/test_brain_sync.py
+index e308b904..6deb2ea4 100644
+--- a/tests_engine/test_brain_sync.py
++++ b/tests_engine/test_brain_sync.py
+@@ -2086,3 +2086,23 @@ def test_provider_values_survive_verified_git_transport_into_brain_journal(tmp_p
+     assert sync._sync_historical_context(state, contract) == []
+     events = [event for event in brain_snapshot(tmp_path)['events'] if event.get('details',{}).get('historical_context_source')=='provider_collection']
+     assert len(events) == 1
++
++
++def test_brain_remote_read_is_bounded(tmp_path, monkeypatch):
++    import icarus_engine.brain_sync as module
++
++    class Response:
++        def __enter__(self):
++            return self
++
++        def __exit__(self, *args):
++            return False
++
++        def read(self, limit=-1):
++            return b"x" * limit
++
++    monkeypatch.setattr(module, "_MAX_REMOTE_RESPONSE_BYTES", 16)
++    monkeypatch.setattr(module, "urlopen", lambda *args, **kwargs: Response())
++    sync = BrainRemoteSync(tmp_path, interval_seconds=60)
++    with pytest.raises(ValueError, match="size limit"):
++        sync._request("https://example.invalid/large", "application/json")
+diff --git a/tests_engine/test_bridge.py b/tests_engine/test_bridge.py
+index a1ecaae5..15c10951 100644
+--- a/tests_engine/test_bridge.py
++++ b/tests_engine/test_bridge.py
+@@ -79,6 +79,88 @@ def test_parse_alert_short_signs_position_and_checks_secret():
+         parse_alert(body, expected_secret="wrong")
+ 
+ 
++def test_json_text_events_require_a_secret_but_bare_alert_text_stays_legacy():
++    with pytest.raises(AlertParseError, match="secret"):
++        parse_alert('{"event":"text","text":"dashboard injection"}', expected_secret="s3cret")
++    alert = parse_alert(json.dumps({"event": "text", "text": "operator note", "secret": "s3cret"}),
++                        expected_secret="s3cret")
++    assert alert.event == "text" and alert.raw.get("secret") is None
++    legacy = parse_alert("plain TradingView alert() note", expected_secret="s3cret")
++    assert legacy.event == "text" and legacy.meta["text"] == "plain TradingView alert() note"
++
++
++def test_settings_defaults_to_loopback_bind():
++    assert Settings().host == "127.0.0.1"
++
++
++def test_journal_update_order_rejects_unknown_column_names(tmp_path):
++    from icarus_bridge.journal import Journal
++    journal = Journal(str(tmp_path / "bridge.db"))
++    try:
++        row = journal.add_order(None, "QQQ", "buy", 1, "market", "test")
++        journal.update_order(row, status="filled")
++        assert journal.recent_orders(1)[0]["status"] == "filled"
++        with pytest.raises(ValueError, match="unsupported order fields"):
++            journal.update_order(row, **{"status=1; DROP TABLE orders; --": 1})
++        assert journal.recent_orders(1)[0]["status"] == "filled"
++    finally:
++        journal.close()
++
++
++@pytest.fixture
++def bridge_client(tmp_path):
++    from fastapi.testclient import TestClient
++    from icarus_bridge.brokers.shadow import ShadowBroker
++    from icarus_bridge.journal import Journal
++    from icarus_bridge.webhook import create_app
++    journal = Journal(str(tmp_path / "bridge.db"))
++    cfg = Settings(webhook_secret="s3cret", admin_token="admin-token",
++                   execution_mode="shadow", host="127.0.0.1")
++    app = create_app(cfg, broker=ShadowBroker(), journal=journal)
++    try:
++        yield TestClient(app), journal
++    finally:
++        journal.close()
++
++
++def test_webhook_parse_errors_never_log_the_secret(bridge_client):
++    client, journal = bridge_client
++    secret = "s3cret-sentinel"
++    response = client.post("/webhook", content=(
++        '{"event":"order_fill","secret":"' + secret + '","ticker":').encode("utf-8"),
++        headers={"content-type": "application/json"})
++    assert response.status_code == 200 and response.json()["ok"] is False
++    assert all(secret not in row["msg"] for row in journal.recent_log(50))
++    public = client.get("/status/public")
++    assert public.status_code == 200 and secret not in public.text
++
++
++def test_webhook_rejects_oversized_bodies(bridge_client):
++    client, _ = bridge_client
++    response = client.post("/webhook", content=b"x" * 1_000_001)
++    assert response.status_code == 413
++
++
++def test_webhook_allowlist_ignores_spoofed_forwarded_ip(bridge_client):
++    client, journal = bridge_client
++    client.app.state.cfg.enforce_ip_allowlist = True
++    client.app.state.cfg.allowed_ips = ["52.89.214.238"]
++    # The TestClient peer is not loopback, so it cannot authorise itself by
++    # supplying TradingView's address in a proxy header.
++    response = client.post("/webhook", content=b"{}",
++                           headers={"x-forwarded-for": "52.89.214.238"})
++    assert response.status_code == 403
++    assert journal.recent_alerts(5) == []
++
++
++def test_admin_auth_uses_strict_bearer_scheme_and_constant_time_check(bridge_client):
++    client, _ = bridge_client
++    assert client.get("/status", headers={"authorization": "Token admin-token"}).status_code == 401
++    assert client.get("/status", headers={"authorization": "Bearer wrong"}).status_code == 401
++    assert client.get("/status", headers={"authorization": "bearer admin-token"}).status_code == 200
++    assert client.get("/status", headers={"authorization": "Bearer admin-token"}).status_code == 200
++
++
+ def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
+     plant = tmp_path / "plant"
+     repo = tmp_path / "repo"
+@@ -107,3 +189,88 @@ def test_settings_load_uses_plant_env_across_restart(tmp_path, monkeypatch):
+     # Explicit environment remains the highest-priority operational override.
+     monkeypatch.setenv("ADMIN_TOKEN", "process-admin")
+     assert Settings.load().admin_token == "process-admin"
++
++
++def test_serve_refuses_non_loopback_bind_with_default_secrets(monkeypatch):
++    from types import SimpleNamespace
++    from icarus_bridge import cli
++
++    monkeypatch.setattr(cli.Settings, "load", classmethod(
++        lambda cls: Settings(host="0.0.0.0", webhook_secret="change-me", admin_token="change-me-too")))
++    args = SimpleNamespace(port=None, mode=None, tunnel="none")
++    assert cli.cmd_serve(args) == 2
++
++
++def test_bridge_dashboard_escapes_alert_controlled_fields():
++    from pathlib import Path
++
++    html = (Path(__file__).resolve().parents[1] / "icarus_bridge/dashboard.html").read_text(encoding="utf-8")
++    assert '${a.system||a.event}' not in html
++    assert '${esc(a.system||a.event)}' in html
++    assert '${esc(a.action||a.event)}' in html
++    assert '${esc(a.status)}' in html
++    assert '${esc(o.kind)}' in html and '${esc(o.status)}' in html
++    assert '<td>${o.kind}</td>' not in html
++    assert '${esc(sym)}' in html and "${esc(st.system||'OTHER')}" in html
++    assert "'stop: '+esc(st.stop_tag)" in html
++    assert '${esc(r.action)}' in html and '${esc(r.order_id)}' in html
++    assert 'esc(p.symbol)' in html and 'esc(p.qty)' in html and 'esc(k)' in html
++    assert "esc(a.contracts??'')" in html and "esc(a.position_size??'')" in html
++    assert 'esc(l.level)' in html
++    for raw in ('${sym}', 'class="chip ${st.system||\'OTHER\'}"', "'stop: '+st.stop_tag", '${r.action}', '${r.order_id}', "p.symbol+' '"):
++        assert raw not in html
++
++
++def test_public_dict_recognizes_every_placeholder_secret():
++    cfg = Settings(webhook_secret="replace-me", admin_token="replace-me-too")
++    view = cfg.public_dict()
++    assert view["webhook_secret"] == "DEFAULT — change it"
++    assert view["admin_token"] == "DEFAULT — change it"
++    assert cfg.uses_default_secrets() is True
++
++
++def test_admin_simulate_rejects_oversized_bodies(bridge_client):
++    client, _ = bridge_client
++    response = client.post("/admin/simulate", content=b"x" * 1_000_001,
++                           headers={"authorization": "Bearer admin-token"})
++    assert response.status_code == 413
++
++
++def test_bare_text_is_journaled_but_not_exposed_on_public_status(bridge_client):
++    client, journal = bridge_client
++    response = client.post("/webhook", content=b"operator note without a secret")
++    assert response.status_code == 200 and response.json()["status"] == "journaled"
++    public = client.get("/status/public").json()
++    assert all(a.get("event") != "text" for a in public["alerts"])
++    # A legacy/forged raw key cannot promote itself into the public feed.
++    journal.add_alert({"event": "text", "raw": {"_authenticated": True},
++                       "comment": "forged"}, None, "journaled")
++    public = client.get("/status/public").json()
++    assert all(a.get("comment") != "forged" for a in public["alerts"])
++    admin = client.get("/status", headers={"authorization": "Bearer admin-token"}).json()
++    assert any(a.get("event") == "text" for a in admin["recent_alerts"])
++
++    # Authenticated JSON text is still a public alert; only the unverifiable
++    # bare-text legacy path is filtered.
++    authenticated = client.post("/webhook", json={
++        "secret": "s3cret", "event": "text", "comment": "authenticated note",
++    })
++    assert authenticated.status_code == 200 and authenticated.json()["status"] == "journaled"
++    public = client.get("/status/public").json()
++    assert any(a.get("event") == "text" and a.get("comment") == "authenticated note"
++               for a in public["alerts"])
++
++    # A corrupt historical raw blob must not take down the public feed.
++    corrupt_id = journal.add_alert({"event": "text", "raw": {}}, None, "journaled")
++    journal._exec("UPDATE alerts SET raw='not-json' WHERE id=?", (corrupt_id,))
++    assert client.get("/status/public").status_code == 200
++
++
++def test_public_projection_pages_past_unauthenticated_text(bridge_client):
++    _, journal = bridge_client
++    order_id = journal.add_alert({"event": "order_fill", "raw": {}}, "QQQ", "executed")
++    for i in range(120):
++        journal.add_alert({"event": "text", "comment": f"legacy {i}", "raw": {}}, None, "journaled")
++    public = journal.recent_public_alerts(5)
++    assert any(a["id"] == order_id for a in public)
++    assert journal.recent_public_alerts(0) == []
+diff --git a/tests_engine/test_coordination_bus_records.py b/tests_engine/test_coordination_bus_records.py
+index 8925cf16..b0ae75dc 100644
+--- a/tests_engine/test_coordination_bus_records.py
++++ b/tests_engine/test_coordination_bus_records.py
+@@ -142,9 +142,9 @@ def test_index_lists_every_mirrored_record():
+     assert index["publication_channel"] == "LOCAL_MIRROR_ONLY"
+     assert index["session_id"] in sessions()
+     listed = {index["session_record"], index["summary_record"], *index["events"]}
+-    actual = {str(path.relative_to(BUS.parents[1])) for path in records("sessions")}
+-    actual |= {str(path.relative_to(BUS.parents[1])) for path in records("events")}
+-    actual |= {str(path.relative_to(BUS.parents[1])) for path in records("summaries")}
++    actual = {path.relative_to(BUS.parents[1]).as_posix() for path in records("sessions")}
++    actual |= {path.relative_to(BUS.parents[1]).as_posix() for path in records("events")}
++    actual |= {path.relative_to(BUS.parents[1]).as_posix() for path in records("summaries")}
+     assert listed == actual
+     assert [path.name for path in records("events")] == [Path(p).name for p in index["events"]]
+ 
+diff --git a/tests_engine/test_evidence_lab_sync.py b/tests_engine/test_evidence_lab_sync.py
+index f2f14105..aab46489 100644
+--- a/tests_engine/test_evidence_lab_sync.py
++++ b/tests_engine/test_evidence_lab_sync.py
+@@ -172,6 +172,51 @@ def test_evidence_lab_degrades_on_canonical_finalization_heartbeat_mismatch(tmp_
+     assert out["execution_authorized"] is False
+ 
+ 
++def test_evidence_lab_failed_run_status_is_not_green(tmp_path):
++    docs = _docs()
++    docs["heartbeat.json"]["RUN_STATUS"] = "FAILED"
++    urls = {name: f"https://example.invalid/{name}" for name in docs}
++    raw = {
++        name: (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
++        for name, payload in docs.items()
++    }
++    listing = [
++        {"type": "file", "name": name, "sha": _git_blob_sha(raw[name]), "url": urls[name]}
++        for name in docs
++    ]
++    sync = EvidenceLabRemoteSync(
++        tmp_path,
++        interval_seconds=30,
++        fetch_json=lambda _url: listing,
++        fetch_bytes=lambda url: next(raw[name] for name in docs if urls[name] == url),
++    )
++    out = sync.sync_once()
++    assert out["status"] == "degraded"
++    assert out["run_status"] == "FAILED"
++    assert "not RUN_PERSISTED" in out["last_error"]
++    assert out["execution_authorized"] is False
++
++
++def test_evidence_lab_remote_receipt_read_is_bounded(tmp_path, monkeypatch):
++    from icarus_engine import evidence_lab_sync as module
++
++    class Response:
++        def __enter__(self):
++            return self
++
++        def __exit__(self, *args):
++            return False
++
++        def read(self, limit=-1):
++            return b"x" * limit
++
++    monkeypatch.setattr(module, "_MAX_REMOTE_RECEIPT_BYTES", 16)
++    monkeypatch.setattr(module, "urlopen", lambda *args, **kwargs: Response())
++    sync = EvidenceLabRemoteSync(tmp_path, interval_seconds=30)
++    with pytest.raises(ValueError, match="size limit"):
++        sync._request("https://example.invalid/large", "application/json")
++
++
+ def test_evidence_lab_does_not_treat_evidence_run_lag_as_durability_failure(tmp_path):
+     docs = _docs()
+     docs["evidence_state.json"]["RUN_ID"] = "advanced-csv-20261002T141500Z"
+diff --git a/tests_engine/test_evolution_sync.py b/tests_engine/test_evolution_sync.py
+index 4c123919..b497a1d5 100644
+--- a/tests_engine/test_evolution_sync.py
++++ b/tests_engine/test_evolution_sync.py
+@@ -925,3 +925,21 @@ def test_repository_native_interface_vocabulary_is_accepted(tmp_path):
+         "liquidity-load",
+         "cluster-bootstrap",
+     } <= set(state["subsystems"])
++
++
++def test_evolution_remote_read_is_bounded(tmp_path, monkeypatch):
++    class Response:
++        def __enter__(self):
++            return self
++
++        def __exit__(self, *args):
++            return False
++
++        def read(self, limit=-1):
++            return b"x" * limit
++
++    monkeypatch.setattr(evolution_sync_module, "_MAX_REMOTE_RESPONSE_BYTES", 16)
++    monkeypatch.setattr(evolution_sync_module, "urlopen", lambda *args, **kwargs: Response())
++    sync = EvolutionRemoteSync(tmp_path, interval_seconds=60)
++    with pytest.raises(ValueError, match="size limit"):
++        sync._request("https://example.invalid/large", "application/json")
+diff --git a/tests_engine/test_plant.py b/tests_engine/test_plant.py
+index 0b444ef4..f58c7a21 100644
+--- a/tests_engine/test_plant.py
++++ b/tests_engine/test_plant.py
+@@ -621,3 +621,19 @@ def test_plant_loads_databento_key_from_local_env_without_overriding_process_env
+     monkeypatch.setenv("DATABENTO_API_KEY", "db-from-process")
+     plant_cli._load_root_env(str(tmp_path))
+     assert os.environ["DATABENTO_API_KEY"] == "db-from-process"
++
++
++def test_ingest_downloads_zero_settle_accepts_clock_ahead_mtime(tmp_path, monkeypatch):
++    import icarus_plant.downloads as downloads_mod
++
++    plant = tmp_path / "plant"
++    inbox = tmp_path / "dl"
++    inbox.mkdir()
++    plant.mkdir()
++    src = inbox / "CME_MINI_NQ1!, 1.csv"
++    src.write_text(_CSV, encoding="utf-8")
++    os.utime(src, (200.0, 200.0))
++    monkeypatch.setattr(downloads_mod.drop_mod, "_SETTLE_SEC", 0.0)
++    monkeypatch.setattr(downloads_mod.time, "time", lambda: 100.0)
++    recs = downloads_mod.ingest_downloads(str(plant), dirs=[str(inbox)])
++    assert len(recs) == 1 and recs[0]["symbol"] == "NQ"
+diff --git a/tests_engine/test_workspace_research_panels.py b/tests_engine/test_workspace_research_panels.py
+index 3ba63883..1b2ca978 100644
+--- a/tests_engine/test_workspace_research_panels.py
++++ b/tests_engine/test_workspace_research_panels.py
+@@ -99,7 +99,10 @@ def test_research_rejects_linked_private_state_before_native_open(tmp_path):
+     outside.mkdir()
+     private = tmp_path / "cc1"
+     private.mkdir()
+-    (private / "research").symlink_to(outside, target_is_directory=True)
++    try:
++        (private / "research").symlink_to(outside, target_is_directory=True)
++    except OSError:
++        pytest.skip("runner cannot create an unprivileged directory symlink")
+     with pytest.raises(WorkspaceAPIError, match="symlink"):
+         WorkspaceResearchEngines(SimpleNamespace(root=private, port=object()))
+     assert list(outside.iterdir()) == []
