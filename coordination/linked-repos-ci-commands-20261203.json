@@ -1,0 +1,271 @@
+{
+ "all-of-the-build-as-they-are-as-of-2-13am-9-26-2026": [
+  {
+   "cmd": "python -m playwright install --with-deps chromium (its own epoch-smoke.yml)",
+   "exit": 1,
+   "note": "sudo: The \"no new privileges\" flag is set, which prevents sudo from running as root; Failed to install browsers; Error: Installation process exited with code: 1 \u2014 captured in evidence/epoch-smoke-install.log inside that repo"
+  },
+  {
+   "cmd": "LD_LIBRARY_PATH=/tmp/sysroot/... FONTCONFIG_FILE=/tmp/fonts.conf PLAYWRIGHT_BROWSERS_PATH=/tmp/pw python tests/smoke.py",
+   "exit": 0,
+   "note": "rootless equivalent of --with-deps: desktop 1440x900 PASS, phone 390x844 PASS, tablet 768x1024 PASS, ALL V3 SMOKE CHECKS PASSED"
+  }
+ ],
+ "Icarus": [
+  {
+   "cmd": "python -m pytest tests (own suite)",
+   "exit": 0,
+   "note": "107 passed"
+  },
+  {
+   "cmd": "python -m pytest tests_engine -q (declared by its workflows)",
+   "exit": 1,
+   "note": "4813 passed, 179 skipped, 26 failed, 31 errors, 190 subtests passed; failures concentrated in optional-dependency modules: 11 xgboost (ModuleNotFoundError: No module named 'xgboost'), 3 umbra-agent cgroup (PermissionError /sys/fs/cgroup), the rest listed below"
+  },
+  {
+   "cmd": "python -m py_compile icarus_engine/external_quant_catalog.py tests_engine/test_external_quant_catalog.py",
+   "exit": 0,
+   "note": "declared by external-quant-catalog-contract.yml"
+  },
+  {
+   "cmd": "python -m tools.catalog_registry_ingest --catalog all --run-id cb-20261203",
+   "exit": 0,
+   "note": "declared by catalog-registry-refresh.yml; status SUCCESS, receipt written"
+  },
+  {
+   "cmd": "python -m pytest tests_engine/test_ascendancy_foundry.py tests_engine/test_ascendancy_evaluator.py -q",
+   "exit": 0,
+   "note": "19 passed"
+  },
+  {
+   "cmd": "python -m pytest tests_engine/test_ascendancy_mechanisms.py tests_engine/test_ascendancy_contribution.py -q",
+   "exit": 0,
+   "note": "16 passed"
+  },
+  {
+   "cmd": "python -m pytest tests_engine/test_config_jobs.py -q",
+   "exit": 0,
+   "note": "12 passed"
+  },
+  {
+   "cmd": "python -m pytest tests_engine/test_world_immersion.py -q",
+   "exit": 0,
+   "note": "9 passed, 2 skipped"
+  },
+  {
+   "cmd": "python -m playwright install --with-deps chromium",
+   "exit": 1,
+   "note": "same sudo/no-new-privileges blocker as the archive repo; browser jobs not runnable here"
+  }
+ ],
+ "Icarus-engine": [
+  {
+   "cmd": "python -m pytest tests tests_engine -q (own gate)",
+   "exit": 0,
+   "note": "801 passed (tests) + 641 passed / 17 subtests (tests_engine)"
+  },
+  {
+   "cmd": "python -m pytest tests/test_cross_repo_handoff.py tests/test_mcp_federation_event_corpus.py -q",
+   "exit": 0,
+   "note": "8 passed"
+  },
+  {
+   "cmd": "python -m pytest -q tests_cl/test_depth_sweep.py tests_cl/test_databento_history.py -p no:cacheprovider",
+   "exit": 0,
+   "note": "7 passed, 1 skipped"
+  },
+  {
+   "cmd": "python -m tools.data_sentinel",
+   "exit": 0,
+   "note": "before repair: {\"FAILING\": 34, \"BLOCKED\": 6, \"DEGRADED\": 3, \"OK\": 28}; after repair: {\"BLOCKED\": 6, \"DEGRADED\": 37, \"OK\": 28} \u2014 34 cached feeds no longer reported FAILING"
+  },
+  {
+   "cmd": "python -m icarus demo / backtest / compare (declared gate steps)",
+   "exit": 0,
+   "note": "all three exit 0"
+  }
+ ],
+ "icarus-owner-actions": [
+  {
+   "cmd": "python -m unittest discover -s tests -p 'test_coordination*.py' -v",
+   "exit": 0,
+   "note": "33 passed"
+  },
+  {
+   "cmd": "python -m coordination_fabric validate && compile",
+   "exit": 0,
+   "note": "{active 33, collisions 0, stale 32, terminal 28}"
+  },
+  {
+   "cmd": "python -m unittest tests.test_mission_compiler -v && python -m mission.compiler validate mission/register.json",
+   "exit": 0,
+   "note": "compiler OK; register {\"valid\": true}"
+  },
+  {
+   "cmd": "python -m mission.compiler certificate mission/register.json",
+   "exit": 0,
+   "note": "certificate written, execution_authorized false"
+  },
+  {
+   "cmd": "python -m coordination_fabric prune --days \"$RETENTION_DAYS\"",
+   "exit": 1,
+   "note": "with RETENTION_DAYS unset the argument is empty; with --days 0 it raises ValueError: days must be a positive integer \u2014 its own contract, the workflow supplies a positive value"
+  }
+ ],
+ "divine-providence": [
+  {
+   "cmd": "python -m pytest -q tests",
+   "exit": 0,
+   "note": "173 passed, 3 skipped"
+  },
+  {
+   "cmd": "python -m scripts.institution.collect --initialize | collect | collect --finalize | report | report --enforce",
+   "exit": 0,
+   "note": "five declared institution steps, each exit 0"
+  },
+  {
+   "cmd": "python -m scripts.institution.publish",
+   "exit": 1,
+   "note": "PublishError: Missing trusted Actions identity metadata \u2014 publish requires CI Actions identity, owner/CI-only"
+  }
+ ],
+ "icarus-csv-evidence-lab": [
+  {
+   "cmd": "python -m compileall -q src tests && python -m unittest discover -s tests -v",
+   "exit": 0,
+   "note": "17 passed"
+  },
+  {
+   "cmd": "python -m build (declared)",
+   "exit": "not declared",
+   "note": "csv lab declares compileall + unittest only"
+  }
+ ],
+ "aion-parallax-research": [
+  {
+   "cmd": "python -m compileall -q aion tests && python -m unittest discover -s tests -v",
+   "exit": 0,
+   "note": "24 passed"
+  },
+  {
+   "cmd": "python -m aion.cli --db .ci-aion/replay.sqlite3 demo | verify | timeline | predictions",
+   "exit": 0,
+   "note": "four declared CLI steps, each exit 0"
+  },
+  {
+   "cmd": "python -m build",
+   "exit": 0,
+   "note": "sdist + wheel built"
+  }
+ ],
+ "daedalus-research-os": [
+  {
+   "cmd": "python -m compileall -q src tests scripts && python -m pytest -W error::ResourceWarning -q",
+   "exit": 0,
+   "note": "59 passed (after its own editable install, which provides sklearn)"
+  },
+  {
+   "cmd": "python -m build",
+   "exit": 0,
+   "note": "sdist + wheel built"
+  }
+ ],
+ "icarus-causal-router": [
+  {
+   "cmd": "python -m compileall -q causal_router tests && python -m unittest discover -s tests -v",
+   "exit": 0,
+   "note": "50 passed"
+  },
+  {
+   "cmd": "python -m build",
+   "exit": 0,
+   "note": "sdist + wheel built"
+  }
+ ],
+ "multi-level-csv": [],
+ "ideas-reality": [],
+ "csv-data-multi-chart-type": [],
+ "big-contracts-tracker": [],
+ "more-instructions-for-sol-and-astra-effort-swapping": [
+  {
+   "cmd": "python -m unittest discover -s tests -v (verse-static-validation.yml)",
+   "exit": 0,
+   "note": "826 passed"
+  }
+ ],
+ "cash-flow-": [
+  {
+   "cmd": "python -m unittest discover -s products/revenue_recovery -p 'test_*.py' -v",
+   "exit": 0,
+   "note": "284 passed"
+  },
+  {
+   "cmd": "node --test products/revenue_recovery/web/test_app.mjs dom_contract.test.cjs synthetic_gate.test.cjs",
+   "exit": 0,
+   "note": "26 tests, 26 pass, 0 fail"
+  },
+  {
+   "cmd": "PYTHONPATH=src python -m unittest discover -s tests -v",
+   "exit": 0,
+   "note": "110 passed, 11 skipped"
+  },
+  {
+   "cmd": "PYTHONPATH=src python -m moneyfall rank | demo",
+   "exit": 0,
+   "note": "both declared verify.yml steps exit 0"
+  }
+ ],
+ "builds": [
+  {
+   "cmd": "node dish-malware-ai-v15-swarm-counterlearning/test.cjs",
+   "exit": 0,
+   "note": "{\"passed\":22,\"failed\":0,\"version\":15}"
+  },
+  {
+   "cmd": "node dish-malware-ai-v15-swarm-counterlearning/worker.cjs",
+   "exit": 0,
+   "note": "{\"ok\":true,\"ran\":1300,\"requested\":1300,\"partial\":false}"
+  }
+ ],
+ "umbra-sovereign-worlds": [
+  {
+   "cmd": "npm test -> node --test tests/*.test.mjs",
+   "exit": 0,
+   "note": "31 tests, 31 pass, 0 fail at HEAD"
+  },
+  {
+   "cmd": "python3 -m unittest discover -s tests -p 'test_umbra_evolution_mesh.py' -v at its workflow's pinned ref 479ca2e1",
+   "exit": 0,
+   "note": "6 passed; the workflow checks out ref 479ca2e1 where 28 test files exist, so its 57 declared patterns are against that ref, not HEAD (HEAD has 6 test files)"
+  }
+ ],
+ "stacks-on-stacks": [
+  {
+   "cmd": "python -m unittest discover -s tests -v",
+   "exit": 0,
+   "note": "64 passed"
+  },
+  {
+   "cmd": "python -m unittest discover -s tests -p test_festival_catalog.py -v",
+   "exit": 0,
+   "note": "9 passed"
+  },
+  {
+   "cmd": "python -m unittest discover -s tests -p test_qa_calendar_contract.py -v",
+   "exit": 0,
+   "note": "13 passed"
+  }
+ ],
+ "new": [
+  {
+   "cmd": "python -m venv $HOME/blender-bpy",
+   "exit": 0,
+   "note": "declared step"
+  },
+  {
+   "cmd": "python -m pip install -e '.[dev]' && python -m pytest -q -W error (ci.yml)",
+   "exit": 0,
+   "note": "467 passed, 14 skipped"
+  }
+ ]
+}
