@@ -8,7 +8,7 @@ Unless a section explicitly says it is current-branch evidence, statements in th
 
 **Risk:** HIGH
 
-**Maturity:** FOCUSED_VERIFIED ON BRANCH / FULL-SUITE AND RELEASE PENDING
+**Maturity:** FOCUSED_VERIFIED ON BRANCH / FULL SUITE 4461 PASSED, 2 ENV-OR-LOAD FAILURES / RELEASE PENDING
 
 **Execution authority:** false
 

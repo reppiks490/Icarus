@@ -564,7 +564,7 @@ python -m pytest -o addopts="" -q -p no:cacheprovider \
 # 39 passed
 
 python -m pytest -o addopts="" -q -p no:cacheprovider \
-  tests_engine/test_workspace_power_browser.py::test_busy_power_transition_retries_the_pre_admission_409 \
+  tests_engine/test_workspace_power_browser.py::test_busy_power_transition_retries_before_accepting_a_receipt \
   tests_engine/test_workspace_power_browser.py::test_power_retry_rejects_other_409_and_stops_after_five_busy_receipts
 # 2 passed
 
@@ -597,7 +597,7 @@ python -m pytest -o addopts="" -q -p no:cacheprovider
 # 4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s (1:47:25)
 ```
 
-Observed failures:
+Observed baseline failures:
 
 - three `test_native_validation.py` worker-stage assertions;
 - two Python 3.10 `ZoneInfo` restart-helper tests;
@@ -606,11 +606,30 @@ Observed failures:
 - one `test_selected_samplers_start_capture_and_close_independently`;
 - one Windows symlink-privilege failure in `test_research_rejects_linked_private_state_before_native_open`.
 
-Two other full-suite runs from a separate worktree were active during this observation, and the failures are
-concentrated in short-timeout worker, panel-startup, browser, and pacing paths. That is a plausible load effect,
-not proof: the native validation file alone passed **17/17**, and the power target plus its preceding workspace
-test passed **2/2**. The Python 3.10 timezone and Windows symlink failures are environment limitations. The full
-suite has not been rerun after these fixes. Do not turn this baseline into a green claim.
+Two other full-suite runs from a separate worktree were active during that baseline observation, and the
+failures were concentrated in short-timeout worker, panel-startup, browser, and pacing paths. That was a
+plausible load effect, not proof.
+
+**Final post-change run** at `0c452653`, after the competing suites ended and with the installed `tzdata` path:
+
+```bash
+PYTHONTZPATH="$(python -c 'import tzdata, pathlib; print(pathlib.Path(tzdata.__file__).parent / "zoneinfo")')" \
+  python -m pytest -o addopts="" -q -p no:cacheprovider
+# 4461 passed, 157 skipped, 2 failed, 113 subtests passed in 4107.92s (1:08:27)
+```
+
+The two remaining failures are not a green suite. Both are explicit limits:
+
+- `test_native_validation.py::test_blocked_receipt_cannot_starve_pending_recovery` failed in the full run but
+  passes **1/1 in isolation (7.61s)**; the native validation file as a whole passed **17/17** earlier. Its 2s
+  worker subprocess is load-sensitive, so this is recorded as a test-isolation/flakiness limitation, not a
+  repaired product behavior.
+- `test_research_rejects_linked_private_state_before_native_open` cannot create its symlink fixture on this
+  Windows host (`WinError 1314`, privilege not held). The rejection path is not proven by this host, and the
+  test is not claimed as passing.
+
+Power tests pass in the formerly failing order; the previously observed ZoneInfo failures pass with `tzdata`.
+The suite is therefore **4461 passed / 2 blocked-or-flaky**, not fully green.
 
 ### 11.6 What this pass did not close
 
@@ -623,14 +642,13 @@ focused-tested; they are not a claim that every ICARUS federation gap is closed.
 
 ### 11.7 Updated next actions
 
-1. Rerun the full suite alone on the committed final head; treat only a fresh run as acceptance evidence.
-2. Run the restart helper with a Python 3.10 environment that has `tzdata`, or skip that environment-specific
-   rehearsal explicitly; do not claim it passed here.
-3. Run the research-panel symlink test on a host with symlink capability or an explicit capability marker; do
+1. Stabilize the native-worker test under load (or record the isolated pass as its only valid evidence); do not
+   call the full suite green while it fails there.
+2. Run the research-panel symlink test on a host with symlink capability or an explicit capability marker; do
    not treat the Windows privilege error as a product pass.
-4. Re-run the phone relay against a live loopback tunnel only when an owner authorizes that observation; the
+3. Re-run the phone relay against a live loopback tunnel only when an owner authorizes that observation; the
    unit boundary is verified, the tunnel is not.
-5. Keep canonical bus/Engine claims `LOCAL_MIRROR_ONLY` until those repositories are reachable.
+4. Keep canonical bus/Engine claims `LOCAL_MIRROR_ONLY` until those repositories are reachable.
 
 **Authority:** `execution_authorized=false`; paper/shadow only; no live broker, credential, provider, merge,
 push, or restart action.

@@ -150,7 +150,7 @@
     "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
     "Engine repository unreachable; no current Engine manifest/freshness claim made",
     "SCIENCE absent, not passing; DATA and RELIABILITY merge-held at the packet snapshot",
-    "Pre-change no-maxfail baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests; full suite not rerun after the gap fixes"
+    "Post-change no-maxfail run at 0c452653: 4461 passed, 157 skipped, 2 failed, 113 subtests; native blocked-receipt test passes alone but failed under load, and the Windows symlink fixture cannot run without privilege"
   ],
   "next_actions": [
     "Verify the gap-expansion diff with independent audits before any release integration",
@@ -189,7 +189,17 @@
       "base_head": "99aa03ee",
       "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider",
       "result": "4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s (1:47:25)",
-      "note": "Started before the uncommitted gap fixes were loaded; two other full-suite runs from a separate worktree were active. Isolated native validation file passed 17/17 and the power target pair passed 2/2. Python 3.10 ZoneInfo and Windows symlink failures are environment limitations. This is not a green claim and was not rerun after the fixes."
+      "note": "Started before the uncommitted gap fixes were loaded; two other full-suite runs from a separate worktree were active."
+    },
+    "full_suite_final": {
+      "head": "0c452653",
+      "command": "PYTHONTZPATH=<installed tzdata zoneinfo> python -m pytest -o addopts=\"\" -q -p no:cacheprovider",
+      "result": "4461 passed, 157 skipped, 2 failed, 113 subtests passed in 4107.92s (1:08:27)",
+      "failures": [
+        "tests_engine/test_native_validation.py::test_blocked_receipt_cannot_starve_pending_recovery: 1/1 isolated pass, load-sensitive 2s worker timeout",
+        "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open: WinError 1314 symlink privilege"
+      ],
+      "note": "Not green; two explicit limits recorded. Power order failures and Python 3.10 ZoneInfo failures no longer reproduce."
     },
     "next_actions": [
       "Audit and rerun focused checks on the final uncommitted diff.",

@@ -121,9 +121,11 @@ revision-changed 409 is not retried and five busy receipts stop with the error v
 bridge execution safety 38 passed, phone 51 passed, power unit 39 passed, power browser 2 passed, target plus
 preceding workspace test 2 passed, brain inventory selection 18 passed. A no-`maxfail` pre-change baseline completed with 4434 passed, 157
 skipped, 12 failed, 113 subtests in 6445.18s; it started before these fixes and concurrent full-suite runs, so it
-is not a green claim. Power tests now pass in the order that previously failed; a full rerun at the final head
-is still required. `execution_authorized=false`; no push, merge, live arming, provider call, credential read, or
-runtime restart. Verified gap-expansion commit: `2d51b1b0`.
+is not a green claim. Power tests now pass in the order that previously failed. A clean post-change full run at
+`0c452653` with the installed `tzdata` completed **4461 passed, 157 skipped, 2 failed, 113 subtests** in
+4107.92s: the native blocked-receipt test failed under load but passes 1/1 alone, and the Windows symlink test
+cannot create its fixture (`WinError 1314`). `execution_authorized=false`; no push, merge, live arming, provider
+call, credential read, or runtime restart. Verified gap-expansion commit: `2d51b1b0`.
 
 Delivered the read-only integration audit package and campaign packet, bridge stop/bracket protection
 hardening, session-aware feeds and event/trainer evidence replay, and scoped workspace admission retry.

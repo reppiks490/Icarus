@@ -45,11 +45,12 @@
     "Power retry browser regressions: 2 passed; the first POST is refused with the exact busy 409 and the retry accepts a synthetic success receipt while the real lifecycle tests cover the OFF transition; a revision-changed 409 is attempted once and five busy receipts terminate with the error visible",
     "Power target plus preceding workspace lock test: 2 passed, covering the order that previously failed",
     "Brain inventory selection: 18 passed, 47 deselected; no source change in this pass",
-    "No-maxfail pre-change baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests passed in 6445.18s; run started before these fixes and concurrent full-suite runs",
+    "Post-change no-maxfail full run at 0c452653: 4461 passed, 157 skipped, 2 failed, 113 subtests in 4107.92s; native blocked-receipt test passes 1/1 alone but failed under load, and the Windows symlink fixture cannot run without privilege",
+    "Pre-change baseline: 4434 passed, 157 skipped, 12 failed, 113 subtests in 6445.18s; started before these fixes and concurrent full-suite runs",
     "Native validation file alone: 17 passed; therefore its three baseline failures are not reproduced in isolation",
     "Verified gap-expansion commit 2d51b1b0; execution_authorized=false; no push, merge, live arming, credential read, provider request, or runtime restart"
   ],
-  "next_action": "Second audit of the uncommitted gap-expansion diff, then commit and rerun the full suite alone at the final head. Keep the Python 3.10 tzdata and Windows symlink failures explicit rather than treating them as passes. Canonical bus and Engine claims remain LOCAL_MIRROR_ONLY.",
+  "next_action": "Resolve the native-worker test's load sensitivity and run the symlink rejection on a capable host. Treat the final suite as 4461 passed / 2 explicit limits, not green. Canonical bus and Engine claims remain LOCAL_MIRROR_ONLY.",
   "coordination_mode": "independent",
   "cooperates_with": [
     "freebuff-20261201-integration-worker-4",
