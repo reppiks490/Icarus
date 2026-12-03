@@ -97,15 +97,16 @@ and settings bounds.
 - The full suite exposed one real regression from the strict sweep: a short CSV row raised
   inside `inspect_ohlc` instead of being counted as `missing_ohlc`. That site is explicitly
   `strict=False`, and the source-data contract suite is green again.
-- Full suite (optional `mcp` module unavailable, so that test file was ignored):
-  **4,260 passed, 284 skipped, 111 subtests passed**. The remaining 24 failures and 31 errors
-  are environment gates: missing `numpy`/XGBoost, Windows symlink privileges, the Python 3.10
-  restart helper and the Databento SDK. No non-environment failure remains.
-- Targeted post-sweep suites: **194 passed, 1 skipped** (one known Databento SDK skip/failure
-  gate), plus source-data contract **26 passed / 48 subtests**.
+- Full suite after the correction (optional `mcp` module unavailable, so that test file was
+  ignored): **4,262 passed, 284 skipped, 113 subtests passed**. The remaining 22 failures and
+  31 errors are environment gates: missing `numpy`/XGBoost, Windows symlink privileges, the
+  Python 3.10 restart helper and the Databento SDK. No non-environment failure remains.
+- Targeted post-sweep suites: **194 passed, 1 skipped, 1 failed** — the one failure is the
+  known Databento SDK doctor test; source-data contract **26 passed / 48 subtests**. A separate
+  two-test zip-contract module proves representative strict sites reject length mismatches and
+  the adjacent-point path remains intentionally non-strict.
 
-
-## 6. Remaining risks
+## 7. Remaining risks
 
 - **Bridge forwarding/replay semantics** now have HTTP tests but no live-tunnel integration test;
   a real ngrok/cloudflared round trip remains owner-verified.

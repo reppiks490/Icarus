@@ -19,11 +19,11 @@ import threading
 import time
 from typing import Optional
 
-log = logging.getLogger(__name__)
-
 from icarus_engine import brand
 from icarus_engine.process_launch import background_kwargs
 from .config import DEFAULT_SECRETS, Settings
+
+log = logging.getLogger(__name__)
 
 
 # ──────────────────────────────────────────────────────────────────────

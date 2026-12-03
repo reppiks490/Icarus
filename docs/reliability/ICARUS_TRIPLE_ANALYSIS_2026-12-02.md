@@ -110,9 +110,9 @@ fail, restore the file, compare sha256.
 
 | Class | Count | Why |
 |---|---|---|
-| `B905` `zip()` without `strict` | 81 | `strict` raises on length mismatch; changing it alters runtime behaviour and needs per-site review |
+| `B905` `zip()` without `strict` | 0 (was 81) | **Resolved:** per-site review, 71 strict and 10 intentional non-strict; representative contracts tested |
 | `F401` unused imports | 34 | several are intentional re-exports; bulk removal risks import breaks |
-| `S110` silent cleanup | 20 | best-effort close/cleanup paths; logging adds noise without changing state |
+| `S110` silent cleanup | 0 (was 20) | **Resolved:** best-effort close/cleanup paths now log at DEBUG |
 | `S608` dynamic SQL | 32 | reviewed: identifiers are closed constants or allow-listed, values are bound |
 | `S310`/`S603` | 34 / 14 | external provider URLs/subprocesses; subprocess calls are argument lists, urllib calls carry timeouts |
 
