@@ -3422,5 +3422,28 @@
    "age_days": 5,
    "classification": "draft"
   }
- ]
+ ],
+ "addendum_0305z": {
+  "taken_utc": "2026-12-03T03:05:00Z",
+  "total_open": 279,
+  "repos": {
+   "Icarus-engine": 4,
+   "Icarus": 1
+  },
+  "partition": {
+   "draft": 268,
+   "ready": 0,
+   "stale-mergeable": 1,
+   "stale-red-ci-green-on-merge": 4,
+   "conflicting": 5,
+   "mergeable-no-checks": 1
+  },
+  "changes_since_0245z": [
+   "Icarus-engine #293 merged: Engine main is now 476c6679, equal to #293's head; Engine has 4 open, all draft",
+   "Icarus #485 head changed to 3a24eebc: git merge-tree against main 200fbeb2 exits 0, so its conflict is resolved",
+   "Icarus #485 remains a draft and now has one failing check name (`engine-windows`, plus a duplicate entry); 29 success, 1 skipped",
+   "Icarus main advanced 9b960cc0 -> 200fbeb2"
+  ],
+  "consequence": "The one ready PR of the sweep (#293) was merged by the peer before this session could act. No mergeable+green non-draft PR now exists; the five mergeable non-draft PRs are #144 (stale), #44/#43/#42/#41 (stale red CI), #7 (no checks) and #28/#62 etc. are conflicting."
+ }
 }

@@ -346,3 +346,19 @@ Actionable detail, per-PR commands and conflict hunks: `coordination/CODEX_PR_WO
 record of all 280 (repo, number, title, branch, base, head, updated, age, classification, evidence):
 `coordination/pr-census-20261203.json`. The gate search of §9d remains a measured negative; the owner action is still
 to fund the primary Databento cap. Nothing was merged, marked ready, closed or re-run by this session.
+
+### 9g. Second movement (03:05Z): the ready PR merged, #485's conflict resolved
+
+Re-measured after the push of §9f: **279** open PRs.
+
+- `Icarus-engine#293` **merged** — Engine `main` is now `476c6679`, equal to #293's head. Engine has **4**
+  open PRs and all are drafts (#260, #209, #142, #141).
+- `Icarus#485` head changed to `3a24eebc`; merging against `main` `200fbeb2` is now **clean**, so the conflict
+  in `icarus_engine/dashboard.html` and `icarus_engine/world-immersion.js` recorded in §9d/§9f is **resolved**.
+  It stays a **draft** with one failing `engine-windows` check name (29 success, 1 skipped).
+- `Icarus` `main` advanced `9b960cc0 → 200fbeb2`.
+
+Partition: **268 draft + 4 stale-red + 5 conflicting + 1 stale-mergeable + 1 no-checks + 0 ready = 279**.
+No PR was written, merged, closed or re-run by this session; the movement is the peer's. The census is
+timestamped three times in `coordination/CODEX_PR_WORK_QUEUE_20261203.md` and
+`coordination/pr-census-20261203.json` (`addendum_0305z`).

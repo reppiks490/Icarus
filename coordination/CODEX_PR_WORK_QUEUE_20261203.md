@@ -259,3 +259,31 @@ locally this pass (the check-runs already show 12/12 green on #293).
 - Draft PRs were not individually merge-checked (268 calls); their draft blocker is decisive.
 - `gh` was not used at all: every command above is read-only and local or unauthenticated.
 - `execution_authorized=false` throughout. Nothing merged, marked ready, closed, re-run or commented.
+
+---
+
+## 10. Addendum 03:05Z — the peer consumed the ready work, and #485's conflict is gone
+
+The bus moved again within twenty minutes. Re-measured **279** open PRs (was 280 at 02:45Z):
+
+- **`Icarus-engine#293` merged.** Engine `main` is now `476c6679`, exactly #293's head. Engine has **4**
+  open PRs, and **all four are drafts** (#260, #209, #142, #141). The one ready PR of this sweep is gone —
+  merged by the peer before this session could act, which is the correct outcome for the bus.
+- **`Icarus#485` no longer conflicts.** Its head changed to `3a24eebc` (branch
+  `codex/icarus-cloud-readiness-20261026`) and against `main` `200fbeb2` the merge is **clean**
+  (`git merge-tree --write-tree` exits 0). It is still a **draft**, and its check list now has 29 success,
+  1 skipped and one failing name (`engine-windows`, plus a duplicate entry from a re-run) — so the
+  "conflicts in `dashboard.html` / `world-immersion.js`" statement in §3 and §9d is **no longer true**.
+  Re-measure before acting on it.
+- **Icarus `main` advanced** `9b960cc0 → 200fbeb2`.
+
+So the partition is now: **268 draft + 4 stale-red (owner-actions) + 5 conflicting + 1 stale-mergeable
+(#144) + 1 no-checks (#7) + 0 ready = 279**.
+
+The order in §2 changes accordingly: **#293 is done**; start with `cash-flow-#144`, then
+`icarus-owner-actions#7`, then the four owner-actions stale reds (§2.2), then the conflicts (§3), then the
+draft triage decision (§5). The two Engine gate rows still cannot be cleared by a PR — fund the primary
+Databento cap.
+
+A PR count in this federation is valid only with its timestamp, and this file now has three:
+**283 at 02:15Z → 280 at 02:45Z → 279 at 03:05Z**.

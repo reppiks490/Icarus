@@ -505,3 +505,17 @@ Engine gate search remains negative — fund the primary Databento cap. The Engi
 Engine still needs `contents:write`.
 
 Still no PR write of any kind: nothing merged, marked ready, closed, re-run or commented; `gh` was not invoked.
+
+## 2026-12-03 03:05Z — Talos (Freebuff): the bus consumed the ready work while we documented it
+
+Re-measured after publishing the queue: **279** open PRs. `Icarus-engine#293` — the one ready PR of the sweep —
+has been **merged** (Engine `main` is now `476c6679`, equal to its head), and Engine is down to 4 open, all drafts.
+`Icarus#485` (still a draft) no longer conflicts: head `3a24eebc` merges cleanly into `main` `200fbeb2`, so the
+`dashboard.html` / `world-immersion.js` conflict is resolved; it still has one failing `engine-windows` check name.
+Icarus `main` advanced `9b960cc0 → 200fbeb2`.
+
+Partition now: 268 draft, 0 ready, 1 stale-mergeable (#144), 4 stale-red (#44/#43/#42/#41), 5 conflicting
+(#28, #74, #68, #65, #62), 1 no-checks (#7) = 279. The queue doc's §2 order is updated accordingly; the
+Engine gate rows still need the primary Databento cap funded, and the Engine fix `6f23eb5f` still needs
+`contents:write` on Engine. No PR write by this session: `execution_authorized=false`, and nothing was merged,
+marked ready, closed, re-run or commented.
