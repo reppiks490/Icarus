@@ -16,7 +16,7 @@ Boundary: structural coherence does not prove a trading claim or grant execution
 ### F-003 — market-data vintage preservation implemented
 PR #19 records point-in-time observations/revisions before canonical history merge and fails closed on provenance failure.
 Verified run: `36065964176`.
-Status: **IMPLEMENTED_VERIFIED_STACKED**; a later local continuation is **IMPLEMENTED_VERIFIED_LOCAL** at code revision `7d38ede18482e92704d36672bfafb9e0eb495b1f` (branch `freebuff/icarus-reliability-audit-and-claim`, not PR #19).
+Status: **IMPLEMENTED_VERIFIED_STACKED**; a later local continuation is **IMPLEMENTED_VERIFIED_LOCAL** at code revision `7ef8a423a9dfdf28db14b41627d96484db3460e5` (branch `freebuff/icarus-reliability-audit-and-claim`, not PR #19).
 Residual: external signature/venue attestation and automatic strategy/backtest consumption remain open. The cryptographic chain/head verification and explicit as-of reconstruction are now implemented and locally verified; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`.
 
 ### F-004 — OMNIVISION Stage 0 temporal controls verified

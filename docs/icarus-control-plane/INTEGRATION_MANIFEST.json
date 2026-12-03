@@ -36,7 +36,7 @@
       ],
       "local_continuation": {
         "status": "IMPLEMENTED_VERIFIED_LOCAL",
-        "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+        "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
         "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md"
       }
     },
@@ -87,10 +87,12 @@
   "local_vintage_evolution": {
     "status": "IMPLEMENTED_VERIFIED_LOCAL",
     "branch": "freebuff/icarus-reliability-audit-and-claim",
-    "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+    "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
     "coordination_revision": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
     "handoff": "docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md",
-    "focused_tests": "40 passed",
+    "focused_tests": "41 passed",
+    "full_suite_scope": "PRE_MARKER_CORRECTION",
+    "full_suite_note": "The 4,298-pass full suite predates the chain-era marker correction; the corrected slice is the 41 focused vintage/doctor tests.",
     "full_suite": {
       "passed": 4298,
       "skipped": 284,

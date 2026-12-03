@@ -36,7 +36,7 @@ Order:
 No real provider adapter in Stage 1.
 
 ## 3. Strengthen market-data vintage provenance
-Status: **LOCAL SLICE COMPLETE** on `freebuff/icarus-reliability-audit-and-claim` at `7d38ede18482e92704d36672bfafb9e0eb495b1f`; PR #19 remains the stacked baseline.
+Status: **LOCAL SLICE COMPLETE** on `freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`; PR #19 remains the stacked baseline.
 Completed locally:
 - authenticated SHA-256 chain and persisted head verification
 - tamper, truncation, erasure, schema, and malformed-data regressions

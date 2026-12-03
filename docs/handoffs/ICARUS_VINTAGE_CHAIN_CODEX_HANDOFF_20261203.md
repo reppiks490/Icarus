@@ -1,13 +1,13 @@
 # ICARUS vintage provenance and point-in-time replay — Codex handoff
 
-**Status:** `IMPLEMENTED_VERIFIED_LOCAL`  
-**Date:** 2026-12-03  
-**Branch:** `freebuff/icarus-reliability-audit-and-claim`  
-**Code revision:** `7d38ede18482e92704d36672bfafb9e0eb495b1f`  
-**Coordination revision at handoff:** `d664e3ef56e352bff52c8ab346aab0ff8f169f62`  
-**Execution authority:** `false`  
-**Live broker arming:** disabled  
-**Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push or patch transfer.
+- **Status:** `IMPLEMENTED_VERIFIED_LOCAL`
+- **Date:** 2026-12-03
+- **Branch:** `freebuff/icarus-reliability-audit-and-claim`
+- **Code revision:** `7ef8a423a9dfdf28db14b41627d96484db3460e5`
+- **Coordination revision at handoff:** `d664e3ef56e352bff52c8ab346aab0ff8f169f62`
+- **Execution authority:** `false`
+- **Live broker arming:** disabled
+- **Remote availability:** none configured in this worktree; these commits are local-only until an authorized remote push or patch transfer.
 
 This is the entry point for a Codex continuation. It documents the whole reliability/vintage lane completed on this branch, the exact code and test surfaces, the invariants that must not be weakened, the evidence already obtained, and the work that remains. It is written so a reader can continue from the repository without relying on the authoring chat.
 
@@ -52,7 +52,7 @@ The canonical history CSV is still the latest-view file used by the engine. `his
 
 - every ingest batch and bar observation has a canonical SHA-256 chain entry;
 - a separately persisted head (`head_seq`, `head_sha256`) detects tail truncation and complete chain erasure;
-- all source and chain tables reject ordinary SQL updates/deletes through triggers;
+- `ingest_batches`, `bar_observations`, `ledger_chain`, and `legacy_entities` reject ordinary SQL updates/deletes through triggers; `ledger_meta` is intentionally mutable because it holds the advancing head;
 - verification is read-only and recomputes payloads, links, sequencing, coverage, orphans, and the recorded head;
 - ingestion fails closed before canonical history mutation when the existing chain is invalid or a source bar is future-dated;
 - true pre-chain ledgers remain readable as `UNVERIFIED_LEGACY` and are never silently certified;
@@ -78,6 +78,8 @@ Path: `<root>/history/vintage.sqlite3`. The database is created only by the writ
 
 `bar_observations` has `UNIQUE(batch_id, event_ts)`. Existing indexes cover stream/event/as-of access, including `idx_bar_observations_visible(symbol, minutes, observed_ns, event_ts)`.
 
+The SQLite header field `application_id` is set to `0x49434152` when a database becomes chain-era. It lives outside the droppable tables, so dropping `ledger_chain`, `ledger_meta`, and `legacy_entities` while source rows remain is `INVALID`, not `UNVERIFIED_LEGACY`. It is not protection against replacing the entire database file.
+
 ### Canonical identity
 
 `_canonical_hash()` uses sorted JSON keys, compact separators, UTF-8, `ensure_ascii=False`, and `allow_nan=False`, then prefixes the SHA-256 digest with `sha256:`. This is the same domain-neutral canonicalization used elsewhere in the repository; do not replace it with ad-hoc concatenation.
@@ -86,7 +88,7 @@ Each chain row binds the sequence, entity kind/id, payload digest, previous chai
 
 ### Append-only controls
 
-Triggers reject UPDATE and DELETE on the source and chain tables. A trigger can be dropped by an operator with database access; the hash chain/head is the independent tamper evidence for that case.
+Triggers reject UPDATE and DELETE on `ingest_batches`, `bar_observations`, `ledger_chain`, and `legacy_entities`. `ledger_meta` must stay mutable for head advancement. A trigger can be dropped by an operator with database access; the hash chain/head is the independent tamper evidence for that case.
 
 ---
 
@@ -97,14 +99,14 @@ Triggers reject UPDATE and DELETE on the source and chain tables. A trigger can 
 | Status | Meaning |
 |---|---|
 | `VALID` | All live rows have matching chain entries; links, sequence, payloads, coverage, and head agree. |
-| `EMPTY` | No source observations and no chain/marker state. A marker-only database is **not** empty. |
+| `EMPTY` | No source observations and no chain entries. A freshly initialized ledger with chain tables, `chain_started`, and `head_seq=0` is still empty; source rows plus a chain/head marker are not. |
 | `MISSING` | Ledger file does not exist; verification did not create it. |
 | `UNVERIFIED_LEGACY` | Rows predate the chain and cannot be retroactively certified. New chained rows may coexist. |
 | `INVALID` | Any schema, row, payload, link, sequence, coverage, head, or readability check failed. |
 
 `vintage-verify` exits 0 for `VALID`/`EMPTY`, and 1 for everything else. `doctor` reports valid/empty as healthy, legacy as a warning, and invalid as failure.
 
-The as-of view has one additional status, `NO_OBSERVATIONS`, meaning the ledger is valid but no row is visible at the requested cutoff. Its `provenance_status` remains the ledger-level status.
+The as-of view has one additional status, `NO_OBSERVATIONS`, meaning no row is visible at the requested cutoff; its `provenance_status` remains the ledger-level status (`VALID`, `EMPTY`, or `UNVERIFIED_LEGACY`). The CLI refuses legacy export before this status matters.
 
 ---
 
@@ -126,7 +128,7 @@ The as-of view has one additional status, `NO_OBSERVATIONS`, meaning the ledger 
 - inserts all rows and chain entries in one SQLite transaction;
 - updates the persisted head in that same transaction.
 
-The writer must never rebuild a missing head from the remaining chain rows. A deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger. A writer must never reclassify a removed chain as legacy.
+The writer must never rebuild a missing head from the remaining chain rows. For a chain-era ledger, a deleted head or removed chain schema stays `INVALID` until an operator restores/retires the ledger; the SQLite `application_id` marker survives dropping all chain tables, so the writer cannot reclassify that erasure as legacy. A whole-file replacement, including the SQLite header, remains outside this guarantee.
 
 ---
 
@@ -137,9 +139,9 @@ The writer must never rebuild a missing head from the remaining chain rows. A de
 - partial source schema fails;
 - source tables missing while chain/head/marker tables remain fails;
 - partial chain schema fails;
-- no source tables and no chain/marker returns `EMPTY`;
+- no source tables and no chain/marker returns `EMPTY` for a pre-chain database; a chain-era `application_id` with missing source tables is `INVALID`;
 - no source tables with a chain, head, or legacy marker returns `INVALID`;
-- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when no chain/head/marker existed;
+- source tables present without chain tables returns `UNVERIFIED_LEGACY` only when the chain-era header marker and chain/marker tables are all absent; a chain-era header marker makes the state `INVALID`;
 - malformed values/read failures return `INVALID` rather than escaping as tracebacks.
 
 `MarketDataVintageLedger.verify_chain()` uses the write connection for the ingestion gate. It must not migrate or repair the ledger as a side effect of verification.
@@ -207,8 +209,10 @@ The manifest includes:
 - full-ledger `chain_head_sha256`;
 - cutoff-scoped `view_sha256` and `view_chain_seq_max`;
 - `output_sha256` for the written CSV;
-- absolute ledger and output paths;
+- the ledger path as resolved from `root` (which may be relative) and the absolute output path;
 - `execution_authorized: false` and a research-only note.
+
+The `output`, `output_sha256`, and `rows_written` fields are added by the CLI export; `vintage_as_of()` itself returns the selected bars and provenance fields, not the written file.
 
 `view_sha256` binds the selected rows, symbol, minutes, and cutoff. The full-ledger head may cover revisions newer than the cutoff; do not use it as the cutoff identity.
 
@@ -253,11 +257,11 @@ python -m pytest -o addopts="" \
   tests_engine/test_doctor.py -q
 ```
 
-Final result: **40 passed**. Coverage includes:
+Final result: **41 passed**. Coverage includes:
 
 - fresh ingest producing a valid three-entry chain;
 - payload, middle-row, tail-row, and full-chain tampering;
-- persisted-head deletion and marker-only schema erasure;
+- persisted-head deletion, marker-only schema erasure, and full chain-table erasure with the SQLite header marker still present;
 - removed source/chain tables and partial schemas;
 - malformed scalar values and corrupt databases;
 - idempotent duplicate batches and revision dispositions;
@@ -276,11 +280,13 @@ python -m pytest -o addopts="" tests_engine \
   --ignore=tests_engine/test_mcp_server.py -q
 ```
 
-Final result on the code revision above: **4,298 passed, 284 skipped, 113 subtests**, with **20 failures and 31 errors**.
+Pre-correction result on code revision `7d38ede18482e92704d36672bfafb9e0eb495b1f`: **4,298 passed, 284 skipped, 113 subtests**, with **20 failures and 31 errors**.
 
 - 19 failures and 31 errors are pre-existing environment gates: missing `numpy`/XGBoost and Windows symlink privileges.
 - One server-bounds failure was a host `ConnectionAbortedError` under suite load; the test passes when run alone.
-- No vintage/doctor failure occurred in the full run.
+- No vintage/doctor failure occurred in that pre-correction run.
+
+The chain-era marker correction was verified with the focused **41 passed** slice. A complete full-suite rerun after that correction was started but stopped at 7% because concurrent host load made it exceed the tool window; no post-correction full-suite total is claimed.
 
 ### Lint
 
@@ -317,6 +323,8 @@ All commits are local on this branch; there is no configured remote.
 | `ad480472f107b0776289daa6d56a64793da2ba5e` | schema-erasure and history-output protection |
 | `7d38ede18482e92704d36672bfafb9e0eb495b1f` | event-time visibility and future-bar ingest gate |
 | `d664e3ef56e352bff52c8ab346aab0ff8f169f62` | final coordination outbox |
+| `7ef8a423a9dfdf28db14b41627d96484db3460e5` | chain-era header marker and full-erasure regression |
+| `70b5b11bfce0af9aae00755bcba8cf741c1fc4a3` | initial Codex handoff and control-plane reconciliation |
 
 Coordination/evidence-only commits in the interval include `786a202a`, `2dabe593`, `9ecd3c4a`, `792c046d`, `0be9ea76`, `1f543451`, `eed2b881`, `c5675c91`, `d9e118ac`, `7921a190`. Use `git log --oneline 500426d8..HEAD` for the exact local sequence.
 
@@ -339,7 +347,7 @@ Coordination/evidence-only commits in the interval include `786a202a`, `2dabe593
 
 ## 12. Review-driven fixes
 
-Three independent adversarial review passes found and closed:
+Adversarial review passes during authoring found and closed:
 
 - missing persisted head / tail truncation ambiguity;
 - verification mutating a ledger or reconstructing a deleted head;
@@ -364,6 +372,7 @@ The matching tests remain the regression contract. Do not remove them to make a 
 ### Known limits
 
 - The chain is local integrity evidence, not an external signature or venue attestation. Whole-database replacement including the head is outside the guarantee.
+- The SQLite `application_id` marker protects chain-era databases created or migrated by this version. A pre-marker database that already lost all chain tables is indistinguishable from a genuine legacy ledger; open it with the writer before treating that boundary as closed.
 - `vintage-as-of` is an explicit research export. The strategy/backtest runtime does not consume it automatically.
 - The manifest digest is useful for binding, but independent verification still requires the ledger.
 - The full-ledger head is not cutoff-scoped; use `view_sha256`/`view_chain_seq_max`.

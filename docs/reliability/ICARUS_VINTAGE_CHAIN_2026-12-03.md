@@ -32,7 +32,11 @@ The chain and source tables are protected by immutable triggers. Verification
 recomputes every payload digest, every chain digest, predecessor links, sequence
 continuity, entity coverage, and the absence of orphan references. A separately
 persisted `head_seq`/`head_sha256` marker makes deletion of a tail row or the entire
-chain detectable: the remaining entries cannot agree with the recorded head.
+chain detectable: the remaining entries cannot agree with the recorded head. The SQLite
+header `application_id` is set when a database enters the chain era; it survives
+dropping all chain tables, so a full table erasure with source rows still present is
+`INVALID` and cannot be reclassified as a legal legacy ledger. It does not survive a
+whole-file replacement.
 
 ## Verification
 
@@ -47,7 +51,7 @@ when a ledger exists: `VALID`/`EMPTY` is healthy, legacy is a warning, and any
 | Status | Meaning | Exit |
 |---|---|---|
 | `VALID` | Every live row has one matching chain entry and the chain is continuous. | 0 |
-| `EMPTY` | The ledger exists but has no observations. | 0 |
+| `EMPTY` | The ledger exists but has no source observations or chain entries; a freshly initialized ledger with head 0 is empty. | 0 |
 | `MISSING` | No ledger exists; verification does not create one. | 1 |
 | `UNVERIFIED_LEGACY` | Rows predate the chain and cannot be retroactively certified; newly chained rows may still be valid. | 1 |
 | `INVALID` | A row, chain link, sequence, payload, coverage or recorded-head check failed, including tail truncation or chain erasure. | 1 |
@@ -102,7 +106,7 @@ Focused tests cover:
 
 - a fresh ingest producing a valid three-entry chain,
 - direct payload tampering being detected,
-- deletion of a middle or tail chain entry, and full chain erasure, being detected,
+- deletion of a middle or tail chain entry, full row erasure, and full chain-table erasure with the header marker still present, being detected,
 - revisions remaining distinguishable and duplicate source batches being idempotent,
 - legacy rows reporting `UNVERIFIED_LEGACY` rather than `VALID`,
 - a true legacy ledger remaining unmodified during verification,
@@ -127,22 +131,27 @@ Focused tests cover:
 - the CLI returning zero for a valid ledger and nonzero for tampering or a corrupt database,
 - the doctor surfacing valid and tampered ledger states.
 
-Full engine suite on the final tree (`pytest -o addopts="" tests_engine
---ignore=tests_engine/test_mcp_server.py -q`): **4,298 passed, 284 skipped,
-113 subtests**, with 20 failures and 31 errors. Nineteen failures and all errors
-are the existing optional-dependency/platform gates (missing `numpy`/XGBoost,
-Windows symlink privileges); the additional server-bounds failure is a host
-connection abort that passes when rerun alone. The hardened vintage/doctor slice
-is **40 passed**.
+Full engine suite before the chain-era marker correction (`pytest -o addopts=""
+tests_engine --ignore=tests_engine/test_mcp_server.py -q`): **4,298 passed,
+284 skipped, 113 subtests**, with 20 failures and 31 errors. Nineteen failures
+and all errors are the existing optional-dependency/platform gates (missing
+`numpy`/XGBoost, Windows symlink privileges); the additional server-bounds
+failure is a host connection abort that passes when rerun alone. The corrected
+vintage/doctor slice is **41 passed**. A complete post-correction full run was
+stopped at 7% because concurrent host load made it exceed the tool window, so no
+post-correction full-suite total is claimed.
 
 ## Limits
 
 The chain is local integrity evidence, not an external signature or a venue
 attestation. An attacker who can replace the entire SQLite file, including the
-chain and its head marker, is outside this guarantee. The chain detects ordinary
-row edits, middle/tail deletion and chain erasure while the head remains, but it
-does not prove provider entitlement, venue publication, or execution authority;
-`execution_authorized` remains false everywhere.
+chain and its head marker, is outside this guarantee. The SQLite `application_id`
+marker protects chain-era databases created or migrated by this version even when all
+chain tables are dropped; a pre-marker database that already lost its chain is
+indistinguishable from a genuine legacy ledger. The chain detects ordinary row edits,
+middle/tail deletion and chain erasure while the head remains, but it does not prove
+provider entitlement, venue publication, or execution authority; `execution_authorized`
+remains false everywhere.
 
 The as-of view is a manual research export, not automatic point-in-time consumption
 by the strategy runtime. Canonical history remains latest-only for live/replay code

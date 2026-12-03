@@ -47,7 +47,7 @@ Main is intentionally not treated as equivalent to later stacked research/contro
 - verified Actions run: `36065964176` = success
 - purpose: preserve observations/revisions before canonical CSV history mutation
 - state: implemented + green on stacked branch
-- residual hardening: append-only SQLite semantics were not a cryptographic verification chain at the PR #19 head; deterministic head verification and an explicit as-of reconstruction are now implemented on the separate local branch `freebuff/icarus-reliability-audit-and-claim` at `7d38ede18482e92704d36672bfafb9e0eb495b1f`.
+- residual hardening: append-only SQLite semantics were not a cryptographic verification chain at the PR #19 head; deterministic head verification and an explicit as-of reconstruction are now implemented on the separate local branch `freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`.
 - local continuation: **IMPLEMENTED_VERIFIED_LOCAL**; see `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signature/venue attestation and automatic strategy/backtest consumption remain open.
 
 ### OMNIVISION v2

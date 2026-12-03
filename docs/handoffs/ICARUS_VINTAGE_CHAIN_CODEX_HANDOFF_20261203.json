@@ -9,7 +9,7 @@
   "repository": {
     "name": "reppiks490/Icarus",
     "branch": "freebuff/icarus-reliability-audit-and-claim",
-    "code_revision": "7d38ede18482e92704d36672bfafb9e0eb495b1f",
+    "code_revision": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
     "coordination_revision_at_handoff": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
     "reliability_base_revision": "500426d88649f96792a561123328200ed1776d51",
     "remote_configured": false,
@@ -45,6 +45,7 @@
         "Persisted head detects tail truncation and chain erasure.",
         "Source and chain tables have update/delete rejection triggers.",
         "Verification opens the database read-only.",
+        "SQLite application_id marks chain-era databases so full chain-table erasure cannot be reclassified as legacy.",
         "Legacy rows are marked UNVERIFIED_LEGACY and never silently certified.",
         "Ingest fails closed before canonical history mutation on an invalid chain.",
         "Future-dated bars are rejected before ingestion."
@@ -94,9 +95,13 @@
         "execution_authorized",
         "note"
       ],
-      "execution_authorized": false
+      "execution_authorized": false,
+      "manifest_fields_source": "vintage_as_of() report; output, output_sha256, and rows_written are added by cmd_vintage_as_of"
     }
   },
+  "documentation_commit": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3",
+  "documentation_commit_note": "Commit that introduced this handoff and manifest; later corrections are in branch history. Use git log -1 --format=%H -- docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md for the current documentation revision.",
+  "review_evidence": "Authoring-session adversarial review passes; no separate signed review artifact is claimed.",
   "commits": [
     {
       "sha": "2a61ae60a52f39d7dd7f1933693e689b073acda2",
@@ -137,11 +142,28 @@
     {
       "sha": "d664e3ef56e352bff52c8ab346aab0ff8f169f62",
       "summary": "coordination: record the completed as-of slice"
+    },
+    {
+      "sha": "7ef8a423a9dfdf28db14b41627d96484db3460e5",
+      "summary": "fix: keep chain-era identity across full chain-table erasure"
     }
+  ],
+  "coordination_and_documentation_commits": [
+    {"sha": "786a202a524fa186e47c607ff23b0be201d7367f", "summary": "coordination: record vintage-chain claim and completion"},
+    {"sha": "2dabe5938b550dba58d3b70406f7a3d8752a6d47", "summary": "coordination: record hardened vintage-chain verification"},
+    {"sha": "9ecd3c4af18e6d2c41ff26f1d1bbcf72937d780c", "summary": "coordination: refresh vintage-chain verification evidence"},
+    {"sha": "792c046dbcaf7b36d7192f82cb94821e83739042", "summary": "docs: record the vintage write gate and final evidence"},
+    {"sha": "0be9ea764d4d37326c75a3b1cacf626c54d6c046", "summary": "docs: record the final vintage-chain suite evidence"},
+    {"sha": "1f54345144419326a72cdb410e167ffec98be1e4", "summary": "coordination: mark the superseded vintage hardening event"},
+    {"sha": "eed2b8812dd03c71cb42c3a60ea9a9f7e1fc9160", "summary": "coordination: record the point-in-time replay export"},
+    {"sha": "c5675c9113b340fc13aec84f46a1fa7a07c0da86", "summary": "coordination: correct recorded vintage commit hashes"},
+    {"sha": "d9e118ac6ca62a09eaf7d1124ef1ec1b686df89c", "summary": "coordination: record the hardened as-of evidence"},
+    {"sha": "7921a190b7742478209232fe76ba2c7e590f9ebe", "summary": "coordination: use the actual hardened as-of commit id"},
+    {"sha": "70b5b11bfce0af9aae00755bcba8cf741c1fc4a3", "summary": "docs: add the Codex handoff for vintage provenance and as-of replay"}
   ],
   "tests": {
     "focused_command": "python -m pytest -o addopts=\"\" tests_engine/test_data_vintage.py tests_engine/test_doctor.py -q",
-    "focused_result": "40 passed",
+    "focused_result": "41 passed",
     "full_command": "python -m pytest -o addopts=\"\" tests_engine --ignore=tests_engine/test_mcp_server.py -q",
     "full_result": {
       "passed": 4298,
@@ -150,12 +172,14 @@
       "failed": 20,
       "errors": 31
     },
-    "full_result_context": "19 failures and 31 errors are pre-existing environment gates (missing numpy/XGBoost and Windows symlink privileges). One server-bounds failure was a host ConnectionAbortedError under load and passed when run alone. No vintage/doctor test failed.",
+    "full_result_context": "These totals are from code revision 7d38ede18482e92704d36672bfafb9e0eb495b1f before the chain-era marker correction. Nineteen failures and 31 errors are pre-existing environment gates (missing numpy/XGBoost and Windows symlink privileges); one server-bounds failure was a host ConnectionAbortedError under load and passed when run alone. After the marker correction, the focused vintage/doctor suite passed 41 tests. A complete full-suite rerun was stopped at 7% because host load made it exceed the tool window; no post-correction full total is claimed.",
     "lint_command": "ruff check icarus_engine/feeds/vintage.py icarus_engine/cli.py tests_engine/test_data_vintage.py --select F,E9,B,S110,B905 --output-format concise",
-    "lint_result": "clean"
+    "lint_result": "clean",
+    "full_result_scope": "PRE_MARKER_CORRECTION"
   },
   "prior_reliability_work": {
     "range": "through 500426d88649f96792a561123328200ed1776d51",
+    "detail": "The linked reliability documents contain the per-finding repairs and commit evidence; this handoff summarizes their categories and final suite state rather than duplicating every finding.",
     "documents": [
       "docs/reliability/ICARUS_HISTORY_EXPANSION_2026-12-02.md",
       "docs/reliability/RELIABILITY_AUDIT_2026-12-01_ULTRA3.md"
@@ -178,10 +202,12 @@
   },
   "known_limits": [
     "The chain is local integrity evidence, not an external signature or venue attestation.",
-    "Whole-database replacement including the head is outside the guarantee.",
+    "Whole-database replacement including the head and SQLite header is outside the guarantee.",
+    "The application_id marker protects chain-era databases created or migrated by this version; a pre-marker database that already lost all chain tables is indistinguishable from genuine legacy.",
     "vintage-as-of is an explicit research export; the strategy/backtest runtime does not consume it automatically.",
     "The full-ledger head may cover revisions newer than the cutoff; use view_sha256 and view_chain_seq_max for cutoff identity.",
     "Verification is O(ledger size), not a tail lookup.",
+    "The post-correction full suite was not completed; only the 41 focused vintage/doctor tests cover the marker correction.",
     "UNVERIFIED_LEGACY rows are readable but not chain-verified and must not be promoted in bulk."
   ],
   "next_work": [

@@ -32,7 +32,7 @@ No documentation, test, PR, checkpoint or research maturity state may silently g
 
 - PR #17: durable handoff package
 - PR #18: repo-verifiable control receipt chain; CI global-root workaround verified; documented subcommand-root contract still open
-- PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim` at `7d38ede18482e92704d36672bfafb9e0eb495b1f`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending; the branch has no configured remote.
+- PR #19: point-in-time market-data vintage layer implemented and green; a later local branch (`freebuff/icarus-reliability-audit-and-claim` at `7ef8a423a9dfdf28db14b41627d96484db3460e5`) adds a verified SHA-256 chain/head in `icarus_engine/feeds/vintage.py` and `icarus-engine vintage-as-of` for explicit research reconstruction. See `docs/handoffs/ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md`. External signatures/venue attestation and automatic replay consumption remain pending; the branch has no configured remote.
 - OMNIVISION Stage 0: verified GO on temporal/boundary scope
 - OMNIVISION Stage 1: planned, not implemented
 - AION: canonical repo pinned; gap-history integrity defect open
