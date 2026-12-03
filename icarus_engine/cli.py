@@ -352,6 +352,20 @@ def _parse_vintage_cutoff(value: str) -> int:
     raw = str(value).strip()
     if raw.isdigit():
         return int(raw)
+    fraction_ns = 0
+    if "." in raw:
+        prefix, suffix = raw.split(".", 1)
+        digits = ""
+        for char in suffix:
+            if not char.isdigit():
+                break
+            digits += char
+        if not digits or len(digits) > 9:
+            raise SystemExit(
+                f"invalid --as-of {value!r}: fractional seconds must use 1-9 digits"
+            )
+        fraction_ns = int(digits.ljust(9, "0"))
+        raw = prefix + suffix[len(digits):]
     try:
         parsed = datetime.fromisoformat(raw[:-1] + "+00:00" if raw.endswith("Z") else raw)
     except ValueError:
@@ -360,17 +374,42 @@ def _parse_vintage_cutoff(value: str) -> int:
         parsed = parsed.replace(tzinfo=timezone.utc)
     epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     delta = parsed.astimezone(timezone.utc) - epoch
-    return (delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1_000
+    seconds = delta.days * 86_400 + delta.seconds
+    return seconds * 1_000_000_000 + delta.microseconds * 1_000 + fraction_ns
+
+
+def _vintage_output_is_protected(root: str, symbol: str, minutes: int, out: str) -> bool:
+    from .feeds.bars import history_path
+    from .feeds.vintage import ledger_path
+
+    target = os.path.normcase(os.path.realpath(os.path.abspath(out)))
+    protected = {
+        os.path.normcase(os.path.realpath(ledger_path(root))),
+        os.path.normcase(os.path.realpath(history_path(root, symbol, minutes))),
+    }
+    if target in protected:
+        return True
+    return any(
+        os.path.exists(target) and os.path.exists(item) and os.path.samefile(target, item)
+        for item in protected
+    )
 
 
 def cmd_vintage_as_of(args: argparse.Namespace) -> int:
     """Export a research-only point-in-time view from observed revisions."""
     from .feeds.bars import write_canonical
-    from .feeds.vintage import vintage_as_of
+    from .feeds.vintage import file_sha256, vintage_as_of
 
+    root = args.root or _base_dir()
+    if _vintage_output_is_protected(root, args.symbol, args.minutes, args.out):
+        print(
+            "vintage replay blocked: --out must not be the ledger or canonical history file",
+            file=sys.stderr,
+        )
+        return 2
     try:
         report = vintage_as_of(
-            args.root or _base_dir(),
+            root,
             symbol=args.symbol,
             minutes=args.minutes,
             cutoff_ns=_parse_vintage_cutoff(args.as_of),
@@ -388,9 +427,15 @@ def cmd_vintage_as_of(args: argparse.Namespace) -> int:
     if not report["bars"]:
         print("vintage replay blocked: no observations at or before that cutoff", file=sys.stderr)
         return 1
-    n = write_canonical(args.out, report["bars"])
+    try:
+        n = write_canonical(args.out, report["bars"])
+        output_sha256 = file_sha256(args.out)
+    except OSError as exc:
+        print(f"vintage replay blocked: cannot write {args.out}: {exc}", file=sys.stderr)
+        return 2
     manifest = {k: v for k, v in report.items() if k != "bars"}
     manifest["output"] = os.path.abspath(args.out)
+    manifest["output_sha256"] = output_sha256
     manifest["rows_written"] = n
     print(json.dumps(manifest, indent=2, sort_keys=True))
     print(f"point-in-time replay -> {args.out} ({n} bars; research only, no execution authority)")

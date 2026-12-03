@@ -69,61 +69,103 @@ def vintage_as_of(
         raise ValueError("symbol is required")
     if type(minutes) is not int or minutes <= 0:
         raise ValueError("minutes must be a positive integer")
-    if type(cutoff_ns) is not int or cutoff_ns < 0:
-        raise ValueError("cutoff_ns must be a non-negative integer")
+    if type(cutoff_ns) is not int or not 0 <= cutoff_ns <= 9_223_372_036_854_775_807:
+        raise ValueError("cutoff_ns must be an integer between 0 and 9223372036854775807")
 
     path = ledger_path(root)
-    verification = verify_vintage_ledger(root)
-    if verification["status"] == "MISSING":
+    if not os.path.isfile(path):
         raise FileNotFoundError(f"market-data vintage ledger does not exist: {path}")
-    if verification["status"] == "INVALID":
-        detail = "; ".join(verification.get("errors") or ["unknown chain error"])
-        raise ValueError(f"market-data vintage ledger failed integrity check: {detail}")
-
     symbol = str(symbol).strip().upper()
-    con = _readonly_connection(path)
+    sec, rem = divmod(cutoff_ns, 1_000_000_000)
+    observed_at = datetime.fromtimestamp(sec, tz=timezone.utc).replace(
+        microsecond=rem // 1_000
+    )
+    con = None
     try:
-        # Keep verification and reconstruction in one read snapshot. A writer
+        con = _readonly_connection(path)
+        # Verification and reconstruction share one read snapshot. A writer
         # cannot change the rows between the chain check and this query.
         con.execute("BEGIN")
-        if verification["status"] == "VALID":
-            try:
-                snapshot = MarketDataVintageLedger._verify_connection(con, path)
-            except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
-                raise ValueError(
-                    f"market-data vintage ledger failed integrity check: {exc}"
-                ) from None
-            if (
-                snapshot["status"] != "VALID"
-                or snapshot.get("last_chain_sha256")
-                != verification.get("last_chain_sha256")
-            ):
-                raise ValueError(
-                    "market-data vintage ledger changed while the replay view was opening"
-                )
-        rows = list(
-            con.execute(
-                """
-                SELECT o.event_ts, o.open, o.high, o.low, o.close, o.volume,
-                       o.disposition, o.observation_id
-                FROM bar_observations o
-                WHERE o.symbol=? AND o.minutes=? AND o.observed_ns<=?
-                  AND NOT EXISTS (
-                      SELECT 1 FROM bar_observations newer
-                      WHERE newer.symbol=o.symbol AND newer.minutes=o.minutes
-                        AND newer.event_ts=o.event_ts
-                        AND newer.observed_ns<=?
-                        AND (newer.observed_ns > o.observed_ns
-                             OR (newer.observed_ns = o.observed_ns
-                                 AND newer.observation_id > o.observation_id))
-                  )
-                ORDER BY o.event_ts
-                """,
-                (symbol, minutes, cutoff_ns, cutoff_ns),
+        try:
+            verification = _verify_ledger_connection(con, path)
+        except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
+            raise ValueError(
+                f"market-data vintage ledger cannot be read: {exc}"
+            ) from None
+        if verification["status"] == "INVALID":
+            detail = "; ".join(verification.get("errors") or ["unknown chain error"])
+            raise ValueError(f"market-data vintage ledger failed integrity check: {detail}")
+
+        report = {
+            "schema_version": "icarus.vintage-as-of.v1",
+            "status": "NO_OBSERVATIONS",
+            "symbol": symbol,
+            "minutes": minutes,
+            "cutoff_ns": cutoff_ns,
+            "cutoff_utc": observed_at.isoformat().replace("+00:00", "Z"),
+            "bar_count": 0,
+            "revision_count": 0,
+            "provenance_status": verification["status"],
+            "chain_head_sha256": verification.get("last_chain_sha256"),
+            "ledger_path": path,
+            "view_sha256": None,
+            "view_chain_seq_max": 0,
+            "bars": [],
+            "execution_authorized": False,
+            "note": (
+                "As-of reconstruction from observed revisions only; not live data "
+                "and not execution authority."
+            ),
+        }
+        if verification["status"] == "EMPTY":
+            report["view_sha256"] = _canonical_hash(
+                {
+                    "schema_version": report["schema_version"],
+                    "symbol": symbol,
+                    "minutes": minutes,
+                    "cutoff_ns": cutoff_ns,
+                    "rows": [],
+                }
             )
+            return report
+
+        use_chain = int(verification.get("chain_entries") or 0) > 0
+        chain_join = (
+            "LEFT JOIN ledger_chain lc "
+            "ON lc.entity_kind='OBSERVATION' AND lc.entity_id=o.observation_id"
+            if use_chain
+            else ""
         )
+        chain_seq = "COALESCE(lc.seq, 0)" if use_chain else "0"
+        query = f"""
+            WITH visible AS (
+                SELECT o.event_ts, o.open, o.high, o.low, o.close, o.volume,
+                       o.observed_ns, o.disposition, o.observation_id,
+                       o.rowid AS row_id, {chain_seq} AS chain_seq
+                FROM bar_observations o
+                {chain_join}
+                WHERE o.symbol=? AND o.minutes=? AND o.observed_ns<=?
+            ),
+            ranked AS (
+                SELECT *,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY event_ts
+                           ORDER BY observed_ns DESC, chain_seq DESC, row_id DESC
+                       ) AS rn
+                FROM visible
+            )
+            SELECT event_ts, open, high, low, close, volume, disposition,
+                   observation_id, observed_ns, chain_seq
+            FROM ranked
+            WHERE rn=1
+            ORDER BY event_ts
+        """
+        rows = list(con.execute(query, (symbol, minutes, cutoff_ns)))
+    except sqlite3.Error as exc:
+        raise ValueError(f"market-data vintage replay cannot be read: {exc}") from None
     finally:
-        con.close()
+        if con is not None:
+            con.close()
 
     bars = [
         Bar(
@@ -133,33 +175,115 @@ def vintage_as_of(
         for row in rows
     ]
     revision_count = sum(1 for row in rows if row[6] == "REVISION")
-    observed_at = datetime.fromtimestamp(cutoff_ns / 1_000_000_000, tz=timezone.utc)
+    view_rows = [
+        {
+            "event_ts": int(row[0]),
+            "open": float(row[1]),
+            "high": float(row[2]),
+            "low": float(row[3]),
+            "close": float(row[4]),
+            "volume": float(row[5]),
+            "disposition": str(row[6]),
+            "observation_id": str(row[7]),
+            "observed_ns": int(row[8]),
+            "chain_seq": int(row[9]),
+        }
+        for row in rows
+    ]
     if not bars:
         view_status = "NO_OBSERVATIONS"
     elif verification["status"] == "VALID":
         view_status = "VALID"
     else:
         view_status = "UNVERIFIED_LEGACY"
-    return {
-        "schema_version": "icarus.vintage-as-of.v1",
-        "status": view_status,
-        "symbol": symbol,
-        "minutes": minutes,
-        "cutoff_ns": cutoff_ns,
-        "cutoff_utc": observed_at.isoformat().replace("+00:00", "Z"),
-        "bar_count": len(bars),
-        "revision_count": revision_count,
-        "provenance_status": verification["status"],
-        "chain_head_sha256": verification.get("last_chain_sha256"),
-        "ledger_path": path,
-        "bars": bars,
-        "execution_authorized": False,
-        "note": (
-            "As-of reconstruction from observed revisions only; not live data "
-            "and not execution authority."
-        ),
-    }
+    report.update(
+        {
+            "status": view_status,
+            "bar_count": len(bars),
+            "revision_count": revision_count,
+            "view_sha256": _canonical_hash(
+                {
+                    "schema_version": report["schema_version"],
+                    "symbol": symbol,
+                    "minutes": minutes,
+                    "cutoff_ns": cutoff_ns,
+                    "rows": view_rows,
+                }
+            ),
+            "view_chain_seq_max": max((row[9] for row in rows), default=0),
+            "bars": bars,
+        }
+    )
+    return report
 
+
+def _verify_ledger_connection(con: sqlite3.Connection, path: str) -> dict:
+    """Schema and chain checks for an already-open read-only connection."""
+    tables = {
+        str(row[0])
+        for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+    source_tables = {"ingest_batches", "bar_observations"} & tables
+    if source_tables and source_tables != {"ingest_batches", "bar_observations"}:
+        return {
+            "status": "INVALID",
+            "ledger_path": path,
+            "errors": ["market-data vintage source schema is incomplete"],
+            "note": "No integrity claim is made for a partial source schema.",
+        }
+    if not source_tables:
+        if {"ledger_chain", "ledger_meta"} & tables:
+            return {
+                "status": "INVALID",
+                "ledger_path": path,
+                "errors": ["market-data vintage source tables are missing"],
+                "note": "No integrity claim is made for a chain without its source rows.",
+            }
+        return {
+            "status": "EMPTY",
+            "ledger_path": path,
+            "chain_entries": 0,
+            "batch_count": 0,
+            "observation_count": 0,
+            "legacy_unchained": 0,
+            "last_chain_sha256": None,
+            "errors": [],
+            "note": "The database contains no market-data vintage tables.",
+        }
+    chain_tables = {"ledger_chain", "ledger_meta"} & tables
+    if chain_tables and chain_tables != {"ledger_chain", "ledger_meta"}:
+        return {
+            "status": "INVALID",
+            "ledger_path": path,
+            "errors": ["market-data vintage chain schema is incomplete"],
+            "note": "No integrity claim is made for a partial chain schema.",
+        }
+    if not chain_tables:
+        if "legacy_entities" in tables:
+            return {
+                "status": "INVALID",
+                "ledger_path": path,
+                "errors": ["chain tables are missing after chain initialization"],
+                "note": "Legal legacy rows are not a reason to remove a chain schema.",
+            }
+        batch_count = con.execute(
+            "SELECT COUNT(*) FROM ingest_batches"
+        ).fetchone()[0] if "ingest_batches" in tables else 0
+        observation_count = con.execute(
+            "SELECT COUNT(*) FROM bar_observations"
+        ).fetchone()[0] if "bar_observations" in tables else 0
+        return {
+            "status": "UNVERIFIED_LEGACY" if batch_count or observation_count else "EMPTY",
+            "ledger_path": path,
+            "chain_entries": 0,
+            "batch_count": batch_count,
+            "observation_count": observation_count,
+            "legacy_unchained": batch_count + observation_count,
+            "last_chain_sha256": None,
+            "errors": [],
+            "note": "Rows predate the hash chain; verification did not modify the ledger.",
+        }
+    return MarketDataVintageLedger._verify_connection(con, path)
 
 def verify_vintage_ledger(root: str) -> dict:
     """Verify the ledger without creating a missing database."""
@@ -182,71 +306,7 @@ def verify_vintage_ledger(root: str) -> dict:
         }
     try:
         with con:
-            tables = {
-                str(row[0])
-                for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")
-            }
-            source_tables = {"ingest_batches", "bar_observations"} & tables
-            if source_tables and source_tables != {"ingest_batches", "bar_observations"}:
-                return {
-                    "status": "INVALID",
-                    "ledger_path": path,
-                    "errors": ["market-data vintage source schema is incomplete"],
-                    "note": "No integrity claim is made for a partial source schema.",
-                }
-            if not source_tables:
-                if {"ledger_chain", "ledger_meta"} & tables:
-                    return {
-                        "status": "INVALID",
-                        "ledger_path": path,
-                        "errors": ["market-data vintage source tables are missing"],
-                        "note": "No integrity claim is made for a chain without its source rows.",
-                    }
-                return {
-                    "status": "EMPTY",
-                    "ledger_path": path,
-                    "chain_entries": 0,
-                    "batch_count": 0,
-                    "observation_count": 0,
-                    "legacy_unchained": 0,
-                    "last_chain_sha256": None,
-                    "errors": [],
-                    "note": "The database contains no market-data vintage tables.",
-                }
-            chain_tables = {"ledger_chain", "ledger_meta"} & tables
-            if chain_tables and chain_tables != {"ledger_chain", "ledger_meta"}:
-                return {
-                    "status": "INVALID",
-                    "ledger_path": path,
-                    "errors": ["market-data vintage chain schema is incomplete"],
-                    "note": "No integrity claim is made for a partial chain schema.",
-                }
-            if not chain_tables:
-                if "legacy_entities" in tables:
-                    return {
-                        "status": "INVALID",
-                        "ledger_path": path,
-                        "errors": ["chain tables are missing after chain initialization"],
-                        "note": "Legal legacy rows are not a reason to remove a chain schema.",
-                    }
-                batch_count = con.execute(
-                    "SELECT COUNT(*) FROM ingest_batches"
-                ).fetchone()[0] if "ingest_batches" in tables else 0
-                observation_count = con.execute(
-                    "SELECT COUNT(*) FROM bar_observations"
-                ).fetchone()[0] if "bar_observations" in tables else 0
-                return {
-                    "status": "UNVERIFIED_LEGACY" if batch_count or observation_count else "EMPTY",
-                    "ledger_path": path,
-                    "chain_entries": 0,
-                    "batch_count": batch_count,
-                    "observation_count": observation_count,
-                    "legacy_unchained": batch_count + observation_count,
-                    "last_chain_sha256": None,
-                    "errors": [],
-                    "note": "Rows predate the hash chain; verification did not modify the ledger.",
-                }
-            return MarketDataVintageLedger._verify_connection(con, path)
+            return _verify_ledger_connection(con, path)
     except (sqlite3.DatabaseError, ValueError, TypeError, OverflowError) as exc:
         return {
             "status": "INVALID",
@@ -311,6 +371,8 @@ class MarketDataVintageLedger:
 
                 CREATE INDEX IF NOT EXISTS idx_bar_observations_asof
                     ON bar_observations(symbol, minutes, event_ts, observed_ns);
+                CREATE INDEX IF NOT EXISTS idx_bar_observations_visible
+                    ON bar_observations(symbol, minutes, observed_ns, event_ts);
 
                 CREATE TABLE IF NOT EXISTS legacy_entities (
                     entity_kind TEXT NOT NULL,
@@ -586,10 +648,12 @@ class MarketDataVintageLedger:
                 value_hash = self._value_hash(bar)
                 prior = con.execute(
                     """
-                    SELECT observation_id, value_sha256
-                    FROM bar_observations
-                    WHERE symbol=? AND minutes=? AND event_ts=?
-                    ORDER BY observed_ns DESC, observation_id DESC
+                    SELECT o.observation_id, o.value_sha256
+                    FROM bar_observations o
+                    LEFT JOIN ledger_chain lc
+                      ON lc.entity_kind='OBSERVATION' AND lc.entity_id=o.observation_id
+                    WHERE o.symbol=? AND o.minutes=? AND o.event_ts=?
+                    ORDER BY o.observed_ns DESC, COALESCE(lc.seq, 0) DESC, o.rowid DESC
                     LIMIT 1
                     """,
                     (str(symbol).upper(), int(minutes), int(bar.ts)),

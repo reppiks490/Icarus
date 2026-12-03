@@ -382,6 +382,27 @@ def test_vintage_as_of_reconstructs_only_visible_revisions(tmp_path):
     assert none["bars"] == []
 
 
+def test_vintage_as_of_same_observed_time_uses_chain_order(tmp_path):
+    src = tmp_path / "owner.NQ.csv"
+    src.write_text(_CSV, encoding="utf-8")
+    ledger = MarketDataVintageLedger(str(tmp_path))
+    ledger.record_source(
+        str(src), symbol="NQ", minutes=1, bars=parse_ohlcv_csv(_CSV), observed_ns=100
+    )
+    src.write_text(
+        _CSV.replace("24700,24701,24699,24700.5,4", "24700,24701,24699,24700.6,4"),
+        encoding="utf-8",
+    )
+    ledger.record_source(
+        str(src), symbol="NQ", minutes=1,
+        bars=parse_ohlcv_csv(src.read_text(encoding="utf-8")), observed_ns=100,
+    )
+
+    view = vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=100)
+    assert view["bars"][0].c == pytest.approx(24700.6)
+    assert view["revision_count"] >= 1
+
+
 def test_vintage_as_of_refuses_a_tampered_chain(tmp_path):
     _record_two_vintages(tmp_path)
     with sqlite3.connect(ledger_path(str(tmp_path))) as con:
@@ -390,6 +411,53 @@ def test_vintage_as_of_refuses_a_tampered_chain(tmp_path):
 
     with pytest.raises(ValueError, match="integrity check"):
         vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=250)
+
+
+def test_cli_vintage_as_of_handles_an_empty_database_without_a_traceback(tmp_path, capsys):
+    path = Path(ledger_path(str(tmp_path)))
+    path.parent.mkdir(parents=True)
+    sqlite3.connect(path).close()
+    out = tmp_path / "pit.csv"
+
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "1", "--out", str(out),
+    ]) == 1
+    assert not out.exists()
+    assert "no observations" in capsys.readouterr().err
+
+
+def test_vintage_as_of_rejects_out_of_range_cutoffs(tmp_path):
+    _record_two_vintages(tmp_path)
+    with pytest.raises(ValueError, match="cutoff_ns"):
+        vintage_as_of(str(tmp_path), symbol="NQ", minutes=1, cutoff_ns=10**30)
+
+
+def test_cli_vintage_as_of_protects_the_ledger_and_canonical_history(tmp_path, capsys):
+    _record_two_vintages(tmp_path)
+    canonical = tmp_path / "history" / "NQ_1m.csv"
+    canonical.write_text("sentinel\n", encoding="utf-8")
+
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "150", "--out", str(canonical),
+    ]) == 2
+    assert canonical.read_text(encoding="utf-8") == "sentinel\n"
+
+    ledger = ledger_path(str(tmp_path))
+    assert engine_main([
+        "vintage-as-of", "--root", str(tmp_path), "--symbol", "NQ",
+        "--as-of", "150", "--out", ledger,
+    ]) == 2
+    assert verify_vintage_ledger(str(tmp_path))["status"] == "VALID"
+    assert "must not be" in capsys.readouterr().err
+
+
+def test_vintage_cutoff_parser_preserves_nanoseconds():
+    from icarus_engine.cli import _parse_vintage_cutoff
+
+    assert _parse_vintage_cutoff("1970-01-01T00:00:00.000000001Z") == 1
+    assert _parse_vintage_cutoff("1970-01-01T00:00:01.123456789Z") == 1_123_456_789
 
 
 def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
@@ -407,6 +475,8 @@ def test_cli_vintage_as_of_exports_a_research_csv(tmp_path, capsys):
     assert '"provenance_status": "VALID"' in payload
     assert '"execution_authorized": false' in payload
     assert '"rows_written": 2' in payload
+    assert '"view_sha256": "sha256:' in payload
+    assert '"output_sha256": "sha256:' in payload
 
     iso = tmp_path / "pit-iso.csv"
     assert engine_main([
