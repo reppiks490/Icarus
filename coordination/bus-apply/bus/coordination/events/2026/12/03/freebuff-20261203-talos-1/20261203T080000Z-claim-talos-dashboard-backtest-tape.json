@@ -1,0 +1,15 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T080000Z-claim-talos-dashboard-backtest-tape",
+  "session_id": "freebuff-20261203-talos-1",
+  "at_utc": "2026-12-03T08:00:00Z",
+  "type": "CLAIM",
+  "phase": "dashboard-backtest-tape-read-view",
+  "summary": "Root cause of the one declared browser case that failed on this branch's tree, found and fixed in the test helper that owns it. tests_engine/test_workspace_api.py:_job_tape mutated runner.spec and runner.subbars without the runner lock and without republishing the immutable read views; the native dashboard reads the published snapshot through Portfolio.status(nonblocking=True) -> Runner.summary(nonblocking=True), so the filtered status advertised cached_source_resolutions_minutes: [] and available_from_cache: ['20'], leaving every other #btTf option disabled and the Playwright select_option('1') timing out. Instrumented page fetch on this branch: assets [{symbol NQ, tf 20, cache [], avail ['20']}]; same helper on main: cache [1], all timeframes. The helper now holds runner.lock and calls runner.publish_read_views() after injecting the 1m tape, exactly like the newer tree. The failing case passes 3/3 standalone. Paths touched: tests_engine/test_workspace_api.py only; no product code changed; no PR state changed; no owner-credential push.",
+  "repos": [
+    {"name": "Icarus", "branch": "freebuff/5c9b5e4115b40807a0a3b8c9"}
+  ],
+  "evidence": [
+    "tests_engine/test_workspace_dashboard_browser.py::test_common_backtest_job_and_csv_retain_accepted_source_revision -> 1 passed in 3.09s / 3.27s / 3.20s"
+  ]
+}
