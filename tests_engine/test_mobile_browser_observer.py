@@ -68,3 +68,56 @@ def test_observer_static_assets_and_existing_pairing_boundary(tmp_path):
         srv.shutdown()
         srv.server_close()
         thread.join(timeout=3)
+
+def test_observer_scope_is_server_enforced_after_refresh(tmp_path):
+    secret = "synthetic-observer-secret"
+    srv = make_server("127.0.0.1", 0, data_dir=tmp_path, pairing_secret=secret,
+                      upstream=ObserverUpstream(), start_background=False)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        code, _, raw = request(base, "/v1/observe/pair", "POST",
+                               {"device_name": "Observer", "pairing_secret": secret, "scope": "native"})
+        assert code == 201
+        p = json.loads(raw)
+        token = p["session_token"]
+        assert request(base, "/v1/snapshot", token=token)[0] == 200
+        assert request(base, "/v1/events?cursor=other&wait=1", token=token)[0] in (200, 204)
+        for route in ("/v1/status", "/v1/notifications", "/v1/chart/NQ"):
+            assert request(base, route, token=token)[0] == 403
+        for route in ("/v1/backtest", "/v1/notifications/register", "/v1/pause"):
+            assert request(base, route, "POST", {}, token)[0] == 403
+        code, _, raw = request(base, "/v1/session", "POST", {
+            "device_id": p["device_id"], "refresh_token": p["refresh_token"], "scope": "native"})
+        assert code == 200
+        token = json.loads(raw)["session_token"]
+        assert request(base, "/v1/snapshot", token=token)[0] == 200
+        assert request(base, "/v1/backtest", "POST", {}, token)[0] == 403
+        assert request(base, "/v1/revoke", "POST", {}, token)[0] == 200
+        assert request(base, "/v1/snapshot", token=token)[0] == 401
+        # The legacy native pairing route and its existing API access remain intact.
+        code, _, raw = request(base, "/v1/pair", "POST",
+                               {"device_name": "Native", "pairing_secret": secret})
+        assert code == 201
+        native = json.loads(raw)["session_token"]
+        assert request(base, "/v1/notifications", token=native)[0] == 200
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=3)
+
+
+def test_device_scope_defaults_legacy_to_native_and_rejects_invalid(tmp_path):
+    from icarus_mobile_gateway.store import DeviceStore
+    store = DeviceStore(tmp_path / "devices.json")
+    native, _ = store.pair("Native")
+    observer, _ = store.pair("Browser", scope="observer")
+    state = store._read()
+    del state["devices"][native]["scope"]
+    store._write(state)
+    assert store.scope(native) == "native"
+    assert store.scope(observer) == "observer"
+    state["devices"][observer]["scope"] = "unknown"
+    store._write(state)
+    assert store.scope(observer) is None
