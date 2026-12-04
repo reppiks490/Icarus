@@ -226,7 +226,6 @@ def test_mffu_comparison_panel_uses_real_readback_and_never_claims_reconciliatio
             assert page.get_by_text("Observed order/execution quantities · incomplete callback window",exact=True).count()==0
             # A changed token immediately removes private data; failed refreshes
             # cannot restore it.
-            page.clock.resume()
             assert request(SNAPSHOT,body=snapshot(),token=token)[0]==200
             page.get_by_role("button", name="Refresh account inventory", exact=True).click()
             page.get_by_text("CONNECTED_SIMULATED · DISARMED",exact=True).wait_for()
