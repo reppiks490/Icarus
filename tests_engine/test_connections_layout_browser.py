@@ -78,7 +78,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": 1000,
             "daily_loss_behavior": "SOFT_PAUSE", "max_minis": 4, "max_micros": 40,
             "max_combined_mini_equivalent": 4, "tier1_news_allowed": True,
-            "all_news_flatten_minutes_before_after": 2, "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
+            "all_news_flatten_minutes_before_after": 2, "publicly_tradeable_instruments": ["MNQ", "MES"], "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
             "micro_metal_total_cap": 5, "session_start": "18:00", "session_end": "16:10",
             "session_timezone": "America/New_York",
             "conduct_rules": {"high_frequency_trading_allowed": False,
