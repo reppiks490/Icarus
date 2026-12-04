@@ -112,9 +112,10 @@ this handoff.
 
 ## Hosted CI and the Vercel status
 
-All 12 GitHub Actions checks pass on the current head `c748357e` (`engine` ×2,
+All 12 GitHub Actions checks passed on the code head `c748357e` (`engine` ×2,
 `engine-windows` ×2, `engine-windows-python310-restart-setup` ×2, `browser` ×2,
-`contracts` Ubuntu/Windows, `mobile` ×2). The only red status is Vercel, and it is
+`contracts` Ubuntu/Windows, `mobile` ×2); later documentation commits re-run the
+matrix, and the PR shows the current run. The only red status is Vercel, and it is
 environmental rather than a judgement on this PR:
 
 - The failure at `abc05f4f` (deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`,
@@ -129,9 +130,8 @@ environmental rather than a judgement on this PR:
   and does not include #518, so its own preview tree still lacks the entrypoint;
   syncing main would add it.
 - The latest status on this PR is not a build failure: "Deployment rate limited —
-  retry in 24 hours". Repeated deployment attempts have exhausted the project's
-  build quota, so Vercel cannot go green here until the quota resets, even after
-  syncing main.
+  retry in 24 hours". The status proves only the limit and its retry window, so
+  Vercel cannot go green here until the quota resets, even after syncing main.
 - This PR touches no app, runtime or deployment file. The Vercel status is not
   evidence about these changes and is not a correctness gate for this review.
 
@@ -179,14 +179,16 @@ environmental rather than a judgement on this PR:
 ## Related pull requests
 
 - `reppiks490/icarus-owner-actions#112` — checklist steps 4/8/14 now use
-  `-pc.json`, with the stale-file warning and 24-hour re-capture rule. Documentation
-  only; no merge performed.
+  `-pc.json`, with the stale-file warning and 24-hour re-capture rule. Merged as
+  `1a8d58e648546fde9941c0c6eccd1d725d24f6bc` at 2026-12-04T04:20:26Z; this PR (#516)
+  itself is not merged.
 - This PR — code, docs and tests above.
 
 ## Boundaries and accepted trade-offs
 
-- No live broker arming, execution-authority change, engine restart, capture, deployment
-  or merge.
+- #516 was un-drafted at the owner's request after the matrix passed. No live broker
+  arming, execution-authority change, engine restart, capture, deployment, or merge of
+  #516/#485 was performed.
 - Strict 24-hour validity is enforced for `--verify` as well. A relaxed read-only verify
   was considered and rejected: it would be a ready-made stale-apply bypass.
 - Port-proof logic remains duplicated between `ensure_stopped` (PID identity + bind) and
