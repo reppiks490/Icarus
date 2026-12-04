@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .audit import GatewayAuditLog
 from .auth import AuthError, SessionSigner, load_or_create_key
+from .browser_observer import ASSETS as OBSERVER_ASSETS, CSP as OBSERVER_CSP
 from .proxy import UpstreamClient, UpstreamError
 from .push import ExpoPushClient, system_alerts, validate_push_token
 from .store import DeviceStore
@@ -265,6 +266,9 @@ def make_server(
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path in OBSERVER_ASSETS:
+                mime, body = OBSERVER_ASSETS[parsed.path]
+                return self._send(200, body, mime, {"Content-Security-Policy": OBSERVER_CSP, "X-Robots-Tag": "noindex, nofollow"})
             if parsed.path == "/healthz":
                 upstream_ok = False
                 try:
