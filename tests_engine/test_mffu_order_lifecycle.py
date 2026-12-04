@@ -29,7 +29,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/75b3967b4ed6091696b27c9921252d9308c25a9e/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/578fc639b1b864e9bc31054467c7c4ac527f8af1/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -58,7 +58,10 @@ def test_mffu_loopback_documentation_matches_the_engine_default_port():
     guide = (root / "docs" / "integrations" / "MFFU.md").read_text(encoding="utf-8")
     cli = (root / "icarus_engine" / "cli.py").read_text(encoding="utf-8")
     installer = (root / "integration" / "mffu-ninjatrader" / "Install-IcarusMffuBridge.ps1").read_text(encoding="utf-8")
+    readme = (root / "integration" / "mffu-ninjatrader" / "README.md").read_text(encoding="utf-8")
 
     assert 'add_argument("--port", type=int, default=8791)' in cli
     assert "server_url=http://127.0.0.1:8791" in guide
     assert "default port is http://127.0.0.1:8791" in installer
+    assert "-ServerUrl 'http://127.0.0.1:8791'" in readme
+    assert "8765" not in guide + installer + readme
