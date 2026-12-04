@@ -10,7 +10,7 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 
 1. The account owner buys and activates their MFFU account using their own details.
 2. Install NinjaTrader Desktop and connect using MFFU's official instructions. Select the exact MFFU "My NinjaTrader" connection and set Account Type to Simulation.
-3. In the ICARUS connections panel, select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
+3. Start the MFFU-enabled ICARUS engine locally on that same computer and open its local connections panel (for example, `http://127.0.0.1:8765`). Hosted dashboards cannot create the matching loopback pair. Select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
 4. Copy IcarusMffuBridge.cs into NinjaTrader 8's bin\Custom\AddOns source directory (or create the AddOn through the NinjaScript Editor), then compile it inside NinjaTrader.
 5. Create Documents\NinjaTrader 8\bin\Custom\IcarusMffuBridge.txt with these three lines:
    
