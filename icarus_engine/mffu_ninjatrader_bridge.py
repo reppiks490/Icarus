@@ -304,8 +304,27 @@ class MffuBridge:
                 self._commands.clear()
             return self.status()
 
+    def invalidate_authenticated_observation(self, token):
+        """Clear a malformed authenticated callback without affecting other sessions."""
+        with self._lock:
+            if self._session(token) is None:
+                return False
+            self._snapshot = None
+            self.status()
+            return True
+
     def ingest_event(self, token, event):
-        """Accept NinjaTrader lifecycle readback only; never reconcile or authorize trades."""
+        """Accept NinjaTrader lifecycle readback only; never authorize trades."""
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_event_authenticated(token, event)
+            except (ValueError, TypeError, OverflowError, ReadbackStorageError):
+                self.invalidate_authenticated_observation(token)
+                raise
+
+    def _ingest_event_authenticated(self, token, event):
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
             "order_id", "execution_id", "observed_at_utc", "order_state", "action",
