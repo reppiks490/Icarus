@@ -242,7 +242,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
         "instrument": "MNQ 03-27",
         "order_id": "order-1",
         "execution_id": None,
-        "event_time_utc": "1970-01-01T00:16:40Z",
+        "observed_at_utc": "1970-01-01T00:16:40Z",
         "order_state": "Working",
         "action": "Buy",
         "order_type": "Market",
