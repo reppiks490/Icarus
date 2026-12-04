@@ -42,15 +42,14 @@ def test_every_registered_subsystem_is_classified():
         "infrastructure",
         "janus",
         "prometheus",
-        "supermesh-x",
     }
 
     audit = realization.audit_realization(ROOT)
     assert audit["subsystem_count"] == len(brain.SUBSYSTEMS)
     assert {row["id"] for row in audit["rows"]} == _registered_ids()
     assert audit["counts"] == {
-        "referenced": 46,
-        "registry_only": 7,
+        "referenced": 47,
+        "registry_only": 6,
         "unexplained": 0,
         "referenced_without_test": 1,
     }
@@ -75,7 +74,7 @@ def test_audit_is_deterministic():
 def test_referenced_rows_name_existing_modules_and_tests():
     audit = realization.audit_realization(ROOT)
     referenced = [row for row in audit["rows"] if row["status"] == realization.REFERENCED]
-    assert len(referenced) == 46
+    assert len(referenced) == 47
     for row in referenced:
         assert row["implementation_paths"], row["id"]
         assert row["reason"] == ""
@@ -89,7 +88,7 @@ def test_registry_only_rows_have_reasons_and_no_evidence():
     registry_only = [
         row for row in audit["rows"] if row["status"] == realization.REGISTRY_ONLY
     ]
-    assert len(registry_only) == 7
+    assert len(registry_only) == 6
     for row in registry_only:
         assert row["reason"].strip(), row["id"]
         assert row["implementation_paths"] == []
@@ -118,6 +117,14 @@ def test_evidence_points_at_implementing_modules_not_registries():
         "icarus_engine/market_sources.py",
     )
     assert realization.EVIDENCE["ml"]["modules"] == ("icarus_engine/trainers",)
+
+
+def test_check_rejects_non_python_evidence():
+    evidence = dict(realization.EVIDENCE)
+    evidence["aether"] = {"modules": ("README.md",), "tests": ()}
+    result = realization.check_realization(ROOT, evidence=evidence)
+    assert result["conformant"] is False
+    assert any("evidence path missing: README.md" in item for item in result["drift"])
 
 
 def test_check_reports_missing_evidence_path():
@@ -169,6 +176,15 @@ def test_check_reports_malformed_manifest_as_drift():
     result = realization.check_realization(ROOT, evidence={"aether": {}})
     assert result["conformant"] is False
     assert result["drift"] == ["evidence for aether must name at least one module"]
+
+
+def test_contract_degrades_on_malformed_manifest(monkeypatch):
+    def boom(*args, **kwargs):
+        raise ValueError("malformed manifest")
+
+    monkeypatch.setattr(realization, "audit_realization", boom)
+    monkeypatch.setattr(realization, "_CONTRACT", None)
+    assert realization.realization_contract() == {}
 
 
 def test_contract_and_summary_derive_from_the_audit():

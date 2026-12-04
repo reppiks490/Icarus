@@ -22,15 +22,15 @@ without a test is visible instead of being folded into a stronger claim.
 From the reviewed manifest in `icarus_engine/subsystem_realization.py`:
 
 - 53 registered subsystems
-- 46 referenced by implementing local modules
-  - 45 with test evidence
+- 47 referenced by implementing local modules
+  - 46 with test evidence
   - 1 without test evidence: `psi` (`psi_evidence.py` has no dedicated test file)
-- 7 registry-only declarations: `aegis`, `ascension`, `helios-prime`,
-  `infrastructure`, `janus`, `prometheus`, `supermesh-x`
+- 6 registry-only declarations: `aegis`, `ascension`, `helios-prime`,
+  `infrastructure`, `janus`, `prometheus`
 - 0 unexplained
 
 Three registry-only ids (`aegis`, `ascension`, `infrastructure`) are qualification
-roles in `candidate_qualification.py`, not standalone modules. The other four are
+roles in `candidate_qualification.py`, not standalone modules. The other three are
 agent declarations with no local realization. None are deleted and none are
 presented as implemented.
 
@@ -43,6 +43,7 @@ Evidence points at implementing modules, not name registries:
 - `oracle` → `pantheon/bridge.py`
 - `data` → `corpus.py` and `market_sources.py`
 - `ml` → `trainers/`
+- `supermesh-x` → `discovery_registry/` and `external_capability_context.py`
 
 ## Enforcement
 

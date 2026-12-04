@@ -86,6 +86,7 @@ EVIDENCE: Mapping[str, Mapping[str, Sequence[str]]] = {
     "psi": {"modules": ("icarus_engine/psi_evidence.py",), "tests": ()},
     "sibyl": {"modules": ("icarus_engine/sibyl.py",), "tests": ("tests_engine/test_sibyl.py",)},
     "socrates": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "supermesh-x": {"modules": ("icarus_engine/discovery_registry", "icarus_engine/external_capability_context.py"), "tests": ("tests_engine/test_discovery_registry_contracts.py", "tests_engine/test_discovery_registry_dedupe.py", "tests_engine/test_discovery_registry_federation.py", "tests_engine/test_discovery_registry_importers.py", "tests_engine/test_discovery_registry_normalize.py", "tests_engine/test_discovery_registry_policy.py", "tests_engine/test_discovery_registry_receipts.py", "tests_engine/test_discovery_registry_service.py", "tests_engine/test_discovery_registry_store.py", "tests_engine/test_external_capability_context.py")},
     "unified-intelligence": {"modules": ("icarus_engine/unified_intelligence.py",), "tests": ("tests_engine/test_unified_intelligence.py",)},
     "veritas": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
 }
@@ -121,11 +122,6 @@ REGISTRY_ONLY_REASONS: Mapping[str, str] = {
         "realizes it in this repository; research evolution is currently delivered "
         "through the ASCENDANCY modules instead."
     ),
-    "supermesh-x": (
-        "Declared capability discovery/routing agent. No local module or test "
-        "realizes it in this repository; provider contracts live in the capability "
-        "catalog and sibling repositories."
-    ),
 }
 
 
@@ -146,7 +142,7 @@ def _registered_subsystems() -> list[Mapping[str, Any]]:
 def _path_exists(root: Path, relative: str) -> bool:
     path = root / relative
     if path.is_file():
-        return True
+        return path.suffix == ".py"
     if path.is_dir():
         return any(child.suffix == ".py" for child in path.rglob("*.py"))
     return False
@@ -319,7 +315,11 @@ def realization_contract() -> dict[str, dict[str, Any]]:
     """Return the status map for brain consumers, derived from the same audit."""
     global _CONTRACT
     if _CONTRACT is None:
-        audit = audit_realization(".")
+        try:
+            audit = audit_realization(".")
+        except ValueError:
+            _CONTRACT = {}
+            return _CONTRACT
         _CONTRACT = {
             str(row["id"]): {
                 "status": row["status"],
