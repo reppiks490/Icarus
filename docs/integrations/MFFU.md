@@ -23,9 +23,11 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 6. Restart/reload the AddOn. It posts a heartbeat every second. The pairing code expires in five minutes and can be used once; after ICARUS restarts or the bridge token expires, create a new code. Delete the pairing code from the config file after the AddOn consumes it.
 7. Confirm the Connections panel shows CONNECTED_SIMULATED, then use a main dashboard's prop firm status control. It will show MFFU only while the local heartbeat is fresh. It labels identity as owner-attested, since NinjaTrader's platform session does not prove the firm affiliation to ICARUS.
 
+The AddOn subscribes to `OrderUpdate` and `ExecutionUpdate` for the exact configured account. It serializes callbacks into an in-memory FIFO capped at 512 events and posts them after the fresh account heartbeat. The local server keeps at most 256 events and deduplicates retries by event ID. These records are readback only; their UTC timestamp is when the AddOn observed the callback, not an exchange timestamp. Transient network errors retain and retry queued events. A queue overflow, invalid lifecycle record, or account-selection change stops the AddOn; its queue is lost on restart. This feed is not reconciled into ICARUS's strategy ledger.
+
 ## Current qualification state
 
-- Account readback transport: implemented, not run against an MFFU account.
+- Account snapshot and order/execution lifecycle readback transport: implemented, not run against an MFFU account or compiled against its installed NinjaTrader SDK. Readback does not prove complete event history or reconcile fills into the strategy ledger.
 - Account owner: the account holder must pair from their own device.
 - Plan rules: the catalog identifies Rapid, Rapid EOD, Builder, Pro and legacy programs plus current Signature plans. Official current rules are not complete enough to qualify any plan; each profile remains UNVERIFIED; program, date, stage, add-ons, live transition and contractual variations still require verification.
 - Rapid EOD preview variants: `Default: no Daily Loss Limit` shows no DLL. `Daily Loss Limit add-on: exact agreement required` previews the public soft-pause DLL at $500 (25K) or $1,000 (50K) for Evaluation and Sim Funded. The exact variant must match the account agreement, and this preview remains display-only. See [MFFU Rapid EOD with DLL](https://help.myfundedfutures.com/en/articles/18337038-rapid-eod-with-dll-a-detailed-look).
@@ -37,7 +39,7 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 
 ## Safety behavior
 
-Pair codes are one-time and expire after five minutes. Session tokens are in-memory only, expire after one day and are lost on ICARUS restart. The backend accepts bridge calls only from a loopback client. Stale heartbeat, disconnection, bad schema or a changed account selection clears the visible connected status. Every MFFU execution flag remains false until program rules and the actual order adapter receive separate source-backed qualification.
+Pair codes are one-time and expire after five minutes. Session tokens are in-memory only, expire after one day and are lost on ICARUS restart. The backend accepts bridge calls only from a loopback client. Stale heartbeat, disconnection, bad schema or a changed account selection clears the visible connected status and lifecycle event window. A stale event window is cleared on expiry and on recovery after a telemetry gap. Every MFFU execution flag remains false until program rules and the actual order adapter receive separate source-backed qualification.
 
 
 ## MFFU strategy proposal handoff (current branch)
