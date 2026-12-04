@@ -117,9 +117,9 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "not an mffu or ninjatrader login" in owner_token_label
             addon_href = page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href")
             installer_href = page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href")
-            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in addon_href
+            assert "/c4432049fdd5568aee988a9b1512bf924d82c980/integration/mffu-ninjatrader/" in addon_href
             assert addon_href.endswith("/IcarusMffuBridge.cs")
-            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in installer_href
+            assert "/c4432049fdd5568aee988a9b1512bf924d82c980/integration/mffu-ninjatrader/" in installer_href
             assert installer_href.endswith("/Install-IcarusMffuBridge.ps1")
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
