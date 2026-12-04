@@ -69,3 +69,38 @@ def test_journal_capacity_fails_closed_without_evicting(tmp_path):
     with pytest.raises(ReadbackStorageError):
         j.record("Sim101",dict(e,event_id="new"),1002.0)
     assert j.record("Sim101",e,1003.0) == "DUPLICATE"
+
+def test_invalid_authenticated_snapshot_clears_freshness_immediately(tmp_path):
+    now=[1000.0]
+    b,t=connect(tmp_path,now)
+    with pytest.raises(ValueError):
+        b.ingest(t,snapshot(connection_mode="Live"))
+    assert b.status()["account"] is None
+    assert b.status()["connection_status"] == "DISCONNECTED_OR_STALE"
+    with pytest.raises(PermissionError):
+        b.ingest_event(t,account_event())
+
+def test_unauthenticated_invalid_snapshot_does_not_clear_owner_state(tmp_path):
+    now=[1000.0]
+    b,t=connect(tmp_path,now)
+    with pytest.raises(PermissionError):
+        b.ingest("invalid",{})
+    assert b.status()["connection_status"] == "CONNECTED_SIMULATED"
+
+def test_clock_rollback_cannot_keep_snapshot_fresh(tmp_path):
+    now=[1000.0]
+    b,t=connect(tmp_path,now)
+    now[0]=999.0
+    assert b.status()["connection_status"] == "DISCONNECTED_OR_STALE"
+    with pytest.raises(PermissionError):
+        b.ingest_event(t,account_event())
+
+def test_expired_session_cannot_keep_last_snapshot_fresh(tmp_path):
+    now=[1000.0]
+    b,t=connect(tmp_path,now)
+    now[0]+=86399
+    b.ingest(t,snapshot())
+    now[0]+=1
+    assert b.status()["connection_status"] == "DISCONNECTED_OR_STALE"
+    with pytest.raises(PermissionError):
+        b.ingest_event(t,account_event())
