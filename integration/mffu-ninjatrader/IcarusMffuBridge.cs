@@ -57,15 +57,29 @@ namespace NinjaTrader.NinjaScript.AddOns
                 string s=line.Trim(); if(s.Length==0||s.StartsWith("#",StringComparison.Ordinal)) continue;
                 int i=s.IndexOf('='); if(i>0) values[s.Substring(0,i).Trim()]=s.Substring(i+1).Trim();
             }
-            values.TryGetValue("server_url",out baseUrl);
+            string configuredUrl;
+            values.TryGetValue("server_url",out configuredUrl);
             values.TryGetValue("pairing_code",out pairingCode);
             values.TryGetValue("account_name",out accountName);
-            if(String.IsNullOrWhiteSpace(baseUrl)||String.IsNullOrWhiteSpace(pairingCode)||String.IsNullOrWhiteSpace(accountName))
+            if(String.IsNullOrWhiteSpace(configuredUrl)||String.IsNullOrWhiteSpace(pairingCode)||String.IsNullOrWhiteSpace(accountName))
                 throw new InvalidDataException("Set server_url, pairing_code and account_name in IcarusMffuBridge.txt.");
-            if(!baseUrl.StartsWith("http://127.0.0.1:",StringComparison.OrdinalIgnoreCase) &&
-               !baseUrl.StartsWith("http://localhost:",StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Only a loopback ICARUS URL is allowed.");
-            baseUrl=baseUrl.TrimEnd('/');
+            baseUrl=ValidateLoopbackBaseUrl(configuredUrl);
+        }
+
+        private static string ValidateLoopbackBaseUrl(string value)
+        {
+            Uri uri;
+            if(!Uri.TryCreate(value,UriKind.Absolute,out uri) ||
+               !String.Equals(uri.Scheme,Uri.UriSchemeHttp,StringComparison.OrdinalIgnoreCase) ||
+               !uri.IsLoopback ||
+               (!String.Equals(uri.Host,"127.0.0.1",StringComparison.OrdinalIgnoreCase) &&
+                !String.Equals(uri.Host,"localhost",StringComparison.OrdinalIgnoreCase)) ||
+               !String.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath!="/" ||
+               !String.IsNullOrEmpty(uri.Query) || !String.IsNullOrEmpty(uri.Fragment) ||
+               uri.Port<1 || uri.Port>65535)
+                throw new InvalidDataException("Only a plain HTTP ICARUS loopback origin is allowed.");
+            return uri.GetLeftPart(UriPartial.Authority);
+        }
         }
 
         private void Run()
@@ -220,8 +234,20 @@ namespace NinjaTrader.NinjaScript.AddOns
             Execution x=e.Execution;
             if(x.Instrument==null||String.IsNullOrWhiteSpace(x.ExecutionId))
             { MarkLifecycleReadbackFault(); return; }
-            string operation=e.Operation.ToString();
-            if(operation!="Add"&&operation!="Update"&&operation!="Remove")
+            string operation=null;
+            try
+            {
+                var operationProperty=e.GetType().GetProperty("Operation");
+                if(operationProperty!=null)
+                    operation=Convert.ToString(operationProperty.GetValue(e,null),CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                MarkLifecycleReadbackFault();
+                return;
+            }
+            if(String.IsNullOrEmpty(operation) ||
+               (operation!="Add"&&operation!="Update"&&operation!="Remove"))
             { MarkLifecycleReadbackFault(); return; }
             if(e.Quantity<0||(operation!="Remove"&&
                (e.Quantity<=0||Double.IsNaN(e.Price)||Double.IsInfinity(e.Price))))

@@ -100,4 +100,25 @@ def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_action
     assert "Call(" not in order_callback
     assert "Call(" not in execution_callback
     assert "execution_quantity" in execution_callback
-    assert "e.Operation.ToString()" in execution_callback
+    assert 'GetProperty("Operation")' in execution_callback
+    assert "GetValue(e,null)" in execution_callback
+    assert "e.Operation.ToString()" not in execution_callback
+
+
+
+def test_ninjatrader_addon_validates_the_loopback_url_as_an_origin():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+    load = source.split("private void LoadConfig()", 1)[1].split("private static string ValidateLoopbackBaseUrl", 1)[0]
+    validate = source.split("private static string ValidateLoopbackBaseUrl", 1)[1].split("private void Run()", 1)[0]
+
+    assert "ValidateLoopbackBaseUrl(configuredUrl)" in load
+    assert "uri.IsLoopback" in validate
+    assert 'uri.Host,"127.0.0.1"' in validate
+    assert 'uri.Host,"localhost"' in validate
+    assert "uri.UserInfo" in validate
+    assert "uri.AbsolutePath!="/"" in validate
+    assert "uri.Query" in validate
+    assert "uri.Fragment" in validate
+    assert "uri.GetLeftPart(UriPartial.Authority)" in validate
+    assert "baseUrl.StartsWith(" not in load
