@@ -1,0 +1,27 @@
+name: Independent Windows distribution checks
+on:
+  push:
+    branches: [distribution/independent-windows-paper-20261204]
+permissions:
+  contents: read
+jobs:
+  installer-contract:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test installer contracts
+        run: python -m unittest discover -s independent-windows -p test_setup.py -v
+      - name: Check included source and command launchers
+        shell: pwsh
+        run: |
+          python -m py_compile independent-windows/setup.py
+          foreach ($file in 'Install-ICARUS.cmd','Start-ICARUS.cmd','Start-All-35.cmd','Verify-ICARUS.cmd','icarus_engine/server.py','icarus_plant/cli.py','presets/NQ-20m-ultracoded.json','LICENSE.md') {
+            if (!(Test-Path -LiteralPath $file)) { throw "Missing distribution file: $file" }
+          }
+          if (!(Select-String -Path 'icarus_engine/server.py' -Pattern '"/admin/inputs"' -SimpleMatch -Quiet)) { throw 'Original input mutation route absent' }
