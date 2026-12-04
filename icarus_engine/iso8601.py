@@ -1,8 +1,9 @@
-"""ISO-8601 parsing with one grammar across Python 3.10 through 3.13.
+"""ISO-8601 compatibility parsing for the timestamp paths this module owns.
 
 Python 3.11 expanded ``datetime.fromisoformat`` to accept short or long
-fractions and offsets without a colon. The repository still supports 3.10, so
-parse strictly first and normalize only the forms 3.10 rejects.
+fractions and offsets without a colon. The exercised timestamp paths still
+support 3.10, so parse strictly first and normalize only the forms 3.10
+rejects. This is not a repository-wide replacement for ``fromisoformat``.
 """
 from __future__ import annotations
 

@@ -103,7 +103,8 @@ fractions, 9-digit fractions and colonless offsets that 3.11 accepts. Python 3.1
 `4e69d1d8`: a strict compatibility parser used by the three exercised call sites, one full suite with
 `--durations=20` instead of a duplicate run, and a 30-minute job bound. The eight tests pass on 3.10
 locally (15 passed, 6 subtests) and the wider affected set passes on 3.11 (145 passed, 8 skipped, 48
-subtests). No test is excluded and no assertion is relaxed.
+subtests). No test is excluded. The corpus-intake refusal test accepts the two stdlib exception
+types and now also matches `init=False`, so it still pins refusal rather than success.
 
 Run `47247889616` then passed all four jobs at `4e69d1d8`: the focused OMNIVISION regression step
 and the full `tests_engine` suite with `--durations=20`, on Python 3.10, 3.11, 3.12 and 3.13. This is
@@ -249,6 +250,48 @@ A future high-volume caller should add a batched append API rather than change t
 One further observation, not blocking: `SourceCapabilityRegistry.eligible()` issues one connection per
 distinct source — ~1.0 s for 1 000 sources. It has no product callers; only tests use it. Deferred.
 
+### 5.6 Full-suite runtime and slowest tests (Task 9 Step 5)
+
+Run `47247889616`, `python -m pytest tests_engine -q --durations=20`, wall clock from the step
+start to the durations report:
+
+| Python | Full-suite wall clock |
+| --- | --- |
+| 3.10 | 730.6 s (12 m 11 s) |
+| 3.11 | 547.3 s (9 m 07 s) |
+| 3.12 | 583.2 s (9 m 44 s) |
+| 3.13 | 589.5 s (9 m 50 s) |
+
+The 3.11 slowest 20 (the required durations sample):
+
+```text
+17.72s call     tests_engine/test_intuition_omega.py::test_walkforward_retains_a_frozen_final_fold
+5.09s call     tests_engine/test_plant.py::test_yahoo_launcher_uses_existing_install_and_ecosystem_assets
+2.53s call     tests_engine/test_restart_persistence.py::test_file_workspace_revisions_and_journals_survive_process_restart
+2.10s call     tests_engine/test_code_hygiene.py::test_text_io_declares_utf8
+2.03s call     tests_engine/test_code_hygiene.py::test_production_code_has_no_assert_statements
+2.02s call     tests_engine/test_code_hygiene.py::test_no_dynamic_code_or_unsafe_deserialisation
+2.00s call     tests_engine/test_databento.py::test_daily_refresh_preserves_exact_core_and_depth_schema_sets
+2.00s call     tests_engine/test_databento.py::test_terminal_databento_close_prevents_any_session_reopen
+1.96s call     tests_engine/test_brain_historical_context_gate.py::test_historical_context_gate_checks_journal_beyond_snapshot_window[1001]
+1.94s call     tests_engine/test_code_hygiene.py::test_no_bare_except
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_non_loopback_host_without_contacting_an_upstream[127.0.0.1.evil.example]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_allows_preflight_from_the_hosted_phone_site_without_contacting_upstream
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_default_token_before_routing
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_untrusted_cross_origin_requests
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_preflight_rejects_unsupported_methods_and_headers[POST-authorization, x-forwarded-for-400]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_hides_internal_validation_route_from_proxy_clients
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_missing_or_empty_bearer_on_data_and_command_routes[None-/api/state]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_non_loopback_host_without_contacting_an_upstream[evil.example]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_preflight_rejects_unsupported_methods_and_headers[TRACE-authorization-405]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_missing_or_empty_bearer_on_data_and_command_routes[None-/status/public]
+```
+
+No Stage 1 OMNIVISION test appears in the slowest 20; the slowest entry is an unrelated
+walk-forward test. The CI step uses the repository's `-q` addopts plus `-q`, so the final pass-count
+line is suppressed; the job conclusion is the pass signal, and the local focused runs supply the
+counts quoted in §2 and §3.
+
 ---
 
 ## 6. Findings
@@ -258,7 +301,7 @@ distinct source — ~1.0 s for 1 000 sources. It has no product callers; only te
 | `S1-DOC-001` | Important | Perf guard imported an ambient `icarus_engine`, so recorded measurements described a different worktree; the audit/checkpoint itself was missing | FIXED_AND_PASS (`d7b62dda`) |
 | `S1-CI-001` | Important | OMNIVISION matrix installed `.[dev]` only, so the full-suite step could not collect 8 gateway modules (`fastapi`, `httpx`) — pre-existing at base, not Stage 1 | FIXED (`2973c274`); bridge collection clean in `47226702229` |
 | `S1-CI-002` | Important | Matrix omitted the `ml` extra (`xgboost`, `numpy`), and a Python 3.13 `dataclasses.replace` exception-type change failed the corpus-intake refusal test — both pre-existing, not Stage 1 | FIXED_AND_PASS (`14758593`; `47247889616`) |
-| `S1-CI-003` | Important | Python 3.10 rejected ISO fractions and colonless offsets that the full suite's timestamp tests require — pre-existing, not Stage 1 | FIXED_AND_PASS (`4e69d1d8`; `47247889616`) |
+| `S1-CI-003` | Important | Python 3.10 rejected ISO fractions and colonless offsets that the full suite's timestamp tests require — pre-existing, not Stage 1 | FIXED_AND_PASS (`4e69d1d8`; `47247889616`); direct table-driven parser tests in `test_iso8601_compat.py` |
 | `S1-CI-004` | Important | The 3.11 job ran the full suite twice and hit its 20-minute timeout at 95 % of the first run | FIXED_AND_PASS (`4e69d1d8`; `47247889616`): one durations-enabled run and a 30-minute bound |
 | `S1-CAP-003` | Important | `as_of()` filters on `valid_from` only and ignores `recorded_at`: a capability recorded at 200 but valid from 100 replays at 150, i.e. before ICARUS knew it. See §7 | RESIDUAL_LATER_STAGE_REQUIRED |
 | `S1-CAP-004` | Minor | `auth_mode`, `entitlement_state`, `rate_limit_state`, `cost_class`, `timing_semantics`, `revision_semantics`, `freshness_policy` are free text, unlike the closed `access_class`/`epistemic_role`/`health_state` sets | Accepted for Stage 1 |
@@ -294,9 +337,10 @@ or an unrecorded fix.
 
 ## 7. What this audit does not prove
 
-- No independent human or model reviewer ran. The plan's approved fallback was used: whole-delta
+- An independent model audit (`freebuff-auditor`) ran after the checkpoint and its findings were
+  fixed; no independent human reviewer ran. The plan's native fallback was also used: whole-delta
   reread, comparison against the plan, per-file inspection of every changed production file and test,
-  and CI job inspection. No reviewer is claimed.
+  and CI job inspection. Model review is not human sign-off.
 - CI results are evidence only once §2.3 is final. A green focused step is not a green matrix.
 - Local Windows timings do not predict Linux CI timings, and neither predicts production volume.
 - The audit did not exercise provider adapters, because Stage 1 contains none and calling a provider

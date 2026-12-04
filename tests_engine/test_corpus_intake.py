@@ -341,7 +341,7 @@ def test_receipt_authority_flags_cannot_be_promoted(tmp_path):
     dataset = _load(_source(tmp_path))
     # Python 3.13 changed replace() to raise TypeError (not ValueError) for
     # init=False fields; both outcomes refuse the promotion.
-    with pytest.raises((TypeError, ValueError)):
+    with pytest.raises((TypeError, ValueError), match="init=False"):
         replace(dataset.receipt, execution_authorized=True)
 
 
