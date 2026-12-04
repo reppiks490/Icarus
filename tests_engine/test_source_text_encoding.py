@@ -60,6 +60,33 @@ def _calls(source: str, path: str = "fixture.py") -> list[str]:
         ('open("x", encoding="utf_8")', None),
         ('import io\nio.TextIOWrapper(handle, "utf-8")', None),
         ('open("x", **{"encoding": "utf-8"})', None),
+        (
+            'from pathlib import Path\np = Path("x").resolve()\np.open("r")',
+            "Path.open",
+        ),
+        ('from pathlib import Path\np = Path("x")\nq = p\nq.open("r")', "Path.open"),
+        ('import pathlib as pl\nP = pl.Path\nP("x").open("r")', "Path.open"),
+        (
+            'import subprocess\nopts = {"text": True}\nsubprocess.run(["git"], **opts)',
+            "subprocess",
+        ),
+        (
+            'import functools\nfunctools.partial(open, encoding="latin-1")',
+            "partial-open",
+        ),
+        (
+            'import functools\nfunctools.partial(open, encoding="utf-8")',
+            None,
+        ),
+        (
+            'from pathlib import Path\ndef rd(p: Path):\n    return p.open("r")',
+            "Path.open",
+        ),
+        ('def open(path):\n    return path\nopen("x")', None),
+        (
+            'from pathlib import Path\ndef make():\n    p = Path("x")\ndef use():\n    p.open("r")',
+            None,
+        ),
     ],
 )
 def test_scanner_catches_every_bypass(source: str, expected: str | None) -> None:
@@ -93,6 +120,8 @@ def test_brain_exemption_is_context_bound() -> None:
     )
     assert _calls(template % "utf-8", "icarus_engine/brain.py") == []
     assert _calls(template % "latin-1", "icarus_engine/brain.py") == ["os.fdopen"]
+    comment_only = template % "latin-1" + '# "encoding": "utf-8"\n'
+    assert _calls(comment_only, "icarus_engine/brain.py") == ["os.fdopen"]
 
 
 def test_utf8_artifact_round_trips_raw_non_ascii(tmp_path: Path) -> None:

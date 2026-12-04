@@ -9,7 +9,7 @@ reuse :func:`scan` without depending on pytest.
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
@@ -30,6 +30,9 @@ UTF8_NAMES = frozenset(
     {"utf-8", "utf8", "utf-8-sig", "utf8-sig", "utf_8", "utf_8_sig"}
 )
 SUBPROCESS_CALLS = frozenset({"run", "call", "check_call", "check_output", "Popen"})
+PATH_RETURNS = frozenset(
+    {"resolve", "absolute", "expanduser", "joinpath", "with_name", "with_suffix", "relative_to"}
+)
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,7 @@ SPECS = {
     "read_text": CallSpec(mode_index=None, encoding_index=0),
     "write_text": CallSpec(mode_index=None, encoding_index=1),
     "subprocess": CallSpec(mode_index=None, encoding_index=None),
+    "partial-open": CallSpec(mode_index=None, encoding_index=None),
 }
 
 
@@ -62,12 +66,12 @@ class Exemption:
     reason: str
     marker: str | None = None
     call_repr: str | None = None
-    context_marker: str | None = None
+    utf8_options: bool = False
 
 
 # Exemptions are call-scoped, never file-scoped. The brain exemption also
-# requires the exact fdopen call and the UTF-8 options mapping in its source
-# context, so changing the mapping to another code page revokes the exemption.
+# requires the exact fdopen call and an actual UTF-8 options mapping in the
+# enclosing function, so a comment or a changed mapping cannot satisfy it.
 EXEMPTIONS = (
     Exemption(
         path="icarus_engine/server.py",
@@ -82,10 +86,10 @@ EXEMPTIONS = (
         path="icarus_engine/brain.py",
         call="os.fdopen",
         call_repr="os.fdopen(descriptor, mode, **options)",
-        context_marker='"encoding": "utf-8"',
+        utf8_options=True,
         reason=(
             "reserved by the active fabric-realization session; encoding is "
-            "supplied through the UTF-8 options mapping above the exact call"
+            "supplied through the function's UTF-8 options mapping"
         ),
     ),
 )
@@ -102,25 +106,50 @@ class Violation:
         return f"{self.path}:{self.line}: {self.call}: {self.reason}"
 
 
+@dataclass
+class _Scope:
+    parent: "_Scope | None" = None
+    modules: dict[str, str] = field(default_factory=dict)
+    symbols: dict[str, tuple[str, str]] = field(default_factory=dict)
+    path_vars: set[str] = field(default_factory=set)
+    path_classes: set[str] = field(default_factory=set)
+    dict_vars: dict[str, ast.Dict] = field(default_factory=dict)
+    functions: set[str] = field(default_factory=set)
+    children: dict[int, "_Scope"] = field(default_factory=dict)
+
+    def lookup(self, attribute: str, name: str):
+        scope: _Scope | None = self
+        while scope is not None:
+            mapping = getattr(scope, attribute)
+            if name in mapping:
+                return name if isinstance(mapping, set) else mapping[name]
+            scope = scope.parent
+        return None
+
+
 def _literal_utf8(node: ast.AST | None) -> bool:
     if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
         return False
     return node.value.lower().replace("_", "-") in UTF8_NAMES
 
 
-def _mapping_value(call: ast.Call, name: str) -> ast.AST | None:
+def _mapping_value(call: ast.Call, name: str, scope: _Scope) -> ast.AST | None:
     for keyword in call.keywords:
         if keyword.arg == name:
             return keyword.value
-        if keyword.arg is None and isinstance(keyword.value, ast.Dict):
-            for key, value in zip(keyword.value.keys, keyword.value.values):
-                if isinstance(key, ast.Constant) and key.value == name:
-                    return value
+        if keyword.arg is None:
+            mapping = keyword.value
+            if isinstance(mapping, ast.Name):
+                mapping = scope.lookup("dict_vars", mapping.id)
+            if isinstance(mapping, ast.Dict):
+                for key, value in zip(mapping.keys, mapping.values):
+                    if isinstance(key, ast.Constant) and key.value == name:
+                        return value
     return None
 
 
-def _encoding(call: ast.Call, positional: int | None) -> ast.AST | None:
-    value = _mapping_value(call, "encoding")
+def _encoding(call: ast.Call, positional: int | None, scope: _Scope) -> ast.AST | None:
+    value = _mapping_value(call, "encoding", scope)
     if value is not None:
         return value
     if positional is not None and len(call.args) > positional:
@@ -128,8 +157,8 @@ def _encoding(call: ast.Call, positional: int | None) -> ast.AST | None:
     return None
 
 
-def _text_mode(call: ast.Call, mode_index: int | None) -> bool:
-    mode = _mapping_value(call, "mode")
+def _text_mode(call: ast.Call, mode_index: int | None, scope: _Scope) -> bool:
+    mode = _mapping_value(call, "mode", scope)
     if mode is None and mode_index is not None and len(call.args) > mode_index:
         mode = call.args[mode_index]
     if isinstance(mode, ast.Constant) and isinstance(mode.value, str):
@@ -139,69 +168,109 @@ def _text_mode(call: ast.Call, mode_index: int | None) -> bool:
     return True
 
 
-class _Resolver:
-    """Resolve local import aliases and variables assigned from ``Path()``."""
+def _module_of(node: ast.AST, scope: _Scope) -> str | None:
+    if isinstance(node, ast.Name):
+        return scope.lookup("modules", node.id) or node.id
+    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+        base = scope.lookup("modules", node.value.id) or node.value.id
+        return f"{base}.{node.attr}"
+    return None
 
-    def __init__(self, tree: ast.AST) -> None:
-        self.modules: dict[str, str] = {}
-        self.symbols: dict[str, tuple[str, str]] = {}
-        self.path_vars: set[str] = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module:
-                for alias in node.names:
-                    self.symbols[alias.asname or alias.name] = (node.module, alias.name)
-            elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    local = alias.asname or alias.name.split(".", 1)[0]
-                    self.modules[local] = alias.name
-        for node in ast.walk(tree):
+
+def _is_path_class(node: ast.AST, scope: _Scope) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in scope.path_classes or (
+            node.id == "Path" and scope.lookup("symbols", "Path") in {None, ("pathlib", "Path")}
+        )
+    return _module_of(node, scope) == "pathlib.Path"
+
+
+def _returns_path(node: ast.AST | None, scope: _Scope) -> bool:
+    if node is None:
+        return False
+    if isinstance(node, ast.Name):
+        return node.id in scope.path_vars
+    if isinstance(node, ast.Attribute):
+        return node.attr == "parent" and _returns_path(node.value, scope)
+    if isinstance(node, ast.Call):
+        if _is_path_class(node.func, scope):
+            return True
+        target = node.func
+        if isinstance(target, ast.Attribute) and target.attr in PATH_RETURNS:
+            return _returns_path(target.value, scope)
+    return False
+
+
+def _annotation_is_path(node: ast.AST | None, scope: _Scope) -> bool:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value.rsplit(".", 1)[-1] == "Path"
+    return node is not None and _is_path_class(node, scope)
+
+
+def _build_scope(node: ast.AST, parent: _Scope | None) -> _Scope:
+    scope = _Scope(parent=parent)
+    body = getattr(node, "body", [])
+    for statement in body:
+        if isinstance(statement, ast.ImportFrom) and statement.module:
+            for alias in statement.names:
+                local = alias.asname or alias.name
+                scope.symbols[local] = (statement.module, alias.name)
+                if statement.module == "pathlib" and alias.name == "Path":
+                    scope.path_classes.add(local)
+        elif isinstance(statement, ast.Import):
+            for alias in statement.names:
+                local = alias.asname or alias.name.split(".", 1)[0]
+                scope.modules[local] = alias.name
+        elif isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            scope.functions.add(statement.name)
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        arguments = node.args
+        positional = list(arguments.posonlyargs) + list(arguments.args)
+        for argument in positional + list(arguments.kwonlyargs):
+            if _annotation_is_path(argument.annotation, scope):
+                scope.path_vars.add(argument.arg)
+    changed = True
+    while changed:
+        changed = False
+        for statement in body:
             targets: list[ast.AST] = []
-            value = None
-            if isinstance(node, ast.Assign):
-                targets, value = node.targets, node.value
-            elif isinstance(node, ast.AnnAssign) and node.value is not None:
-                targets, value = [node.target], node.value
-            if value is None or not self._is_path_constructor(value):
+            value: ast.AST | None = None
+            if isinstance(statement, ast.Assign):
+                targets, value = statement.targets, statement.value
+            elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+                targets, value = [statement.target], statement.value
+            if value is None:
                 continue
             for target in targets:
-                if isinstance(target, ast.Name):
-                    self.path_vars.add(target.id)
-
-    def module_of(self, node: ast.AST) -> str | None:
-        if isinstance(node, ast.Name):
-            return self.modules.get(node.id, node.id)
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            base = self.modules.get(node.value.id, node.value.id)
-            return f"{base}.{node.attr}"
-        return None
-
-    def _is_path_constructor(self, node: ast.AST) -> bool:
-        if not isinstance(node, ast.Call):
-            return False
-        target = node.func
-        if isinstance(target, ast.Name):
-            if target.id == "Path":
-                return True
-            return self.symbols.get(target.id) == ("pathlib", "Path")
-        return self.module_of(target) == "pathlib.Path"
-
-    def is_path_open(self, call: ast.Call) -> bool:
-        target = call.func
-        if not isinstance(target, ast.Attribute) or target.attr != "open":
-            return False
-        receiver = target.value
-        if self._is_path_constructor(receiver):
-            return True
-        return isinstance(receiver, ast.Name) and receiver.id in self.path_vars
-
-    def symbol_of(self, name: str) -> tuple[str, str] | None:
-        return self.symbols.get(name)
+                if not isinstance(target, ast.Name):
+                    continue
+                if _returns_path(value, scope) and target.id not in scope.path_vars:
+                    scope.path_vars.add(target.id)
+                    changed = True
+                if isinstance(value, ast.Dict) and target.id not in scope.dict_vars:
+                    scope.dict_vars[target.id] = value
+                if _is_path_class(value, scope) and target.id not in scope.path_classes:
+                    scope.path_classes.add(target.id)
+                    changed = True
+    for statement in body:
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            scope.children[id(statement)] = _build_scope(statement, scope)
+    return scope
 
 
-def _call_kind(call: ast.Call, resolver: _Resolver) -> str | None:
+def _is_path_open(call: ast.Call, scope: _Scope) -> bool:
+    target = call.func
+    if not isinstance(target, ast.Attribute) or target.attr != "open":
+        return False
+    return _returns_path(target.value, scope)
+
+
+def _call_kind(call: ast.Call, scope: _Scope) -> str | None:
     target = call.func
     if isinstance(target, ast.Name):
-        symbol = resolver.symbol_of(target.id)
+        if scope.lookup("functions", target.id) is not None:
+            return None
+        symbol = scope.lookup("symbols", target.id)
         if symbol == ("io", "open"):
             return "io.open"
         if symbol == ("codecs", "open"):
@@ -221,21 +290,27 @@ def _call_kind(call: ast.Call, resolver: _Resolver) -> str | None:
     if name in {"read_text", "write_text"}:
         return name
     if name == "open":
-        if resolver.is_path_open(call):
+        if _is_path_open(call, scope):
             return "Path.open"
-        module = resolver.module_of(target.value)
+        module = _module_of(target.value, scope)
         if module == "io":
             return "io.open"
         if module == "codecs":
             return "codecs.open"
         return None
-    if name == "fdopen" and resolver.module_of(target.value) == "os":
+    if name == "fdopen" and _module_of(target.value, scope) == "os":
         return "os.fdopen"
-    if name == "TextIOWrapper" and resolver.module_of(target.value) == "io":
+    if name == "TextIOWrapper" and _module_of(target.value, scope) == "io":
         return "TextIOWrapper"
+    if name == "partial" and _module_of(target.value, scope) == "functools":
+        if call.args and _is_text_callee(call.args[0], scope):
+            encoding = _mapping_value(call, "encoding", scope)
+            if encoding is not None and not _literal_utf8(encoding):
+                return "partial-open"
+        return None
     if name in SUBPROCESS_CALLS:
-        text = _mapping_value(call, "text")
-        universal = _mapping_value(call, "universal_newlines")
+        text = _mapping_value(call, "text", scope)
+        universal = _mapping_value(call, "universal_newlines", scope)
         enabled = universal is not None or (
             text is not None
             and not (isinstance(text, ast.Constant) and text.value is False)
@@ -245,7 +320,51 @@ def _call_kind(call: ast.Call, resolver: _Resolver) -> str | None:
     return None
 
 
-def _is_exempt(violation: Violation, call: ast.Call, source: str) -> bool:
+def _is_text_callee(node: ast.AST, scope: _Scope) -> bool:
+    if isinstance(node, ast.Name):
+        symbol = scope.lookup("symbols", node.id)
+        return node.id == "open" or symbol in {("io", "open"), ("codecs", "open")}
+    return isinstance(node, ast.Attribute) and node.attr == "open" and (
+        _module_of(node.value, scope) in {"io", "codecs"} or _is_path_open(
+            ast.Call(func=node, args=[], keywords=[]), scope
+        )
+    )
+
+
+def _dict_mappings(node: ast.AST) -> Iterable[ast.Dict]:
+    if isinstance(node, ast.Dict):
+        yield node
+    elif isinstance(node, ast.IfExp):
+        yield from _dict_mappings(node.body)
+        yield from _dict_mappings(node.orelse)
+
+
+def _function_nodes(function: ast.AST) -> Iterable[ast.AST]:
+    for child in ast.iter_child_nodes(function):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        yield child
+        yield from _function_nodes(child)
+
+
+def _function_has_utf8_options(function: ast.AST | None) -> bool:
+    if function is None:
+        return False
+    for statement in _function_nodes(function):
+        if not isinstance(statement, ast.Assign):
+            continue
+        if not any(isinstance(target, ast.Name) and target.id == "options" for target in statement.targets):
+            continue
+        for mapping in _dict_mappings(statement.value):
+            for key, value in zip(mapping.keys, mapping.values):
+                if isinstance(key, ast.Constant) and key.value == "encoding" and _literal_utf8(value):
+                    return True
+    return False
+
+
+def _is_exempt(
+    violation: Violation, call: ast.Call, function: ast.AST | None
+) -> bool:
     rendered = ast.unparse(call)
     for exemption in EXEMPTIONS:
         if exemption.path != violation.path or exemption.call != violation.call:
@@ -254,7 +373,7 @@ def _is_exempt(violation: Violation, call: ast.Call, source: str) -> bool:
             continue
         if exemption.call_repr is not None and rendered != exemption.call_repr:
             continue
-        if exemption.context_marker is not None and exemption.context_marker not in source:
+        if exemption.utf8_options and not _function_has_utf8_options(function):
             continue
         return True
     return False
@@ -263,27 +382,44 @@ def _is_exempt(violation: Violation, call: ast.Call, source: str) -> bool:
 def inspect_source(path: str, source: str) -> list[Violation]:
     """Return every locale-dependent text-I/O call in ``source``."""
     tree = ast.parse(source)
-    resolver = _Resolver(tree)
+    root_scope = _build_scope(tree, None)
     violations: list[Violation] = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        kind = _call_kind(node, resolver)
-        if kind is None:
-            continue
-        spec = SPECS[kind]
-        if not _text_mode(node, spec.mode_index):
-            continue
-        if _literal_utf8(_encoding(node, spec.encoding_index)):
-            continue
-        violation = Violation(
-            path=path,
-            line=node.lineno,
-            call=kind,
-            reason="text I/O must pin a literal UTF-8 encoding",
-        )
-        if not _is_exempt(violation, node, source):
-            violations.append(violation)
+
+    def visit(node: ast.AST, scope: _Scope, function: ast.AST | None) -> None:
+        if isinstance(node, ast.Call):
+            kind = _call_kind(node, scope)
+            if kind is not None:
+                spec = SPECS[kind]
+                if _text_mode(node, spec.mode_index, scope) and not _literal_utf8(
+                    _encoding(node, spec.encoding_index, scope)
+                ):
+                    violation = Violation(
+                        path=path,
+                        line=node.lineno,
+                        call=kind,
+                        reason="text I/O must pin a literal UTF-8 encoding",
+                    )
+                    if not _is_exempt(violation, node, function):
+                        violations.append(violation)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            child = scope.children.get(id(node))
+            if child is None:
+                child = _build_scope(node, scope)
+                scope.children[id(node)] = child
+            for decorator in getattr(node, "decorator_list", []):
+                visit(decorator, scope, function)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for default in list(node.args.defaults) + [
+                    item for item in node.args.kw_defaults if item is not None
+                ]:
+                    visit(default, scope, function)
+            for statement in node.body:
+                visit(statement, child, node if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else function)
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child, scope, function)
+
+    visit(tree, root_scope, None)
     return violations
 
 
