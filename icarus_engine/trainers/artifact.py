@@ -27,6 +27,8 @@ def lock(report):
 
 def write_json_atomic(path: Path, obj):
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    # Readable UTF-8 report output: non-ASCII survives as text rather than
+    # escapes, and read_json still validates strict UTF-8 on the way back.
     tmp.write_text(
         json.dumps(obj, indent=2, allow_nan=False, ensure_ascii=False),
         encoding="utf-8",

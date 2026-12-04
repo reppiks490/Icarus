@@ -17,8 +17,8 @@ from icarus_engine.source_text_io import EXEMPTIONS, inspect_source, scan
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _calls(source: str) -> list[str]:
-    return [violation.call for violation in inspect_source("fixture.py", source)]
+def _calls(source: str, path: str = "fixture.py") -> list[str]:
+    return [violation.call for violation in inspect_source(path, source)]
 
 
 @pytest.mark.parametrize(
@@ -29,10 +29,23 @@ def _calls(source: str) -> list[str]:
         ('from pathlib import Path\nPath("x").read_text(encoding="latin-1")', "read_text"),
         ('open("x")', "open"),
         ('open("x", "rb")', None),
+        ('open("x", mode="rb")', None),
+        ('open("x", mode="r")', "open"),
+        ('open("x", **{"mode": "rb"})', None),
+        ('open("x", **{"encoding": "latin-1"})', "open"),
         ('from pathlib import Path\nPath("x").open("r")', "Path.open"),
+        ('from pathlib import Path as P\nP("x").open("r")', "Path.open"),
+        ('from pathlib import Path\np = Path("x")\np.open("r")', "Path.open"),
+        ('import pathlib\npathlib.Path("x").open("r")', "Path.open"),
+        ('import pathlib as pl\npl.Path("x").open("r")', "Path.open"),
         ('import os\nos.fdopen(3, "w")', "os.fdopen"),
+        ('from os import fdopen\nfdopen(3, "w")', "os.fdopen"),
         ("import io\nio.TextIOWrapper(handle)", "TextIOWrapper"),
+        ("from io import TextIOWrapper as TI\nTI(handle)", "TextIOWrapper"),
+        ('from io import open as iopen\niopen("x")', "io.open"),
+        ('from codecs import open as copen\ncopen("x")', "codecs.open"),
         ('import subprocess\nsubprocess.run(["git"], text=1)', "subprocess"),
+        ('import subprocess\nsubprocess.run(["git"], **{"text": True})', "subprocess"),
         (
             'import subprocess\nsubprocess.run(["git"], text=True, encoding="utf-8")',
             None,
@@ -44,6 +57,9 @@ def _calls(source: str) -> list[str]:
         ('from pathlib import Path\nPath("x").read_text("utf-8")', None),
         ('from pathlib import Path\nPath("x").write_text("y", "utf-8")', None),
         ('open("x", encoding="utf-8-sig")', None),
+        ('open("x", encoding="utf_8")', None),
+        ('import io\nio.TextIOWrapper(handle, "utf-8")', None),
+        ('open("x", **{"encoding": "utf-8"})', None),
     ],
 )
 def test_scanner_catches_every_bypass(source: str, expected: str | None) -> None:
@@ -58,13 +74,25 @@ def test_production_tree_pins_literal_utf8() -> None:
 
 
 def test_exemptions_are_call_scoped_and_documented() -> None:
-    assert {(item.path, item.call, item.marker) for item in EXEMPTIONS} == {
-        ("icarus_engine/server.py", "read_text", "propfirm-rules.json"),
-        ("icarus_engine/brain.py", "os.fdopen", "**options"),
+    assert {(item.path, item.call) for item in EXEMPTIONS} == {
+        ("icarus_engine/server.py", "read_text"),
+        ("icarus_engine/brain.py", "os.fdopen"),
     }
     for item in EXEMPTIONS:
         assert (ROOT / item.path).is_file(), item.path
         assert len(item.reason) > 40, item.reason
+
+
+def test_brain_exemption_is_context_bound() -> None:
+    template = (
+        "import os\n"
+        "descriptor = 3\n"
+        "mode = 'w'\n"
+        'options = {"encoding": "%s"}\n'
+        "os.fdopen(descriptor, mode, **options)\n"
+    )
+    assert _calls(template % "utf-8", "icarus_engine/brain.py") == []
+    assert _calls(template % "latin-1", "icarus_engine/brain.py") == ["os.fdopen"]
 
 
 def test_utf8_artifact_round_trips_raw_non_ascii(tmp_path: Path) -> None:
