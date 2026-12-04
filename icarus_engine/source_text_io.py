@@ -24,6 +24,7 @@ PRODUCTION_ROOTS = (
     "icarus_mobile_gateway",
     "icarus_plant",
     "scripts",
+    "studies",
     "tools",
 )
 UTF8_NAMES = frozenset(
@@ -46,7 +47,7 @@ class CallSpec:
 SPECS = {
     "open": CallSpec(mode_index=1, encoding_index=3),
     "io.open": CallSpec(mode_index=1, encoding_index=3),
-    "codecs.open": CallSpec(mode_index=1, encoding_index=3),
+    "codecs.open": CallSpec(mode_index=1, encoding_index=2),
     "Path.open": CallSpec(mode_index=0, encoding_index=2),
     "os.fdopen": CallSpec(mode_index=1, encoding_index=3),
     "TextIOWrapper": CallSpec(mode_index=None, encoding_index=1),
@@ -192,35 +193,85 @@ def _returns_path(node: ast.AST | None, scope: _Scope) -> bool:
         return node.id in scope.path_vars
     if isinstance(node, ast.Attribute):
         return node.attr == "parent" and _returns_path(node.value, scope)
+    if isinstance(node, ast.Subscript):
+        target = node.value
+        return (
+            isinstance(target, ast.Attribute)
+            and target.attr == "parents"
+            and _returns_path(target.value, scope)
+        )
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return _returns_path(node.left, scope)
     if isinstance(node, ast.Call):
         if _is_path_class(node.func, scope):
             return True
         target = node.func
-        if isinstance(target, ast.Attribute) and target.attr in PATH_RETURNS:
-            return _returns_path(target.value, scope)
+        if isinstance(target, ast.Attribute):
+            if target.attr in PATH_RETURNS:
+                return _returns_path(target.value, scope)
+            if target.attr in {"cwd", "home"} and _is_path_class(target.value, scope):
+                return True
     return False
 
 
 def _annotation_is_path(node: ast.AST | None, scope: _Scope) -> bool:
+    if node is None:
+        return False
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value.rsplit(".", 1)[-1] == "Path"
-    return node is not None and _is_path_class(node, scope)
+        try:
+            return _annotation_is_path(ast.parse(node.value, mode="eval").body, scope)
+        except SyntaxError:
+            return False
+    if isinstance(node, ast.Subscript):
+        slice_node = node.slice
+        if isinstance(slice_node, ast.Tuple):
+            return any(_annotation_is_path(item, scope) for item in slice_node.elts)
+        return _annotation_is_path(slice_node, scope)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _annotation_is_path(node.left, scope) or _annotation_is_path(node.right, scope)
+    return _is_path_class(node, scope)
+
+
+def _record_assignment(scope: _Scope, target: ast.AST, value: ast.AST | None) -> None:
+    if not isinstance(target, ast.Name):
+        return
+    if value is None:
+        return
+    name = target.id
+    if _returns_path(value, scope):
+        scope.path_vars.add(name)
+    else:
+        scope.path_vars.discard(name)
+    if isinstance(value, ast.Dict):
+        scope.dict_vars[name] = value
+    else:
+        scope.dict_vars.pop(name, None)
+    if _is_path_class(value, scope):
+        scope.path_classes.add(name)
+    else:
+        scope.path_classes.discard(name)
+
+
+def _record_import(statement: ast.Import | ast.ImportFrom, scope: _Scope) -> None:
+    if isinstance(statement, ast.ImportFrom) and statement.module:
+        for alias in statement.names:
+            local = alias.asname or alias.name
+            scope.symbols[local] = (statement.module, alias.name)
+            if statement.module == "pathlib" and alias.name == "Path":
+                scope.path_classes.add(local)
+        return
+    if isinstance(statement, ast.Import):
+        for alias in statement.names:
+            local = alias.asname or alias.name.split(".", 1)[0]
+            scope.modules[local] = alias.name
 
 
 def _build_scope(node: ast.AST, parent: _Scope | None) -> _Scope:
     scope = _Scope(parent=parent)
     body = getattr(node, "body", [])
     for statement in body:
-        if isinstance(statement, ast.ImportFrom) and statement.module:
-            for alias in statement.names:
-                local = alias.asname or alias.name
-                scope.symbols[local] = (statement.module, alias.name)
-                if statement.module == "pathlib" and alias.name == "Path":
-                    scope.path_classes.add(local)
-        elif isinstance(statement, ast.Import):
-            for alias in statement.names:
-                local = alias.asname or alias.name.split(".", 1)[0]
-                scope.modules[local] = alias.name
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            _record_import(statement, scope)
         elif isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             scope.functions.add(statement.name)
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -229,29 +280,6 @@ def _build_scope(node: ast.AST, parent: _Scope | None) -> _Scope:
         for argument in positional + list(arguments.kwonlyargs):
             if _annotation_is_path(argument.annotation, scope):
                 scope.path_vars.add(argument.arg)
-    changed = True
-    while changed:
-        changed = False
-        for statement in body:
-            targets: list[ast.AST] = []
-            value: ast.AST | None = None
-            if isinstance(statement, ast.Assign):
-                targets, value = statement.targets, statement.value
-            elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
-                targets, value = [statement.target], statement.value
-            if value is None:
-                continue
-            for target in targets:
-                if not isinstance(target, ast.Name):
-                    continue
-                if _returns_path(value, scope) and target.id not in scope.path_vars:
-                    scope.path_vars.add(target.id)
-                    changed = True
-                if isinstance(value, ast.Dict) and target.id not in scope.dict_vars:
-                    scope.dict_vars[target.id] = value
-                if _is_path_class(value, scope) and target.id not in scope.path_classes:
-                    scope.path_classes.add(target.id)
-                    changed = True
     for statement in body:
         if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             scope.children[id(statement)] = _build_scope(statement, scope)
@@ -262,7 +290,29 @@ def _is_path_open(call: ast.Call, scope: _Scope) -> bool:
     target = call.func
     if not isinstance(target, ast.Attribute) or target.attr != "open":
         return False
-    return _returns_path(target.value, scope)
+    return _returns_path(target.value, scope) or _is_path_class(target.value, scope)
+
+
+def _subprocess_is_text(call: ast.Call, scope: _Scope) -> bool:
+    # Supplying encoding= or errors= enables text mode even without text=True.
+    if _mapping_value(call, "encoding", scope) is not None:
+        return True
+    if _mapping_value(call, "errors", scope) is not None:
+        return True
+    text = _mapping_value(call, "text", scope)
+    universal = _mapping_value(call, "universal_newlines", scope)
+    return universal is not None or (
+        text is not None and not (isinstance(text, ast.Constant) and text.value is False)
+    )
+
+
+def _partial_kind(call: ast.Call, scope: _Scope) -> str | None:
+    if not call.args or not _is_text_callee(call.args[0], scope):
+        return None
+    encoding = _mapping_value(call, "encoding", scope)
+    if encoding is not None and not _literal_utf8(encoding):
+        return "partial-open"
+    return None
 
 
 def _call_kind(call: ast.Call, scope: _Scope) -> str | None:
@@ -279,6 +329,10 @@ def _call_kind(call: ast.Call, scope: _Scope) -> str | None:
             return "os.fdopen"
         if symbol == ("io", "TextIOWrapper"):
             return "TextIOWrapper"
+        if symbol is not None and symbol[0] == "subprocess" and symbol[1] in SUBPROCESS_CALLS:
+            return "subprocess" if _subprocess_is_text(call, scope) else None
+        if symbol == ("functools", "partial"):
+            return _partial_kind(call, scope)
         if target.id == "open":
             return "open"
         if target.id == "TextIOWrapper":
@@ -303,25 +357,16 @@ def _call_kind(call: ast.Call, scope: _Scope) -> str | None:
     if name == "TextIOWrapper" and _module_of(target.value, scope) == "io":
         return "TextIOWrapper"
     if name == "partial" and _module_of(target.value, scope) == "functools":
-        if call.args and _is_text_callee(call.args[0], scope):
-            encoding = _mapping_value(call, "encoding", scope)
-            if encoding is not None and not _literal_utf8(encoding):
-                return "partial-open"
-        return None
+        return _partial_kind(call, scope)
     if name in SUBPROCESS_CALLS:
-        text = _mapping_value(call, "text", scope)
-        universal = _mapping_value(call, "universal_newlines", scope)
-        enabled = universal is not None or (
-            text is not None
-            and not (isinstance(text, ast.Constant) and text.value is False)
-        )
-        if enabled:
-            return "subprocess"
+        return "subprocess" if _subprocess_is_text(call, scope) else None
     return None
 
 
 def _is_text_callee(node: ast.AST, scope: _Scope) -> bool:
     if isinstance(node, ast.Name):
+        if scope.lookup("functions", node.id) is not None:
+            return False
         symbol = scope.lookup("symbols", node.id)
         return node.id == "open" or symbol in {("io", "open"), ("codecs", "open")}
     return isinstance(node, ast.Attribute) and node.attr == "open" and (
@@ -347,19 +392,34 @@ def _function_nodes(function: ast.AST) -> Iterable[ast.AST]:
         yield from _function_nodes(child)
 
 
-def _function_has_utf8_options(function: ast.AST | None) -> bool:
+def _function_has_utf8_options(function: ast.AST | None, call: ast.Call) -> bool:
+    """True only when the mapping passed to this call is UTF-8 at this point."""
     if function is None:
         return False
+    options_name = None
+    for keyword in call.keywords:
+        if keyword.arg is None and isinstance(keyword.value, ast.Name):
+            options_name = keyword.value.id
+            break
+    if options_name is None:
+        return False
+    latest: ast.Assign | None = None
     for statement in _function_nodes(function):
         if not isinstance(statement, ast.Assign):
             continue
-        if not any(isinstance(target, ast.Name) and target.id == "options" for target in statement.targets):
+        if not any(isinstance(target, ast.Name) and target.id == options_name for target in statement.targets):
             continue
-        for mapping in _dict_mappings(statement.value):
-            for key, value in zip(mapping.keys, mapping.values):
-                if isinstance(key, ast.Constant) and key.value == "encoding" and _literal_utf8(value):
-                    return True
-    return False
+        if statement.lineno >= call.lineno:
+            continue
+        if latest is None or statement.lineno > latest.lineno:
+            latest = statement
+    if latest is None:
+        return False
+    return any(
+        isinstance(key, ast.Constant) and key.value == "encoding" and _literal_utf8(value)
+        for mapping in _dict_mappings(latest.value)
+        for key, value in zip(mapping.keys, mapping.values)
+    )
 
 
 def _is_exempt(
@@ -373,7 +433,7 @@ def _is_exempt(
             continue
         if exemption.call_repr is not None and rendered != exemption.call_repr:
             continue
-        if exemption.utf8_options and not _function_has_utf8_options(function):
+        if exemption.utf8_options and not _function_has_utf8_options(function, call):
             continue
         return True
     return False
@@ -415,6 +475,23 @@ def inspect_source(path: str, source: str) -> list[Violation]:
                     visit(default, scope, function)
             for statement in node.body:
                 visit(statement, child, node if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else function)
+            return
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            _record_import(node, scope)
+            return
+        if isinstance(node, ast.Assign):
+            visit(node.value, scope, function)
+            for target in node.targets:
+                visit(target, scope, function)
+                _record_assignment(scope, target, node.value)
+            return
+        if isinstance(node, ast.AnnAssign):
+            if node.value is not None:
+                visit(node.value, scope, function)
+                visit(node.target, scope, function)
+                _record_assignment(scope, node.target, node.value)
+            elif _annotation_is_path(node.annotation, scope) and isinstance(node.target, ast.Name):
+                scope.path_vars.add(node.target.id)
             return
         for child in ast.iter_child_nodes(node):
             visit(child, scope, function)

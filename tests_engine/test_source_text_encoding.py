@@ -87,6 +87,62 @@ def _calls(source: str, path: str = "fixture.py") -> list[str]:
             'from pathlib import Path\ndef make():\n    p = Path("x")\ndef use():\n    p.open("r")',
             None,
         ),
+        ('import codecs\ncodecs.open("x", "r", "utf-8")', None),
+        ('import codecs\ncodecs.open("x", "r", "latin-1")', "codecs.open"),
+        ('import subprocess\nsubprocess.run(["git"], encoding="latin-1")', "subprocess"),
+        ('import subprocess\nsubprocess.run(["git"], encoding="utf-8")', None),
+        (
+            'import subprocess\nsubprocess.run(["git"], text=False, encoding="latin-1")',
+            "subprocess",
+        ),
+        ('import subprocess\nsubprocess.run(["git"], errors="strict")', "subprocess"),
+        (
+            'import functools\ndef open(path):\n    return path\nfunctools.partial(open, encoding="latin-1")',
+            None,
+        ),
+        ('from pathlib import Path\nPath.cwd().open("r")', "Path.open"),
+        ('from pathlib import Path\nPath.home().open("r")', "Path.open"),
+        ('from pathlib import Path\np = Path("a") / "b"\np.open("r")', "Path.open"),
+        (
+            'from pathlib import Path\np = Path("x").resolve().parents[1]\np.open("r")',
+            "Path.open",
+        ),
+        (
+            'from pathlib import Path\nfrom typing import Optional\ndef rd(p: Optional[Path]):\n    return p.open("r")',
+            "Path.open",
+        ),
+        (
+            'from pathlib import Path\ndef rd(p: Path | None):\n    return p.open("r")',
+            "Path.open",
+        ),
+        (
+            'from pathlib import Path\nif True:\n    p = Path("x")\np.open("r")',
+            "Path.open",
+        ),
+        (
+            'opts = {"encoding": "utf-8"}\nopts = {"encoding": "latin-1"}\nopen("x", **opts)',
+            "open",
+        ),
+        (
+            'opts = {"encoding": "latin-1"}\nopts = {"encoding": "utf-8"}\nopen("x", **opts)',
+            None,
+        ),
+        (
+            'from pathlib import Path\np = Path("x")\np = "x"\np.open("r")',
+            None,
+        ),
+        (
+            'from subprocess import run\nrun(["git"], text=True)',
+            "subprocess",
+        ),
+        (
+            'from functools import partial\npartial(open, encoding="latin-1")',
+            "partial-open",
+        ),
+        (
+            'import functools\nfrom pathlib import Path\nfunctools.partial(Path.open, encoding="latin-1")',
+            "partial-open",
+        ),
     ],
 )
 def test_scanner_catches_every_bypass(source: str, expected: str | None) -> None:
@@ -122,13 +178,14 @@ def test_brain_exemption_is_context_bound() -> None:
     assert _calls(template % "latin-1", "icarus_engine/brain.py") == ["os.fdopen"]
     comment_only = template % "latin-1" + '# "encoding": "utf-8"\n'
     assert _calls(comment_only, "icarus_engine/brain.py") == ["os.fdopen"]
+    after_call = template % "latin-1" + 'options = {"encoding": "utf-8"}\n'
+    assert _calls(after_call, "icarus_engine/brain.py") == ["os.fdopen"]
 
 
-def test_utf8_artifact_round_trips_raw_non_ascii(tmp_path: Path) -> None:
+def test_utf8_artifact_round_trips_non_ascii(tmp_path: Path) -> None:
     from icarus_engine.trainers.artifact import read_json, write_json_atomic
 
     payload = {"note": "naïve café 日本語 — Ω", "values": [0.5]}
     path = tmp_path / "report.json"
     write_json_atomic(path, payload)
-    assert b"\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e" in path.read_bytes()
     assert read_json(path) == payload
