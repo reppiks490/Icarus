@@ -202,6 +202,7 @@ class MffuBridge:
         if not isinstance(snapshot, dict) or set(snapshot) != {
             "schema_version", "platform", "connection_name", "connected", "account_name",
             "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
+            "realized_pnl", "gross_realized_pnl",
             "buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
             "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
             "positions", "open_orders",
@@ -226,7 +227,7 @@ class MffuBridge:
                 raise ValueError("unsupported account currency")
             margin_fields=("buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
                 "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin")
-            for field in ("cash", "net_liquidation", "unrealized_pnl", *margin_fields):
+            for field in ("cash", "net_liquidation", "unrealized_pnl", "realized_pnl", "gross_realized_pnl", *margin_fields):
                 if snapshot[field] is not None:
                     self._num(snapshot[field])
             positions, orders = snapshot["positions"], snapshot["open_orders"]
@@ -263,6 +264,8 @@ class MffuBridge:
                 "account_name": account_name, "account_type": "Simulation", "currency": snapshot["currency"],
                 "cash": snapshot["cash"], "net_liquidation": snapshot["net_liquidation"],
                 "unrealized_pnl": snapshot["unrealized_pnl"],
+                "realized_pnl": snapshot["realized_pnl"],
+                "gross_realized_pnl": snapshot["gross_realized_pnl"],
                 **{field:snapshot[field] for field in margin_fields}, "positions": clean_positions,
                 "open_orders": clean_orders, "received_at": self.clock(),
                 "identity_source": "OWNER_ATTESTED_MFFU_CONNECTION_NAME",
@@ -378,13 +381,14 @@ class MffuBridge:
                 "working_order_count": len(snap.get("open_orders", [])) if fresh else None,
                 "reported_metrics": [
                     field for field in (
-                        "cash", "net_liquidation", "unrealized_pnl", "buying_power",
+                        "cash", "net_liquidation", "unrealized_pnl", "realized_pnl",
+                        "gross_realized_pnl", "buying_power",
                         "initial_margin", "maintenance_margin", "intraday_margin",
                         "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
                     ) if fresh and snap.get(field) is not None
                 ],
                 "missing_for_full_verification": [
-                    "daily_realized_pnl",
+                    "daily_realized_pnl_and_mffu_session_reset_alignment",
                     "high_water_equity_and_current_mll_floor",
                     "firm_qualified_available_margin",
                     "per_contract_margin_and_product_eligibility",

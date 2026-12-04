@@ -315,7 +315,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 Quote(a.Connection==null?"":a.Connection.Options.Name)+",\"connected\":"+(connected?"true":"false")+
                 ",\"account_name\":"+Quote(a.Name)+",\"account_type\":\"Simulation\",\"currency\":\"USD\",\"cash\":"+
                 Item(a,AccountItem.CashValue)+",\"net_liquidation\":"+Item(a,AccountItem.NetLiquidation)+",\"unrealized_pnl\":"+
-                Item(a,AccountItem.UnrealizedProfitLoss)+",\"buying_power\":"+Item(a,AccountItem.BuyingPower)+",\"initial_margin\":"+Item(a,AccountItem.InitialMargin)+
+                Item(a,AccountItem.UnrealizedProfitLoss)+",\"realized_pnl\":"+Item(a,AccountItem.RealizedProfitLoss)+",\"gross_realized_pnl\":"+Item(a,AccountItem.GrossRealizedProfitLoss)+",\"buying_power\":"+Item(a,AccountItem.BuyingPower)+",\"initial_margin\":"+Item(a,AccountItem.InitialMargin)+
                 ",\"maintenance_margin\":"+Item(a,AccountItem.MaintenanceMargin)+",\"intraday_margin\":"+Item(a,AccountItem.IntradayMargin)+
                 ",\"excess_initial_margin\":"+Item(a,AccountItem.ExcessInitialMargin)+",\"excess_maintenance_margin\":"+Item(a,AccountItem.ExcessMaintenanceMargin)+
                 ",\"excess_intraday_margin\":"+Item(a,AccountItem.ExcessIntradayMargin)+",\"positions\":["+String.Join(",",positions)+"],\"open_orders\":["+String.Join(",",orders)+"]}";

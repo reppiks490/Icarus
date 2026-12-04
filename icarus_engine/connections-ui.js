@@ -349,6 +349,7 @@
         const account=bridge.account||{};
         const money=value=>value==null?'unreported':(account.currency||'USD')+' '+Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
         rows.push('NinjaTrader account telemetry (read-only): cash '+money(account.cash)+'; net liquidation '+money(account.net_liquidation)+'; unrealized P&L '+money(account.unrealized_pnl)+'.');
+        rows.push('NinjaTrader-reported realized P&L: '+money(account.realized_pnl)+' (gross '+money(account.gross_realized_pnl)+'); MFFU daily-P&L and session reset alignment are unverified.');
         rows.push('Margin telemetry (read-only): buying power '+money(account.buying_power)+'; initial '+money(account.initial_margin)+'; maintenance '+money(account.maintenance_margin)+'; intraday '+money(account.intraday_margin)+'; excess initial '+money(account.excess_initial_margin)+'. These are not MFFU-qualified available margin or per-contract margin.');
         rows.push('Full account usage verification: NOT VERIFIED. Missing: '+usage.missing_for_full_verification.join(', ')+'.');
       } else {

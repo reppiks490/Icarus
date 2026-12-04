@@ -27,6 +27,8 @@ def snapshot(**overrides):
         "cash": 50000.0,
         "net_liquidation": 50000.0,
         "unrealized_pnl": 0.0,
+        "realized_pnl": 250.0,
+        "gross_realized_pnl": 255.0,
         "buying_power": 50000.0,
         "initial_margin": 0.0,
         "maintenance_margin": 0.0,
@@ -104,7 +106,8 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert usage["open_position_count"] == 0
     assert usage["working_order_count"] == 0
     assert "buying_power" in usage["reported_metrics"]
-    assert "daily_realized_pnl" in usage["missing_for_full_verification"]
+    assert "realized_pnl" in usage["reported_metrics"]
+    assert "daily_realized_pnl_and_mffu_session_reset_alignment" in usage["missing_for_full_verification"]
     assert usage["full_account_usage_verified"] is False
     assert result["per_contract_margin_verified"] is False
     assert result["asset_eligibility_filter_active"] is False

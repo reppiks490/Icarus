@@ -73,7 +73,8 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
         "profile": {"program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL"},
         "connection_status": "CONNECTED_SIMULATED", "account_identity_verified_by_firm": False,
         "account": {"account_type": "Simulation", "currency": "USD", "cash": 50000,
-            "net_liquidation": 50125, "unrealized_pnl": 125, "buying_power": 48000,
+            "net_liquidation": 50125, "unrealized_pnl": 125, "realized_pnl": 90,
+            "gross_realized_pnl": 95, "buying_power": 48000,
             "initial_margin": 500, "maintenance_margin": 350, "intraday_margin": 450,
             "excess_initial_margin": 47500, "positions": [], "open_orders": []},
         "account_usage_verification": {"status": "PARTIAL_READBACK_ONLY", "fresh_snapshot": True,
@@ -163,6 +164,8 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "Account usage readback: 0 open positions and 0 working orders" in status
             assert "NinjaTrader account telemetry (read-only)" in status
             assert "USD 50,000.00" in status
+            assert "NinjaTrader-reported realized P&L: USD 90.00" in status
+            assert "MFFU daily-P&L and session reset alignment are unverified" in status
             assert "Full account usage verification: NOT VERIFIED" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
