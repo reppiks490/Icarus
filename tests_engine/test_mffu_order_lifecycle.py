@@ -45,6 +45,7 @@ def test_mffu_panel_shows_public_instrument_preview_and_latest_preflight_blocker
     assert "Latest NinjaTrader order/execution readback · not reconciled" in source
     assert "lifecycle.execution_quantity" in source
     assert "no live MFFU release calendar or auto-flatten route is active" in source
+    assert "cross-account identical/opposite strategy coordination" in source
     assert "Last strategy proposal · orders remain blocked" in source
 
 
