@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from icarus_engine.emulator import Emulator
-from icarus_engine.runtime import AssetRunner
+from icarus_engine.runtime import AssetRunner, Portfolio
 from icarus_engine.shadow_twin import MirroredEmulator
 
 
@@ -150,3 +150,56 @@ def test_intent_sink_failure_latches_pause_and_does_not_retry_implicitly():
     assert runner.strat.paused is True
     assert "delivery failed" in runner.runtime_error
     assert runner._strategy_intent_sink_failure.startswith("RuntimeError:")
+
+
+def test_portfolio_intent_sink_attaches_to_existing_and_future_runners(monkeypatch):
+    from icarus_engine import runtime as runtime_module
+    from icarus_engine.assets import resolve
+
+    sink = lambda _intent: None
+    attached = []
+
+    class ExistingRunner:
+        def set_strategy_intent_sink(self, value):
+            attached.append(value)
+
+    portfolio = object.__new__(Portfolio)
+    portfolio._lock = threading.RLock()
+    portfolio._strategy_intent_sink = None
+    portfolio.runners = {"MNQ": ExistingRunner()}
+    result = portfolio.set_strategy_intent_sink(sink)
+
+    assert result == {
+        "status": "ATTACHED",
+        "runner_count": 1,
+        "execution_authorized": False,
+        "orders_blocked": True,
+    }
+    assert attached == [sink]
+
+    class FutureRunner:
+        def __init__(self, *_args):
+            self.sink = None
+            self.latency_telemetry = None
+
+        def set_strategy_intent_sink(self, value):
+            self.sink = value
+
+    monkeypatch.setattr(runtime_module, "resolve_inputs", lambda *_args: ({}, None, []))
+    monkeypatch.setattr(runtime_module, "AssetRunner", FutureRunner)
+    portfolio.feed_mode = "file"
+    portfolio.profile = "nq"
+    portfolio.preset = None
+    portfolio.warmup_bars = 10
+    portfolio.pts_ref_symbol = "MNQ"
+    portfolio.pts_ref_price = 0.0
+    portfolio.base_dir = "/tmp"
+    portfolio.feeds = {}
+    portfolio.shadow_real_fills = False
+    portfolio.journal = SimpleNamespace(log=lambda *_args: None)
+    portfolio.latency_telemetry = None
+
+    future = portfolio.make_runner(resolve("MNQ"))
+
+    assert future.sink is sink
+    assert future.latency_telemetry is None
