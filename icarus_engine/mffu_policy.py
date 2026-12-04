@@ -18,6 +18,13 @@ _SIZES = {
 }
 _MICROS = {"MNQ", "MES", "M2K", "MYM", "MGC", "SIL", "MCL", "M6A", "M6E", "MET"}
 _METAL_MICROS = {"MGC", "SIL"}
+_LISTED_INSTRUMENTS = {
+    "6A", "6B", "6C", "NQ", "RTY", "ES", "6E", "6J", "HE", "LE",
+    "M6A", "MBT", "MNQ", "M2K", "MES", "M6E", "MET", "6N", "NKD", "6S",
+    "HG", "GC", "MGC", "PL", "SI", "SIL",
+    "ZC", "YM", "MYM", "ZS", "ZM", "ZL", "ZW",
+    "CL", "QM", "HO", "MCL", "NG", "RB", "QG",
+}
 _RESTRICTED = {"SI", "HG", "PL", "NG", "QG"}
 _SOURCE_URLS = [
     "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
@@ -137,6 +144,9 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         "max_combined_mini_equivalent": mini_cap, "micro_to_mini_weight": 0.1,
         "consistency_percent": consistency, "minimum_trading_days": min_days,
         "tier1_news_allowed": news_allowed, "all_news_flatten_minutes_before_after": 2,
+        "listed_instruments": sorted(_LISTED_INSTRUMENTS),
+        "publicly_tradeable_instruments": sorted(_LISTED_INSTRUMENTS - _RESTRICTED),
+        "instrument_list_review_date": "2026-12-04",
         "restricted_instruments": sorted(_RESTRICTED),
         "micro_metal_roots": sorted(_METAL_MICROS),
         "micro_metal_total_cap": {25000: 3, 50000: 5, 100000: 10, 150000: 15}[size],
@@ -258,7 +268,9 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
 
     projected = {"mini_equivalent": None, "micro_metal_contracts": None, "by_root": {}}
     if limits is not None and root is not None and quantity > 0:
-        if root in limits["restricted_instruments"]:
+        if root not in _LISTED_INSTRUMENTS:
+            blockers.append("MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST")
+        elif root in limits["restricted_instruments"]:
             blockers.append("MFFU_TEMPORARY_INSTRUMENT_RESTRICTION")
         rows = []
         malformed = False
@@ -275,6 +287,10 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
                 if row_root is None or row_qty <= 0:
                     malformed = True
                     continue
+                if row_root not in _LISTED_INSTRUMENTS:
+                    blockers.append("MFFU_ACCOUNT_EXPOSURE_HAS_UNLISTED_INSTRUMENT")
+                elif row_root in _RESTRICTED:
+                    blockers.append("MFFU_ACCOUNT_EXPOSURE_HAS_RESTRICTED_INSTRUMENT")
                 if row_side is None:
                     direction_unknown = True
                 rows.append((row_root, row_qty, row_side))
