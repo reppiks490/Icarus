@@ -288,12 +288,15 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #: table, reviewed like any other code change.
 #:
 #: Ceilings are pinned at the population measured on ``origin/main`` at
-#: 4488099f (730 files, 192,862 lines). They are a ratchet against growth, not
-#: a claim that the debt is acceptable: ``fstring-no-placeholder`` is dead
-#: syntax, and ``silent-except`` deserves a comment or a narrower handler at
-#: almost every site. The two largest categories are left whole deliberately --
-#: rewriting 248 f-strings across 80 files would collide with every open change
-#: in a federated repository for no behavioural gain.
+#: 4488099f plus this change. They are a ratchet against growth, not a claim that
+#: the debt is acceptable: ``silent-except`` deserves a comment or a narrower
+#: handler at almost every site, and 45 modules still need a sentence saying
+#: what they own. The largest category is left whole deliberately -- rewriting
+#: 88 handlers inside a federated repository, whose intent is only visible one
+#: site at a time, would be an unverifiable mass edit.
+#:
+#: Only warnings that actually occur appear here. A rule with no findings has no
+#: entry, so it cannot hide a regression behind an abandoned ceiling.
 #:
 #: Regenerate after an intentional change with::
 #:
@@ -310,15 +313,6 @@ WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
     # gate, rather than a reimplementation of it. Deliberate; kept visible.
     "dynamic-exec": {
         "tests_engine": 1,
-    },
-    # Dead f prefixes. Provably semantics-preserving to remove where the literal
-    # contains no brace escapes, but not worth an 80-file diff today.
-    "fstring-no-placeholder": {
-        "icarus_bridge": 11,
-        "icarus_engine": 157,
-        "icarus_futures": 13,
-        "studies": 9,
-        "tests_engine": 58,
     },
     # Modules predating the docstring convention. Each needs a sentence written
     # by someone who knows what the module owns.
@@ -536,10 +530,36 @@ class Report:
             and self.javascript_check != "ok"
         )
 
-    def is_conformant(self, ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS) -> bool:
-        """True when there are no errors and no warning exceeds *ceilings*."""
+    def blocking_reasons(
+        self,
+        ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS,
+        require_javascript: bool = True,
+    ) -> List[str]:
+        """Every reason the gate would fail, in a fixed order.
 
-        return not self.errors and not self.ceiling_breaches(ceilings)
+        This is the single owner of the verdict. ``--check``, the human report
+        and the JSON summary all read it, so an exit code can never disagree
+        with what a dashboard records.
+        """
+
+        reasons: List[str] = []
+        if self.errors:
+            reasons.append(f"{len(self.errors)} error(s)")
+        breaches = self.ceiling_breaches(ceilings)
+        if breaches:
+            reasons.append(f"{len(breaches)} warning ceiling breach(es)")
+        if require_javascript and self.unreviewed_javascript():
+            reasons.append(f"JavaScript not verified ({self.javascript_check})")
+        return reasons
+
+    def is_conformant(
+        self,
+        ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS,
+        require_javascript: bool = True,
+    ) -> bool:
+        """True when there are no blocking reasons."""
+
+        return not self.blocking_reasons(ceilings, require_javascript)
 
     @property
     def conformant(self) -> bool:
@@ -557,10 +577,12 @@ class Report:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self, require_javascript: bool = True) -> Dict[str, Any]:
+        blocking = self.blocking_reasons(require_javascript=require_javascript)
         return {
             "schema": SCHEMA_VERSION,
-            "conformant": self.conformant,
+            "conformant": not blocking,
+            "blocking": blocking,
             "digest": self.digest(),
             "files": len(self.files),
             "lines": self.lines_scanned,
@@ -571,11 +593,11 @@ class Report:
             "ceiling_breaches": self.ceiling_breaches(),
         }
 
-    def as_dict(self) -> Dict[str, Any]:
+    def as_dict(self, require_javascript: bool = True) -> Dict[str, Any]:
         return {
             "schema": SCHEMA_VERSION,
             "root": self.root,
-            "summary": self.summary(),
+            "summary": self.summary(require_javascript=require_javascript),
             "coverage": [c.as_dict() for c in self.coverage()],
             "files": [s.as_dict() for s in self.files],
             "findings": [f.as_dict() for f in self.findings],
@@ -897,6 +919,7 @@ class _Visitor(ast.NodeVisitor):
         self.findings: List[Finding] = []
         self._main_guard_depth = 0
         self._os_system_names: set[str] = set()
+        self._format_spec_depth = 0
 
     def add(self, node: ast.AST, rule: str, detail: str = "") -> None:
         self.findings.append(
@@ -1063,8 +1086,19 @@ class _Visitor(ast.NodeVisitor):
             self.add(node, "deprecated-utcnow", node.attr)
         self.generic_visit(node)
 
+    def visit_FormattedValue(self, node: ast.FormattedValue) -> None:
+        # A format spec (``{value:.2f}``) is itself a JoinedStr containing only
+        # a constant. It is not an f-string and must never be reported as one.
+        self.visit(node.value)
+        if node.format_spec is not None:
+            self._format_spec_depth += 1
+            self.visit(node.format_spec)
+            self._format_spec_depth -= 1
+
     def visit_JoinedStr(self, node: ast.JoinedStr) -> None:
-        if not any(isinstance(value, ast.FormattedValue) for value in node.values):
+        if not self._format_spec_depth and not any(
+            isinstance(value, ast.FormattedValue) for value in node.values
+        ):
             self.add(node, "fstring-no-placeholder")
         self.generic_visit(node)
 
@@ -1221,7 +1255,9 @@ def _javascript_findings(
                 check=False,
             )
         except (OSError, subprocess.SubprocessError) as exc:
-            return [], "unavailable", f"{absolute}: {exc}"
+            # Keep what was already proven: a timeout on file 30 of 36 must not
+            # erase the verdict on files 1-29.
+            return findings, "unavailable", f"{absolute}: {exc}"
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or "").strip().splitlines()
             message = detail[0] if detail else "node --check failed"
@@ -1252,7 +1288,7 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
     root = Path(root).resolve()
     report = Report(root=str(root))
 
-    python_files: List[Tuple[Path, str, str]] = []
+    python_sources: List[Tuple[str, str]] = []
     javascript_files: List[Tuple[Path, str, str]] = []
 
     for absolute, rel, language in iter_source_files(root):
@@ -1282,18 +1318,13 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
             )
         )
         if language == "python":
-            python_files.append((absolute, rel, language))
+            # The bytes were already decoded to count lines and hash the file;
+            # re-reading the path would double the I/O for no gain.
+            python_sources.append((rel, text))
         else:
             javascript_files.append((absolute, rel, language))
 
-    for absolute, rel, _ in python_files:
-        try:
-            source = absolute.read_text(encoding="utf-8", errors="replace")
-        except OSError as exc:
-            report.findings.append(
-                Finding(_package_of(rel), rel, 1, "syntax-error", f"unreadable: {exc.__class__.__name__}")
-            )
-            continue
+    for rel, source in python_sources:
         report.findings.extend(python_findings(source, rel, _package_of(rel)))
 
     if check_javascript and javascript_files:
@@ -1313,7 +1344,9 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
 # --------------------------------------------------------------------------- #
 
 
-def _format_human(report: Report, limit: int = 25) -> str:
+def _format_human(
+    report: Report, limit: int = 25, require_javascript: bool = True
+) -> str:
     lines: List[str] = []
     lines.append(
         f"source integrity: {len(report.files)} files, {report.lines_scanned} lines "
@@ -1397,11 +1430,12 @@ def _format_human(report: Report, limit: int = 25) -> str:
             "run --print-ratchet to tighten the ledger."
         )
 
+    reasons = report.blocking_reasons(require_javascript=require_javascript)
     lines.append("")
-    lines.append(
-        "CONFORMANT" if report.conformant else "NOT CONFORMANT: fix the errors "
-        "above; warning growth must be reviewed against WARN_CEILINGS"
-    )
+    if reasons:
+        lines.append("NOT CONFORMANT: " + "; ".join(reasons))
+    else:
+        lines.append("CONFORMANT")
     return "\n".join(lines)
 
 
@@ -1464,19 +1498,29 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         print()
 
+    require_javascript = not args.no_js
     if args.json:
-        print(json.dumps(report.as_dict(), indent=2, sort_keys=False))
+        print(
+            json.dumps(
+                report.as_dict(require_javascript=require_javascript),
+                indent=2,
+                sort_keys=False,
+            )
+        )
     else:
-        print(_format_human(report, limit=args.limit))
+        print(
+            _format_human(
+                report,
+                limit=args.limit,
+                require_javascript=require_javascript,
+            )
+        )
 
-    if args.check:
-        if not report.conformant:
-            return 1
-        # A gate that silently skips a language is not a gate. `--no-js` is the
-        # explicit way to accept the gap, so a runner without Node fails loudly
-        # instead of reporting green after checking only Python.
-        if not args.no_js and report.unreviewed_javascript():
-            return 1
+    # A gate that silently skips a language is not a gate. `--no-js` is the
+    # explicit way to accept the gap, so a runner without Node fails loudly
+    # instead of reporting green after checking only Python.
+    if args.check and report.blocking_reasons(require_javascript=require_javascript):
+        return 1
     return 0
 
 
