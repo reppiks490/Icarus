@@ -16,10 +16,12 @@ limit. Do not pair repeatedly as a substitute for a durable native session.
 
 The browser requests only cached snapshots every ten seconds while visible,
 clears unavailable/stale data, and displays observed asset warmup and audit
-status. No trading or backtest controls are presented. The underlying native
-gateway retains its existing independently enforced route permissions,
-including its bounded backtest endpoint. Browser UI restrictions are not
-a separate server-side credential scope.
+status. Browser-issued sessions are server-restricted to cached snapshots,
+events, refresh and revocation; live upstream reads, backtests and notification
+mutations are denied. Existing native devices retain their current scope.
+The pairing secret is shared with native pairing and is not itself a scoped
+credential; do not distribute it to parties who should have observer-only
+permissions.
 
 Deploy the reviewed gateway release only through its existing authorized
 private startup mechanism, preserving signing key, device store, secret
