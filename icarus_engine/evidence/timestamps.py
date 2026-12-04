@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, DecimalException, localcontext
 
+from icarus_engine.iso8601 import parse_isoformat
+
 PARSER_VERSION = "icarus.evidence.timestamps/1"
 _NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _ISO_SECONDS = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,](?P<fraction>\d+))?"
@@ -85,7 +87,7 @@ def normalize_timestamp(raw, *, naive_timezone=None) -> TimestampEvidence | None
         if _FINE_FRACTION.search(s) and exact_iso is None:
             return None
         try:
-            dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+            dt = parse_isoformat(s)
         except ValueError:
             dt = None
             for fmt in ("%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M", "%d.%m.%Y %H:%M"):

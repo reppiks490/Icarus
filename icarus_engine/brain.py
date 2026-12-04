@@ -22,6 +22,7 @@ from typing import Any, Mapping
 
 from .champion_challenger import select_shadow_champion
 from .evidence_graph import build_evidence_graph
+from .iso8601 import parse_isoformat
 
 SCHEMA_VERSION = "icarus-adaptive-brain-v1"
 _EVENT_SCHEMA = "icarus-brain-event-v1"
@@ -560,7 +561,7 @@ def _market_regimes(market_status: Mapping[str, Any] | None) -> list[dict[str, A
 
 def _parse_time(value: Any) -> datetime | None:
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        parsed = parse_isoformat(str(value))
         if parsed.tzinfo is None or parsed.utcoffset() is None:
             return None
         return parsed.astimezone(timezone.utc)

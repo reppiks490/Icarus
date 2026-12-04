@@ -7,9 +7,11 @@ round below microsecond precision, so use aware datetimes for comparisons.
 from datetime import datetime
 import sqlite3
 
+from .iso8601 import parse_isoformat
+
 
 def instant(value: str) -> datetime:
-    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    parsed = parse_isoformat(value)
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError('timestamp must include a timezone')
     return parsed
