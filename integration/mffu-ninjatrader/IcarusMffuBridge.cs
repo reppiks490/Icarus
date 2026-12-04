@@ -137,8 +137,9 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             var web=ex as WebException;
             var response=web==null?null:web.Response as HttpWebResponse;
-            return response!=null&&response.StatusCode>=HttpStatusCode.BadRequest&&
-                response.StatusCode<HttpStatusCode.InternalServerError&&response.StatusCode!=HttpStatusCode.Unauthorized;
+            if(response==null) return false;
+            int code=(int)response.StatusCode;
+            return code>=400&&code<500&&code!=(int)HttpStatusCode.Unauthorized;
         }
 
         private void ConsumePairCode()
