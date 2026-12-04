@@ -49,8 +49,9 @@ def test_mffu_pairing_is_local_loopback_only():
     ui = Path(__file__).resolve().parents[1] / "icarus_engine" / "connections-ui.js"
     source = ui.read_text(encoding="utf-8")
 
-    assert "['localhost','127.0.0.1','::1'].includes(host)" in source
-    assert "hosted dashboards cannot pair with the NinjaTrader loopback AddOn." in source
+    assert "globalThis.location?.protocol!=='http:'" in source
+    assert "['localhost','127.0.0.1'].includes(host)" in source
+    assert "hosted, HTTPS, or non-loopback dashboards cannot pair with the NinjaTrader AddOn." in source
 
 
 def test_mffu_loopback_documentation_matches_the_engine_default_port():
