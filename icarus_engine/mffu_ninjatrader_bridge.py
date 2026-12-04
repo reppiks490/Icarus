@@ -7,6 +7,7 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 from collections import deque
 import hashlib
 import hmac
@@ -22,7 +23,8 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None):
+    def __init__(self, *, clock=None, readback_root=None):
+        self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
         self.clock = time.time if clock is None else clock
         self._lock = threading.RLock()
         self._pairing = {}
@@ -357,7 +359,19 @@ class MffuBridge:
                 "stop_price": None if event["stop_price"] is None else self._num(event["stop_price"]),
                 "received_at": self.clock(),
             }
-            if event_id in self._seen_account_event_ids:
+            if self._readback_journal is not None:
+                try:
+                    receipt = self._readback_journal.record(
+                        account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
+                except (ReadbackStorageError, ValueError):
+                    # No acknowledgement before durable commit. Hide all current
+                    # observations until a new valid snapshot arrives.
+                    self._snapshot = None
+                    self.status()
+                    raise
+                if receipt == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+            elif event_id in self._seen_account_event_ids:
                 return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
             if len(self._account_events) == self._account_events.maxlen:
                 expired = self._account_events.popleft()
@@ -424,6 +438,7 @@ class MffuBridge:
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
                 "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
                 "account_lifecycle_events_are_readback_only": True,
+                "durable_lifecycle_receipts_configured": self._readback_journal is not None,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
