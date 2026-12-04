@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ICARUS | Access portal</title>
+<style>
+:root{color-scheme:dark;--bg:#090b10;--panel:#141821;--text:#f0f3f7;--muted:#a2afbd;--line:#343d49;--red:#d84b4b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#34151b 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.6 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:64px 24px}header{border-bottom:1px solid var(--line);padding-bottom:28px}h1{font-size:clamp(2.4rem,9vw,5rem);line-height:1;letter-spacing:.08em;margin:0 0 16px}h2{font-size:1.2rem;margin:0 0 10px}.eyebrow{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:#ff9393;font-weight:700}.muted{color:var(--muted)}section{padding:22px;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px}a{color:#f5a1a1;text-underline-offset:4px}p{margin:10px 0}footer{font-size:.82rem;color:var(--muted);margin-top:24px}li{margin:8px 0}.state{display:inline-block;padding:4px 10px;border:1px solid var(--line);border-radius:20px;font-size:.8rem;color:#d6e0ec}
+</style>
+</head>
+<body><main>
+<header><p class="eyebrow">Independent access surface</p><h1>ICARUS</h1><span class="state">Static release portal · read-only</span><p class="muted">The public portal and private trading runtime are deliberately separated.</p></header>
+<section><h2>Private runtime access</h2><p>Connect an authorized device to the configured private network, then use the dedicated ICARUS mobile observation gateway in the native app. Use the gateway URL and pairing instructions supplied by the operator.</p><p>Do not enter broker credentials, engine tokens or pairing secrets on this public site.</p><p><a href="https://github.com/reppiks490/Icarus/blob/main/docs/PHONE_ACCESS.md" rel="noreferrer">Current mobile access instructions</a></p></section>
+<section><h2>Release verification</h2><p>The static release manifest identifies this portal. It does not report live engine health, market-data readiness or execution authority.</p><p><a href="./release.json">Release manifest</a> · <a href="./healthz.json">Static availability marker</a></p></section>
+<section><h2>Safety boundary</h2><ul><li>No cloud broker execution or order submission.</li><li>No server-side connection to the local engine.</li><li>No public engine or gateway addresses, credentials or trading data.</li><li>Hosting changes are released independently of ordinary engineering commits.</li></ul></section>
+<footer>ICARUS · Provider-neutral static interface. This website is not a live trading dashboard.</footer>
+</main></body></html>

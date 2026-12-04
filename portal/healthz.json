@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "surface": "icarus-static-portal",
+  "check": "static_artifact_available",
+  "runtime_health": "not_observed",
+  "execution_authorized": false,
+  "production_decision_authorized": false
+}
