@@ -64,6 +64,8 @@ def test_current_public_news_and_conduct_rules_are_exposed():
     assert limits["conduct_rules"]["high_frequency_trading_allowed"] is False
     assert limits["conduct_rules"]["simulated_fill_exploitation_allowed"] is False
     assert limits["conduct_rules"]["hedging_allowed"] is False
+    assert limits["conduct_rules"]["copy_trading_other_traders_allowed"] is False
+    assert limits["conduct_rules"]["cross_account_collaboration_allowed"] is False
     assert limits["conduct_rules"]["shared_device_allowed"] is False
     assert "SI" in limits["restricted_instruments"]
     assert limits["micro_metal_total_cap"] == 5
