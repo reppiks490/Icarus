@@ -1,3 +1,4 @@
+"""Persist paired devices and their hashed refresh tokens."""
 from __future__ import annotations
 
 import hashlib

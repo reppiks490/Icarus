@@ -290,10 +290,10 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #: Ceilings are pinned at the population measured on ``origin/main`` at
 #: 4488099f plus this change. They are a ratchet against growth, not a claim that
 #: the debt is acceptable: ``silent-except`` deserves a comment or a narrower
-#: handler at almost every site, and 45 modules still need a sentence saying
-#: what they own. The largest category is left whole deliberately -- rewriting
-#: 88 handlers inside a federated repository, whose intent is only visible one
-#: site at a time, would be an unverifiable mass edit.
+#: handler at almost every site. The largest category is left whole deliberately
+#: -- rewriting 88 handlers inside a federated repository, whose intent is only
+#: visible one site at a time, would be an unverifiable mass edit. The docstring
+#: category was cleared instead of capped, and has no entry left to drift.
 #:
 #: Only warnings that actually occur appear here. A rule with no findings has no
 #: entry, so it cannot hide a regression behind an abandoned ceiling.
@@ -302,37 +302,25 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #:
 #:     python -m icarus_engine.source_integrity --print-ratchet
 WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
-    # Async route handlers that call synchronous services: correct for FastAPI,
-    # but they block the event loop, so each one is a candidate for a thread
-    # hop. 13 engine handlers and 4 test doubles.
+    # ``start()`` creates the recovery task and must stay a coroutine; the four
+    # in tests_engine are async fixtures that never await.
     "async-without-await": {
-        "icarus_engine": 13,
+        "icarus_engine": 2,
         "tests_engine": 4,
     },
-    # One test executes a workflow's own inline Python block to prove the real
-    # gate, rather than a reimplementation of it. Deliberate; kept visible.
+    # One test executes a workflow's own inline block.
     "dynamic-exec": {
         "tests_engine": 1,
     },
-    # Modules predating the docstring convention. Each needs a sentence written
-    # by someone who knows what the module owns.
-    "missing-module-docstring": {
-        "icarus_engine": 34,
-        "icarus_mobile_gateway": 7,
-        "icarus_plant": 2,
-        "studies": 2,
-    },
-    # Genuine stdout writes outside a CLI entry point or __main__ guard.
+    # stdout belongs to entry points. Five are in workspace_tools, owned by
+    # another change; the studies and tools scripts print their report by design.
     "print-in-library": {
         "icarus_engine": 5,
         "studies": 2,
         "tools": 1,
     },
-    # Mostly teardown of best-effort sockets and file handles, where discarding
-    # the exception is correct. The background sync loops are deliberate too:
-    # sync_once records status="degraded" and last_error in durable state before
-    # returning, so the outer handler only absorbs a failure of the state write
-    # itself. Read a site before assuming it hides a bug.
+    # Reviewed one site at a time: each either records its own failure in durable
+    # state, would turn shutdown into a second error, or is a best-effort close.
     "silent-except": {
         "icarus_agent": 1,
         "icarus_bridge": 11,

@@ -1,3 +1,4 @@
+"""Slot 3: report that the specification defines no regime model instead of inventing one."""
 # Claude (Opus 5.5) — 2026-09-27. Slot 3 per SPEC.md: "Fit only if a vol/RATE series exists for that symbol.
 # Else write status: skipped. Do not block slot 1." SPEC gives no target or features and forbids inventing
 # them, so with a series present this slot reports that the owner must define the model. Never fits.

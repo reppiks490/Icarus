@@ -1,3 +1,4 @@
+"""Load, label and slice trainer rows into walk-forward and purged splits."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 from pathlib import Path

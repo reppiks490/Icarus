@@ -1,3 +1,4 @@
+"""Slot 1: frozen XGBoost parameters, a time-ordered split, one holdout pass."""
 # Claude (Opus 5.5) — 2026-09-27. Slot 1 per SPEC.md: frozen XGB params on FEATURE_KEYS, 60/20/20 time split,
 # validation-only early stopping, the raw booster scored once on the terminal holdout, isotonic layer fitted on
 # that holdout only after scoring and kept PENDING_FORWARD. execution_authorized is always false.

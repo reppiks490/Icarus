@@ -21,13 +21,13 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **731 files and 194,166 lines**, with per-package
+deterministic pass over **731 files and 194,266 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
 |---|---:|---:|---:|
-| `icarus_engine` | 303 | 36 | 104,288 |
-| `tests_engine` | 323 | 0 | 75,796 |
+| `icarus_engine` | 303 | 36 | 104,343 |
+| `tests_engine` | 323 | 0 | 75,830 |
 | `icarus_bridge` | 13 | 0 | 3,791 |
 | `icarus_futures` | 9 | 0 | 2,752 |
 | `tools` | 11 | 0 | 2,235 |
@@ -86,17 +86,17 @@ safely in one change:
 | Rule | Current | Why it is not an error |
 |---|---:|---|
 | `silent-except` | 88 | mostly correct teardown of best-effort sockets and handles |
-| `missing-module-docstring` | 45 | needs a sentence from someone who knows the module |
-| `async-without-await` | 17 | correct for FastAPI handlers, but each blocks the event loop |
 | `print-in-library` | 8 | stdout belongs to entry points; `__main__` guards, `main`/`cli` functions and entry-point filenames are exempt |
+| `async-without-await` | 2 | both reviewed: `start()` is awaited by the lifespan and creates the recovery task; `intelligence_stream` returns a `StreamingResponse` whose generator is async, so the handler itself has nothing to await |
 | `dynamic-exec` | 1 | a test executing a workflow's own inline block |
+| `missing-module-docstring` | 0 | every module now opens with a sentence saying what it owns, so the rule is enforced at zero |
 | `fstring-no-placeholder` | 0 | see below: the first measurement of this rule was wrong |
 | `deprecated-utcnow` | 0 | `datetime.utcnow()` returns naive UTC |
 | `logging-warn` | 0 | `logging.warn()` is deprecated |
 | `type-equality` | 0 | `type(x) == T` misses subclasses |
 | `eq-none` | 0 | `== None` instead of `is None` |
 
-Totals: **159 warnings, 0 errors**.
+Totals: **103 warnings, 0 errors**.
 
 One warning deserves its own note. The first measurement reported 248 dead
 `f` prefixes, and that number was wrong: CPython represents a format spec such
@@ -104,6 +104,16 @@ as `.2f` as its own constant-only `JoinedStr`, so every formatted string in the
 fabric looked like an f-string with no placeholder. The rule now knows about
 format specs and reports **zero**. The correction mattered -- a refactor driven
 by the first number would have rewritten hundreds of valid lines for nothing.
+
+Two categories have since been cleared rather than merely capped. All 45 modules
+that lacked a docstring now open with a sentence saying what they own, so that
+rule is enforced at zero and has no ledger entry left to drift. And the eleven
+FastAPI routes that were declared `async` without ever awaiting are plain `def`
+now: Starlette runs those in a threadpool, so a blocking store read no longer
+stalls the gateway's event loop for every other request. The two remaining
+engine sites were reviewed and must stay coroutines -- `start()` is awaited by
+the lifespan and creates the recovery task, and `intelligence_stream` returns a
+`StreamingResponse` whose generator is the async part.
 
 The ceiling is stored in `WARN_CEILINGS`, keyed by rule *and* package. A count
 may fall without any ledger edit; the report then prints the accumulated

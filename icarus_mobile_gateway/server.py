@@ -1,3 +1,4 @@
+"""HTTP server fronting the engine for the mobile app: pairing, limits, caching."""
 from __future__ import annotations
 
 import hmac

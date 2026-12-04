@@ -1,3 +1,4 @@
+"""Slot 2: rank next-move agreement from a candidate's earlier strict-lead pairs only."""
 # Claude (Opus 5.5) — 2026-09-27. Slot 2 per SPEC.md: will the next execution move agree with the candidate's
 # latest completed move? Inputs are SPEC's sign_agree, tide_agree, macro_agree and overlap, each computed from
 # the candidate's EARLIER strict-lead pairs only (a whole-history aggregate would read the future). Logistic fit

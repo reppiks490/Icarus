@@ -894,26 +894,26 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
 
     if command_bindings:
         @app.get("/command", response_class=HTMLResponse)
-        async def command_console():
+        def command_console():
             from pathlib import Path
 
             html = (Path(__file__).parent / "intelligence-command.html").read_text(encoding="utf-8")
             return HTMLResponse(html, headers={"Cache-Control": "no-store", "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
 
         @app.get("/command/app.js")
-        async def command_script():
+        def command_script():
             from pathlib import Path
             return FileResponse(Path(__file__).parent / "intelligence-command.js", media_type="text/javascript",
                                 headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
         @app.get("/command/app.css")
-        async def command_styles():
+        def command_styles():
             from pathlib import Path
             return FileResponse(Path(__file__).parent / "intelligence-command.css", media_type="text/css",
                                 headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
         @app.get("/v1/identity")
-        async def command_identity_view(request: Request):
+        def command_identity_view(request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -969,7 +969,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return request_failure()
 
         @app.get("/v1/work")
-        async def command_list_work(request: Request, limit: int = 30):
+        def command_list_work(request: Request, limit: int = 30):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -998,7 +998,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return request_failure()
 
         @app.get("/v1/work/{work_id}")
-        async def command_get_work(work_id: str, request: Request):
+        def command_get_work(work_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1093,7 +1093,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return request_failure()
 
         @app.get("/v1/presence")
-        async def list_presence(request: Request, capability: str | None = None):
+        def list_presence(request: Request, capability: str | None = None):
             if command_actor(request) is None:
                 return auth_failure()
             try:
@@ -1108,7 +1108,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             ])
 
         @app.post("/v1/presence/withdraw")
-        async def withdraw_presence(request: Request):
+        def withdraw_presence(request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1172,7 +1172,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return command_not_found()
 
         @app.get("/v1/work/{work_id}/incidents")
-        async def read_incident(work_id: str, request: Request):
+        def read_incident(work_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1268,7 +1268,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return command_not_found()
 
         @app.get("/v1/work/{work_id}/councils/{council_id}")
-        async def council_view(work_id: str, council_id: str, request: Request):
+        def council_view(work_id: str, council_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1316,7 +1316,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
         return JSONResponse(status_code=409, content=_error_payload("DELIVERY_STATE_INVALID", "delivery operation failed"))
 
     @app.get("/healthz")
-    async def healthz():
+    def healthz():
         return _authority_payload(ok=bool(executor.started), protocol=PROTOCOL_VERSION, delivery_store_reachable=bool(executor.started))
 
     @app.websocket("/v1/intelligence/ws")

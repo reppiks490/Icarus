@@ -1,3 +1,4 @@
+"""Validate a live federation receipt and persist the acceptance record it implies."""
 from __future__ import annotations
 
 import argparse

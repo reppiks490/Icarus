@@ -1,3 +1,4 @@
+"""Expo push notifications for gateway alerts, with strict token validation."""
 from __future__ import annotations
 
 import json

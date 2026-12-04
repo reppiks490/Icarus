@@ -1,3 +1,4 @@
+"""Fail-closed validators that replay an artifact's holdout before granting authority."""
 # Claude (Opus 5.5) — 2026-09-27. Fail-closed validators for Slot 1 (XGB) and Slot 2 (ranker) artifacts. A file
 # existing is evidence of a file, not of a model. A VALID state needs the rows: the validator replays the holdout
 # (Slot 1 reloads the booster, Slot 2 refits the logistic), recomputes every baseline and the significance tests,
