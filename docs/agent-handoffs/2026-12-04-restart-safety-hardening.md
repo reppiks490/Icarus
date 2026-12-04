@@ -79,12 +79,14 @@ evidence without any warning.
 ## Verification (reproduce these)
 
 ```bash
-python -m pytest -q -rs -p no:cacheprovider \
+python -m pytest -rs -p no:cacheprovider \
   tests_engine/test_restart_defaults.py tests_engine/test_workspace_tools.py \
   -k "not actual_python310"
 # 42 passed, 1 skipped — skip is the pre-existing
 # "Runner cannot create an unprivileged Windows file symlink" contract.
 ```
+
+`pyproject.toml` already supplies `-q`; a second `-q` would hide this summary line.
 
 Real-data, read-only refusal on the owner PC:
 
@@ -152,8 +154,9 @@ this repository. Do not treat the PR as green until the exact-head run completes
 - Bus `reppiks490/icarus-owner-actions#105`, `#106`, `#107`, `#108` — PC evidence,
   handoff and checklist chain, merged 08:56–09:16Z. Canonical evidence:
   `coordination/handoffs/2026-12-03-pr485-pc-evidence.md`.
-- Engine heartbeat recovery observed: workflow run `47043261660` completed
-  successfully at 11:31:59Z, with peer-packet commits continuing afterwards.
+- Engine heartbeat recovery observed: workflow run `47043261660`
+  (`reppiks490/Icarus-engine`, `interrepo-peer-intelligence`) succeeded at
+  11:31:59Z, with peer-packet commits continuing afterwards.
 - The read-only review of #485's 149-file diff, which produced R1–R3 above, was
   performed in this workstream; #485 itself was never edited.
 
