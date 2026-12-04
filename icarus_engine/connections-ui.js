@@ -316,10 +316,42 @@
     } catch(e) {mffuPairCode.textContent=e.message;}
     finally {busy=false;fields.owner_token.value='';updateRoute();}
   });
+  let mffuReadbackGeneration=0;
+  let mffuReadbackTimer=null;
+  function clearMffuReadback(message) {
+    if(mffuReadbackTimer!==null) {
+      clearTimeout(mffuReadbackTimer);
+      mffuReadbackTimer=null;
+    }
+    mffuStatus.replaceChildren(el('strong',message),
+      el('p','Refresh with the local owner token to retrieve a new read-only observation. Orders remain blocked.'));
+  }
+  function invalidateMffuReadback(message) {
+    ++mffuReadbackGeneration;
+    clearMffuReadback(message);
+  }
+  fields.owner_token.addEventListener('input',()=>invalidateMffuReadback('Account status unavailable · DISARMED'));
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) invalidateMffuReadback('Observation expired · DISARMED');
+  });
   refresh.addEventListener('click',async()=>{
+    const generation=++mffuReadbackGeneration;
+    clearMffuReadback('Refreshing account status · DISARMED');
     try {
+      const headers=auth();
       await loadAccounts();
-      const bridge=await request('/api/mffu-bridge',{headers:auth()});
+      if(generation!==mffuReadbackGeneration) return;
+      const started=performance.now();
+      const bridge=await request('/api/mffu-bridge',{headers});
+      if(generation!==mffuReadbackGeneration) return;
+      const connected=bridge.connection_status==='CONNECTED_SIMULATED';
+      const age=bridge.freshness_seconds;
+      const remaining=Number.isFinite(age)&&age>=0&&age<=5
+        ? 5000-age*1000-(performance.now()-started) : 0;
+      if(connected && remaining<=0) {
+        clearMffuReadback('Observation expired · DISARMED');
+        return;
+      }
       const limits=bridge.public_rule_preview?.limits;
       const rows=[];
       if(limits) {
@@ -394,8 +426,16 @@
         mffuStatus.append(el('strong','Latest NinjaTrader order/execution readback · not reconciled'));
         mffuStatus.append(el('p',details.join(' · ')));
       }
-      status.textContent='Fresh account status loaded; '+(bridge.execution_authorized?'execution gate qualified':'MFFU orders remain blocked pending complete rule and execution verification')+'.';
-    } catch(e){status.textContent=e.message;}
+      status.textContent=(connected?'Fresh read-only account observation loaded; ':'Account observation unavailable; ')+'MFFU orders remain blocked pending complete rule and execution verification.';
+      if(connected) mffuReadbackTimer=setTimeout(()=>{
+        if(generation===mffuReadbackGeneration) invalidateMffuReadback('Observation expired · DISARMED');
+      },remaining);
+    } catch(e){
+      if(generation===mffuReadbackGeneration) {
+        clearMffuReadback('Account status unavailable · DISARMED');
+        status.textContent=e.message;
+      }
+    }
   });
   loadCatalog();
 })();
