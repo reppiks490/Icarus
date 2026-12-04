@@ -351,6 +351,17 @@
           mffuStatus.append(proposalList);
         }
       }
+      const lifecycle=bridge.last_account_lifecycle_event;
+      if(lifecycle) {
+        const size=lifecycle.kind==='EXECUTION_UPDATE'
+          ? String(lifecycle.execution_quantity)+' filled'
+          : String(lifecycle.filled)+'/'+String(lifecycle.quantity)+' filled';
+        const reference=lifecycle.execution_id||lifecycle.order_id||lifecycle.event_id;
+        const details=[lifecycle.kind,lifecycle.instrument,reference,lifecycle.order_state,size,
+          lifecycle.price==null?'':'@ '+lifecycle.price,lifecycle.observed_at_utc].filter(Boolean);
+        mffuStatus.append(el('strong','Latest NinjaTrader order/execution readback · not reconciled'));
+        mffuStatus.append(el('p',details.join(' · ')));
+      }
       status.textContent='Fresh account status loaded; '+(bridge.execution_authorized?'execution gate qualified':'MFFU orders remain blocked pending complete rule and execution verification')+'.';
     } catch(e){status.textContent=e.message;}
   });
