@@ -16,7 +16,14 @@ authors = [
 dependencies = ["tzdata", "openpyxl>=3.1,<4"]
 
 [project.optional-dependencies]
-bridge = ["fastapi", "uvicorn", "httpx", "mcp>=2,<3", "python-dotenv>=1,<2"]
+bridge = [
+  "fastapi",
+  "uvicorn",
+  "httpx",
+  "mcp>=2,<3",
+  "python-dotenv>=1,<2",
+  "opentelemetry-api>=1.28,<1.46", # FastAPI 0.165.1 passes logger_provider positionally.
+]
 dev = ["pytest"]
 ml = ["xgboost>=2.0"]
 deep = ["torch>=2.4,<3"]
