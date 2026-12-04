@@ -66,3 +66,13 @@ def test_mffu_loopback_documentation_matches_the_engine_default_port():
     assert "default port is http://127.0.0.1:8791" in installer
     assert "-ServerUrl 'http://127.0.0.1:8791'" in readme
     assert "8765" not in guide + installer + readme
+
+
+
+def test_mffu_lifecycle_event_route_is_loopback_and_session_gated():
+    server = Path(__file__).resolve().parents[1] / "icarus_engine" / "server.py"
+    source = server.read_text(encoding="utf-8")
+
+    assert '"/api/mffu-bridge/event"' in source
+    assert "mffu_bridge.ingest_event(token, bridge_body)" in source
+    assert 'if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback' in source
