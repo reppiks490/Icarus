@@ -260,6 +260,11 @@
   });
   mffuPair.addEventListener('click',async()=>{
     if(busy)return;
+    const host=globalThis.location?.hostname?.toLowerCase();
+    if(!['localhost','127.0.0.1','::1'].includes(host)) {
+      mffuPairCode.textContent='Open the MFFU-enabled ICARUS connections panel locally on the account owner’s computer; hosted dashboards cannot pair with the NinjaTrader loopback AddOn.';
+      return;
+    }
     const selected=firms.find(x=>x.id===firm.value), p=selected?.account_types?.[Number(program.value)];
     if(!selected||selected.id!=='myfundedfutures') {mffuPairCode.textContent='Select My Funded Futures in the prop firm selector first.';return;}
     if(!mffuOwner.checked) {mffuPairCode.textContent='The account owner must attest before pairing.';return;}
