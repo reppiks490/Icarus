@@ -1,4 +1,3 @@
-"""Per-source health: staleness, gaps and SLO budget, exposed as a snapshot."""
 from __future__ import annotations
 
 from collections import deque

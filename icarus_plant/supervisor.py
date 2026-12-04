@@ -322,6 +322,29 @@ def default_bridge_service(root: str, repo: str, *, port: int = 8787) -> Service
     )
 
 
+def persisted_failures(root: str) -> Dict[str, Dict[str, object]]:
+    """Read the maintenance failures the supervisor last published.
+
+    ``Plant.status()`` on a fresh process cannot know what the loop observed, so
+    ``plant status`` merges this record with its live service rows instead of
+    reporting an empty one.
+    """
+    path = os.path.join(root, "run", "status.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    failures = payload.get("failures") if isinstance(payload, dict) else None
+    if not isinstance(failures, dict):
+        return {}
+    return {
+        str(name): dict(row)
+        for name, row in failures.items()
+        if isinstance(row, dict)
+    }
+
+
 def write_status(root: str, payload: Dict[str, object]) -> None:
     """Publish supervisor status atomically so readers never observe truncated JSON."""
     path = os.path.join(root, "run", "status.json")

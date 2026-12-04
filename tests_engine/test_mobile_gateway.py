@@ -413,3 +413,87 @@ def test_snapshot_cache_keeps_sampling_after_a_failing_sink():
         assert str(cache.current()["cursor"]).startswith("cursor-")
     finally:
         cache.close()
+
+
+def test_gateway_counts_push_failures_and_keeps_alerting(tmp_path, monkeypatch):
+    from icarus_mobile_gateway import server as server_module
+
+    class FlakyPush:
+        def __init__(self, **_kwargs):
+            self.calls = 0
+
+        def send(self, tokens, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("expo down")
+            return {"ok": True, "sent": len(tokens)}
+
+    monkeypatch.setattr(server_module, "ExpoPushClient", FlakyPush)
+
+    class DegradingUpstream(FakeUpstream):
+        def __init__(self):
+            self.phase = 0
+            self.lock = threading.Lock()
+
+        def snapshot(self):
+            with self.lock:
+                self.phase += 1
+                phase = self.phase
+            if phase == 1:
+                status = {"assets": [], "paused": False, "all_warm": True}
+                audit = "green"
+            else:
+                status = {"assets": [{"symbol": "NQ", "last_error": "feed stale"}],
+                          "paused": True, "all_warm": False}
+                audit = "red"
+            return {
+                "cursor": f"cursor-{phase}",
+                "generated_at": time.time(),
+                "status": status,
+                "audit": {"status": audit},
+            }
+
+    server = make_server(
+        "127.0.0.1",
+        0,
+        data_dir=tmp_path,
+        pairing_secret="correct-horse-battery-staple",
+        upstream=DegradingUpstream(),
+        start_background=False,
+        snapshot_interval=0.02,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        code, pair = _request(
+            base + "/v1/pair",
+            "POST",
+            {"device_name": "test", "pairing_secret": "correct-horse-battery-staple"},
+        )
+        assert code == 201
+        code, registered = _request(
+            base + "/v1/notifications/register",
+            "POST",
+            {"expo_push_token": "ExpoPushToken[abcDEF_123456789]", "platform": "ios", "topics": ["system"]},
+            token=pair["session_token"],
+        )
+        assert code == 200 and registered["enabled"] is True
+
+        server.gateway_context.cache.start()  # type: ignore[attr-defined]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            _, health = _request(base + "/healthz")
+            if health["notifications"]["failed"] >= 1:
+                break
+            time.sleep(0.02)
+
+        assert health["notifications"]["attempts"] == 4
+        assert health["notifications"]["failed"] == 1
+        assert health["notifications"]["sent"] == 3
+        assert "RuntimeError: expo down" in health["notifications"]["last_error"]
+        assert health["notifications"]["callback_failures"] == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

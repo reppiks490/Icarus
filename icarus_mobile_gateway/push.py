@@ -100,10 +100,13 @@ class PushDeliveryStats:
             self.sent += max(0, int(sent))
 
     def record_failure(self, error: object) -> None:
+        # Keep the class name for exceptions: a TimeoutError and a rejected
+        # ticket are different operator problems with the same message.
+        detail = f"{type(error).__name__}: {error}" if isinstance(error, BaseException) else str(error)
         with self._lock:
             self.attempts += 1
             self.failed += 1
-            self.last_error = str(error)[:500]
+            self.last_error = detail[:500]
             self.last_error_at = time.time()
 
     def snapshot(self) -> dict[str, Any]:

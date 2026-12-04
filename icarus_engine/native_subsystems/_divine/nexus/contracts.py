@@ -1,4 +1,3 @@
-"""Value types for the DIVINE nexus data plane: streams, manifests, bars and replays."""
 from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from enum import Enum

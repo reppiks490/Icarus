@@ -275,6 +275,14 @@ RULES: Tuple[Rule, ...] = (
 )
 
 RULES_BY_ID: Mapping[str, Rule] = {rule.id: rule for rule in RULES}
+#: Byte-pinned vendored trees. ``tests_engine/test_native_subsystem_sources.py``
+#: requires these bytes to match an upstream git blob exactly, so a rule that
+#: demanded an edit here would be unsatisfiable by construction. They are still
+#: read, counted and parsed; their findings are reported separately instead of
+#: entering the verdict.
+VENDORED_PREFIXES: tuple[str, ...] = ("icarus_engine/native_subsystems/_divine/",)
+
+
 ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 
 
@@ -418,6 +426,9 @@ class Report:
     findings: List[Finding] = field(default_factory=list)
     javascript_check: str = "skipped"  # "ok" | "unavailable" | "skipped"
     js_check_error: str = ""
+    #: Findings inside byte-pinned vendored sources. They are kept as evidence
+    #: but cannot enter the verdict: the pinning contract forbids the edit.
+    vendored: List[Finding] = field(default_factory=list)
 
     # -- derived views ----------------------------------------------------- #
 
@@ -580,6 +591,7 @@ class Report:
             "schema": SCHEMA_VERSION,
             "files": [s.as_dict() for s in self.files],
             "findings": [f.as_dict() for f in self.findings],
+            "vendored": [f.as_dict() for f in self.vendored],
             "javascript_check": self.javascript_check,
         }
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -597,6 +609,7 @@ class Report:
             "errors": len(self.errors),
             "warnings": len(self.warnings),
             "rules": self.counts(),
+            "vendored_findings": len(self.vendored),
             "javascript_check": self.javascript_check,
             "ceiling_breaches": self.ceiling_breaches(),
         }
@@ -609,6 +622,7 @@ class Report:
             "coverage": [c.as_dict() for c in self.coverage()],
             "files": [s.as_dict() for s in self.files],
             "findings": [f.as_dict() for f in self.findings],
+            "vendored": [f.as_dict() for f in self.vendored],
             "js_check_error": self.js_check_error,
         }
 
@@ -1343,7 +1357,11 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
             javascript_files.append((absolute, rel, language))
 
     for rel, source in python_sources:
-        report.findings.extend(python_findings(source, rel, _package_of(rel)))
+        found = python_findings(source, rel, _package_of(rel))
+        if rel.startswith(VENDORED_PREFIXES):
+            report.vendored.extend(found)
+        else:
+            report.findings.extend(found)
 
     if check_javascript and javascript_files:
         js_findings, status, error = _javascript_findings(javascript_files)
@@ -1374,6 +1392,15 @@ def _format_human(
         f"errors: {len(report.errors)}   warnings: {len(report.warnings)}   "
         f"digest: {report.digest()[:16]}"
     )
+    if report.vendored:
+        by_rule: Dict[str, int] = {}
+        for finding in report.vendored:
+            by_rule[finding.rule] = by_rule.get(finding.rule, 0) + 1
+        detail = ", ".join(f"{rule} x{count}" for rule, count in sorted(by_rule.items()))
+        lines.append(
+            "vendored (byte-pinned, not editable): "
+            f"{len(report.vendored)} findings suppressed ({detail})"
+        )
 
     if report.errors:
         lines.append("")

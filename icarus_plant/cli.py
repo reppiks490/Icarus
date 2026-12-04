@@ -36,6 +36,7 @@ from .supervisor import (
     default_bridge_service,
     default_engine_service,
     health_ok,
+    persisted_failures,
     wait_health,
     write_status,
 )
@@ -252,6 +253,15 @@ def cmd_status(args: argparse.Namespace) -> int:
             cwd=root, pidfile=bridge_pf,
         ))
     rep = plant.status()
+    # A fresh Plant cannot know what the supervisor's loop observed. The
+    # failures it published are the record; the service rows stay live.
+    recorded = persisted_failures(root)
+    if recorded:
+        rep["failures"] = recorded
+    rep["degraded"] = sorted(
+        name for name, row in rep["failures"].items() if not row.get("ok")
+    )
+    rep["ok"] = bool(rep["ok"]) and not rep["degraded"]
     if args.json:
         print(json.dumps(rep, indent=2))
         return 0 if rep["ok"] else 1
@@ -262,6 +272,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     for s in rep["services"]:
         mark = "OK " if s["alive"] and s["health"] else ("?? " if s["alive"] else "xx ")
         print(f"  [{mark}] {s['name']} pid={s['pid']} health={s['health']} {s['health_url']}")
+    for name, row in rep["failures"].items():
+        mark = "OK " if row.get("ok") else "xx "
+        print(f"  [{mark}] {name} count={row.get('count')} last={row.get('error')}")
     return 0 if rep["ok"] else 1
 
 

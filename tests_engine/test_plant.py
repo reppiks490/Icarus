@@ -667,3 +667,26 @@ def test_supervisor_records_a_failed_status_write(tmp_path):
     assert recovered["degraded"] == []
     assert recovered["failures"]["write_status"]["count"] == 2
     assert recovered["failures"]["write_status"]["last_ok_at"] is not None
+
+
+def test_plant_status_reads_the_failures_the_supervisor_published(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    plant.record_failure("ingest_drop", RuntimeError("drop exploded"))
+    supervisor_mod.write_status(str(tmp_path), plant.status())
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["ingest_drop"]
+    assert payload["failures"]["ingest_drop"]["error"] == "RuntimeError: drop exploded"
+    assert payload["failures"]["ingest_drop"]["count"] == 1
+
+    text_args = SimpleNamespace(root=str(tmp_path), json=False, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(text_args) == 1
+    printed = capsys.readouterr().out
+    assert "xx ] ingest_drop" in printed
+    assert "drop exploded" in printed

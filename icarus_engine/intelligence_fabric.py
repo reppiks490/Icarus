@@ -279,12 +279,13 @@ def attention_score(event: IntelligenceEvent | Mapping[str, Any]) -> float:
 class IntelligenceFabric:
     """Append-only SQLite journal and deterministic projections for intelligence events.
 
-    Safe to share across threads: the connection is opened with
-    ``check_same_thread=False`` and every statement runs under one re-entrant
-    lock, so a FastAPI route may be declared ``def`` and Starlette's worker
-    threadpool can query the fabric the event loop built. A connection passed
-    in by the caller keeps its own thread policy -- open it with
-    ``check_same_thread=False`` if worker threads will use it.
+    A fabric opened by path is safe to share across threads: the connection
+    uses ``check_same_thread=False`` and every statement runs under one
+    re-entrant lock, so a FastAPI route may be declared ``def`` and Starlette's
+    worker threadpool can query the fabric the event loop built. A connection
+    passed in by the caller is the one exception -- it keeps the thread policy
+    it was created with, so open it with ``check_same_thread=False`` if workers
+    will use it.
     """
 
     def __init__(self, path_or_connection: str | sqlite3.Connection = ":memory:") -> None:

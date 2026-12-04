@@ -310,3 +310,37 @@ def test_fabric_is_safe_to_share_across_threads():
     assert len(fabric.replay(limit=1000)) == 200
     for index in range(8):
         assert len(fabric.thread(f"thread-{index}", limit=100)) == 25
+
+
+def test_every_public_fabric_method_takes_the_lock():
+    # A concurrency test cannot prove a lock is held; this asserts the acquisition
+    # directly, so deleting one ``with self._lock`` fails here.
+    inner = threading.RLock()
+
+    class CountingLock:
+        def __init__(self):
+            self.count = 0
+
+        def __enter__(self):
+            self.count += 1
+            return inner.__enter__()
+
+        def __exit__(self, *exc):
+            return inner.__exit__(*exc)
+
+    fabric = IntelligenceFabric()
+    fabric._lock = CountingLock()
+    calls = {
+        "publish": lambda: fabric.publish(_event(title="lock-probe")),
+        "get": lambda: fabric.get("missing"),
+        "replay": lambda: fabric.replay(limit=1),
+        "query": lambda: fabric.query(limit=1),
+        "thread": lambda: fabric.thread("thread-0", limit=1),
+        "inbox": lambda: fabric.inbox(as_of="2026-10-14T00:00:00Z", limit=1),
+        "close": fabric.close,
+    }
+
+    for name, call in calls.items():
+        before = fabric._lock.count
+        call()
+        assert fabric._lock.count > before, name

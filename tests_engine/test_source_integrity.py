@@ -1082,3 +1082,19 @@ def test_real_fabric_ledger_has_slack_only_where_debt_fell(fabric):
     for entry in fabric.ceiling_slack():
         assert observed.get(entry["rule"], {}).get(entry["package"], 0) == entry["count"]
         assert entry["slack"] == entry["ceiling"] - entry["count"] > 0
+
+
+def test_pinned_vendored_sources_are_scanned_but_never_asked_to_change(tmp_path):
+    # The DIVINE tree is byte-pinned upstream. A finding here would demand an
+    # edit the pinning contract forbids, so it is evidence, not a verdict.
+    write(tmp_path, "icarus_engine/native_subsystems/_divine/nexus/contracts.py", "VALUE = 1\n")
+
+    report = scan_tree(tmp_path)
+
+    assert [f.path for f in report.files] == [
+        "icarus_engine/native_subsystems/_divine/nexus/contracts.py"
+    ]
+    assert report.findings == []
+    assert [f.rule for f in report.vendored] == ["missing-module-docstring"]
+    assert report.summary()["vendored_findings"] == 1
+    assert report.is_conformant(require_javascript=False)
