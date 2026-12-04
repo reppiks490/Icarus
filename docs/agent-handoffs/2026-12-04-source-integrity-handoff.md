@@ -21,9 +21,8 @@ This is a deliberate stopping point, not an abandoned branch.
   `icarus_mobile_gateway/server.py`, and the resolution -- main's outage backoff
   plus this branch's failure recording -- is what the rebase preserved, file for
   file. Do not go looking for the merge commit; it no longer exists.
-- Local verification on head `6ae69e7e`: gate conformant (0 errors, 98
-  warnings), 326 tests passed, 1 skipped across every affected suite. Every
-  commit after it touches documentation only; confirm with
+- Verification is recorded once, under "Verification", and was run on head
+  `6ae69e7e`. Every commit after it touches documentation only; confirm with
   `git diff 6ae69e7e..HEAD -- '*.py' '*.js' '*.yml' '*.json'`, which prints
   nothing.
 - CI runs on each push; the `integrity` job (this branch's own gate) takes about
@@ -67,16 +66,11 @@ PYTHONPATH=. python -m icarus_engine.source_integrity --print-ratchet
 PYTHONPATH=. python -m icarus_engine.source_integrity --print-coverage
 ```
 
-Last measured output on the branch tip:
-
-```text
-source integrity: 735 files, 195147 lines (javascript syntax check: ok)
-errors: 0   warnings: 98
-vendored (byte-pinned, not editable): 2 findings suppressed (missing-module-docstring x2)
-```
-
-Warnings by rule: `silent-except` 83, `print-in-library` 8,
-`async-without-await` 6, `dynamic-exec` 1.
+Measured at handoff with `--check`: 0 errors, 98 warnings over 735 Python and
+JavaScript files (195,147 lines), JavaScript syntax check ok, 2 vendored
+findings suppressed (`missing-module-docstring` x2). Warnings by rule:
+`silent-except` 83, `print-in-library` 8, `async-without-await` 6,
+`dynamic-exec` 1.
 
 The digest is deliberately not recorded here. The gate hashes file bytes, so a
 CRLF checkout and the LF blob CI checks out give different digests for the same
@@ -84,18 +78,9 @@ source; compare digests within one checkout, never across machines.
 
 ### 2. Ledger and what it moved
 
-`WARN_CEILINGS` in `icarus_engine/source_integrity.py` owns the numbers; print
-them with `--print-ratchet`. This is the measured snapshot at handoff, not a
-second copy to maintain:
-
-```text
-async-without-await : icarus_engine 2, tests_engine 4
-dynamic-exec        : tests_engine 1
-print-in-library    : icarus_engine 5, studies 2, tools 1
-silent-except       : icarus_agent 1, icarus_bridge 10, icarus_engine 48,
-                      icarus_futures 2, icarus_mobile_gateway 9,
-                      icarus_plant 5, tests_engine 5, tools 3
-```
+`WARN_CEILINGS` in `icarus_engine/source_integrity.py` owns every count; print
+it with `--print-ratchet` (per rule and per package). The per-rule totals are in
+the gate section above; this section records only what moved.
 
 Two categories were moved in this tranche and are worth knowing about:
 
