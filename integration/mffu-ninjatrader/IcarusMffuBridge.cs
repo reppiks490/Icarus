@@ -208,7 +208,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 Quote(DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture))+",\"order_state\":"+OptionalQuote(e.OrderState.ToString())+
                 ",\"action\":"+OptionalQuote(o.OrderAction.ToString())+",\"order_type\":"+OptionalQuote(o.OrderType.ToString())+
                 ",\"quantity\":"+quantity.ToString(CultureInfo.InvariantCulture)+",\"filled\":"+filled.ToString(CultureInfo.InvariantCulture)+
-                ",\"execution_quantity\":null,\"price\":null,\"average_fill_price\":"+Num(e.AverageFillPrice)+
+                ",\"execution_quantity\":null,\"execution_operation\":null,\"price\":null,\"average_fill_price\":"+Num(e.AverageFillPrice)+
                 ",\"limit_price\":"+Num(o.LimitPrice)+",\"stop_price\":"+Num(o.StopPrice)+"}";
             EnqueueLifecycleEvent(source,json);
         }
@@ -218,13 +218,20 @@ namespace NinjaTrader.NinjaScript.AddOns
             Account source=sender as Account;
             if(source==null||e==null||e.Execution==null) return;
             Execution x=e.Execution;
-            if(x.Instrument==null||e.Quantity<=0||Double.IsNaN(e.Price)||Double.IsInfinity(e.Price)||
-               String.IsNullOrWhiteSpace(x.ExecutionId))
+            if(x.Instrument==null||String.IsNullOrWhiteSpace(x.ExecutionId))
+            { MarkLifecycleReadbackFault(); return; }
+            string operation=e.Operation.ToString();
+            if(operation!="Add"&&operation!="Update"&&operation!="Remove")
+            { MarkLifecycleReadbackFault(); return; }
+            if(e.Quantity<0||(operation!="Remove"&&
+               (e.Quantity<=0||Double.IsNaN(e.Price)||Double.IsInfinity(e.Price))))
             { MarkLifecycleReadbackFault(); return; }
             Order o=x.Order;
-            int quantity=o!=null&&o.Quantity>0?o.Quantity:e.Quantity;
-            int filled=o!=null?o.Filled:e.Quantity;
-            if(quantity<=0||filled<e.Quantity||filled>quantity) { MarkLifecycleReadbackFault(); return; }
+            int quantity=o==null?0:o.Quantity;
+            int filled=o==null?0:o.Filled;
+            if(o!=null&&(quantity<=0||filled<0||filled>quantity)) { MarkLifecycleReadbackFault(); return; }
+            string quantityJson=o==null?"null":quantity.ToString(CultureInfo.InvariantCulture);
+            string filledJson=o==null?"null":filled.ToString(CultureInfo.InvariantCulture);
             string orderId=!String.IsNullOrWhiteSpace(x.OrderId)?x.OrderId:(o==null?null:o.OrderId);
             string json="{\"schema_version\":\"icarus.mffu-ninjatrader-event/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
                 ",\"kind\":\"EXECUTION_UPDATE\",\"account_name\":"+Quote(source.Name)+",\"instrument\":"+Quote(x.Instrument.FullName)+
@@ -232,9 +239,9 @@ namespace NinjaTrader.NinjaScript.AddOns
                 Quote(DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture))+",\"order_state\":"+
                 OptionalQuote(o==null?null:o.OrderState.ToString())+",\"action\":"+OptionalQuote(o==null?null:o.OrderAction.ToString())+
                 ",\"order_type\":"+OptionalQuote(o==null?null:o.OrderType.ToString())+
-                ",\"quantity\":"+quantity.ToString(CultureInfo.InvariantCulture)+",\"filled\":"+filled.ToString(CultureInfo.InvariantCulture)+
-                ",\"execution_quantity\":"+e.Quantity.ToString(CultureInfo.InvariantCulture)+",\"price\":"+Num(e.Price)+
-                ",\"average_fill_price\":"+Num(o==null?e.Price:o.AverageFillPrice)+
+                ",\"quantity\":"+quantityJson+",\"filled\":"+filledJson+
+                ",\"execution_quantity\":"+e.Quantity.ToString(CultureInfo.InvariantCulture)+",\"execution_operation\":"+Quote(operation)+
+                ",\"price\":"+Num(e.Price)+",\"average_fill_price\":"+Num(o==null?e.Price:o.AverageFillPrice)+
                 ",\"limit_price\":"+Num(o==null?Double.NaN:o.LimitPrice)+",\"stop_price\":"+Num(o==null?Double.NaN:o.StopPrice)+"}";
             EnqueueLifecycleEvent(source,json);
         }
