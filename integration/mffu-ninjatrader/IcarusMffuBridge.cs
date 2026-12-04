@@ -111,6 +111,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                         bridgeToken=null;
                         NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: session expired or was superseded; create a new one-use pair code and reload the AddOn.",PrintTo.OutputTab1);
                     }
+                    else if(IsPermanentClientError(ex))
+                    {
+                        stopping=true; SetSubscribedAccount(null);
+                        NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: the local server permanently rejected a request; review the MFFU setup and pair a fresh code before reloading.",PrintTo.OutputTab1);
+                    }
                     else if(!String.Equals(lastErrorMessage,ex.Message,StringComparison.Ordinal))
                     {
                         lastErrorMessage=ex.Message;
@@ -126,6 +131,14 @@ namespace NinjaTrader.NinjaScript.AddOns
             var web=ex as WebException;
             var response=web==null?null:web.Response as HttpWebResponse;
             return response!=null&&response.StatusCode==HttpStatusCode.Unauthorized;
+        }
+
+        private static bool IsPermanentClientError(Exception ex)
+        {
+            var web=ex as WebException;
+            var response=web==null?null:web.Response as HttpWebResponse;
+            return response!=null&&response.StatusCode>=HttpStatusCode.BadRequest&&
+                response.StatusCode<HttpStatusCode.InternalServerError&&response.StatusCode!=HttpStatusCode.Unauthorized;
         }
 
         private void ConsumePairCode()
@@ -186,7 +199,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             if(source==null||e==null||e.Order==null) return;
             Order o=e.Order;
             if(o.Instrument==null) { MarkLifecycleReadbackFault(); return; }
-            int quantity=e.Quantity, filled=e.Filled;
+            int quantity=e.Quantity, filled=o.Filled;
             if(quantity<=0||filled<0||filled>quantity) { MarkLifecycleReadbackFault(); return; }
             string json="{\"schema_version\":\"icarus.mffu-ninjatrader-event/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
                 ",\"kind\":\"ORDER_UPDATE\",\"account_name\":"+Quote(source.Name)+",\"instrument\":"+Quote(o.Instrument.FullName)+
