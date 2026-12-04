@@ -100,7 +100,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     lock(Account.All)
                     {
                         var candidates=Account.All.Where(a=>a!=null&&a.Name==accountName&&a.Connection!=null&&
-                            a.Connection.Options!=null&&String.Equals(a.Connection.Options.Name,"My NinjaTrader",StringComparison.OrdinalIgnoreCase)).ToList();
+                            a.Connection.Options!=null&&a.Connection.Options.Mode==Mode.Simulation&&String.Equals(a.Connection.Options.Name,"My NinjaTrader",StringComparison.OrdinalIgnoreCase)).ToList();
                         if(candidates.Count==1) account=candidates[0];
                     }
                     SetSubscribedAccount(account);
@@ -163,6 +163,12 @@ namespace NinjaTrader.NinjaScript.AddOns
             File.WriteAllLines(ConfigPath,lines);
         }
 
+        private static bool IsSimulationMode(Account a)
+        {
+            try { return a!=null&&a.Connection!=null&&a.Connection.Options!=null&&a.Connection.Options.Mode==Mode.Simulation; }
+            catch { return false; }
+        }
+
         private void SetSubscribedAccount(Account next)
         {
             lock(lifecycleLock)
@@ -211,6 +217,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             Account source=sender as Account;
             if(source==null||e==null||e.Order==null) return;
+            if(!IsSimulationMode(source)) { MarkLifecycleReadbackFault(); return; }
             Order o=e.Order;
             if(o.Instrument==null) { MarkLifecycleReadbackFault(); return; }
             int quantity=e.Quantity, filled=o.Filled;
@@ -230,6 +237,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             Account source=sender as Account;
             if(source==null||e==null||e.Execution==null) return;
+            if(!IsSimulationMode(source)) { MarkLifecycleReadbackFault(); return; }
             Execution x=e.Execution;
             if(x.Instrument==null||String.IsNullOrWhiteSpace(x.ExecutionId))
             { MarkLifecycleReadbackFault(); return; }
@@ -302,7 +310,9 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         private bool SendSnapshot(Account a)
         {
-            bool connected=a.Connection!=null&&a.Connection.Status==ConnectionStatus.Connected;
+            if(!IsSimulationMode(a)) return false;
+            bool connected=a.Connection.Status==ConnectionStatus.Connected;
+            int executionCount; lock(a.Executions) executionCount=a.Executions.Count;
             var positions=new List<string>(); lock(a.Positions) foreach(Position p in a.Positions)
                 if(p!=null&&p.Instrument!=null&&p.Quantity!=0)
                     positions.Add("{\"instrument\":"+Quote(p.Instrument.FullName)+",\"quantity\":"+p.Quantity.ToString(CultureInfo.InvariantCulture)+
@@ -312,8 +322,10 @@ namespace NinjaTrader.NinjaScript.AddOns
                     orders.Add("{\"instrument\":"+Quote(o.Instrument.FullName)+",\"name\":"+Quote(String.IsNullOrWhiteSpace(o.Name)?"order":o.Name)+
                         ",\"state\":"+Quote(o.OrderState.ToString())+",\"quantity\":"+o.Quantity.ToString(CultureInfo.InvariantCulture)+"}");
             var json="{\"schema_version\":\"icarus.mffu-ninjatrader/1\",\"platform\":\"NinjaTrader\",\"connection_name\":"+
-                Quote(a.Connection==null?"":a.Connection.Options.Name)+",\"connected\":"+(connected?"true":"false")+
-                ",\"account_name\":"+Quote(a.Name)+",\"account_type\":\"Simulation\",\"currency\":\"USD\",\"cash\":"+
+                Quote(a.Connection.Options.Name)+",\"connection_mode\":"+Quote(a.Connection.Options.Mode.ToString())+
+                ",\"connected\":"+(connected?"true":"false")+
+                ",\"account_name\":"+Quote(a.Name)+",\"account_type\":"+Quote(a.Connection.Options.Mode.ToString())+
+                ",\"currency\":\"USD\",\"execution_count\":"+executionCount.ToString(CultureInfo.InvariantCulture)+",\"cash\":"+
                 Item(a,AccountItem.CashValue)+",\"net_liquidation\":"+Item(a,AccountItem.NetLiquidation)+",\"unrealized_pnl\":"+
                 Item(a,AccountItem.UnrealizedProfitLoss)+",\"realized_pnl\":"+Item(a,AccountItem.RealizedProfitLoss)+",\"gross_realized_pnl\":"+Item(a,AccountItem.GrossRealizedProfitLoss)+",\"buying_power\":"+Item(a,AccountItem.BuyingPower)+",\"initial_margin\":"+Item(a,AccountItem.InitialMargin)+
                 ",\"maintenance_margin\":"+Item(a,AccountItem.MaintenanceMargin)+",\"intraday_margin\":"+Item(a,AccountItem.IntradayMargin)+

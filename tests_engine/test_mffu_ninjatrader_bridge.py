@@ -20,6 +20,7 @@ def snapshot(**overrides):
         "schema_version": "icarus.mffu-ninjatrader/1",
         "platform": "NinjaTrader",
         "connection_name": "My NinjaTrader",
+        "connection_mode": "Simulation",
         "connected": True,
         "account_name": "Sim101",
         "account_type": "Simulation",
@@ -38,6 +39,7 @@ def snapshot(**overrides):
         "excess_intraday_margin": 50000.0,
         "positions": [],
         "open_orders": [],
+        "execution_count": 0,
     }
     row.update(overrides)
     return row
@@ -86,8 +88,18 @@ def test_account_usage_counts_fresh_positions_and_working_orders_without_qualify
     assert usage["status"] == "PARTIAL_READBACK_ONLY"
     assert usage["open_position_count"] == 1
     assert usage["working_order_count"] == 1
+    assert usage["current_session_execution_count"] == 0
+    assert usage["execution_history_scope"] == "CURRENT_NINJATRADER_SESSION_ONLY"
+    assert usage["simulation_connection_mode_verified"] is True
     assert usage["full_account_usage_verified"] is False
     assert usage["execution_authorized"] is False
+
+
+def test_current_session_execution_count_is_validated_without_coercion():
+    bridge, token = paired(lambda: 1000.0)
+    for value in (-1, 100001, True, 1.5):
+        with pytest.raises(ValueError):
+            bridge.ingest(token, snapshot(execution_count=value))
 
 
 def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
@@ -105,9 +117,12 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert usage["status"] == "PARTIAL_READBACK_ONLY"
     assert usage["open_position_count"] == 0
     assert usage["working_order_count"] == 0
+    assert usage["current_session_execution_count"] == 0
+    assert usage["execution_history_scope"] == "CURRENT_NINJATRADER_SESSION_ONLY"
     assert "buying_power" in usage["reported_metrics"]
     assert "realized_pnl" in usage["reported_metrics"]
     assert "daily_realized_pnl_and_mffu_session_reset_alignment" in usage["missing_for_full_verification"]
+    assert "complete_execution_history_and_reconciliation_to_icarus_strategy_ledger" in usage["missing_for_full_verification"]
     assert usage["full_account_usage_verified"] is False
     assert result["per_contract_margin_verified"] is False
     assert result["asset_eligibility_filter_active"] is False
@@ -130,6 +145,7 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
 
 @pytest.mark.parametrize("changes", [
     {"account_type": "Live"},
+    {"connection_mode": "Live"},
     {"account_name": "WrongAccount"},
     {"connection_name": "Other Connection"},
     {"platform": "Tradovate"},

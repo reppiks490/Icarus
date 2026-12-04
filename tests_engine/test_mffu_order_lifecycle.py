@@ -23,13 +23,24 @@ def test_ninjatrader_addon_remains_readback_only_until_lifecycle_is_qualified():
     assert "account.Flatten(" not in source
 
 
+def test_ninjatrader_addon_selects_and_reports_only_simulation_mode():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+
+    assert "a.Connection.Options.Mode==Mode.Simulation" in source
+    assert "if(!IsSimulationMode(a)) return false;" in source
+    assert "if(!IsSimulationMode(source)) { MarkLifecycleReadbackFault(); return; }" in source
+    assert "\\\"connection_mode\\\":" in source
+    assert "\\\"execution_count\\\":" in source
+
+
 def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon():
     ui = Path(__file__).resolve().parents[1] / "icarus_engine" / "connections-ui.js"
     source = ui.read_text(encoding="utf-8")
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/c4432049fdd5568aee988a9b1512bf924d82c980/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/af3f5c85fae533f3af6d9e3de7541c08c5ae308d/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 

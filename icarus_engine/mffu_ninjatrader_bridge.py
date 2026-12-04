@@ -200,9 +200,9 @@ class MffuBridge:
 
     def ingest(self, token, snapshot):
         if not isinstance(snapshot, dict) or set(snapshot) != {
-            "schema_version", "platform", "connection_name", "connected", "account_name",
+            "schema_version", "platform", "connection_name", "connection_mode", "connected", "account_name",
             "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
-            "realized_pnl", "gross_realized_pnl",
+            "realized_pnl", "gross_realized_pnl", "execution_count",
             "buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
             "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
             "positions", "open_orders",
@@ -215,7 +215,8 @@ class MffuBridge:
             if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
                     or snapshot["platform"] != "NinjaTrader"
                     or type(snapshot["connected"]) is not bool
-                    or snapshot["account_type"] != "Simulation"):
+                    or snapshot["account_type"] != "Simulation"
+                    or snapshot["connection_mode"] != "Simulation"):
                 raise ValueError("only a connected MFFU Simulation platform session is accepted")
             connection_name = self._label(snapshot["connection_name"], 128)
             account_name = self._label(snapshot["account_name"], 128)
@@ -230,6 +231,9 @@ class MffuBridge:
             for field in ("cash", "net_liquidation", "unrealized_pnl", "realized_pnl", "gross_realized_pnl", *margin_fields):
                 if snapshot[field] is not None:
                     self._num(snapshot[field])
+            execution_count = snapshot["execution_count"]
+            if type(execution_count) is not int or not 0 <= execution_count <= 100000:
+                raise ValueError("invalid current-session execution count")
             positions, orders = snapshot["positions"], snapshot["open_orders"]
             if not isinstance(positions, list) or len(positions) > 200 or not isinstance(orders, list) or len(orders) > 500:
                 raise ValueError("account snapshot exceeds bounds")
@@ -261,7 +265,8 @@ class MffuBridge:
                 self._commands.clear()
             self._snapshot = {
                 "connected": snapshot["connected"], "connection_name": connection_name,
-                "account_name": account_name, "account_type": "Simulation", "currency": snapshot["currency"],
+                "connection_mode": snapshot["connection_mode"], "account_name": account_name,
+                "account_type": "Simulation", "currency": snapshot["currency"], "execution_count": execution_count,
                 "cash": snapshot["cash"], "net_liquidation": snapshot["net_liquidation"],
                 "unrealized_pnl": snapshot["unrealized_pnl"],
                 "realized_pnl": snapshot["realized_pnl"],
@@ -379,6 +384,9 @@ class MffuBridge:
                 "fresh_snapshot": fresh,
                 "open_position_count": len(snap.get("positions", [])) if fresh else None,
                 "working_order_count": len(snap.get("open_orders", [])) if fresh else None,
+                "current_session_execution_count": snap.get("execution_count") if fresh else None,
+                "execution_history_scope": "CURRENT_NINJATRADER_SESSION_ONLY" if fresh else "UNAVAILABLE",
+                "simulation_connection_mode_verified": bool(fresh and snap.get("connection_mode") == "Simulation"),
                 "reported_metrics": [
                     field for field in (
                         "cash", "net_liquidation", "unrealized_pnl", "realized_pnl",
@@ -394,6 +402,7 @@ class MffuBridge:
                     "per_contract_margin_and_product_eligibility",
                     "broker_orders_and_executions_reconciled_to_icarus_ledger",
                     "exact_account_rules_and_portfolio_wide_usage",
+                    "complete_execution_history_and_reconciliation_to_icarus_strategy_ledger",
                 ],
                 "full_account_usage_verified": False,
                 "execution_authorized": False,
