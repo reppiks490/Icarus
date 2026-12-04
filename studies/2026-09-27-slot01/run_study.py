@@ -1,3 +1,4 @@
+"""The pre-registered Slot 0/1 study: selection under --plan, one run under --run."""
 # Claude (Opus 5.5) — 2026-09-27. Pre-registered Slot 0/1 study; the protocol is PREREGISTRATION.md.
 #   py -3 studies/2026-09-27-slot01/run_study.py --plan    # selection only, trains nothing
 #   py -3 studies/2026-09-27-slot01/run_study.py --run     # the single run; refuses if results exist

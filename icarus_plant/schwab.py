@@ -1,3 +1,4 @@
+"""Schwab market data only: quotes and OAuth tokens; order writes are not implemented."""
 # Grok (xAI) — 2026-09-22. Schwab Market Data only. Order writes not implemented.
 from __future__ import annotations
 import base64, json, os, time, urllib.error, urllib.parse, urllib.request

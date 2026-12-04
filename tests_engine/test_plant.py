@@ -16,6 +16,7 @@ from icarus_plant.cli import _auto_select_feed, main as plant_main
 from icarus_plant.downloads import ingest_downloads
 from icarus_plant.drop import infer_symbol, ingest_drop, ingest_file
 import icarus_plant.drop as drop_mod
+import icarus_plant.supervisor as supervisor_mod
 
 drop_mod._SETTLE_SEC = 0.0  # tests write then ingest immediately
 from icarus_plant.layout import ensure, plant_root
@@ -621,3 +622,126 @@ def test_plant_loads_databento_key_from_local_env_without_overriding_process_env
     monkeypatch.setenv("DATABENTO_API_KEY", "db-from-process")
     plant_cli._load_root_env(str(tmp_path))
     assert os.environ["DATABENTO_API_KEY"] == "db-from-process"
+
+
+def test_supervisor_publishes_ingest_failures_in_status(tmp_path, monkeypatch):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    attempts = {"loops": 0}
+
+    def failing_ingest(_root):
+        raise RuntimeError("drop exploded")
+
+    def fake_sleep(_seconds):
+        attempts["loops"] += 1
+        if attempts["loops"] >= 2:
+            plant._stop = True
+
+    monkeypatch.setattr(supervisor_mod, "ingest_drop", failing_ingest)
+    monkeypatch.setattr(supervisor_mod, "ingest_downloads", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod.time, "sleep", fake_sleep)
+    plant.loop(poll=0.0)
+
+    payload = json.loads((tmp_path / "run" / "status.json").read_text(encoding="utf-8"))
+    failure = payload["failures"]["ingest_drop"]
+    assert failure["count"] == 2
+    assert failure["ok"] is False
+    assert failure["error"] == "RuntimeError: drop exploded"
+    assert payload["degraded"] == ["ingest_drop"]
+    assert payload["ok"] is False
+
+
+def test_supervisor_records_a_failed_status_write(tmp_path):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    assert plant.status()["degraded"] == []
+
+    plant.record_failure("write_status", OSError("disk full"))
+    failure = plant.status()["failures"]["write_status"]
+    assert failure["error"] == "OSError: disk full"
+    assert plant.status()["degraded"] == ["write_status"]
+
+    plant.record_failure("write_status", OSError("disk full"))
+    assert plant.status()["failures"]["write_status"]["count"] == 2
+
+    plant.record_success("write_status")
+    recovered = plant.status()
+    assert recovered["degraded"] == []
+    assert recovered["failures"]["write_status"]["count"] == 2
+    assert recovered["failures"]["write_status"]["last_ok_at"] is not None
+
+
+def test_plant_status_reads_the_failures_the_supervisor_published(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    plant.record_failure("ingest_drop", RuntimeError("drop exploded"))
+    supervisor_mod.write_status(str(tmp_path), plant.status())
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["ingest_drop"]
+    assert payload["failures"]["ingest_drop"]["error"] == "RuntimeError: drop exploded"
+    assert payload["failures"]["ingest_drop"]["count"] == 1
+
+    text_args = SimpleNamespace(root=str(tmp_path), json=False, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(text_args) == 1
+    printed = capsys.readouterr().out
+    assert "xx ] ingest_drop" in printed
+    assert "drop exploded" in printed
+
+
+def test_plant_status_reports_a_corrupt_status_record(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "status.json").write_text("{truncated", encoding="utf-8")
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["status_record"]
+    assert "JSONDecodeError" in payload["failures"]["status_record"]["error"]
+
+
+def test_supervisor_loop_records_a_failed_status_write(tmp_path, monkeypatch):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    attempts = {"loops": 0}
+
+    def failing_write(_root, _payload):
+        raise OSError("disk full")
+
+    def fake_sleep(_seconds):
+        attempts["loops"] += 1
+        plant._stop = True
+
+    monkeypatch.setattr(supervisor_mod, "ingest_drop", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod, "ingest_downloads", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod, "write_status", failing_write)
+    monkeypatch.setattr(supervisor_mod.time, "sleep", fake_sleep)
+    plant.loop(poll=0.0)
+
+    failure = plant.failures["write_status"]
+    assert failure["ok"] is False
+    assert failure["count"] == 1
+    assert failure["error"] == "OSError: disk full"
+
+
+def test_plant_status_treats_a_non_object_record_as_unreadable(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "status.json").write_text("[]", encoding="utf-8")
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["status_record"]
+    assert "not an object" in payload["failures"]["status_record"]["error"]

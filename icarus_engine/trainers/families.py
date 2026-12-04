@@ -1,3 +1,4 @@
+"""The bar families the study covers, each with its label and minimum row count."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 from dataclasses import dataclass

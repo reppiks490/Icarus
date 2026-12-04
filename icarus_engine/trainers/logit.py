@@ -1,3 +1,4 @@
+"""The logistic baseline every slot must beat, fitted on standardised features."""
 # Grok (xAI) — 2026-09-22. Whole file. Slot 0 baseline. Features from spec.FEATURE_KEYS.
 from __future__ import annotations
 import math

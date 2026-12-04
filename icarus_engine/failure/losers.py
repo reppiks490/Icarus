@@ -1,3 +1,4 @@
+"""Extract losing trades from a journal, tolerating the column spellings exports use."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import csv, json, sqlite3

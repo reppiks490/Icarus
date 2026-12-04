@@ -373,6 +373,8 @@ class BrainResearchSync:
             try:
                 self.sync_once()
             except Exception:
+                # sync_once records its own failures in the durable state file before
+                # returning. The loop must stay alive so the next attempt can recover.
                 pass
             self._stop.wait(self.interval_seconds)
 

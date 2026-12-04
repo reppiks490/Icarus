@@ -1,3 +1,4 @@
+"""Digests, the execution lock, atomic writes and strict JSON shared by the trainers."""
 # Claude (Opus 5.5) — 2026-09-27. Plumbing shared by the slot trainers and their validators: digests, the
 # execution lock, atomic writes and strict JSON reading.
 from __future__ import annotations

@@ -1,3 +1,4 @@
+"""Holdout metrics shared by every slot: log loss, sign accuracy and significance."""
 # Claude (Opus 5.5) — 2026-09-27. Holdout metrics shared by every slot and every validator.
 from __future__ import annotations
 import math

@@ -1,3 +1,4 @@
+"""Frozen value types for the discovery registry: entries, snapshots, decisions, digests."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields, is_dataclass

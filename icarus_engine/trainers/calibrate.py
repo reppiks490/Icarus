@@ -1,3 +1,4 @@
+"""Isotonic calibration by pool-adjacent-violators, standard library only and deterministic."""
 # Claude (Opus 5.5) — 2026-09-27. Isotonic calibration by pool-adjacent-violators. Stdlib, deterministic.
 from __future__ import annotations
 from bisect import bisect_left

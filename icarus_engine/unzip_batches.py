@@ -1,3 +1,4 @@
+"""Fetch, unzip and file the batch archives the plant produces."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import argparse, json, os, shutil, subprocess, zipfile

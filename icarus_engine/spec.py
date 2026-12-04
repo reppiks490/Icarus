@@ -1,3 +1,4 @@
+"""Frozen study contracts: traded symbols, feature keys, labels, splits, artifact names."""
 # Grok (xAI) — 2026-09-22. Whole file. Frozen contracts.
 from __future__ import annotations
 

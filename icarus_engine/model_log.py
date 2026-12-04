@@ -1,3 +1,4 @@
+"""Append a dated entry to HANDOFF_LOG.md so every model leaves a trace of its work."""
 # Grok (xAI) — 2026-09-22. Whole file. Every model writes the repo log.
 from __future__ import annotations
 from datetime import datetime, timezone

@@ -1,3 +1,4 @@
+"""Parse catalog documents into validated entries, from headings, bullets and tables."""
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -1,3 +1,4 @@
+"""Score one candidate/execution pair and emit the audit verdict the slot studies consume."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import json

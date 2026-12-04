@@ -105,3 +105,15 @@ Also: the DATA gate drops every export's last row (may still be forming); VALID 
 significance at 0.05 against both baselines (Newey-West); empty/refused inputs block with a nonzero exit; every
 early POST rejection drains the body; +HHMM offsets parse on Python 3.10; shared artifact/metrics modules.
 `execution_authorized=false`.
+
+## 2026-12-04 — Codebuff: whole-fabric source integrity, blind spots, thread-safe fabric
+Branch `codebuff/source-integrity-20261204`, PR #525. One offline gate over every Python and
+JavaScript file (0 errors, 98 warnings, 735 files) with a per-rule, per-package ceiling; 83
+`silent-except` sites remain, reviewed one at a time. The plant supervisor now publishes its last
+ingest and status-write failure in `status.json` and `plant status` reads that record; the mobile
+gateway counts push failures and reports them from `/healthz`; `IntelligenceFabric` serializes one
+SQLite connection under a re-entrant lock, so all eleven converted gateway routes are plain `def`.
+The four byte-pinned DIVINE files are exempt from warnings only — errors still block — and a
+contract test keeps the exemption equal to `source_manifest.json`. Full handoff:
+`docs/agent-handoffs/2026-12-04-source-integrity-handoff.md`.
+`execution_authorized=false`.

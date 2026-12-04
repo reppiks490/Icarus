@@ -1,3 +1,4 @@
+"""Slot 4: report that the specification defines no fail model instead of inventing one."""
 # Claude (Opus 5.5) — 2026-09-27. Slot 4 per SPEC.md: "Fit only if losers_from_journal returns n_losers >= 30.
 # Else skipped." SPEC gives no target or features and forbids inventing them, so with enough losers this slot
 # reports that the owner must define the model. Never fits. (losers_from_journal's event notes use the post-hoc

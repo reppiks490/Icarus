@@ -1,3 +1,4 @@
+"""Session signing and pairing tokens for the gateway, keyed from a local secret file."""
 from __future__ import annotations
 
 import base64

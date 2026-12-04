@@ -1,3 +1,4 @@
+"""Run the pre-registered study end to end for one family and write its report."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import hashlib, json

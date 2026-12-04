@@ -10,8 +10,8 @@ import pytest
 from icarus_mobile_gateway.audit import GatewayAuditLog
 from icarus_mobile_gateway.auth import AuthError, SessionSigner
 from icarus_mobile_gateway.proxy import UpstreamClient, UpstreamError
-from icarus_mobile_gateway.push import system_alerts, validate_push_token
-from icarus_mobile_gateway.server import make_server
+from icarus_mobile_gateway.push import PushDeliveryStats, system_alerts, validate_push_token
+from icarus_mobile_gateway.server import SnapshotCache, make_server
 from icarus_mobile_gateway.store import DeviceStore
 
 
@@ -269,6 +269,8 @@ def test_gateway_pair_refresh_read_and_revoke(tmp_path):
         assert health["api_version"] == 1
         assert health["execution_mutations"] is False
         assert "backtest" in health["capabilities"]
+        assert health["notifications"]["attempts"] == 0
+        assert health["notifications"]["callback_failures"] == 0
 
         code, denied = _request(base + "/v1/status")
         assert code == 401
@@ -372,3 +374,128 @@ def test_gateway_response_swallows_client_disconnect(tmp_path):
         assert handler.close_connection is True
     finally:
         server.server_close()
+
+
+def test_push_delivery_stats_count_failures_without_raising():
+    stats = PushDeliveryStats()
+    stats.record_success(3)
+    stats.record_failure(urllib.error.URLError("network down"))
+
+    snapshot = stats.snapshot()
+    assert snapshot["attempts"] == 2
+    assert snapshot["sent"] == 3
+    assert snapshot["failed"] == 1
+    assert "network down" in str(snapshot["last_error"])
+    assert snapshot["last_error_at"] is not None
+
+
+def test_snapshot_cache_keeps_sampling_after_a_failing_sink():
+    class ChangingUpstream:
+        def __init__(self):
+            self.count = 0
+
+        def snapshot(self):
+            self.count += 1
+            return {"cursor": f"cursor-{self.count}", "status": {"assets": []}}
+
+    def exploding_sink(_previous, _current):
+        raise RuntimeError("push exploded")
+
+    cache = SnapshotCache(ChangingUpstream(), interval=0.01, on_change=exploding_sink)
+    cache.start()
+    try:
+        deadline = time.monotonic() + 5
+        while cache.callback_failures < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert cache.callback_failures >= 2
+        assert "push exploded" in str(cache.last_callback_error)
+        # The sampler kept running after the sink raised.
+        assert str(cache.current()["cursor"]).startswith("cursor-")
+    finally:
+        cache.close()
+
+
+def test_gateway_counts_push_failures_and_keeps_alerting(tmp_path, monkeypatch):
+    from icarus_mobile_gateway import server as server_module
+
+    class FlakyPush:
+        def __init__(self, **_kwargs):
+            self.calls = 0
+
+        def send(self, tokens, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("expo down")
+            return {"ok": True, "sent": len(tokens)}
+
+    monkeypatch.setattr(server_module, "ExpoPushClient", FlakyPush)
+
+    class DegradingUpstream(FakeUpstream):
+        def __init__(self):
+            self.phase = 0
+            self.lock = threading.Lock()
+
+        def snapshot(self):
+            with self.lock:
+                self.phase += 1
+                phase = self.phase
+            if phase == 1:
+                status = {"assets": [], "paused": False, "all_warm": True}
+                audit = "green"
+            else:
+                status = {"assets": [{"symbol": "NQ", "last_error": "feed stale"}],
+                          "paused": True, "all_warm": False}
+                audit = "red"
+            return {
+                "cursor": f"cursor-{phase}",
+                "generated_at": time.time(),
+                "status": status,
+                "audit": {"status": audit},
+            }
+
+    server = make_server(
+        "127.0.0.1",
+        0,
+        data_dir=tmp_path,
+        pairing_secret="correct-horse-battery-staple",
+        upstream=DegradingUpstream(),
+        start_background=False,
+        snapshot_interval=0.02,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        code, pair = _request(
+            base + "/v1/pair",
+            "POST",
+            {"device_name": "test", "pairing_secret": "correct-horse-battery-staple"},
+        )
+        assert code == 201
+        code, registered = _request(
+            base + "/v1/notifications/register",
+            "POST",
+            {"expo_push_token": "ExpoPushToken[abcDEF_123456789]", "platform": "ios", "topics": ["system"]},
+            token=pair["session_token"],
+        )
+        assert code == 200 and registered["enabled"] is True
+
+        server.gateway_context.cache.start()  # type: ignore[attr-defined]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            _, health = _request(base + "/healthz")
+            # Wait for the whole alert batch: the first send raises, the three
+            # that follow it complete microseconds later on the sampler thread.
+            if health["notifications"]["attempts"] >= 4:
+                break
+            time.sleep(0.02)
+
+        assert health["notifications"]["attempts"] == 4
+        assert health["notifications"]["failed"] == 1
+        assert health["notifications"]["sent"] == 3
+        assert "RuntimeError: expo down" in health["notifications"]["last_error"]
+        assert health["notifications"]["callback_failures"] == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

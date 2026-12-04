@@ -1,3 +1,4 @@
+"""Calendar features as of a bar's timestamp, with no lookahead into later releases."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import csv, os

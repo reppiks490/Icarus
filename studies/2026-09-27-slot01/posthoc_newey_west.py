@@ -1,3 +1,4 @@
+"""Post-hoc Newey-West re-test of the saved models; outside the pre-registered protocol."""
 # Claude (Opus 5.5) — 2026-09-27. POST-HOC, added after the review of the run. Not part of the pre-registered
 # protocol. It replays the 23 saved models on the exact rows the study scored and re-tests XGB vs the logistic
 # with Newey-West errors, because neighbouring rows share features and the pre-registered test assumed
