@@ -29,7 +29,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/4d793cdd43707a78ca7959175b1a9aa93f3954b1/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/8bacaa73cf7aacff5ac95bbe5635422726882992/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -98,3 +98,4 @@ def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_action
     assert "Call(" not in order_callback
     assert "Call(" not in execution_callback
     assert "execution_quantity" in execution_callback
+    assert "e.Operation.ToString()" in execution_callback
