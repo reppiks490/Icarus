@@ -1,0 +1,212 @@
+"""Account-scoped MFFU bridge for the trader's own NinjaTrader Desktop session.
+
+The bridge carries local account telemetry only. Pairing and account snapshots
+are ephemeral; restart disconnects and requires a new pair. MFFU credentials are
+entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
+"""
+from __future__ import annotations
+
+from .mffu_policy import resolve_mffu_program
+from collections import deque
+import hashlib
+import hmac
+import math
+import secrets
+import threading
+import time
+import uuid
+
+
+class MffuBridge:
+    """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
+
+    def __init__(self, *, clock=None):
+        self.clock = time.time if clock is None else clock
+        self._lock = threading.RLock()
+        self._pairing = {}
+        self._tokens = {}
+        self._profile = None
+        self._snapshot = None
+        self._commands = deque(maxlen=64)
+        self._armed = False
+        self._arm_receipt = None
+
+    @staticmethod
+    def _label(value, maximum=128):
+        if not isinstance(value, str) or not value.strip() or len(value) > maximum or any(ord(c) < 32 for c in value):
+            raise ValueError("invalid bridge label")
+        return value.strip()
+
+    @staticmethod
+    def _num(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) >= 1e15:
+            raise ValueError("invalid bridge number")
+        return float(value)
+
+    def pair(self, config):
+        if not isinstance(config, dict) or set(config) != {"connection_id", "program", "stage", "size_usd", "variant", "account_name", "owner_attested"}:
+            raise ValueError("MFFU pairing requires exact program, stage, size, variant and account-owner attestation")
+        connection_id = self._label(config["connection_id"], 64)
+        program = self._label(config["program"], 100)
+        stage = self._label(config["stage"], 32)
+        size = config["size_usd"]
+        if type(size) is not int or size <= 0 or config["owner_attested"] is not True:
+            raise ValueError("exact account size and account-owner attestation are required")
+        variant = self._label(config["variant"], 100)
+        account_name = self._label(config["account_name"], 128)
+        code = secrets.token_urlsafe(24)
+        with self._lock:
+            self._pairing[hashlib.sha256(code.encode()).hexdigest()] = (self.clock() + 300, {
+                "connection_id": connection_id, "program": program, "stage": stage,
+                "size_usd": size, "variant": variant, "account_name": account_name, "owner_attested": True,
+            })
+        return {"pairing_code": code, "expires_in_seconds": 300, "pairing_method": "NinjaTrader AddOn on this same trader-owned computer"}
+
+    def exchange(self, code):
+        if not isinstance(code, str) or not 20 <= len(code) <= 100:
+            raise ValueError("invalid or expired pairing code")
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        now = self.clock()
+        with self._lock:
+            entry = self._pairing.pop(digest, None)
+            if entry is None or entry[0] < now:
+                raise ValueError("invalid or expired pairing code")
+            # One active MFFU account/session per local ICARUS instance. A new
+            # pairing invalidates old tokens so two AddOns cannot race the snapshot.
+            self._tokens.clear()
+            self._pairing.clear()
+            token = secrets.token_urlsafe(32)
+            self._tokens[hashlib.sha256(token.encode()).hexdigest()] = (now + 86400, entry[1])
+            self._profile = entry[1]
+            self._snapshot = None
+            self._commands.clear()
+            self._armed = False
+            self._arm_receipt = None
+        return {"bridge_token": token, "expires_in_seconds": 86400}
+
+    def _session(self, token):
+        if not isinstance(token, str):
+            return None
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        row = self._tokens.get(digest)
+        if row is None or row[0] < self.clock():
+            self._tokens.pop(digest, None)
+            return None
+        return row[1]
+
+    def ingest(self, token, snapshot):
+        if not isinstance(snapshot, dict) or set(snapshot) != {
+            "schema_version", "platform", "connection_name", "connected", "account_name",
+            "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
+            "buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
+            "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
+            "positions", "open_orders",
+        }:
+            raise ValueError("invalid NinjaTrader snapshot schema")
+        with self._lock:
+            profile = self._session(token)
+            if profile is None or profile != self._profile:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
+                    or snapshot["platform"] != "NinjaTrader"
+                    or type(snapshot["connected"]) is not bool
+                    or snapshot["account_type"] != "Simulation"):
+                raise ValueError("only a connected MFFU Simulation platform session is accepted")
+            connection_name = self._label(snapshot["connection_name"], 128)
+            account_name = self._label(snapshot["account_name"], 128)
+            if connection_name.casefold() != "my ninjatrader":
+                raise ValueError("select the MFFU My NinjaTrader connection in NinjaTrader Desktop")
+            if account_name != profile["account_name"]:
+                raise ValueError("NinjaTrader account name does not match the account selected for this ICARUS pairing")
+            if snapshot["currency"] not in {"USD", None}:
+                raise ValueError("unsupported account currency")
+            margin_fields=("buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
+                "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin")
+            for field in ("cash", "net_liquidation", "unrealized_pnl", *margin_fields):
+                if snapshot[field] is not None:
+                    self._num(snapshot[field])
+            positions, orders = snapshot["positions"], snapshot["open_orders"]
+            if not isinstance(positions, list) or len(positions) > 200 or not isinstance(orders, list) or len(orders) > 500:
+                raise ValueError("account snapshot exceeds bounds")
+            clean_positions = []
+            for row in positions:
+                if not isinstance(row, dict) or set(row) != {"instrument", "quantity", "average_price", "market_position"}:
+                    raise ValueError("invalid position row")
+                quantity = self._num(row["quantity"])
+                if quantity != int(quantity):
+                    raise ValueError("fractional futures position")
+                clean_positions.append({"instrument": self._label(row["instrument"]), "quantity": int(quantity),
+                    "average_price": self._num(row["average_price"]), "market_position": self._label(row["market_position"], 24)})
+            clean_orders = []
+            for row in orders:
+                if not isinstance(row, dict) or set(row) != {"instrument", "name", "state", "quantity"}:
+                    raise ValueError("invalid open order row")
+                quantity = self._num(row["quantity"])
+                if quantity != int(quantity):
+                    raise ValueError("fractional futures order quantity")
+                clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
+                    "state": self._label(row["state"], 32), "quantity": int(quantity)})
+            self._snapshot = {
+                "connected": snapshot["connected"], "connection_name": connection_name,
+                "account_name": account_name, "account_type": "Simulation", "currency": snapshot["currency"],
+                "cash": snapshot["cash"], "net_liquidation": snapshot["net_liquidation"],
+                "unrealized_pnl": snapshot["unrealized_pnl"],
+                **{field:snapshot[field] for field in margin_fields}, "positions": clean_positions,
+                "open_orders": clean_orders, "received_at": self.clock(),
+                "identity_source": "OWNER_ATTESTED_MFFU_CONNECTION_NAME",
+            }
+            if not snapshot["connected"]:
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
+            return self.status()
+
+    def status(self):
+        with self._lock:
+            profile = dict(self._profile) if self._profile else None
+            snap = dict(self._snapshot) if self._snapshot else None
+            age = None if not snap else max(0.0, self.clock() - snap["received_at"])
+            fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
+            if not fresh:
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
+            return {
+                "schema_version": "icarus.mffu-bridge-status/1",
+                "provider": "My Funded Futures",
+                "platform": "NinjaTrader Desktop",
+                "profile": profile,
+                "connection_status": "CONNECTED_SIMULATED" if fresh else "DISCONNECTED_OR_STALE",
+                "account": snap if fresh else None,
+                "account_identity_verified_by_firm": False,
+                "owner_attestation_required": True,
+                "policy_status": "UNVERIFIED",
+                "public_rule_preview": resolve_mffu_program(profile),
+                "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
+                "per_contract_margin_verified": False,
+                "asset_eligibility_filter_active": False,
+                "execution_authorized": False,
+                "armed": False,
+                "new_intents_blocked": True,
+                "freshness_seconds": age,
+                "order_route": "NOT_IMPLEMENTED",
+                "blockers": ["MFFU_ACCOUNT_RULE_PROFILE_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "ORDER_ROUTE_NOT_QUALIFIED", "PER_CONTRACT_MARGIN_AND_ASSET_ELIGIBILITY_UNVERIFIED"],
+            }
+
+    def commands(self, token):
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid or expired bridge session")
+            # No order can be returned until an exact MFFU account profile and
+            # the broker route are source-verified and qualified.
+            return {"commands": [], "execution_authorized": False}
+
+    def close(self):
+        with self._lock:
+            self._pairing.clear()
+            self._tokens.clear()
+            self._commands.clear()
+            self._snapshot = None
+            self._profile = None
+            self._armed = False
+            self._arm_receipt = None

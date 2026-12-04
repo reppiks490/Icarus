@@ -1,0 +1,129 @@
+from icarus_engine.mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+
+
+def profile(program="Builder", stage="Evaluation", size=50000, variant="Default MLL"):
+    return {"program": program, "stage": stage, "size_usd": size, "variant": variant}
+
+
+def test_builder_50k_alternate_mll_preview_keeps_soft_dll_and_contract_caps():
+    result = resolve_mffu_program(profile(variant="Alternate MLL add-on: exact agreement required"))
+    assert result["status"] == "UNVERIFIED_DISPLAY_ONLY"
+    assert result["new_intents_blocked"] is True
+    assert result["execution_authorized"] is False
+    assert result["limits"]["max_loss_usd"] == 1500
+    assert result["limits"]["daily_loss_usd"] == 1000
+    assert result["limits"]["max_minis"] == 4
+    assert result["limits"]["profit_target_usd"] == 3000
+
+
+def test_current_builder_public_limits_include_100k_and_150k_evaluation_rules():
+    for size, mll, dll, max_mini in ((100000, 3000, 1750, 6), (150000, 4500, 2500, 9)):
+        result = resolve_mffu_program(profile(size=size))
+        assert result["limits"]["max_loss_usd"] == mll
+        assert result["limits"]["daily_loss_usd"] == dll
+        assert result["limits"]["max_minis"] == max_mini
+        assert result["limits"]["minimum_trading_days"] == 1
+
+
+def test_rapid_eod_requires_exact_checkout_variant():
+    result = resolve_mffu_program(profile("Rapid EOD", "Evaluation", 25000, None))
+    assert result["limits"] is None
+    assert "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+
+
+def test_pro_sim_funded_uses_mini_and_micro_size_cap_and_blocks_tier1_news():
+    result = resolve_mffu_program(profile("Pro", "Sim Funded", 100000, "Default / no add-on"))
+    assert result["limits"]["max_minis"] == 6
+    assert result["limits"]["max_micros"] == 6
+    assert result["limits"]["tier1_news_allowed"] is False
+    assert result["limits"]["all_news_flatten_minutes_before_after"] == 2
+    assert result["execution_authorized"] is False
+
+
+def test_pro_evaluation_and_one_day_variant_are_distinct():
+    regular = resolve_mffu_program(profile("Pro", "Evaluation", 50000, None))
+    one_day = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", 50000, "One Day"))
+    assert regular["limits"]["profit_target_usd"] == 3000
+    assert regular["limits"]["consistency_percent"] == 50
+    assert one_day["limits"]["profit_target_usd"] == 4000
+    assert one_day["limits"]["consistency_percent"] is None
+    assert one_day["limits"]["minimum_trading_days"] == 1
+
+
+def test_signature_is_not_routed_through_ninjatrader():
+    result = resolve_mffu_program(profile("Signature 10K", "Evaluation", 10000, None))
+    assert result["limits"] is None
+    assert "SIGNATURE_REQUIRES_HYPERPROP_NOT_NINJATRADER" in result["blockers"]
+
+
+def test_current_public_news_and_conduct_rules_are_exposed():
+    result = resolve_mffu_program(profile())
+    limits = result["limits"]
+    assert limits["tier1_news_allowed"] is True
+    assert limits["all_news_flatten_minutes_before_after"] == 2
+    assert limits["conduct_rules"]["high_frequency_trading_allowed"] is False
+    assert limits["conduct_rules"]["simulated_fill_exploitation_allowed"] is False
+    assert limits["conduct_rules"]["hedging_allowed"] is False
+    assert limits["conduct_rules"]["shared_device_allowed"] is False
+    assert "SI" in limits["restricted_instruments"]
+    assert limits["micro_metal_total_cap"] == 5
+
+
+def test_preflight_blocks_currently_restricted_products_and_micro_metals():
+    account = {"received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000, "available_margin": 50000}
+    restricted = evaluate_mffu_intent(profile(), account, {"symbol": "SI 03-27", "side": "buy", "quantity": 1}, now=1001)
+    metal = evaluate_mffu_intent(profile(), account, {"symbol": "MGC 02-27", "side": "buy", "quantity": 6}, now=1001)
+    assert "MFFU_TEMPORARY_INSTRUMENT_RESTRICTION" in restricted["blockers"]
+    assert "MFFU_MICRO_METAL_TOTAL_CAP" in metal["blockers"]
+    assert "MFFU_MICRO_METAL_TOTAL_CAP" in metal["blockers"]
+    assert restricted["execution_authorized"] is False
+    assert metal["execution_authorized"] is False
+
+
+def test_preflight_counts_open_positions_and_orders_in_combined_contract_cap():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000,
+        "positions": [{"instrument": "NQ 03-27", "quantity": 3, "market_position": "Long"}],
+        "open_orders": [{"instrument": "MNQ 03-27", "quantity": 11, "side": "Buy", "state": "Working"}],
+    }
+    result = evaluate_mffu_intent(profile(), account, {"symbol": "ES 03-27", "side": "buy", "quantity": 1}, now=1001)
+    assert result["projected_exposure"]["mini_equivalent"] == 5.1
+    assert "MFFU_CROSS_INSTRUMENT_EXPOSURE_CAP" in result["blockers"]
+    assert result["new_intent_allowed"] is False
+
+
+def test_preflight_blocks_hedging_between_mini_and_micro_of_same_underlying():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000,
+        "positions": [{"instrument": "NQ 03-27", "quantity": 1, "market_position": "Long"}],
+        "open_orders": [],
+    }
+    result = evaluate_mffu_intent(profile(), account, {"symbol": "MNQ 03-27", "side": "sell", "quantity": 1}, now=1001)
+    assert "MFFU_HEDGING_PROHIBITED" in result["blockers"]
+
+
+def test_preflight_never_authorizes_an_order_even_with_fresh_account_data():
+    result = evaluate_mffu_intent(
+        profile(),
+        {"received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000, "available_margin": 50000},
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+    assert result["new_intent_allowed"] is False
+    assert result["execution_authorized"] is False
+    assert "FIRM_RULE_PROFILE_NOT_QUALIFIED_FOR_THIS_ACCOUNT" in result["blockers"]
+    assert "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED" in result["blockers"]
+
+def test_numeric_prefix_and_micro_underlying_aliases_are_normalized():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000,
+        "positions": [{"instrument": "RTY 03-27", "quantity": 1, "market_position": "Long"}],
+        "open_orders": [],
+    }
+    result = evaluate_mffu_intent(profile(), account, {"symbol": "M2K 03-27", "side": "sell", "quantity": 1}, now=1001)
+    assert "MFFU_HEDGING_PROHIBITED" in result["blockers"]
+    currency = evaluate_mffu_intent(profile(), {"received_at": 1000}, {"symbol": "6A 03-27", "side": "buy", "quantity": 1}, now=1001)
+    assert "SUPPORTED_FUTURES_INSTRUMENT_REQUIRED" not in currency["blockers"]

@@ -1,0 +1,36 @@
+# ICARUS and My Funded Futures (MFFU)
+
+## Supported connection path
+
+MFFU's documented NinjaTrader Desktop setup uses the MFFU dashboard login in the NinjaTrader "My NinjaTrader" connection and selects **Simulation**. Current Signature 5K/10K/20K plans are Hyperprop-only; this NinjaTrader bridge cannot connect them. The panel disables pairing for Signature Hyperprop-only accounts rather than pretending they are connected. ICARUS does not accept the MFFU username/password or an invented MFFU API key. The user enters MFFU credentials in NinjaTrader itself; the account owner must use their own device and operate their own account.
+
+The ICARUS panel collects only the selected plan/stage/size/risk variant and the account-owner attestation. It issues a one-use pairing code. The NinjaTrader companion exchanges the code over loopback and posts the selected account's connection state, cash/net liquidation, unrealized P&L, account buying power and account margin metrics when supplied by the MFFU connection, positions and working orders. Provider values may be absent; account-level margin is not a per-contract margin schedule and is not used to qualify an order.
+
+## Install and pair on the account owner's computer
+
+1. The account owner buys and activates their MFFU account using their own details.
+2. Install NinjaTrader Desktop and connect using MFFU's official instructions. Select the exact MFFU "My NinjaTrader" connection and set Account Type to Simulation.
+3. In the ICARUS connections panel, select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
+4. Copy IcarusMffuBridge.cs into NinjaTrader 8's bin\Custom\AddOns source directory (or create the AddOn through the NinjaScript Editor), then compile it inside NinjaTrader.
+5. Create Documents\NinjaTrader 8\bin\Custom\IcarusMffuBridge.txt with these three lines:
+   
+   server_url=http://127.0.0.1:8765
+   pairing_code=PASTE_ONE_TIME_CODE
+   account_name=EXACT_NINJATRADER_ACCOUNT_NAME
+
+6. Restart/reload the AddOn. It posts a heartbeat every second. The pairing code expires in five minutes and can be used once; after ICARUS restarts or the bridge token expires, create a new code. Delete the pairing code from the config file after the AddOn consumes it.
+7. Confirm the Connections panel shows CONNECTED_SIMULATED, then use a main dashboard's prop firm status control. It will show MFFU only while the local heartbeat is fresh. It labels identity as owner-attested, since NinjaTrader's platform session does not prove the firm affiliation to ICARUS.
+
+## Current qualification state
+
+- Account readback transport: implemented, not run against an MFFU account.
+- Account owner: the account holder must pair from their own device.
+- Plan rules: the catalog identifies Rapid, Rapid EOD, Builder, Pro and legacy programs plus current Signature plans. Official current rules are not complete enough to qualify any plan; each profile remains UNVERIFIED; program, date, stage, add-ons, live transition and contractual variations still require verification.
+- Orders / arming: not available. The companion has no order method and ICARUS returns no order commands. This is deliberate while policy, margin, instrument allowlists and account-specific state are unqualified.
+- Leverage presets: not applicable to futures margin and not inferred. The panel reads account-level margin fields when the provider supplies them, but no per-contract schedule or active MFFU asset filter is implemented; orders stay blocked until exact plan limits, current product restrictions and contract margin are source-verified and enforced.
+- Firm identity: NinjaTrader connection/account names are not cryptographic proof that the user selected MFFU-issued credentials. ICARUS labels this as owner-attested, not firm-verified.
+- Runtime/platform verification: this repo change cannot be validated against NinjaTrader's installed SDK or the friend's account until the owner installs the AddOn and pairs a real MFFU NinjaTrader session.
+
+## Safety behavior
+
+Pair codes are one-time and expire after five minutes. Session tokens are in-memory only, expire after one day and are lost on ICARUS restart. The backend accepts bridge calls only from a loopback client. Stale heartbeat, disconnection, bad schema or a changed account selection clears the visible connected status. Every MFFU execution flag remains false until program rules and the actual order adapter receive separate source-backed qualification.
