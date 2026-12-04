@@ -124,6 +124,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
             page.locator('[name="size"]').select_option("50000")
+            page.locator('[name="variant"]').select_option("0")
             page.locator('[name="owner_token"]').fill("api-owner")
             pair_button = page.get_by_role("button", name="Create one-time NinjaTrader pairing code")
             assert pair_button.is_enabled(), f"Pair button disabled; stage={page.locator('[name=stage]').input_value()}, size={page.locator('[name=size]').input_value()}"

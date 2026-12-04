@@ -117,7 +117,7 @@ def test_ninjatrader_addon_validates_the_loopback_url_as_an_origin():
     assert 'uri.Host,"127.0.0.1"' in validate
     assert 'uri.Host,"localhost"' in validate
     assert "uri.UserInfo" in validate
-    assert "uri.AbsolutePath!="/"" in validate
+    assert 'uri.AbsolutePath!="/"' in validate
     assert "uri.Query" in validate
     assert "uri.Fragment" in validate
     assert "uri.GetLeftPart(UriPartial.Authority)" in validate

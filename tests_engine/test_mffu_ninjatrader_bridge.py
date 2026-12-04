@@ -255,7 +255,6 @@ def account_event(kind="ORDER_UPDATE", **overrides):
         "limit_price": None,
         "stop_price": None,
     }
-    row.update(overrides)
     if kind == "EXECUTION_UPDATE":
         row.update({
             "execution_id": "execution-1",
@@ -266,6 +265,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
             "price": 20000.0,
             "average_fill_price": 20000.0,
         })
+    row.update(overrides)
     return row
 
 

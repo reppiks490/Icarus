@@ -48,7 +48,7 @@
         : '';
       const limits = bridge?.public_rule_preview?.limits;
       const preview = connected && limits
-        ? ' · public rule preview (display-only): ' + limits.max_minis + ' minis / ' + limits.max_micros +
+        ? ' · inactive rule preview (display-only): ' + limits.max_minis + ' minis / ' + limits.max_micros +
           ' micros; max loss $' + limits.max_loss_usd +
           (limits.daily_loss_usd == null
             ? '; no daily loss limit published'
