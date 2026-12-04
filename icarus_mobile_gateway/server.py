@@ -75,15 +75,24 @@ class SnapshotCache:
             self._thread.join(timeout=3)
 
     def _run(self) -> None:
+        failures = 0
+        error_payload = None
         while not self._stop.is_set():
             try:
                 payload = self.upstream.snapshot()
-            except Exception as ex:
-                payload = {
-                    "cursor": "error-" + str(int(time.time())),
-                    "generated_at": time.time(),
-                    "error": f"{type(ex).__name__}: {ex}"[:500],
-                }
+                if not isinstance(payload, dict) or not isinstance(payload.get("cursor"), str) or not payload["cursor"]:
+                    raise ValueError("invalid snapshot")
+                failures = 0
+                error_payload = None
+            except Exception:
+                failures = min(failures + 1, 8)
+                if error_payload is None:
+                    error_payload = {
+                        "cursor": "error-" + str(time.monotonic_ns()),
+                        "generated_at": time.time(),
+                        "error": "engine snapshot unavailable",
+                    }
+                payload = error_payload
             prior_payload = None
             changed = False
             with self._cond:
@@ -98,7 +107,7 @@ class SnapshotCache:
                     self.on_change(prior_payload, payload)
                 except Exception:
                     pass
-            self._stop.wait(self.interval)
+            self._stop.wait(min(60.0, self.interval * (2 ** failures)))
 
     def current(self) -> dict[str, Any]:
         with self._cond:
