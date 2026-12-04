@@ -177,3 +177,40 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
         finally:
             browser.close()
+
+
+def test_mffu_comparison_panel_uses_real_readback_and_never_claims_reconciliation(workspace_http):
+    playwright = pytest.importorskip("playwright.sync_api")
+    from tests_engine.test_mffu_http import connect, EVENT
+    from tests_engine.test_mffu_ninjatrader_bridge import account_event
+
+    server, _, request = workspace_http
+    base = f"http://127.0.0.1:{server.server_port}"
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base+"/") else route.abort())
+            page.goto(base + "/connections", wait_until="load")
+            page.locator('[name="owner_token"]').fill("api-owner")
+            token=connect(request)
+            assert request(EVENT,body=account_event(event_id="order-observed",filled=1),token=token)[0]==200
+            assert request(EVENT,body=account_event("EXECUTION_UPDATE",event_id="fill-observed"),token=token)[0]==200
+            page.get_by_role("button", name="Refresh account inventory", exact=True).click()
+            page.get_by_text("Observed order/execution quantities · incomplete callback window",exact=True).wait_for()
+            panel=page.locator('[aria-label="MFFU connection and rule status"]').inner_text()
+            assert "Quantity matches: 1; mismatches: 0" in panel
+            assert "Complete history and strategy reconciliation are NOT VERIFIED" in panel
+            assert "DISARMED" in panel
+            assert not errors
+            # A malformed authenticated message clears the active window; the next
+            # refresh must remove the old comparison instead of displaying it as live.
+            assert request(EVENT,body={},token=token)[0]==400
+            page.get_by_role("button", name="Refresh account inventory", exact=True).click()
+            page.get_by_text("DISCONNECTED_OR_STALE · DISARMED",exact=True).wait_for()
+            assert page.get_by_text("Observed order/execution quantities · incomplete callback window",exact=True).count()==0
+        finally:
+            browser.close()
