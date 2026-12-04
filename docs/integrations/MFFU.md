@@ -34,3 +34,20 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 ## Safety behavior
 
 Pair codes are one-time and expire after five minutes. Session tokens are in-memory only, expire after one day and are lost on ICARUS restart. The backend accepts bridge calls only from a loopback client. Stale heartbeat, disconnection, bad schema or a changed account selection clears the visible connected status. Every MFFU execution flag remains false until program rules and the actual order adapter receive separate source-backed qualification.
+
+
+## MFFU strategy proposal handoff (current branch)
+
+The local portfolio attaches a non-authorizing strategy observer to existing and future asset runners. It receives proposals only from live strategy-bar evaluation; warm-up and replay proposals remain excluded. The bridge accepts a proposal only while a fresh, paired NinjaTrader Simulation session exists, deduplicates proposal IDs, and keeps a bounded 64-item in-memory window. The account panel receives a sanitized latest-proposal summary; raw strategy arguments are not exposed in the status response.
+
+This observer does not suppress or replace the paper emulator. It does not create an order command, send an order, or reconcile a NinjaTrader fill into ICARUS's strategy ledger. The command endpoint still returns no commands, `order_route` remains `NOT_IMPLEMENTED`, and `execution_authorized` remains false. If any broker orders were later sent without a broker-authoritative fill adapter and a non-paper execution mode, ICARUS's strategy state could diverge from the account. Treat this branch as connected readback plus blocked strategy proposals, not trade-ready execution.
+
+The NinjaTrader AddOn now retains its in-memory bridge token through transient network errors and retries with the current session. An HTTP 401 stops the AddOn and requires a newly issued one-use pairing code. Pairing still expires after five minutes; the server token expires after one day.
+
+## Chat-history and evidence reliability
+
+Treat previous MFFU chat messages, summaries, and continuation claims as leads to verify, not proof that work was implemented or fully captured. A chat may have been continued with hallucinated or incomplete context, and context compaction may have omitted requirements, design decisions, and unfinished work. When the original project chat is available, read it directly and record which portions were actually reviewed; do not describe a partially reviewed transcript as complete.
+
+For each MFFU requirement, distinguish what was requested in chat, what exists in the current branch, what passed automated checks, what was observed on the account owner's device, and what remains blocked. Verify code claims against the exact GitHub head, tests against their run, and account/platform claims against a fresh owner-operated NinjaTrader Simulation receipt. A coordination note or chat summary alone is not verification.
+
+The full cross-chat forensic review of every ICARUS subsystem and the later phone/computer application synthesis are deferred until the MFFU work is complete. At that point, inventory all substantial ICARUS build chats, compare their source-backed plans and claimed work against current repositories and runtime evidence, recover plans lost to compaction, and track omissions before designing the wider application.
