@@ -9,6 +9,7 @@ const context=await browser.newContext({viewport:{width:1440,height:1000},reduce
 context.on('page',p=>p.on('pageerror',e=>errors.push(e.message)));
 context.on('request',r=>{if(r.method()!=='GET')writes.push(r.url());});
 const page=await context.newPage();
+await require('./browser_preview_auth.cjs').authenticatePreview(context);
 await page.addInitScript(()=>{
  sessionStorage.setItem('icarus-intro-seen','1');window.auraDraws=0;window.cpuDraws=0;
  const draw=WebGLRenderingContext.prototype.drawArrays;
@@ -224,42 +225,56 @@ await page.waitForFunction(point=>{
 // Removing decorative children can emit a null-relatedTarget pointerout while
 // the cursor remains inside the card. Wait past the reconciliation frame so a
 // delayed callback cannot make this assertion pass before it actually runs.
-// Dashboard polling can replace/reflow panels after the initial topology
-// setup. Reacquire current panel geometry immediately before the churn event
-// so this test measures pointer reconciliation, not stale coordinates.
-const churnPointer=await page.evaluate(()=>{
- // The candidate panel may be below the viewport after a prior card update.
- // Select the current DOM node first, then bring it into view before judging
- // visibility; filtering by its pre-scroll rectangle can incorrectly find none.
- const panel=document.querySelector('#view > .card[data-world-topology-node]');
- if(!panel)return null;
- const heading=panel.querySelector('h2')||panel;
- heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
- const r=heading.getBoundingClientRect();
- return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight
-  ?{x:r.left+r.width*.38,y:r.top+r.height*.5,key:panel.dataset.worldPanelKey}:null;
-});
-assert.ok(churnPointer,'A visible topology panel must be available for the DOM-churn fixture');
-await page.mouse.move(4,4);
-await page.mouse.move(churnPointer.x,churnPointer.y);
-await page.waitForFunction(point=>{
- const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
- return !!panel&&document.querySelectorAll('.world-topology path.active').length>0;
-},churnPointer);
-const churnReconciliation=await page.evaluate(async point=>{
- const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
- if(!panel)return {physicalPanel:false,active:false};
- panel.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:null}));
- // The handler reconciles on the next animation frame. A second frame lets
- // unrelated dashboard polling run and can invalidate the sampled coordinates.
- await new Promise(resolve=>requestAnimationFrame(resolve));
- return {physicalPanel:!!document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]'),active:document.querySelectorAll('.world-topology path.active').length>0};
-},churnPointer);
+// Dashboard polling can replace, reorder or reflow panels after the initial
+// topology setup. Reacquire current panel geometry immediately before each
+// churn event and retry from a fresh sample when unrelated polling invalidates
+// the recorded point; the pointerout reconciliation itself must still hold
+// with the real pointer physically over a topology panel.
+async function sampleTopologyPointer(){
+ return page.evaluate(()=>{
+  // The candidate panel may be below the viewport after a prior card update.
+  // Select the current DOM node first, then bring it into view before judging
+  // visibility; filtering by its pre-scroll rectangle can incorrectly find none.
+  const panel=document.querySelector('#view > .card[data-world-topology-node]');
+  if(!panel)return null;
+  const heading=panel.querySelector('h2')||panel;
+  heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  const r=heading.getBoundingClientRect();
+  return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight
+   ?{x:r.left+r.width*.38,y:r.top+r.height*.5,key:panel.dataset.worldPanelKey}:null;
+ });
+}
+let churnPointer=null,churnReconciliation=null;
+for(let attempt=0;attempt<4;attempt++){
+ churnPointer=await sampleTopologyPointer();
+ assert.ok(churnPointer,'A visible topology panel must be available for the DOM-churn fixture');
+ await page.mouse.move(4,4);
+ await page.mouse.move(churnPointer.x,churnPointer.y);
+ try{
+  await page.waitForFunction(point=>{
+   const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
+   return !!panel&&document.querySelectorAll('.world-topology path.active').length>0;
+  },churnPointer,{timeout:8000});
+ }catch{continue;}
+ churnReconciliation=await page.evaluate(async point=>{
+  const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
+  if(!panel)return {physicalPanel:false,active:false};
+  panel.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:null}));
+  // The handler reconciles on the next animation frame. A second frame lets
+  // unrelated dashboard polling run and can invalidate the sampled coordinates.
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  return {physicalPanel:!!document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]'),active:document.querySelectorAll('.world-topology path.active').length>0};
+ },churnPointer);
+ if(churnReconciliation.physicalPanel)break;
+}
+assert.ok(churnReconciliation,'DOM-churn fixture must reach an active topology highlight with the real pointer over a panel');
 assert.equal(churnReconciliation.physicalPanel,true,'DOM-churn fixture must keep the real pointer over a topology panel');
 assert.equal(churnReconciliation.active,true,'DOM-churn pointerout must reconcile to the physical pointer target');
 // Conversely, actually leaving every panel must clear the previous resonance.
 await page.mouse.move(4,4);
 await page.waitForFunction(()=>document.querySelectorAll('.world-topology path.active').length===0);
+const reacquiredPointer=await sampleTopologyPointer();
+if(reacquiredPointer)churnPointer=reacquiredPointer;
 await page.mouse.move(churnPointer.x,churnPointer.y);
 await page.waitForFunction(()=>document.querySelectorAll('.world-topology path.active').length>0);
 // A layout/DOM refresh may rebuild decorative SVG geometry, but must not erase
