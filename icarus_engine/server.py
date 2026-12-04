@@ -315,7 +315,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
 
     workspace_ids = frozenset(("cc1", "cc2", "cc3", "cc4"))
 
-    def workspace_snapshot(profile_id):
+    def workspace_snapshot(profile_id, *, include_propfirm=False):
         """Filter runner state while retaining the existing all-ledger accounting."""
         state = copy.deepcopy(command_centers.snapshot(nonblocking=True))
         rows = state.get("profiles", [])
@@ -348,7 +348,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 "available_assets": state.get("available_assets", []),
                 "requested_futures": state.get("requested_futures", {}),
                 "runtime_feed_mode": state.get("runtime_feed_mode", "unknown"),
-                "propfirm_connection": mffu_bridge.status() if mffu_bridge is not None else None,
+                "propfirm_connection": mffu_bridge.status() if include_propfirm and mffu_bridge is not None else None,
                 "accounting": {"complete": bool(complete), "basis": "isolated persisted paper journals and current open marks",
                                "fees_verified": False, "broker_reconciled": False, "reconciled_broker_pnl": None,
                                "limitations": ["Paper simulation; open marks may include warmup-origin positions",
@@ -1623,6 +1623,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             if p.path == "/api/mffu-bridge":
                 if p.query or not self._auth():
                     return self._json(401, {"detail": "authenticated local owner required", "execution_authorized": False})
+                if not self._owner():
+                    return self._json(403, {"detail": "MFFU account readback requires owner access", "execution_authorized": False})
                 if mffu_bridge is None:
                     return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
                 return self._json(200, mffu_bridge.status())
@@ -1736,7 +1738,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     except WorkspaceAPIError as ex:
                         return self._json(ex.status, ex.as_dict(profile_id))
                 if len(parts) == 4:
-                    result = workspace_snapshot(profile_id)
+                    result = workspace_snapshot(profile_id, include_propfirm=self._auth() and self._owner())
                     return self._json(200 if result is not None else 404, result or {"detail": "unknown command center"})
                 if len(parts) != 6 or parts[4] != "chart":
                     return self._json(404, {"detail": "unknown command center resource"})
@@ -2459,7 +2461,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                         return self._json(413, {"detail": "invalid MFFU bridge body length", "execution_authorized": False})
                     bridge_body = json.loads(self.rfile.read(n), parse_constant=_no_json_constants)
                     if not isinstance(bridge_body, dict):
-                        return self._json(400, {"detail": "MFFU bridge body must be an object", "execution_authorized": False})
+                        raise ValueError("MFFU bridge body must be an object")
                     if mffu_bridge is None:
                         return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
                     if p.path.endswith("/pair"):
@@ -2476,6 +2478,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 except PermissionError:
                     return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
                 except (ValueError, TypeError, OverflowError):
+                    if mffu_bridge is not None and p.path in {"/api/mffu-bridge/snapshot", "/api/mffu-bridge/event"}:
+                        mffu_bridge.invalidate_authenticated_observation(self.headers.get("Authorization", "").removeprefix("Bearer "))
                     return self._json(400, {"detail": "invalid MFFU bridge request", "execution_authorized": False})
             if not p.path.startswith("/admin/"):
                 self._drain_body()
