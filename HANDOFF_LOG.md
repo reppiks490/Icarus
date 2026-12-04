@@ -215,5 +215,7 @@ read, live arming, restart, or `execution_authorized` change.
 Attempt-identity follow-up (2026-12-04): the first retry implementation was dead because the
 deterministic `run_id` made `_claim` refuse the second attempt. `_next_attempt` now adds the prior run
 count only when the latest receipt is a `TimeoutExpired`/`OSError` with both local source flags true;
-deterministic source/observation inconclusives keep the original identity and are not retried. The
-forced-timeout regression covers the second run, and the native file passes 19/19. No authority change.
+deterministic source/observation inconclusives keep the original identity and are not retried. The fix
+was pushed as `7e1dae47` (`97f8e9ab..7e1dae47`); the metadata commit publishing this record is the
+branch's final head. The forced-timeout regression covers the second run, and the native file passes
+19/19. No authority change.
