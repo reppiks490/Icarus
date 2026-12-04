@@ -130,6 +130,10 @@ this PR:
   `failure` at 2026-12-04T02:21:38Z. This PR touches no app, runtime or
   deployment file, so the status clears when #518 (or an equivalent edge) lands
   on `main` and Vercel rebuilds.
+- The latest head is additionally blocked by Vercel's build rate limit
+  ("Deployment rate limited — retry in 24 hours"), because every documentation
+  push to this PR starts a new preview deployment. That is a project plan quota,
+  not a build error in this branch.
 
 ## Owner gate state (unchanged by this work)
 
