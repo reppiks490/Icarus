@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
@@ -133,7 +135,10 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert preview["execution_authorized"] is False
     assert bridge.commands(token) == {
         "commands": [], "execution_authorized": False, "orders_blocked": True,
-        "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED",
+        "durable_gateway_configured": False, "durable_gateway_available": False,
+        "command_queue_enabled": False,
+        "durable_command_count": 0, "delivery_enabled": False,
+        "reason": "QUALIFICATION_POLICY_RECONCILIATION_AND_ORDER_TRANSPORT_UNIMPLEMENTED",
     }
     now[0] += 6
     stale = bridge.status()
@@ -141,6 +146,57 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert stale["armed"] is False
     assert stale["account_usage_verification"]["status"] == "UNAVAILABLE"
     assert stale["account_usage_verification"]["full_account_usage_verified"] is False
+
+
+def test_durable_order_gateway_is_configured_but_stays_disarmed(tmp_path):
+    bridge = MffuBridge(clock=lambda: 100.0,
+                        order_gateway_path=tmp_path / "gateway.sqlite3")
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+    command_response = bridge.commands(token)
+    assert command_response["durable_gateway_configured"] is True
+    assert command_response["durable_gateway_available"] is True
+    assert command_response["command_queue_enabled"] is False
+    assert command_response["durable_command_count"] == 0
+    assert command_response["commands"] == []
+    assert command_response["delivery_enabled"] is False
+    assert command_response["execution_authorized"] is False
+    assert (tmp_path / "gateway.sqlite3").exists()
+
+
+def test_optional_gateway_storage_failure_keeps_readback_bridge_available(tmp_path):
+    invalid_path = tmp_path / "is-a-directory"
+    invalid_path.mkdir()
+    bridge = MffuBridge(clock=lambda: 100.0, order_gateway_path=invalid_path)
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+    response = bridge.commands(token)
+    assert response["commands"] == []
+    assert response["durable_gateway_configured"] is False
+    assert response["execution_authorized"] is False
+
+
+def test_runtime_gateway_storage_failure_keeps_commands_and_status_fail_closed(tmp_path):
+    bridge = MffuBridge(clock=lambda: 100.0,
+                        order_gateway_path=tmp_path / "gateway.sqlite3")
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+
+    def unavailable():
+        raise sqlite3.OperationalError("private storage detail")
+
+    bridge._order_gateway.snapshot = unavailable
+    command_response = bridge.commands(token)
+    status = bridge.status()
+    assert command_response["commands"] == []
+    assert command_response["durable_gateway_available"] is False
+    assert command_response["durable_command_count"] is None
+    assert command_response["execution_authorized"] is False
+    assert command_response["delivery_enabled"] is False
+    assert command_response["reason"] == "ORDER_GATEWAY_UNAVAILABLE"
+    assert "private storage detail" not in str(command_response)
+    assert status["durable_order_gateway_available"] is False
+    assert status["execution_authorized"] is False
 
 
 @pytest.mark.parametrize("changes", [
