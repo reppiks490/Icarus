@@ -21,3 +21,13 @@ def test_ninjatrader_addon_remains_readback_only_until_lifecycle_is_qualified():
     assert "account.Cancel(" not in source
     assert "account.Change(" not in source
     assert "account.Flatten(" not in source
+
+
+def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon():
+    ui = Path(__file__).resolve().parents[1] / "icarus_engine" / "connections-ui.js"
+    source = ui.read_text(encoding="utf-8")
+
+    assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
+    assert "variant:selectedVariant" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/47ab609d8e3e4f41b713dc22c0a6e22f9cd29c90/integration/mffu-ninjatrader/" in source
+    assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
