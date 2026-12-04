@@ -110,12 +110,40 @@ class NativeContractValidator:
             "source_revision_present_locally": git("rev-parse", "--verify", candidate["source_commit"] + "^{commit}") == candidate["source_commit"],
         }
 
+    def _next_attempt(self, candidate_id):
+        with self._connect() as con:
+            latest = con.execute(
+                "SELECT state,receipt_json FROM runs WHERE candidate_id=? ORDER BY rowid DESC LIMIT 1",
+                (candidate_id,)).fetchone()
+            total = int(con.execute("SELECT COUNT(*) FROM runs WHERE candidate_id=?",
+                                    (candidate_id,)).fetchone()[0])
+        if latest is None or latest["state"] != "SUBMITTED" or not latest["receipt_json"]:
+            return 0
+        try:
+            metrics = json.loads(latest["receipt_json"]).get("metrics") or {}
+        except (TypeError, ValueError):
+            return 0
+        # Only transient execution failures are retryable. A deterministic
+        # source/observation inconclusive keeps the original identity, so
+        # _claim refuses it and the candidate waits for a real change.
+        if metrics.get("worker_error") not in {"TimeoutExpired", "OSError"}:
+            return 0
+        source = metrics.get("source_check") or {}
+        if not (source.get("local_remote_matches_declared_repo")
+                and source.get("source_revision_present_locally")):
+            return 0
+        return total
+
     def _claim(self, run_id, candidate_id):
         with self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             if con.execute("SELECT 1 FROM runs WHERE run_id=?", (run_id,)).fetchone():
                 return False
             if con.execute("SELECT 1 FROM runs WHERE candidate_id=? AND state IN ('RUNNING','PENDING','BLOCKED')", (candidate_id,)).fetchone():
+                return False
+            # A stale window entry must not re-run a candidate that another
+            # cycle already advanced past the contract stage.
+            if self.evaluator.candidate(candidate_id)["next_stage"] != _STAGE:
                 return False
             con.execute("INSERT INTO runs(run_id,candidate_id,state,created_at) VALUES(?,?,'RUNNING',?)",
                         (run_id, candidate_id, _now()))
@@ -158,7 +186,8 @@ class NativeContractValidator:
         except (OSError, ValueError, TypeError, subprocess.TimeoutExpired) as ex:
             report = {"run_id": run_id, "candidate_id": candidate["candidate_id"],
                       "stage": _STAGE, "outcome": "INCONCLUSIVE",
-                      "metrics": {"worker_error": type(ex).__name__, "scientific_performance_evaluated": False},
+                      "metrics": {"worker_error": type(ex).__name__, "source_check": source,
+                                  "scientific_performance_evaluated": False},
                       "execution_authorized": False, "production_decision_authorized": False}
         usage = {"evaluations": 1, "wall_seconds": max(0.0, time.monotonic()-started), "cost_units": 0.0}
         report["resource_usage"] = usage
@@ -213,8 +242,12 @@ class NativeContractValidator:
                 )
                 deadline = worker_started + worker_budget
                 code_hash = implementation_hash()
-                run_id = hashlib.sha256(_json({"candidate_id": candidate["candidate_id"],
-                    "stage": _STAGE, "implementation_sha256": code_hash, "source_check": source}).encode()).hexdigest()
+                attempt = self._next_attempt(candidate["candidate_id"])
+                identity = {"candidate_id": candidate["candidate_id"], "stage": _STAGE,
+                            "implementation_sha256": code_hash, "source_check": source}
+                if attempt:
+                    identity["attempt"] = attempt
+                run_id = hashlib.sha256(_json(identity).encode()).hexdigest()
                 if not self._claim(run_id, candidate["candidate_id"]):
                     continue
                 attempted += 1

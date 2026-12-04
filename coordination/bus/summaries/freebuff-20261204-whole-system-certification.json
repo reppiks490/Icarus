@@ -1,14 +1,15 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261204-whole-system-certification",
-  "completed_at_utc": "2026-12-04T16:52:30Z",
+  "completed_at_utc": "2026-12-04T17:10:18Z",
   "result": "complete",
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Completed and pushed the load-tolerant whole-system certification pass at 6f2607ea and a7bff05e. Native validation has independent git-source and worker budgets, the synchronous admin cycle is bounded to one candidate, workspace independence proofs use host-tolerant windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry and all 7 shipped package surfaces. A follow-up makes the two real-worker recovery tests retry one load-induced INCONCLUSIVE while the dedicated timeout test still asserts the timeout contract. Execution remains research/paper only with execution_authorized=false.",
+  "goal_result": "Completed and pushed the load-tolerant whole-system certification pass at 6f2607ea, a7bff05e, and the attempt-identity follow-up. Native validation has independent git-source and worker budgets, the synchronous admin cycle is bounded to one candidate, workspace independence proofs use host-tolerant windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry and all 7 shipped package surfaces. The validator issues a fresh attempt identity only for a transient worker timeout with a valid local source, so a timeout is retried while deterministic inconclusives are not; a forced-timeout regression creates a second run and reaches SMOKE_NULLS, and the dedicated timeout test still asserts the timeout contract. Execution remains research/paper only with execution_authorized=false.",
   "evidence": [
     "Commits 6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61 and a7bff05e8281cf79710a11353fe38f711a78dfaa pushed non-force to origin/freebuff/icarus-integration-cross-agent-handoff; remote ref equals local HEAD; e5ef4b9f through a7bff05e.",
-    "Native validator 18 passed in 101.99s, and 18 passed in 89.44s after the retry change; server native path 2 passed and 3/3 under concurrent workspace load; workspace jobs 45 passed; restart rehearsal 2 passed; doctor 10 passed.",
+    "Native validator 19 passed in 68.93s at the final tree (18 passed in 101.99s before the attempt-identity regression); server native path 2 passed and 3/3 under concurrent workspace load; workspace jobs 45 passed; restart rehearsal 2 passed; doctor 10 passed.",
+    "Deterministic regression: a forced INCONCLUSIVE is followed by a PASS with a new run identity, run_count 2, and candidate stage SMOKE_NULLS; deterministic source/observation inconclusives keep the original identity and are not retried.",
     "Tail: 293 passed / 1 skipped / 2 failed in 1188.52s; one pre-fix sampler window and one WinError 1314 symlink fixture.",
     "Load caveat recorded: one 177s native run produced 16/18 at the 5s worker ceiling; retry pair 2 passed in 9.66s and the file then passed 18/18.",
     "No full-suite end-to-end run at 6f2607ea; the earlier no-maxfail run was killed at 93% with no summary.",

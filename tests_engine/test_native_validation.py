@@ -72,6 +72,9 @@ def test_unverified_revision_or_unavailable_observation_is_inconclusive(
     candidate = _candidate(source_commit=revision or commit, required_observations=observations)
     cascade.register_candidate(candidate)
     runner = validator(tmp_path, cascade, source)
+    # This test owns the deterministic reasons, not the 5s timeout boundary;
+    # a load timeout would otherwise become a legitimately retryable receipt.
+    runner.worker_timeout = 30
     runner.run_once()
     assert runner.snapshot()["runs"][0]["outcome"] == "INCONCLUSIVE"
     assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "CONTRACT_VALIDATION"
@@ -155,6 +158,7 @@ def test_background_worker_performs_cycle_and_stops(tmp_path, source_checkout, m
             # INCONCLUSIVE without advancing the candidate. The timeout
             # contract is covered by its own test; this lifecycle test proves
             # the next cycle recovers rather than asserting scheduler speed.
+            runner.worker_timeout = 30
             runner.run_once()
         assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "SMOKE_NULLS"
     finally:
@@ -228,6 +232,9 @@ def test_blocked_receipt_cannot_starve_pending_recovery(tmp_path, source_checkou
     assert {row["submission_state"] for row in runner.snapshot()["runs"]} == {"BLOCKED", "PENDING"}
     restarted = validator(tmp_path, cascade, source)
     restarted.max_candidates = 1
+    # The pending receipt may be a load-timeout INCONCLUSIVE. Its retry is a
+    # lifecycle proof, not a race against the public 5s ceiling.
+    restarted.worker_timeout = 30
     batch = restarted.run_once()
     assert batch["submitted_count"] == 1
     # A PASS pending receipt advances without a new attempt; an INCONCLUSIVE
@@ -299,6 +306,24 @@ def test_timeout_is_inconclusive_with_measured_usage(tmp_path, source_checkout):
     assert "worker_error" in report["metrics"]
     assert report["resource_usage"]["wall_seconds"] > 0
     assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "CONTRACT_VALIDATION"
+
+
+def test_inconclusive_attempt_can_be_retried_with_a_fresh_run_id(tmp_path, source_checkout):
+    source, commit = source_checkout
+    cascade = EvaluatorCascade(tmp_path)
+    candidate = _candidate(source_commit=commit)
+    cascade.register_candidate(candidate)
+    runner = validator(tmp_path, cascade, source)
+    runner.worker_timeout = .00001
+    first = runner.run_once()
+    assert first["attempted_count"] == 1
+    assert runner.snapshot()["runs"][0]["outcome"] == "INCONCLUSIVE"
+    runner.worker_timeout = 30
+    second = runner.run_once()
+    assert second["attempted_count"] == 1
+    assert second["submitted_count"] == 1
+    assert runner.snapshot()["run_count"] == 2
+    assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "SMOKE_NULLS"
 
 
 def test_bounded_cycle_does_not_load_historical_ledger(tmp_path, source_checkout, monkeypatch):
