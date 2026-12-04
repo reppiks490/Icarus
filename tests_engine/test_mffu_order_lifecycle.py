@@ -40,7 +40,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/af3f5c85fae533f3af6d9e3de7541c08c5ae308d/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/6d64e10e2c180094c8c63a33be9caed641875683/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 

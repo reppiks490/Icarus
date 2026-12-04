@@ -73,7 +73,7 @@
     el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/af3f5c85fae533f3af6d9e3de7541c08c5ae308d/integration/mffu-ninjatrader/';
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/6d64e10e2c180094c8c63a33be9caed641875683/integration/mffu-ninjatrader/';
   for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
@@ -345,7 +345,10 @@
       } else rows.push('No exact public plan preview; selected account remains blocked.');
       const usage=bridge.account_usage_verification;
       if(usage?.status==='PARTIAL_READBACK_ONLY') {
-        rows.push('Account usage readback: '+usage.open_position_count+' open positions and '+usage.working_order_count+' working orders; telemetry is partial and read-only.');
+        const executionCount=usage.current_session_execution_count==null?'unreported':usage.current_session_execution_count;
+        const executionScope=usage.execution_history_scope==='CURRENT_NINJATRADER_SESSION_ONLY'?'current NinjaTrader session only':'unavailable';
+        rows.push('Account usage readback: '+usage.open_position_count+' open positions and '+usage.working_order_count+' working orders; '+executionCount+' current-session executions. Telemetry is partial and read-only; broker fills are not reconciled to the ICARUS strategy ledger.');
+        rows.push('NinjaTrader connection mode: '+(usage.simulation_connection_mode_verified?'Simulation verified':'not verified')+'; execution history: '+executionScope+'.');
         const account=bridge.account||{};
         const money=value=>value==null?'unreported':(account.currency||'USD')+' '+Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
         rows.push('NinjaTrader account telemetry (read-only): cash '+money(account.cash)+'; net liquidation '+money(account.net_liquidation)+'; unrealized P&L '+money(account.unrealized_pnl)+'.');
