@@ -250,6 +250,14 @@ class MffuBridge:
                     raise ValueError("fractional futures order quantity")
                 clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
                     "state": self._label(row["state"], 32), "quantity": int(quantity)})
+            prior = self._snapshot
+            if prior and (not prior.get("connected") or self.clock() - prior["received_at"] > 5):
+                self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
             self._snapshot = {
                 "connected": snapshot["connected"], "connection_name": connection_name,
                 "account_name": account_name, "account_type": "Simulation", "currency": snapshot["currency"],
@@ -273,7 +281,7 @@ class MffuBridge:
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
             "order_id", "execution_id", "event_time_utc", "order_state", "action",
-            "order_type", "quantity", "filled", "price", "average_fill_price",
+            "order_type", "quantity", "filled", "execution_quantity", "price", "average_fill_price",
             "limit_price", "stop_price",
         }
         if not isinstance(event, dict) or set(event) != required:
@@ -304,8 +312,13 @@ class MffuBridge:
                 raise ValueError("lifecycle event time must be UTC")
             order_id = None if event["order_id"] is None else self._label(event["order_id"], 128)
             execution_id = None if event["execution_id"] is None else self._label(event["execution_id"], 128)
-            if kind == "EXECUTION_UPDATE" and (not execution_id or event["price"] is None):
-                raise ValueError("execution update requires an execution id and fill price")
+            execution_quantity = event["execution_quantity"]
+            if kind == "EXECUTION_UPDATE" and (
+                    not execution_id or event["price"] is None
+                    or type(execution_quantity) is not int or execution_quantity <= 0):
+                raise ValueError("execution update requires an execution id, fill price and positive execution quantity")
+            if kind == "ORDER_UPDATE" and execution_quantity is not None:
+                raise ValueError("order update cannot include an execution quantity")
             order_state = None if event["order_state"] is None else self._label(event["order_state"], 32)
             action = None if event["action"] is None else self._label(event["action"], 32)
             order_type = None if event["order_type"] is None else self._label(event["order_type"], 32)
@@ -317,6 +330,7 @@ class MffuBridge:
                 "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
                 "event_time_utc": event_time, "order_state": order_state,
                 "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
+                "execution_quantity": execution_quantity,
                 "price": None if event["price"] is None else self._num(event["price"]),
                 "average_fill_price": None if event["average_fill_price"] is None else self._num(event["average_fill_price"]),
                 "limit_price": None if event["limit_price"] is None else self._num(event["limit_price"]),
@@ -340,6 +354,8 @@ class MffuBridge:
             fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
             if not fresh:
                 self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
@@ -363,7 +379,7 @@ class MffuBridge:
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
                         "event_time_utc", "order_state", "action", "order_type",
-                        "quantity", "filled", "price", "average_fill_price",
+                        "quantity", "filled", "execution_quantity", "price", "average_fill_price",
                     )
                 } if fresh and self._account_events else None),
                 "last_strategy_intent": ({
