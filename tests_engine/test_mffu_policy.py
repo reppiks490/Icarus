@@ -150,3 +150,58 @@ def test_rapid_eod_unknown_variant_fails_closed():
     result = resolve_mffu_program(profile("Rapid EOD", "Evaluation", 50000, "Unknown add-on"))
     assert result["limits"] is None
     assert "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+
+
+
+def test_current_mffu_instrument_catalog_is_explicit_and_restrictions_are_removed():
+    result = resolve_mffu_program(profile())
+    limits = result["limits"]
+    listed = {
+        "6A", "6B", "6C", "NQ", "RTY", "ES", "6E", "6J", "HE", "LE",
+        "M6A", "MBT", "MNQ", "M2K", "MES", "M6E", "MET", "6N", "NKD", "6S",
+        "HG", "GC", "MGC", "PL", "SI", "SIL",
+        "ZC", "YM", "MYM", "ZS", "ZM", "ZL", "ZW",
+        "CL", "QM", "HO", "MCL", "NG", "RB", "QG",
+    }
+    restricted = {"SI", "HG", "PL", "NG", "QG"}
+    assert set(limits["listed_instruments"]) == listed
+    assert set(limits["restricted_instruments"]) == restricted
+    assert set(limits["publicly_tradeable_instruments"]) == listed - restricted
+    assert limits["instrument_list_review_date"] == "2026-12-04"
+
+
+def test_preflight_fails_closed_for_unlisted_instrument_roots():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000, "positions": [], "open_orders": [],
+    }
+    incoming = evaluate_mffu_intent(
+        profile(), account, {"symbol": "ZB 03-27", "side": "buy", "quantity": 1}, now=1001
+    )
+    assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" in incoming["blockers"]
+    assert incoming["execution_authorized"] is False
+
+    held = evaluate_mffu_intent(
+        profile(),
+        {**account, "positions": [{"instrument": "ZB 03-27", "quantity": 1, "market_position": "Long"}]},
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+    assert "MFFU_ACCOUNT_EXPOSURE_HAS_UNLISTED_INSTRUMENT" in held["blockers"]
+
+
+def test_preflight_recognizes_listed_contract_and_blocks_every_current_restriction():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000, "positions": [], "open_orders": [],
+    }
+    allowed = evaluate_mffu_intent(
+        profile(), account, {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1}, now=1001
+    )
+    assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" not in allowed["blockers"]
+
+    for root in ("SI", "HG", "PL", "NG", "QG"):
+        result = evaluate_mffu_intent(
+            profile(), account, {"symbol": f"{root} 03-27", "side": "buy", "quantity": 1}, now=1001
+        )
+        assert "MFFU_TEMPORARY_INSTRUMENT_RESTRICTION" in result["blockers"]
