@@ -80,3 +80,46 @@ def test_restart_refuses_to_claim_an_occupied_engine_port(engine, monkeypatch, t
     monkeypatch.setattr(workspace_tools.subprocess, 'Popen', lambda *_args,**_kwargs:pytest.fail('must not spawn'))
     with pytest.raises(RuntimeError, match='occupied'):
         workspace_tools.restart(SimpleNamespace(root=str(tmp_path),port=srv.server_port,token='owner-test',keep_selection=False))
+
+def test_restart_refuses_a_probe_timeout_while_the_port_is_still_bound(tmp_path, monkeypatch):
+    import socket
+    from icarus_engine import workspace_tools
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    class Unresponsive:
+        def __init__(self, *args, **kwargs): pass
+        def request(self, *args, **kwargs): raise TimeoutError("probe deadline")
+        def close(self): pass
+    monkeypatch.setattr(workspace_tools, "HTTPConnection", Unresponsive)
+    monkeypatch.setattr(workspace_tools.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(workspace_tools.subprocess, "Popen", lambda *_args, **_kwargs: pytest.fail("must not spawn"))
+    try:
+        with pytest.raises(RuntimeError, match="occupied"):
+            workspace_tools.restart(SimpleNamespace(root=str(tmp_path), port=listener.getsockname()[1],
+                                                    token="owner-test", keep_selection=False))
+    finally:
+        listener.close()
+
+
+def test_restart_proceeds_after_a_closed_port_timeout_when_the_bind_proves_it_free(tmp_path, monkeypatch):
+    import socket
+    from icarus_engine import workspace_tools
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        free_port = probe.getsockname()[1]
+    class ClosedPort:
+        def __init__(self, *args, **kwargs): pass
+        def request(self, *args, **kwargs): raise TimeoutError("Windows closed-loopback timeout")
+        def close(self): pass
+    spawned = []
+    def popen(*args, **kwargs):
+        spawned.append(args)
+        raise RuntimeError("spawn reached")
+    monkeypatch.setattr(workspace_tools, "HTTPConnection", ClosedPort)
+    monkeypatch.setattr(workspace_tools.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(workspace_tools.subprocess, "Popen", popen)
+    with pytest.raises(RuntimeError, match="spawn reached"):
+        workspace_tools.restart(SimpleNamespace(root=str(tmp_path), port=free_port,
+                                                token="owner-test", keep_selection=False))
+    assert spawned

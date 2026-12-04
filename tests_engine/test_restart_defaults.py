@@ -241,7 +241,7 @@ def test_capture_rejects_redirect_and_never_forwards_owner_auth(state):
     finally:
         server.shutdown(); thread.join(3); server.server_close()
     assert count==['/api/workspace-runtime']
-    assert not (state/'current-nq-restart-capture.json').exists()
+    assert not (state/defaults.CAPTURE_FILE).exists()
 
 
 def test_empty_or_tampered_template_is_not_silently_treated_as_no_policy(state):
@@ -371,11 +371,22 @@ def test_prepare_after_ctrl_c_resolves_saved_nq_and_rejects_missing_source(state
     saved=json.loads(capture.read_text())
     assert saved['schema_version']==defaults.CAPTURE_SCHEMA
     assert type(saved['prepared_at_ns']) is int and saved['prepared_at_ns']>0
+    plan = defaults.plan_defaults(state, capture_file=capture)
+    assert plan["baseline"]["basis"] == "saved_main_nq_resolution"
     before=capture.read_bytes()
     (state/'inputs.NQ.json').unlink()
     with pytest.raises(ValueError,match='inputs.NQ.json'):
         defaults.prepare_current(state,port=port)
     assert capture.read_bytes()==before
+
+
+def test_prepare_timeout_with_a_busy_port_reports_the_occupancy_evidence(state, monkeypatch):
+    monkeypatch.setattr(defaults.socket, 'create_connection',
+                        lambda *args, **kwargs: (_ for _ in ()).throw(TimeoutError('TIME_WAIT')))
+    monkeypatch.setattr(defaults, 'ensure_stopped',
+                        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError('runtime port is occupied')))
+    with pytest.raises(ValueError, match='proven free: runtime port is occupied'):
+        defaults.prepare_current(state, port=18793)
 
 
 def test_prepare_treats_loopback_timeout_as_stopped_only_after_exclusive_bind(state, monkeypatch):
@@ -409,7 +420,7 @@ def test_prepare_active_api_failure_never_substitutes_saved_nq(state,failure):
                 release.wait(2)
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    capture=state/'current-nq-restart-capture.json'
+    capture=state/defaults.CAPTURE_FILE
     capture.write_bytes(b'previous capture must remain unchanged')
     try:
         expected=HTTPError if failure=='authentication' else TimeoutError
@@ -453,3 +464,142 @@ def test_baseline_source_change_after_planning_fails_before_backup_or_settings_w
         defaults.apply_plan(plan)
     assert before == {p.relative_to(state): p.read_bytes() for p in state.rglob('*') if p.is_file()}
     assert not (state / 'audit').exists()
+
+def _write_capture(state, baseline, name=None, prepared_at_ns=None):
+    name = defaults.CAPTURE_FILE if name is None else name
+    envelope = {"schema_version": defaults.CAPTURE_SCHEMA, "asset": "NQ",
+                "baseline": baseline, "execution_authorized": False}
+    if prepared_at_ns is not None:
+        envelope["prepared_at_ns"] = prepared_at_ns
+    path = state / name
+    write(path, envelope)
+    return path
+
+
+@pytest.mark.parametrize("basis, stamp_key", [
+    ("saved_main_nq_resolution", "prepared_at_ns"),
+    ("captured_live_main_nq", "captured_at_ns"),
+])
+def test_capture_past_its_validity_can_never_be_applied(state, monkeypatch, basis, stamp_key):
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    baseline = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    baseline["basis"] = basis
+    stamp = time.time_ns() - 30 * 24 * 60 * 60 * 1_000_000_000
+    if stamp_key == "captured_at_ns":
+        baseline["captured_at_ns"] = stamp
+        path = _write_capture(state, baseline)
+    else:
+        path = _write_capture(state, baseline, prepared_at_ns=stamp)
+    before = {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+    with pytest.raises(ValueError, match="expire"):
+        defaults.plan_defaults(state, capture_file=path)
+    assert before == {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+
+
+def test_capture_without_a_provenance_stamp_is_refused(state):
+    baseline = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    path = _write_capture(state, baseline)
+    with pytest.raises(ValueError, match="provenance"):
+        defaults.plan_defaults(state, capture_file=path)
+
+
+def test_fresh_live_capture_keeps_its_provenance_over_a_prior_template(state, monkeypatch):
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    defaults.apply_plan(defaults.plan_defaults(state))
+    stored = defaults.read_default_template(state)["baseline"]
+    assert stored["basis"] == "saved_main_nq_resolution"
+    live = copy.deepcopy(stored)
+    live["basis"] = "captured_live_main_nq"
+    live["captured_at_ns"] = time.time_ns()
+    path = _write_capture(state, live)
+    plan = defaults.plan_defaults(state, capture_file=path)
+    assert plan["baseline"]["basis"] == "captured_live_main_nq"
+    assert plan["baseline"]["captured_at_ns"] == live["captured_at_ns"]
+    assert defaults.TEMPLATE_FILE in plan["changed_files"]
+    receipt = defaults.apply_plan(plan)
+    assert receipt["baseline_basis"] == "captured_live_main_nq"
+    assert defaults.read_default_template(state)["baseline"]["basis"] == "captured_live_main_nq"
+
+
+def test_fresh_saved_capture_with_matching_values_stays_idempotent(state, monkeypatch):
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    defaults.apply_plan(defaults.plan_defaults(state))
+    baseline = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    path = _write_capture(state, baseline, prepared_at_ns=time.time_ns())
+    before = {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+    plan = defaults.plan_defaults(state, capture_file=path)
+    assert plan["baseline"]["basis"] == "saved_main_nq_resolution"
+    assert plan["changed_files"] == []
+    assert defaults.apply_plan(plan)["status"] == "UNCHANGED"
+    assert before == {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+
+def test_prepare_refuses_to_downgrade_a_live_capture_to_saved_settings(state):
+    live = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    live["basis"] = "captured_live_main_nq"
+    live["captured_at_ns"] = time.time_ns()
+    target = _write_capture(state, live)
+    before = target.read_bytes()
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    with pytest.raises(ValueError, match="refusing to replace the live NQ capture"):
+        defaults.prepare_current(state, port=port, output=target)
+    assert target.read_bytes() == before
+    result = defaults.prepare_current(state, port=port, output=target, replace_live_capture=True)
+    assert result["basis"] == "saved_main_nq_resolution"
+    assert json.loads(target.read_text())["baseline"]["basis"] == "saved_main_nq_resolution"
+
+
+def test_apply_rechecks_capture_age_after_the_plan_was_built(state, monkeypatch):
+    live = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    live["basis"] = "captured_live_main_nq"
+    live["captured_at_ns"] = time.time_ns()
+    path = _write_capture(state, live)
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    plan = defaults.plan_defaults(state, capture_file=path)
+    later = time.time_ns() + 25 * 60 * 60 * 1_000_000_000
+    monkeypatch.setattr(defaults.time, "time_ns", lambda: later)
+    before = {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+    with pytest.raises(ValueError, match="expire"):
+        defaults.apply_plan(plan)
+    assert before == {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+    assert not (state / "audit").exists()
+
+def test_prepare_refuses_to_overwrite_an_unreadable_capture(state):
+    target = state / defaults.CAPTURE_FILE
+    target.write_bytes(b"not a capture")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    with pytest.raises(ValueError, match="unreadable"):
+        defaults.prepare_current(state, port=port, output=target)
+    assert target.read_bytes() == b"not a capture"
+
+
+def test_apply_recheck_survives_removal_of_the_plan_filename_key(state, monkeypatch):
+    live = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    live["basis"] = "captured_live_main_nq"
+    live["captured_at_ns"] = time.time_ns()
+    path = _write_capture(state, live)
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    plan = defaults.plan_defaults(state, capture_file=path)
+    plan.pop("capture_file")
+    later = time.time_ns() + 25 * 60 * 60 * 1_000_000_000
+    monkeypatch.setattr(defaults.time, "time_ns", lambda: later)
+    before = {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+    with pytest.raises(ValueError, match="expire"):
+        defaults.apply_plan(plan)
+    assert before == {item.relative_to(state): item.read_bytes() for item in state.rglob("*") if item.is_file()}
+
+def test_apply_recheck_survives_a_nulled_stamp_when_the_capture_file_remains(state, monkeypatch):
+    live = copy.deepcopy(defaults.plan_defaults(state)["baseline"])
+    live["basis"] = "captured_live_main_nq"
+    live["captured_at_ns"] = time.time_ns()
+    path = _write_capture(state, live)
+    monkeypatch.setattr(defaults, "ensure_stopped", lambda *args, **kwargs: None)
+    plan = defaults.plan_defaults(state, capture_file=path)
+    plan["capture_stamp"] = None
+    later = time.time_ns() + 25 * 60 * 60 * 1_000_000_000
+    monkeypatch.setattr(defaults.time, "time_ns", lambda: later)
+    with pytest.raises(ValueError, match="expire"):
+        defaults.apply_plan(plan)

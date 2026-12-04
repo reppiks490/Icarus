@@ -22,10 +22,15 @@ from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHand
 SCHEMA = "icarus-owner-restart-defaults-v1"
 CAPTURE_SCHEMA = "icarus-current-nq-capture-v1"
 TEMPLATE_FILE = "restart-defaults.json"
+CAPTURE_FILE = "current-nq-restart-capture-pc.json"
 RECEIPT_FILE = "restart-defaults-receipt.json"
 DEFAULT_PRESET = "NQ-20m-ultracoded"
 _CHART_KEYS = ("timeframe", "chart_type", "fill_on", "security_source")
 _MAX_JSON = 2 * 1024 * 1024
+# A capture is evidence about the current runtime, not a durable template.
+# Older captures are refused so a leftover file from an earlier restart can
+# never reintroduce superseded settings.
+_MAX_CAPTURE_AGE_NS = 24 * 60 * 60 * 1_000_000_000
 EXCEPTION_ASSETS = frozenset({"ETH", "SOL"})
 
 
@@ -120,6 +125,55 @@ def _validate_baseline(value):
         if type(stamp) is not int or stamp <= 0 or stamp > time.time_ns() + 5_000_000_000:
             raise ValueError("current NQ capture timestamp is invalid")
     return {**copy.deepcopy(value), "inputs": inputs, "chart": chart, "session": session}
+
+
+def _require_fresh_stamp(stamp, name):
+    """Single owner of capture validity for capture files and apply-time plans."""
+    now_ns = time.time_ns()
+    if type(stamp) is not int or stamp <= 0 or stamp > now_ns + 5_000_000_000:
+        raise ValueError("NQ capture " + name + " has an invalid provenance stamp")
+    age_ns = now_ns - stamp
+    if age_ns > _MAX_CAPTURE_AGE_NS:
+        limit = _MAX_CAPTURE_AGE_NS // 3_600_000_000_000
+        raise ValueError("NQ capture " + name + " is " + str(age_ns // 3_600_000_000_000)
+                         + " hours old; captures expire after " + str(limit)
+                         + " hours. Capture the current Main NQ again with the engine"
+                         + " listening, then use the newer file.")
+
+
+def _require_fresh_capture(capture, name):
+    """Refuse an aged capture envelope so an old snapshot can never be applied.
+
+    A live capture stamps its baseline; an offline saved-resolution capture
+    stamps the envelope. Both must be recent, so a leftover file from an
+    earlier restart is unusable no matter what it is named.
+    """
+    baseline = capture["baseline"]
+    if baseline["basis"] == "captured_live_main_nq":
+        key, stamp = "captured_at_ns", baseline.get("captured_at_ns")
+    else:
+        key, stamp = "prepared_at_ns", capture.get("prepared_at_ns")
+    if type(stamp) is not int or stamp <= 0:
+        raise ValueError("NQ capture " + name + " lacks its " + key + " provenance stamp")
+    _require_fresh_stamp(stamp, name)
+    return stamp
+
+
+def _capture_state(path):
+    """Existing capture state: None when absent, else its basis or "unreadable"."""
+    try:
+        raw = _read(path)
+    except (OSError, ValueError):
+        return "unreadable"
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw)
+    except (TypeError, UnicodeError, ValueError):
+        return "unreadable"
+    baseline = value.get("baseline") if isinstance(value, dict) else None
+    basis = baseline.get("basis") if isinstance(baseline, dict) else None
+    return basis if isinstance(basis, str) and basis else "unreadable"
 
 
 def read_default_template(base_dir):
@@ -284,7 +338,7 @@ def capture_current(root, *, port=8791, token=None, timeout=10, output=None):
         "response_sha256": _digest(_bytes(configuration)), "captured_at_ns": time.time_ns()})
     value = {"schema_version": CAPTURE_SCHEMA, "asset": "NQ", "baseline": baseline,
              "execution_authorized": False}
-    target = _safe(output or root / "current-nq-restart-capture.json")
+    target = _safe(output or root / CAPTURE_FILE)
     _atomic_write(target, _bytes(value))
     return {"status": "CAPTURED", "capture_file": str(target),
             "baseline_sha256": _digest(_bytes(baseline)), "basis": baseline["basis"],
@@ -292,7 +346,7 @@ def capture_current(root, *, port=8791, token=None, timeout=10, output=None):
 
 
 def prepare_current(root, *, port=8791, profile="nq", preset=DEFAULT_PRESET,
-                    token=None, timeout=10, output=None):
+                    token=None, timeout=10, output=None, replace_live_capture=False):
     """Prepare live NQ when listening, otherwise prove stopped and read saved NQ.
 
     A refusal, or a timeout followed by a successful exclusive bind check, chooses
@@ -313,15 +367,29 @@ def prepare_current(root, *, port=8791, profile="nq", preset=DEFAULT_PRESET,
             # PID identity and exclusive bind check distinguish that case from
             # a live/unresponsive listener before saved settings are accepted.
             ensure_stopped(root, port)
-        except ValueError:
+        except ValueError as stop_error:
             if isinstance(connect_error, TimeoutError):
-                raise connect_error
+                # A timeout alone does not prove the port is free; report why the
+                # exclusive bind proof also failed instead of hiding it.
+                raise ValueError("loopback NQ probe timed out and the port could not be "
+                                 "proven free: " + str(stop_error)) from None
             raise
         source_originals = {}
         baseline = _saved_baseline(root, profile, preset, source_originals)
         value = {"schema_version": CAPTURE_SCHEMA, "asset": "NQ", "baseline": baseline,
                  "prepared_at_ns": time.time_ns(), "execution_authorized": False}
-        target = _safe(output or root / "current-nq-restart-capture.json")
+        target = _safe(output or root / CAPTURE_FILE)
+        existing = _capture_state(target)
+        if not replace_live_capture:
+            # A stopped engine cannot re-observe Main NQ. Overwriting live evidence
+            # with saved settings would quietly downgrade the owner gate.
+            if existing == "captured_live_main_nq":
+                raise ValueError("refusing to replace the live NQ capture at " + target.name
+                                 + " with saved settings; write a different --capture-output"
+                                 + " or pass --replace-live-capture")
+            if existing == "unreadable":
+                raise ValueError("existing NQ capture at " + target.name + " is unreadable;"
+                                 + " move or delete it, or pass --replace-live-capture")
         _verify_sources(source_originals)
         _atomic_write(target, _bytes(value))
         return {"status": "PREPARED", "capture_file": str(target),
@@ -341,6 +409,8 @@ def plan_defaults(root, *, preset=DEFAULT_PRESET, profile="nq", assets=None, cap
     if not root.is_dir():
         raise ValueError("existing private state root is required")
     source_originals = {}
+    capture_path = None
+    capture_stamp = None
     if capture_file is not None:
         capture_path = _safe(capture_file)
         capture_raw = _read(capture_path)
@@ -353,10 +423,15 @@ def plan_defaults(root, *, preset=DEFAULT_PRESET, profile="nq", assets=None, cap
                 or capture.get("execution_authorized") is not False):
             raise ValueError("current NQ capture identity is invalid")
         baseline = _validate_baseline(capture.get("baseline"))
+        capture_stamp = _require_fresh_capture(capture, capture_path.name)
     else:
         baseline = _saved_baseline(root, profile, preset, source_originals)
     previous = read_default_template(root)
-    if previous and all(previous["baseline"][key] == baseline[key] for key in ("inputs", "chart", "session")):
+    # An explicit capture is the operator's current evidence. Reusing an older
+    # template only because the values match would silently swap a fresh live
+    # provenance stamp (and its capture time) for stale provenance.
+    if (capture_file is None and previous is not None
+            and all(previous["baseline"][key] == baseline[key] for key in ("inputs", "chart", "session"))):
         baseline = previous["baseline"]
     template = {"schema_version": SCHEMA, "baseline": baseline,
         "asset_exceptions": {symbol: {"qty_contracts": 25, "use_session": False, "timeframe": "30"} for symbol in sorted(EXCEPTION_ASSETS)},
@@ -418,13 +493,25 @@ def plan_defaults(root, *, preset=DEFAULT_PRESET, profile="nq", assets=None, cap
     _verify_sources(source_originals)
     return {"root": str(root), "baseline": baseline, "symbols": sorted(symbols),
             "changed_files": sorted(changed), "desired": desired, "originals": originals,
-            "source_originals": source_originals}
+            "source_originals": source_originals,
+            "capture_file": None if capture_path is None else str(capture_path),
+            "capture_stamp": capture_stamp}
 
 
 def apply_plan(plan, *, port=8791):
     root = _safe(plan["root"])
     ensure_stopped(root, port)
     _verify_sources(plan["source_originals"])
+    capture_stamp = plan.get("capture_stamp")
+    if capture_stamp is not None:
+        _require_fresh_stamp(capture_stamp, "evidence for this plan")
+    elif plan.get("capture_file") is not None:
+        # A plan stripped of its stamp must not skip the check: re-read its file.
+        capture_file = plan["capture_file"]
+        original = plan["source_originals"].get(capture_file)
+        if original is None:
+            raise ValueError("captured NQ evidence is unavailable")
+        _require_fresh_capture(_decode_json(original, capture_file), Path(capture_file).name)
     for name, original in plan["originals"].items():
         if _read(root / name) != original:
             raise ValueError("settings changed after the NQ-default plan was captured")
@@ -490,11 +577,16 @@ def main(argv=None):
     action.add_argument("--capture-current", action="store_true")
     action.add_argument("--prepare", action="store_true")
     parser.add_argument("--capture-output")
+    parser.add_argument("--replace-live-capture", action="store_true",
+                        help="allow --prepare to replace live NQ evidence with saved settings")
     args = parser.parse_args(argv)
+    if args.replace_live_capture and not args.prepare:
+        parser.error("--replace-live-capture only applies to --prepare")
     try:
         if args.prepare:
             result = prepare_current(args.root, port=args.port, profile=args.profile,
-                                     preset=args.preset, output=args.capture_output)
+                                     preset=args.preset, output=args.capture_output,
+                                     replace_live_capture=args.replace_live_capture)
         elif args.capture_current:
             result = capture_current(args.root, port=args.port, output=args.capture_output)
         else:
