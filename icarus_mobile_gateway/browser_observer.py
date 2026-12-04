@@ -118,7 +118,7 @@ JS = r"""(() => {
     busy=true; const g=++generation; byId("connect").disabled=true;
     const secret=byId("secret").value; byId("secret").value="";
     try {
-      const p=await api("/v1/pair",{method:"POST",body:{device_name:"ICARUS browser observer",pairing_secret:secret}});
+      const p=await api("/v1/observe/pair",{method:"POST",body:{device_name:"ICARUS browser observer",pairing_secret:secret}});
       if (!validSession(p)) throw new Error("Invalid session");
       if(g!==generation)return;
       session=p; byId("pair").hidden=true; byId("monitor").hidden=false; busy=false; poll();
