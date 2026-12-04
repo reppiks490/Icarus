@@ -24,7 +24,7 @@ The default ICARUS port is 8791. If you start the server with a custom `--port`,
 ## Current execution blockers
 
 - The panel can display public source-based MLL, daily-loss, contract, Tier 1 news and temporary instrument restrictions for supported current plans. These are explicitly a preview; they are not applied to live intents because a qualified order route does not exist.
-- The AddOn subscribes to `OrderUpdate` and `ExecutionUpdate` on the configured account and forwards events through an in-memory FIFO capped at 512 records. The server keeps at most 256 readback records. The UTC timestamp is AddOn observation time, not broker/exchange time. Network errors retry with the same event ID; overflow or an account-selection change stops the AddOn. Event history is not recovered after a restart and is never treated as complete fill reconciliation.
+- The AddOn subscribes to `OrderUpdate` and `ExecutionUpdate` on the configured account and forwards events through an in-memory FIFO capped at 512 records. Execution callbacks preserve NinjaTrader's Add, Update, or Remove operation. The server keeps at most 256 readback records. The UTC timestamp is AddOn observation time, not broker/exchange time. Network errors retry with the same event ID; overflow or an account-selection change stops the AddOn. Event history is not recovered after a restart and is never treated as complete fill reconciliation.
 - No ICARUS-to-NinjaTrader order submission, cancel/change route, or broker-authoritative fill reconciliation is implemented.
 - The exact MFFU account agreement, account stage, selected add-ons and current rules must be checked against the connected account.
 - Account identity is owner-attested; ICARUS does not receive firm-side proof of identity.
