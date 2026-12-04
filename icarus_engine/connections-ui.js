@@ -332,7 +332,7 @@
         rows.push('Published futures list (public preview): '+limits.publicly_tradeable_instruments.join(', ')+'.');
         rows.push('Currently restricted products: '+limits.restricted_instruments.join(', ')+'. Micro metals total cap: '+limits.micro_metal_total_cap+'.');
         rows.push('General trading window: '+limits.session_start+'–'+limits.session_end+' '+limits.session_timezone+'.');
-        rows.push('Conduct: no high-frequency trading, simulated-fill exploitation, same-price order manipulation, hedging, copying another trader, or shared devices.');
+        rows.push('Conduct: no high-frequency trading, simulated-fill exploitation, same-price order manipulation, hedging, cross-account identical/opposite strategy coordination, copied trades, or shared devices.');
         rows.push('Profit target: '+(limits.profit_target_usd==null?'not applicable to this stage':'$'+limits.profit_target_usd)+'; consistency: '+(limits.consistency_percent==null?'none published':limits.consistency_percent+'%')+'; minimum days: '+(limits.minimum_trading_days==null?'not specified':limits.minimum_trading_days)+'.');
       } else rows.push('No exact public plan preview; selected account remains blocked.');
       rows.push('Orders are blocked. Identity is not firm-verified; margin, exact agreement, asset eligibility and full account rules are not qualified.');
