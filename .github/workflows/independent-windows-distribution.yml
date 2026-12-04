@@ -25,3 +25,41 @@ jobs:
             if (!(Test-Path -LiteralPath $file)) { throw "Missing distribution file: $file" }
           }
           if (!(Select-String -Path 'icarus_engine/server.py' -Pattern '"/admin/inputs"' -SimpleMatch -Quiet)) { throw 'Original input mutation route absent' }
+
+  clean-archive-install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '332c261801b9edb5f4088f17fb4b1c60a9aa6690'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact distributed source archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'ICARUS-original.zip'
+          $src = Join-Path $env:RUNNER_TEMP 'ICARUS source with spaces'
+          git archive --format=zip --output=$zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Archive creation failed' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $src
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'independent-localappdata'
+          New-Item -ItemType Directory -Path $env:LOCALAPPDATA -Force | Out-Null
+          Set-Location $src
+          if (Test-Path .git) { throw 'Not a clean source archive' }
+          python independent-windows/setup.py install
+          if ($LASTEXITCODE -ne 0) { throw 'Distributed installer failed' }
+          $root = Join-Path $env:LOCALAPPDATA 'ICARUS-Independent-Paper'
+          $py = Join-Path $root 'venv/Scripts/python.exe'
+          if (!(Test-Path (Join-Path $root 'installed-source.txt'))) { throw 'Installation receipt absent' }
+          if (!(Test-Path (Join-Path $root 'state/presets/NQ-20m-ultracoded.json'))) { throw 'Installed preset absent' }
+          & $py -m pip install pytest
+          if ($LASTEXITCODE -ne 0) { throw 'Test dependency installation failed' }
+          & $py -m pytest -q tests_engine/test_plant.py tests_engine/test_workspace_api.py::test_scoped_status_and_inputs_are_real_selected_runtime tests_engine/test_workspace_config.py::test_asset_edit_reconfigures_only_its_effective_values_and_survives_reload tests_engine/test_workspace_access.py::test_shared_access_uses_one_native_registry_with_owner_and_revocation tests_engine/test_workspace_ui.py
+          if ($LASTEXITCODE -ne 0) { throw 'Installed engine/owner/editor tests failed' }
