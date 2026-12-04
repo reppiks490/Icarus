@@ -96,18 +96,18 @@ JS = r"""(() => {
   async function poll() {
     clearTimeout(timer);
     if (!session || document.hidden || busy) return;
-    const g = generation; busy = true;
+    const g = generation; busy = true; byId("disconnect").disabled = true;
     try {
       const current = await refreshIfNeeded(session,g);
       const p = await api("/v1/snapshot",{token:current.session_token});
-      if (g === generation) render(p);
+      if (g === generation && !document.hidden) render(p);
     } catch(e) {
       if (g === generation) {
         if (e.status === 401) { reset("Session ended. Pair again after revoking any abandoned device."); return; }
         clearTelemetry(); notice("Gateway unavailable; will retry.");
       }
     } finally {
-      if (g === generation) { busy = false; if (session && !document.hidden) timer = setTimeout(poll,10000); }
+      if (g === generation) { busy = false; byId("disconnect").disabled = false; if (session && !document.hidden) timer = setTimeout(poll,10000); }
     }
   }
   byId("pair-form").addEventListener("submit", async e => {
