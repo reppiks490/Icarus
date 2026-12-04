@@ -27,7 +27,7 @@ import threading
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 from .assets import AssetSpec, apply_chart_config, chart_capabilities, chart_timeframe_parts, normalize_chart_timeframe, resolve, validate_chart_config
 from .calendar import get_calendar
@@ -648,6 +648,12 @@ class AssetRunner:
         self.subbars: List[Tuple[Bar, int]] = []            # everything fed since T_w (for fast re-warm)
         self.deep: Dict[int, List[Tuple[Bar, int]]] = {}    # chain minutes → deep history (before T_w)
         self.T_w: Optional[int] = None
+        self._strategy_intent_sink: Optional[Callable[[Dict[str, Any]], None]] = None
+        self._strategy_intent_sink_failure: Optional[str] = None
+        self._strategy_intent_seq = 0
+        self._strategy_intent_run_id = str(getattr(self.journal, "run_id", int(time.time())))
+        self._capture_live_strategy_intents = False
+        self._strategy_intent_bar_ts: Optional[int] = None
         self._build_engine()
         self.bar_index = -1
         self.bars: Deque[Bar] = collections.deque(maxlen=2000)
@@ -686,6 +692,8 @@ class AssetRunner:
         primary_emulator = Emulator(sp.capital, sp.commission, self.mintick, sp.multiplier, pyramiding=2, slippage_ticks=sp.slippage_ticks)
         self.em = (MirroredEmulator(primary_emulator, asset=self.symbol)
                    if self.cfg.shadow_real_fills else primary_emulator)
+        if self._strategy_intent_sink is not None:
+            self.em._set_intent_observer(self._on_strategy_order_intent)
         self.strat: Optional[PulseStrategy] = None
         ib = self.inputs_base
         self.htf_tfs = [tf_minutes(t) for t in (ib.htf_tf_1, ib.htf_tf_2, ib.htf_tf_3, ib.htf_tf_4, ib.htf_tf_5)]
@@ -698,6 +706,60 @@ class AssetRunner:
         self._event_chart_session = None
         self.ha = HeikinAshi(mintick=self.mintick) if sp.chart_type == "heikin_ashi" else None
         self._real_ohlc_warned = False
+
+    def set_strategy_intent_sink(self, sink: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, Any]:
+        """Attach a local intent consumer; emitted records are proposals and are never authorization."""
+        if sink is not None and not callable(sink):
+            raise TypeError("strategy intent sink must be callable or None")
+        with self.lock:
+            self._strategy_intent_sink = sink
+            self._strategy_intent_sink_failure = None
+            observer = self._on_strategy_order_intent if sink is not None else None
+            self.em._set_intent_observer(observer)
+        return {
+            "status": "ATTACHED" if sink is not None else "DETACHED",
+            "execution_authorized": False,
+            "orders_blocked": True,
+        }
+
+    def _on_strategy_order_intent(self, intent: Dict[str, Any]) -> None:
+        sink = self._strategy_intent_sink
+        if not isinstance(intent, dict):
+            return
+        source = str(intent.get("source", "PulseStrategy"))
+        method = str(intent.get("method", ""))
+        is_admin_cancel = source == "ICARUS_ADMIN" and method == "cancel_pending_entries"
+        if ((not self._capture_live_strategy_intents and not is_admin_cancel)
+                or sink is None or self._strategy_intent_sink_failure is not None):
+            return
+        raw_args = intent.get("args")
+        if not isinstance(raw_args, dict):
+            raw_args = {}
+        self._strategy_intent_seq += 1
+        record = {
+            "schema_version": "icarus.strategy-order-intent/1",
+            "intent_id": f"{self.symbol}:{self._strategy_intent_run_id}:{self._strategy_intent_seq}",
+            "sequence": self._strategy_intent_seq,
+            "source": source,
+            "asset": self.symbol,
+            "bar_index": int(self.bar_index),
+            "bar_ts": self._strategy_intent_bar_ts,
+            "method": method,
+            "args": _clean(dict(raw_args)),
+            "execution_authorized": False,
+        }
+        try:
+            sink(record)
+        except Exception as exc:
+            self._strategy_intent_sink_failure = f"{type(exc).__name__}: {exc}"
+            self.runtime_error = f"{self.symbol}: strategy intent delivery failed; external orders must remain disarmed"
+            self.paused = True
+            if self.strat is not None:
+                self.strat.paused = True
+            try:
+                self.journal.log("ERROR", self.runtime_error)
+            except Exception:
+                pass
 
     def _asset_ref_price(self, fallback: float) -> float:
         """The asset's last completed daily close (the same instant as the NQ reference) - reproducible run to run."""
@@ -775,7 +837,13 @@ class AssetRunner:
             t_close = int(chart.ts) + 1
         security_chart_minutes = self.chart_minutes if self.chart_mode == "minutes" else 0
         ltf = [self.chains[2].ltf_values(chart.ts, security_chart_minutes, t_close), self.chains[5].ltf_values(chart.ts, security_chart_minutes, t_close)]
-        st = self.strat.on_bar(chart, self.bar_index, htf, ltf, time_close=t_close)
+        self._strategy_intent_bar_ts = int(chart.ts)
+        self._capture_live_strategy_intents = bool(live)
+        try:
+            st = self.strat.on_bar(chart, self.bar_index, htf, ltf, time_close=t_close)
+        finally:
+            self._capture_live_strategy_intents = False
+            self._strategy_intent_bar_ts = None
         self.state = st
         if latency_started_ns is not None:
             try:
@@ -1394,14 +1462,13 @@ class AssetRunner:
             # real-price lane. Admin pause/flatten still has to cancel that
             # shadow-only remainder before processing another bar.
             ids.update(p.id for p in self.em.shadow._pending_entries)
-            self.em.cancel_pending_entries(ids)
-        else:
-            self.em._pending_entries.clear()
-            for eid, order in list(self.em._exits.items()):
-                if order.from_entry in ids and not self.em.qty_open(order.from_entry):
-                    self.em._exits.pop(eid)
-            self.em._pending_closes[:] = [c for c in self.em._pending_closes
-                                         if c.entry_id not in ids or self.em.qty_open(c.entry_id)]
+        self.em._cancel_pending_entries(ids)
+        if ids:
+            self._on_strategy_order_intent({
+                "source": "ICARUS_ADMIN",
+                "method": "cancel_pending_entries",
+                "args": {"entry_ids": sorted(ids)},
+            })
         if self.strat is not None:
             # RATE snapshots are appended when intent is submitted. Filled/closed
             # positions still own the earlier queue entries; only remove the tail.
@@ -1830,6 +1897,7 @@ class Portfolio:
             else:
                 journal.log("INFO", "Databento history key is not configured; CME warm-up uses Yahoo's available history")
         self.runners: Dict[str, AssetRunner] = {}
+        self._strategy_intent_sink: Optional[Callable[[Dict[str, Any]], None]] = None
         self.order: List[str] = []
         self.started = time.time()
         self.equity_epoch = self.started
@@ -1848,6 +1916,22 @@ class Portfolio:
         self._a200_pulse_research = None
 
     # ── assets ──
+    def set_strategy_intent_sink(self, sink: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, Any]:
+        """Attach a non-authorizing strategy proposal observer to current and future runners."""
+        if sink is not None and not callable(sink):
+            raise TypeError("strategy intent sink must be callable or None")
+        with self._lock:
+            self._strategy_intent_sink = sink
+            runners = list(self.runners.values())
+            for runner in runners:
+                runner.set_strategy_intent_sink(sink)
+        return {
+            "status": "ATTACHED" if sink is not None else "DETACHED",
+            "runner_count": len(runners),
+            "execution_authorized": False,
+            "orders_blocked": True,
+        }
+
     def _ref_price(self, now: Optional[int] = None) -> float:
         if self.pts_ref_price > 0:
             return self.pts_ref_price
@@ -1883,6 +1967,10 @@ class Portfolio:
                            base_spec=base_spec, shadow_real_fills=self.shadow_real_fills)
         runner = AssetRunner(cfg, self.journal, self.feeds)
         runner.latency_telemetry = self.latency_telemetry
+        with self._lock:
+            sink = self._strategy_intent_sink
+        if sink is not None:
+            runner.set_strategy_intent_sink(sink)
         return runner
 
     def add_asset(self, spec: AssetSpec, start: bool = True) -> AssetRunner:
@@ -1901,6 +1989,10 @@ class Portfolio:
         with self._lock:
             if spec.symbol in self.runners:
                 raise ValueError(f"{spec.symbol} already running")
+            # Re-read under the insertion lock to close a race with a concurrent
+            # observer attach/detach after make_runner() returned.
+            if self._strategy_intent_sink is not None:
+                r.set_strategy_intent_sink(self._strategy_intent_sink)
             self.runners[spec.symbol] = r
             self.order.append(spec.symbol)
         try:

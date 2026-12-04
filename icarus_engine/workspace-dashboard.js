@@ -50,6 +50,30 @@
   });
   document.querySelector(`nav a[href="/dashboards/${id}"]`).setAttribute('aria-current','page');
   async function get(path) { return IcarusPaperPnl.fetchJson(path); }
+  const firmRefresh=$('#propfirm-connection-refresh');
+  if(firmRefresh) firmRefresh.addEventListener('click',async()=>{
+    const target=$('#propfirm-connection-status'),token=$('#owner-token')?.value||'';
+    if(!token){target.textContent='Enter the owner access token above, then refresh to verify connection status.';return;}
+    target.textContent='Checking for a fresh read-only account connection�';
+    try{
+      const response=await fetch('/api/account-connections',{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw new Error('Authenticated account status is unavailable ('+response.status+').');
+      const data=await response.json(),rows=Array.isArray(data.dashboard_status)?data.dashboard_status:[];
+      const bridgeResponse=await fetch('/api/mffu-bridge',{headers:{Authorization:'Bearer '+token},credentials:'same-origin',cache:'no-store'});
+      const bridge=bridgeResponse.ok?await bridgeResponse.json():null;
+      const limits=bridge?.public_rule_preview?.limits;
+      const rulePreview=limits
+        ? ' · public limits preview only (inactive): '+limits.max_minis+' minis / '+limits.max_micros+' micros; max loss $'+limits.max_loss_usd+(limits.daily_loss_usd==null?'':'; daily loss $'+limits.daily_loss_usd)+'; Tier 1 news '+(limits.tier1_news_allowed?'allowed by plan preview':'blocked by plan preview')
+        : '';
+      const mffu=bridge?.connection_status==='CONNECTED_SIMULATED'
+        ? 'My Funded Futures · '+bridge.profile.program+' · NinjaTrader connected (Simulation) · owner-attested connection; firm identity unverified; orders blocked'+rulePreview
+        : null;
+      const liveRows=rows.map(x=>x.firm+' (selected firm label) · '+x.program+' · '+x.status+' · firm affiliation unverified; orders disarmed');
+      if(mffu)liveRows.push(mffu);
+      target.textContent=liveRows.length?liveRows.join(' | '):'No fresh verified account connection. No prop firm is shown as connected.';
+    }catch(error){target.textContent=error.message||'Account status unavailable.';}
+  });
+  if(firmRefresh) setInterval(()=>{if(!document.hidden&&$('#owner-token')?.value.trim())firmRefresh.click();},15000);
   async function admin(suffix, body) {
     const token=$('#owner-token').value;
     if(!token)throw new Error('Owner access token is required to change this paper workspace.');

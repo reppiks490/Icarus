@@ -1,0 +1,525 @@
+"""Account-scoped MFFU bridge for the trader's own NinjaTrader Desktop session.
+
+The bridge carries local account telemetry only. Pairing and account snapshots
+are ephemeral; restart disconnects and requires a new pair. MFFU credentials are
+entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
+"""
+from __future__ import annotations
+
+from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
+from .mffu_readback_reconciliation import compare_readback
+from collections import deque
+import hashlib
+import hmac
+import json
+from datetime import datetime, timezone
+import math
+import secrets
+import threading
+import time
+import uuid
+
+
+class MffuBridge:
+    """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
+
+    def __init__(self, *, clock=None, readback_root=None):
+        self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
+        self.clock = time.time if clock is None else clock
+        self._lock = threading.RLock()
+        self._pairing = {}
+        self._tokens = {}
+        self._profile = None
+        self._snapshot = None
+        self._commands = deque(maxlen=64)
+        self._observed_intents = deque(maxlen=64)
+        self._seen_intent_ids = set()
+        self._account_events = deque(maxlen=256)
+        self._seen_account_event_ids = set()
+        self._strategy_intent_observer_attached = False
+        self._armed = False
+        self._arm_receipt = None
+
+    @staticmethod
+    def _label(value, maximum=128):
+        if not isinstance(value, str) or not value.strip() or len(value) > maximum or any(ord(c) < 32 for c in value):
+            raise ValueError("invalid bridge label")
+        return value.strip()
+
+    @staticmethod
+    def _num(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or abs(value) >= 1e15:
+            raise ValueError("invalid bridge number")
+        return float(value)
+
+    def pair(self, config):
+        if not isinstance(config, dict) or set(config) != {"connection_id", "program", "stage", "size_usd", "variant", "account_name", "owner_attested"}:
+            raise ValueError("MFFU pairing requires exact program, stage, size, variant and account-owner attestation")
+        connection_id = self._label(config["connection_id"], 64)
+        program = self._label(config["program"], 100)
+        stage = self._label(config["stage"], 32)
+        size = config["size_usd"]
+        if type(size) is not int or size <= 0 or config["owner_attested"] is not True:
+            raise ValueError("exact account size and account-owner attestation are required")
+        variant = self._label(config["variant"], 100)
+        account_name = self._label(config["account_name"], 128)
+        code = secrets.token_urlsafe(24)
+        with self._lock:
+            self._pairing[hashlib.sha256(code.encode()).hexdigest()] = (self.clock() + 300, {
+                "connection_id": connection_id, "program": program, "stage": stage,
+                "size_usd": size, "variant": variant, "account_name": account_name, "owner_attested": True,
+            })
+        return {"pairing_code": code, "expires_in_seconds": 300, "pairing_method": "NinjaTrader AddOn on this same trader-owned computer"}
+
+    def exchange(self, code):
+        if not isinstance(code, str) or not 20 <= len(code) <= 100:
+            raise ValueError("invalid or expired pairing code")
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        now = self.clock()
+        with self._lock:
+            entry = self._pairing.pop(digest, None)
+            if entry is None or entry[0] <= now:
+                raise ValueError("invalid or expired pairing code")
+            # One active MFFU account/session per local ICARUS instance. A new
+            # pairing invalidates old tokens so two AddOns cannot race the snapshot.
+            self._tokens.clear()
+            self._pairing.clear()
+            token = secrets.token_urlsafe(32)
+            self._tokens[hashlib.sha256(token.encode()).hexdigest()] = (now + 86400, entry[1])
+            self._profile = entry[1]
+            self._snapshot = None
+            self._commands.clear()
+            self._clear_observed_intents()
+            self._account_events.clear()
+            self._seen_account_event_ids.clear()
+            self._armed = False
+            self._arm_receipt = None
+        return {"bridge_token": token, "expires_in_seconds": 86400}
+
+    def mark_strategy_intent_observer_attached(self, attached):
+        if type(attached) is not bool:
+            raise ValueError("observer status must be boolean")
+        with self._lock:
+            self._strategy_intent_observer_attached = attached
+
+    def observe_intent(self, intent):
+        """Record a bounded strategy proposal for visibility; never create a broker command."""
+        required = {"schema_version", "intent_id", "sequence", "source", "asset", "bar_index",
+                    "bar_ts", "method", "args", "execution_authorized"}
+        try:
+            if not isinstance(intent, dict) or set(intent) != required:
+                return {"accepted": False, "reason": "INVALID_INTENT_SCHEMA", "execution_authorized": False}
+            if intent["schema_version"] != "icarus.strategy-order-intent/1" or intent["execution_authorized"] is not False:
+                return {"accepted": False, "reason": "UNAUTHORIZED_OR_UNKNOWN_INTENT_SCHEMA", "execution_authorized": False}
+            intent_id = self._label(intent["intent_id"], 256)
+            source = self._label(intent["source"], 32)
+            asset = self._label(intent["asset"], 64).upper()
+            method = self._label(intent["method"], 32)
+            if source not in {"PulseStrategy", "ICARUS_ADMIN"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_SOURCE", "execution_authorized": False}
+            if method not in {"entry", "exit", "close", "cancel", "cancel_pending_entries"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_METHOD", "execution_authorized": False}
+            if type(intent["sequence"]) is not int or intent["sequence"] < 1:
+                return {"accepted": False, "reason": "INVALID_INTENT_SEQUENCE", "execution_authorized": False}
+            if type(intent["bar_index"]) is not int or intent["bar_index"] < -1:
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_INDEX", "execution_authorized": False}
+            bar_ts = intent["bar_ts"]
+            if bar_ts is not None and (type(bar_ts) is not int or bar_ts <= 0):
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_TIME", "execution_authorized": False}
+            args = intent["args"]
+            if not isinstance(args, dict) or len(args) > 32 or any(not isinstance(key, str) or len(key) > 64 for key in args):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS", "execution_authorized": False}
+            encoded = json.dumps(args, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            if len(encoded) > 8192:
+                return {"accepted": False, "reason": "INTENT_ARGUMENTS_TOO_LARGE", "execution_authorized": False}
+        except (TypeError, ValueError, OverflowError):
+            return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
+        with self._lock:
+            snap = self._snapshot
+            fresh = self._fresh(snap)
+            if self._profile is None or not fresh:
+                return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
+            if intent_id in self._seen_intent_ids:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            if len(self._observed_intents) == self._observed_intents.maxlen:
+                expired = self._observed_intents.popleft()
+                self._seen_intent_ids.discard(expired["intent_id"])
+            if method == "entry":
+                direction = intent["args"].get("direction")
+                side = "long" if type(direction) is int and direction == 1 else (
+                    "short" if type(direction) is int and direction == -1 else None
+                )
+                assessment = evaluate_mffu_intent(
+                    self._profile,
+                    {
+                        "received_at": snap["received_at"],
+                        "positions": snap["positions"],
+                        "open_orders": snap["open_orders"],
+                    },
+                    {
+                        "symbol": asset,
+                        "side": side,
+                        "quantity": intent["args"].get("qty"),
+                    },
+                    now=self.clock(),
+                )
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": assessment["blockers"],
+                    "projected_exposure": assessment["projected_exposure"],
+                }
+            else:
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
+                    "projected_exposure": None,
+                }
+            normalized = {
+                "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
+                "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
+                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
+                "execution_authorized": False,
+            }
+            self._observed_intents.append(normalized)
+            self._seen_intent_ids.add(intent_id)
+            return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
+                    "execution_authorized": False, "orders_blocked": True}
+
+    def _clear_observed_intents(self):
+        self._observed_intents.clear()
+        self._seen_intent_ids.clear()
+
+    def _session(self, token):
+        if not isinstance(token, str):
+            return None
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        row = self._tokens.get(digest)
+        if row is None or row[0] <= self.clock():
+            self._tokens.pop(digest, None)
+            return None
+        return row[1]
+
+    def _fresh(self, snap):
+        now = self.clock()
+        return bool(snap and snap["connected"] and 0 <= now - snap["received_at"] <= 5
+                    and any(expiry > now and profile == self._profile
+                            for expiry, profile in self._tokens.values()))
+
+    def ingest(self, token, snapshot):
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_authenticated(token, snapshot)
+            except (ValueError, TypeError, OverflowError):
+                self._snapshot = None
+                self.status()
+                raise
+
+    def _ingest_authenticated(self, token, snapshot):
+        if not isinstance(snapshot, dict) or set(snapshot) != {
+            "schema_version", "platform", "connection_name", "connection_mode", "connected", "account_name",
+            "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
+            "realized_pnl", "gross_realized_pnl", "execution_count",
+            "buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
+            "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
+            "positions", "open_orders",
+        }:
+            raise ValueError("invalid NinjaTrader snapshot schema")
+        with self._lock:
+            profile = self._session(token)
+            if profile is None or profile != self._profile:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
+                    or snapshot["platform"] != "NinjaTrader"
+                    or type(snapshot["connected"]) is not bool
+                    or snapshot["account_type"] != "Simulation"
+                    or snapshot["connection_mode"] != "Simulation"):
+                raise ValueError("only a connected MFFU Simulation platform session is accepted")
+            connection_name = self._label(snapshot["connection_name"], 128)
+            account_name = self._label(snapshot["account_name"], 128)
+            if connection_name.casefold() != "my ninjatrader":
+                raise ValueError("select the MFFU My NinjaTrader connection in NinjaTrader Desktop")
+            if account_name != profile["account_name"]:
+                raise ValueError("NinjaTrader account name does not match the account selected for this ICARUS pairing")
+            if snapshot["currency"] not in {"USD", None}:
+                raise ValueError("unsupported account currency")
+            margin_fields=("buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
+                "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin")
+            for field in ("cash", "net_liquidation", "unrealized_pnl", "realized_pnl", "gross_realized_pnl", *margin_fields):
+                if snapshot[field] is not None:
+                    self._num(snapshot[field])
+            execution_count = snapshot["execution_count"]
+            if type(execution_count) is not int or not 0 <= execution_count <= 100000:
+                raise ValueError("invalid current-session execution count")
+            positions, orders = snapshot["positions"], snapshot["open_orders"]
+            if not isinstance(positions, list) or len(positions) > 200 or not isinstance(orders, list) or len(orders) > 500:
+                raise ValueError("account snapshot exceeds bounds")
+            clean_positions = []
+            for row in positions:
+                if not isinstance(row, dict) or set(row) != {"instrument", "quantity", "average_price", "market_position"}:
+                    raise ValueError("invalid position row")
+                quantity = self._num(row["quantity"])
+                if quantity != int(quantity):
+                    raise ValueError("fractional futures position")
+                clean_positions.append({"instrument": self._label(row["instrument"]), "quantity": int(quantity),
+                    "average_price": self._num(row["average_price"]), "market_position": self._label(row["market_position"], 24)})
+            clean_orders = []
+            for row in orders:
+                if not isinstance(row, dict) or set(row) != {"instrument", "name", "state", "quantity"}:
+                    raise ValueError("invalid open order row")
+                quantity = self._num(row["quantity"])
+                if quantity != int(quantity):
+                    raise ValueError("fractional futures order quantity")
+                clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
+                    "state": self._label(row["state"], 32), "quantity": int(quantity)})
+            prior = self._snapshot
+            if prior and not self._fresh(prior):
+                self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
+            self._snapshot = {
+                "connected": snapshot["connected"], "connection_name": connection_name,
+                "connection_mode": snapshot["connection_mode"], "account_name": account_name,
+                "account_type": "Simulation", "currency": snapshot["currency"], "execution_count": execution_count,
+                "cash": snapshot["cash"], "net_liquidation": snapshot["net_liquidation"],
+                "unrealized_pnl": snapshot["unrealized_pnl"],
+                "realized_pnl": snapshot["realized_pnl"],
+                "gross_realized_pnl": snapshot["gross_realized_pnl"],
+                **{field:snapshot[field] for field in margin_fields}, "positions": clean_positions,
+                "open_orders": clean_orders, "received_at": self.clock(),
+                "identity_source": "OWNER_ATTESTED_MFFU_CONNECTION_NAME",
+            }
+            if not snapshot["connected"]:
+                self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
+            return self.status()
+
+    def invalidate_authenticated_observation(self, token):
+        """Clear a malformed authenticated callback without affecting other sessions."""
+        with self._lock:
+            if self._session(token) is None:
+                return False
+            self._snapshot = None
+            self.status()
+            return True
+
+    def ingest_event(self, token, event):
+        """Accept NinjaTrader lifecycle readback only; never authorize trades."""
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_event_authenticated(token, event)
+            except (ValueError, TypeError, OverflowError, ReadbackStorageError):
+                self.invalidate_authenticated_observation(token)
+                raise
+
+    def _ingest_event_authenticated(self, token, event):
+        required = {
+            "schema_version", "event_id", "kind", "account_name", "instrument",
+            "order_id", "execution_id", "observed_at_utc", "order_state", "action",
+            "order_type", "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
+            "limit_price", "stop_price",
+        }
+        if not isinstance(event, dict) or set(event) != required:
+            raise ValueError("invalid NinjaTrader lifecycle event schema")
+        with self._lock:
+            profile = self._session(token)
+            if profile is None or profile != self._profile:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            snap = self._snapshot
+            if not self._fresh(snap):
+                raise PermissionError("fresh NinjaTrader Simulation snapshot required")
+            if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
+                raise ValueError("unsupported NinjaTrader lifecycle event schema")
+            kind = self._label(event["kind"], 32)
+            if kind not in {"ORDER_UPDATE", "EXECUTION_UPDATE"}:
+                raise ValueError("unsupported NinjaTrader lifecycle event kind")
+            event_id = self._label(event["event_id"], 128)
+            account_name = self._label(event["account_name"], 128)
+            if account_name != profile["account_name"]:
+                raise ValueError("NinjaTrader lifecycle event account does not match the paired account")
+            instrument = self._label(event["instrument"], 128)
+            event_time = self._label(event["observed_at_utc"], 64)
+            try:
+                parsed_time = datetime.fromisoformat(event_time.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("invalid lifecycle event time") from exc
+            if parsed_time.tzinfo is None or parsed_time.utcoffset() != timezone.utc.utcoffset(parsed_time):
+                raise ValueError("lifecycle event time must be UTC")
+            order_id = None if event["order_id"] is None else self._label(event["order_id"], 128)
+            execution_id = None if event["execution_id"] is None else self._label(event["execution_id"], 128)
+            execution_quantity = event["execution_quantity"]
+            execution_operation = event["execution_operation"]
+            if kind == "EXECUTION_UPDATE":
+                if (not execution_id or type(execution_operation) is not str
+                        or execution_operation not in {"Add", "Update", "Remove"}
+                        or type(execution_quantity) is not int or execution_quantity < 0):
+                    raise ValueError("execution update requires an id, known operation and nonnegative quantity")
+                if execution_operation != "Remove" and (execution_quantity <= 0 or event["price"] is None):
+                    raise ValueError("added or updated execution requires a positive quantity and fill price")
+                if (event["quantity"] is None) != (event["filled"] is None):
+                    raise ValueError("execution order quantity and filled amount must both be present or absent")
+            elif execution_quantity is not None or execution_operation is not None:
+                raise ValueError("order update cannot include execution fields")
+            order_state = None if event["order_state"] is None else self._label(event["order_state"], 32)
+            action = None if event["action"] is None else self._label(event["action"], 32)
+            order_type = None if event["order_type"] is None else self._label(event["order_type"], 32)
+            quantity, filled = event["quantity"], event["filled"]
+            if quantity is not None and (type(quantity) is not int or quantity <= 0):
+                raise ValueError("invalid lifecycle event order quantity")
+            if filled is not None and (type(filled) is not int or filled < 0):
+                raise ValueError("invalid lifecycle event filled amount")
+            if kind == "ORDER_UPDATE" and (quantity is None or filled is None):
+                raise ValueError("order update requires order quantity and filled amount")
+            if quantity is not None and filled is not None and filled > quantity:
+                raise ValueError("filled amount exceeds order quantity")
+            clean = {
+                "event_id": event_id, "kind": kind, "account_name": account_name,
+                "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
+                "observed_at_utc": event_time, "order_state": order_state,
+                "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
+                "execution_quantity": execution_quantity, "execution_operation": execution_operation,
+                "price": None if event["price"] is None else self._num(event["price"]),
+                "average_fill_price": None if event["average_fill_price"] is None else self._num(event["average_fill_price"]),
+                "limit_price": None if event["limit_price"] is None else self._num(event["limit_price"]),
+                "stop_price": None if event["stop_price"] is None else self._num(event["stop_price"]),
+                "received_at": self.clock(),
+            }
+            if self._readback_journal is not None:
+                try:
+                    receipt = self._readback_journal.record(
+                        account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
+                except (ReadbackStorageError, ValueError):
+                    # No acknowledgement before durable commit. Hide all current
+                    # observations until a new valid snapshot arrives.
+                    self._snapshot = None
+                    self.status()
+                    raise
+                if receipt == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+            elif event_id in self._seen_account_event_ids:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+            if len(self._account_events) == self._account_events.maxlen:
+                expired = self._account_events.popleft()
+                self._seen_account_event_ids.discard(expired["event_id"])
+            self._account_events.append(clean)
+            self._seen_account_event_ids.add(event_id)
+            return {"accepted": True, "status": "READBACK_ONLY", "execution_authorized": False}
+
+    def status(self):
+        with self._lock:
+            profile = dict(self._profile) if self._profile else None
+            snap = dict(self._snapshot) if self._snapshot else None
+            age = None if not snap else max(0.0, self.clock() - snap["received_at"])
+            fresh = self._fresh(snap)
+            if not fresh:
+                self._snapshot = None
+                self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
+            usage = {
+                "status": "PARTIAL_READBACK_ONLY" if fresh else "UNAVAILABLE",
+                "fresh_snapshot": fresh,
+                "open_position_count": len(snap.get("positions", [])) if fresh else None,
+                "working_order_count": len(snap.get("open_orders", [])) if fresh else None,
+                "current_session_execution_count": snap.get("execution_count") if fresh else None,
+                "execution_history_scope": "CURRENT_NINJATRADER_SESSION_ONLY" if fresh else "UNAVAILABLE",
+                "simulation_connection_mode_verified": bool(fresh and snap.get("connection_mode") == "Simulation"),
+                "reported_metrics": [
+                    field for field in (
+                        "cash", "net_liquidation", "unrealized_pnl", "realized_pnl",
+                        "gross_realized_pnl", "buying_power",
+                        "initial_margin", "maintenance_margin", "intraday_margin",
+                        "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
+                    ) if fresh and snap.get(field) is not None
+                ],
+                "missing_for_full_verification": [
+                    "daily_realized_pnl_and_mffu_session_reset_alignment",
+                    "high_water_equity_and_current_mll_floor",
+                    "firm_qualified_available_margin",
+                    "per_contract_margin_and_product_eligibility",
+                    "broker_orders_and_executions_reconciled_to_icarus_ledger",
+                    "exact_account_rules_and_portfolio_wide_usage",
+                    "complete_execution_history_and_reconciliation_to_icarus_strategy_ledger",
+                ],
+                "full_account_usage_verified": False,
+                "execution_authorized": False,
+            }
+            return {
+                "schema_version": "icarus.mffu-bridge-status/1",
+                "provider": "My Funded Futures",
+                "platform": "NinjaTrader Desktop",
+                "profile": profile,
+                "connection_status": "CONNECTED_SIMULATED" if fresh else "DISCONNECTED_OR_STALE",
+                "account": snap if fresh else None,
+                "account_usage_verification": usage,
+                "account_identity_verified_by_firm": False,
+                "owner_attestation_required": True,
+                "policy_status": "UNVERIFIED",
+                "public_rule_preview": resolve_mffu_program(profile),
+                "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
+                "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
+                "strategy_intent_count": len(self._observed_intents) if fresh else 0,
+                "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
+                "account_lifecycle_events_are_readback_only": True,
+                "readback_comparison": compare_readback(self._account_events) if fresh else None,
+                "durable_lifecycle_receipts_configured": self._readback_journal is not None,
+                "last_account_lifecycle_event": ({
+                    key: self._account_events[-1][key] for key in (
+                        "event_id", "kind", "instrument", "order_id", "execution_id",
+                        "observed_at_utc", "order_state", "action", "order_type",
+                        "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
+                    )
+                } if fresh and self._account_events else None),
+                "last_strategy_intent": ({
+                    **{key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")},
+                    "preflight_status": self._observed_intents[-1]["preflight"]["status"],
+                    "preflight_blockers": list(self._observed_intents[-1]["preflight"]["blockers"]),
+                    "projected_exposure": self._observed_intents[-1]["preflight"]["projected_exposure"],
+                } if fresh and self._observed_intents else None),
+                "strategy_intents_are_proposals_only": True,
+                "per_contract_margin_verified": False,
+                "asset_eligibility_filter_active": False,
+                "execution_authorized": False,
+                "armed": False,
+                "new_intents_blocked": True,
+                "freshness_seconds": age,
+                "order_route": "NOT_IMPLEMENTED",
+                "blockers": ["MFFU_ACCOUNT_RULE_PROFILE_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "ORDER_ROUTE_NOT_QUALIFIED", "PER_CONTRACT_MARGIN_AND_ASSET_ELIGIBILITY_UNVERIFIED"],
+            }
+
+    def commands(self, token):
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid or expired bridge session")
+            # No order can be returned until an exact MFFU account profile and
+            # the broker route are source-verified and qualified.
+            return {"commands": [], "execution_authorized": False, "orders_blocked": True,
+                    "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED"}
+
+    def close(self):
+        with self._lock:
+            self._pairing.clear()
+            self._tokens.clear()
+            self._commands.clear()
+            self._clear_observed_intents()
+            self._account_events.clear()
+            self._seen_account_event_ids.clear()
+            self._snapshot = None
+            self._profile = None
+            self._armed = False
+            self._arm_receipt = None
