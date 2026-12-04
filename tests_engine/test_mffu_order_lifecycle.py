@@ -42,3 +42,12 @@ def test_mffu_panel_shows_public_instrument_preview_and_latest_preflight_blocker
     assert "bridge.last_strategy_intent" in source
     assert "proposal.preflight_blockers" in source
     assert "Last strategy proposal · orders remain blocked" in source
+
+
+
+def test_mffu_pairing_is_local_loopback_only():
+    ui = Path(__file__).resolve().parents[1] / "icarus_engine" / "connections-ui.js"
+    source = ui.read_text(encoding="utf-8")
+
+    assert "['localhost','127.0.0.1','::1'].includes(host)" in source
+    assert "hosted dashboards cannot pair with the NinjaTrader loopback AddOn." in source
