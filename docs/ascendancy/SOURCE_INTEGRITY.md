@@ -21,7 +21,7 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **732 files and 194,913 lines**, with per-package
+deterministic pass over **732 files and 194,962 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
@@ -30,15 +30,15 @@ coverage printed as evidence that nothing was skipped.
 | `icarus_agent` | 3 | 0 | 80 |
 | `icarus_bridge` | 13 | 0 | 3,792 |
 | `icarus_control` | 5 | 0 | 981 |
-| `icarus_engine` | 303 | 36 | 104,443 |
+| `icarus_engine` | 303 | 36 | 104,451 |
 | `icarus_futures` | 9 | 0 | 2,752 |
 | `icarus_mobile_gateway` | 9 | 0 | 1,336 |
-| `icarus_plant` | 10 | 0 | 1,423 |
+| `icarus_plant` | 10 | 0 | 1,425 |
 | `studies` | 2 | 0 | 218 |
 | `tests` | 6 | 0 | 1,179 |
-| `tests_engine` | 324 | 0 | 76,200 |
+| `tests_engine` | 324 | 0 | 76,239 |
 | `tools` | 11 | 0 | 2,235 |
-| **total** | **696** | **36** | **194,913** |
+| **total** | **696** | **36** | **194,962** |
 
 That table is the output of `--print-coverage`, not a transcription: it drifted
 twice while it was typed by hand, which is exactly what a truth contract must
@@ -161,6 +161,11 @@ python -m icarus_engine.source_integrity --root <dir>
 `--check` also fails when JavaScript files exist but were not verified, because
 a gate that silently skips a language is not a gate. `--no-js` is the explicit
 way to accept that gap on a machine without Node.
+
+The ledger and the vendored exemption are keyed to repository-root paths, so
+`--root <subdir>` measures a subtree cleanly but cannot be judged against them:
+its ceiling keys and its exemption paths will not match. Run from the root to
+judge a change.
 
 The JSON report contains the summary, per-package coverage, every file with
 its SHA-256 and line count, and every finding. `digest()` is a stable hash of

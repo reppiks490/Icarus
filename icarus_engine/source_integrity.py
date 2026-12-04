@@ -1547,7 +1547,15 @@ def build_parser() -> argparse.ArgumentParser:
         prog="python -m icarus_engine.source_integrity",
         description="Scan every ICARUS source file and enforce the integrity contract.",
     )
-    parser.add_argument("--root", default=None, help="project root (default: repository root)")
+    parser.add_argument(
+        "--root",
+        default=None,
+        help=(
+            "project root (default: repository root); the ledger and the vendored "
+            "exemption are repository-root-relative, so a subtree measures cleanly "
+            "but cannot be judged against them"
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="emit the full JSON report")
     parser.add_argument("--check", action="store_true", help="exit 1 when not conformant")
     parser.add_argument(

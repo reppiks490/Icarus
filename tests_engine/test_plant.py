@@ -706,3 +706,42 @@ def test_plant_status_reports_a_corrupt_status_record(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["degraded"] == ["status_record"]
     assert "JSONDecodeError" in payload["failures"]["status_record"]["error"]
+
+
+def test_supervisor_loop_records_a_failed_status_write(tmp_path, monkeypatch):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    attempts = {"loops": 0}
+
+    def failing_write(_root, _payload):
+        raise OSError("disk full")
+
+    def fake_sleep(_seconds):
+        attempts["loops"] += 1
+        plant._stop = True
+
+    monkeypatch.setattr(supervisor_mod, "ingest_drop", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod, "ingest_downloads", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod, "write_status", failing_write)
+    monkeypatch.setattr(supervisor_mod.time, "sleep", fake_sleep)
+    plant.loop(poll=0.0)
+
+    failure = plant.failures["write_status"]
+    assert failure["ok"] is False
+    assert failure["count"] == 1
+    assert failure["error"] == "OSError: disk full"
+
+
+def test_plant_status_treats_a_non_object_record_as_unreadable(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "status.json").write_text("[]", encoding="utf-8")
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["status_record"]
+    assert "not an object" in payload["failures"]["status_record"]["error"]

@@ -343,7 +343,9 @@ def persisted_failures(root: str) -> Dict[str, Dict[str, object]]:
             payload = json.load(fh)
     except (OSError, ValueError) as exc:
         return _unreadable_record(exc)
-    failures = payload.get("failures") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict):
+        return _unreadable_record(ValueError("status record is not an object"))
+    failures = payload.get("failures")
     if failures is None:
         # A payload from before failure tracking existed: nothing recorded.
         return {}
