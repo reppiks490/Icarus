@@ -261,8 +261,8 @@
   mffuPair.addEventListener('click',async()=>{
     if(busy)return;
     const host=globalThis.location?.hostname?.toLowerCase();
-    if(!['localhost','127.0.0.1','::1'].includes(host)) {
-      mffuPairCode.textContent='Open the MFFU-enabled ICARUS connections panel locally on the account owner’s computer; hosted dashboards cannot pair with the NinjaTrader loopback AddOn.';
+    if(globalThis.location?.protocol!=='http:'||!['localhost','127.0.0.1'].includes(host)) {
+      mffuPairCode.textContent='Open the MFFU-enabled ICARUS connections panel on the account owner’s local HTTP loopback server; hosted, HTTPS, or non-loopback dashboards cannot pair with the NinjaTrader AddOn.';
       return;
     }
     const selected=firms.find(x=>x.id===firm.value), p=selected?.account_types?.[Number(program.value)];
