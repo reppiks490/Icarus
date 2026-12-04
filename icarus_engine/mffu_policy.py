@@ -161,6 +161,7 @@ def resolve_mffu_program(profile: dict | None) -> dict:
             "same_price_order_manipulation_allowed": False,
             "hedging_allowed": False,
             "copy_trading_other_traders_allowed": False,
+            "cross_account_collaboration_allowed": False,
             "shared_device_allowed": False,
         },
         "session_timezone": "America/New_York",
