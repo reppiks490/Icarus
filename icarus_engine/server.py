@@ -298,7 +298,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         account_connections = None
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
-        mffu_bridge = MffuBridge()
+        from .mffu_readback_journal import ReadbackStorageError
+        mffu_bridge = MffuBridge(readback_root=port.base_dir or os.getcwd())
     except (ImportError, OSError, ValueError):
         mffu_bridge = None
     if mffu_bridge is not None:
@@ -2470,6 +2471,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                         else:
                             result = mffu_bridge.ingest_event(token, bridge_body)
                     return self._json(200, result)
+                except ReadbackStorageError:
+                    return self._json(503, {"detail": "MFFU lifecycle receipt storage unavailable", "execution_authorized": False})
                 except PermissionError:
                     return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
                 except (ValueError, TypeError, OverflowError):
