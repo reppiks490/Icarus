@@ -152,6 +152,27 @@ def test_intent_sink_failure_latches_pause_and_does_not_retry_implicitly():
     assert runner._strategy_intent_sink_failure.startswith("RuntimeError:")
 
 
+def test_intent_sink_rejection_result_latches_pause_and_does_not_retry_implicitly():
+    calls = []
+
+    def reject(record):
+        calls.append(record)
+        return {"accepted": False, "reason": "durable store unavailable"}
+
+    runner = _runner_for_intent_capture(reject)
+    runner.set_strategy_intent_sink(reject)
+    runner._capture_live_strategy_intents = True
+    intent = {"method": "entry", "args": {"id": "Long", "direction": 1, "qty": 1}}
+    runner._on_strategy_order_intent(intent)
+    runner._on_strategy_order_intent(intent)
+
+    assert len(calls) == 1
+    assert runner.paused is True
+    assert runner.strat.paused is True
+    assert "delivery failed" in runner.runtime_error
+    assert runner._strategy_intent_sink_failure.startswith("RuntimeError: intent sink rejected")
+
+
 def test_portfolio_intent_sink_attaches_to_existing_and_future_runners(monkeypatch):
     from icarus_engine import runtime as runtime_module
     from icarus_engine.assets import resolve

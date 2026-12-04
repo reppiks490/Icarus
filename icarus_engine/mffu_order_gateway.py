@@ -41,7 +41,7 @@ _COMMAND_STATES = {
 }
 _EVENTS = {"ORDER_ACK", "ORDER_REJECT", "ORDER_UPDATE", "EXECUTION_ADD", "EXECUTION_UPDATE", "EXECUTION_REMOVE"}
 _LIMITS = {"commands": 25_000, "broker_events": 100_000, "executions": 100_000,
-           "reconciliation_receipts": 10_000}
+           "reconciliation_receipts": 10_000, "strategy_intents": 100_000}
 _ORDER_TYPES = {"MARKET", "LIMIT", "STOP_MARKET", "STOP_LIMIT"}
 _MAX_JSON_BYTES = 16_384
 
@@ -66,6 +66,42 @@ def _positive_int(value: Any, field: str) -> int:
     if type(value) is not int or value <= 0:
         raise ValueError(f"{field} must be a positive integer")
     return value
+
+
+def sanitize_strategy_intent_args(method: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Retain only order-relevant strategy fields; discard comments/unknown keys."""
+    allowed = {
+        "entry": {"id", "direction", "qty", "limit"},
+        "exit": {"id", "from_entry", "qty", "profit", "loss", "limit", "stop"},
+        "close": {"entry_id"},
+        "cancel": {"id"},
+        "cancel_pending_entries": {"entry_ids"},
+    }
+    if method not in allowed or not isinstance(args, dict):
+        raise ValueError("unsupported strategy intent arguments")
+    safe = {key: args[key] for key in allowed[method] if key in args}
+    for key in ("id", "from_entry", "entry_id"):
+        if key in safe:
+            _required_text(safe[key], key, 128)
+            if any(ord(char) < 32 for char in safe[key]):
+                raise ValueError(f"strategy {key} contains a control character")
+    if "direction" in safe and (type(safe["direction"]) is not int or safe["direction"] not in {-1, 1}):
+        raise ValueError("strategy direction must be -1 or 1")
+    if "qty" in safe and safe["qty"] is not None:
+        _positive_int(safe["qty"], "qty")
+    for key in ("limit", "stop", "profit", "loss"):
+        if key in safe and safe[key] is not None:
+            value = safe[key]
+            if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"strategy {key} must be finite and positive")
+    if "entry_ids" in safe:
+        ids = safe["entry_ids"]
+        if (not isinstance(ids, list) or len(ids) > 256
+                or any(not isinstance(item, str) or not item.strip() or len(item) > 128
+                       or any(ord(char) < 32 for char in item) for item in ids)):
+            raise ValueError("strategy entry_ids are invalid")
+        safe["entry_ids"] = sorted(set(item.strip() for item in ids))
+    return safe
 
 
 class MffuOrderGateway:
@@ -134,15 +170,24 @@ class MffuOrderGateway:
                     ledger_sha256 TEXT NOT NULL,
                     reconciled_at REAL NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS strategy_intents (
+                    intent_id TEXT PRIMARY KEY,
+                    account_name TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    received_at REAL NOT NULL
+                );
                 """
             )
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self.path, timeout=10, isolation_level="IMMEDIATE")
+    def _connect(self, *, timeout: float = 10.0) -> Iterator[sqlite3.Connection]:
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("SQLite timeout must be finite and positive")
+        db = sqlite3.connect(self.path, timeout=timeout, isolation_level="IMMEDIATE")
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA busy_timeout=10000")
+        db.execute(f"PRAGMA busy_timeout={int(timeout * 1000)}")
         try:
             yield db
             if db.in_transaction:
@@ -591,6 +636,60 @@ class MffuOrderGateway:
                 "strategy_ledger_authoritative": False,
                 "execution_authorized": False,
             }
+
+    def record_strategy_intent(
+        self, *, intent_id: str, account_name: str, proposal: dict[str, Any],
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        """Durably record an account-scoped proposal as blocked evidence only."""
+        intent = _required_text(intent_id, "intent_id", 256)
+        account = _required_text(account_name, "account_name")
+        proposal_fields = {
+            "schema_version", "intent_id", "sequence", "source", "asset", "bar_index",
+            "bar_ts", "method", "args", "status", "execution_authorized",
+        }
+        if (not isinstance(proposal, dict) or set(proposal) != proposal_fields
+                or proposal.get("schema_version") != "icarus.strategy-order-intent/1"
+                or proposal.get("intent_id") != intent
+                or type(proposal.get("sequence")) is not int or proposal["sequence"] < 1
+                or proposal.get("source") not in {"PulseStrategy", "ICARUS_ADMIN"}
+                or proposal.get("method") not in {"entry", "exit", "close", "cancel", "cancel_pending_entries"}
+                or not isinstance(proposal.get("asset"), str)
+                or not proposal["asset"].strip() or len(proposal["asset"]) > 64
+                or any(ord(char) < 32 for char in proposal["asset"])
+                or proposal["asset"] != proposal["asset"].upper()
+                or type(proposal.get("bar_index")) is not int or proposal["bar_index"] < -1
+                or (proposal.get("bar_ts") is not None
+                    and (type(proposal["bar_ts"]) is not int or proposal["bar_ts"] <= 0))
+                or not isinstance(proposal.get("args"), dict) or len(proposal["args"]) > 32
+                or any(not isinstance(key, str) or len(key) > 64 for key in proposal["args"])):
+            raise ValueError("strategy proposal identity is invalid")
+        if proposal.get("execution_authorized") is not False or proposal.get("status") != "OBSERVED_ONLY_BLOCKED":
+            raise GatewayDisabled("strategy proposals must remain blocked and unauthorized")
+        incoming_args = _canonical(proposal["args"])
+        if len(incoming_args.encode("utf-8")) > 8192:
+            raise ValueError("strategy proposal arguments exceed the durable size limit")
+        sanitized = dict(proposal, args=sanitize_strategy_intent_args(proposal["method"], proposal["args"]))
+        payload = _canonical(sanitized)
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        received = time.time() if now is None else now
+        if type(received) not in (int, float) or not math.isfinite(received):
+            raise ValueError("invalid strategy proposal timestamp")
+        # Strategy observers run synchronously on the portfolio thread. Bound
+        # lock wait tightly so a competing SQLite writer cannot stall a bar.
+        with self._connect(timeout=0.1) as db:
+            db.execute("BEGIN IMMEDIATE")
+            prior = db.execute("SELECT * FROM strategy_intents WHERE intent_id=?", (intent,)).fetchone()
+            if prior:
+                if prior["account_name"] != account or prior["payload_sha256"] != digest:
+                    raise IdentityConflict("strategy intent ID was reused with different account or content")
+                return {"intent_id": intent, "duplicate": True, "authoritative": False}
+            self._ensure_capacity(db, "strategy_intents")
+            db.execute(
+                "INSERT INTO strategy_intents VALUES(?,?,?,?,?)",
+                (intent, account, payload, digest, float(received)),
+            )
+        return {"intent_id": intent, "duplicate": False, "authoritative": False}
 
     def record_comparison_receipt(
         self, *, receipt_id: str, account_name: str, source_revision: str,

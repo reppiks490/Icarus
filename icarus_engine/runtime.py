@@ -749,7 +749,12 @@ class AssetRunner:
             "execution_authorized": False,
         }
         try:
-            sink(record)
+            result = sink(record)
+            if isinstance(result, dict) and result.get("accepted") is False:
+                reason = result.get("reason")
+                if not isinstance(reason, str) or not reason:
+                    reason = "intent sink rejected the proposal"
+                raise RuntimeError(f"intent sink rejected: {reason[:96]}")
         except Exception as exc:
             self._strategy_intent_sink_failure = f"{type(exc).__name__}: {exc}"
             self.runtime_error = f"{self.symbol}: strategy intent delivery failed; external orders must remain disarmed"

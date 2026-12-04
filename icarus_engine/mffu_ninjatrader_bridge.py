@@ -7,7 +7,8 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
-from .mffu_order_gateway import MffuOrderGateway
+from .mffu_order_gateway import (GatewayError, IdentityConflict, MffuOrderGateway,
+                                 sanitize_strategy_intent_args)
 from collections import deque
 import hashlib
 import hmac
@@ -39,6 +40,7 @@ class MffuBridge:
         self._tokens = {}
         self._profile = None
         self._snapshot = None
+        self._session_generation = 0
         self._commands = deque(maxlen=64)
         self._observed_intents = deque(maxlen=64)
         self._seen_intent_ids = set()
@@ -97,6 +99,7 @@ class MffuBridge:
             # pairing invalidates old tokens so two AddOns cannot race the snapshot.
             self._tokens.clear()
             self._pairing.clear()
+            self._session_generation += 1
             token = secrets.token_urlsafe(32)
             self._tokens[hashlib.sha256(token.encode()).hexdigest()] = (now + 86400, entry[1])
             self._profile = entry[1]
@@ -151,11 +154,8 @@ class MffuBridge:
             fresh = bool(snap and snap["connected"] and self.clock() - snap["received_at"] <= 5)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
-            if intent_id in self._seen_intent_ids:
-                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
-            if len(self._observed_intents) == self._observed_intents.maxlen:
-                expired = self._observed_intents.popleft()
-                self._seen_intent_ids.discard(expired["intent_id"])
+            profile = dict(self._profile)
+            generation = self._session_generation
             if method == "entry":
                 direction = intent["args"].get("direction")
                 side = "long" if type(direction) is int and direction == 1 else (
@@ -186,17 +186,58 @@ class MffuBridge:
                     "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
                     "projected_exposure": None,
                 }
+            try:
+                safe_args = sanitize_strategy_intent_args(method, json.loads(encoded))
+            except (TypeError, ValueError, OverflowError):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS",
+                        "execution_authorized": False}
             normalized = {
                 "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
                 "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
-                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "method": method, "args": safe_args, "received_at": self.clock(),
                 "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
                 "execution_authorized": False,
             }
-            self._observed_intents.append(normalized)
-            self._seen_intent_ids.add(intent_id)
+            gateway = self._order_gateway
+            account_name = profile["account_name"]
+        if gateway is None:
+            return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                    "execution_authorized": False}
+        durable_proposal = {
+            "schema_version": "icarus.strategy-order-intent/1",
+            "intent_id": intent_id, "sequence": intent["sequence"],
+            "source": source, "asset": asset, "bar_index": intent["bar_index"],
+            "bar_ts": bar_ts, "method": method, "args": safe_args,
+            "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+        }
+        try:
+            durable = gateway.record_strategy_intent(
+                intent_id=intent_id, account_name=account_name,
+                proposal=durable_proposal, now=normalized["received_at"],
+            )
+        except IdentityConflict:
+            return {"accepted": False, "reason": "STRATEGY_INTENT_ID_CONFLICT",
+                    "execution_authorized": False}
+        except (GatewayError, OSError, ValueError, sqlite3.Error):
+            return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                    "execution_authorized": False}
+        with self._lock:
+            current = self._snapshot
+            still_fresh = bool(current and current["connected"]
+                               and self.clock() - current["received_at"] <= 5)
+            if (generation != self._session_generation or self._profile != profile
+                    or not still_fresh):
+                return {"accepted": False, "reason": "MFFU_SESSION_CHANGED_DURING_INTENT_PERSISTENCE",
+                        "execution_authorized": False}
+            if intent_id not in self._seen_intent_ids:
+                if len(self._observed_intents) == self._observed_intents.maxlen:
+                    expired = self._observed_intents.popleft()
+                    self._seen_intent_ids.discard(expired["intent_id"])
+                self._observed_intents.append(normalized)
+                self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
-                    "execution_authorized": False, "orders_blocked": True}
+                    "duplicate": durable["duplicate"], "execution_authorized": False,
+                    "orders_blocked": True}
 
     def _clear_observed_intents(self):
         self._observed_intents.clear()
@@ -213,6 +254,7 @@ class MffuBridge:
         self._lifecycle_last_event_time = None
 
     def _invalidate_account_session(self, reason):
+        self._session_generation += 1
         self._tokens.clear()
         self._snapshot = None
         self._clear_observed_intents()
@@ -606,6 +648,7 @@ class MffuBridge:
 
     def close(self):
         with self._lock:
+            self._session_generation += 1
             self._pairing.clear()
             self._tokens.clear()
             self._commands.clear()
