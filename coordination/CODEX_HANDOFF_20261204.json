@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-codex-handoff-v1",
-  "generated_at_utc": "2026-12-04T17:45:00Z",
+  "generated_at_utc": "2026-12-04T23:55:00Z",
   "owner": "Codebuff (Freebuff)",
   "sessions": [
     "freebuff-20261204-whole-system-certification"
   ],
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
-  "head_note": "Evidence head at generation. Documentation commits 6cf086d9, 3aa49548, and ecfa3377 are recorded separately; the correction commit publishing this manifest is later. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
+  "head_note": "Evidence head at generation. Documentation commits 6cf086d9, 3aa49548, and ecfa3377 are recorded separately; the correction commit publishing this manifest is later. The full-suite receipt at documentation head f15b8d7f is in verification.full_suite. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
   "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
   "parent": "bc667676fdd61b38185125a7873456b0df04df05",
   "integration_start": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
@@ -198,11 +198,33 @@
       "policy": "only transient TimeoutExpired/OSError with a valid local source is retried; deterministic source/observation inconclusives keep their identity"
     },
     "full_suite": {
-      "revision": "current branch tip (not run); code head 7e1dae47; code-push evidence head 5782ec4c",
-      "status": "not rerun end-to-end",
-      "last_no_maxfail_attempt": "killed externally at 93%; no pytest summary",
-      "unsummarized_lines": 48,
-      "counted_as_code_failures": false,
+      "revision": "f15b8d7fd692b0fafd8612a78520e567abf1cb4e (full-suite receipt head; then-pushed documentation head; correction publishing this manifest is later); certified code head 7e1dae47; code-push evidence head 5782ec4c",
+      "command": "TZ=UTC python -m pytest tests_engine tests -q -o addopts=\"\" -p no:cacheprovider -rEf --durations=20 --continue-on-collection-errors",
+      "environment": "Python 3.11.9, pytest 9.2.0, Node v26.13.0, TZ=UTC, Chromium available; CI-primary 3.11, not the Python 3.10 restart target; mobile/npm CI not run",
+      "status": "run end-to-end, not green",
+      "result": "4559 passed / 170 skipped / 113 subtests passed / 3 failed in 7420.20s (2:03:40); exit 1",
+      "no_maxfail": true,
+      "caused_by_session_changes": false,
+      "failures": [
+        {
+          "test": "tests_engine/test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers",
+          "classification": "intermittent/load-sensitive, not a deterministic regression",
+          "detail": "Full-run 14s Playwright wait for the chart deadline message timed out; passed 4/4 isolated runs here (32.57s, 33.39s, 27.45s, 31.34s), and an independent rerun observed 1 failure in 5 additional isolated runs."
+        },
+        {
+          "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
+          "classification": "environment-only",
+          "detail": "Directory symlink creation fails with OSError WinError 1314 on this Windows host without privilege; deterministic before the product assertion."
+        },
+        {
+          "test": "tests_engine/test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts",
+          "classification": "pre-existing timing race, not environment-only",
+          "detail": "15ms minimum observed start gap against a 30ms threshold; 4/10 isolated failures, with an independent run seeing 0.0ms. The client reserves slots under a lock, but the test timestamps urlopen calls after the lock is released; actual-start versus reservation contract remains unresolved. Neither file was changed by this session."
+        }
+      ],
+      "test_isolation_outlier": "One tests_engine/test_workspace_api.py teardown took 2227s (~30% of wall time); test-isolation defect, not a product assertion failure, but it can load the host and destabilize later browser tests.",
+      "scope_note": "The five session commits changed icarus_engine/server.py only in native-validation construction and the admin validation endpoint; none of the failures exercises those hunks, and the failure files have no diff from bc667676 to HEAD.",
+      "prior_no_maxfail_attempt": "killed externally at 93%; no pytest summary; its 48 unsummarized FAILED/ERROR lines are not counted as code failures",
       "historical_committed_record": {
         "revision": "0c452653",
         "result": "4461 passed / 157 skipped / 2 failed / 113 subtests in 4107.92s",
@@ -212,20 +234,38 @@
   },
   "known_failures": [
     {
-      "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
-      "status": "unverified, environment-blocked",
-      "cause": "Windows directory symlink creation fails without privilege (WinError 1314)"
+      "test": "tests_engine/test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers",
+      "status": "intermittent, not reproduced in this lane's isolated runs",
+      "cause": "full-run 14s wait timed out; 4/4 isolated passes here; independent rerun observed 1 failure in 5 additional isolated runs",
+      "session_diff": "none"
     },
     {
-      "surface": "full suite",
-      "status": "not run end-to-end at the current branch tip (code head 7e1dae47; code-push evidence head 5782ec4c)",
-      "cause": "the prior no-maxfail attempt was killed at 93% with no summary; time/risk prevented a safe rerun"
+      "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
+      "status": "environment-blocked, deterministic",
+      "cause": "Windows directory symlink creation fails without privilege (WinError 1314)",
+      "session_diff": "none"
+    },
+    {
+      "test": "tests_engine/test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts",
+      "status": "pre-existing timing race, unresolved",
+      "cause": "15ms minimum observed start gap against a 30ms threshold; 4/10 isolated failures, independent run saw 0.0ms; client reserves under lock but test timestamps urlopen after release, so actual-start versus reservation contract is unresolved",
+      "session_diff": "none"
+    },
+    {
+      "test": "tests_engine/test_workspace_api.py teardown",
+      "status": "test-isolation outlier, not a product assertion failure",
+      "cause": "one teardown took 2227s (~30% of suite wall time) and can load later browser tests",
+      "session_diff": "none"
     }
   ],
   "blockers": [
     "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; coordination records are LOCAL_MIRROR_ONLY and must be relayed by a writer with access.",
     "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
-    "The full suite was not rerun end-to-end at the current branch tip (code head 7e1dae47); focused, tail, and historical evidence only.",
+    "The full suite is not green: at f15b8d7f it produced 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s, exit 1.",
+    "The full suite ran on Python 3.11.9 (CI primary), not the Python 3.10 restart target, and did not include the mobile/npm CI job.",
+    "The dashboard browser deadline test is intermittent: full-run timeout, 4/4 isolated passes here, independent 1/5 failures. It needs deterministic diagnosis, not a wider timeout.",
+    "The Yahoo pacing test is a pre-existing unresolved timing race: 4/10 isolated failures, 15ms/0.0ms minimum gaps; decide actual-start versus reservation contract before changing the assertion.",
+    "One tests_engine/test_workspace_api.py teardown took 2227s; investigate the test-isolation defect separately.",
     "The Windows symlink fixture cannot run on this host without privilege (WinError 1314).",
     "The retry regression's second attempt uses a test-only 30s window; it proves attempt identity/admission, not immunity of the public 5s ceiling.",
     "No merge authority is implied. main advanced externally from 140d08b6 to 18ba53a4; re-check heads before integration."
@@ -248,12 +288,20 @@
       "finding": "The durable record still named a7bff05e/6f2607ea as the remote head.",
       "fix": "Named 7e1dae47 as the certified code head and 5782ec4c as the final metadata commit.",
       "commit": "5782ec4c"
+    },
+    {
+      "pass": 4,
+      "finding": "The handoff still claimed the full suite had not been run; the browser and Yahoo failures were unrecorded, and the symlink fixture was the only listed failure.",
+      "fix": "Recorded the f15b8d7f full-suite receipt, the three-way failure taxonomy, the 2227s teardown outlier, and the Python 3.11/mobile scope in the Markdown, manifest, bus summary, and HANDOFF_LOG.",
+      "commit": "documentation-only correction publishing this record (not self-listed)"
     }
   ],
   "next_actions": [
     "git fetch origin and verify the remote ref, the five session code commits, and the three documented documentation commits; resolve HEAD for the publishing correction.",
-    "Run the documented full suite at the current branch tip (code head 7e1dae47; code-push evidence head 5782ec4c) without --maxfail in a Python 3.10 + tzdata + Chromium environment; record the exact summary and exit status.",
+    "Review the f15b8d7f full-suite receipt (4559 passed / 170 skipped / 113 subtests / 3 failed, exit 1). If Python 3.10 or mobile certification is required, run it separately; do not count a focused pass as a full-suite pass or call the branch green.",
     "Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.",
+    "Resolve the Yahoo pacing contract (actual request starts versus reservation order) and make the dashboard browser deadline test deterministic; do not weaken either assertion to force green.",
+    "Investigate the 2227s tests_engine/test_workspace_api.py teardown outlier; it can load the host and destabilize later browser tests.",
     "Read and revalidate the local mirror; relay the COMPLETE/HANDOFF records only if the canonical bus writer is available.",
     "Review 7e1dae47 specifically: attempt identity, transient-only policy, _claim stage guard, and the forced-timeout regression. Do not revert to a7bff05e's test-level retry.",
     "Do not merge, arm live brokers, bypass gates, read credentials, call providers, or restart the runtime without owner authorization."
@@ -264,7 +312,7 @@
     "pushed_range_at_generation": "e5ef4b9f..ecfa3377",
     "resolve": "The actual branch tip is the commit publishing this manifest; use git rev-parse HEAD.",
     "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
-    "state": "stopped; branch pushed; worktree clean; no merge",
+    "state": "stopped; branch pushed; worktree clean; unmerged; full suite run at f15b8d7f and not green",
     "resume_only_if": [
       "the full suite is run clean at the head",
       "the symlink fixture is resolved or formally waived",

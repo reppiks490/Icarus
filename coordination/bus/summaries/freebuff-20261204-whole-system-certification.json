@@ -2,10 +2,11 @@
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261204-whole-system-certification",
   "completed_at_utc": "2026-12-04T17:14:46Z",
+  "updated_at_utc": "2026-12-04T23:55:00Z",
   "result": "complete",
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "publication_channel": "LOCAL_MIRROR_ONLY",
-  "goal_result": "Completed and pushed the load-tolerant whole-system certification pass at 6f2607ea, a7bff05e, and 7e1dae47. Native validation has independent git-source and worker budgets, the synchronous admin cycle is bounded to one candidate, workspace independence proofs use host-tolerant windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry and all 7 shipped package surfaces. The validator issues a fresh attempt identity only for a transient worker timeout with a valid local source, so a timeout is retried while deterministic inconclusives are not; a forced-timeout regression creates a second run and reaches SMOKE_NULLS, and the dedicated timeout test still asserts the timeout contract. Execution remains research/paper only with execution_authorized=false.",
+  "goal_result": "Completed and pushed the load-tolerant whole-system certification pass at 6f2607ea, a7bff05e, and 7e1dae47. Native validation has independent git-source and worker budgets, the synchronous admin cycle is bounded to one candidate, workspace independence proofs use host-tolerant windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry and all 7 shipped package surfaces. The validator issues a fresh attempt identity only for a transient worker timeout with a valid local source, so a timeout is retried while deterministic inconclusives are not; a forced-timeout regression creates a second run and reaches SMOKE_NULLS, and the dedicated timeout test still asserts the timeout contract. Execution remains research/paper only with execution_authorized=false. A full-suite run at f15b8d7f then produced 4559 passed / 170 skipped / 113 subtests / 3 failed (exit 1); none of the failures traces to this session's changes.",
   "evidence": [
     "Code commits 6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61, a7bff05e8281cf79710a11353fe38f711a78dfaa, 97f8e9ab1b1726b9611f5285c3fbbb5995d560d1, 7e1dae47fc425fac336a828dc365fec829b14960, and 5782ec4c46d97691fee7b306952322b39e7e78bc pushed non-force to origin/freebuff/icarus-integration-cross-agent-handoff as the 28-commit code-push range e5ef4b9f..5782ec4c; certified code head 7e1dae47. Later documentation commits are not self-listed; resolve the branch tip with git rev-parse HEAD.",
     "Codex handoff documentation commits 6cf086d9, 3aa49548, and ecfa3377; the correction commit publishing this record is later; resolve the branch tip with git rev-parse HEAD.",
@@ -13,13 +14,17 @@
     "Deterministic regression: a forced INCONCLUSIVE is followed by a PASS with a new run identity, run_count 2, and candidate stage SMOKE_NULLS; deterministic source/observation inconclusives keep the original identity and are not retried.",
     "Tail: 293 passed / 1 skipped / 2 failed in 1188.52s; one pre-fix sampler window and one WinError 1314 symlink fixture.",
     "Load caveat recorded: one 177s native run produced 16/18 at the 5s worker ceiling; retry pair 2 passed in 9.66s and the file then passed 18/18.",
-    "No full-suite end-to-end run at the code head 7e1dae47 (evidence head 5782ec4c); the earlier no-maxfail run was killed at 93% with no summary.",
+    "Full suite at f15b8d7f (then-pushed documentation head): 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s (2:03:40), exit 1, no --maxfail, Python 3.11.9 / TZ=UTC / Chromium; not the Python 3.10 restart target, and the mobile/npm CI job was not run.",
+    "Three failures, none caused by this session's changes: the dashboard browser deadline test timed out in the full run and passed 4/4 isolated runs here (an independent rerun saw 1/5 failures); the Windows symlink fixture fails with WinError 1314 and is environment-only; the Yahoo pacing test failed 4/10 isolated runs with 15ms/0.0ms minimum gaps, a pre-existing race in untouched code.",
+    "One tests_engine/test_workspace_api.py teardown took 2227s (~30% of suite wall time); recorded as a test-isolation outlier, not a product assertion failure.",
     "execution_authorized=false; no merge, broker arming, gate bypass, provider call, credential read, restart, or live authority change."
   ],
   "residual_blockers": [
     "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; records are LOCAL_MIRROR_ONLY.",
     "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
-    "The full suite was not rerun end-to-end at the code head 7e1dae47; the branch tip is the publishing commit, so resolve it with git rev-parse HEAD; tail and focused suites are the only evidence.",
+    "The full suite is not green: at f15b8d7f it produced 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s, exit 1; the failures are an intermittent browser deadline test, the environment-only Windows symlink fixture, and a pre-existing Yahoo pacing race.",
+    "The run used Python 3.11.9 (CI primary), not the Python 3.10 restart target, and did not include the mobile/npm CI job.",
+    "The browser deadline test needs deterministic diagnosis; the Yahoo actual-start versus reservation contract is unresolved; one 2227s workspace teardown is a test-isolation defect.",
     "tests_engine/test_workspace_research_panels.py cannot create its directory symlink on this Windows host without privilege (WinError 1314); it remains unverified.",
     "No merge to main or live authority change was performed."
   ],

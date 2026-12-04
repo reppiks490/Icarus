@@ -47,7 +47,7 @@ implementation to rely on. Do not cite `a7bff05e` alone as evidence of recovery.
    The [session definition](../../coordination/bus/sessions/freebuff-20261204-whole-system-certification.json)
    is the local session record.
 4. [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T172959Z-handoff-codex.json)
-   in the local mirror.
+   in the local mirror (published before the full-suite run; §6 carries the later receipt).
 5. [HANDOFF_LOG.md](../../HANDOFF_LOG.md) — the chronological work log; the 2026-12-04 entry is the
    short form of this handoff.
 6. [AGENTS.md](../../AGENTS.md) — federation, data-evidence, execution-boundary, and coordination
@@ -70,8 +70,11 @@ without re-reading the canonical repository and the Engine evidence. Absence is 
 | Whole-system census | `icarus-engine doctor` certifies 52 subsystems / 5 agents, unique ids, known owners, required fields, a stable SHA-256, and 7 shipped package surfaces | `icarus_engine/doctor.py`, `tests_engine/test_doctor.py` |
 | Coordination and handoff | Local bus session/COMPLETE/summary and this Codex handoff; canonical bus unavailable | `coordination/bus/`, `coordination/CODEX_HANDOFF_20261204.json` |
 
-The branch is **not fully green**. The full suite was not rerun end-to-end at the final head. §6
-records exactly what was run and §7 records what remains unverified.
+The branch is **not fully green**. The full suite was run end-to-end at `f15b8d7f` without
+`--maxfail`: **4,559 passed / 170 skipped / 113 subtests passed / 3 failed** in 7,420.20s (exit 1).
+None of the three failures traces to this session's changes: one is a Windows symlink-privilege
+fixture, one is an intermittent dashboard browser deadline test, and one is a pre-existing Yahoo
+pacing test race. §6 records the receipt and §7 the limits.
 
 ---
 
@@ -206,6 +209,7 @@ All commands use `python -m pytest -o addopts="" -q -p no:cacheprovider` unless 
 | Python 3.10 restart rehearsal | **2 passed** | `--capture-current` and `--prepare`; 30.16s under load in one run. |
 | `tests_engine/test_doctor.py` | **10 passed** | Census, mutations, pyproject drift. |
 | Tail from `test_workspace_intelligence_panels.py` (14 files; exact command in the manifest) | **293 passed / 1 skipped / 2 failed in 1188.52s** | Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture. |
+| Full suite (`tests_engine tests`) at `f15b8d7f` | **4,559 passed / 170 skipped / 113 subtests / 3 failed in 7,420.20s (2:03:40); exit 1** | Python 3.11.9, pytest 9.2.0, Node 26.13.0, `TZ=UTC`, Chromium available; no `--maxfail`; exact command in the manifest. |
 | Local coordination mirror | **valid; 35 events / 3 sessions / 3 summaries** | `validate` exit 0; `report` exit 0, live CLEAR, lifetime CLEAR (34 events before the Codex handoff event). DATA, SCIENCE, and RELIABILITY are ABSENT in this local mirror; absence is not completion. |
 | `git diff --check` | clean | Worktree clean at the final metadata commit. |
 
@@ -215,32 +219,78 @@ pair passed immediately on retry (9.66s), the file then passed 18/18, and after 
 passed 19/19. The policy now retries only transient timeouts with a valid local source; deterministic
 inconclusives are not retried.
 
-**Full suite.** Not rerun end-to-end at the current branch tip (code head `7e1dae47`; code-push
-evidence head `5782ec4c`). The last no-maxfail attempt was
-killed externally at 93% before pytest printed a summary; its 48 unsummarized FAILED/ERROR lines are
-not counted as code failures. The earlier committed-green-ish record at `0c452653` was **4461
-passed / 157 skipped / 2 failed / 113 subtests** in 4107.92s; it is historical, not evidence for this
-head.
+**Full-suite receipt at the then-pushed documentation head.** At `f15b8d7f`, the repository suite was run
+end-to-end with no `--maxfail`:
+
+```sh
+TZ=UTC python -m pytest tests_engine tests -q -o addopts="" -p no:cacheprovider \
+  -rEf --durations=20 --continue-on-collection-errors
+```
+
+It completed in **7,420.20s (2:03:40)** with **4,559 passed, 170 skipped, 113 subtests passed, and 3
+failed**, exit 1. The environment was Python 3.11.9 / pytest 9.2.0 / Node 26.13.0 with `TZ=UTC` and
+Chromium available. This is the CI-primary 3.11 environment, not the Python 3.10 restart target, and
+the mobile/npm CI job was not run.
+
+The three failures, classified separately:
+
+1. **Intermittent browser deadline test.**
+   `test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers`
+   timed out on its 14s wait for the chart deadline message during the full run. It then passed 4/4
+   isolated runs here (32.57s, 33.39s, 27.45s, 31.34s); an independent rerun observed 1 failure in 5
+   additional isolated runs. This is intermittent/load-sensitive, not a deterministic regression.
+2. **Environment-only symlink fixture.**
+   `test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open`
+   raises `OSError: [WinError 1314]` while creating its directory symlink. It fails deterministically
+   on this Windows host without symlink privilege; it is not a product assertion failure.
+3. **Pre-existing Yahoo pacing race.**
+   `test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts` observed a 15ms
+   minimum gap against a 30ms threshold and failed 4/10 isolated runs (an independent run saw 0.0ms).
+   The client reserves slots under a lock, but the test timestamps `urlopen` calls after that lock is
+   released; the actual-start versus reservation contract remains unresolved. Neither the client nor
+   the test was changed by this session.
+
+The earlier committed record at `0c452653` (**4461 passed / 157 skipped / 2 failed / 113 subtests**
+in 4107.92s) remains historical, not evidence for this head. The old no-maxfail attempt killed at 93%
+remains historical; its 48 unsummarized FAILED/ERROR lines are still not counted as code failures.
 
 ---
 
 ## 7. Known limits and blockers
 
-1. **Full-suite certification is open.** Focused suites and the tail slice are the only evidence at
-   the final head. Do not describe the branch as fully green.
-2. **Windows symlink fixture is unverified.** `tests_engine/test_workspace_research_panels.py`
-   cannot create its directory symlink on this host without privilege (`WinError 1314`). It is an
-   explicit environment limitation, not a passing test.
-3. **Canonical bus is not writable here.** The local mirror is `LOCAL_MIRROR_ONLY`; a writer with
+1. **Full-suite certification is open, not green.** The suite ran at `f15b8d7f`: 4,559 passed / 170
+   skipped / 113 subtests / 3 failed in 7,420.20s, exit 1. Do not describe the branch as fully green.
+   The run used Python 3.11.9 (CI primary), not the Python 3.10 restart target, and did not include
+   the mobile/npm CI job. The 3.10-focused restart tests passed separately. The five session commits
+   changed `icarus_engine/server.py` only in native-validation construction and the admin validation
+   endpoint; none of the three failures exercises those hunks, and the failure files have no diff
+   from `bc667676` to `HEAD`.
+2. **Dashboard browser deadline test is intermittent.** The full run timed out waiting 14s for the
+   chart deadline message. It passed 4/4 isolated runs here (27.45–33.39s), but an independent rerun
+   observed 1 failure in 5 additional isolated runs. Treat it as timing-sensitive until made
+   deterministic or diagnosed with captured page state.
+3. **Yahoo pacing test is a pre-existing timing race, not environment-only.** It failed 4/10 isolated
+   runs, with a 15ms minimum observed gap against the 30ms threshold (an independent run saw 0.0ms).
+   The client reserves slots under a lock, but the test timestamps `urlopen` calls after the lock is
+   released, so the actual-start versus reservation contract is unresolved. Neither file was changed
+   by this session; do not weaken the assertion without deciding that contract.
+4. **Windows symlink fixture is environment-blocked.** `tests_engine/test_workspace_research_panels.py`
+   cannot create its directory symlink on this host without privilege (`WinError 1314`). It fails
+   deterministically before the product assertion; it is an explicit environment limitation, not a
+   passing test.
+5. **Workspace API teardown outlier.** One `test_workspace_api.py` teardown took **2,227s**, about 30%
+   of the full-suite wall time. It is a test-isolation defect, not a product assertion failure, but it
+   can leave the host loaded enough to destabilize later browser tests. It was not changed here.
+6. **Canonical bus is not writable here.** The local mirror is `LOCAL_MIRROR_ONLY`; a writer with
    access must relay the records. Do not claim the canonical bus saw this session.
-4. **Retry regression scope.** The regression's second attempt uses a test-only 30s window to prove
+7. **Retry regression scope.** The regression's second attempt uses a test-only 30s window to prove
    identity/admission. The public 5s ceiling is covered separately; do not conflate the two.
-5. **No merge authority.** The branch is pushed, not merged. `main` advanced externally; re-check
+8. **No merge authority.** The branch is pushed, not merged. `main` advanced externally; re-check
    heads before any integration.
-6. **Provider/data claims.** This pass made no provider call, credential read, or freshness claim.
+9. **Provider/data claims.** This pass made no provider call, credential read, or freshness claim.
    Re-read the canonical data/evidence files named by `AGENTS.md` before asserting source coverage.
-7. **Local mirror role gaps.** The report lists DATA, SCIENCE, and RELIABILITY as ABSENT. Absence is
-   not completion; the local mirror is not full cross-role evidence.
+10. **Local mirror role gaps.** The report lists DATA, SCIENCE, and RELIABILITY as ABSENT. Absence is
+    not completion; the local mirror is not full cross-role evidence.
 
 ---
 
@@ -260,6 +310,9 @@ three-pass audit. The material corrections were:
    roles, and the 5s attribution; `ecfa3377` reconciled the 28-commit code-push range with the
    documentation tip. This correction aligns the HANDOFF event's publication time and the summary's
    push boundary.
+5. **Post-run record.** The full suite was then run at `f15b8d7f`; three tests failed, none in a path
+   changed by this session. This addendum replaces the stale “not run” claim and separates the
+   environment limit from the intermittent browser and pre-existing Yahoo timing failures.
 
 Audit reports are review evidence, not a substitute for your own verification.
 
@@ -267,29 +320,35 @@ Audit reports are review evidence, not a substitute for your own verification.
 
 ## 9. Stopping point and next actions for Codex
 
-**Stopping point:** the branch tip after this handoff is published (evidence head `5782ec4c`;
-certified code head `7e1dae47`) on `freebuff/icarus-integration-cross-agent-handoff`. The worktree is
-clean and the branch is pushed. This lane is stopped and waiting for a new owner/Codex request.
+**Stopping point:** the commit publishing this file on
+`freebuff/icarus-integration-cross-agent-handoff` (the full-suite receipt was taken at `f15b8d7f`;
+certified code head `7e1dae47`; code-push evidence head `5782ec4c`). The worktree is clean, the branch
+is pushed, and it is unmerged. The full suite was run at `f15b8d7f` and is **not green**: 4,559 passed /
+170 skipped / 113 subtests / 3 failed in 7,420.20s (exit 1). This lane is stopped and waiting for a
+new owner/Codex request.
 
 Codex's useful sequence:
 
 1. `git fetch origin` and `git rev-parse HEAD`; verify the remote ref, the five session code commits,
-   and the two documentation commits.
-2. Run the documented full suite at the current branch tip (code head `7e1dae47`; the code-push
-   evidence head is `5782ec4c`) without `--maxfail`, in a Python 3.10 + `tzdata` + Chromium
-   environment. Record the exact summary and exit status.
+   and the three documented documentation commits.
+2. Review the full-suite receipt in §6. If Python 3.10 or mobile certification is required, run the
+   documented suite separately in that environment; do not count a focused pass as a full-suite pass.
 3. Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.
-4. Read the local mirror and revalidate:
+4. Resolve the Yahoo pacing contract (actual request starts versus reservation order) and make the
+   dashboard deadline test deterministic. Both failures are pre-existing and outside this session's
+   diff; do not weaken the assertions to force green.
+5. Read the local mirror and revalidate:
    `python -m icarus_control.integration_audit validate --mirror coordination/bus` and
    `report --mirror coordination/bus`. Relay the COMPLETE/HANDOFF records only if the canonical bus
    writer is available.
-5. Review `7e1dae47` specifically: attempt identity, transient-only retry, `_claim` stage guard, and
+6. Review `7e1dae47` specifically: attempt identity, transient-only retry, `_claim` stage guard, and
    the forced-timeout regression. Do not revert to `a7bff05e`'s test-level retry.
-6. Do not merge, arm live brokers, bypass gates, read credentials, call providers, or restart the
+7. Do not merge, arm live brokers, bypass gates, read credentials, call providers, or restart the
    runtime without owner authorization.
 
 The stopping point changes only if the full suite is run clean at the head, the symlink fixture is
-resolved or formally waived, and the owner authorizes integration.
+resolved or formally waived, the two timing failures are resolved, and the owner authorizes
+integration.
 
 ---
 
