@@ -21,7 +21,7 @@ This is a deliberate stopping point, not an abandoned branch.
   `icarus_mobile_gateway/server.py`, and the resolution -- main's outage backoff
   plus this branch's failure recording -- is what the rebase preserved, file for
   file. Do not go looking for the merge commit; it no longer exists.
-- Verification is recorded once, under "Verification", and was run on head
+- Verification is recorded once, under "Verification (copy-paste)", and was run on head
   `6ae69e7e`. Every commit after it touches documentation only; confirm with
   `git diff 6ae69e7e..HEAD -- '*.py' '*.js' '*.yml' '*.json'`, which prints
   nothing.
