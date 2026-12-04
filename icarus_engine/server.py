@@ -2447,7 +2447,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(200, {"ok": True, "event_id": event["event_id"], "execution_authorized": False})
                 except (ValueError, TypeError) as ex:
                     return self._json(400, {"detail": str(ex)})
-            if p.path in {"/api/mffu-bridge/pair", "/api/mffu-bridge/snapshot"}:
+            if p.path in {"/api/mffu-bridge/pair", "/api/mffu-bridge/snapshot", "/api/mffu-bridge/event"}:
                 try:
                     if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback:
                         self._drain_body()
@@ -2465,7 +2465,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                         result = mffu_bridge.exchange(bridge_body.get("pairing_code"))
                     else:
                         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
-                        result = mffu_bridge.ingest(token, bridge_body)
+                        if p.path.endswith("/snapshot"):
+                            result = mffu_bridge.ingest(token, bridge_body)
+                        else:
+                            result = mffu_bridge.ingest_event(token, bridge_body)
                     return self._json(200, result)
                 except PermissionError:
                     return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
