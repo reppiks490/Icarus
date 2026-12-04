@@ -53,6 +53,7 @@ import ipaddress
 import math
 import os
 import re
+import sqlite3
 import sys
 import time
 import threading
@@ -298,9 +299,21 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         account_connections = None
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
-        mffu_bridge = MffuBridge()
-    except (ImportError, OSError, ValueError):
+        mffu_bridge = MffuBridge(
+            journal_path=os.path.join(port.base_dir or os.getcwd(), "audit", "mffu_bridge.sqlite3")
+        )
+    except sqlite3.Error as exc:
         mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge disabled: SQLite receipt journal unavailable ({type(exc).__name__})")
+        except Exception:
+            pass
+    except (ImportError, OSError, ValueError) as exc:
+        mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge unavailable during initialization ({type(exc).__name__})")
+        except Exception:
+            pass
     if mffu_bridge is not None:
         try:
             observer_status = port.set_strategy_intent_sink(mffu_bridge.observe_intent)
@@ -3613,6 +3626,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     class ResearchHTTPServer(ThreadingHTTPServer):
         def _close_background_services(self):
             closers = (
+                *((mffu_bridge.close,) if mffu_bridge is not None else ()),
                 access_registry.close,
                 workspace_power.close,
                 workspace_panels.close,
@@ -3677,6 +3691,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     srv.workspace_jobs = workspace_jobs
     srv.workspace_power = workspace_power
     srv.account_connections = account_connections
+    srv.mffu_bridge = mffu_bridge
     srv.research = research
     srv.loop_intelligence_sync = loop_intelligence_sync
     srv.brain_remote_sync = brain_remote_sync

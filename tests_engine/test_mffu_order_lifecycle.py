@@ -1,4 +1,10 @@
 from pathlib import Path
+import sqlite3
+
+import pytest
+
+from icarus_engine.runtime import Journal, Portfolio
+from icarus_engine.server import serve
 
 
 def test_ninjatrader_addon_retries_transient_errors_without_discarding_session():
@@ -95,6 +101,40 @@ def test_mffu_lifecycle_event_route_is_loopback_and_session_gated():
     assert '"/api/mffu-bridge/event"' in source
     assert "mffu_bridge.ingest_event(token, bridge_body)" in source
     assert 'if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback' in source
+
+
+def test_server_close_closes_durable_mffu_journal(tmp_path):
+    portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    server = serve(portfolio, 0, token="test-token", start=False)
+    bridge = server.mffu_bridge
+    assert bridge is not None
+    assert bridge._journal is not None
+    bridge._journal._db.execute("SELECT 1")
+
+    server.server_close()
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        bridge._journal._db.execute("SELECT 1")
+    portfolio.journal.con.close()
+
+
+def test_sqlite_initialization_failure_warns_and_disables_mffu(monkeypatch, tmp_path):
+    import icarus_engine.mffu_ninjatrader_bridge as bridge_module
+
+    def fail_journal(*_args, **_kwargs):
+        raise sqlite3.OperationalError("database unavailable")
+
+    monkeypatch.setattr(bridge_module, "MffuCommandJournal", fail_journal)
+    portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    server = serve(portfolio, 0, token="test-token", start=False)
+
+    assert server.mffu_bridge is None
+    assert any(
+        row["level"] == "WARN" and "MFFU bridge disabled: SQLite receipt journal unavailable" in row["msg"]
+        for row in portfolio.journal.log_tail
+    )
+    server.server_close()
+    portfolio.journal.con.close()
 
 
 def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_actions():

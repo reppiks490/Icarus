@@ -232,6 +232,29 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
     assert bridge.commands(token)["execution_authorized"] is False
 
 
+def test_strategy_proposal_receipt_deduplicates_after_bridge_restart(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    code = bridge.pair(config())["pairing_code"]
+    token = bridge.exchange(code)["bridge_token"]
+    bridge.ingest(token, snapshot())
+    assert bridge.observe_intent(strategy_intent())["accepted"] is True
+    bridge.close()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    result = recovered.observe_intent(strategy_intent())
+    status = recovered.status()
+    assert result["accepted"] is False
+    assert result["duplicate"] is True
+    assert status["strategy_intent_count"] == 0
+    assert status["durable_strategy_intent_receipt_count"] == 1
+    assert status["strategy_intents_are_proposals_only"] is True
+    assert status["execution_authorized"] is False
+    recovered.close()
+
+
 def test_fresh_simulation_and_observed_events_never_authorize_or_emit_commands():
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
@@ -243,6 +266,33 @@ def test_fresh_simulation_and_observed_events_never_authorize_or_emit_commands()
     assert response["execution_authorized"] is False
     assert response["orders_blocked"] is True
     assert "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER" in response["blockers"]
+
+
+def test_lifecycle_event_receipts_deduplicate_after_restart_without_claiming_history(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    event = account_event("ORDER_UPDATE", event_id="durable-event-1")
+    assert bridge.ingest_event(token, event)["accepted"] is True
+    bridge.close()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    result = recovered.ingest_event(token, event)
+    status = recovered.status()
+    projection = status["account_lifecycle_projection"]
+    assert result["accepted"] is False
+    assert result["duplicate"] is True
+    assert status["durable_account_event_receipt_count"] == 1
+    assert status["durable_event_receipts_are_complete_history"] is False
+    assert status["account_lifecycle_event_count"] == 0
+    assert projection["history_complete"] is False
+    assert projection["reconciled_to_icarus_strategy_ledger"] is False
+    assert projection["execution_authorized"] is False
+    assert recovered.commands(token)["commands"] == []
+    recovered.close()
 
 
 def test_strategy_proposal_ids_are_deduplicated_and_bounded_to_fresh_account_session():

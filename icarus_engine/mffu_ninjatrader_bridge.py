@@ -3,10 +3,16 @@
 The bridge carries local account telemetry only. Pairing and account snapshots
 are ephemeral; restart disconnects and requires a new pair. MFFU credentials are
 entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
+Durable event receipts store only account-scoped IDs and payload hashes for
+deduplication; they are not an event ledger. A retry after receipt commit may be
+acknowledged without rebuilding the in-memory projection. After restart, a
+verified lifecycle baseline is still required; history and fill reconciliation
+remain incomplete.
 """
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_command_journal import MffuCommandJournal
 from collections import deque
 import hashlib
 import hmac
@@ -22,8 +28,9 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None):
+    def __init__(self, *, clock=None, journal_path=None):
         self.clock = time.time if clock is None else clock
+        self._journal = MffuCommandJournal(journal_path) if journal_path is not None else None
         self._lock = threading.RLock()
         self._pairing = {}
         self._tokens = {}
@@ -42,6 +49,10 @@ class MffuBridge:
         self._strategy_intent_observer_attached = False
         self._armed = False
         self._arm_receipt = None
+
+    @staticmethod
+    def _account_session(profile):
+        return json.dumps([profile["connection_id"], profile["account_name"]], separators=(",", ":"))
 
     @staticmethod
     def _label(value, maximum=128):
@@ -183,6 +194,14 @@ class MffuBridge:
                 "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
                 "execution_authorized": False,
             }
+            if self._journal is not None:
+                receipt = self._journal.record_observation(
+                    self._account_session(self._profile), "strategy_intent", intent_id, intent,
+                )
+                if receipt != "NEW":
+                    return {"accepted": False, "duplicate": receipt == "DUPLICATE",
+                            "reason": "DUPLICATE_INTENT_ID" if receipt == "DUPLICATE" else "INTENT_ID_CONFLICT",
+                            "execution_authorized": False}
             self._observed_intents.append(normalized)
             self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
@@ -387,6 +406,17 @@ class MffuBridge:
                 {key: value for key, value in clean.items() if key != "received_at"},
                 sort_keys=True, separators=(",", ":"), allow_nan=False,
             )
+            if self._journal is not None:
+                receipt_payload = {key: value for key, value in clean.items() if key != "received_at"}
+                receipt = self._journal.record_observation(
+                    self._account_session(profile), "account_event", event_id, receipt_payload,
+                )
+                if receipt != "NEW":
+                    if receipt == "CONFLICT":
+                        self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
+                    return {"accepted": False, "duplicate": receipt == "DUPLICATE",
+                            "reason": "DUPLICATE_ACCOUNT_EVENT" if receipt == "DUPLICATE" else "DUPLICATE_EVENT_ID_CONFLICT",
+                            "execution_authorized": False}
             if event_id in self._seen_account_event_ids:
                 if self._account_event_fingerprints.get(event_id) != fingerprint:
                     self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
@@ -500,7 +530,7 @@ class MffuBridge:
             }
             projection_issues = sorted(self._lifecycle_projection_issues)
             lifecycle_projection = {
-                "status": "INCOMPLETE" if any(issue != "PAIRING_CHANGED" for issue in projection_issues) else "OBSERVED_WINDOW_ONLY",
+                "status": "INCOMPLETE",
                 "source": "INBOUND_NINJATRADER_EVENTS_ONLY",
                 "observed_event_count": len(self._account_events) if fresh else 0,
                 "orders": [
@@ -514,7 +544,7 @@ class MffuBridge:
                 "issues": projection_issues if fresh else sorted(set(projection_issues) | {"NO_FRESH_SIMULATION_SNAPSHOT"}),
                 "history_complete": False,
                 "reconciled_to_icarus_strategy_ledger": False,
-                "blockers": ["NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
+                "blockers": ["VERIFIED_LIFECYCLE_BASELINE_REQUIRED", "NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
                 "execution_authorized": False,
             }
             return {
@@ -533,6 +563,19 @@ class MffuBridge:
                 "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
                 "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
+                "durable_readback_receipts_enabled": self._journal is not None,
+                "durable_strategy_intent_receipt_count": (
+                    self._journal.observation_count(self._account_session(profile), "strategy_intent")
+                    if self._journal is not None and profile else 0
+                ),
+                "durable_account_event_receipt_count": (
+                    self._journal.observation_count(self._account_session(profile), "account_event")
+                    if self._journal is not None and profile else 0
+                ),
+                "durable_event_receipts_are_complete_history": False,
+                "durable_event_receipts_are_an_event_ledger": False,
+                "event_retry_after_receipt_commit_may_skip_projection_recovery": True,
+                "verified_lifecycle_baseline_required": True,
                 "account_lifecycle_events_are_readback_only": True,
                 "account_lifecycle_projection": lifecycle_projection,
                 "last_account_lifecycle_event": ({
@@ -580,3 +623,5 @@ class MffuBridge:
             self._profile = None
             self._armed = False
             self._arm_receipt = None
+            if self._journal is not None:
+                self._journal.close()
