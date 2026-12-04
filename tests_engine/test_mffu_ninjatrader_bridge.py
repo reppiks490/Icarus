@@ -230,3 +230,76 @@ def test_proposal_preflight_blocks_unlisted_roots_without_exposing_strategy_argu
     assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" in latest["preflight_blockers"]
     assert "args" not in latest
     assert bridge.status()["execution_authorized"] is False
+
+
+
+def account_event(kind="ORDER_UPDATE", **overrides):
+    row = {
+        "schema_version": "icarus.mffu-ninjatrader-event/1",
+        "event_id": "order-event-1",
+        "kind": kind,
+        "account_name": "Sim101",
+        "instrument": "MNQ 03-27",
+        "order_id": "order-1",
+        "execution_id": None,
+        "event_time_utc": "1970-01-01T00:16:40Z",
+        "order_state": "Working",
+        "action": "Buy",
+        "order_type": "Market",
+        "quantity": 1,
+        "filled": 0,
+        "price": None,
+        "average_fill_price": 0.0,
+        "limit_price": None,
+        "stop_price": None,
+    }
+    row.update(overrides)
+    if kind == "EXECUTION_UPDATE":
+        row.update({
+            "execution_id": "execution-1",
+            "order_state": "Filled",
+            "filled": 1,
+            "price": 20000.0,
+            "average_fill_price": 20000.0,
+        })
+    return row
+
+
+def test_order_and_execution_events_are_readback_only_and_deduplicated():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+
+    accepted = bridge.ingest_event(token, account_event())
+    duplicate = bridge.ingest_event(token, account_event())
+    execution = bridge.ingest_event(token, account_event("EXECUTION_UPDATE", event_id="execution-event-1"))
+    status = bridge.status()
+
+    assert accepted == {"accepted": True, "status": "READBACK_ONLY", "execution_authorized": False}
+    assert duplicate["duplicate"] is True
+    assert execution["accepted"] is True
+    assert status["account_lifecycle_event_count"] == 2
+    assert status["account_lifecycle_events_are_readback_only"] is True
+    assert status["last_account_lifecycle_event"]["kind"] == "EXECUTION_UPDATE"
+    assert status["last_account_lifecycle_event"]["execution_id"] == "execution-1"
+    assert status["execution_authorized"] is False
+    assert bridge.commands(token)["commands"] == []
+
+
+def test_account_lifecycle_events_reject_wrong_account_and_stale_session():
+    now = [1000.0]
+    bridge, token = paired(lambda: now[0])
+    bridge.ingest(token, snapshot())
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event(account_name="OtherAccount"))
+    now[0] += 6
+    with pytest.raises(PermissionError):
+        bridge.ingest_event(token, account_event())
+
+
+def test_execution_event_requires_firm_fill_id_and_price():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_id=None))
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", price=None))
