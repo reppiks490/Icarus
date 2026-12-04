@@ -249,6 +249,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
         "quantity": 1,
         "filled": 0,
         "execution_quantity": None,
+        "execution_operation": None,
         "price": None,
         "average_fill_price": 0.0,
         "limit_price": None,
@@ -261,6 +262,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
             "order_state": "Filled",
             "filled": 1,
             "execution_quantity": 1,
+            "execution_operation": "Add",
             "price": 20000.0,
             "average_fill_price": 20000.0,
         })
@@ -284,6 +286,7 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     assert status["last_account_lifecycle_event"]["kind"] == "EXECUTION_UPDATE"
     assert status["last_account_lifecycle_event"]["execution_id"] == "execution-1"
     assert status["last_account_lifecycle_event"]["execution_quantity"] == 1
+    assert status["last_account_lifecycle_event"]["execution_operation"] == "Add"
     assert status["execution_authorized"] is False
     assert bridge.commands(token)["commands"] == []
 
@@ -310,6 +313,8 @@ def test_execution_event_requires_execution_id_price_and_positive_quantity():
         bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=None))
     with pytest.raises(ValueError):
         bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=0))
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_operation="Unknown"))
 
 
 def test_stale_lifecycle_events_are_cleared_by_status_and_before_recovery_heartbeat():
@@ -337,3 +342,24 @@ def test_stale_events_clear_even_if_heartbeat_recovers_before_status_is_read():
     bridge.ingest(token, snapshot())
     assert bridge.status()["account_lifecycle_event_count"] == 0
     assert bridge.status()["last_account_lifecycle_event"] is None
+
+
+def test_execution_removal_is_recorded_as_an_operation_not_as_a_new_fill():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    event = account_event(
+        "EXECUTION_UPDATE",
+        event_id="execution-removal-1",
+        execution_quantity=0,
+        execution_operation="Remove",
+        quantity=None,
+        filled=None,
+        price=None,
+        average_fill_price=None,
+    )
+
+    assert bridge.ingest_event(token, event)["accepted"] is True
+    latest = bridge.status()["last_account_lifecycle_event"]
+    assert latest["execution_operation"] == "Remove"
+    assert latest["execution_quantity"] == 0
+    assert latest["price"] is None
