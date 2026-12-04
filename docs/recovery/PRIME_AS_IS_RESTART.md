@@ -67,9 +67,21 @@ test -x "$PY"
 # Capture before changing the active checkout or stopping its server.
 "$PY" -m icarus_engine.restart_defaults \
   --root "$ICARUS_HOME" --prepare \
-  --capture-output "$ICARUS_HOME/current-nq-restart-capture.json" \
+  --capture-output "$ICARUS_HOME/current-nq-restart-capture-pc.json" \
   --port 8791
 ```
+
+**Never apply `current-nq-restart-capture.json`.** That older file is a stale
+saved-resolution snapshot prepared at `2026-10-28T04:12:41Z`; its NQ values were
+never observed live, and any older checklist that still names it is superseded by
+this guide. The utility also refuses any capture whose live stamp or prepared
+stamp is more than 24 hours old, so a leftover file from an earlier restart cannot
+be applied by mistake. Use only the `current-nq-restart-capture-pc.json` file
+written by the capture step above. If the restart is postponed past 24 hours,
+re-capture with the engine listening: a stopped-engine `--prepare` resolves saved
+settings rather than live evidence, and it is refused if it would overwrite a
+live-basis capture (override only if you deliberately want the saved basis:
+`--replace-live-capture`).
 
 Read the JSON result. Stop if preparation fails or if the NQ chart/input/session summary is not the intended current Main NQ setup. The detached worktree receives its own environment through the same tested launcher setup path. This keeps the current checkout and running engine untouched while the NQ capture uses the exact pinned release. If Git reports a worktree conflict or the candidate interpreter command fails, do not reset the PC or improvise; preserve the output for diagnosis.
 
@@ -103,10 +115,10 @@ test -x "$PY"
 # Apply the captured NQ template to Main and the selected CC assets, then verify.
 "$PY" -m icarus_engine.restart_defaults \
   --root "$ICARUS_HOME" \
-  --capture-file "$ICARUS_HOME/current-nq-restart-capture.json" --apply
+  --capture-file "$ICARUS_HOME/current-nq-restart-capture-pc.json" --apply
 "$PY" -m icarus_engine.restart_defaults \
   --root "$ICARUS_HOME" \
-  --capture-file "$ICARUS_HOME/current-nq-restart-capture.json" --verify
+  --capture-file "$ICARUS_HOME/current-nq-restart-capture-pc.json" --verify
 ```
 The defaults utility makes its own hash-tracked backup of changed settings under `Icarus/audit/restart-defaults/`. The full backup above also preserves journals and other private state. Do not proceed if `--apply` or `--verify` fails.
 
@@ -184,8 +196,12 @@ Re-run the defaults verifier from the first launcher window or another Git Bash 
 cd "$HOME/Icarus-as-is"
 "$HOME/Icarus-as-is/.venv/Scripts/python.exe" -m icarus_engine.restart_defaults \
   --root "$HOME/Icarus" \
-  --capture-file "$HOME/Icarus/current-nq-restart-capture.json" --verify
+  --capture-file "$HOME/Icarus/current-nq-restart-capture-pc.json" --verify
 ```
+
+The verifier accepts only a capture younger than 24 hours. If this check runs
+later, capture Main NQ again with the engine listening rather than reusing the
+aged file; a stopped-engine `--prepare` produces saved settings, not live evidence.
 
 If an HTTP probe fails, the launcher exits, `warm` stays false, or the dashboard does not render, do not repeatedly refresh or start a second engine. Save the exact output and inspect `Icarus/logs/engine.log`; preserve the window and private-state backup for diagnosis. Disconnect handling prevents a dropped browser request from becoming an unhandled write exception; it cannot prevent genuine application, provider, or machine errors or promise zero future interruptions. Restore the backup only after stopping the failed engine.
 
