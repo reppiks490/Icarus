@@ -9,6 +9,8 @@ so risk can come off in every state; everything else returns reason codes."""
 from __future__ import annotations
 
 import re
+import math
+from numbers import Real, Integral
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
@@ -69,20 +71,67 @@ def _in_window(now: datetime, start: str, end: str) -> bool:
     return start <= t < end if start <= end else (t >= start or t < end)
 
 
+def _finite(value):
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _integer(value):
+    return isinstance(value, Integral) and not isinstance(value, bool) and _finite(value)
+
+
+def _nonnegative(value):
+    return _finite(value) and value >= 0
+
+
+def _invalid(code, reason):
+    return Decision(False, [code], [reason], False)
+
+
 class RiskGovernor:
     def __init__(self, cfg: Optional[RiskConfig] = None):
         self.cfg = cfg or RiskConfig()
 
     def evaluate(self, intent, st: PortfolioState, now: datetime) -> Decision:
         c, codes, why = self.cfg, [], []
-        spec = spec_of(intent.symbol)
+        if intent.side not in ("BUY", "SELL") or not _integer(intent.qty) or intent.qty <= 0:
+            return _invalid("INVALID_INTENT", "side and positive integral quantity required")
+        try:
+            spec = spec_of(intent.symbol)
+        except (ValueError, TypeError):
+            return _invalid("INVALID_INTENT", "unknown dated contract")
         pos = st.positions.get(intent.symbol, 0)
-        new = pos + intent.signed_qty
+        if not _integer(pos):
+            return _invalid("INVALID_POSITION", "target position is not a finite integral quantity")
+        new = int(pos) + int(intent.signed_qty)
         reducing = pos != 0 and abs(new) < abs(pos) and (new == 0 or (new > 0) == (pos > 0))
         if intent.reduce_only and not reducing:
             return Decision(False, ["REDUCE_ONLY_WOULD_ADD"], ["reduce-only intent would add or flip exposure"], False)
         if reducing:
             return Decision(True, [], ["reduces existing exposure"], True)
+
+        # Valid reductions retain their independent exit path. New exposure
+        # must be sized using finite, attributable state and risk limits.
+        if not _integer(c.rolling_days) or c.rolling_days < 1:
+            return _invalid("INVALID_RISK_CONFIG", "rolling_days must be a positive integer")
+        limits = (c.max_gross_notional, c.daily_loss_limit, c.rolling_loss_limit,
+                  c.max_drawdown, c.max_data_age_s, c.vol_shock_ratio,
+                  *c.max_full_equiv.values(), *c.max_cluster_notional.values())
+        if not all(_nonnegative(v) for v in limits):
+            return _invalid("INVALID_RISK_CONFIG", "risk limits must be finite and nonnegative")
+        if not all(_finite(v) for v in (st.pnl_today, st.equity, st.equity_peak, *st.pnl_history)):
+            return _invalid("INVALID_RISK_STATE", "nonfinite or malformed P&L/equity")
+        for symbol, qty in st.positions.items():
+            if not _integer(qty):
+                return _invalid("INVALID_POSITION", "position quantity is not a finite integer")
+            try:
+                spec_of(symbol)
+            except (ValueError, TypeError):
+                return _invalid("INVALID_POSITION", "unrecognized position contract")
 
         def veto(code, msg):
             codes.append(code)
@@ -95,10 +144,14 @@ class RiskGovernor:
         if st.paused:
             veto("GLOBAL_PAUSE", "global pause is on")
         age = st.data_age_s.get(intent.symbol)
-        if age is None or age > c.max_data_age_s:
+        if age is not None and not _nonnegative(age):
+            veto("INVALID_DATA_AGE", "market data age must be finite and nonnegative")
+        elif age is None or age > c.max_data_age_s:
             veto("STALE_DATA", f"market data age {age}s exceeds {c.max_data_age_s}s")
         vr = st.vol_ratio.get(intent.symbol)
-        if vr is not None and vr > c.vol_shock_ratio:
+        if vr is not None and not _nonnegative(vr):
+            veto("INVALID_RISK_STATE", "volatility ratio must be finite and nonnegative")
+        elif vr is not None and vr > c.vol_shock_ratio:
             veto("VOL_SHOCK", f"range ratio {vr:.2f} exceeds {c.vol_shock_ratio}")
         for s, e, label in c.event_blackouts:
             if datetime.fromisoformat(s) <= now < datetime.fromisoformat(e):
@@ -108,6 +161,8 @@ class RiskGovernor:
         if st.pnl_today <= -c.daily_loss_limit:
             veto("DAILY_LOSS", f"daily P&L {st.pnl_today:.0f} at or beyond -{c.daily_loss_limit:.0f}")
         roll = sum(st.pnl_history[-(c.rolling_days - 1):]) + st.pnl_today if c.rolling_days > 1 else st.pnl_today
+        if not _finite(roll) or not _finite(st.equity_peak - st.equity):
+            return _invalid("INVALID_RISK_STATE", "risk arithmetic overflow")
         if roll <= -c.rolling_loss_limit:
             veto("ROLLING_LOSS", f"{c.rolling_days}-session P&L {roll:.0f} at or beyond -{c.rolling_loss_limit:.0f}")
         if st.equity_peak - st.equity >= c.max_drawdown:
@@ -118,14 +173,31 @@ class RiskGovernor:
         price = st.marks.get(intent.symbol, intent.price)
         if price is None:
             veto("NO_PRICE", "no mark price to size the exposure")
+        elif not _finite(price) or price <= 0:
+            veto("INVALID_MARK", "target mark must be finite and positive")
         else:
-            full = sum(q * spec_of(k).ratio_to_full for k, q in after.items() if spec_of(k).full_root == spec.full_root)
+            full = sum(int(q) * spec_of(k).ratio_to_full for k, q in after.items() if spec_of(k).full_root == spec.full_root)
             lim = c.max_full_equiv.get(spec.full_root)
             if lim is not None and abs(full) > lim + 1e-9:
                 veto("ASSET_LIMIT", f"{spec.full_root} exposure {full:+.1f} full-size equiv exceeds {lim}")
             marks = dict(st.marks)
             marks[intent.symbol] = price
-            notional = {k: spec_of(k).notional(q, marks.get(k, price)) for k, q in after.items() if q}
+            notional = {}
+            for k, q in after.items():
+                if not q:
+                    continue
+                mark = marks.get(k)
+                if mark is None:
+                    veto("NO_PRICE", f"missing own-contract mark for {k}")
+                    continue
+                if not _finite(mark) or mark <= 0:
+                    veto("INVALID_MARK", f"invalid own-contract mark for {k}")
+                    continue
+                value = spec_of(k).notional(int(q), mark)
+                if not _finite(value):
+                    veto("INVALID_RISK_STATE", f"notional overflow for {k}")
+                    continue
+                notional[k] = value
             cl = sum(v for k, v in notional.items() if spec_of(k).cluster == spec.cluster)
             climit = c.max_cluster_notional.get(spec.cluster)
             if climit is not None and cl > climit:
