@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-loop-state-v1",
-  "generated_at_utc": "2026-12-04T02:50:00Z",
+  "generated_at_utc": "2026-12-04T02:40:00Z",
   "active_build": {
     "phase": "v2_stage1_verified",
     "status": "ready_for_stage2_plan"
