@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: "22"
       - run: pip install -e ".[dev,ml,bridge,databento]" "cryptography>=44,<47"
+      - run: python -m icarus_engine.subsystem_realization --check
       - run: python -m pytest tests_engine tests/test_provider_corpus_intake.py -q
         env:
           TZ: UTC
