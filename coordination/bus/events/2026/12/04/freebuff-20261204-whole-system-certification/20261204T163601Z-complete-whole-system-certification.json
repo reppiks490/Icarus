@@ -26,7 +26,7 @@
     "Commit 6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61 pushed non-force to origin/freebuff/icarus-integration-cross-agent-handoff; remote ref equals local HEAD; pushed range e5ef4b9f..6f2607ea.",
     "Focused verification: native validator 18 passed in 101.99s; server native path 2 passed and 3/3 under concurrent workspace load; workspace jobs 45 passed; restart rehearsal 2 passed; doctor 10 passed.",
     "Tail from test_workspace_intelligence_panels.py onward: 293 passed / 1 skipped / 2 failed in 1188.52s; the sampler failure used the pre-fix three-second window and the remaining failure is the Windows symlink-privilege fixture (WinError 1314), unverified rather than passing.",
-    "Load caveat: one 177s native full-file run under peak host contention produced 16/18, with two worker-timeout tests recording INCONCLUSIVE at the public 5s ceiling; the pair passed immediately on retry (9.66s) and the file then passed 18/18. The background lifecycle and blocked-receipt recovery tests now retry one load-induced INCONCLUSIVE; the timeout contract remains covered separately.",
+    "Load caveat: one 177s native full-file run under peak host contention produced 16/18, with two worker-timeout tests recording INCONCLUSIVE at the public 5s ceiling; the pair passed immediately on retry (9.66s) and the file then passed 18/18.",
     "The no-maxfail full suite was killed externally at 93% before pytest printed a summary; its 48 unsummarized FAILED/ERROR lines are not counted. The full suite was not rerun end-to-end at 6f2607ea.",
     "execution_authorized=false; no merge to main, broker arming, gate bypass, provider call, credential read, restart, or live authority change."
   ],
