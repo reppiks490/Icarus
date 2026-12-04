@@ -29,7 +29,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/578fc639b1b864e9bc31054467c7c4ac527f8af1/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/4d793cdd43707a78ca7959175b1a9aa93f3954b1/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -41,6 +41,9 @@ def test_mffu_panel_shows_public_instrument_preview_and_latest_preflight_blocker
     assert "limits.publicly_tradeable_instruments.join(', ')" in source
     assert "bridge.last_strategy_intent" in source
     assert "proposal.preflight_blockers" in source
+    assert "bridge.last_account_lifecycle_event" in source
+    assert "Latest NinjaTrader order/execution readback · not reconciled" in source
+    assert "lifecycle.execution_quantity" in source
     assert "Last strategy proposal · orders remain blocked" in source
 
 
@@ -76,3 +79,22 @@ def test_mffu_lifecycle_event_route_is_loopback_and_session_gated():
     assert '"/api/mffu-bridge/event"' in source
     assert "mffu_bridge.ingest_event(token, bridge_body)" in source
     assert 'if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback' in source
+
+
+def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_actions():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+
+    assert "subscribedAccount.OrderUpdate += OnOrderUpdate;" in source
+    assert "subscribedAccount.ExecutionUpdate += OnExecutionUpdate;" in source
+    assert "subscribedAccount.OrderUpdate -= OnOrderUpdate;" in source
+    assert "subscribedAccount.ExecutionUpdate -= OnExecutionUpdate;" in source
+    assert 'baseUrl+"/api/mffu-bridge/event"' in source
+    assert "MaxLifecycleEvents = 512" in source
+    assert "lifecycleEvents.Dequeue();" in source
+    assert "if(snapshotConnected) FlushLifecycleEvents();" in source
+    order_callback = source.split("private void OnOrderUpdate", 1)[1].split("private void OnExecutionUpdate", 1)[0]
+    execution_callback = source.split("private void OnExecutionUpdate", 1)[1].split("private void FlushLifecycleEvents", 1)[0]
+    assert "Call(" not in order_callback
+    assert "Call(" not in execution_callback
+    assert "execution_quantity" in execution_callback
