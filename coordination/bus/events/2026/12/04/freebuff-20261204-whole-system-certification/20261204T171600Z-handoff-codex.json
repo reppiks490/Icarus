@@ -1,0 +1,29 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261204T171600Z-handoff-codex",
+  "session_id": "freebuff-20261204-whole-system-certification",
+  "at_utc": "2026-12-04T17:16:00Z",
+  "type": "HANDOFF",
+  "phase": "codex-handoff",
+  "summary": "Published the complete Codex handoff for the 2026-12-04 whole-system certification and retry-identity pass: evidence head 5782ec4c at generation (this handoff's publishing commit is the final branch tip), certified code head 7e1dae47, five session code commits. The first retry at a7bff05e was dead and is superseded by 7e1dae47; native 19/19 passes. The full suite remains unrun at the head; the Windows symlink fixture remains unverified; the canonical bus is unwritable here.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md"},
+    {"repo": "reppiks490/Icarus", "path": "coordination/CODEX_HANDOFF_20261204.json"}
+  ],
+  "dependencies": [],
+  "evidence": [
+    "Evidence head at generation 5782ec4c46d97691fee7b306952322b39e7e78bc; certified code head 7e1dae47fc425fac336a828dc365fec829b14960; the remote feature ref matched 5782ec4c before this handoff was published. Resolve the current tip with git rev-parse HEAD.",
+    "Session commits 6f2607ea, a7bff05e, 97f8e9ab, 7e1dae47, 5782ec4c; parent bc667676; pushed range e5ef4b9f..5782ec4c contains 28 commits including earlier local campaign history.",
+    "Native validator 19 passed in 68.93s, including the forced-timeout regression; server native path 2 passed in 7.01s (3/3 under load earlier).",
+    "Workspace jobs 45 passed; Python 3.10 restart rehearsal 2 passed; doctor 10 passed; tail 293 passed / 1 skipped / 2 failed in 1188.52s.",
+    "The full suite was not rerun end-to-end at the final head; the earlier no-maxfail run was killed at 93% with no summary. The Windows symlink fixture remains unverified (WinError 1314).",
+    "execution_authorized=false; no merge, live arming, gate bypass, provider call, credential read, restart, or live authority change."
+  ],
+  "next_action": "Codex verifies the branch and full suite at the head, reviews 7e1dae47, and decides whether to integrate under owner authorization. No merge authority is implied.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

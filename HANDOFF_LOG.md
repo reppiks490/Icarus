@@ -219,3 +219,7 @@ deterministic source/observation inconclusives keep the original identity and ar
 was pushed as `7e1dae47` (`97f8e9ab..7e1dae47`); the metadata commit publishing this record is the
 branch's final head. The forced-timeout regression covers the second run, and the native file passes
 19/19. No authority change.
+
+Codex handoff (2026-12-04): [docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md](docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md)
+and machine-readable [coordination/CODEX_HANDOFF_20261204.json](coordination/CODEX_HANDOFF_20261204.json)
+record the whole-system pass, the attempt-identity fix, exact verification, limits, and the stopping point.

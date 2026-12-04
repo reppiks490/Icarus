@@ -1,0 +1,251 @@
+{
+  "schema_version": "icarus-codex-handoff-v1",
+  "generated_at_utc": "2026-12-04T17:17:00Z",
+  "owner": "Codebuff (Freebuff)",
+  "sessions": [
+    "freebuff-20261204-whole-system-certification"
+  ],
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+  "head_note": "Evidence head at generation. This manifest is published by a later documentation commit; resolve the actual branch tip with git rev-parse HEAD. Documentation-only commits after this snapshot are not self-listed.",
+  "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
+  "parent": "bc667676fdd61b38185125a7873456b0df04df05",
+  "integration_start": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
+  "commit_count": 5,
+  "documentation_commit": "The commit that publishes this manifest is a later documentation commit and is not counted in commit_count.",
+  "pushed_range": "e5ef4b9f..5782ec4c",
+  "pushed_commit_count": 28,
+  "remote": "origin",
+  "remote_branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "remote_head_at_push": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+  "publication_channel": "GITHUB_BRANCH_PUSHED",
+  "canonical_bus_channel": "LOCAL_MIRROR_ONLY",
+  "execution_authorized": false,
+  "live_broker_arming": "disabled",
+  "correction_notice": "Commit a7bff05e's retry was dead: the deterministic run_id made _claim refuse every second attempt. Commit 7e1dae47 is the real fix. Do not cite a7bff05e alone as recovery evidence.",
+  "read_first": [
+    "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md",
+    "coordination/CODEX_HANDOFF_20261204.json",
+    "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
+    "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json",
+    "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json",
+    "HANDOFF_LOG.md",
+    "AGENTS.md",
+    "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md"
+  ],
+  "workstreams": [
+    {
+      "id": "native-validation-budgets",
+      "summary": "The git source check is bounded separately (3s) from the worker's full timeout; the server uses the 5s contract maximum; the synchronous admin cycle is capped to one candidate; close() joins the combined window.",
+      "paths": [
+        "icarus_engine/ascendancy/native_validation.py",
+        "icarus_engine/server.py",
+        "tests_engine/test_native_validation.py",
+        "tests_engine/test_ascendancy_server.py"
+      ],
+      "commits": ["6f2607ea"]
+    },
+    {
+      "id": "native-retry-identity",
+      "summary": "_next_attempt issues a new attempt identity only for a transient TimeoutExpired/OSError with both local source flags true. Deterministic source/observation inconclusives keep the original identity and are not retried. _claim refuses a candidate that advanced past CONTRACT_VALIDATION. Timeout receipts carry source_check. A forced-timeout regression creates a second run and reaches SMOKE_NULLS.",
+      "paths": [
+        "icarus_engine/ascendancy/native_validation.py",
+        "tests_engine/test_native_validation.py"
+      ],
+      "commits": ["7e1dae47"]
+    },
+    {
+      "id": "workspace-and-restart-reliability",
+      "summary": "Workspace independence proofs use 10s settle / 30s hold windows; the selected-sampler startup proof uses 60s; the bare Python 3.10 rehearsal receives installed tzdata through PYTHONTZPATH.",
+      "paths": [
+        "tests_engine/test_workspace_jobs.py",
+        "tests_engine/test_workspace_panels.py",
+        "tests_engine/test_restart_defaults.py"
+      ],
+      "commits": ["6f2607ea"]
+    },
+    {
+      "id": "whole-system-doctor-census",
+      "summary": "Offline doctor certifies the 52-subsystem / 5-agent registry (unique ids, known owners, required fields, stable SHA-256) and 7 shipped package surfaces, with a pyproject include-list drift test.",
+      "paths": [
+        "icarus_engine/doctor.py",
+        "tests_engine/test_doctor.py"
+      ],
+      "commits": ["6f2607ea"]
+    },
+    {
+      "id": "coordination-and-handoff",
+      "summary": "Local bus session/COMPLETE/summary plus this Codex handoff and HANDOFF event. The canonical bus is unwritable here, so the records are LOCAL_MIRROR_ONLY.",
+      "paths": [
+        "coordination/bus/sessions/freebuff-20261204-whole-system-certification.json",
+        "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json",
+        "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json",
+        "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
+        "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md",
+        "coordination/CODEX_HANDOFF_20261204.json"
+      ],
+      "commits": ["a7bff05e", "97f8e9ab", "5782ec4c"]
+    }
+  ],
+  "commits": [
+    {
+      "sha": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
+      "short": "6f2607ea",
+      "at_utc": "2026-12-04T16:36:01Z",
+      "subject": "Make whole-system certification load-tolerant and add a fabric census",
+      "note": "Native budget split, server 5s + one-candidate sync cycle, workspace/tzdata reliability, doctor census."
+    },
+    {
+      "sha": "a7bff05e8281cf79710a11353fe38f711a78dfaa",
+      "short": "a7bff05e",
+      "at_utc": "2026-12-04T16:52:30Z",
+      "subject": "Make native recovery tests load-tolerant and publish the bus record",
+      "note": "The test-level retry was dead because run_id was not attempt-unique. Local bus session/COMPLETE/summary added."
+    },
+    {
+      "sha": "97f8e9ab1b1726b9611f5285c3fbbb5995d560d1",
+      "short": "97f8e9ab",
+      "at_utc": "2026-12-04T16:53:27Z",
+      "subject": "Align the bus COMPLETE record with both pushed commits",
+      "note": "Timestamp and evidence correction only."
+    },
+    {
+      "sha": "7e1dae47fc425fac336a828dc365fec829b14960",
+      "short": "7e1dae47",
+      "at_utc": "2026-12-04T17:11:01Z",
+      "subject": "Make native retries attempt-unique and transient-only",
+      "note": "The real retry fix: _next_attempt, source_check in timeout metrics, _claim stage guard, forced-timeout regression, native 19/19."
+    },
+    {
+      "sha": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+      "short": "5782ec4c",
+      "at_utc": "2026-12-04T17:15:05Z",
+      "subject": "Record the final pushed head and stopping point",
+      "note": "Names 7e1dae47 as the certified code head; documentation/metadata only."
+    }
+  ],
+  "verification": {
+    "current_focused": [
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_native_validation.py",
+        "result": "19 passed in 68.93s",
+        "note": "Includes test_inconclusive_attempt_can_be_retried_with_a_fresh_run_id. Final independent audit: 19 passed in 57.56s."
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_ascendancy_server.py -k native_validation",
+        "result": "2 passed in 7.01s (final audit)",
+        "note": "Earlier concurrent-load run: 3/3 passed."
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_workspace_jobs.py",
+        "result": "45 passed",
+        "note": "Independence proofs with 10s settle / 30s hold windows."
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_restart_defaults.py",
+        "result": "2 passed",
+        "note": "Actual Python 3.10 --capture-current and --prepare; 30.16s under load in one run."
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_doctor.py",
+        "result": "10 passed",
+        "note": "Census, duplicate/orphan mutations, pyproject drift."
+      },
+      {
+        "command": "python -m icarus_control.integration_audit validate --mirror coordination/bus",
+        "result": "valid; 35 events / 3 sessions / 3 summaries",
+        "note": "34 events before the Codex handoff event. report exits 0 with live CLEAR and lifetime CLEAR."
+      },
+      {
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_workspace_intelligence_panels.py tests_engine/test_workspace_intuition_adapter.py tests_engine/test_workspace_jobs.py tests_engine/test_workspace_panels.py tests_engine/test_workspace_research_panels.py tests_engine/test_workspace_sampler.py",
+        "result": "293 passed / 1 skipped / 2 failed in 1188.52s",
+        "note": "Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture."
+      }
+    ],
+    "load_caveat": {
+      "observed_run": "one 177s native full-file run under peak host contention produced 16/18",
+      "failed_surfaces": "two real-worker tests recorded INCONCLUSIVE at the public 5s ceiling",
+      "recovery": "the pair passed immediately on retry in 9.66s; the file then passed 18/18; after 7e1dae47 the file passed 19/19",
+      "policy": "only transient TimeoutExpired/OSError with a valid local source is retried; deterministic source/observation inconclusives keep their identity"
+    },
+    "full_suite": {
+      "revision": "5782ec4c (not run); code head 7e1dae47",
+      "status": "not rerun end-to-end",
+      "last_no_maxfail_attempt": "killed externally at 93%; no pytest summary",
+      "unsummarized_lines": 48,
+      "counted_as_code_failures": false,
+      "historical_committed_record": {
+        "revision": "0c452653",
+        "result": "4461 passed / 157 skipped / 2 failed / 113 subtests in 4107.92s",
+        "status": "historical, not evidence for the final head"
+      }
+    }
+  },
+  "known_failures": [
+    {
+      "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
+      "status": "unverified, environment-blocked",
+      "cause": "Windows directory symlink creation fails without privilege (WinError 1314)"
+    },
+    {
+      "surface": "full suite",
+      "status": "not run end-to-end at 5782ec4c/7e1dae47",
+      "cause": "the prior no-maxfail attempt was killed at 93% with no summary; time/risk prevented a safe rerun"
+    }
+  ],
+  "blockers": [
+    "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; coordination records are LOCAL_MIRROR_ONLY and must be relayed by a writer with access.",
+    "The full suite was not rerun end-to-end at the final head; focused, tail, and historical evidence only.",
+    "The Windows symlink fixture cannot run on this host without privilege (WinError 1314).",
+    "The retry regression's second attempt uses a test-only 30s window; it proves attempt identity/admission, not immunity of the public 5s ceiling.",
+    "No merge authority is implied. main advanced externally from 140d08b6 to 18ba53a4; re-check heads before integration."
+  ],
+  "audit_history": [
+    {
+      "pass": 1,
+      "finding": "The source check could consume the worker's whole timeout.",
+      "fix": "Independent 3s source window, worker's full timeout, combined close() join.",
+      "commit": "6f2607ea"
+    },
+    {
+      "pass": 2,
+      "finding": "The a7bff05e retry was dead: deterministic run_id made _claim refuse the second attempt.",
+      "fix": "_next_attempt with attempt-unique identity only for transient worker timeouts with a valid source; _claim stage guard; forced-timeout regression.",
+      "commit": "7e1dae47"
+    },
+    {
+      "pass": 3,
+      "finding": "The durable record still named a7bff05e/6f2607ea as the remote head.",
+      "fix": "Named 7e1dae47 as the certified code head and 5782ec4c as the final metadata commit.",
+      "commit": "5782ec4c"
+    }
+  ],
+  "next_actions": [
+    "git fetch origin and verify the remote ref and the five session commits.",
+    "Run the documented full suite at 5782ec4c (or 7e1dae47 for the code head) without --maxfail in a Python 3.10 + tzdata + Chromium environment; record the exact summary and exit status.",
+    "Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.",
+    "Read and revalidate the local mirror; relay the COMPLETE/HANDOFF records only if the canonical bus writer is available.",
+    "Review 7e1dae47 specifically: attempt identity, transient-only policy, _claim stage guard, and the forced-timeout regression. Do not revert to a7bff05e's test-level retry.",
+    "Do not merge, arm live brokers, bypass gates, read credentials, call providers, or restart the runtime without owner authorization."
+  ],
+  "stopping_point": {
+    "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+    "resolve": "The actual branch tip is the commit publishing this manifest; use git rev-parse HEAD.",
+    "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
+    "state": "stopped; branch pushed; worktree clean; no merge",
+    "resume_only_if": [
+      "the full suite is run clean at the head",
+      "the symlink fixture is resolved or formally waived",
+      "the owner authorizes integration"
+    ]
+  },
+  "authority": {
+    "execution_authorized": false,
+    "merge_authorized": false,
+    "live_broker_arming": "disabled",
+    "provider_calls": "none",
+    "credential_reads": "none",
+    "restarts": "none",
+    "paper_shadow_only": true
+  }
+}
