@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import hmac
+import ipaddress
 import json
 import os
 import time
@@ -54,22 +55,39 @@ def _deployment() -> dict[str, Any]:
     }
 
 
+def _relay_enabled() -> bool:
+    return (_env("VERCEL_ENV") or "local") in {"production", "local", "development"}
+
+
 def _engine_base_url() -> str:
-    raw = _env("ICARUS_ENGINE_URL").rstrip("/")
+    raw = _env("ICARUS_ENGINE_URL")
     if not raw:
         raise ValueError("ICARUS_ENGINE_URL is not configured")
-    parsed = urllib.parse.urlparse(raw)
-    if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+    if any(ord(c) < 32 or ord(c) == 127 for c in raw):
+        raise ValueError("ICARUS_ENGINE_URL contains invalid characters")
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        parsed.port
+    except ValueError:
+        raise ValueError("ICARUS_ENGINE_URL must be a valid origin") from None
+    if parsed.scheme not in {"https", "http"} or not host:
         raise ValueError("ICARUS_ENGINE_URL must be an http(s) origin")
-    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+    if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
         raise ValueError("ICARUS_ENGINE_URL must not contain credentials, a query, or a fragment")
     if parsed.path not in {"", "/"}:
         raise ValueError("ICARUS_ENGINE_URL must be an origin without a path")
-    if parsed.scheme == "http" and _env("ICARUS_EDGE_ALLOW_HTTP") != "1":
-        host = (parsed.hostname or "").lower()
-        if host not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("plain HTTP engines require ICARUS_EDGE_ALLOW_HTTP=1")
-    return raw
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    loopback = host == "localhost" or host.endswith(".localhost") or bool(address and address.is_loopback)
+    cloud = bool(_env("VERCEL_ENV")) and _env("VERCEL_ENV") not in {"local", "development"}
+    if cloud and (loopback or (address is not None and not address.is_global)):
+        raise ValueError("cloud relay requires a reachable HTTPS origin")
+    if parsed.scheme == "http" and (cloud or not loopback or _env("ICARUS_EDGE_ALLOW_HTTP") != "1"):
+        raise ValueError("plain HTTP is permitted only for explicitly enabled local loopback")
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -79,7 +97,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_ENGINE_OPENER = urllib.request.build_opener(_NoRedirect())
+_ENGINE_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
 
 def _open_engine(request: urllib.request.Request, timeout: float):
@@ -137,11 +155,12 @@ def _read_engine_status() -> dict[str, Any]:
         return {"ok": False, "reason": "engine_response_too_large"}
     try:
         payload = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        json.dumps(payload, allow_nan=False)
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return {"ok": False, "reason": "engine_invalid_json"}
     if not isinstance(payload, dict):
         return {"ok": False, "reason": "engine_invalid_payload"}
-    return {"ok": True, "engine": payload}
+    return {"ok": True, "engine": {**payload, "permissions": {"can_write": False}, **AUTHORITY}}
 
 
 app = FastAPI(
@@ -207,8 +226,8 @@ def healthz() -> dict[str, Any]:
         "ok": True,
         "surface": SURFACE,
         "time": int(time.time()),
-        "engine_configured": bool(_env("ICARUS_ENGINE_URL")),
-        "engine_status_access_configured": _edge_access_ready(),
+        "engine_configured": _relay_enabled() and bool(_env("ICARUS_ENGINE_URL")),
+        "engine_status_access_configured": _relay_enabled() and _edge_access_ready(),
         **AUTHORITY,
     }
 
@@ -230,6 +249,8 @@ def deployment() -> dict[str, Any]:
 
 @app.get("/api/engine/status")
 def engine_status(authorization: str | None = Header(default=None)):
+    if not _relay_enabled():
+        return JSONResponse(status_code=503, content={"ok": False, "status": "access_not_configured", "detail": "Engine relay disabled in preview", **AUTHORITY})
     if not _edge_token():
         return JSONResponse(
             status_code=503,
