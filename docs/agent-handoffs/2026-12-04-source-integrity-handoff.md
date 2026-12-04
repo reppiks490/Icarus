@@ -11,14 +11,16 @@ Execution boundary: unchanged - no live broker arming, `execution_authorized=fal
 
 This is a deliberate stopping point, not an abandoned branch.
 
-- Everything is committed and pushed. The branch tip is the commit that adds this
-  file; `origin/codebuff/source-integrity-20261204` equals local HEAD.
-- `origin/main` was merged into the branch on 2026-12-04 to clear a
-  `CONFLICTING` state. One file conflicted, `icarus_mobile_gateway/server.py`:
-  main added snapshot backoff for upstream outages, this branch had replaced the
-  same silent `except Exception: pass` with failure recording. The resolution
-  keeps both.
-- Local verification on the merged head: gate conformant (0 errors, 98
+- Everything is committed and pushed; `origin/codebuff/source-integrity-20261204`
+  equals local HEAD and both worktrees are clean.
+- The branch sits on `origin/main` at `18ba53a4`: 13 linear commits, no merge
+  commits. It was rebased onto that base by the coordinating process on
+  2026-12-04 (11:10 local), after this file was first written. Before the rebase
+  it carried a merge of an earlier main; the one conflict there was
+  `icarus_mobile_gateway/server.py`, and the resolution -- main's outage backoff
+  plus this branch's failure recording -- is what the rebase preserved, file for
+  file. Do not go looking for the merge commit; it no longer exists.
+- Local verification on the rebased head: gate conformant (0 errors, 98
   warnings), 326 tests passed, 1 skipped across every affected suite.
 - CI runs on each push; the `integrity` job (this branch's own gate) takes about
   20 seconds. Check the PR before merging; do not treat a saved run as current.
@@ -65,14 +67,22 @@ Last measured output on the branch tip:
 
 ```text
 source integrity: 735 files, 195147 lines (javascript syntax check: ok)
-errors: 0   warnings: 98   digest: 68147607cfc048d2
+errors: 0   warnings: 98
 vendored (byte-pinned, not editable): 2 findings suppressed (missing-module-docstring x2)
 ```
 
 Warnings by rule: `silent-except` 83, `print-in-library` 8,
 `async-without-await` 6, `dynamic-exec` 1.
 
+The digest is deliberately not recorded here. The gate hashes file bytes, so a
+CRLF checkout and the LF blob CI checks out give different digests for the same
+source; compare digests within one checkout, never across machines.
+
 ### 2. Ledger and what it moved
+
+`WARN_CEILINGS` in `icarus_engine/source_integrity.py` owns the numbers; print
+them with `--print-ratchet`. This is the measured snapshot at handoff, not a
+second copy to maintain:
 
 ```text
 async-without-await : icarus_engine 2, tests_engine 4
@@ -122,8 +132,8 @@ hand-edit a count to make a branch green.
 - One failed alert no longer aborts the rest, and a raising notification sink no
   longer kills the snapshot sampler: the callback failure is counted instead of
   silently passed.
-- Snapshot backoff came from `origin/main` (outage backoff, cursor stability
-  within an outage). **One fix after the merge belongs to this branch:** the
+- Snapshot backoff came from main (outage backoff, cursor stability within an
+  outage). **One addition belongs to this branch:** the
   error cursor used only `time.monotonic_ns()`, which is millisecond-granular on
   Windows, so two outages in one tick shared a cursor and a long-polling client
   missed the second. The cursor now carries an outage ordinal
@@ -168,11 +178,18 @@ PYTHONPATH=. python -m pytest \
   tests_engine/test_intelligence_gateway_sse.py \
   tests_engine/test_intelligence_gateway_transport.py \
   tests_engine/test_intelligence_review_regressions.py \
-  tests_engine/test_bridge_journal.py -q
+  tests_engine/test_bridge_journal.py
 ```
 
-Last result: **326 passed, 1 skipped**. The skip is
-`test_plant.py::test_powershell_launcher...` which only runs on Windows CI.
+Do not append `-q`: `pyproject.toml` already passes it, and a second one
+(`-qq`) suppresses the summary line, so a green run prints no counts at all.
+
+Last result on the rebased head: **326 passed, 1 skipped in 55.26s**. The skip is
+`tests_engine/test_plant.py::test_yahoo_launcher_uses_existing_install_and_ecosystem_assets`
+(line 353), which calls `pytest.skip("PowerShell launcher executes on Windows
+CI")` when `shutil.which("pwsh")` is `None`. The reason string is misleading:
+the test needs PowerShell 7 on PATH and skips wherever it is absent, including
+this Windows host. Treat it as a coverage gap, not a platform-only test.
 
 Do **not** run the whole local `tests_engine` suite on this machine; it stalls
 on Windows in unrelated network/process tests. Run the set above.
@@ -245,6 +262,7 @@ Bus repository `reppiks490/icarus-owner-actions`, branch
 `codebuff/source-integrity-plan-20261204`. Events under
 `coordination/events/2026/12/04/codebuff-20261204-source-integrity/`:
 
+- `20261204T073923Z-plan-source-integrity.json` - the plan and ownership split.
 - `20261204T094130Z-update-source-integrity.json` - the gate and the first debt
   tranche.
 - `20261204T152711Z-update-blind-spots-and-fabric-lock.json` - blind spots fixed,
@@ -254,7 +272,10 @@ Bus repository `reppiks490/icarus-owner-actions`, branch
 - `20261204T164500Z-update-exemption-hardening.json` - severity-aware,
   path-exact exemption; corrupt record surfacing.
 - `20261204T171500Z-update-count-correction.json` - test-count correction.
-- The HANDOFF event that accompanies this file.
+- `20261204T182000Z-handoff-source-integrity.json` - the HANDOFF that accompanies
+  this file.
+- `20261204T184500Z-update-rebase-and-handoff-correction.json` - the rebase, the
+  new head, and this correction.
 
 Session record: `coordination/sessions/codebuff-20261204-source-integrity.json`.
 

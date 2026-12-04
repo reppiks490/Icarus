@@ -169,8 +169,10 @@ judge a change.
 
 The JSON report contains the summary, per-package coverage, every file with
 its SHA-256 and line count, and every finding. `digest()` is a stable hash of
-the whole result, suitable for a receipt: the same tree always produces the
-same digest.
+the whole result, suitable for a receipt: the same bytes produce the same
+digest. It hashes file bytes, not parsed meaning, so a CRLF checkout and the LF
+blob CI checks out give different digests for the same source; compare digests
+within one checkout, never across machines.
 
 ## Adding a rule
 
