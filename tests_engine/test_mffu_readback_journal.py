@@ -104,3 +104,31 @@ def test_expired_session_cannot_keep_last_snapshot_fresh(tmp_path):
     assert b.status()["connection_status"] == "DISCONNECTED_OR_STALE"
     with pytest.raises(PermissionError):
         b.ingest_event(t,account_event())
+
+def test_receipt_commit_contention_does_not_acknowledge_or_corrupt(tmp_path):
+    from contextlib import closing
+    j=ReadbackJournal(tmp_path)
+    assert j.record("Sim101",account_event(),1000.0)=="RECORDED"
+    with closing(sqlite3.connect(j.path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            with pytest.raises(ReadbackStorageError):
+                j.record("Sim101",account_event(event_id="second"),1001.0)
+        finally:
+            db.rollback()
+    with closing(sqlite3.connect(j.path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]==1
+        assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+    assert j.record("Sim101",account_event(event_id="second"),1002.0)=="RECORDED"
+
+def test_concurrent_duplicate_receipts_commit_exactly_once(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import closing
+    j=ReadbackJournal(tmp_path)
+    event=account_event()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results=list(pool.map(lambda _: j.record("Sim101",event,1000.0),range(8)))
+    assert results.count("RECORDED")==1
+    assert results.count("DUPLICATE")==7
+    with closing(sqlite3.connect(j.path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]==1
