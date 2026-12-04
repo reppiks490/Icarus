@@ -148,7 +148,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             status = page.locator('[aria-label="MFFU connection and rule status"]').inner_text()
             assert "DISARMED" in status
             assert "4 minis / 40 micros" in status
-            assert "Restricted products: HG, NG, PL, QG, SI" in status
+            assert "Currently restricted products: HG, NG, PL, QG, SI" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
