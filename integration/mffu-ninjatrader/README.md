@@ -35,7 +35,7 @@ The default ICARUS port is 8791. If you start the server with a custom `--port`,
 
 ## MFFU account-owner requirements
 
-MFFU requires the account owner alone to trade the account and prohibits using a device shared with another trader. The owner must connect and operate ICARUS on their own computer; do not share the account login, device, or trading operation. MFFU permits automated strategies tailored to the owner's settings only when they do not exploit simulated fills; high-frequency trading is prohibited. Copy trading other traders and hedging are also prohibited.
+MFFU requires the account owner alone to trade the account and prohibits using a device shared with another trader. Each account holder must use their own device and independently operate ICARUS; do not share the account login or copy another trader. MFFU also prohibits collaboration to execute identical or opposite strategies across unconnected accounts. Automated strategies must be tailored to the owner's settings and must not exploit simulated fills; high-frequency trading and hedging are prohibited.
 
 Sources: [MFFU account-owner and shared-device rule](https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account), [automated trading and conduct rules](https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices), [news trading policy](https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy).
 
