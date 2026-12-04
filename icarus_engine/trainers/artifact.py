@@ -27,7 +27,10 @@ def lock(report):
 
 def write_json_atomic(path: Path, obj):
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(obj, indent=2, allow_nan=False), encoding="utf-8")
+    tmp.write_text(
+        json.dumps(obj, indent=2, allow_nan=False, ensure_ascii=False),
+        encoding="utf-8",
+    )
     os.replace(tmp, path)
 
 def _no_constants(name):
