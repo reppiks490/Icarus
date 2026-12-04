@@ -69,6 +69,25 @@ def test_new_pair_supersedes_old_bridge_token():
     assert bridge.ingest(new_token,snapshot())["connection_status"]=="CONNECTED_SIMULATED"
 
 
+def test_account_usage_counts_fresh_positions_and_working_orders_without_qualifying_them():
+    bridge, token = paired(lambda: 1000.0)
+    result = bridge.ingest(token, snapshot(
+        positions=[{
+            "instrument": "MNQ 03-27", "quantity": 2,
+            "average_price": 20000.0, "market_position": "Long",
+        }],
+        open_orders=[{
+            "instrument": "MNQ 03-27", "name": "entry", "state": "Working", "quantity": 1,
+        }],
+    ))
+    usage = result["account_usage_verification"]
+    assert usage["status"] == "PARTIAL_READBACK_ONLY"
+    assert usage["open_position_count"] == 1
+    assert usage["working_order_count"] == 1
+    assert usage["full_account_usage_verified"] is False
+    assert usage["execution_authorized"] is False
+
+
 def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     now = [1000.0]
     bridge, token = paired(lambda: now[0])
@@ -80,6 +99,13 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert result["order_route"] == "NOT_IMPLEMENTED"
     assert result["account_margin_readback_available"] is True
     assert result["account"]["buying_power"] == 50000.0
+    usage = result["account_usage_verification"]
+    assert usage["status"] == "PARTIAL_READBACK_ONLY"
+    assert usage["open_position_count"] == 0
+    assert usage["working_order_count"] == 0
+    assert "buying_power" in usage["reported_metrics"]
+    assert "daily_realized_pnl" in usage["missing_for_full_verification"]
+    assert usage["full_account_usage_verified"] is False
     assert result["per_contract_margin_verified"] is False
     assert result["asset_eligibility_filter_active"] is False
     preview = result["public_rule_preview"]
@@ -95,6 +121,8 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     stale = bridge.status()
     assert stale["connection_status"] == "DISCONNECTED_OR_STALE"
     assert stale["armed"] is False
+    assert stale["account_usage_verification"]["status"] == "UNAVAILABLE"
+    assert stale["account_usage_verification"]["full_account_usage_verified"] is False
 
 
 @pytest.mark.parametrize("changes", [

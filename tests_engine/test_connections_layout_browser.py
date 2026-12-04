@@ -72,11 +72,15 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
         "provider": "My Funded Futures", "platform": "NinjaTrader Desktop",
         "profile": {"program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL"},
         "connection_status": "DISCONNECTED_OR_STALE", "account_identity_verified_by_firm": False,
+        "account_usage_verification": {"status": "UNAVAILABLE", "full_account_usage_verified": False,
+            "missing_for_full_verification": ["daily_realized_pnl", "high_water_equity"]},
         "execution_authorized": False, "armed": False, "blockers": ["ORDER_ROUTE_NOT_QUALIFIED"],
         "public_rule_preview": {"limits": {
             "program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL",
-            "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": 1000,
-            "daily_loss_behavior": "SOFT_PAUSE", "max_minis": 4, "max_micros": 40,
+            "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": None,
+            "daily_loss_behavior": "CONFLICTED", "daily_loss_rule_status": "CONFLICTED",
+            "rule_conflicts": [{"rule": "daily_loss_limit", "status": "CONFLICTED"}],
+            "max_minis": 4, "max_micros": 40,
             "max_combined_mini_equivalent": 4, "tier1_news_allowed": True,
             "all_news_flatten_minutes_before_after": 2, "publicly_tradeable_instruments": ["MNQ", "MES"], "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
             "micro_metal_total_cap": 5, "session_start": "18:00", "session_end": "16:10",
@@ -149,6 +153,8 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "DISARMED" in status
             assert "4 minis / 40 micros" in status
             assert "Currently restricted products: HG, NG, PL, QG, SI" in status
+            assert "conflicting official MFFU sources" in status
+            assert "Account usage verification: unavailable" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()

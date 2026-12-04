@@ -29,6 +29,11 @@ _LISTED_INSTRUMENTS = {
 }
 _RESTRICTED = {"SI", "HG", "PL", "NG", "QG"}
 _SOURCE_URLS = [
+    "https://help.myfundedfutures.com/en/articles/13745661-payout-policy-overview-best-and-fastest-prop-firm-payouts",
+    "https://help.myfundedfutures.com/en/articles/17036130-builder-plan-25k-a-comprehensive-look",
+    "https://help.myfundedfutures.com/en/articles/14290805-builder-plan-50k-a-comprehensive-guide",
+    "https://help.myfundedfutures.com/en/articles/17005296-builder-plan-100k-comprehensive-guide",
+    "https://help.myfundedfutures.com/en/articles/17035331-builder-plan-150k-comprehensive-guide",
     "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
     "https://help.myfundedfutures.com/en/articles/13134709-rapid-plan-50k-a-comprehensive-look",
     "https://help.myfundedfutures.com/en/articles/16158363-rapid-eod-50k-a-comprehensive-look",
@@ -89,10 +94,35 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     news_allowed = True
     scaling = None
     variant_required = False
+    daily_loss_rule_status = "PUBLIC_PREVIEW"
+    rule_conflicts = []
 
     if program == "Builder":
-        daily_loss = {25000: 600, 50000: 1000, 100000: 1750, 150000: 2500}[size]
-        daily_loss_behavior = "SOFT_PAUSE"
+        # MFFU's plan-specific Builder pages list a soft-pause DLL, while its
+        # current payout overview says Builder has no DLL. Keep both claims
+        # visible and leave the enforceable preview unset until the exact
+        # account agreement or a current firm clarification resolves the conflict.
+        claimed_daily_loss = {25000: 600, 50000: 1000, 100000: 1750, 150000: 2500}[size]
+        daily_loss = None
+        daily_loss_behavior = "CONFLICTED"
+        daily_loss_rule_status = "CONFLICTED"
+        builder_source_by_size = {
+            25000: "https://help.myfundedfutures.com/en/articles/17036130-builder-plan-25k-a-comprehensive-look",
+            50000: "https://help.myfundedfutures.com/en/articles/14290805-builder-plan-50k-a-comprehensive-guide",
+            100000: "https://help.myfundedfutures.com/en/articles/17005296-builder-plan-100k-comprehensive-guide",
+            150000: "https://help.myfundedfutures.com/en/articles/17035331-builder-plan-150k-comprehensive-guide",
+        }
+        rule_conflicts.append({
+            "rule": "daily_loss_limit",
+            "status": "CONFLICTED",
+            "claims": [
+                {"value_usd": claimed_daily_loss, "behavior": "SOFT_PAUSE",
+                 "source_url": builder_source_by_size[size]},
+                {"value_usd": None, "behavior": "NONE",
+                 "source_url": "https://help.myfundedfutures.com/en/articles/13745661-payout-policy-overview-best-and-fastest-prop-firm-payouts"},
+            ],
+            "resolution": "Exact dated account agreement or written MFFU clarification required; do not apply either claim.",
+        })
         if size == 50000:
             if variant == "Alternate MLL add-on: exact agreement required":
                 mll = 1500
@@ -143,6 +173,7 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         "profit_target_usd": target if stage == "Evaluation" else None,
         "drawdown_type": loss_type, "max_loss_usd": mll,
         "daily_loss_usd": daily_loss, "daily_loss_behavior": daily_loss_behavior,
+        "daily_loss_rule_status": daily_loss_rule_status, "rule_conflicts": rule_conflicts,
         "max_minis": mini_cap, "max_micros": micro_cap,
         "max_combined_mini_equivalent": mini_cap, "micro_to_mini_weight": 0.1,
         "consistency_percent": consistency, "minimum_trading_days": min_days,
@@ -171,20 +202,23 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         "source_review_date": "2026-12-04",
         "source_urls": list(_SOURCE_URLS),
     }
+    blockers = [
+        "ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED",
+        "FIRM_IDENTITY_NOT_VERIFIED",
+        "ORDER_ROUTE_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
+        "PER_CONTRACT_MARGIN_AND_PRODUCT_ELIGIBILITY_NOT_VERIFIED",
+        "ACCOUNT_LEVEL_AND_PORTFOLIO_WIDE_RULES_NOT_ENFORCED",
+    ]
+    if rule_conflicts:
+        blockers.append("MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT")
     return {
         "schema_version": "icarus.mffu-policy-preview/1",
         "status": "UNVERIFIED_DISPLAY_ONLY",
         "new_intents_blocked": True,
         "execution_authorized": False,
         "limits": limits,
-        "blockers": [
-            "ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED",
-            "FIRM_IDENTITY_NOT_VERIFIED",
-            "ORDER_ROUTE_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
-        "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
-            "PER_CONTRACT_MARGIN_AND_PRODUCT_ELIGIBILITY_NOT_VERIFIED",
-            "ACCOUNT_LEVEL_AND_PORTFOLIO_WIDE_RULES_NOT_ENFORCED",
-        ],
+        "blockers": blockers,
     }
 
 

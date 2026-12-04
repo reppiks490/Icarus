@@ -80,7 +80,6 @@ namespace NinjaTrader.NinjaScript.AddOns
                 throw new InvalidDataException("Only a plain HTTP ICARUS loopback origin is allowed.");
             return uri.GetLeftPart(UriPartial.Authority);
         }
-        }
 
         private void Run()
         {

@@ -11,7 +11,11 @@ def test_builder_50k_alternate_mll_preview_keeps_soft_dll_and_contract_caps():
     assert result["new_intents_blocked"] is True
     assert result["execution_authorized"] is False
     assert result["limits"]["max_loss_usd"] == 1500
-    assert result["limits"]["daily_loss_usd"] == 1000
+    assert result["limits"]["daily_loss_usd"] is None
+    assert result["limits"]["daily_loss_behavior"] == "CONFLICTED"
+    assert result["limits"]["daily_loss_rule_status"] == "CONFLICTED"
+    assert result["blockers"].count("MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT") == 1
+    assert result["limits"]["rule_conflicts"][0]["claims"][0]["value_usd"] == 1000
     assert result["limits"]["max_minis"] == 4
     assert result["limits"]["profit_target_usd"] == 3000
 
@@ -20,9 +24,33 @@ def test_current_builder_public_limits_include_100k_and_150k_evaluation_rules():
     for size, mll, dll, max_mini in ((100000, 3000, 1750, 6), (150000, 4500, 2500, 9)):
         result = resolve_mffu_program(profile(size=size))
         assert result["limits"]["max_loss_usd"] == mll
-        assert result["limits"]["daily_loss_usd"] == dll
+        assert result["limits"]["daily_loss_usd"] is None
+        assert result["limits"]["daily_loss_behavior"] == "CONFLICTED"
+        assert result["limits"]["daily_loss_rule_status"] == "CONFLICTED"
+        assert result["limits"]["rule_conflicts"][0]["claims"][0]["value_usd"] == dll
         assert result["limits"]["max_minis"] == max_mini
         assert result["limits"]["minimum_trading_days"] == 1
+
+
+def test_builder_daily_loss_conflict_is_reported_and_blocks_preflight():
+    result = resolve_mffu_program(profile())
+    conflict = result["limits"]["rule_conflicts"][0]
+    assert conflict["rule"] == "daily_loss_limit"
+    assert conflict["status"] == "CONFLICTED"
+    assert conflict["claims"][0]["behavior"] == "SOFT_PAUSE"
+    assert conflict["claims"][1]["behavior"] == "NONE"
+    assert result["limits"]["daily_loss_usd"] is None
+    assert "MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT" in result["blockers"]
+
+    intent = evaluate_mffu_intent(
+        profile(),
+        {"received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+         "available_margin": 50000, "positions": [], "open_orders": []},
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+    assert "MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT" in intent["blockers"]
+    assert intent["execution_authorized"] is False
 
 
 def test_rapid_eod_requires_exact_checkout_variant():

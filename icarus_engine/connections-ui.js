@@ -325,7 +325,15 @@
       if(limits) {
         rows.push('Public limits preview only; inactive and not an account qualification.');
         rows.push('Plan: '+limits.program+' · '+limits.stage+' · USD '+Number(limits.size_usd).toLocaleString('en-US')+(limits.variant?' · '+limits.variant:''));
-        rows.push('Maximum loss: $'+limits.max_loss_usd+' ('+limits.drawdown_type+'). Daily loss: '+(limits.daily_loss_usd==null||limits.daily_loss_usd===0?'none published':('$'+limits.daily_loss_usd+' '+limits.daily_loss_behavior))+'.');
+        const dailyLossText=limits.daily_loss_rule_status==='CONFLICTED'
+          ? 'conflicting official MFFU sources; threshold not verified'
+          : limits.daily_loss_usd==null||limits.daily_loss_usd===0
+            ? 'none published'
+            : '$'+limits.daily_loss_usd+' '+limits.daily_loss_behavior;
+        rows.push('Maximum loss: $'+limits.max_loss_usd+' ('+limits.drawdown_type+'). Daily loss: '+dailyLossText+'.');
+        for(const conflict of (limits.rule_conflicts||[])) {
+          if(conflict.status==='CONFLICTED') rows.push('Rule conflict: '+conflict.rule+' · conflicting official MFFU sources; exact agreement or firm clarification is required.');
+        }
         rows.push('Position caps: '+limits.max_minis+' minis / '+limits.max_micros+' micros; combined '+limits.max_combined_mini_equivalent+' mini-equivalent; MBT counts as a mini.');
         rows.push('Tier 1 news: '+(limits.tier1_news_allowed?'allowed for this stage':'prohibited for this stage')+'; all news requires flat positions and orders 2 minutes before and after.');
         rows.push('News enforcement: no live MFFU release calendar or auto-flatten route is active; proposal preflight blocks until these controls are verified.');
@@ -335,6 +343,13 @@
         rows.push('Conduct: no high-frequency trading, simulated-fill exploitation, same-price order manipulation, hedging, cross-account identical/opposite strategy coordination, copied trades, or shared devices.');
         rows.push('Profit target: '+(limits.profit_target_usd==null?'not applicable to this stage':'$'+limits.profit_target_usd)+'; consistency: '+(limits.consistency_percent==null?'none published':limits.consistency_percent+'%')+'; minimum days: '+(limits.minimum_trading_days==null?'not specified':limits.minimum_trading_days)+'.');
       } else rows.push('No exact public plan preview; selected account remains blocked.');
+      const usage=bridge.account_usage_verification;
+      if(usage?.status==='PARTIAL_READBACK_ONLY') {
+        rows.push('Account usage readback: '+usage.open_position_count+' open positions and '+usage.working_order_count+' working orders; telemetry is partial and read-only.');
+        rows.push('Full account usage verification: NOT VERIFIED. Missing: '+usage.missing_for_full_verification.join(', ')+'.');
+      } else {
+        rows.push('Account usage verification: unavailable; no fresh NinjaTrader Simulation snapshot is connected.');
+      }
       rows.push('Orders are blocked. Identity is not firm-verified; margin, exact agreement, asset eligibility and full account rules are not qualified.');
       const ruleList=el('ul');
       for(const row of rows) ruleList.append(el('li',row));

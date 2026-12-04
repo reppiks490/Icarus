@@ -371,6 +371,29 @@ class MffuBridge:
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
+            usage = {
+                "status": "PARTIAL_READBACK_ONLY" if fresh else "UNAVAILABLE",
+                "fresh_snapshot": fresh,
+                "open_position_count": len(snap.get("positions", [])) if fresh else None,
+                "working_order_count": len(snap.get("open_orders", [])) if fresh else None,
+                "reported_metrics": [
+                    field for field in (
+                        "cash", "net_liquidation", "unrealized_pnl", "buying_power",
+                        "initial_margin", "maintenance_margin", "intraday_margin",
+                        "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
+                    ) if fresh and snap.get(field) is not None
+                ],
+                "missing_for_full_verification": [
+                    "daily_realized_pnl",
+                    "high_water_equity_and_current_mll_floor",
+                    "firm_qualified_available_margin",
+                    "per_contract_margin_and_product_eligibility",
+                    "broker_orders_and_executions_reconciled_to_icarus_ledger",
+                    "exact_account_rules_and_portfolio_wide_usage",
+                ],
+                "full_account_usage_verified": False,
+                "execution_authorized": False,
+            }
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -378,6 +401,7 @@ class MffuBridge:
                 "profile": profile,
                 "connection_status": "CONNECTED_SIMULATED" if fresh else "DISCONNECTED_OR_STALE",
                 "account": snap if fresh else None,
+                "account_usage_verification": usage,
                 "account_identity_verified_by_firm": False,
                 "owner_attestation_required": True,
                 "policy_status": "UNVERIFIED",
