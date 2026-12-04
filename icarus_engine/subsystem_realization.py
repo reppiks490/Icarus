@@ -2,15 +2,15 @@
 
 The adaptive brain registers *research* subsystems. Registration is a claim about
 the research fabric, not evidence that a local implementation or test exists.
-This module records, per registered subsystem, which local paths represent it.
-The manifest is reviewed code, not a heuristic scan: every path below is checked
-to exist, and every registered subsystem must have either evidence or a written
+This module records, per registered subsystem, which local paths implement it.
+The manifest is reviewed code, not a heuristic scan: every path is checked to
+exist, and every registered subsystem must have either evidence or a written
 registry-only reason.
 
 Statuses:
 
 ``REFERENCED``
-    One or more named local modules represent the subsystem. A reference is not
+    One or more named local modules implement the subsystem. A reference is not
     proof of a complete implementation, so test evidence is recorded separately.
 
 ``REGISTRY_ONLY``
@@ -38,192 +38,56 @@ REFERENCED = "REFERENCED"
 REGISTRY_ONLY = "REGISTRY_ONLY"
 UNEXPLAINED = "UNEXPLAINED"
 
-# Reviewed evidence manifest: subsystem id -> local module paths and tests that
-# intentionally represent it. Paths are repository-relative and validated by
-# ``--check``. Contract-level agents point at the contract/faculty module that
-# defines them, not at incidental mentions elsewhere.
+# Reviewed manifest: subsystem id -> implementing module paths and tests. Paths
+# are repository-relative and validated by ``--check``. Pantheon faculties point
+# at the module that defines their behavior, not at the names-only registry.
 EVIDENCE: Mapping[str, Mapping[str, Sequence[str]]] = {
-    "aether": {
-        "modules": ("icarus_engine/pantheon/aether.py",),
-        "tests": ("tests_engine/test_pantheon_aether.py",),
-    },
-    "aion": {
-        "modules": ("icarus_engine/native_subsystems/_divine/aion",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "ananke": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "apex-omega": {
-        "modules": ("icarus_engine/apex",),
-        "tests": ("tests_engine/test_apex_kernel.py",),
-    },
-    "aporia": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "archon": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "ascendancy-contribution": {
-        "modules": ("icarus_engine/ascendancy/contribution.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-evaluator": {
-        "modules": ("icarus_engine/ascendancy/evaluator.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-foundry": {
-        "modules": ("icarus_engine/ascendancy/foundry.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-governor": {
-        "modules": ("icarus_engine/ascendancy/governor.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-invention": {
-        "modules": ("icarus_engine/ascendancy/invention.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-mechanisms": {
-        "modules": ("icarus_engine/ascendancy/mechanisms.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-unknowns": {
-        "modules": ("icarus_engine/ascendancy/unknowns.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "ascendancy-work-orders": {
-        "modules": ("icarus_engine/ascendancy/work_orders.py",),
-        "tests": ("tests_engine/test_ascendancy_brain.py",),
-    },
-    "atlas": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "autognosis": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "axiom": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "capability-orchestrator": {
-        "modules": ("icarus_engine/ascendancy/capabilities.py",),
-        "tests": ("tests_engine/test_ascendancy_capabilities.py",),
-    },
-    "csv-evidence-lab": {
-        "modules": (
-            "icarus_engine/evidence_lab_sync.py",
-            "icarus_engine/system_audit.py",
-        ),
-        "tests": ("tests_engine/test_brain_sync.py",),
-    },
-    "data": {
-        "modules": (
-            "icarus_engine/corpus.py",
-            "icarus_engine/market_sources.py",
-        ),
-        "tests": (
-            "tests_engine/test_corpus_evidence.py",
-            "tests_engine/test_market_sources.py",
-        ),
-    },
-    "dreamstate": {
-        "modules": ("icarus_engine/dreamstate.py",),
-        "tests": ("tests_engine/test_parallax_dreamstate.py",),
-    },
-    "echo": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "ex-nihilo": {
-        "modules": ("icarus_engine/pantheon/faculties.py",),
-        "tests": ("tests_engine/test_pantheon_aether.py",),
-    },
-    "godel": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "icarus": {
-        "modules": ("icarus_engine/__init__.py",),
-        "tests": (),
-    },
-    "kairos": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "learning-fabric": {
-        "modules": ("icarus_engine/learning_fabric.py",),
-        "tests": ("tests_engine/test_learning_fabric.py",),
-    },
-    "lethe": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "mint": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "ml": {
-        "modules": ("icarus_engine/trainers",),
-        "tests": ("tests_engine/test_trainers.py",),
-    },
-    "nemesis": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "nexus": {
-        "modules": ("icarus_engine/native_subsystems/_divine/nexus",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "nullspace": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "omnigenesis": {
-        "modules": ("icarus_engine/omnigenesis",),
-        "tests": ("tests_engine/test_omnigenesis.py",),
-    },
-    "oracle": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "pantheon": {
-        "modules": ("icarus_engine/pantheon",),
-        "tests": ("tests_engine/test_pantheon_aether.py",),
-    },
-    "parallax": {
-        "modules": ("icarus_engine/parallax.py",),
-        "tests": ("tests_engine/test_parallax_dreamstate.py",),
-    },
-    "provenance": {
-        "modules": ("icarus_engine/code_provenance.py",),
-        "tests": ("tests_engine/test_code_provenance.py",),
-    },
-    "psi": {
-        "modules": ("icarus_engine/psi_evidence.py",),
-        "tests": (),
-    },
-    "sibyl": {
-        "modules": ("icarus_engine/sibyl.py",),
-        "tests": ("tests_engine/test_sibyl.py",),
-    },
-    "socrates": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
-    "unified-intelligence": {
-        "modules": ("icarus_engine/unified_intelligence.py",),
-        "tests": ("tests_engine/test_unified_intelligence.py",),
-    },
-    "veritas": {
-        "modules": ("icarus_engine/pantheon/contracts.py",),
-        "tests": ("tests_engine/test_evolution_sync.py",),
-    },
+    "aether": {"modules": ("icarus_engine/pantheon/aether.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "aion": {"modules": ("icarus_engine/native_subsystems/_divine/aion",), "tests": ("tests_engine/test_evolution_sync.py",)},
+    "ananke": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "apex-omega": {"modules": ("icarus_engine/apex",), "tests": ("tests_engine/test_apex_kernel.py",)},
+    "aporia": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "archon": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "argus": {"modules": ("icarus_engine/microstructure.py",), "tests": ("tests_engine/test_microstructure.py",)},
+    "ascendancy-contribution": {"modules": ("icarus_engine/ascendancy/contribution.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-evaluator": {"modules": ("icarus_engine/ascendancy/evaluator.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-foundry": {"modules": ("icarus_engine/ascendancy/foundry.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-governor": {"modules": ("icarus_engine/ascendancy/governor.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-invention": {"modules": ("icarus_engine/ascendancy/invention.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-mechanisms": {"modules": ("icarus_engine/ascendancy/mechanisms.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-unknowns": {"modules": ("icarus_engine/ascendancy/unknowns.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "ascendancy-work-orders": {"modules": ("icarus_engine/ascendancy/work_orders.py",), "tests": ("tests_engine/test_ascendancy_brain.py",)},
+    "athena": {"modules": ("icarus_engine/world_state.py",), "tests": ("tests_engine/test_world_state.py",)},
+    "atlas": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "autognosis": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "axiom": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "capability-orchestrator": {"modules": ("icarus_engine/ascendancy/capabilities.py",), "tests": ("tests_engine/test_ascendancy_capabilities.py",)},
+    "csv-evidence-lab": {"modules": ("icarus_engine/evidence_lab_sync.py", "icarus_engine/system_audit.py"), "tests": ("tests_engine/test_brain_sync.py",)},
+    "daedalus": {"modules": ("icarus_engine/qualification_receipts.py", "icarus_engine/qualification"), "tests": ("tests_engine/test_qualification_receipts.py",)},
+    "data": {"modules": ("icarus_engine/corpus.py", "icarus_engine/market_sources.py"), "tests": ("tests_engine/test_corpus_evidence.py", "tests_engine/test_market_sources.py")},
+    "dreamstate": {"modules": ("icarus_engine/dreamstate.py",), "tests": ("tests_engine/test_parallax_dreamstate.py",)},
+    "echo": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "ex-nihilo": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "godel": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "icarus": {"modules": ("icarus_engine/runtime.py",), "tests": ("tests_engine/test_runtime_status.py",)},
+    "kairos": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "learning-fabric": {"modules": ("icarus_engine/learning_fabric.py",), "tests": ("tests_engine/test_learning_fabric.py",)},
+    "lethe": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "mint": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "ml": {"modules": ("icarus_engine/trainers",), "tests": ("tests_engine/test_trainers.py",)},
+    "nemesis": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "nexus": {"modules": ("icarus_engine/native_subsystems/_divine/nexus",), "tests": ("tests_engine/test_evolution_sync.py",)},
+    "nullspace": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "omnigenesis": {"modules": ("icarus_engine/omnigenesis",), "tests": ("tests_engine/test_omnigenesis.py",)},
+    "oracle": {"modules": ("icarus_engine/pantheon/bridge.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "pantheon": {"modules": ("icarus_engine/pantheon",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "parallax": {"modules": ("icarus_engine/parallax.py",), "tests": ("tests_engine/test_parallax_dreamstate.py",)},
+    "provenance": {"modules": ("icarus_engine/code_provenance.py",), "tests": ("tests_engine/test_code_provenance.py",)},
+    "psi": {"modules": ("icarus_engine/psi_evidence.py",), "tests": ()},
+    "sibyl": {"modules": ("icarus_engine/sibyl.py",), "tests": ("tests_engine/test_sibyl.py",)},
+    "socrates": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
+    "unified-intelligence": {"modules": ("icarus_engine/unified_intelligence.py",), "tests": ("tests_engine/test_unified_intelligence.py",)},
+    "veritas": {"modules": ("icarus_engine/pantheon/faculties.py",), "tests": ("tests_engine/test_pantheon_aether.py",)},
 }
 
 # Declarations with no local realization. These remain part of the research
@@ -234,23 +98,10 @@ REGISTRY_ONLY_REASONS: Mapping[str, str] = {
         "No dedicated module or test realizes it; the role is exercised only as a "
         "qualification label."
     ),
-    "argus": (
-        "Declared qualification role in candidate_qualification.py. No dedicated "
-        "module or test realizes it; the role is exercised only as a qualification "
-        "label."
-    ),
     "ascension": (
         "Declared independent qualification role in candidate_qualification.py. No "
         "dedicated module or test realizes it; the role is exercised only as a "
         "qualification label."
-    ),
-    "athena": (
-        "Declared supervisory world-state agent. No local module or test realizes "
-        "it in this repository; test files mention the name only in fixtures."
-    ),
-    "daedalus": (
-        "Declared qualification role and work-order label. No dedicated module or "
-        "test realizes it; the role is exercised only as a qualification label."
     ),
     "helios-prime": (
         "Declared cross-system integration agent. No local module or test realizes "
@@ -349,7 +200,6 @@ def audit_realization(
     reasons: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compute deterministic realization status for every registered subsystem."""
-    base = Path(root).resolve()
     registered = list(subsystems) if subsystems is not None else _registered_subsystems()
     manifest = _normalize_evidence(evidence if evidence is not None else EVIDENCE)
     reason_map = dict(reasons if reasons is not None else REGISTRY_ONLY_REASONS)
@@ -429,7 +279,22 @@ def check_realization(
     evidence: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
     reasons: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    audit = audit_realization(root, evidence=evidence, reasons=reasons)
+    try:
+        audit = audit_realization(root, evidence=evidence, reasons=reasons)
+    except ValueError as exc:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "conformant": False,
+            "subsystem_count": 0,
+            "counts": {
+                "referenced": 0,
+                "registry_only": 0,
+                "unexplained": 0,
+                "referenced_without_test": 0,
+            },
+            "drift": [str(exc)],
+            "audit_sha256": None,
+        }
     registered_ids = {str(row["id"]) for row in audit["rows"]}
     manifest = evidence if evidence is not None else EVIDENCE
     reason_map = reasons if reasons is not None else REGISTRY_ONLY_REASONS
@@ -447,23 +312,24 @@ def check_realization(
     }
 
 
+_CONTRACT: dict[str, dict[str, Any]] | None = None
+
+
 def realization_contract() -> dict[str, dict[str, Any]]:
-    """Return the committed status map for brain consumers."""
-    contract: dict[str, dict[str, Any]] = {}
-    for subsystem_id in EVIDENCE:
-        entry = EVIDENCE[subsystem_id]
-        contract[str(subsystem_id)] = {
-            "status": REFERENCED,
-            "test_evidence": bool(entry.get("tests")),
-            "reason": "",
+    """Return the status map for brain consumers, derived from the same audit."""
+    global _CONTRACT
+    if _CONTRACT is None:
+        audit = audit_realization(".")
+        _CONTRACT = {
+            str(row["id"]): {
+                "status": row["status"],
+                "test_evidence": bool(row["test_evidence"]),
+                "reason": str(row["reason"]),
+            }
+            for row in audit["rows"]
+            if row["status"] != UNEXPLAINED
         }
-    for subsystem_id, reason in REGISTRY_ONLY_REASONS.items():
-        contract[str(subsystem_id)] = {
-            "status": REGISTRY_ONLY,
-            "test_evidence": False,
-            "reason": str(reason),
-        }
-    return contract
+    return _CONTRACT
 
 
 def realization_summary() -> dict[str, Any]:
@@ -507,20 +373,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Audit ICARUS subsystem realization")
     parser.add_argument("--root", default=".")
     parser.add_argument("--check", action="store_true")
-    parser.add_argument("--json", action="store_true")
     parser.add_argument("--markdown", action="store_true")
     args = parser.parse_args(argv)
 
     if args.check:
         result = check_realization(args.root)
-        print(json.dumps(result, indent=2, sort_keys=True))
+        if args.markdown:
+            try:
+                print(render_markdown(audit_realization(args.root)))
+            except ValueError as exc:
+                print(f"Manifest error: {exc}")
+            print(f"Check: {'CONFORMANT' if result['conformant'] else 'DRIFT'}")
+        else:
+            print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["conformant"] else 1
 
     audit = audit_realization(args.root)
-    if args.markdown:
-        print(render_markdown(audit))
-    else:
-        print(json.dumps(audit, indent=2, sort_keys=True))
+    print(render_markdown(audit) if args.markdown else json.dumps(audit, indent=2, sort_keys=True))
     return 0
 
 

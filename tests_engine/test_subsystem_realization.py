@@ -6,6 +6,24 @@ from icarus_engine import brain
 from icarus_engine import subsystem_realization as realization
 
 ROOT = Path(__file__).resolve().parents[1]
+FACULTY_IDS = (
+    "ananke",
+    "aporia",
+    "archon",
+    "atlas",
+    "autognosis",
+    "axiom",
+    "echo",
+    "ex-nihilo",
+    "godel",
+    "kairos",
+    "lethe",
+    "mint",
+    "nemesis",
+    "nullspace",
+    "socrates",
+    "veritas",
+)
 
 
 def _registered_ids() -> set[str]:
@@ -17,11 +35,25 @@ def test_every_registered_subsystem_is_classified():
     reason_ids = set(realization.REGISTRY_ONLY_REASONS)
     assert evidence_ids | reason_ids == _registered_ids()
     assert evidence_ids & reason_ids == set()
+    assert reason_ids == {
+        "aegis",
+        "ascension",
+        "helios-prime",
+        "infrastructure",
+        "janus",
+        "prometheus",
+        "supermesh-x",
+    }
 
     audit = realization.audit_realization(ROOT)
     assert audit["subsystem_count"] == len(brain.SUBSYSTEMS)
     assert {row["id"] for row in audit["rows"]} == _registered_ids()
-    assert audit["counts"]["unexplained"] == 0
+    assert audit["counts"] == {
+        "referenced": 46,
+        "registry_only": 7,
+        "unexplained": 0,
+        "referenced_without_test": 1,
+    }
     assert audit["execution_authorized"] is False
     assert audit["production_decision_authorized"] is False
 
@@ -43,7 +75,7 @@ def test_audit_is_deterministic():
 def test_referenced_rows_name_existing_modules_and_tests():
     audit = realization.audit_realization(ROOT)
     referenced = [row for row in audit["rows"] if row["status"] == realization.REFERENCED]
-    assert referenced
+    assert len(referenced) == 46
     for row in referenced:
         assert row["implementation_paths"], row["id"]
         assert row["reason"] == ""
@@ -57,7 +89,7 @@ def test_registry_only_rows_have_reasons_and_no_evidence():
     registry_only = [
         row for row in audit["rows"] if row["status"] == realization.REGISTRY_ONLY
     ]
-    assert registry_only
+    assert len(registry_only) == 7
     for row in registry_only:
         assert row["reason"].strip(), row["id"]
         assert row["implementation_paths"] == []
@@ -65,24 +97,32 @@ def test_registry_only_rows_have_reasons_and_no_evidence():
         assert row["test_evidence"] is False
 
 
-def test_common_words_are_not_used_as_evidence():
+def test_evidence_points_at_implementing_modules_not_registries():
+    assert realization.EVIDENCE["athena"]["modules"] == ("icarus_engine/world_state.py",)
+    assert realization.EVIDENCE["argus"]["modules"] == ("icarus_engine/microstructure.py",)
+    assert realization.EVIDENCE["daedalus"]["modules"] == (
+        "icarus_engine/qualification_receipts.py",
+        "icarus_engine/qualification",
+    )
+    assert realization.EVIDENCE["oracle"]["modules"] == ("icarus_engine/pantheon/bridge.py",)
+    for subsystem_id in FACULTY_IDS:
+        assert realization.EVIDENCE[subsystem_id]["modules"] == (
+            "icarus_engine/pantheon/faculties.py",
+        )
+    for subsystem_id, entry in realization.EVIDENCE.items():
+        assert "contracts.py" not in "".join(entry["modules"]), subsystem_id
+        assert "brain.py" not in "".join(entry["modules"]), subsystem_id
+        assert "brain_sync.py" not in "".join(entry["modules"]), subsystem_id
     assert realization.EVIDENCE["data"]["modules"] == (
         "icarus_engine/corpus.py",
         "icarus_engine/market_sources.py",
     )
     assert realization.EVIDENCE["ml"]["modules"] == ("icarus_engine/trainers",)
-    for entry in realization.EVIDENCE.values():
-        for relative in entry["modules"]:
-            assert not relative.endswith("brain.py")
-            assert not relative.endswith("brain_sync.py")
 
 
 def test_check_reports_missing_evidence_path():
     evidence = dict(realization.EVIDENCE)
-    evidence["aether"] = {
-        "modules": ("icarus_engine/does-not-exist.py",),
-        "tests": (),
-    }
+    evidence["aether"] = {"modules": ("icarus_engine/does-not-exist.py",), "tests": ()}
     result = realization.check_realization(ROOT, evidence=evidence)
     assert result["conformant"] is False
     assert any("evidence path missing" in item for item in result["drift"])
@@ -98,16 +138,21 @@ def test_check_reports_unclassified_subsystem():
 
 def test_check_rejects_both_evidence_and_reason():
     evidence = dict(realization.EVIDENCE)
-    evidence["athena"] = {
-        "modules": ("icarus_engine/brain.py",),
-        "tests": (),
-    }
+    evidence["aegis"] = {"modules": ("icarus_engine/world_state.py",), "tests": ()}
     result = realization.check_realization(ROOT, evidence=evidence)
     assert result["conformant"] is False
     assert any(
-        "athena: has both local evidence and a registry-only reason" in item
+        "aegis: has both local evidence and a registry-only reason" in item
         for item in result["drift"]
     )
+
+
+def test_check_rejects_manifest_id_that_is_not_registered():
+    evidence = dict(realization.EVIDENCE)
+    evidence["phantom-fixture"] = {"modules": ("icarus_engine/brain.py",), "tests": ()}
+    result = realization.check_realization(ROOT, evidence=evidence)
+    assert result["conformant"] is False
+    assert any("phantom-fixture: manifested but not registered" in item for item in result["drift"])
 
 
 def test_check_requires_registry_only_reason():
@@ -120,7 +165,13 @@ def test_check_requires_registry_only_reason():
     assert any("aether: registry-only status requires a reason" in item for item in result["drift"])
 
 
-def test_contract_and_summary_match_the_audit():
+def test_check_reports_malformed_manifest_as_drift():
+    result = realization.check_realization(ROOT, evidence={"aether": {}})
+    assert result["conformant"] is False
+    assert result["drift"] == ["evidence for aether must name at least one module"]
+
+
+def test_contract_and_summary_derive_from_the_audit():
     audit = realization.audit_realization(ROOT)
     contract = realization.realization_contract()
     summary = realization.realization_summary()
