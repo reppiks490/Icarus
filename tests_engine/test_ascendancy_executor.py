@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import threading
 
 import pytest
@@ -9,7 +8,6 @@ from icarus_engine.ascendancy.executor import (
     SAFE_INTERNAL_ACTION_KINDS,
     GovernorExecutor,
 )
-from icarus_engine.ascendancy.governor import build_governor_plan
 
 
 def test_concurrent_execution_records_one_domain_transition(tmp_path):

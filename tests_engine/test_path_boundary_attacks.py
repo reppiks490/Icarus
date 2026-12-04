@@ -8,6 +8,7 @@ unknown ids cannot select a file outside ``command_centers``.
 """
 from __future__ import annotations
 
+import errno
 import os
 import unicodedata
 from pathlib import Path
@@ -35,25 +36,38 @@ def _names(root: Path) -> set[str]:
     return {row["name"] for row in csv_access.list_csvs("all", explicit=str(root))}
 
 
+def _symlink_or_skip(source: Path, target: Path) -> None:
+    try:
+        os.symlink(source, target)
+    except OSError as exc:
+        if (getattr(exc, "winerror", None) == 1314
+                or exc.errno in {errno.EACCES, errno.EPERM}):
+            pytest.skip(
+                "this host cannot create symlinks without Developer Mode or "
+                "SeCreateSymbolicLinkPrivilege"
+            )
+        raise
+
+
 def test_symlinked_file_outside_root_is_not_listed_as_a_corpus_entry(corpus):
     root, outside = corpus
     (root / "ok.csv").write_text("time,close\n1,1\n", encoding="utf-8")
     (outside / "secret.csv").write_text("time,close\n2,2\n", encoding="utf-8")
-    os.symlink(outside / "secret.csv", root / "linked.csv")
+    _symlink_or_skip(outside / "secret.csv", root / "linked.csv")
     assert _names(root) == {"ok.csv"}
 
 
 def test_symlinked_directory_outside_root_is_not_walked(corpus):
     root, outside = corpus
     (outside / "secret.csv").write_text("time,close\n2,2\n", encoding="utf-8")
-    os.symlink(outside, root / "linked-dir")
+    _symlink_or_skip(outside, root / "linked-dir")
     assert "secret.csv" not in _names(root)
 
 
 def test_symlink_inside_root_to_an_inside_file_is_still_listed(corpus):
     root, _outside = corpus
     (root / "ok.csv").write_text("time,close\n1,1\n", encoding="utf-8")
-    os.symlink(root / "ok.csv", root / "alias.csv")
+    _symlink_or_skip(root / "ok.csv", root / "alias.csv")
     assert _names(root) == {"alias.csv", "ok.csv"}
 
 
@@ -63,7 +77,7 @@ def test_authorized_root_may_itself_be_a_symlink(corpus, tmp_path):
     real.mkdir()
     (real / "ok.csv").write_text("time,close\n1,1\n", encoding="utf-8")
     link = tmp_path / "root-link"
-    os.symlink(real, link)
+    _symlink_or_skip(real, link)
     assert _names(link) == {"ok.csv"}
 
 

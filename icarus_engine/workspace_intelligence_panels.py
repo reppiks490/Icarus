@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import cached_property
+from typing import ClassVar
 
 from .ascendancy.archive import GenomeArchive
 from .ascendancy.autopilot import GovernorAutopilot
@@ -30,14 +31,14 @@ def _disabled(*_args, **_kwargs):
 
 
 class WorkspaceIntelligencePanels:
-    ASCENDANCY_TYPES = {
+    ASCENDANCY_TYPES: ClassVar[dict] = {
         "genomes": GenomeArchive, "candidates": CandidateFoundry,
         "unknowns": UnknownUnknownLab, "mechanisms": MechanismLab,
         "inventions": InventionLab, "contributions": ContributionLab,
         "evaluator": EvaluatorCascade, "governor": EvolutionGovernor,
         "executor": GovernorExecutor,
     }
-    READ_SELECTORS = {
+    READ_SELECTORS: ClassVar[dict] = {
         **{path: frozenset(("asset",)) for path in (
             "research", "research/adaptation", "research/source-watch", "research/events",
             "research/analysis", "research/activation", "research/sources", "brain", "autopilot",

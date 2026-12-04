@@ -22,8 +22,8 @@ def resolve(obj, file):
 def openapi(provider, file):
     spec=yaml.safe_load(file.read_text(encoding="utf-8"))
     operations=[]
-    for path,item in spec['paths'].items():
-        item=resolve(item,file)
+    for path,raw_item in spec['paths'].items():
+        item=resolve(raw_item,file)
         for method,op in item.items():
             if method not in ('get','post','put','patch','delete'):
                 continue

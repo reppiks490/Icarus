@@ -9,7 +9,7 @@ from dataclasses import dataclass, asdict
 from hashlib import sha256
 import json
 import math
-from typing import Iterable, Mapping
+from typing import Iterable
 
 
 def _canon(value) -> str:
@@ -125,8 +125,8 @@ class WorldStateGraph:
         for obs in self.as_of(ts):
             buckets.setdefault((obs.entity, obs.variable), []).append(obs)
         out = []
-        for key, rows in sorted(buckets.items()):
-            rows = sorted(rows, key=lambda o: (o.available_at, o.id))
+        for key, group_rows in sorted(buckets.items()):
+            rows = sorted(group_rows, key=lambda o: (o.available_at, o.id))
             for i, left in enumerate(rows):
                 for right in rows[i + 1:]:
                     if left.source == right.source:

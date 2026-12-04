@@ -3,10 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests_engine.test_command_center_routes import engine
 from icarus_engine.paper_workspaces import _PROFILE_DEFAULTS
 from icarus_engine.runtime import Journal
 from icarus_engine.workspace_universe import dashboard_assets, ORIGINAL_ASSETS
+from tests_engine.test_command_center_routes import engine  # noqa: F401 - pytest fixture injection
 
 
 def test_every_default_workspace_contains_original_and_expanded_assets():
@@ -32,7 +32,7 @@ def test_performance_reads_only_selected_persisted_journal(engine, profile_id):
             journal.add_trade('NQ', trade, True)
             journal.add_trade('NQ', SimpleNamespace(**{**trade.__dict__, 'entry_id':'replay','profit':999.}), False)
             runner = SimpleNamespace(spec=SimpleNamespace(capital=10000))
-            srv.command_centers.portfolios[key] = SimpleNamespace(journal=journal,runner_list=lambda:[runner])
+            srv.command_centers.portfolios[key] = SimpleNamespace(journal=journal,runner_list=lambda runner=runner:[runner])
         code, data = request('/api/command-centers/'+profile_id+'/performance?profile=cc4')
         assert code == 200
         assert data['workspace_id'] == profile_id

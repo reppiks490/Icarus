@@ -1,7 +1,6 @@
 """Engine tests - no network. Run: py -3 -m pytest tests_engine -q"""
 from __future__ import annotations
 
-import math
 import random
 
 import pytest

@@ -96,7 +96,7 @@ def _currency(value: str) -> str:
 
 
 def _amount(value: Decimal | str | int) -> Decimal:
-    if isinstance(value, bool) or isinstance(value, float):
+    if isinstance(value, (bool, float)):
         raise ValueError("fee amount must be Decimal, integer, or decimal text")
     try:
         amount = value if isinstance(value, Decimal) else Decimal(value)

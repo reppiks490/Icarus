@@ -50,6 +50,7 @@ import json
 import copy
 import math
 import os
+import sqlite3
 import re
 import sys
 import time
@@ -90,6 +91,7 @@ from .brain import REQUIRED_CANDIDATE_GATES, SUBSYSTEMS, brain_snapshot, record_
 from .brain_sync import BrainRemoteSync
 from .research_brain_sync import BrainResearchSync
 from .evolution_sync import EvolutionRemoteSync
+from .evolution import EvolutionBoard
 from .evidence_lab_sync import EvidenceLabRemoteSync
 from .code_provenance import local_code_provenance
 from .parallax import ParallaxStore
@@ -142,7 +144,7 @@ def _json_default(obj: Any) -> Any:
         except Exception:
             return str(obj)
     if isinstance(obj, float):
-        return None if obj != obj or obj in (float("inf"), float("-inf")) else obj
+        return obj if math.isfinite(obj) else None
     return str(obj)
 
 
@@ -858,6 +860,32 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             "evolution": evolution_remote_sync,
             "evidence_lab": evidence_lab_sync,
         }
+
+    def whole_system_evolution_snapshot():
+        ledger = Path(port.base_dir or os.getcwd()) / "research" / "evolution.sqlite3"
+        if not ledger.exists():
+            return {
+                "status": "NOT_INITIALIZED",
+                "execution_authorized": False,
+                "production_decision_authorized": False,
+            }
+        try:
+            return EvolutionBoard(str(ledger)).snapshot().as_dict()
+        except (KeyError, TypeError, ValueError, sqlite3.Error) as ex:
+            return {
+                "status": "UNAVAILABLE",
+                "detail": f"{type(ex).__name__}: {ex}",
+                "execution_authorized": False,
+                "production_decision_authorized": False,
+            }
+
+    def whole_system_evolution_ingest(event):
+        from .evolution.adapters import proposal_from_mcp_event
+
+        proposal = proposal_from_mcp_event(event, created_at=int(time.time()))
+        ledger = Path(port.base_dir or os.getcwd()) / "research" / "evolution.sqlite3"
+        decision = EvolutionBoard(str(ledger)).record(proposal)
+        return decision.as_dict()
 
     def _sync_all(_payload):
         results = {}
@@ -2001,7 +2029,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             if p.path == "/api/evolution":
                 if not self._auth():
                     return self._json(401, {"detail": "bad admin token"})
-                return self._json(200, evolution_remote_sync.status())
+                payload = evolution_remote_sync.status()
+                payload["whole_system"] = whole_system_evolution_snapshot()
+                return self._json(200, payload)
             if p.path == "/api/evidence-lab":
                 if not self._auth():
                     return self._json(401, {"detail": "bad admin token"})
@@ -2945,10 +2975,20 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._json(200, {"ok": True, "audit": audit, "note": "system intelligence snapshot recorded"})
             if p.path == "/admin/system/event":
                 try:
-                    audit = append_system_event(port.base_dir, body.get("event", body))
+                    event = body.get("event", body)
+                    audit = append_system_event(port.base_dir, event)
                 except (ValueError, TypeError) as ex:
                     return self._json(400, {"detail": str(ex)})
-                return self._json(200, {"ok": True, "audit": audit, "note": "system intelligence event recorded"})
+                try:
+                    evolution = whole_system_evolution_ingest(event)
+                except (KeyError, TypeError, ValueError, sqlite3.Error) as ex:
+                    evolution = {
+                        "status": "NOT_INGESTED",
+                        "detail": f"{type(ex).__name__}: {ex}",
+                        "execution_authorized": False,
+                        "production_decision_authorized": False,
+                    }
+                return self._json(200, {"ok": True, "audit": audit, "whole_system": evolution, "note": "system intelligence event recorded"})
             if p.path == "/admin/system/loop":
                 try:
                     audit = upsert_loop_status(port.base_dir, body.get("loop", body))

@@ -5,7 +5,15 @@ import random
 import threading
 from http.client import HTTPConnection
 
+import importlib.util
+
 import pytest
+
+requires_ml = pytest.mark.skipif(
+    importlib.util.find_spec("numpy") is None
+    or importlib.util.find_spec("xgboost") is None,
+    reason="optional ml extra (numpy/xgboost) is not installed",
+)
 
 from icarus_engine.audit.run import score_pair
 from icarus_engine.events.calendar import seed_events
@@ -98,6 +106,7 @@ def test_default_ledger_is_one_absolute_place(tmp_path, monkeypatch):
     assert ledger.canonical().is_absolute() and ledger.canonical().name == "holdout_ledger.sqlite3"
 
 
+@requires_ml
 def test_an_artifact_claimed_in_another_ledger_does_not_qualify(tmp_path, monkeypatch):
     from icarus_engine.trainers.dataset import attach_labels, load_ohlc
     from icarus_engine.trainers.qualify import qualify_xgb
@@ -114,6 +123,7 @@ def test_an_artifact_claimed_in_another_ledger_does_not_qualify(tmp_path, monkey
     assert qualify_xgb(tmp_path / "b" / "x.json", "NQ", "clock_minutes", labeled=labeled)[0] == "VALID_RAW_CHALLENGER"
 
 
+@requires_ml
 def test_an_unreadable_ledger_is_unknown_not_reuse(tmp_path):
     from icarus_engine.trainers.dataset import attach_labels, load_ohlc
     from icarus_engine.trainers.qualify import qualify_xgb
@@ -160,6 +170,7 @@ def test_newey_west_honors_known_overlap_minimum_lag():
     assert paired_test(differences, minimum_lag=15)["lag"] == 15
 
 
+@requires_ml
 def test_valid_requires_significance_against_both_baselines(tmp_path):
     from icarus_engine.trainers.run import train_xgb_file
     r = train_xgb_file(_pattern_csv(tmp_path / "NQ.csv"), "minutes", "ohlc", "NQ", out=tmp_path / "x.json",

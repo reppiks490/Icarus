@@ -13,7 +13,6 @@ import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 SCHEMA_VERSION = "icarus-candidate-qualification-v1"

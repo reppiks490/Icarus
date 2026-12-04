@@ -90,7 +90,7 @@ def test_same_commit_content_reuses_snapshot_and_preserves_first_retrieval(tmp_p
 
 
 def test_failed_fetch_writes_cycle_but_preserves_successful_latest(tmp_path):
-    first = run(tmp_path, run_id="r1", catalog_ids=["api-mega-list"], client=FakeClient())
+    run(tmp_path, run_id="r1", catalog_ids=["api-mega-list"], client=FakeClient())
     latest = tmp_path / "automation_intelligence/catalog_registry_v1/latest/api-mega-list.json"
     before = latest.read_bytes()
     class Broken(FakeClient):

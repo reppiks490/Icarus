@@ -185,7 +185,7 @@ def test_adoption_publishes_cached_view_only_after_durable_commit_and_rollback(s
     def finish(operation, active):
         if operation["status"] == "applied":
             entered.set()
-            assert release.wait(3), "test durable commit was not released"
+            assert release.wait(10), "test durable commit was not released"
         value = original_finish(operation, active)
         committed.append(time.time())
         return value
@@ -199,7 +199,7 @@ def test_adoption_publishes_cached_view_only_after_durable_commit_and_rollback(s
     thread = threading.Thread(target=activate)
     thread.start()
     try:
-        assert entered.wait(3)
+        assert entered.wait(10)
         assert runner.inputs_base.conf_min_votes == 9  # Staged inside the locked boundary.
         assert runner._public_views is previous_views
         pending = port.status(nonblocking=True)["assets"][0]

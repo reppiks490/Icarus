@@ -9,8 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from icarus_engine import paper_workspaces
-from icarus_engine.assets import REGISTRY
+from icarus_engine.evolution import EvolutionBoard
 from icarus_engine.runtime import Journal, Portfolio
 from icarus_engine.server import serve
 
@@ -99,6 +98,52 @@ def test_discovery_registry_route_exposes_only_committed_metadata_receipts(engin
     assert code == 200
     assert "loadDiscoveryRegistry" in script
     assert "api/discovery-registry" in script
+
+
+def test_evolution_route_includes_whole_system_board_snapshot(engine, tmp_path):
+    board = EvolutionBoard(str(tmp_path / "research" / "evolution.sqlite3"), now=lambda: 100)
+    board.ingest_mcp_event(
+        {
+            "schema_version": "icarus-interface-event-v1",
+            "event_id": "route-event-1",
+            "category": "EVOLUTION",
+            "subsystems": ["data"],
+            "title": "Route evolution receipt",
+            "summary": "The existing operator route must expose the read-only board.",
+            "source_commit": "a" * 40,
+            "execution_authorized": False,
+            "production_decision_authorized": False,
+        },
+        created_at=100,
+    )
+    status, payload = engine[1]("/api/evolution", token="owner-test")
+    assert status == 200
+    assert payload["whole_system"]["total"] == 1
+    assert payload["whole_system"]["by_lane"]["data"] == 1
+    assert payload["whole_system"]["execution_authorized"] is False
+    assert payload["whole_system"]["production_decision_authorized"] is False
+
+
+def test_admin_evolution_event_feeds_the_whole_system_board(engine):
+    event = {
+        "schema_version": "icarus-interface-event-v1",
+        "event_id": "admin-route-event-1",
+        "category": "EVOLUTION",
+        "subsystems": ["data"],
+        "title": "Admin route evolution receipt",
+        "summary": "The existing admin event route must also feed the board.",
+        "source_commit": "a" * 40,
+        "execution_authorized": False,
+        "production_decision_authorized": False,
+    }
+    status, payload = engine[1](
+        "/admin/system/event", method="POST", body={"event": event}, token="owner-test"
+    )
+    assert status == 200
+    assert payload["whole_system"]["decision"] == "DEFERRED"
+    status, payload = engine[1]("/api/evolution", token="owner-test")
+    assert status == 200
+    assert payload["whole_system"]["total"] == 1
 
 
 def test_chart_is_scoped_to_workspace_and_auth_controls_preserved(engine):

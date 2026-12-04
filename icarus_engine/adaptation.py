@@ -168,9 +168,11 @@ class AdaptationScheduler:
             if name.startswith("htf_tf_"):
                 choices = []
             good = []
-            for choice in choices:
-                if type(value) is int and type(choice) is float and choice.is_integer():
-                    choice = int(choice)
+            for raw_choice in choices:
+                if type(value) is int and type(raw_choice) is float and raw_choice.is_integer():
+                    choice = int(raw_choice)
+                else:
+                    choice = raw_choice
                 if choice == value or choice in good:
                     continue
                 try:
@@ -220,7 +222,7 @@ class AdaptationScheduler:
         if len(bars) < total:
             raise ValueError("insufficient closed chart bars")
         bars = bars[-total:]
-        t, v, h = config["train_bars"], config["validation_bars"], config["holdout_bars"]
+        t, v, _h = config["train_bars"], config["validation_bars"], config["holdout_bars"]
         cal = runner.cal
         windows = Windows(bars[0].ts, cal.bucket_end(bars[t - 1].ts, minutes),
                           bars[t + 1].ts, cal.bucket_end(bars[t + v].ts, minutes),

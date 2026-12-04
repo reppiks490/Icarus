@@ -24,11 +24,11 @@ class BridgeBackgroundTests(unittest.TestCase):
                     received = []
                     ready = threading.Event()
 
-                    def on_url(url):
+                    def on_url(url, received=received, ready=ready):
                         received.append(url)
                         ready.set()
 
-                    def launch(command, **kwargs):
+                    def launch(command, platform=platform, kind=kind, **kwargs):
                         self.assertEqual(command[0], 'synthetic-tunnel')
                         self.assertEqual(kwargs.get('creationflags', 0), NO_WINDOW if platform == 'win32' else 0)
                         if kind == 'ngrok':
@@ -65,13 +65,13 @@ class BridgeBackgroundTests(unittest.TestCase):
                           f"Path({str(result)!r}).write_text(str(ctypes.windll.kernel32.GetConsoleWindow())); "
                           f"print({URL!r}, flush=True)")
 
-                def launch(command, **kwargs):
+                def launch(command, script=script, **kwargs):
                     return popen([sys.executable, '-c', script], **kwargs)
 
                 with patch('icarus_bridge.cli.shutil.which', return_value=sys.executable), \
                      patch('icarus_bridge.cli.subprocess.Popen', side_effect=launch), \
                      patch('icarus_bridge.cli._ngrok_public_url', return_value=URL):
-                    proc = start_tunnel(kind, 8787, lambda url: ready.set() if url == URL else None)
+                    proc = start_tunnel(kind, 8787, lambda url, ready=ready: ready.set() if url == URL else None)
                     try:
                         self.assertEqual(proc.wait(timeout=10), 0)
                         self.assertTrue(ready.wait(2), 'tunnel callback was lost')

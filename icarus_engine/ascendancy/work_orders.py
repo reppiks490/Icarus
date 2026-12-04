@@ -19,7 +19,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence, Iterator
+from typing import Any, Mapping, Iterator
 
 from .evaluator import EvaluatorCascade, _normalize_receipt
 

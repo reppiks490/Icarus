@@ -10,7 +10,6 @@ import hashlib
 import json
 import math
 import re
-from collections import defaultdict
 from typing import Any, Iterable, Mapping, Sequence
 
 SCHEMA_VERSION = "icarus-ascendancy-genome-v1"

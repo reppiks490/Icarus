@@ -454,7 +454,7 @@ def test_plant_status_is_healthy_without_optional_bridge(tmp_path, capsys):
         def log_message(self, *args):
             return
 
-    paths = ensure(str(tmp_path))
+    ensure(str(tmp_path))
     (tmp_path / "run" / "engine.pid").write_text(str(os.getpid()), encoding="ascii")
     httpd = HTTPServer(("127.0.0.1", 0), H)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)

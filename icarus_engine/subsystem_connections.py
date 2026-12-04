@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Any, Mapping
+from typing import Mapping
 
 from .native_subsystems._divine.aion.contracts import EvidenceTier, Observation, SourceSpec, digest as _native_digest
 from .native_subsystems._divine.aion.store import EventStore

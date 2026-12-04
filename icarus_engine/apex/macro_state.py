@@ -38,11 +38,11 @@ def economic_world_state(evidence: Sequence[Mapping[str,Any]], *, as_of: str) ->
             "kind":str(row.get("kind") or "inferred"),
         })
     domains={}
-    for domain,rows in groups.items():
-        if not rows:
+    for domain,group_rows in groups.items():
+        if not group_rows:
             domains[domain]={"status":"UNAVAILABLE","state":None,"market_response":None,"hypotheses":[]}
             continue
-        rows=sorted(rows,key=lambda x:(-x["confidence"],x["state"],str(x.get("evidence_id"))))
+        rows=sorted(group_rows,key=lambda x:(-x["confidence"],x["state"],str(x.get("evidence_id"))))
         distinct={x["state"] for x in rows}
         best=rows[0]
         domains[domain]={

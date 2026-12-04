@@ -9,7 +9,7 @@ import pytest
 
 from icarus_engine.runtime import Journal, Portfolio
 from icarus_engine.server import serve
-from tests_engine.test_native_validation import source_checkout
+from tests_engine.test_native_validation import source_checkout  # noqa: F401 - pytest fixture injection
 
 
 def _genome(*, subsystem="chronofold"):
@@ -920,6 +920,10 @@ def test_native_validation_authenticated_cycle_and_handoff(ascendancy_genome_htt
     from tests_engine.test_ascendancy_work_orders import _action, _plan, _executor, _receipt
 
     _, srv, request = ascendancy_genome_http
+    # Source provenance probes and the fixed worker subprocess share this
+    # bounded window; Windows process startup under load can consume the 2 s
+    # production default before the worker starts.
+    srv.ascendancy_native_validation.worker_timeout = 5.0
     for method, route in [("GET", "/api/ascendancy/native-validation"),
                           ("POST", "/admin/ascendancy/native-validation")]:
         code, _ = request(method, route, auth=False, body={} if method == "POST" else None)

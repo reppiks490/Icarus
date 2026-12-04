@@ -25,7 +25,7 @@ process_orders_on_close = false:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Optional
 
 from .pine.timeframe import Bar
@@ -289,7 +289,7 @@ class Emulator:
                 self._pending_entries.remove(obj)
             else:
                 left = self.qty_open(obj.entry_id)             # strategy.close(id): the id's size, filled FIFO like every exit
-                for t in sorted(list(self.open), key=lambda t: t.seq):
+                for t in sorted(self.open, key=lambda t: t.seq):
                     if left <= 0:
                         break
                     q = min(left, t.qty)

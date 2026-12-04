@@ -757,7 +757,7 @@ def test_main_context_initializes_in_real_browser_before_status_reads(workspace_
 @pytest.mark.parametrize("scope,expected", [("assets/NQ/rewarm/async", ["NQ"]), ("rewarm/async", ["NQ", "ES"])])
 def test_explicit_workspace_rewarm_job_is_selected_and_revisioned(workspace_http, scope, expected):
     server, parent, request = workspace_http
-    es = _add_second_asset(server)
+    _add_second_asset(server)
     engines = {symbol: runner.em for symbol, runner in server.command_centers.portfolios["cc1"].runners.items()}
     before = _unaffected_state(server, parent)
     code, receipt, _ = request("/admin/command-centers/cc1/" + scope, body={"expected_revision": 1})

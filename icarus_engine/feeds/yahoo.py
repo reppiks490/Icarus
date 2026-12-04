@@ -110,10 +110,10 @@ class Yahoo:
         o, h, l, c, v = (q.get(k) or [] for k in ("open", "high", "low", "close", "volume"))
         intraday = granularity < 86400
         out = []
-        for i, t in enumerate(ts):
+        for i, raw_t in enumerate(ts):
             if i >= len(c) or c[i] is None or o[i] is None or h[i] is None or l[i] is None:
                 continue
-            t = int(t)
+            t = int(raw_t)
             if intraday and t % granularity != 0:
                 continue
             try:

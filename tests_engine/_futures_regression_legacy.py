@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import sqlite3
-import tempfile
 import time
 from datetime import date, timedelta
 
@@ -15,10 +13,9 @@ from icarus_engine.assets import REGISTRY, parse_spec, resolve
 from icarus_engine.calendar import CMECalendar, CryptoCalendar, _from_ny, _ny
 from icarus_engine.emulator import Emulator
 from icarus_engine.feeds.yahoo import Yahoo
-from icarus_engine.pine.series import na
 from icarus_engine.pine.timeframe import Aggregator, Bar, tf_minutes
 from icarus_engine.runtime import HeikinAshi, Journal, preset_path, resolve_inputs, validate_values
-from icarus_engine.strategy.inputs import Inputs, crypto_profile
+from icarus_engine.strategy.inputs import crypto_profile
 from icarus_engine.strategy.meta import inputs_from_tv_properties, load_meta, tv_value
 from icarus_engine.strategy.pulse import PulseStrategy
 from icarus_engine.strategy.security import TFChain

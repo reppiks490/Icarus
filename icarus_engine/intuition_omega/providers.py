@@ -8,7 +8,6 @@ remain the owners of acquisition, archives, licensing, and provider quotas.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
 import math
 from typing import Iterable
 

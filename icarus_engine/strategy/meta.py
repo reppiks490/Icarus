@@ -12,7 +12,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from .inputs import Inputs
 
@@ -65,8 +65,8 @@ def build_meta(pine_path: str) -> List[Dict[str, Any]]:
     known = Inputs().to_dict()
     meta: List[Dict[str, Any]] = []
     order = 0
-    for line in src:
-        line = re.sub(r'\s//(?=(?:[^"]*"[^"]*")*[^"]*$).*$', "", line)     # strip trailing // comments (outside strings)
+    for source_line in src:
+        line = re.sub(r'\s//(?=(?:[^"]*"[^"]*")*[^"]*$).*$', "", source_line)     # strip trailing // comments (outside strings)
         m = _RE.match(line)
         if not m:
             continue

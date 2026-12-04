@@ -7,11 +7,12 @@ from http.client import IncompleteRead
 import pytest
 
 from icarus_engine import advisory
-from icarus_engine.advisory import canonical_hash, AdvisoryError, ProviderOutcomeUnknown
+from icarus_engine.advisory import AdvisoryError, ProviderOutcomeUnknown
 from icarus_engine.orchestration import Budget, WorkflowJournal
 from icarus_engine.pine.timeframe import Bar
 from icarus_engine.research_service import ResearchWorkspace
-from tests_engine.test_research_service import portfolio, qualified, event
+from tests_engine.test_research_service import portfolio  # noqa: F401 - pytest fixture injection
+from tests_engine.test_research_service import qualified, event
 
 
 @pytest.fixture

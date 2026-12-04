@@ -746,7 +746,7 @@
   "cases/unsupported_contract_version/sources/automation_intelligence/provider_collection_v1/research_context.json": "90a9eb897d90553e97e3a112ea266c8998f78591f651f9484eac425162bc6a19"
  },
  "generator": "tests/fixtures/federation_v2/build_fixtures.py",
- "generator_sha256": "7f7f8ea0851600bafdf35668c447b65e9fb205512c51c0ae32e6c38f05cb7bcb",
+ "generator_sha256": "0feab161654e07445712e020d5c1b5e8e60aae3355acba3e5567c9749c11aeba",
  "label": "TEST ARTIFACTS ONLY: synthetic documents, no vendor rows, not delivery evidence",
  "observed_at": "2026-10-11T06:00:00Z",
  "schema": "icarus.j01_fixtures/2",

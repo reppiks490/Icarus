@@ -43,7 +43,7 @@ PROVIDERS={
 }
 ROOT=Path('automation_intelligence/provider_collection_v1')
 SECRET=re.compile(r'(api.?key|token|password|secret|authorization)',re.I)
-ASSET_NAMES={'underlying','symbol','symbols','ticker','tickers','identifier','stocksticker','forexticker','cryptoticker','indicesticker','optionticker','security_id','series_id','release_id','source_id','category_id','exchangecode','exchange_code','exchange','exchangecode'}
+ASSET_NAMES={'underlying','symbol','symbols','ticker','tickers','identifier','stocksticker','forexticker','cryptoticker','indicesticker','optionticker','security_id','series_id','release_id','source_id','category_id','exchangecode','exchange_code','exchange'}
 CATALOG_PATHS={'/symbols','/v2/assets','/stocks','/forex_pairs','/cryptocurrencies','/etfs','/funds','/bonds','/commodities','/securities','/companies','/exchanges','/exchanges-list','/exchange-list','/stock-list','/etf-list','/cryptocurrency-list','/forex-list','/index-list','/v3/reference/tickers','/v3/reference/options/contracts','/v5/market/instruments-info','/sources','/releases','/tiingo/crypto','/tiingo/fx','/tiingo/fundamentals/meta','/tiingo/daily'}
 
 class ProviderFailure(Exception):
@@ -134,7 +134,7 @@ def bind(op,asset=None):
         elif name=='format':value='JSON'
         elif name in ('date','from','to','start_date','end_date'):
             # Catalog example dates prove shape, not fresh requested coverage.
-            value=value
+            pass
         if value is None:
             if p.get('required'):unresolved.append(name)
             continue
@@ -184,7 +184,8 @@ def compatible(op,asset):
     return True
 
 def seed(db,operations):
-    for op in operations:
+    for raw_op in operations:
+        op=raw_op
         provider=op.get('provider') or op['id'].split(':',1)[0]
         if provider not in PROVIDERS:raise ValueError('provider is not admitted')
         op={**op,'provider':provider}

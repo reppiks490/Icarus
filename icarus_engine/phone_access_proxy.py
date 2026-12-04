@@ -15,7 +15,7 @@ import re
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import unquote, urlsplit
 
-from .bounded_http import BoundedThreadingHTTPServer, DEFAULT_MAX_INFLIGHT
+from .bounded_http import BoundedThreadingHTTPServer
 
 LOG = logging.getLogger("icarus.phone_access_proxy")
 _MAX_REQUEST_BYTES = 8 * 1024 * 1024

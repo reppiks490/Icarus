@@ -209,7 +209,6 @@ def find_history(base_dir: str, symbol: str, chart_minutes: int) -> Tuple[Option
     hist = os.path.join(base_dir, "history")
     if not os.path.isdir(hist):
         return None, None
-    want = symbol.upper() + "_"
     found: List[Tuple[int, str]] = []
     for name in os.listdir(hist):
         m = _HIST_NAME.match(name)

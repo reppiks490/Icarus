@@ -2807,7 +2807,7 @@ class LearningFabric:
             }
         else:
             try:
-                bars, manifest = inspect_ohlc(source, raw_bytes=raw)
+                _bars, manifest = inspect_ohlc(source, raw_bytes=raw)
                 artifact_class = "ohlc"
                 rows = int(manifest["rows_total"])
                 first = manifest.get("first_ts")
@@ -2922,7 +2922,8 @@ class LearningFabric:
                 continue
             candidates = set(root.rglob("*.csv"))
             candidates.update(root.rglob("*.xlsx"))
-            for path in sorted(candidates):
+            for candidate_path in sorted(candidates):
+                path = candidate_path
                 if not path.is_file() or path.name == "EXPORT_INTAKE_MANIFEST.csv":
                     continue
                 resolved = path.resolve()

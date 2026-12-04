@@ -645,7 +645,7 @@ def test_concurrent_startup_overlays_preserve_native_store_and_runner_lock_order
     from icarus_engine.activation_runtime import ActivationRuntime
 
     manager, make_controls, _ = setup_manager
-    controls = make_controls()
+    make_controls()
     manager.start()
     portfolio = manager.portfolios["cc1"]
     portfolio.add_asset(REGISTRY["CL"], start=False)

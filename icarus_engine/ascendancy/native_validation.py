@@ -95,7 +95,8 @@ class NativeContractValidator:
                 return ""
             try:
                 result = subprocess.run(["git", "-C", str(self.checkout_root), *args],
-                    capture_output=True, text=True, timeout=remaining, **background_kwargs())
+                    capture_output=True, text=True, timeout=remaining,
+                    check=False, **background_kwargs())
                 return result.stdout.strip() if result.returncode == 0 else ""
             except (OSError, subprocess.TimeoutExpired):
                 return ""
@@ -142,7 +143,7 @@ class NativeContractValidator:
             result = subprocess.run([sys.executable, "-m", "icarus_engine.ascendancy.contract_worker"],
                 input=_json(payload), capture_output=True, text=True, env=env,
                 cwd=str(self.package_root), timeout=max(.001, deadline-time.monotonic()),
-                **background_kwargs())
+                check=False, **background_kwargs())
             if result.returncode or len(result.stdout.encode()) > 65536:
                 raise ValueError("native worker did not return a bounded successful report")
             report = json.loads(result.stdout)

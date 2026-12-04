@@ -46,11 +46,11 @@ class Journal:
         for i, line in enumerate(lines):
             try:
                 rec = json.loads(line)
-            except ValueError:
+            except ValueError as exc:
                 if i == len(lines) - 1:
                     self.torn_tail = True  # died mid-write: the last record never committed
                     break
-                raise JournalCorrupt(f"unparseable record at line {i + 1}")
+                raise JournalCorrupt(f"unparseable record at line {i + 1}") from exc
             body = {k: rec[k] for k in ("kind", "payload", "prev")}
             raw = json.dumps(body, sort_keys=True, separators=(",", ":"), default=str)
             if rec.get("prev") != prev or hashlib.sha256(raw.encode()).hexdigest() != rec.get("hash"):

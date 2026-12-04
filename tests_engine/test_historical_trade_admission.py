@@ -146,7 +146,7 @@ class HistoricalTradeAdmissionTests(unittest.TestCase):
                     csv_dataset = fabric.register_dataset(csv_path, asset='NQ', chart_type='20m')['dataset']
                     xlsx_dataset = fabric.register_dataset(xlsx_path, asset='NQ', chart_type='20m', intake={'artifact_class': 'strategy_report_xlsx'})['dataset']
                     original_record = fabric.record_experience
-                    def fail_second(body):
+                    def fail_second(body, original_record=original_record):
                         if body['metadata']['trade_number'] == '2':
                             raise RuntimeError('synthetic transient receipt failure')
                         return original_record(body)
@@ -159,7 +159,7 @@ class HistoricalTradeAdmissionTests(unittest.TestCase):
                         with fabric._conn:
                             fabric._conn.execute('UPDATE training_runs SET report_json=?', (json.dumps(record),))
                     # Isolate admission coverage from the separately tested manifest discovery.
-                    fabric._artifact_configuration_context = lambda *args, **kwargs: {'strategy_report_sha256': report_sha}
+                    fabric._artifact_configuration_context = lambda *args, report_sha=report_sha, **kwargs: {'strategy_report_sha256': report_sha}
                     completed = fabric.backfill_dataset(xlsx_dataset['dataset_id'])
                     report = completed['runs'][0]['report']
                     self.assertEqual(completed['status'], 'skipped')

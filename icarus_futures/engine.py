@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 from . import EXECUTION_AUTHORIZED
 from .journal import Journal
-from .orders import LIVE_STATES, TERMINAL, Intent, OrderBook, S
+from .orders import LIVE_STATES, Intent, OrderBook, S
 from .risk import PortfolioState, RiskGovernor
 
 MODES = ("SIM", "PAPER", "SHADOW", "LIVE")
@@ -76,7 +76,7 @@ class ExecutionEngine:
         return self.state
 
     # ---------- intents ----------
-    def submit(self, intent: Intent, now: datetime = None) -> dict:
+    def submit(self, intent: Intent, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
         o, created = self.book.add(intent)
         if not created:
@@ -272,7 +272,7 @@ class ExecutionEngine:
         self.state.paused = on
         self.journal.append("pause", dict(on=on))
 
-    def flatten_all(self, now: datetime = None) -> list:
+    def flatten_all(self, now: datetime | None = None) -> list:
         """Cancel working orders, then market out of every position with reduce-only intents."""
         now = now or datetime.now(timezone.utc)
         for o in list(self.book.orders.values()):

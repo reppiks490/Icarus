@@ -1,7 +1,8 @@
 import pytest
 from types import SimpleNamespace
 
-from tests_engine.test_command_center_routes import engine
+from tests_engine.test_command_center_routes import engine  # noqa: F401 - pytest fixture injection
+
 
 
 def test_expansion_preserves_inputs_and_chart_and_skips_already_complete():

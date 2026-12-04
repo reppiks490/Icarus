@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("numpy")
+pytest.importorskip("xgboost")
+
 from icarus_engine.audit.run import score_pair
 from icarus_engine.events.calendar import seed_events
 from icarus_engine.spec import FEATURE_KEYS, XGB_CLASSIFIER
@@ -53,8 +56,8 @@ def _raw_predict(report, out, rows):
 def _logloss(ps, ys):
     eps = 1e-15
     total = 0.0
-    for p, y in zip(ps, ys):
-        p = min(max(p, eps), 1 - eps)
+    for raw, y in zip(ps, ys):
+        p = min(max(raw, eps), 1 - eps)
         total += -math.log(p) if y > 0 else -math.log(1 - p)
     return total / len(ps)
 

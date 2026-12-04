@@ -19,7 +19,6 @@ from .contracts import (
     authority_block,
     digest,
     exact_git_sha,
-    finite,
     iso_aware,
     json_canonical,
     mapping,

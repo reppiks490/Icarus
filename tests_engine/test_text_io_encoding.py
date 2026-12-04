@@ -58,7 +58,7 @@ def test_fixed_modules_have_no_locale_dependent_text_io():
 def test_helpers_round_trip_non_ascii_with_utf8_mode_disabled(tmp_path):
     # A child process with UTF-8 mode off is the closest reproduction of the
     # owner's Windows default encoding. Both helpers must still round-trip.
-    from icarus_engine import paper_workspaces, restart_defaults
+    from icarus_engine import paper_workspaces
 
     note = "café–NQ session"
     script = r"""

@@ -1,5 +1,6 @@
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
+from functools import lru_cache
 from pathlib import Path
 from icarus_engine.spec import FEATURE_KEYS, WALK
 from .integrity import inspect_ohlc
@@ -19,14 +20,10 @@ def _sign(x):
         return 0
     return 1 if x > 0 else -1
 
-_EVENTS = None
-
+@lru_cache(maxsize=1)
 def _events():
-    global _EVENTS
-    if _EVENTS is None:
-        from icarus_engine.events.calendar import seed_events
-        _EVENTS = seed_events()
-    return _EVENTS
+    from icarus_engine.events.calendar import seed_events
+    return seed_events()
 
 def attach_label_range(bars, family: str, start: int = 0, stop: int | None = None, *, events=None,
                        include_source_index: bool = False):

@@ -625,7 +625,7 @@ def test_learning_health_reports_backlogs_and_staleness(tmp_path, monkeypatch):
     _trade_list(tmp_path / "history" / "drop" / "NQ-trades.csv")
     fabric = LearningFabric(tmp_path)
     fabric.scan_history()
-    pred = fabric.record_prediction(_prediction(horizon=900))["prediction"]
+    fabric.record_prediction(_prediction(horizon=900))
 
     health = fabric.health()
     assert health["backlog"]["pending_predictions"] == 1

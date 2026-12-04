@@ -10,6 +10,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 import hashlib
 import json
+import math
 from pathlib import Path
 import sqlite3
 import threading
@@ -26,7 +27,7 @@ def _finite(value: Any) -> float | None:
         out = float(value)
     except (TypeError, ValueError):
         return None
-    return out if out == out and out not in (float("inf"), float("-inf")) else None
+    return out if math.isfinite(out) else None
 
 
 class PsiEvidenceLedger:
@@ -301,8 +302,8 @@ class PsiEvidenceLedger:
         grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for (feature, _source), row in latest.items():
             grouped[feature].append(row)
-        for feature in grouped:
-            grouped[feature].sort(key=lambda row: str(row.get("source") or ""))
+        for rows_for_feature in grouped.values():
+            rows_for_feature.sort(key=lambda row: str(row.get("source") or ""))
         return dict(grouped)
 
     def disagreement(self, asset: str, *, as_of_ts: float | None = None) -> dict[str, dict[str, Any]]:

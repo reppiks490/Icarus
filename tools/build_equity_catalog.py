@@ -92,7 +92,6 @@ def build(limit: int = 200) -> dict:
             symbol = str(row.get("symbol") or "").strip().upper()
             if not symbol or not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-^]*", symbol):
                 continue
-            lowered_name = name.lower()
             if symbol in QUARANTINED:
                 excluded_symbols[symbol] = QUARANTINED[symbol]
                 continue

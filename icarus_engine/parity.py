@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import csv
 import math
-import re
-from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 

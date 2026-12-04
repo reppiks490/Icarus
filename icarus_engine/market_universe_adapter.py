@@ -99,7 +99,8 @@ class MarketUniverseAdapter:
             if provider == "yahoo" and interval_seconds == 86400:
                 normalized = []
                 changed = False
-                for bar in bars:
+                for raw_bar in bars:
+                    bar = raw_bar
                     session = calendar.session_bounds(datetime.fromtimestamp(bar.ts, _NEW_YORK).date())
                     # Yahoo timestamps daily candles one second after the session
                     # close. Normalize to the exchange session open used by ICARUS

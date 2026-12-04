@@ -118,14 +118,13 @@ class Goal:
             # produced it, so an unlabelled result cannot be shown to meet the
             # duration envelope and must not pass by omission.
             return False
-        if True:
-            floor_b, target_b, ceiling_b = self.hold_spec.bars(float(tf))
-            if hold.get("mean_hold", 0.0) > ceiling_b:
-                return False
-            if hold.get("mean_hold", 0.0) < floor_b:
-                return False
-            if hold.get("hold_p90", 0.0) > ceiling_b * self.p90_slack:
-                return False
+        floor_b, _target_b, ceiling_b = self.hold_spec.bars(float(tf))
+        if hold.get("mean_hold", 0.0) > ceiling_b:
+            return False
+        if hold.get("mean_hold", 0.0) < floor_b:
+            return False
+        if hold.get("hold_p90", 0.0) > ceiling_b * self.p90_slack:
+            return False
         if hold.get("same_bar_rate", 0.0) > self.max_same_bar_rate:
             return False
         if hold.get("hold_asymmetry", 0.0) < self.min_hold_asymmetry:
@@ -264,7 +263,7 @@ class Goal:
             gaps.append("no tf_minutes recorded -- hold time cannot be judged")
         else:
             tf = float(tf)
-            floor_b, target_b, ceiling_b = self.hold_spec.bars(tf)
+            floor_b, _target_b, ceiling_b = self.hold_spec.bars(tf)
             hrs = lambda b: b * tf / 60.0
             if mean_hold > ceiling_b:
                 gaps.append(f"hold {mean_hold:.1f}b/{hrs(mean_hold):.1f}h > "

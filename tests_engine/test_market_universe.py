@@ -7,7 +7,6 @@ import pytest
 
 import icarus_engine.market_universe as market_universe
 from icarus_engine.market_universe import snapshot, validate_catalog
-import icarus_engine.market_universe as market_universe
 from icarus_engine.bar_receipts import make_bar_batch_receipt
 from icarus_engine.pine.timeframe import Bar
 from tools.build_equity_catalog import _instrument_class

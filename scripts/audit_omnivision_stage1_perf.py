@@ -98,7 +98,8 @@ def benchmark_capabilities() -> dict:
         started = time.perf_counter()
         replay = registry.as_of(records[-1].source_id, records[-1].valid_from + 1)
         replay_seconds = time.perf_counter() - started
-        assert replay == records[-1]
+        if replay != records[-1]:
+            raise RuntimeError("capability replay does not match the recorded capability")
     return {
         "versions": 1000,
         "register_seconds": round(register_seconds, 6),
@@ -117,7 +118,8 @@ def benchmark_trials() -> dict:
         started = time.perf_counter()
         summary = ledger.family_summary(FAMILY_ID)
         summary_seconds = time.perf_counter() - started
-        assert summary["attempts_total"] == 10000
+        if summary["attempts_total"] != 10000:
+            raise RuntimeError("trial family summary lost recorded attempts")
     return {
         "trials": 10000,
         "record_seconds": round(record_seconds, 6),
@@ -163,8 +165,10 @@ def benchmark_provenance() -> dict:
     started = time.perf_counter()
     snapshot = graph.snapshot_hash()
     snapshot_seconds = time.perf_counter() - started
-    assert len(descendants) == 9999
-    assert len(snapshot) == 64
+    if len(descendants) != 9999:
+        raise RuntimeError("provenance traversal lost descendants")
+    if len(snapshot) != 64:
+        raise RuntimeError("provenance snapshot hash is not a sha256 hex digest")
     return {
         "nodes": 10000,
         "edges": 9999,

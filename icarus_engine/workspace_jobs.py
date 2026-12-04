@@ -9,6 +9,7 @@ import uuid
 from dataclasses import replace
 from pathlib import Path
 from threading import RLock, Thread
+from typing import ClassVar
 
 from .assets import REGISTRY, validate_chart_config
 from .backtest import freeze_replay_port, run_backtest, validate_backtest_params
@@ -37,7 +38,7 @@ class ScopedWorkspaceJobs:
     """
 
     _LIMIT = 20
-    _BACKTEST_FIELDS = {
+    _BACKTEST_FIELDS: ClassVar[set[str]] = {
         "preset", "inputs", "fill_on", "chart_type", "timeframe", "security_source",
         "slippage_ticks", "commission", "capital", "session", "window_start",
         "window_end", "leverage",

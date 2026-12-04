@@ -187,7 +187,7 @@ def test_late_horizon_outcome_is_retained_but_excluded_from_metrics(tmp_path: Pa
     port = Port()
     cf = Chronofold()
     engine = CommissioningEngine(tmp_path, port, cf, min_promotion_samples=20)
-    pred = engine.capture("NQ", force=True)["prediction"]
+    engine.capture("NQ", force=True)
     # Target is +3 Chronons; jump well beyond the +1 Chronon tolerance.
     for _ in range(8):
         cf.snapshot("NQ")

@@ -89,6 +89,8 @@ def test_trainers_report_a_blocked_file_instead_of_crashing(tmp_path):
 
 
 def test_fitted_artifacts_carry_the_dataset_manifest(tmp_path):
+    pytest.importorskip("numpy")
+    pytest.importorskip("xgboost")
     lines, px = [], 100.0
     for i in range(700):
         step = 1 if (i // 8) % 2 == 0 else -1

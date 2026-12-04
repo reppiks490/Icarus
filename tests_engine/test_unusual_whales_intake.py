@@ -149,7 +149,7 @@ def test_invalid_or_future_clocks_fail_before_storage(tmp_path, field, value):
 def test_injected_clock_must_be_aware_datetime(tmp_path):
     for invalid in [datetime(2026, 10, 8, 17, 0), "2026-10-08T17:00:00Z", None]:
         with pytest.raises(ValueError, match="clock"):
-            intake.observe(tmp_path, RAW, manifest(), now=lambda: invalid)
+            intake.observe(tmp_path, RAW, manifest(), now=lambda invalid=invalid: invalid)
     assert not (tmp_path / ".unusual_whales_intake").exists()
 
 

@@ -143,8 +143,8 @@ def parse_continuous(symbol: str) -> tuple[ContractSpec, int]:
     except ValueError as exc:
         try:
             structural, _ = parse_structural_continuous(symbol)
-        except ValueError:
-            raise exc
+        except ValueError as structural_exc:
+            raise exc from structural_exc
         blocker = FUTURES_PRODUCTS[structural.root].execution_blocker or "execution route is not qualified"
         raise ValueError(f"{structural.root}: not execution-qualified: {blocker}") from exc
 

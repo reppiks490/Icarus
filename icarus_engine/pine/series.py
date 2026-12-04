@@ -15,7 +15,7 @@ NAN = float("nan")
 
 
 def na(x) -> bool:
-    return x is None or (isinstance(x, float) and x != x)
+    return x is None or (isinstance(x, float) and math.isnan(x))
 
 
 def nz(x, d=0.0):

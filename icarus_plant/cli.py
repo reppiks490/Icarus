@@ -301,7 +301,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"plant {rep['root']}")
     feed_path = os.path.join(root, "run", "feed.txt")
     if os.path.isfile(feed_path):
-        print(f"  feed {open(feed_path, encoding='ascii').read().strip()}")
+        with open(feed_path, encoding="ascii") as feed_file:
+            print(f"  feed {feed_file.read().strip()}")
     for s in rep["services"]:
         mark = "OK " if s["alive"] and s["health"] else ("?? " if s["alive"] else "xx ")
         print(f"  [{mark}] {s['name']} pid={s['pid']} health={s['health']} {s['health_url']}")

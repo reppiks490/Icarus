@@ -736,7 +736,6 @@ class SibylEngine:
             for field in fields:
                 vals = [(v[field], max(0.0, w)) for v, w in rows if field in v]
                 if vals:
-                    denom = sum(w for _, w in vals) or float(len(vals))
                     merged[field] = sum(value * (w if w > 0 else 1.0) for value, w in vals) / (
                         sum((w if w > 0 else 1.0) for _, w in vals) or 1.0
                     )
@@ -752,7 +751,6 @@ class SibylEngine:
             for field in fields:
                 vals = [(values[field], weight) for values, weight, _ in sources if field in values]
                 if vals:
-                    denom = sum(weight for _, weight in vals) or float(len(vals))
                     row[field] = sum(value * (weight if weight > 0 else 1.0) for value, weight in vals) / (
                         sum((weight if weight > 0 else 1.0) for _, weight in vals) or 1.0
                     )

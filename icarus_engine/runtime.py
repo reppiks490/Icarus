@@ -67,7 +67,7 @@ def _clean(x: Any) -> Any:
         except Exception:
             return None
     if isinstance(x, float):
-        return None if x != x or x in (float("inf"), float("-inf")) else x
+        return x if math.isfinite(x) else None
     if isinstance(x, dict):
         return {str(k): _clean(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
@@ -472,7 +472,8 @@ def preset_path(base_dir: str, name: str) -> str:
 def validate_values(vals: Dict[str, Any]) -> None:
     """Type/range/option checks for input values (dataclass field types + the Pine's min/max/options)."""
     meta = {e["name"]: e for e in load_meta()}
-    for k, v in list(vals.items()):
+    for k, raw_v in list(vals.items()):
+        v = raw_v
         t = _INPUT_TYPES.get(k, "")
         if t == "bool" and not isinstance(v, bool):
             raise ValueError(f"{k}: expected true/false, got {v!r}")

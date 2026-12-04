@@ -19,7 +19,6 @@ import threading
 import time
 import statistics
 from datetime import datetime, timezone
-from typing import Any
 
 from .backtest import freeze_replay_port, run_backtest
 from .runtime import validate_values

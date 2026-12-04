@@ -9,7 +9,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from typing import Any, ClassVar
 
 
 _SYMBOL = re.compile(r"^[A-Z0-9!._-]{1,24}$")
@@ -37,7 +37,7 @@ class UpstreamError(RuntimeError):
 
 
 class UpstreamClient:
-    STATIC_ROUTES: dict[str, tuple[str, bool]] = {
+    STATIC_ROUTES: ClassVar[dict[str, tuple[str, bool]]] = {
         "/v1/status": ("/status/public", False),
         "/v1/briefing": ("/api/briefing", False),
         "/v1/system/audit": ("/api/system/audit", False),
@@ -67,7 +67,7 @@ class UpstreamClient:
         except ValueError:
             is_loopback = hostname == "localhost"
         try:
-            parsed.port  # Validate malformed or out-of-range ports at configuration time.
+            _ = parsed.port  # Validate malformed or out-of-range ports at configuration time.
         except ValueError as ex:
             raise ValueError("invalid ICARUS engine loopback origin") from ex
         if (

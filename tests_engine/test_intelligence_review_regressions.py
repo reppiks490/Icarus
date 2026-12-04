@@ -141,7 +141,7 @@ def test_delivery_fractional_lease_and_retry_boundaries():
         f = IntelligenceFabric(conn)
         d = IntelligenceDeliveryPlane(conn)
         past = f.publish(event())
-        future = f.publish(event(LATER))
+        f.publish(event(LATER))
         d.register_consumer('worker', as_of=BEFORE)
         d.create_subscription(SubscriptionSpec('sub', 1, 'broadcast', consumer_id='worker',
                                                retry_delay_seconds=0), as_of=BEFORE)

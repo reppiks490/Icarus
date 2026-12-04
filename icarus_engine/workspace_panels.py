@@ -5,6 +5,7 @@ import copy
 from functools import cached_property
 import threading
 import time
+from typing import ClassVar
 
 from .chronofold import ChronofoldEngine
 from .commissioning import CommissioningEngine
@@ -222,7 +223,7 @@ class RuntimePanels:
 
 
 class WorkspacePanels:
-    READ_SELECTORS = {
+    READ_SELECTORS: ClassVar[dict] = {
         "subsystem-connections": frozenset(),
         "possibility": frozenset(("asset",)),
         "possibility/evidence": frozenset(("asset", "limit", "include_expired", "as_of")),

@@ -7,7 +7,7 @@ from icarus_futures import contracts
 from icarus_futures.engine import ExecutionEngine
 from icarus_futures.journal import Journal, JournalCorrupt
 from icarus_futures.orders import Intent, OrderBook, S
-from icarus_futures.risk import PortfolioState, RiskConfig, RiskGovernor
+from icarus_futures.risk import RiskConfig, RiskGovernor
 from icarus_futures.venue import SimVenue
 
 NOW = datetime(2026, 10, 5, 14, 0, tzinfo=timezone.utc)

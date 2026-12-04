@@ -12,7 +12,6 @@ import json
 import logging
 import os
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -2110,7 +2109,8 @@ class BrainRemoteSync:
                             "evidence_status": expected_status,
                             "substantive_research_evidence": expected_substantive,
                         }
-                        for key, expected in comparisons.items():
+                        for key, raw_expected in comparisons.items():
+                            expected = raw_expected
                             actual = lane.get(key)
                             if key == "finalization_commit_sha" and expected is not None:
                                 expected = str(expected).lower()

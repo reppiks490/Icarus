@@ -77,12 +77,26 @@ def test_engine_server_refuses_requests_over_the_cap_and_keeps_serving(tmp_path)
             held.append(sock)
         time.sleep(0.2)
 
-        third = socket.create_connection(address, timeout=5)
-        third.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n")
-        reply = _recv_until_headers(third)
+        reply = b""
+        refusal_deadline = time.monotonic() + 2
+        while time.monotonic() < refusal_deadline:
+            third = socket.create_connection(address, timeout=5)
+            third.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n")
+            try:
+                reply = _recv_until_headers(third)
+            except (ConnectionAbortedError, ConnectionResetError):
+                # Windows can reset a half-open connection while the 503 is in
+                # flight. Retry the refusal; the slots must still be held.
+                third.close()
+                third = None
+                time.sleep(0.02)
+                continue
+            third.close()
+            third = None
+            if reply.startswith(b"HTTP/1.1 503"):
+                break
+            time.sleep(0.02)
         assert reply.startswith(b"HTTP/1.1 503"), reply[:80]
-        third.close()
-        third = None
 
         for sock in held:
             sock.close()
@@ -97,8 +111,17 @@ def test_engine_server_refuses_requests_over_the_cap_and_keeps_serving(tmp_path)
                 b"GET /status/public HTTP/1.1\r\nHost: 127.0.0.1\r\n"
                 b"Authorization: Bearer bounds-token\r\n\r\n"
             )
-            last = _recv_until_headers(probe)
-            probe.close()
+            try:
+                last = _recv_until_headers(probe)
+            except (ConnectionAbortedError, ConnectionResetError):
+                # Closing a held socket with unread request bytes makes Windows
+                # emit RST; retry the recovery probe, but still require a real
+                # 200 response before the deadline.
+                last = b""
+                time.sleep(0.05)
+                continue
+            finally:
+                probe.close()
             if last.startswith(b"HTTP/1.1 200"):
                 break
             time.sleep(0.05)

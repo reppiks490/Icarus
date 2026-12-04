@@ -2,7 +2,11 @@
 
 Read `AGENTS.md` first for federation, coordination, and authority rules.
 
+- [Whole-repository hardening — 2026-12-04](WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md) — current entry point for the completed hardening lane: repairs, final 22-shard local evidence, environment-gated skips, remaining static findings and the authority boundary.
 - [ICARUS vintage provenance and point-in-time replay — 2026-12-03](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.md) — current reliability/vintage lane; machine manifest: [JSON](ICARUS_VINTAGE_CHAIN_CODEX_HANDOFF_20261203.json); portable transfer: [patch](ICARUS_VINTAGE_CHAIN_20261203.patch).
 - [Market Nocturne — Codex handoff](MARKET_NOCTURNE_CODEX.md) — prior lane retained for context.
 
-The current branch is local-only because this worktree has no configured git remote. Do not assume a GitHub push occurred. The portable patch is generated from base `500426d88649f96792a561123328200ed1776d51` and can be applied with `git am`; verify its SHA-256 from the JSON manifest before use.
+Remote availability must be verified per branch; do not assume a push occurred
+from the existence of a handoff. The vintage-lane portable patch is generated
+from base `500426d88649f96792a561123328200ed1776d51` and can be applied with
+`git am`; verify its SHA-256 from the JSON manifest before use.

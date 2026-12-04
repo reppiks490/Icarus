@@ -89,9 +89,9 @@ def test_foreign_job_get_csv_and_compare_are_typed_404(jobs_module, manager, def
     jobs = jobs_module.ScopedWorkspaceJobs(manager)
     receipt = jobs.submit_backtest("cc1", "NQ", {"expected_revision": 0})
     for workspace in ("cc2", "main", "unknown"):
-        _error(jobs_module, 404, lambda: jobs.get(workspace, receipt["job"]))
-        _error(jobs_module, 404, lambda: jobs.export_csv(workspace, receipt["job"]))
-        _error(jobs_module, 404, lambda: jobs.compare(workspace, receipt["job"], ""))
+        _error(jobs_module, 404, lambda workspace=workspace: jobs.get(workspace, receipt["job"]))
+        _error(jobs_module, 404, lambda workspace=workspace: jobs.export_csv(workspace, receipt["job"]))
+        _error(jobs_module, 404, lambda workspace=workspace: jobs.compare(workspace, receipt["job"], ""))
     deferred.run()
     row = jobs.get("cc1", receipt["job"])
     assert row["status"] == "done", row
@@ -207,10 +207,10 @@ def test_missing_unwarmed_noncanonical_assets_never_schedule(jobs_module, manage
     jobs = jobs_module.ScopedWorkspaceJobs(manager)
     for symbol in ("nq", " NQ", "NOPE", "*"):
         _error(jobs_module, 400 if symbol != "NOPE" else 404,
-               lambda: jobs.submit_backtest("cc1", symbol, {"expected_revision": 0}))
+               lambda symbol=symbol: jobs.submit_backtest("cc1", symbol, {"expected_revision": 0}))
     manager.portfolios["cc1"].runners["NQ"].warm = False
     for method in (jobs.submit_backtest, jobs.submit_config):
-        _error(jobs_module, 409, lambda: method("cc1", "NQ", {"expected_revision": 0, "inputs": {"tp1_pts": 31}}))
+        _error(jobs_module, 409, lambda method=method: method("cc1", "NQ", {"expected_revision": 0, "inputs": {"tp1_pts": 31}}))
     manager.portfolios.pop("cc4")
     _error(jobs_module, 503, lambda: jobs.submit_backtest("cc4", "NQ", {"expected_revision": 0}))
     assert not deferred.pending

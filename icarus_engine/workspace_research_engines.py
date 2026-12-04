@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextvars import ContextVar
 from functools import cached_property
 from pathlib import Path
+from typing import ClassVar
 
 from .apex import ApexKernel
 from .brain import brain_snapshot
@@ -43,7 +44,7 @@ def validate_query(path, query, selectors, port):
 class WorkspaceResearchEngines:
     APEX_PARTS = frozenset(("participants", "crowdhunt", "forces", "cascades", "causality",
                             "worlds", "epistemics", "self", "conscience"))
-    READ_SELECTORS = {
+    READ_SELECTORS: ClassVar[dict] = {
         "parallax": frozenset(("asset", "limit")),
         "dreamstate": frozenset(("asset", "limit")),
         "pantheon": frozenset(("asset", "limit")),

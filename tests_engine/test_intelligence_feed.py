@@ -1,12 +1,12 @@
-import json
 from pathlib import Path
 import shutil
 import subprocess
 
 import pytest
 
+from tests_engine.test_ascendancy_server import ascendancy_genome_http  # noqa: F401 - pytest fixture injection
+
 from icarus_engine.learning_fabric import LearningFabric
-from tests_engine.test_ascendancy_server import ascendancy_genome_http
 
 
 def prediction(**changes):

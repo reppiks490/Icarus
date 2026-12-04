@@ -121,10 +121,10 @@ def _running(state, phase):
     finally:
         try:
             output, _ = child.communicate("STOP\n", timeout=20)
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as exc:
             child.kill()  # Only our own child, for bounded failed-test cleanup.
             output, _ = child.communicate(timeout=5)
-            raise AssertionError("cooperative child shutdown timed out: " + output)
+            raise AssertionError("cooperative child shutdown timed out: " + output) from exc
         assert child.returncode == 0, output
         assert json.loads(receipt.read_text(encoding="utf-8")) == {
             "violations": [], "journals_closed": True, "thread_stopped": True}

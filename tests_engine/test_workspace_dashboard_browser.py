@@ -12,9 +12,6 @@ import pytest
 from icarus_engine.workspace_universe import dashboard_assets
 
 from tests_engine.test_workspace_api import _job_tape, workspace_http  # noqa: F401
-from tests_engine.test_world_immersion import (  # exercised by the hosted browser step
-    test_immersion_idle_cards_do_not_reschedule_refresh_and_external_changes_coalesce,
-)
 
 
 @pytest.mark.skipif(not shutil.which('node'), reason='optional Node unavailable')

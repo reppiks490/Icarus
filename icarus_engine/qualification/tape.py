@@ -209,7 +209,7 @@ def metrics_from_replay(result):
     partial exits. A censored lot or a row inconsistent with its fill math
     makes the whole scored window ineligible for qualification.
     """
-    cfg, _, start, end, _, point_value, commission, stamps = _check_replay(result)
+    _cfg, _, start, end, _, point_value, commission, stamps = _check_replay(result)
     groups = defaultdict(list)
     trade_numbers = set()
     for row in result["trades"]:
@@ -218,7 +218,7 @@ def metrics_from_replay(result):
         no = _integer(row.get("no"), "trade number", positive=True)
         lot = _integer(row.get("lot_id"), "lot_id", positive=True)
         qty = _integer(row.get("qty"), "qty", positive=True)
-        entry_qty = _integer(row.get("entry_qty"), "entry_qty", positive=True)
+        _entry_qty = _integer(row.get("entry_qty"), "entry_qty", positive=True)
         entry_ts = _integer(row.get("entry_ts"), "entry_ts", positive=True)
         exit_ts = _integer(row.get("exit_ts"), "exit_ts", positive=True)
         bars = _integer(row.get("bars"), "bars")
@@ -323,8 +323,8 @@ def assess_replay_pair(tune, hold, *, chart_family="clock_minutes", expected_cha
             "trade_tape_verified": False, "engine_replay_checked": False,
             "replay_structure_checked": False}
     try:
-        tune_cfg, tune_rep, ts, te, tune_tf, _, _, _ = _check_replay(tune)
-        hold_cfg, hold_rep, hs, he, hold_tf, _, _, _ = _check_replay(hold)
+        tune_cfg, tune_rep, _ts, te, tune_tf, _, _, _ = _check_replay(tune)
+        hold_cfg, hold_rep, hs, _he, hold_tf, _, _, _ = _check_replay(hold)
         if te >= hs or tune_tf != hold_tf:
             raise ValueError("tune and hold windows must be strictly ordered and disjoint")
         if tune.get("asset") != hold.get("asset"):

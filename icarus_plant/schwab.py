@@ -3,7 +3,6 @@ from __future__ import annotations
 import base64, json, os, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from icarus_engine.ignore_trade import ignored_symbol
-from icarus_engine.spec import TRADED
 from icarus_plant.layout import plant_root
 
 AUTH = "https://api.schwabapi.com/v1/oauth/authorize"

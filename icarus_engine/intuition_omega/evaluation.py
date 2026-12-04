@@ -66,7 +66,6 @@ def walkforward_analogue_evaluation(
         end = n if fold == evaluation.folds-1 else block*(fold+2)
         training = records[:begin]
         testing = records[begin:end]
-        cutoff = timestamp(testing[0].situation.received_at, "first_test_asof")
         store = EpisodicStore(":memory:")
         loaded: set[str] = set()
         # Previously matured episodes can enter model memory, regardless of

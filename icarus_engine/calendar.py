@@ -25,7 +25,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
-from typing import Dict, Optional, Tuple
+from typing import ClassVar, Dict, Optional, Tuple
 
 from .pine.timeframe import _NY, _is_us_dst
 
@@ -107,7 +107,7 @@ class USEquitiesCalendar:
         "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19",
         "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25",
     })
-    EARLY_CLOSES = {
+    EARLY_CLOSES: ClassVar[Dict[str, str]] = {
         "2026-11-27": "1300", "2026-12-24": "1300",
         "2027-11-26": "1300",
         "2028-07-03": "1300", "2028-11-24": "1300",

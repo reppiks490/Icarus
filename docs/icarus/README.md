@@ -15,9 +15,13 @@ to the existing empirical qualification and architecture research planes.
 - Shadow recalibration: **chronological, label/revision scoped, overlap-aware**
 - Calibrator drift retirement: **installed**
 - Realized trade experience: **closure-time configuration scoped when provenance is available**
+- Whole-system evolution: **installed research-only proposal/decision ledger across seven lanes**
+- Whole-repository hardening: **dead code, latent defects, and repo-wide AST invariants repaired**
 - Execution authorization: `false`
 - Production decision authorization: `false`
 - Last knowledge verification: 2026-10-02 against `main@e84385f287ce0d6e1ea6faddc4aef882c739629c`
+- Evolution-fabric focused verification: 2026-12-04, 51 local tests (`contracts`, `ledger`, `board`, `cli`), plus the `/api/evolution` and admin evolution-event route tests and the code-hygiene test; not a full-suite or integration validation.
+- Whole-repository hardening verification: 2026-12-04; see `docs/icarus/WHOLE_REPO_HARDENING.md`, `.icarus_loop/state.json` (`whole_repo_hardening`) for exact counts, commands and local limitations, and [`docs/handoffs/WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md`](../handoffs/WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md) for the current Codex entry point. A full local sharded run over `tests` and `tests_engine` completed green; CI remains the cross-version authority.
 
 Review this status when the learning fabric, qualification gates, or execution
 authority contracts change.
@@ -31,6 +35,8 @@ authority contracts change.
 - `handoffs/` — current loop state and future loop intake.
 - `../superpowers/specs/` — approved architecture specifications.
 - `../superpowers/plans/` — implementation plans derived from approved specs.
+- [`WHOLE_SYSTEM_EVOLUTION.md`](WHOLE_SYSTEM_EVOLUTION.md) — append-only, authority-false evolution board spanning epistemic, data, research, runtime, interface, coordination, and execution-boundary lanes.
+- [`WHOLE_REPO_HARDENING.md`](WHOLE_REPO_HARDENING.md) — repository-wide dead-code, latent-defect, typing, resource-safety and AST-invariant sweep across every production package and operator tool.
 - `ASCENDANCY_CAPABILITY_ORCHESTRATOR.md` — capability/evidence contracts, point-in-time provider audit, truth boundaries and dashboard surface.
 - `UNIFIED_INTELLIGENCE_SPINE.md` — source-preserving composition and structural-redundancy contracts.
 - [`CONTINUOUS_LEARNING.md`](CONTINUOUS_LEARNING.md) — durable replay, prediction/outcome maturation, shadow calibration, drift retirement, and realized-experience architecture.

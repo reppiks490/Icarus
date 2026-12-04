@@ -1,5 +1,4 @@
 # Grok (xAI) — 2026-09-22.
-from icarus_engine.model_log import log_action
 
 def test_log_prepends(tmp_path, monkeypatch):
     p = tmp_path / "HANDOFF_LOG.md"

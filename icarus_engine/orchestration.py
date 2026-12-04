@@ -17,7 +17,7 @@ import threading
 import time
 
 from . import advisory
-from .advisory import canonical_hash, canonical_json, strict_json
+from .advisory import canonical_hash, canonical_json
 
 
 ROLES = ("source-auditor", "regime-analyst", "risk-auditor")

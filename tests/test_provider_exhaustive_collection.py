@@ -1,6 +1,5 @@
 import json
 import hashlib
-from pathlib import Path
 from urllib.error import HTTPError
 import pytest
 from tools import provider_exhaustive_collection as p

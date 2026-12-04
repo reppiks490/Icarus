@@ -21,7 +21,7 @@ import json
 import time
 import urllib.parse
 import urllib.request
-from typing import Dict, List, Optional
+from typing import ClassVar, Dict, List, Optional
 
 from ..pine.timeframe import Bar
 
@@ -112,7 +112,7 @@ class Coinbase:
 
 class Kraken:
     BASE = "https://api.kraken.com/0/public"
-    ALIAS = {"BTC": "XBT", "DOGE": "XDG"}
+    ALIAS: ClassVar[Dict[str, str]] = {"BTC": "XBT", "DOGE": "XDG"}
 
     def pair(self, product: str) -> str:
         base = product.split("-")[0]

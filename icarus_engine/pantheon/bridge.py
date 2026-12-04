@@ -5,6 +5,7 @@ source subsystem and never infer authority from source data.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Mapping
 
 from .contracts import authority_block
@@ -162,7 +163,7 @@ def sibyl_evidence_candidates(
     except (TypeError, ValueError):
         return []
 
-    if not all(x == x and x not in (float("inf"), float("-inf")) for x in (asymmetry, ambiguity, survival, data_quality, freedom)):
+    if not all(math.isfinite(x) for x in (asymmetry, ambiguity, survival, data_quality, freedom)):
         return []
 
     direction = max(-1.0, min(1.0, asymmetry))

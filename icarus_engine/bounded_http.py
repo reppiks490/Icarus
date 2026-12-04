@@ -68,10 +68,27 @@ class BoundedThreadingHTTPServer(ThreadingHTTPServer):
             self._refuse(request)
 
     def _refuse(self, request) -> None:
-        """Answer 503 before a handler exists, then close the socket."""
+        """Answer 503 before a handler exists, then close the socket.
+
+        Windows sends RST when a socket is closed with unread inbound bytes,
+        and an RST can discard the queued 503 before the client reads it. Drain
+        only bytes already buffered, without waiting for a slowloris client, so
+        the close is graceful and the refusal stays deliverable.
+        """
         try:
             request.sendall(_OVERFLOW_RESPONSE)
-        except OSError:
+            if hasattr(request, "setblocking") and hasattr(request, "recv"):
+                request.setblocking(False)
+                drained = 0
+                while drained < 65536:
+                    try:
+                        chunk = request.recv(4096)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    drained += len(chunk)
+        except (OSError, AttributeError):
             pass
         self.shutdown_request(request)
 
