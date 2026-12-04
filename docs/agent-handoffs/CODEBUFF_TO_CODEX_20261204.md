@@ -38,6 +38,8 @@ implementation to rely on. Do not cite `a7bff05e` alone as evidence of recovery.
    tooling.
 3. [Local coordination summary](../../coordination/bus/summaries/freebuff-20261204-whole-system-certification.json)
    and [COMPLETE event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json).
+   The [session definition](../../coordination/bus/sessions/freebuff-20261204-whole-system-certification.json)
+   is the local session record.
 4. [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json)
    in the local mirror.
 5. [HANDOFF_LOG.md](../../HANDOFF_LOG.md) — the chronological work log; the 2026-12-04 entry is the
@@ -118,9 +120,10 @@ dedicated timeout-contract test is unchanged and still asserts that a forced tim
 INCONCLUSIVE and leaves the candidate at `CONTRACT_VALIDATION`.
 
 **Scope of the 30s test window:** the regression proves attempt identity and admission, not that a
-production worker always completes within the public 5s ceiling. The 5s boundary is covered by
-`test_timeout_is_inconclusive_with_measured_usage` and the server tests. Do not describe the
-regression as proof that the public ceiling is immune to host load.
+production worker always completes within the public 5s ceiling. The server path's
+`worker_timeout=5` exercises the 5s boundary; `test_timeout_is_inconclusive_with_measured_usage`
+forces `.00001` and covers the timeout contract, not the 5s ceiling. Do not describe the regression
+as proof that the public ceiling is immune to host load.
 
 ---
 
@@ -187,12 +190,12 @@ All commands use `python -m pytest -o addopts="" -q -p no:cacheprovider` unless 
 | Surface | Result | Notes |
 |---|---|---|
 | `tests_engine/test_native_validation.py` | **19 passed in 68.93s** | Includes the forced-timeout regression. A final independent audit re-ran the file: 19 passed in 57.56s. |
-| Server native path (`test_ascendancy_server.py -k native_validation`) | **2 passed in 7.01s** (final audit) | Earlier concurrent-load run: 3/3 passed. |
+| Server native path (`test_ascendancy_server.py -k native_validation`) | **2 passed in 7.01s** (final audit) | The repaired case also passed three repeated isolated runs (6.04s, 4.73s, 6.74s); `-k native_validation` selects two tests. |
 | `tests_engine/test_workspace_jobs.py` | **45 passed** | Independence proofs with 10s/30s windows. |
 | Python 3.10 restart rehearsal | **2 passed** | `--capture-current` and `--prepare`; 30.16s under load in one run. |
 | `tests_engine/test_doctor.py` | **10 passed** | Census, mutations, pyproject drift. |
-| Tail from `test_workspace_intelligence_panels.py` | **293 passed / 1 skipped / 2 failed in 1188.52s** | Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture. |
-| Local coordination mirror | **valid; 35 events / 3 sessions / 3 summaries** | `validate` exit 0; `report` exit 0, live CLEAR, lifetime CLEAR (34 events before the Codex handoff event). |
+| Tail from `test_workspace_intelligence_panels.py` (14 files; exact command in the manifest) | **293 passed / 1 skipped / 2 failed in 1188.52s** | Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture. |
+| Local coordination mirror | **valid; 35 events / 3 sessions / 3 summaries** | `validate` exit 0; `report` exit 0, live CLEAR, lifetime CLEAR (34 events before the Codex handoff event). DATA, SCIENCE, and RELIABILITY are ABSENT in this local mirror; absence is not completion. |
 | `git diff --check` | clean | Worktree clean at the final metadata commit. |
 
 **Load caveat.** Before the attempt-identity fix, one native full-file run at 177s under peak host
@@ -224,6 +227,8 @@ head.
    heads before any integration.
 6. **Provider/data claims.** This pass made no provider call, credential read, or freshness claim.
    Re-read the canonical data/evidence files named by `AGENTS.md` before asserting source coverage.
+7. **Local mirror role gaps.** The report lists DATA, SCIENCE, and RELIABILITY as ABSENT. Absence is
+   not completion; the local mirror is not full cross-role evidence.
 
 ---
 

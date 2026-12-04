@@ -27,6 +27,7 @@
     "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md",
     "coordination/CODEX_HANDOFF_20261204.json",
     "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
+    "coordination/bus/sessions/freebuff-20261204-whole-system-certification.json",
     "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json",
     "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json",
     "HANDOFF_LOG.md",
@@ -134,7 +135,7 @@
       {
         "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_ascendancy_server.py -k native_validation",
         "result": "2 passed in 7.01s (final audit)",
-        "note": "Earlier concurrent-load run: 3/3 passed."
+        "note": "The repaired case also passed three repeated isolated runs (6.04s, 4.73s, 6.74s); -k native_validation selects two tests."
       },
       {
         "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_workspace_jobs.py",
@@ -154,12 +155,12 @@
       {
         "command": "python -m icarus_control.integration_audit validate --mirror coordination/bus",
         "result": "valid; 35 events / 3 sessions / 3 summaries",
-        "note": "34 events before the Codex handoff event. report exits 0 with live CLEAR and lifetime CLEAR."
+        "note": "34 events before the Codex handoff event. report exits 0 with live CLEAR and lifetime CLEAR, but DATA, SCIENCE, and RELIABILITY are ABSENT; absence is not completion."
       },
       {
-        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_workspace_intelligence_panels.py tests_engine/test_workspace_intuition_adapter.py tests_engine/test_workspace_jobs.py tests_engine/test_workspace_panels.py tests_engine/test_workspace_research_panels.py tests_engine/test_workspace_sampler.py",
+        "command": "python -m pytest -o addopts=\"\" -q -p no:cacheprovider tests_engine/test_workspace_intelligence_panels.py tests_engine/test_workspace_intuition_adapter.py tests_engine/test_workspace_jobs.py tests_engine/test_workspace_market_data.py tests_engine/test_workspace_panels.py tests_engine/test_workspace_performance.py tests_engine/test_workspace_performance_browser.py tests_engine/test_workspace_performance_routes.py tests_engine/test_workspace_power.py tests_engine/test_workspace_power_browser.py tests_engine/test_workspace_research_panels.py tests_engine/test_workspace_tools.py tests_engine/test_workspace_ui.py tests_engine/test_workspace_universe.py",
         "result": "293 passed / 1 skipped / 2 failed in 1188.52s",
-        "note": "Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture."
+        "note": "Actual 14-file sorted tail from test_workspace_intelligence_panels.py onward; log /tmp/icarus-tail-full.log. Sampler failure used the pre-fix 3s window; remaining failure is the Windows symlink fixture."
       }
     ],
     "load_caveat": {
@@ -195,6 +196,7 @@
   ],
   "blockers": [
     "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; coordination records are LOCAL_MIRROR_ONLY and must be relayed by a writer with access.",
+    "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
     "The full suite was not rerun end-to-end at the final head; focused, tail, and historical evidence only.",
     "The Windows symlink fixture cannot run on this host without privilege (WinError 1314).",
     "The retry regression's second attempt uses a test-only 30s window; it proves attempt identity/admission, not immunity of the public 5s ceiling.",

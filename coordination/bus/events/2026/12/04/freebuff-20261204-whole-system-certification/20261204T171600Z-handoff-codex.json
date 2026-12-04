@@ -18,7 +18,8 @@
   "evidence": [
     "Evidence head at generation 5782ec4c46d97691fee7b306952322b39e7e78bc; certified code head 7e1dae47fc425fac336a828dc365fec829b14960; the remote feature ref matched 5782ec4c before this handoff was published. Resolve the current tip with git rev-parse HEAD.",
     "Session commits 6f2607ea, a7bff05e, 97f8e9ab, 7e1dae47, 5782ec4c; parent bc667676; pushed range e5ef4b9f..5782ec4c contains 28 commits including earlier local campaign history.",
-    "Native validator 19 passed in 68.93s, including the forced-timeout regression; server native path 2 passed in 7.01s (3/3 under load earlier).",
+    "Native validator 19 passed in 68.93s, including the forced-timeout regression; server native path 2 passed in 7.01s (final audit), and the repaired case also passed three repeated isolated runs (6.04s, 4.73s, 6.74s).",
+    "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
     "Workspace jobs 45 passed; Python 3.10 restart rehearsal 2 passed; doctor 10 passed; tail 293 passed / 1 skipped / 2 failed in 1188.52s.",
     "The full suite was not rerun end-to-end at the final head; the earlier no-maxfail run was killed at 93% with no summary. The Windows symlink fixture remains unverified (WinError 1314).",
     "execution_authorized=false; no merge, live arming, gate bypass, provider call, credential read, restart, or live authority change."

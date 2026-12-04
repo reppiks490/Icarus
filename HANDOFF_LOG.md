@@ -189,9 +189,9 @@ doctor now certifies the canonical fabric:
 - `icarus-engine doctor` gains an offline census of the 52-subsystem / 5-agent registry, a stable
   SHA-256 over both, and the 7 shipped package surfaces.
 
-Focused verification: native validator file 19 passed in 68.93s at this diff; the server native case passed
-3/3 under concurrent workspace load; workspace jobs file 45 passed; restart rehearsal 2 passed; doctor 10
-passed. Under peak host contention a separate 177s native full-file run of the earlier 18-test file
+Focused verification: native validator file 19 passed in 68.93s at this diff; the repaired server native
+case also passed three repeated isolated runs (6.04s, 4.73s, 6.74s); workspace jobs file 45 passed;
+restart rehearsal 2 passed; doctor 10 passed. Under peak host contention a separate 177s native full-file run of the earlier 18-test file
 produced 16/18, with two worker-timeout tests recording INCONCLUSIVE at the public 5s ceiling; the pair
 passed immediately on retry (9.66s) and the file then passed 18/18. The validator now derives a fresh
 attempt identity only for a transient worker timeout with a valid local source, and the background
@@ -209,15 +209,17 @@ committing and pushing this branch.
 Follow-up (2026-12-04, owner-authorized): commit `6f2607ea` was pushed non-force to
 `origin/freebuff/icarus-integration-cross-agent-handoff` (`e5ef4b9f..6f2607ea`), and the remote ref
 matched local HEAD at that push. The canonical bus is not writable from this workspace, so a `LOCAL_MIRROR_ONLY`
-`COMPLETE` record is published under `coordination/bus/`. No merge to `main`, provider call, credential
+`COMPLETE` record is published under `coordination/bus/`. The mirror report lists DATA, SCIENCE, and
+RELIABILITY as ABSENT; absence is not completion. No merge to `main`, provider call, credential
 read, live arming, restart, or `execution_authorized` change.
 
 Attempt-identity follow-up (2026-12-04): the first retry implementation was dead because the
 deterministic `run_id` made `_claim` refuse the second attempt. `_next_attempt` now adds the prior run
 count only when the latest receipt is a `TimeoutExpired`/`OSError` with both local source flags true;
 deterministic source/observation inconclusives keep the original identity and are not retried. The fix
-was pushed as `7e1dae47` (`97f8e9ab..7e1dae47`); the metadata commit publishing this record is the
-branch's final head. The forced-timeout regression covers the second run, and the native file passes
+was pushed as `7e1dae47` (`97f8e9ab..7e1dae47`); the metadata commit publishing this record followed,
+so resolve the current branch tip with `git rev-parse HEAD`. The forced-timeout regression covers the
+second run, and the native file passes
 19/19. No authority change.
 
 Codex handoff (2026-12-04): [docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md](docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md)
