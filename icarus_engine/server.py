@@ -301,6 +301,16 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         mffu_bridge = MffuBridge()
     except (ImportError, OSError, ValueError):
         mffu_bridge = None
+    if mffu_bridge is not None:
+        try:
+            observer_status = port.set_strategy_intent_sink(mffu_bridge.observe_intent)
+            mffu_bridge.mark_strategy_intent_observer_attached(observer_status.get("status") == "ATTACHED")
+        except Exception as exc:
+            mffu_bridge.mark_strategy_intent_observer_attached(False)
+            try:
+                port.journal.log("WARN", f"MFFU strategy proposal observer unavailable ({type(exc).__name__}); order route remains blocked")
+            except Exception:
+                pass
 
     workspace_ids = frozenset(("cc1", "cc2", "cc3", "cc4"))
 
