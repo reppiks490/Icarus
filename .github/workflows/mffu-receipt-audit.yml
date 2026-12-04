@@ -1,0 +1,23 @@
+name: MFFU offline receipt audit
+on:
+  push:
+    branches: [chatgpt/mffu-receipt-audit-20261204]
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest tzdata
+      - run: python -m pytest -q tests_engine/test_mffu_receipt_audit.py tests_engine/test_mffu_readback_journal.py tests_engine/test_mffu_ninjatrader_bridge.py
