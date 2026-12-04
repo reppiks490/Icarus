@@ -5,7 +5,7 @@ This companion currently provides **read-only account telemetry** plus a source-
 ## Owner setup
 
 1. The MFFU account owner signs into NinjaTrader Desktop with their MFFU credentials and selects the MFFU-provided **My NinjaTrader** connection with Account Type **Simulation**.
-2. Start the ICARUS server on the same Windows computer. The local bridge only accepts a loopback ICARUS URL.
+2. Start the MFFU-enabled ICARUS engine on the same Windows computer, then open its local panel at `http://127.0.0.1:8791` (the default port). The local bridge only accepts a loopback ICARUS URL; do not pair through a hosted dashboard.
 3. In ICARUS, open Prop firm account connections, choose My Funded Futures, select the owner's exact program, stage, size and risk variant, enter the exact NinjaTrader account name, attest that the user owns the account and is using their own device, then create a one-time pairing code.
 4. From a PowerShell prompt on the account owner's computer, run `Install-IcarusMffuBridge.ps1` with the ICARUS loopback URL, pairing code and exact NinjaTrader account name. The script copies the AddOn source and writes only these local bridge settings. It never handles MFFU credentials.
 5. In NinjaTrader Desktop, open the NinjaScript Editor and compile the AddOn. Restart NinjaTrader if needed. Confirm ICARUS reports `CONNECTED_SIMULATED` and fresh account telemetry.
@@ -14,12 +14,12 @@ Example:
 
 ```powershell
 .\Install-IcarusMffuBridge.ps1 `
-  -ServerUrl 'http://127.0.0.1:8765' `
+  -ServerUrl 'http://127.0.0.1:8791' `
   -PairingCode '<one-time code from ICARUS>' `
   -AccountName 'Sim101'
 ```
 
-The port must match the local ICARUS server. Pairing codes expire after five minutes and are consumed once. If one expires or ICARUS restarts, generate a new code in ICARUS and run the installer again.
+The default ICARUS port is 8791. If you start the server with a custom `--port`, use that exact port in the panel, the AddOn configuration, and `-ServerUrl`. Pairing codes expire after five minutes and are consumed once. If one expires or ICARUS restarts, generate a new code in ICARUS and run the installer again.
 
 ## Current execution blockers
 
