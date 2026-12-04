@@ -34,6 +34,11 @@ class MffuBridge:
         self._seen_intent_ids = set()
         self._account_events = deque(maxlen=256)
         self._seen_account_event_ids = set()
+        self._account_event_fingerprints = {}
+        self._lifecycle_orders = {}
+        self._lifecycle_executions = {}
+        self._lifecycle_projection_issues = set()
+        self._lifecycle_last_event_time = None
         self._strategy_intent_observer_attached = False
         self._armed = False
         self._arm_receipt = None
@@ -88,8 +93,7 @@ class MffuBridge:
             self._snapshot = None
             self._commands.clear()
             self._clear_observed_intents()
-            self._account_events.clear()
-            self._seen_account_event_ids.clear()
+            self._clear_account_lifecycle("PAIRING_CHANGED")
             self._armed = False
             self._arm_receipt = None
         return {"bridge_token": token, "expires_in_seconds": 86400}
@@ -188,6 +192,25 @@ class MffuBridge:
         self._observed_intents.clear()
         self._seen_intent_ids.clear()
 
+    def _clear_account_lifecycle(self, reason):
+        self._account_events.clear()
+        self._seen_account_event_ids.clear()
+        self._account_event_fingerprints.clear()
+        self._lifecycle_orders.clear()
+        self._lifecycle_executions.clear()
+        self._lifecycle_projection_issues.clear()
+        self._lifecycle_projection_issues.add(reason)
+        self._lifecycle_last_event_time = None
+
+    def _invalidate_account_session(self, reason):
+        self._tokens.clear()
+        self._snapshot = None
+        self._clear_observed_intents()
+        self._clear_account_lifecycle(reason)
+        self._commands.clear()
+        self._armed = False
+        self._arm_receipt = None
+
     def _session(self, token):
         if not isinstance(token, str):
             return None
@@ -212,6 +235,9 @@ class MffuBridge:
             profile = self._session(token)
             if profile is None or profile != self._profile:
                 raise PermissionError("invalid, superseded, or expired bridge session")
+            if snapshot["account_type"] != "Simulation":
+                self._invalidate_account_session("NON_SIMULATION_MODE")
+                raise ValueError("only a connected MFFU Simulation platform session is accepted")
             if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
                     or snapshot["platform"] != "NinjaTrader"
                     or type(snapshot["connected"]) is not bool
@@ -221,8 +247,10 @@ class MffuBridge:
             connection_name = self._label(snapshot["connection_name"], 128)
             account_name = self._label(snapshot["account_name"], 128)
             if connection_name.casefold() != "my ninjatrader":
+                self._invalidate_account_session("CONNECTION_SELECTION_CHANGED")
                 raise ValueError("select the MFFU My NinjaTrader connection in NinjaTrader Desktop")
             if account_name != profile["account_name"]:
+                self._invalidate_account_session("ACCOUNT_SELECTION_CHANGED")
                 raise ValueError("NinjaTrader account name does not match the account selected for this ICARUS pairing")
             if snapshot["currency"] not in {"USD", None}:
                 raise ValueError("unsupported account currency")
@@ -258,8 +286,7 @@ class MffuBridge:
             prior = self._snapshot
             if prior and (not prior.get("connected") or self.clock() - prior["received_at"] > 5):
                 self._clear_observed_intents()
-                self._account_events.clear()
-                self._seen_account_event_ids.clear()
+                self._clear_account_lifecycle("SNAPSHOT_GAP_RESET")
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
@@ -277,15 +304,14 @@ class MffuBridge:
             }
             if not snapshot["connected"]:
                 self._clear_observed_intents()
-                self._account_events.clear()
-                self._seen_account_event_ids.clear()
+                self._clear_account_lifecycle("DISCONNECTED_RESET")
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
             return self.status()
 
     def ingest_event(self, token, event):
-        """Accept NinjaTrader lifecycle readback only; never reconcile or authorize trades."""
+        """Project the bounded event window for readback; never authorize trades."""
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
             "order_id", "execution_id", "observed_at_utc", "order_state", "action",
@@ -357,14 +383,79 @@ class MffuBridge:
                 "stop_price": None if event["stop_price"] is None else self._num(event["stop_price"]),
                 "received_at": self.clock(),
             }
+            fingerprint = json.dumps(
+                {key: value for key, value in clean.items() if key != "received_at"},
+                sort_keys=True, separators=(",", ":"), allow_nan=False,
+            )
             if event_id in self._seen_account_event_ids:
+                if self._account_event_fingerprints.get(event_id) != fingerprint:
+                    self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
                 return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
             if len(self._account_events) == self._account_events.maxlen:
                 expired = self._account_events.popleft()
                 self._seen_account_event_ids.discard(expired["event_id"])
+                self._account_event_fingerprints.pop(expired["event_id"], None)
+                self._lifecycle_projection_issues.add("EVENT_WINDOW_OVERFLOW")
             self._account_events.append(clean)
             self._seen_account_event_ids.add(event_id)
-            return {"accepted": True, "status": "READBACK_ONLY", "execution_authorized": False}
+            self._account_event_fingerprints[event_id] = fingerprint
+            self._apply_lifecycle_projection(clean, parsed_time)
+            return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
+
+    def _apply_lifecycle_projection(self, event, parsed_time):
+        """Maintain a bounded latest-state projection without claiming complete history."""
+        if self._lifecycle_last_event_time and parsed_time < self._lifecycle_last_event_time:
+            self._lifecycle_projection_issues.add("EVENT_TIME_REGRESSION")
+            return
+        self._lifecycle_last_event_time = parsed_time
+        if event["kind"] == "ORDER_UPDATE":
+            order_id = event["order_id"]
+            if order_id is None:
+                self._lifecycle_projection_issues.add("ORDER_ID_MISSING")
+                return
+            prior = self._lifecycle_orders.get(order_id)
+            if prior and parsed_time < prior["_observed_time"]:
+                self._lifecycle_projection_issues.add("ORDER_UPDATE_OUT_OF_ORDER")
+                return
+            if prior and prior["instrument"] != event["instrument"]:
+                self._lifecycle_projection_issues.add("ORDER_ID_CONFLICT")
+                return
+            if prior is None and len(self._lifecycle_orders) >= 512:
+                self._lifecycle_projection_issues.add("ORDER_PROJECTION_OVERFLOW")
+                return
+            row = {key: value for key, value in event.items() if key != "received_at"}
+            row["_observed_time"] = parsed_time
+            self._lifecycle_orders[order_id] = row
+            return
+
+        execution_id = event["execution_id"]
+        operation = event["execution_operation"]
+        prior = self._lifecycle_executions.get(execution_id)
+        if prior and any(prior.get(key) != event.get(key) for key in ("account_name", "instrument", "order_id")):
+            self._lifecycle_projection_issues.add("EXECUTION_ID_CONFLICT")
+            return
+        if operation == "Add":
+            if prior is not None:
+                comparable = ("account_name", "instrument", "order_id", "action", "execution_quantity", "price")
+                if any(prior.get(key) != event.get(key) for key in comparable):
+                    self._lifecycle_projection_issues.add("EXECUTION_ADD_CONFLICT")
+                return
+            if len(self._lifecycle_executions) >= 1024:
+                self._lifecycle_projection_issues.add("EXECUTION_PROJECTION_OVERFLOW")
+                return
+        elif prior is None:
+            self._lifecycle_projection_issues.add("EXECUTION_UPDATE_WITHOUT_BASELINE")
+            return
+        elif parsed_time < prior["_observed_time"]:
+            self._lifecycle_projection_issues.add("EXECUTION_UPDATE_OUT_OF_ORDER")
+            return
+
+        if operation == "Remove":
+            self._lifecycle_executions.pop(execution_id, None)
+            return
+        row = {key: value for key, value in event.items() if key != "received_at"}
+        row["_observed_time"] = parsed_time
+        self._lifecycle_executions[execution_id] = row
 
     def status(self):
         with self._lock:
@@ -374,8 +465,8 @@ class MffuBridge:
             fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
             if not fresh:
                 self._clear_observed_intents()
-                self._account_events.clear()
-                self._seen_account_event_ids.clear()
+                if self._account_events or self._lifecycle_orders or self._lifecycle_executions:
+                    self._clear_account_lifecycle("STALE_SNAPSHOT_RESET")
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
@@ -407,6 +498,25 @@ class MffuBridge:
                 "full_account_usage_verified": False,
                 "execution_authorized": False,
             }
+            projection_issues = sorted(self._lifecycle_projection_issues)
+            lifecycle_projection = {
+                "status": "INCOMPLETE" if any(issue != "PAIRING_CHANGED" for issue in projection_issues) else "OBSERVED_WINDOW_ONLY",
+                "source": "INBOUND_NINJATRADER_EVENTS_ONLY",
+                "observed_event_count": len(self._account_events) if fresh else 0,
+                "orders": [
+                    {key: value for key, value in row.items() if key != "_observed_time"}
+                    for row in self._lifecycle_orders.values()
+                ] if fresh else [],
+                "executions": [
+                    {key: value for key, value in row.items() if key != "_observed_time"}
+                    for row in self._lifecycle_executions.values()
+                ] if fresh else [],
+                "issues": projection_issues if fresh else sorted(set(projection_issues) | {"NO_FRESH_SIMULATION_SNAPSHOT"}),
+                "history_complete": False,
+                "reconciled_to_icarus_strategy_ledger": False,
+                "blockers": ["NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
+                "execution_authorized": False,
+            }
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -424,6 +534,7 @@ class MffuBridge:
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
                 "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
                 "account_lifecycle_events_are_readback_only": True,
+                "account_lifecycle_projection": lifecycle_projection,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
@@ -444,18 +555,19 @@ class MffuBridge:
                 "armed": False,
                 "new_intents_blocked": True,
                 "freshness_seconds": age,
-                "order_route": "NOT_IMPLEMENTED",
-                "blockers": ["MFFU_ACCOUNT_RULE_PROFILE_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "ORDER_ROUTE_NOT_QUALIFIED", "PER_CONTRACT_MARGIN_AND_ASSET_ELIGIBILITY_UNVERIFIED"],
+                "order_route": "SIMULATION_EXECUTOR_PRESENT_POLICY_BLOCKED",
+                "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"],
             }
 
     def commands(self, token):
         with self._lock:
             if self._session(token) is None:
                 raise PermissionError("invalid or expired bridge session")
-            # No order can be returned until an exact MFFU account profile and
-            # the broker route are source-verified and qualified.
+            # The AddOn has Simulation-only command handlers, but this session
+            # cannot issue commands until every account-specific gate is proven.
             return {"commands": [], "execution_authorized": False, "orders_blocked": True,
-                    "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED"}
+                    "supported_operations": ["submit", "cancel", "change", "flatten"],
+                    "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"]}
 
     def close(self):
         with self._lock:
@@ -463,8 +575,7 @@ class MffuBridge:
             self._tokens.clear()
             self._commands.clear()
             self._clear_observed_intents()
-            self._account_events.clear()
-            self._seen_account_event_ids.clear()
+            self._clear_account_lifecycle("BRIDGE_CLOSED")
             self._snapshot = None
             self._profile = None
             self._armed = False

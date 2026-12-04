@@ -340,7 +340,7 @@
         rows.push('Published futures list (public preview): '+limits.publicly_tradeable_instruments.join(', ')+'.');
         rows.push('Currently restricted products: '+limits.restricted_instruments.join(', ')+'. Micro metals total cap: '+limits.micro_metal_total_cap+'.');
         rows.push('General trading window: '+limits.session_start+'–'+limits.session_end+' '+limits.session_timezone+'.');
-        rows.push('Conduct: no high-frequency trading, simulated-fill exploitation, same-price order manipulation, hedging, cross-account identical/opposite strategy coordination, copied trades, or shared devices.');
+        rows.push('Conduct: MFFU policy pages differ on copy trading; owner-only activity and no shared devices are explicit. Confirm any friend/account-copy arrangement with MFFU; collaborative identical/opposite strategies across unconnected accounts are listed as prohibited.');
         rows.push('Profit target: '+(limits.profit_target_usd==null?'not applicable to this stage':'$'+limits.profit_target_usd)+'; consistency: '+(limits.consistency_percent==null?'none published':limits.consistency_percent+'%')+'; minimum days: '+(limits.minimum_trading_days==null?'not specified':limits.minimum_trading_days)+'.');
       } else rows.push('No exact public plan preview; selected account remains blocked.');
       const usage=bridge.account_usage_verification;

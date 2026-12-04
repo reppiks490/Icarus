@@ -110,7 +110,7 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert result["account_identity_verified_by_firm"] is False
     assert result["execution_authorized"] is False
     assert result["armed"] is False
-    assert result["order_route"] == "NOT_IMPLEMENTED"
+    assert result["order_route"] == "SIMULATION_EXECUTOR_PRESENT_POLICY_BLOCKED"
     assert result["account_margin_readback_available"] is True
     assert result["account"]["buying_power"] == 50000.0
     usage = result["account_usage_verification"]
@@ -131,10 +131,11 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert preview["limits"]["max_minis"] == 3
     assert preview["limits"]["max_micros"] == 30
     assert preview["execution_authorized"] is False
-    assert bridge.commands(token) == {
-        "commands": [], "execution_authorized": False, "orders_blocked": True,
-        "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED",
-    }
+    commands = bridge.commands(token)
+    assert commands["commands"] == []
+    assert commands["execution_authorized"] is False
+    assert commands["orders_blocked"] is True
+    assert "ORDER_ROUTE_NOT_QUALIFIED" in commands["blockers"]
     now[0] += 6
     stale = bridge.status()
     assert stale["connection_status"] == "DISCONNECTED_OR_STALE"
@@ -226,9 +227,22 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
     assert "ACCOUNT_RISK_FIELD_MISSING:available_margin" in last_intent["preflight_blockers"]
     assert last_intent["projected_exposure"]["mini_equivalent"] == 0.1
     assert "args" not in last_intent
-    assert status["order_route"] == "NOT_IMPLEMENTED"
+    assert status["order_route"] == "SIMULATION_EXECUTOR_PRESENT_POLICY_BLOCKED"
     assert bridge.commands(token)["commands"] == []
     assert bridge.commands(token)["execution_authorized"] is False
+
+
+def test_fresh_simulation_and_observed_events_never_authorize_or_emit_commands():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event("EXECUTION_UPDATE", event_id="exec-command-gate"))
+
+    response = bridge.commands(token)
+
+    assert response["commands"] == []
+    assert response["execution_authorized"] is False
+    assert response["orders_blocked"] is True
+    assert "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER" in response["blockers"]
 
 
 def test_strategy_proposal_ids_are_deduplicated_and_bounded_to_fresh_account_session():
@@ -325,7 +339,7 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     execution = bridge.ingest_event(token, account_event("EXECUTION_UPDATE", event_id="execution-event-1"))
     status = bridge.status()
 
-    assert accepted == {"accepted": True, "status": "READBACK_ONLY", "execution_authorized": False}
+    assert accepted == {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
     assert duplicate["duplicate"] is True
     assert execution["accepted"] is True
     assert status["account_lifecycle_event_count"] == 2
@@ -335,7 +349,157 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     assert status["last_account_lifecycle_event"]["execution_quantity"] == 1
     assert status["last_account_lifecycle_event"]["execution_operation"] == "Add"
     assert status["execution_authorized"] is False
-    assert bridge.commands(token)["commands"] == []
+    command_response = bridge.commands(token)
+    assert command_response["commands"] == []
+    assert command_response["execution_authorized"] is False
+    assert command_response["orders_blocked"] is True
+    assert command_response["supported_operations"] == ["submit", "cancel", "change", "flatten"]
+    assert "MFFU_ACCOUNT_RULES_NOT_VERIFIED" in command_response["blockers"]
+    assert "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED" in command_response["blockers"]
+    assert "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED" in command_response["blockers"]
+    assert "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER" in command_response["blockers"]
+
+
+def test_execution_projection_applies_add_update_remove_idempotently_without_strategy_reconciliation():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+
+    added = account_event("EXECUTION_UPDATE", event_id="exec-add")
+    updated = account_event(
+        "EXECUTION_UPDATE", event_id="exec-update", execution_operation="Update",
+        execution_quantity=2, quantity=2, filled=2, price=20001.0, average_fill_price=20001.0,
+    )
+    removed = account_event(
+        "EXECUTION_UPDATE", event_id="exec-remove", execution_operation="Remove",
+        execution_quantity=0, quantity=None, filled=None, price=None, average_fill_price=None,
+    )
+
+    assert bridge.ingest_event(token, added)["accepted"] is True
+    assert bridge.ingest_event(token, {**added, "event_id": "exec-add-retry"})["accepted"] is True
+    assert len(bridge.status()["account_lifecycle_projection"]["executions"]) == 1
+    assert bridge.ingest_event(token, updated)["accepted"] is True
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert len(projection["executions"]) == 1
+    assert projection["executions"][0]["execution_quantity"] == 2
+    assert projection["executions"][0]["price"] == 20001.0
+    assert bridge.ingest_event(token, removed)["accepted"] is True
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert projection["executions"] == []
+    assert projection["history_complete"] is False
+    assert projection["reconciled_to_icarus_strategy_ledger"] is False
+    assert "NO_AUTHORITATIVE_LIFECYCLE_BASELINE" in projection["blockers"]
+    assert bridge.status()["execution_authorized"] is False
+
+
+def test_unknown_execution_update_or_remove_fails_closed_without_creating_a_projection_row():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+
+    update = account_event("EXECUTION_UPDATE", execution_operation="Update", event_id="unknown-update")
+    remove = account_event(
+        "EXECUTION_UPDATE", execution_operation="Remove", execution_quantity=0,
+        quantity=None, filled=None, price=None, average_fill_price=None, event_id="unknown-remove",
+    )
+    assert bridge.ingest_event(token, update)["accepted"] is True
+    assert bridge.ingest_event(token, remove)["accepted"] is True
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert projection["executions"] == []
+    assert "EXECUTION_UPDATE_WITHOUT_BASELINE" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+    assert projection["execution_authorized"] is False
+
+
+def test_conflicting_duplicate_execution_id_and_order_id_fail_closed():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+
+    added = account_event("EXECUTION_UPDATE", event_id="exec-add")
+    bridge.ingest_event(token, added)
+    conflict = {**added, "event_id": "exec-conflict", "price": 20003.0}
+    bridge.ingest_event(token, conflict)
+    bridge.ingest_event(token, account_event(event_id="order-first"))
+    order_conflict = account_event(event_id="order-conflict", instrument="MNQ 06-27")
+    bridge.ingest_event(token, order_conflict)
+
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert "EXECUTION_ADD_CONFLICT" in projection["issues"]
+    assert "ORDER_ID_CONFLICT" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+    assert projection["reconciled_to_icarus_strategy_ledger"] is False
+
+
+def test_reused_event_id_with_changed_payload_is_reported_as_ambiguous():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    original = account_event(event_id="same-event-id")
+    bridge.ingest_event(token, original)
+    duplicate = bridge.ingest_event(token, {**original, "order_state": "Cancelled"})
+
+    assert duplicate["duplicate"] is True
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert "DUPLICATE_EVENT_ID_CONFLICT" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+
+
+def test_order_projection_updates_state_and_reports_missing_stable_identity():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event(event_id="working"))
+    bridge.ingest_event(token, account_event(event_id="filled", order_state="Filled", filled=1))
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert len(projection["orders"]) == 1
+    assert projection["orders"][0]["order_state"] == "Filled"
+
+    bridge.ingest_event(token, account_event(event_id="missing-id", order_id=None))
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert len(projection["orders"]) == 1
+    assert "ORDER_ID_MISSING" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+
+
+def test_event_time_regression_blocks_projection_of_late_out_of_order_update():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event(
+        event_id="later", observed_at_utc="1970-01-01T00:16:41Z",
+    ))
+    bridge.ingest_event(token, account_event(
+        event_id="earlier", order_id="older-order", observed_at_utc="1970-01-01T00:16:40Z",
+    ))
+
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert len(projection["orders"]) == 1
+    assert projection["orders"][0]["order_id"] == "order-1"
+    assert "EVENT_TIME_REGRESSION" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+
+
+def test_event_window_overflow_and_stale_reset_are_reported_as_incomplete():
+    now = [1000.0]
+    bridge, token = paired(lambda: now[0])
+    bridge.ingest(token, snapshot())
+    for index in range(257):
+        bridge.ingest_event(token, account_event(
+            event_id=f"order-event-{index}", order_id=f"order-{index}",
+        ))
+
+    projection = bridge.status()["account_lifecycle_projection"]
+    assert projection["observed_event_count"] == 256
+    assert "EVENT_WINDOW_OVERFLOW" in projection["issues"]
+    assert projection["status"] == "INCOMPLETE"
+
+    now[0] += 6
+    stale = bridge.status()["account_lifecycle_projection"]
+    assert stale["orders"] == []
+    assert stale["executions"] == []
+    assert "STALE_SNAPSHOT_RESET" in stale["issues"]
+    assert stale["status"] == "INCOMPLETE"
+
+    bridge.ingest(token, snapshot())
+    recovered = bridge.status()["account_lifecycle_projection"]
+    assert recovered["orders"] == []
+    assert "SNAPSHOT_GAP_RESET" in recovered["issues"]
+    assert recovered["status"] == "INCOMPLETE"
 
 
 def test_account_lifecycle_events_reject_wrong_account_and_stale_session():
@@ -347,6 +511,47 @@ def test_account_lifecycle_events_reject_wrong_account_and_stale_session():
     now[0] += 6
     with pytest.raises(PermissionError):
         bridge.ingest_event(token, account_event())
+
+
+def test_snapshot_account_change_invalidates_pair_and_clears_lifecycle_projection():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event("EXECUTION_UPDATE", event_id="execution-before-change"))
+
+    with pytest.raises(ValueError, match="does not match the account selected"):
+        bridge.ingest(token, snapshot(account_name="DifferentSimulation"))
+
+    status = bridge.status()
+    projection = status["account_lifecycle_projection"]
+    assert status["connection_status"] == "DISCONNECTED_OR_STALE"
+    assert status["account_lifecycle_event_count"] == 0
+    assert projection["orders"] == []
+    assert projection["executions"] == []
+    assert "ACCOUNT_SELECTION_CHANGED" in projection["issues"]
+    with pytest.raises(PermissionError):
+        bridge.commands(token)
+
+
+def test_non_simulation_mode_immediately_invalidates_snapshot_and_bridge_session():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event("EXECUTION_UPDATE", event_id="execution-before-mode-change"))
+    bridge._commands.append({"command_id": "pending-simulation-command"})
+
+    with pytest.raises(ValueError, match="Simulation platform session"):
+        bridge.ingest(token, snapshot(account_type="Live"))
+
+    status = bridge.status()
+    projection = status["account_lifecycle_projection"]
+    assert status["connection_status"] == "DISCONNECTED_OR_STALE"
+    assert status["account_lifecycle_event_count"] == 0
+    assert len(bridge._commands) == 0
+    assert projection["orders"] == []
+    assert projection["executions"] == []
+    assert "NON_SIMULATION_MODE" in projection["issues"]
+    assert status["execution_authorized"] is False
+    with pytest.raises(PermissionError):
+        bridge.commands(token)
 
 
 def test_execution_event_requires_execution_id_price_and_positive_quantity():

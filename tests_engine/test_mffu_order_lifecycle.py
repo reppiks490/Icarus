@@ -12,15 +12,17 @@ def test_ninjatrader_addon_retries_transient_errors_without_discarding_session()
     assert "bridgeToken=null; baseUrl=null;" not in run
 
 
-def test_ninjatrader_addon_remains_readback_only_until_lifecycle_is_qualified():
+def test_ninjatrader_order_executor_is_present_but_compile_time_disabled():
     addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
     source = addon.read_text(encoding="utf-8")
 
-    assert "Account.CreateOrder(" not in source
-    assert "account.Submit(" not in source
-    assert "account.Cancel(" not in source
-    assert "account.Change(" not in source
-    assert "account.Flatten(" not in source
+    assert "private const bool SimulationCommandDispatchEnabled = false;" in source
+    assert "account.CreateOrder(" in source
+    assert "account.Submit(" in source
+    assert "account.Cancel(" in source
+    assert "account.Change(" in source
+    assert "account.Flatten(" in source
+    assert 'case "flatten":' in source
 
 
 def test_ninjatrader_addon_selects_and_reports_only_simulation_mode():
@@ -56,7 +58,8 @@ def test_mffu_panel_shows_public_instrument_preview_and_latest_preflight_blocker
     assert "Latest NinjaTrader order/execution readback · not reconciled" in source
     assert "lifecycle.execution_quantity" in source
     assert "no live MFFU release calendar or auto-flatten route is active" in source
-    assert "cross-account identical/opposite strategy coordination" in source
+    assert "Confirm any friend/account-copy arrangement with MFFU" in source
+    assert "collaborative identical/opposite strategies across unconnected accounts" in source
     assert "Last strategy proposal · orders remain blocked" in source
 
 

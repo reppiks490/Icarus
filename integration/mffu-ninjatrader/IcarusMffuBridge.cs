@@ -1,13 +1,15 @@
 // ICARUS MFFU / NinjaTrader Desktop read-only bridge.
 // MFFU credentials stay inside the official NinjaTrader "My NinjaTrader"
-// Simulation connection. This AddOn sends local account telemetry only;
-// it intentionally has no order, cancel, change or flatten implementation.
+// Simulation connection. The command executor requires an explicitly
+// authorized, qualified response; the current bridge never issues one.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -16,6 +18,28 @@ using NinjaTrader.NinjaScript;
 
 namespace NinjaTrader.NinjaScript.AddOns
 {
+    [DataContract]
+    internal sealed class MffuCommandEnvelope
+    {
+        [DataMember(Name="commands")] public List<MffuSimulationCommand> Commands { get; set; }
+        [DataMember(Name="execution_authorized")] public bool ExecutionAuthorized { get; set; }
+    }
+
+    [DataContract]
+    internal sealed class MffuSimulationCommand
+    {
+        [DataMember(Name="command_id")] public string CommandId { get; set; }
+        [DataMember(Name="operation")] public string Operation { get; set; }
+        [DataMember(Name="instrument")] public string Instrument { get; set; }
+        [DataMember(Name="action")] public string Action { get; set; }
+        [DataMember(Name="order_type")] public string OrderType { get; set; }
+        [DataMember(Name="quantity")] public int Quantity { get; set; }
+        [DataMember(Name="limit_price")] public double LimitPrice { get; set; }
+        [DataMember(Name="stop_price")] public double StopPrice { get; set; }
+        [DataMember(Name="order_id")] public string OrderId { get; set; }
+        [DataMember(Name="name")] public string Name { get; set; }
+    }
+
     public class IcarusMffuBridge : AddOnBase
     {
         private Thread worker;
@@ -23,7 +47,10 @@ namespace NinjaTrader.NinjaScript.AddOns
         private string baseUrl, pairingCode, accountName, bridgeToken, lastErrorMessage;
         private readonly object lifecycleLock = new object();
         private readonly Queue<string> lifecycleEvents = new Queue<string>();
+        private readonly HashSet<string> processedCommandIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Queue<string> processedCommandOrder = new Queue<string>();
         private const int MaxLifecycleEvents = 512;
+        private const bool SimulationCommandDispatchEnabled = false;
         private Account subscribedAccount;
         private bool lifecycleReadbackFault;
 
@@ -113,7 +140,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                         break;
                     }
                     if(snapshotConnected) FlushLifecycleEvents();
-                    Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken); // always returns no orders
+                    ProcessCommands(account,Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken));
                     lastErrorMessage=null;
                 }
                 catch(Exception ex)
@@ -333,6 +360,94 @@ namespace NinjaTrader.NinjaScript.AddOns
                 ",\"excess_intraday_margin\":"+Item(a,AccountItem.ExcessIntradayMargin)+",\"positions\":["+String.Join(",",positions)+"],\"open_orders\":["+String.Join(",",orders)+"]}";
             Call("POST",baseUrl+"/api/mffu-bridge/snapshot",json,bridgeToken);
             return connected;
+        }
+
+        private void ProcessCommands(Account account,string json)
+        {
+            var serializer=new DataContractJsonSerializer(typeof(MffuCommandEnvelope));
+            MffuCommandEnvelope envelope;
+            using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                envelope=(MffuCommandEnvelope)serializer.ReadObject(stream);
+            if(envelope==null||envelope.Commands==null) throw new InvalidDataException("Invalid MFFU command response.");
+            if(!envelope.ExecutionAuthorized||!SimulationCommandDispatchEnabled)
+            {
+                if(envelope.Commands.Count!=0) throw new InvalidDataException("Blocked MFFU response contained commands.");
+                return;
+            }
+            if(envelope.Commands.Count>16||!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected)
+                throw new InvalidDataException("MFFU command session is not a connected NinjaTrader Simulation account.");
+            foreach(var command in envelope.Commands)
+            {
+                if(!IsSimulationMode(account)||!Object.ReferenceEquals(account,subscribedAccount))
+                    throw new InvalidDataException("NinjaTrader account changed before command dispatch.");
+                if(command==null||String.IsNullOrWhiteSpace(command.CommandId)||command.CommandId.Length>128)
+                    throw new InvalidDataException("Invalid MFFU command identity.");
+                if(processedCommandIds.Contains(command.CommandId)) continue;
+                DispatchSimulationCommand(account,command);
+                processedCommandIds.Add(command.CommandId);
+                processedCommandOrder.Enqueue(command.CommandId);
+                while(processedCommandOrder.Count>256) processedCommandIds.Remove(processedCommandOrder.Dequeue());
+            }
+        }
+
+        private static void DispatchSimulationCommand(Account account,MffuSimulationCommand command)
+        {
+            if(!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected)
+                throw new InvalidDataException("NinjaTrader Simulation mode is required for every order command.");
+            if(String.IsNullOrWhiteSpace(command.Instrument)||command.Instrument.Length>128)
+                throw new InvalidDataException("MFFU command instrument is invalid.");
+            Instrument instrument=Instrument.GetInstrument(command.Instrument);
+            if(instrument==null||!String.Equals(instrument.FullName,command.Instrument,StringComparison.Ordinal))
+                throw new InvalidDataException("MFFU command instrument did not resolve exactly.");
+            switch(command.Operation)
+            {
+                case "submit":
+                    if(command.Quantity<1||command.Quantity>10||String.IsNullOrWhiteSpace(command.Action)||String.IsNullOrWhiteSpace(command.OrderType))
+                        throw new InvalidDataException("MFFU submit command is invalid.");
+                    if(!String.IsNullOrEmpty(command.Name)&&command.Name.Length>50)
+                        throw new InvalidDataException("MFFU submit command name is too long.");
+                    OrderAction action; OrderType type;
+                    if(!Enum.TryParse<OrderAction>(command.Action,false,out action)||!Enum.TryParse<OrderType>(command.OrderType,false,out type))
+                        throw new InvalidDataException("MFFU submit command action or type is invalid.");
+                    if(Double.IsNaN(command.LimitPrice)||Double.IsInfinity(command.LimitPrice)||Double.IsNaN(command.StopPrice)||Double.IsInfinity(command.StopPrice))
+                        throw new InvalidDataException("MFFU submit command price is invalid.");
+                    var order=account.CreateOrder(instrument,action,type,OrderEntry.Automated,TimeInForce.Day,command.Quantity,
+                        command.LimitPrice,command.StopPrice,String.Empty,String.IsNullOrWhiteSpace(command.Name)?"ICARUS":command.Name,
+                        Core.Globals.MaxDate,null);
+                    account.Submit(new[] { order });
+                    return;
+                case "cancel":
+                    account.Cancel(new[] { FindWorkingOrder(account,command) });
+                    return;
+                case "change":
+                    Order changed=FindWorkingOrder(account,command);
+                    if(command.Quantity<1||command.Quantity>10||Double.IsNaN(command.LimitPrice)||Double.IsInfinity(command.LimitPrice)||Double.IsNaN(command.StopPrice)||Double.IsInfinity(command.StopPrice))
+                        throw new InvalidDataException("MFFU change command is invalid.");
+                    changed.QuantityChanged=command.Quantity;
+                    changed.LimitPriceChanged=command.LimitPrice;
+                    changed.StopPriceChanged=command.StopPrice;
+                    account.Change(new[] { changed });
+                    return;
+                case "flatten":
+                    account.Flatten(new[] { instrument });
+                    return;
+                default:
+                    throw new InvalidDataException("Unsupported MFFU Simulation command.");
+            }
+        }
+
+        private static Order FindWorkingOrder(Account account,MffuSimulationCommand command)
+        {
+            if(String.IsNullOrWhiteSpace(command.OrderId)||command.OrderId.Length>128)
+                throw new InvalidDataException("MFFU command order identity is invalid.");
+            lock(account.Orders)
+            {
+                var matches=account.Orders.Where(o=>o!=null&&o.OrderId==command.OrderId&&o.Instrument!=null&&
+                    String.Equals(o.Instrument.FullName,command.Instrument,StringComparison.Ordinal)&&
+                    o.OrderState!=OrderState.Filled&&o.OrderState!=OrderState.Cancelled&&o.OrderState!=OrderState.Rejected).ToList();
+                if(matches.Count!=1) throw new InvalidDataException("MFFU command must resolve one working Simulation order.");
+                return matches[0];
+            }
         }
 
         private static string OptionalQuote(string value)
