@@ -10,13 +10,15 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 
 1. The account owner buys and activates their MFFU account using their own details.
 2. Install NinjaTrader Desktop and connect using MFFU's official instructions. Select the exact MFFU "My NinjaTrader" connection and set Account Type to Simulation.
-3. Start the MFFU-enabled ICARUS engine locally on that same computer and open its local connections panel (for example, `http://127.0.0.1:8765`). Hosted dashboards cannot create the matching loopback pair. Select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
+3. Start the MFFU-enabled ICARUS engine locally on that same computer and open its local connections panel (default: `http://127.0.0.1:8791`). Hosted dashboards cannot create the matching loopback pair. Select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
 4. Copy IcarusMffuBridge.cs into NinjaTrader 8's bin\Custom\AddOns source directory (or create the AddOn through the NinjaScript Editor), then compile it inside NinjaTrader.
 5. Create Documents\NinjaTrader 8\bin\Custom\IcarusMffuBridge.txt with these three lines:
    
-   server_url=http://127.0.0.1:8765
+   server_url=http://127.0.0.1:8791
    pairing_code=PASTE_ONE_TIME_CODE
    account_name=EXACT_NINJATRADER_ACCOUNT_NAME
+
+   The default `icarus-engine run` port is `8791`. If you start the local server with a custom `--port`, use that exact port here. The connections panel origin, ICARUS server, and AddOn `server_url` must match.
 
 6. Restart/reload the AddOn. It posts a heartbeat every second. The pairing code expires in five minutes and can be used once; after ICARUS restarts or the bridge token expires, create a new code. Delete the pairing code from the config file after the AddOn consumes it.
 7. Confirm the Connections panel shows CONNECTED_SIMULATED, then use a main dashboard's prop firm status control. It will show MFFU only while the local heartbeat is fresh. It labels identity as owner-attested, since NinjaTrader's platform session does not prove the firm affiliation to ICARUS.
