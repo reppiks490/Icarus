@@ -78,7 +78,7 @@ class MffuBridge:
         now = self.clock()
         with self._lock:
             entry = self._pairing.pop(digest, None)
-            if entry is None or entry[0] < now:
+            if entry is None or entry[0] <= now:
                 raise ValueError("invalid or expired pairing code")
             # One active MFFU account/session per local ICARUS instance. A new
             # pairing invalidates old tokens so two AddOns cannot race the snapshot.
@@ -136,7 +136,7 @@ class MffuBridge:
             return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
         with self._lock:
             snap = self._snapshot
-            fresh = bool(snap and snap["connected"] and self.clock() - snap["received_at"] <= 5)
+            fresh = self._fresh(snap)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
             if intent_id in self._seen_intent_ids:
@@ -195,12 +195,29 @@ class MffuBridge:
             return None
         digest = hashlib.sha256(token.encode()).hexdigest()
         row = self._tokens.get(digest)
-        if row is None or row[0] < self.clock():
+        if row is None or row[0] <= self.clock():
             self._tokens.pop(digest, None)
             return None
         return row[1]
 
+    def _fresh(self, snap):
+        now = self.clock()
+        return bool(snap and snap["connected"] and 0 <= now - snap["received_at"] <= 5
+                    and any(expiry > now and profile == self._profile
+                            for expiry, profile in self._tokens.values()))
+
     def ingest(self, token, snapshot):
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_authenticated(token, snapshot)
+            except (ValueError, TypeError, OverflowError):
+                self._snapshot = None
+                self.status()
+                raise
+
+    def _ingest_authenticated(self, token, snapshot):
         if not isinstance(snapshot, dict) or set(snapshot) != {
             "schema_version", "platform", "connection_name", "connection_mode", "connected", "account_name",
             "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
@@ -258,7 +275,7 @@ class MffuBridge:
                 clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
                     "state": self._label(row["state"], 32), "quantity": int(quantity)})
             prior = self._snapshot
-            if prior and (not prior.get("connected") or self.clock() - prior["received_at"] > 5):
+            if prior and not self._fresh(prior):
                 self._clear_observed_intents()
                 self._account_events.clear()
                 self._seen_account_event_ids.clear()
@@ -301,7 +318,7 @@ class MffuBridge:
             if profile is None or profile != self._profile:
                 raise PermissionError("invalid, superseded, or expired bridge session")
             snap = self._snapshot
-            if not snap or not snap.get("connected") or self.clock() - snap["received_at"] > 5:
+            if not self._fresh(snap):
                 raise PermissionError("fresh NinjaTrader Simulation snapshot required")
             if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
                 raise ValueError("unsupported NinjaTrader lifecycle event schema")
@@ -385,8 +402,9 @@ class MffuBridge:
             profile = dict(self._profile) if self._profile else None
             snap = dict(self._snapshot) if self._snapshot else None
             age = None if not snap else max(0.0, self.clock() - snap["received_at"])
-            fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
+            fresh = self._fresh(snap)
             if not fresh:
+                self._snapshot = None
                 self._clear_observed_intents()
                 self._account_events.clear()
                 self._seen_account_event_ids.clear()
