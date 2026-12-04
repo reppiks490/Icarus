@@ -1,5 +1,6 @@
 import time
 import sqlite3
+import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -345,3 +346,117 @@ def test_comparison_receipt_requires_account_scoped_positions(tmp_path):
                                           source_revision="a" * 40, baseline={"MNQ": 1},
                                           ledger={"MNQ": 1}, now=203.0)
     assert gateway.snapshot()["execution_authorized"] is False
+
+
+def test_strategy_intent_proposals_are_account_scoped_durable_and_idempotent(tmp_path):
+    path = tmp_path / "ledger.sqlite"
+    gateway = MffuOrderGateway(path)
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-1",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry", "args": {"qty": 1},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    first = gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101",
+                                           proposal=proposal, now=200.0)
+    reopened = MffuOrderGateway(path)
+    duplicate = reopened.record_strategy_intent(intent_id="intent-1", account_name="Sim101",
+                                                proposal=proposal, now=201.0)
+    assert first["duplicate"] is False
+    assert duplicate["duplicate"] is True
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM strategy_intents").fetchone()[0] == 1
+        stored = db.execute("SELECT payload_json FROM strategy_intents").fetchone()[0]
+    assert json.loads(stored)["execution_authorized"] is False
+    assert reopened.snapshot()["execution_authorized"] is False
+
+
+def test_strategy_intent_id_cannot_be_reused_across_accounts_or_content(tmp_path):
+    gateway = MffuOrderGateway(tmp_path / "ledger.sqlite")
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-1",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry", "args": {"qty": 1},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101", proposal=proposal)
+    with pytest.raises(IdentityConflict, match="different account or content"):
+        gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim102", proposal=proposal)
+    changed = dict(proposal, args={"qty": 2})
+    with pytest.raises(IdentityConflict, match="different account or content"):
+        gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101", proposal=changed)
+
+
+def test_strategy_intent_capacity_fails_closed_without_evicting(tmp_path, monkeypatch):
+    monkeypatch.setitem(gateway_module._LIMITS, "strategy_intents", 1)
+    gateway = MffuOrderGateway(tmp_path / "ledger.sqlite")
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-1",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry", "args": {"qty": 1},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101", proposal=proposal)
+    second = dict(proposal, intent_id="intent-2", sequence=2)
+    with pytest.raises(GatewayDisabled, match="capacity reached"):
+        gateway.record_strategy_intent(intent_id="intent-2", account_name="Sim101", proposal=second)
+    with sqlite3.connect(tmp_path / "ledger.sqlite") as db:
+        rows = db.execute("SELECT intent_id FROM strategy_intents").fetchall()
+    assert rows == [("intent-1",)]
+
+
+def test_strategy_intent_store_validates_proposal_fields_itself(tmp_path):
+    gateway = MffuOrderGateway(tmp_path / "ledger.sqlite")
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-1",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry", "args": {"qty": 1},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    invalid = [
+        dict(proposal, source="unknown"),
+        dict(proposal, method="submit"),
+        dict(proposal, asset="mnq"),
+        dict(proposal, bar_index=True),
+        dict(proposal, bar_ts=False),
+        dict(proposal, args={str(i): i for i in range(33)}),
+    ]
+    for row in invalid:
+        with pytest.raises(ValueError, match="strategy proposal"):
+            gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101", proposal=row)
+    oversized = dict(proposal, args={"payload": "x" * 9_000})
+    with pytest.raises(ValueError, match="durable size limit"):
+        gateway.record_strategy_intent(intent_id="intent-1", account_name="Sim101", proposal=oversized)
+
+
+def test_strategy_intent_storage_drops_comments_and_unknown_secret_fields(tmp_path):
+    path = tmp_path / "ledger.sqlite"
+    gateway = MffuOrderGateway(path)
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-safe",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry",
+        "args": {"id": "Long", "direction": 1, "qty": 1, "limit": None,
+                 "comment": "PRIVATE COMMENT", "api_key": "SECRET"},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    gateway.record_strategy_intent(intent_id="intent-safe", account_name="Sim101", proposal=proposal)
+    with sqlite3.connect(path) as db:
+        stored = db.execute("SELECT payload_json FROM strategy_intents").fetchone()[0]
+    assert "PRIVATE COMMENT" not in stored
+    assert "api_key" not in stored and "SECRET" not in stored
+    assert json.loads(stored)["args"] == {"id": "Long", "direction": 1, "qty": 1, "limit": None}
+
+
+@pytest.mark.parametrize("direction", [True, 1.0, 0, -2])
+def test_strategy_intent_direction_requires_exact_integer_side(tmp_path, direction):
+    gateway = MffuOrderGateway(tmp_path / "ledger.sqlite")
+    proposal = {
+        "schema_version": "icarus.strategy-order-intent/1", "intent_id": "intent-direction",
+        "sequence": 1, "source": "PulseStrategy", "asset": "MNQ", "bar_index": 7,
+        "bar_ts": 1700000000, "method": "entry",
+        "args": {"id": "Long", "direction": direction, "qty": 1},
+        "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+    }
+    with pytest.raises(ValueError, match="direction"):
+        gateway.record_strategy_intent(intent_id="intent-direction", account_name="Sim101", proposal=proposal)

@@ -7,7 +7,8 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
-from .mffu_order_gateway import MffuOrderGateway
+from .mffu_order_gateway import (GatewayError, IdentityConflict, MffuOrderGateway,
+                                 sanitize_strategy_intent_args)
 from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 from .mffu_readback_reconciliation import compare_readback
 from collections import deque
@@ -152,11 +153,6 @@ class MffuBridge:
             fresh = self._fresh(snap)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
-            if intent_id in self._seen_intent_ids:
-                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
-            if len(self._observed_intents) == self._observed_intents.maxlen:
-                expired = self._observed_intents.popleft()
-                self._seen_intent_ids.discard(expired["intent_id"])
             if method == "entry":
                 direction = intent["args"].get("direction")
                 side = "long" if type(direction) is int and direction == 1 else (
@@ -187,17 +183,48 @@ class MffuBridge:
                     "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
                     "projected_exposure": None,
                 }
+            try:
+                safe_args = sanitize_strategy_intent_args(method, json.loads(encoded))
+            except (TypeError, ValueError, OverflowError):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS",
+                        "execution_authorized": False}
             normalized = {
                 "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
                 "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
-                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "method": method, "args": safe_args, "received_at": self.clock(),
                 "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
                 "execution_authorized": False,
             }
-            self._observed_intents.append(normalized)
-            self._seen_intent_ids.add(intent_id)
+            if self._order_gateway is None:
+                return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                        "execution_authorized": False}
+            durable_proposal = {
+                "schema_version": "icarus.strategy-order-intent/1",
+                "intent_id": intent_id, "sequence": intent["sequence"],
+                "source": source, "asset": asset, "bar_index": intent["bar_index"],
+                "bar_ts": bar_ts, "method": method, "args": safe_args,
+                "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+            }
+            try:
+                durable = self._order_gateway.record_strategy_intent(
+                    intent_id=intent_id, account_name=self._profile["account_name"],
+                    proposal=durable_proposal, now=normalized["received_at"],
+                )
+            except IdentityConflict:
+                return {"accepted": False, "reason": "STRATEGY_INTENT_ID_CONFLICT",
+                        "execution_authorized": False}
+            except (GatewayError, OSError, ValueError, sqlite3.Error):
+                return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                        "execution_authorized": False}
+            if intent_id not in self._seen_intent_ids:
+                if len(self._observed_intents) == self._observed_intents.maxlen:
+                    expired = self._observed_intents.popleft()
+                    self._seen_intent_ids.discard(expired["intent_id"])
+                self._observed_intents.append(normalized)
+                self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
-                    "execution_authorized": False, "orders_blocked": True}
+                    "duplicate": durable["duplicate"], "execution_authorized": False,
+                    "orders_blocked": True}
 
     def _clear_observed_intents(self):
         self._observed_intents.clear()
