@@ -1,0 +1,24 @@
+{
+  "schema_version": "icarus-coordination-summary-v2",
+  "session_id": "freebuff-20261204-whole-system-certification",
+  "completed_at_utc": "2026-12-04T16:36:01Z",
+  "result": "complete",
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "goal_result": "Completed and pushed the load-tolerant whole-system certification pass at 6f2607ea. Native validation has independent git-source and worker budgets, the synchronous admin cycle is bounded to one candidate, workspace independence proofs use host-tolerant windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry and all 7 shipped package surfaces. A follow-up makes the two real-worker recovery tests retry one load-induced INCONCLUSIVE while the dedicated timeout test still asserts the timeout contract. Execution remains research/paper only with execution_authorized=false.",
+  "evidence": [
+    "Commit 6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61 pushed non-force to origin/freebuff/icarus-integration-cross-agent-handoff; remote ref equals local HEAD; e5ef4b9f..6f2607ea.",
+    "Native validator 18 passed in 101.99s; server native path 2 passed and 3/3 under concurrent workspace load; workspace jobs 45 passed; restart rehearsal 2 passed; doctor 10 passed.",
+    "Tail: 293 passed / 1 skipped / 2 failed in 1188.52s; one pre-fix sampler window and one WinError 1314 symlink fixture.",
+    "Load caveat recorded: one 177s native run produced 16/18 at the 5s worker ceiling; retry pair 2 passed in 9.66s and the file then passed 18/18.",
+    "No full-suite end-to-end run at 6f2607ea; the earlier no-maxfail run was killed at 93% with no summary.",
+    "execution_authorized=false; no merge, broker arming, gate bypass, provider call, credential read, restart, or live authority change."
+  ],
+  "residual_blockers": [
+    "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; records are LOCAL_MIRROR_ONLY.",
+    "The full suite was not rerun end-to-end at the pushed head; tail and focused suites are the only evidence.",
+    "tests_engine/test_workspace_research_panels.py cannot create its directory symlink on this Windows host without privilege (WinError 1314); it remains unverified.",
+    "No merge to main or live authority change was performed."
+  ],
+  "execution_authorized": false
+}

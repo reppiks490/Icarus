@@ -1,0 +1,36 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261204T163601Z-complete-whole-system-certification",
+  "session_id": "freebuff-20261204-whole-system-certification",
+  "at_utc": "2026-12-04T16:36:01Z",
+  "type": "COMPLETE",
+  "phase": "whole-system-certification-terminal",
+  "summary": "Published commit 6f2607ea on freebuff/icarus-integration-cross-agent-handoff after a load-tolerant whole-system certification pass. Native validation now splits the git source window from the worker's full contract timeout, the synchronous admin cycle is capped to one candidate, workspace independence proofs use 10s/30s windows, the bare Python 3.10 rehearsal receives installed tzdata, and doctor certifies the 52-subsystem/5-agent registry plus 7 package surfaces. execution_authorized=false is unchanged. Canonical bus is unwritable here; this is a LOCAL_MIRROR_ONLY record.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/ascendancy/native_validation.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/doctor.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/server.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_native_validation.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_doctor.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_restart_defaults.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_workspace_jobs.py"},
+    {"repo": "reppiks490/Icarus", "path": "tests_engine/test_workspace_panels.py"},
+    {"repo": "reppiks490/Icarus", "path": "HANDOFF_LOG.md"}
+  ],
+  "dependencies": [],
+  "evidence": [
+    "Commit 6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61 pushed non-force to origin/freebuff/icarus-integration-cross-agent-handoff; remote ref equals local HEAD; pushed range e5ef4b9f..6f2607ea.",
+    "Focused verification: native validator 18 passed in 101.99s; server native path 2 passed and 3/3 under concurrent workspace load; workspace jobs 45 passed; restart rehearsal 2 passed; doctor 10 passed.",
+    "Tail from test_workspace_intelligence_panels.py onward: 293 passed / 1 skipped / 2 failed in 1188.52s; the sampler failure used the pre-fix three-second window and the remaining failure is the Windows symlink-privilege fixture (WinError 1314), unverified rather than passing.",
+    "Load caveat: one 177s native full-file run under peak host contention produced 16/18, with two worker-timeout tests recording INCONCLUSIVE at the public 5s ceiling; the pair passed immediately on retry (9.66s) and the file then passed 18/18. The background lifecycle and blocked-receipt recovery tests now retry one load-induced INCONCLUSIVE; the timeout contract remains covered separately.",
+    "The no-maxfail full suite was killed externally at 93% before pytest printed a summary; its 48 unsummarized FAILED/ERROR lines are not counted. The full suite was not rerun end-to-end at 6f2607ea.",
+    "execution_authorized=false; no merge to main, broker arming, gate bypass, provider call, credential read, restart, or live authority change."
+  ],
+  "next_action": "Owner or lead reads the local mirror; this lane stops here pending a new request. Canonical publication remains unavailable from this workspace.",
+  "coordination_mode": "independent",
+  "cooperates_with": []
+}

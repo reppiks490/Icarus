@@ -1,0 +1,16 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261204-whole-system-certification",
+  "actor": "Buffy (Freebuff)",
+  "model_family": "freebuff",
+  "goal": "Publish the load-tolerant whole-system certification pass: split the native source and worker budgets, cap the synchronous admin batch, widen workspace independence proofs, propagate tzdata to the bare Python 3.10 rehearsal, and add an offline 52-subsystem/5-agent/7-package census. Preserve execution_authorized=false; no merge, live arming, provider call, or credential read.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/icarus-integration-cross-agent-handoff",
+  "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (not writable from this workspace; local mirror only)",
+  "started_at_utc": "2026-12-04T16:36:01Z",
+  "stale_after_minutes": 240,
+  "capabilities": ["offline-python-tests", "read-only-local-bus-mirror"],
+  "initial_dependencies": []
+}

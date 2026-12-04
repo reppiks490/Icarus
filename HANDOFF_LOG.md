@@ -189,8 +189,13 @@ doctor now certifies the canonical fabric:
 - `icarus-engine doctor` gains an offline census of the 52-subsystem / 5-agent registry, a stable
   SHA-256 over both, and the 7 shipped package surfaces.
 
-Focused verification: native validator file 18 passed; the server native case passed 3/3 under concurrent
-workspace load; workspace jobs file 45 passed; restart rehearsal 2 passed; doctor 10 passed. The tail slice
+Focused verification: native validator file 18 passed in 101.99s; the server native case passed 3/3 under
+concurrent workspace load; workspace jobs file 45 passed; restart rehearsal 2 passed; doctor 10 passed.
+Under peak host contention a separate 177s native full-file run produced 16/18, with two worker-timeout
+tests recording INCONCLUSIVE at the public 5s ceiling; the pair passed immediately on retry (9.66s) and
+the file then passed 18/18. The background lifecycle and blocked-receipt recovery tests now retry one
+load-induced INCONCLUSIVE and assert eventual PASS; the separate timeout-contract test still owns the
+timeout behavior. The tail slice
 from `test_workspace_intelligence_panels.py` onward then ran 293 passed / 1 skipped / 2 failed in
 19:48; the sampler failure used that process's pre-fix three-second window (now 60s), and the remaining
 failure is the known Windows symlink-privilege fixture (`WinError 1314`), which is unverified, not
@@ -198,3 +203,9 @@ passing. The earlier no-maxfail full run was killed externally at 93% before pyt
 so its 48 unsummarized FAILED/ERROR lines are not counted as code failures. No merge, provider call,
 credential read, live arming, restart, or `execution_authorized` change; the owner later authorized
 committing and pushing this branch.
+
+Follow-up (2026-12-04, owner-authorized): commit `6f2607ea` was pushed non-force to
+`origin/freebuff/icarus-integration-cross-agent-handoff` (`e5ef4b9f..6f2607ea`), and the remote ref
+matches local HEAD. The canonical bus is not writable from this workspace, so a `LOCAL_MIRROR_ONLY`
+`COMPLETE` record is published under `coordination/bus/`. No merge to `main`, provider call, credential
+read, live arming, restart, or `execution_authorized` change.
