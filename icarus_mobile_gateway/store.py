@@ -52,7 +52,9 @@ class DeviceStore:
         except OSError:
             pass
 
-    def pair(self, name: str) -> tuple[str, str]:
+    def pair(self, name: str, *, scope: str = "native") -> tuple[str, str]:
+        if scope not in {"native", "observer"}:
+            raise ValueError("invalid device scope")
         label = " ".join(str(name or "").strip().split())[:80] or "ICARUS Mobile"
         device_id = secrets.token_urlsafe(12)
         refresh = secrets.token_urlsafe(32)
@@ -65,6 +67,7 @@ class DeviceStore:
                 raise ValueError("mobile device limit reached")
             devices[device_id] = {
                 "name": label,
+                "scope": scope,
                 "refresh_hash": _hash_refresh(refresh),
                 "created_at": now,
                 "last_refresh_at": now,
@@ -93,6 +96,14 @@ class DeviceStore:
         with self._lock:
             row = self._read()["devices"].get(device_id)
             return isinstance(row, dict) and not bool(row.get("revoked_at"))
+
+    def scope(self, device_id: str) -> str | None:
+        with self._lock:
+            row = self._read()["devices"].get(device_id)
+            if not isinstance(row, dict) or row.get("revoked_at"):
+                return None
+            value = row.get("scope", "native")
+            return value if isinstance(value, str) and value in {"native", "observer"} else None
 
     def revoke(self, device_id: str) -> bool:
         with self._lock:
@@ -168,6 +179,7 @@ class DeviceStore:
                 out.append({
                     "device_id": device_id,
                     "name": row.get("name"),
+                    "scope": row.get("scope", "native"),
                     "created_at": row.get("created_at"),
                     "last_refresh_at": row.get("last_refresh_at"),
                     "revoked_at": row.get("revoked_at"),
