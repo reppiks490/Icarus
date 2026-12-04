@@ -73,7 +73,7 @@
     el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/';
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/47ab609d8e3e4f41b713dc22c0a6e22f9cd29c90/integration/mffu-ninjatrader/';
   for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
@@ -266,13 +266,20 @@
     if(!p||p.integration_route!=='NINJATRADER_DESKTOP_SIMULATION') {mffuPairCode.textContent='This MFFU program has no verified NinjaTrader route. Signature accounts require Hyperprop.';return;}
     if(!mffuAccountName.value.trim()) {mffuPairCode.textContent='Enter the exact account name displayed in NinjaTrader before pairing.';return;}
     if(!stage.value||!fields.size.value) {mffuPairCode.textContent='Select the exact MFFU program, stage, and account size first.';return;}
+    const selectedVariant=p?.variants?.length
+      ? (fields.variant.value?p.variants[Number(fields.variant.value)]:null)
+      : 'Default / no add-on';
+    if(p?.variants?.length&&!selectedVariant) {
+      mffuPairCode.textContent='Choose the exact MFFU risk/add-on variant from the account agreement before pairing.';
+      return;
+    }
     if(!fields.owner_token.value) {mffuPairCode.textContent='Enter the ICARUS owner token to create the local pair.';return;}
     busy=true;mffuPair.disabled=true;
     try {
       const result=await request('/admin/mffu-bridge/pair',{method:'POST',headers:auth(),body:JSON.stringify({
         connection_id:'mffu_'+(globalThis.crypto?.randomUUID?.()||('pair_'+Date.now())),
         program:p.name,stage:stage.value,size_usd:Number(fields.size.value),
-        variant:fields.variant.value?p.variants?.[Number(fields.variant.value)]||'selected variant':'Default / no add-on',
+        variant:selectedVariant,
         account_name:mffuAccountName.value.trim(),owner_attested:true
       })});
       clearMffuPairExpiry();
