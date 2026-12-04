@@ -666,6 +666,276 @@ def test_cli_json_is_machine_readable(tmp_path, capsys):
 
 
 # --------------------------------------------------------------------------- #
+# precision regressions found in review
+# --------------------------------------------------------------------------- #
+
+
+def test_nested_definition_in_finally_is_fine(tmp_path):
+    # The return belongs to the nested function, not to the enclosing one, so
+    # nothing is discarded and there is nothing to report.
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + """
+
+def f():
+    try:
+        return 1
+    finally:
+        def helper():
+            return 2
+
+        helper()
+""",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "return-in-finally") == []
+
+
+def test_type_equality_is_reported_in_both_orders(tmp_path):
+    # The canonical form is the one that was missed; the reversed form was the
+    # only one caught before the fix.
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + """
+
+def canonical(value):
+    return type(value) == int
+
+
+def reversed_(value):
+    return int == type(value)
+""",
+    )
+    report = scan_tree(tmp_path)
+    assert len(findings_for(report, "type-equality")) == 2
+
+
+def test_isinstance_is_not_type_equality(tmp_path):
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "def f(value):\n    return isinstance(value, int)\n")
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "type-equality") == []
+
+
+def test_identity_comparison_with_literal_on_the_left(tmp_path):
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + 'def f(value):\n    return "ready" is value\n')
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "is-literal")
+
+
+def test_none_comparison_with_none_on_the_left(tmp_path):
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "def f(value):\n    return None == value\n")
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "eq-none")
+
+
+def test_is_none_is_fine(tmp_path):
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "def f(value):\n    return value is None\n")
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "eq-none") == []
+
+
+def test_chained_logger_warn_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'import logging\n\nlogging.getLogger(__name__).warn("legacy")\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "logging-warn")
+
+
+def test_logger_object_warn_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'import logging\n\nLOG = logging.getLogger(__name__)\nLOG.warn("legacy")\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "logging-warn")
+
+
+def test_logging_warning_is_not_deprecated(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'import logging\n\nlogging.warning("fine")\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "logging-warn") == []
+
+
+def test_async_generator_is_not_flagged(tmp_path):
+    # An async generator produces values asynchronously without awaiting.
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "async def stream():\n    yield 1\n")
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "async-without-await") == []
+
+
+def test_credential_in_a_mapping_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'CONFIG = {"api_key": "abcdefghijklmnopqrstuvwxyz012345"}\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "hardcoded-credential")
+
+
+def test_credential_assigned_to_an_attribute_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + """
+class Client:
+    def configure(self):
+        self.api_key = "abcdefghijklmnopqrstuvwxyz012345"
+""",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "hardcoded-credential")
+
+
+def test_from_os_import_system_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + "from os import system\n\n\ndef run(command):\n    system(command)\n",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "os-system")
+
+
+def test_abstract_method_duplicate_is_an_error(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + """
+from abc import abstractmethod
+
+
+class Base:
+    @abstractmethod
+    def run(self):
+        ...
+
+    @abstractmethod
+    def run(self):
+        ...
+""",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "duplicate-definition")
+
+
+def test_invalid_escape_sequence_is_a_syntax_warning(tmp_path):
+    # 3.11 raises DeprecationWarning, 3.12 SyntaxWarning; both must be caught so
+    # the zero-error budget means the same thing on every interpreter.
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + 'PATTERN = "\\d+"\n')
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "syntax-warning")
+
+
+def test_unreachable_code_needs_a_terminal_statement(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + "def f(flag):\n    if flag:\n        return 1\n    return 2\n",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "unreachable-code") == []
+
+
+def test_named_import_is_not_a_wildcard(tmp_path):
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "from os.path import join\n")
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "wildcard-import") == []
+
+
+def test_deprecated_utcnow_is_a_warning(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + "from datetime import datetime\n\nVALUE = datetime.utcnow()\n",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "deprecated-utcnow")
+
+
+def test_timezone_aware_now_is_fine(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + "from datetime import datetime, timezone\n\nVALUE = datetime.now(timezone.utc)\n",
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "deprecated-utcnow") == []
+
+
+# --------------------------------------------------------------------------- #
+# the gate itself
+# --------------------------------------------------------------------------- #
+
+
+def _unverified_js_report(root: Path) -> si.Report:
+    return si.Report(
+        root=str(root),
+        files=[
+            si.SourceFile(
+                path="icarus_engine/app.js",
+                package="icarus_engine",
+                language="javascript",
+                lines=1,
+                sha256="0" * 64,
+            )
+        ],
+        javascript_check="unavailable",
+        js_check_error="node executable not found on PATH",
+    )
+
+
+def test_check_fails_when_javascript_was_not_verified(tmp_path, monkeypatch, capsys):
+    report = _unverified_js_report(tmp_path)
+    monkeypatch.setattr(si, "scan", lambda *args, **kwargs: report)
+
+    assert si.main(["--check"]) == 1
+    capsys.readouterr()
+
+
+def test_check_accepts_explicitly_skipping_javascript(tmp_path, monkeypatch, capsys):
+    report = _unverified_js_report(tmp_path)
+    monkeypatch.setattr(si, "scan", lambda *args, **kwargs: report)
+
+    assert si.main(["--check", "--no-js"]) == 0
+    capsys.readouterr()
+
+
+def test_print_ratchet_does_not_mask_a_failing_check(tmp_path, capsys):
+    write(tmp_path, "icarus_engine/broken.py", "def broken(:\n")
+    assert si.main(["--root", str(tmp_path), "--check", "--print-ratchet", "--no-js"]) == 1
+    capsys.readouterr()
+
+
+def test_ceiling_slack_is_reported(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + "try:\n    pass\nexcept OSError:\n    pass\n",
+    )
+    report = scan_tree(tmp_path)
+    slack = report.ceiling_slack({"silent-except": {"icarus_engine": 3}})
+    assert [(entry["count"], entry["ceiling"], entry["slack"]) for entry in slack] == [
+        (1, 3, 2)
+    ]
+
+
+# --------------------------------------------------------------------------- #
 # the real fabric
 # --------------------------------------------------------------------------- #
 
@@ -715,11 +985,30 @@ def test_real_fabric_findings_are_sorted(fabric):
     assert fabric.findings == sorted(fabric.findings)
 
 
-def test_real_fabric_ratchet_block_round_trips(fabric):
-    block = si._format_ratchet(fabric)
-    tree = ast.parse(block)
+def _parse_ratchet(report: si.Report) -> dict[str, dict[str, int]]:
+    tree = ast.parse(si._format_ratchet(report))
     assignment = tree.body[0]
     assert isinstance(assignment, ast.AnnAssign)
     assert assignment.target.id == "WARN_CEILINGS"
-    recovered = ast.literal_eval(assignment.value)
-    assert recovered == {rule: dict(packages) for rule, packages in si.WARN_CEILINGS.items()}
+    return ast.literal_eval(assignment.value)
+
+
+def test_real_fabric_ratchet_block_covers_every_observed_warning(fabric):
+    # Debt may fall without a ledger edit: the ratchet only fails on growth.
+    # This asserts the complementary direction -- no observed warning is left
+    # without a ceiling, which is what would let it grow unnoticed.
+    recovered = _parse_ratchet(fabric)
+    for rule, packages in fabric.observed_by_rule_package().items():
+        for package, count in packages.items():
+            assert recovered.get(rule, {}).get(package, 0) >= count, (
+                rule,
+                package,
+                count,
+            )
+
+
+def test_real_fabric_ledger_has_slack_only_where_debt_fell(fabric):
+    observed = fabric.observed_by_rule_package()
+    for entry in fabric.ceiling_slack():
+        assert observed[entry["rule"]][entry["package"]] == entry["count"]
+        assert entry["slack"] == entry["ceiling"] - entry["count"] > 0

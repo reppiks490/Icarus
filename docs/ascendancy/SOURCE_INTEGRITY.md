@@ -21,13 +21,13 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **731 files and 193,660 lines**, with per-package
+deterministic pass over **731 files and 194,095 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
 |---|---:|---:|---:|
-| `icarus_engine` | 303 | 36 | 104,098 |
-| `tests_engine` | 323 | 0 | 75,480 |
+| `icarus_engine` | 303 | 36 | 104,244 |
+| `tests_engine` | 323 | 0 | 75,769 |
 | `icarus_bridge` | 13 | 0 | 3,791 |
 | `icarus_futures` | 9 | 0 | 2,752 |
 | `tools` | 11 | 0 | 2,235 |
@@ -49,7 +49,7 @@ Thirteen rules. There is no baseline and no allow-list: a single error fails
 | Rule | What it rejects |
 |---|---|
 | `syntax-error` | a module that does not parse (Python or JavaScript) |
-| `syntax-warning` | a `SyntaxWarning` from the compiler, e.g. an invalid escape |
+| `syntax-warning` | a compiler warning: invalid escape sequence, identity comparison (`DeprecationWarning` before 3.12, `SyntaxWarning` after) |
 | `bare-except` | `except:` — catches `KeyboardInterrupt` and `SystemExit` |
 | `mutable-default` | `def f(x=[])` — one list shared by every call |
 | `duplicate-definition` | the same name defined twice in one scope with the first unreachable |
@@ -60,7 +60,7 @@ Thirteen rules. There is no baseline and no allow-list: a single error fails
 | `os-system` | `os.system(...)` |
 | `shell-true` | `subprocess(..., shell=True)` |
 | `is-literal` | `x is "ready"` — identity, not equality, against a `str`/`int`/`float` |
-| `hardcoded-credential` | a credential-shaped name assigned a long, non-URL literal |
+| `hardcoded-credential` | a credential-shaped name or mapping key assigned a non-URL literal of 24+ characters |
 
 Three rules carry precision that matters more than their brevity:
 
@@ -72,7 +72,9 @@ Three rules carry precision that matters more than their brevity:
   `model.eval()` is a torch method, not `eval()`, and is never reported.
   `exec()` is a warning, not an error: it has legitimate code-generation uses.
 - **`hardcoded-credential`** ignores endpoint constants. An OAuth *token URL*
-  is configuration, not a secret.
+  is configuration, not a secret. It never fires under `tests/` or
+  `tests_engine/`, where credential-shaped fixtures are normal, and it covers
+  mapping keys and `self.api_key` attribute targets as well as plain names.
 
 At the time of writing the fabric reports **zero errors**.
 
@@ -87,7 +89,7 @@ safely in one change:
 | `silent-except` | 88 | mostly correct teardown of best-effort sockets and handles |
 | `missing-module-docstring` | 45 | needs a sentence from someone who knows the module |
 | `async-without-await` | 17 | correct for FastAPI handlers, but each blocks the event loop |
-| `print-in-library` | 8 | stdout belongs to entry points, not libraries |
+| `print-in-library` | 8 | stdout belongs to entry points; `__main__` guards, `main`/`cli` functions and entry-point filenames are exempt |
 | `dynamic-exec` | 1 | a test executing a workflow's own inline block |
 | `deprecated-utcnow` | 0 | `datetime.utcnow()` returns naive UTC |
 | `logging-warn` | 0 | `logging.warn()` is deprecated |
@@ -97,9 +99,11 @@ safely in one change:
 Totals: **407 warnings, 0 errors**.
 
 The ceiling is stored in `WARN_CEILINGS`, keyed by rule *and* package. A count
-may fall freely. It may not rise, and debt may not be moved into another
-package while the fabric-wide total stays constant. Raising a ceiling is an
-edit to reviewed code, not a routine regeneration.
+may fall without any ledger edit; the report then prints the accumulated
+**slack** so a tightening edit is visible rather than forgotten. A count may
+never rise, and debt may not be moved into another package while the
+fabric-wide total stays constant. Raising a ceiling is an edit to reviewed
+code, not a routine regeneration.
 
 When `--check` fails on a breach it prints both the offending counts and the
 command that regenerates the block:
@@ -118,6 +122,10 @@ python -m icarus_engine.source_integrity --print-ratchet
 python -m icarus_engine.source_integrity --no-js    # skip node --check
 python -m icarus_engine.source_integrity --root <dir>
 ```
+
+`--check` also fails when JavaScript files exist but were not verified, because
+a gate that silently skips a language is not a gate. `--no-js` is the explicit
+way to accept that gap on a machine without Node.
 
 The JSON report contains the summary, per-package coverage, every file with
 its SHA-256 and line count, and every finding. `digest()` is a stable hash of
