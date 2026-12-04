@@ -12,6 +12,18 @@ from .calendar import holiday_coverage
 from .feeds.bars import find_history
 from .strategy.inputs import Inputs
 
+# Every package this repository ships (`pyproject.toml`), so one offline command
+# can tell whether the installed tree still covers the whole fabric.
+WHOLE_SYSTEM_PACKAGES = (
+    "icarus_engine",
+    "icarus_bridge",
+    "icarus_plant",
+    "icarus_control",
+    "icarus_futures",
+    "icarus_mobile_gateway",
+    "icarus_agent",
+)
+
 
 def fomc_coverage(dates: str | None = None):
     """Latest FOMC *decision* day in the default (or given) list. Grok (xAI) — 2026-09-20."""
@@ -35,6 +47,72 @@ def _check(items: List[Dict[str, Any]], name: str, ok: bool, detail: str, *, lev
     else:
         sev = "fail"
     items.append({"name": name, "ok": bool(ok), "level": sev, "detail": detail})
+
+
+def _whole_system_census(items: List[Dict[str, Any]]) -> str:
+    """Certify the canonical subsystem registry and the shipped package surface.
+
+    ``brain.SUBSYSTEMS`` is the project's own definition of the entirety: the
+    trader UI's architecture view, the brain's accounting, and the evolution
+    router all iterate it. If an id, owner, or required field drifts, those
+    surfaces silently disagree about which system exists. The digest is a
+    single value an agent can cite when claiming it inspected the same map.
+    """
+    import hashlib
+    import json
+
+    from .brain import AGENTS, SUBSYSTEMS
+
+    ids = [str(row.get("id") or "") for row in SUBSYSTEMS]
+    duplicates = sorted({value for value in ids if ids.count(value) > 1})
+    incomplete = [
+        value or "index-" + str(index)
+        for index, (value, row) in enumerate(zip(ids, SUBSYSTEMS))
+        if not all(str(row.get(key) or "").strip() for key in ("id", "title", "owner", "job"))
+    ]
+    known_owners = {value.lower() for value in ids}
+    known_owners.update(str(row.get("id") or "").lower() for row in AGENTS)
+    unknown_owners = sorted({
+        str(row.get("owner") or "")
+        for row in SUBSYSTEMS
+        if str(row.get("owner") or "").lower() not in known_owners
+    })
+    digest = hashlib.sha256(
+        json.dumps(
+            {"agents": list(AGENTS), "subsystems": list(SUBSYSTEMS)},
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    problems = []
+    if duplicates:
+        problems.append("duplicate ids: " + ", ".join(duplicates))
+    if incomplete:
+        problems.append("incomplete rows: " + ", ".join(incomplete))
+    if unknown_owners:
+        problems.append("unknown owners: " + ", ".join(unknown_owners))
+    _check(
+        items,
+        "ICARUS whole-system registry",
+        not problems,
+        (
+            f"{len(SUBSYSTEMS)} subsystems across {len(AGENTS)} agents; ids unique, "
+            f"owners known, required fields present; sha256={digest}"
+        ) if not problems else "; ".join(problems),
+        level="fail",
+    )
+
+    missing = [name for name in WHOLE_SYSTEM_PACKAGES if importlib.util.find_spec(name) is None]
+    _check(
+        items,
+        "ICARUS package surfaces",
+        not missing,
+        f"{len(WHOLE_SYSTEM_PACKAGES) - len(missing)}/{len(WHOLE_SYSTEM_PACKAGES)} shipped packages discoverable on the import path"
+        + ("; missing: " + ", ".join(missing) if missing else ""),
+        level="warn",
+    )
+    return digest
 
 
 def inspect(base_dir: str | None = None, *, today: date | None = None) -> Dict[str, Any]:
@@ -156,11 +234,13 @@ def inspect(base_dir: str | None = None, *, today: date | None = None) -> Dict[s
            pine if os.path.isfile(pine) else "missing pine/ALERT_TEMPLATE.json",
            level="warn")
 
+    subsystem_registry_sha256 = _whole_system_census(items)
     fails = sum(1 for i in items if not i["ok"] and i["level"] == "fail")
     warns = sum(1 for i in items if not i["ok"] and i["level"] == "warn")
     return {
         "root": root,
         "today": today.isoformat(),
+        "subsystem_registry_sha256": subsystem_registry_sha256,
         "holiday_coverage": cov.isoformat() if cov else None,
         "holiday_days_left": days_left,
         "fomc_coverage": fomc.isoformat() if fomc else None,

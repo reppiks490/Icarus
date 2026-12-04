@@ -6,6 +6,9 @@ import pytest
 
 from tests_engine.test_workspace_api import workspace_http  # noqa: F401
 
+# Startup is a scheduling proof, not a latency budget; see test_workspace_jobs.
+_STARTUP_SECONDS = 60
+
 
 @pytest.mark.parametrize("workspace,price", [("cc1", 100), ("cc2", 200), ("cc3", 300), ("cc4", 400)])
 @pytest.mark.parametrize("panel", ["possibility", "chronofold", "commissioning", "engine-control"])
@@ -134,7 +137,10 @@ def test_selected_samplers_start_capture_and_close_independently(workspace_http)
     try:
         registry.start()
         import time
-        deadline = time.monotonic() + 3
+        # The invariant is that each selected sampler starts, not that four
+        # commissioning threads are scheduled within an arbitrary sub-minute
+        # budget on a loaded host; the fixture closes them in the finally block.
+        deadline = time.monotonic() + _STARTUP_SECONDS
         while time.monotonic() < deadline:
             with registry._lock:
                 ready = len(registry._runtimes) == 4 and all(

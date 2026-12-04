@@ -350,6 +350,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     ascendancy_evaluator = EvaluatorCascade(port.base_dir)
     ascendancy_native_validation = NativeContractValidator(
         port.base_dir, evaluator=ascendancy_evaluator,
+        # Operator path: a real git+interpreter worker measured ~2s alone, so
+        # use the contract maximum to tolerate host load.
+        worker_timeout=5,
         enabled=os.environ.get("ICARUS_ASCENDANCY_NATIVE_VALIDATION", "1") == "1",
     )
     ascendancy_governor = EvolutionGovernor(port.base_dir)
@@ -2791,8 +2794,11 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 try:
                     if body != {}:
                         raise ValueError("native validation accepts only an empty cycle request")
+                    # The control client is synchronous and bounded; process
+                    # one candidate here and let the background loop drain the
+                    # rest so a four-candidate batch cannot outlive the client.
                     return self._json(200, _ascendancy_research_mutation(
-                        ascendancy_native_validation.run_once
+                        lambda: ascendancy_native_validation.run_once(max_candidates=1)
                     ))
                 except (ValueError, TypeError) as ex:
                     return self._json(400, {"detail": str(ex)})

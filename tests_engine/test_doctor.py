@@ -100,3 +100,43 @@ def test_doctor_databento_rejects_bad_dataset_or_roll_rule(tmp_path, monkeypatch
     item = {i["name"]: i for i in rep["items"]}["Databento adapter prerequisites"]
     assert item["ok"] is False and item["level"] == "fail"
     assert "BAD.DATASET" in item["detail"] and "roll_rule=x" in item["detail"]
+
+
+def test_doctor_certifies_the_whole_system_registry_and_package_surface(tmp_path):
+    first = inspect(str(tmp_path), today=date(2026, 9, 20))
+    second = inspect(str(tmp_path), today=date(2026, 9, 20))
+    by_name = {item["name"]: item for item in first["items"]}
+    registry = by_name["ICARUS whole-system registry"]
+    assert registry["ok"] is True and registry["level"] == "ok"
+    assert "subsystems across 5 agents" in registry["detail"]
+    assert "ids unique" in registry["detail"] and "owners known" in registry["detail"]
+    assert len(first["subsystem_registry_sha256"]) == 64
+    assert first["subsystem_registry_sha256"] == second["subsystem_registry_sha256"]
+    packages = by_name["ICARUS package surfaces"]
+    assert packages["ok"] is True
+    assert "7/7 shipped packages discoverable on the import path" in packages["detail"]
+
+
+def test_doctor_package_surface_tracks_pyproject_includes():
+    import re
+    from pathlib import Path
+    from icarus_engine.doctor import WHOLE_SYSTEM_PACKAGES
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    block = re.search(r"\[tool\.setuptools\.packages\.find\]\s*include\s*=\s*\[(.*?)\]", text, re.S)
+    assert block is not None, "pyproject package include list not found"
+    declared = set(re.findall(r'"([A-Za-z0-9_]+)\*"', block.group(1)))
+    assert declared == set(WHOLE_SYSTEM_PACKAGES)
+
+
+def test_doctor_rejects_duplicate_and_orphaned_subsystems(tmp_path, monkeypatch):
+    import icarus_engine.brain as brain
+    duplicate = dict(brain.SUBSYSTEMS[0])
+    orphaned = dict(brain.SUBSYSTEMS[1], owner="not-an-agent")
+    monkeypatch.setattr(brain, "SUBSYSTEMS", tuple(brain.SUBSYSTEMS) + (duplicate, orphaned))
+    report = inspect(str(tmp_path), today=date(2026, 9, 20))
+    item = {row["name"]: row for row in report["items"]}["ICARUS whole-system registry"]
+    assert item["ok"] is False and item["level"] == "fail"
+    assert "duplicate ids" in item["detail"]
+    assert "unknown owners: not-an-agent" in item["detail"]
+    assert report["ok"] is False
+    assert len(report["subsystem_registry_sha256"]) == 64

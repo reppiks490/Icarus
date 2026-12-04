@@ -22,6 +22,10 @@ from .evaluator import EvaluatorCascade
 
 _LOCK = threading.RLock()
 _STAGE = "CONTRACT_VALIDATION"
+# The source identity check shells out to git. It is bounded separately from
+# the worker so a loaded host cannot spend the worker's whole contract timeout
+# before the interpreter starts; the pair still respects the candidate budget.
+_SOURCE_CHECK_SECONDS = 3.0
 
 
 def _json(value) -> str:
@@ -173,16 +177,21 @@ class NativeContractValidator:
                         (report_raw, receipt_raw, _artifact_hash(report_raw, receipt_raw), run_id))
         return self._submit(run_id, receipt_raw)
 
-    def run_once(self):
+    def run_once(self, max_candidates=None):
+        limit = self.max_candidates
+        if max_candidates is not None:
+            if isinstance(max_candidates, bool) or not isinstance(max_candidates, int):
+                raise ValueError("max_candidates override must be an integer")
+            limit = max(1, min(max_candidates, self.max_candidates))
         submitted = attempted = checked = 0
         with _LOCK:
             with self._connect() as con:
                 # BLOCKED receipts require review. Repeatedly retrying them
                 # would monopolize the bounded recovery window indefinitely.
-                pending = con.execute("SELECT run_id,receipt_json FROM runs WHERE state='PENDING' ORDER BY created_at,run_id LIMIT ?", (self.max_candidates,)).fetchall()
+                pending = con.execute("SELECT run_id,receipt_json FROM runs WHERE state='PENDING' ORDER BY created_at,run_id LIMIT ?", (limit,)).fetchall()
             for row in pending:
                 submitted += self._submit(row["run_id"], row["receipt_json"])
-            window = self.evaluator.pending_contract_candidates(after_id=self._cursor, limit=self.max_candidates)
+            window = self.evaluator.pending_contract_candidates(after_id=self._cursor, limit=limit)
             if window:
                 self._cursor = window[-1]["candidate_id"]
             for state in window:
@@ -194,8 +203,15 @@ class NativeContractValidator:
                     continue
                 candidate = self.evaluator.candidate_definition(state["candidate_id"])
                 started = time.monotonic()
-                deadline = started + min(self.worker_timeout, remaining["wall_seconds"])
-                source = self._source_check(candidate, deadline)
+                remaining_wall = remaining["wall_seconds"]
+                source = self._source_check(
+                    candidate, started + min(_SOURCE_CHECK_SECONDS, remaining_wall))
+                worker_started = time.monotonic()
+                worker_budget = min(
+                    self.worker_timeout,
+                    max(.001, remaining_wall - (worker_started - started)),
+                )
+                deadline = worker_started + worker_budget
                 code_hash = implementation_hash()
                 run_id = hashlib.sha256(_json({"candidate_id": candidate["candidate_id"],
                     "stage": _STAGE, "implementation_sha256": code_hash, "source_check": source}).encode()).hexdigest()
@@ -241,4 +257,6 @@ class NativeContractValidator:
     def close(self):
         self._stop.set()
         if self._thread and self._thread is not threading.current_thread():
-            self._thread.join(timeout=self.worker_timeout + 1)
+            # A batch can spend the source-identity window and then its full
+            # worker window before the loop observes the stop event.
+            self._thread.join(timeout=_SOURCE_CHECK_SECONDS + self.worker_timeout + 1)

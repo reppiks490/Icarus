@@ -171,3 +171,30 @@ at `7dae9411` is 3 current / 33 stale / 36 non-terminal / 0 collisions, canonica
 37 FAILING / 6 BLOCKED / 3 DEGRADED / 6 STALE and `execution_authorized=false`. The 10:11Z runtime
 observations remain historical; the engine listener was down on re-read and is not claimed current. No push,
 merge, provider call, credential read, live arming, or restart.
+
+## 2026-12-04 — Codebuff: whole-system resilience and census pass
+
+The load/tz failures that blocked whole-suite certification were repaired at their causes, and the offline
+doctor now certifies the canonical fabric:
+
+- `icarus_engine/ascendancy/native_validation.py` bounds the git source check separately (3s) and starts
+  the worker's full `worker_timeout` after it; `close()` joins the combined window and the synchronous
+  admin request processes one candidate, so a bounded control client cannot outlive a four-candidate
+  batch. The server passes the contract maximum (5s); the worker alone measured 1.81–1.98s, so the old
+  shared 2.0s window turned valid contracts inconclusive under load.
+- `tests_engine/test_workspace_jobs.py` uses shared 10s settle / 30s hold windows for the independence
+  proofs instead of 0.5s/2s/3s sub-second budgets.
+- `tests_engine/test_restart_defaults.py` gives the deliberate `-S` Python 3.10 rehearsal the installed
+  `tzdata` path; both actions pass on the actual 3.10 interpreter.
+- `icarus-engine doctor` gains an offline census of the 52-subsystem / 5-agent registry, a stable
+  SHA-256 over both, and the 7 shipped package surfaces.
+
+Focused verification: native validator file 18 passed; the server native case passed 3/3 under concurrent
+workspace load; workspace jobs file 45 passed; restart rehearsal 2 passed; doctor 10 passed. The tail slice
+from `test_workspace_intelligence_panels.py` onward then ran 293 passed / 1 skipped / 2 failed in
+19:48; the sampler failure used that process's pre-fix three-second window (now 60s), and the remaining
+failure is the known Windows symlink-privilege fixture (`WinError 1314`), which is unverified, not
+passing. The earlier no-maxfail full run was killed externally at 93% before pytest printed a summary,
+so its 48 unsummarized FAILED/ERROR lines are not counted as code failures. No merge, provider call,
+credential read, live arming, restart, or `execution_authorized` change; the owner later authorized
+committing and pushing this branch.

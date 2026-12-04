@@ -257,6 +257,22 @@ def test_each_cycle_checks_bounded_fair_window(tmp_path, source_checkout):
     assert runner.run_once()["attempted_count"] == 0
 
 
+def test_synchronous_cycle_override_caps_the_batch(tmp_path, source_checkout):
+    source, commit = source_checkout
+    cascade = EvaluatorCascade(tmp_path)
+    for title in ("one", "two"):
+        cascade.register_candidate(_candidate(title=title, source_commit=commit))
+    runner = validator(tmp_path, cascade, source)
+    batch = runner.run_once(max_candidates=1)
+    assert batch["checked_count"] == 1
+    assert batch["attempted_count"] == 1
+    assert batch["submitted_count"] == 1
+    assert cascade.snapshot()["receipt_count"] == 1
+    rest = runner.run_once()
+    assert rest["checked_count"] == 1 and rest["submitted_count"] == 1
+    assert cascade.snapshot()["receipt_count"] == 2
+
+
 def test_timeout_is_inconclusive_with_measured_usage(tmp_path, source_checkout):
     source, commit = source_checkout
     cascade = EvaluatorCascade(tmp_path)

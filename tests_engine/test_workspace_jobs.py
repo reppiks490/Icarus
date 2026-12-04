@@ -14,6 +14,12 @@ from icarus_engine.pine.timeframe import Bar
 from icarus_engine.runtime import AssetRunner, Journal, Portfolio, RunnerConfig
 from icarus_engine.strategy.inputs import Inputs
 
+# The independence proofs below hold a real workspace transaction while a
+# sibling commits. The assertion is "not blocked", not "finished in under a
+# second"; these bounds only matter when the invariant is actually broken.
+_SETTLE = 10
+_HOLD = 30
+
 
 @pytest.fixture
 def jobs_module():
@@ -304,12 +310,12 @@ def test_identical_config_reuses_running_job_during_locked_commit(jobs_module, m
     original = manager.portfolios["cc1"].reconfigure
     def hold_commit(*args, **kwargs):
         entered.set()
-        assert release.wait(3)
+        assert release.wait(_HOLD)
         return original(*args, **kwargs)
     monkeypatch.setattr(manager.portfolios["cc1"], "reconfigure", hold_commit)
     body = {"expected_revision": 0, "inputs": {"tp1_pts": 31}}
     first = jobs.submit_config("cc1", "NQ", body)
-    assert entered.wait(3)
+    assert entered.wait(_SETTLE)
     answers = []
     def duplicate():
         try:
@@ -321,12 +327,12 @@ def test_identical_config_reuses_running_job_during_locked_commit(jobs_module, m
     caller = threading.Thread(target=duplicate)
     caller.start()
     try:
-        assert answered.wait(.5), "active duplicate must reuse the receipt while the commit lock is held"
+        assert answered.wait(_SETTLE), "active duplicate must reuse the receipt while the commit lock is held"
         assert answers == [{**first, "created": False}]
     finally:
         release.set()
-        caller.join(3)
-    deadline = time.monotonic() + 3
+        caller.join(_SETTLE)
+    deadline = time.monotonic() + _SETTLE
     while jobs.get("cc1", first["job"])["status"] == "running" and time.monotonic() < deadline:
         time.sleep(.005)
     assert jobs.get("cc1", first["job"])["status"] == "done"
@@ -339,21 +345,21 @@ def test_real_backtest_threads_in_two_workspaces_run_independently(jobs_module, 
     def held_replay(port, symbol, **kwargs):
         if port.runners[symbol].inputs_base.tp1_pts == 11:
             entered.set()
-            assert release.wait(3)
+            assert release.wait(_HOLD)
         return original(port, symbol, **kwargs)
     monkeypatch.setattr(jobs_module, "run_backtest", held_replay)
     first = jobs.submit_backtest("cc1", "NQ", {"expected_revision": 0})
-    assert entered.wait(3)
+    assert entered.wait(_SETTLE)
     try:
         second = jobs.submit_backtest("cc2", "NQ", {"expected_revision": 0})
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + _SETTLE
         while jobs.get("cc2", second["job"])["status"] == "running" and time.monotonic() < deadline:
             time.sleep(.005)
         assert jobs.get("cc2", second["job"])["status"] == "done"
         assert jobs.get("cc1", first["job"])["status"] == "running"
     finally:
         release.set()
-    deadline = time.monotonic() + 3
+    deadline = time.monotonic() + _SETTLE
     while jobs.get("cc1", first["job"])["status"] == "running" and time.monotonic() < deadline:
         time.sleep(.005)
     assert jobs.get("cc1", first["job"])["status"] == "done"
@@ -391,17 +397,18 @@ def test_real_configuration_jobs_in_two_workspaces_commit_independently(jobs_mod
     original = manager.portfolios["cc1"].reconfigure
     def held_config(*args, **kwargs):
         entered.set()
-        assert release.wait(3)
+        # Hold CC1's transaction across the whole CC2 proof window below.
+        assert release.wait(_HOLD)
         return original(*args, **kwargs)
     monkeypatch.setattr(manager.portfolios["cc1"], "reconfigure", held_config)
     body = {"expected_revision": 0, "inputs": {"tp1_pts": 31}}
     first = jobs.submit_config("cc1", "NQ", body)
-    assert entered.wait(3)
+    assert entered.wait(_SETTLE)
     answers = []
     def other_workspace():
         try:
             second = jobs.submit_config("cc2", "NQ", body)
-            deadline = time.monotonic() + 2
+            deadline = time.monotonic() + _SETTLE
             while jobs.get("cc2", second["job"])["status"] == "running" and time.monotonic() < deadline:
                 time.sleep(.005)
             answers.append(jobs.get("cc2", second["job"]))
@@ -412,14 +419,17 @@ def test_real_configuration_jobs_in_two_workspaces_commit_independently(jobs_mod
     caller = threading.Thread(target=other_workspace)
     caller.start()
     try:
-        assert answered.wait(.5), "CC2 configuration must finish while CC1 owns its replay transaction"
+        # The inner job allows the same settle window. An earlier half-second
+        # outer wait made a correct independent commit look blocked on a
+        # loaded host; the held release still proves CC2 never waited for CC1.
+        assert answered.wait(_SETTLE), "CC2 configuration must finish while CC1 owns its replay transaction"
         assert answers[0]["status"] == "done", answers
         assert manager.profiles["cc2"]["config_revision"] == 1
         assert jobs.get("cc1", first["job"])["status"] == "running"
     finally:
         release.set()
-        caller.join(3)
-    deadline = time.monotonic() + 3
+        caller.join(_SETTLE)
+    deadline = time.monotonic() + _SETTLE
     while jobs.get("cc1", first["job"])["status"] == "running" and time.monotonic() < deadline:
         time.sleep(.005)
     assert jobs.get("cc1", first["job"])["status"] == "done"

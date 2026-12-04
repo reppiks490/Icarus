@@ -320,6 +320,19 @@ def test_verified_helper_can_capture_before_checkout_and_apply_on_actual_python3
     source=Path(defaults.__file__).read_text()
     driver="import sys;code=sys.stdin.read();sys.argv=['verified-restart-defaults','--root',sys.argv[1],'--port',sys.argv[2],sys.argv[3]];exec(compile(code,'verified-restart-defaults','exec'),{'__name__':'__main__','__package__':'icarus_engine'})"
     environment=dict(os.environ,PYTHONPATH=str(Path(__file__).resolve().parents[1]),ICARUS_TOKEN='fixture-owner-token',PYTHONDONTWRITEBYTECODE='1')
+    # The rehearsal deliberately runs with -S so the checked-out source is the
+    # only import root, but that also hides the declared tzdata package from
+    # site-packages. Hand the bare interpreter the same IANA database the test
+    # interpreter uses so Python 3.10 exercises the helper, not a missing wheel.
+    try:
+        import tzdata
+    except ImportError:
+        pass
+    else:
+        tz_root = getattr(tzdata, '__file__', None)
+        tz_path = Path(tz_root).resolve().parent / 'zoneinfo' if tz_root else None
+        if tz_path is not None and tz_path.is_dir():
+            environment.setdefault('PYTHONTZPATH', str(tz_path))
     try:
         captured=subprocess.run([python,'-S','-c',driver,str(state),str(server.server_port),action],
             input=source,text=True,capture_output=True,env=environment,timeout=30)
