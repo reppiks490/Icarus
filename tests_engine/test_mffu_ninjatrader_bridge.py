@@ -248,6 +248,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
         "order_type": "Market",
         "quantity": 1,
         "filled": 0,
+        "execution_quantity": None,
         "price": None,
         "average_fill_price": 0.0,
         "limit_price": None,
@@ -259,6 +260,7 @@ def account_event(kind="ORDER_UPDATE", **overrides):
             "execution_id": "execution-1",
             "order_state": "Filled",
             "filled": 1,
+            "execution_quantity": 1,
             "price": 20000.0,
             "average_fill_price": 20000.0,
         })
@@ -281,6 +283,7 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     assert status["account_lifecycle_events_are_readback_only"] is True
     assert status["last_account_lifecycle_event"]["kind"] == "EXECUTION_UPDATE"
     assert status["last_account_lifecycle_event"]["execution_id"] == "execution-1"
+    assert status["last_account_lifecycle_event"]["execution_quantity"] == 1
     assert status["execution_authorized"] is False
     assert bridge.commands(token)["commands"] == []
 
@@ -296,10 +299,41 @@ def test_account_lifecycle_events_reject_wrong_account_and_stale_session():
         bridge.ingest_event(token, account_event())
 
 
-def test_execution_event_requires_firm_fill_id_and_price():
+def test_execution_event_requires_execution_id_price_and_positive_quantity():
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
     with pytest.raises(ValueError):
         bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_id=None))
     with pytest.raises(ValueError):
         bridge.ingest_event(token, account_event("EXECUTION_UPDATE", price=None))
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=None))
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=0))
+
+
+def test_stale_lifecycle_events_are_cleared_by_status_and_before_recovery_heartbeat():
+    now = [1000.0]
+    bridge, token = paired(lambda: now[0])
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event())
+
+    now[0] += 6
+    stale_status = bridge.status()
+    assert stale_status["account_lifecycle_event_count"] == 0
+    assert stale_status["last_account_lifecycle_event"] is None
+
+    bridge.ingest(token, snapshot())
+    assert bridge.status()["account_lifecycle_event_count"] == 0
+
+
+def test_stale_events_clear_even_if_heartbeat_recovers_before_status_is_read():
+    now = [1000.0]
+    bridge, token = paired(lambda: now[0])
+    bridge.ingest(token, snapshot())
+    bridge.ingest_event(token, account_event())
+
+    now[0] += 6
+    bridge.ingest(token, snapshot())
+    assert bridge.status()["account_lifecycle_event_count"] == 0
+    assert bridge.status()["last_account_lifecycle_event"] is None
