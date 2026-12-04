@@ -375,6 +375,14 @@
           mffuStatus.append(proposalList);
         }
       }
+      const comparison=bridge.readback_comparison;
+      if(bridge.connection_status==='CONNECTED_SIMULATED' && comparison?.status==='PARTIAL_WINDOW_COMPARISON_ONLY') {
+        const count=key=>Number.isSafeInteger(comparison[key])&&comparison[key]>=0?String(comparison[key]):'unavailable';
+        mffuStatus.append(el('strong','Observed order/execution quantities · incomplete callback window'));
+        mffuStatus.append(el('p','Quantity matches: '+count('observed_quantity_match_count')+'; mismatches: '+count('observed_quantity_mismatch_count')+'.'));
+        mffuStatus.append(el('p','Unmatched executions: '+count('unmatched_execution_count')+'; orphan corrections: '+count('orphan_correction_count')+'; identity conflicts: '+count('identity_conflict_count')+'; missing identities: '+count('missing_identity_count')+'; duplicate execution adds: '+count('duplicate_execution_add_count')+'.'));
+        mffuStatus.append(el('p','Complete history and strategy reconciliation are NOT VERIFIED. Quantity matches do not authorize orders.'));
+      }
       const lifecycle=bridge.last_account_lifecycle_event;
       if(lifecycle) {
         const size=lifecycle.kind==='EXECUTION_UPDATE'
