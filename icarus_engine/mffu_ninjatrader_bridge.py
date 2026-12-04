@@ -10,6 +10,7 @@ from .mffu_policy import resolve_mffu_program
 from collections import deque
 import hashlib
 import hmac
+import json
 import math
 import secrets
 import threading
@@ -28,6 +29,9 @@ class MffuBridge:
         self._profile = None
         self._snapshot = None
         self._commands = deque(maxlen=64)
+        self._observed_intents = deque(maxlen=64)
+        self._seen_intent_ids = set()
+        self._strategy_intent_observer_attached = False
         self._armed = False
         self._arm_receipt = None
 
@@ -80,9 +84,73 @@ class MffuBridge:
             self._profile = entry[1]
             self._snapshot = None
             self._commands.clear()
+            self._clear_observed_intents()
             self._armed = False
             self._arm_receipt = None
         return {"bridge_token": token, "expires_in_seconds": 86400}
+
+    def mark_strategy_intent_observer_attached(self, attached):
+        if type(attached) is not bool:
+            raise ValueError("observer status must be boolean")
+        with self._lock:
+            self._strategy_intent_observer_attached = attached
+
+    def observe_intent(self, intent):
+        """Record a bounded strategy proposal for visibility; never create a broker command."""
+        required = {"schema_version", "intent_id", "sequence", "source", "asset", "bar_index",
+                    "bar_ts", "method", "args", "execution_authorized"}
+        try:
+            if not isinstance(intent, dict) or set(intent) != required:
+                return {"accepted": False, "reason": "INVALID_INTENT_SCHEMA", "execution_authorized": False}
+            if intent["schema_version"] != "icarus.strategy-order-intent/1" or intent["execution_authorized"] is not False:
+                return {"accepted": False, "reason": "UNAUTHORIZED_OR_UNKNOWN_INTENT_SCHEMA", "execution_authorized": False}
+            intent_id = self._label(intent["intent_id"], 256)
+            source = self._label(intent["source"], 32)
+            asset = self._label(intent["asset"], 64).upper()
+            method = self._label(intent["method"], 32)
+            if source not in {"PulseStrategy", "ICARUS_ADMIN"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_SOURCE", "execution_authorized": False}
+            if method not in {"entry", "exit", "close", "cancel", "cancel_pending_entries"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_METHOD", "execution_authorized": False}
+            if type(intent["sequence"]) is not int or intent["sequence"] < 1:
+                return {"accepted": False, "reason": "INVALID_INTENT_SEQUENCE", "execution_authorized": False}
+            if type(intent["bar_index"]) is not int or intent["bar_index"] < -1:
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_INDEX", "execution_authorized": False}
+            bar_ts = intent["bar_ts"]
+            if bar_ts is not None and (type(bar_ts) is not int or bar_ts <= 0):
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_TIME", "execution_authorized": False}
+            args = intent["args"]
+            if not isinstance(args, dict) or len(args) > 32 or any(not isinstance(key, str) or len(key) > 64 for key in args):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS", "execution_authorized": False}
+            encoded = json.dumps(args, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            if len(encoded) > 8192:
+                return {"accepted": False, "reason": "INTENT_ARGUMENTS_TOO_LARGE", "execution_authorized": False}
+        except (TypeError, ValueError, OverflowError):
+            return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
+        with self._lock:
+            snap = self._snapshot
+            fresh = bool(snap and snap["connected"] and self.clock() - snap["received_at"] <= 5)
+            if self._profile is None or not fresh:
+                return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
+            if intent_id in self._seen_intent_ids:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            if len(self._observed_intents) == self._observed_intents.maxlen:
+                expired = self._observed_intents.popleft()
+                self._seen_intent_ids.discard(expired["intent_id"])
+            normalized = {
+                "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
+                "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
+                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+            }
+            self._observed_intents.append(normalized)
+            self._seen_intent_ids.add(intent_id)
+            return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
+                    "execution_authorized": False, "orders_blocked": True}
+
+    def _clear_observed_intents(self):
+        self._observed_intents.clear()
+        self._seen_intent_ids.clear()
 
     def _session(self, token):
         if not isinstance(token, str):
@@ -156,6 +224,7 @@ class MffuBridge:
                 "identity_source": "OWNER_ATTESTED_MFFU_CONNECTION_NAME",
             }
             if not snapshot["connected"]:
+                self._clear_observed_intents()
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
@@ -168,6 +237,7 @@ class MffuBridge:
             age = None if not snap else max(0.0, self.clock() - snap["received_at"])
             fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
             if not fresh:
+                self._clear_observed_intents()
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
@@ -183,6 +253,11 @@ class MffuBridge:
                 "policy_status": "UNVERIFIED",
                 "public_rule_preview": resolve_mffu_program(profile),
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
+                "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
+                "strategy_intent_count": len(self._observed_intents) if fresh else 0,
+                "last_strategy_intent": ({key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")}
+                                          if fresh and self._observed_intents else None),
+                "strategy_intents_are_proposals_only": True,
                 "per_contract_margin_verified": False,
                 "asset_eligibility_filter_active": False,
                 "execution_authorized": False,
@@ -199,13 +274,15 @@ class MffuBridge:
                 raise PermissionError("invalid or expired bridge session")
             # No order can be returned until an exact MFFU account profile and
             # the broker route are source-verified and qualified.
-            return {"commands": [], "execution_authorized": False}
+            return {"commands": [], "execution_authorized": False, "orders_blocked": True,
+                    "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED"}
 
     def close(self):
         with self._lock:
             self._pairing.clear()
             self._tokens.clear()
             self._commands.clear()
+            self._clear_observed_intents()
             self._snapshot = None
             self._profile = None
             self._armed = False
