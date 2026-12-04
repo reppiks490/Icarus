@@ -1,0 +1,177 @@
+# Whole-fabric source integrity
+
+Every ICARUS source file is parsed on every push, and two contracts are
+enforced: **no defects** and **no new debt**.
+
+- Instrument: `icarus_engine/source_integrity.py`
+- Gate: `.github/workflows/source-integrity.yml`
+- Tests: `tests_engine/test_source_integrity.py`
+- Run locally: `python -m icarus_engine.source_integrity --check`
+
+The instrument is offline and read-only. It never imports the modules it
+inspects, because importing runs code; it reads, parses and reports.
+
+## Why this exists
+
+ICARUS is not one package. It is seven installable packages
+(`icarus_engine`, `icarus_agent`, `icarus_bridge`, `icarus_control`,
+`icarus_futures`, `icarus_mobile_gateway`, `icarus_plant`) plus the offline
+tooling, studies and two test suites that keep them honest. The old answer to
+"is the code sound?" was a list of lint commands someone remembered to run, one
+package at a time.
+
+A partial lint is a false claim of health. This module replaces it with one
+deterministic pass over **731 files and 193,660 lines**, with per-package
+coverage printed as evidence that nothing was skipped.
+
+| Package | Python | JavaScript | Lines |
+|---|---:|---:|---:|
+| `icarus_engine` | 303 | 36 | 104,098 |
+| `tests_engine` | 323 | 0 | 75,480 |
+| `icarus_bridge` | 13 | 0 | 3,791 |
+| `icarus_futures` | 9 | 0 | 2,752 |
+| `tools` | 11 | 0 | 2,235 |
+| `icarus_plant` | 10 | 0 | 1,314 |
+| `icarus_mobile_gateway` | 9 | 0 | 1,260 |
+| `tests` | 6 | 0 | 1,179 |
+| `icarus_control` | 5 | 0 | 981 |
+| `(repository root)` | 1 | 0 | 274 |
+| `studies` | 2 | 0 | 216 |
+| `icarus_agent` | 3 | 0 | 80 |
+
+## Two severities, two contracts
+
+### `error` — budget zero
+
+Thirteen rules. There is no baseline and no allow-list: a single error fails
+`--check`, and therefore CI.
+
+| Rule | What it rejects |
+|---|---|
+| `syntax-error` | a module that does not parse (Python or JavaScript) |
+| `syntax-warning` | a `SyntaxWarning` from the compiler, e.g. an invalid escape |
+| `bare-except` | `except:` — catches `KeyboardInterrupt` and `SystemExit` |
+| `mutable-default` | `def f(x=[])` — one list shared by every call |
+| `duplicate-definition` | the same name defined twice in one scope with the first unreachable |
+| `unreachable-code` | a statement after an unconditional `return`/`raise`/`break`/`continue` |
+| `return-in-finally` | a `return` that discards the in-flight exception |
+| `wildcard-import` | `from x import *` |
+| `unguarded-eval` | `eval()` of anything that is not a string literal |
+| `os-system` | `os.system(...)` |
+| `shell-true` | `subprocess(..., shell=True)` |
+| `is-literal` | `x is "ready"` — identity, not equality, against a `str`/`int`/`float` |
+| `hardcoded-credential` | a credential-shaped name assigned a long, non-URL literal |
+
+Three rules carry precision that matters more than their brevity:
+
+- **`duplicate-definition`** is scope-aware. Two `__init__` methods in two
+  classes are fine. `@x.setter` and `@overload` are fine. Progressive facade
+  layering is fine: when `_Base = Facade` runs before `class Facade(_Base)`,
+  the earlier class is still reachable through the alias.
+- **`unguarded-eval`** only matches the **builtin called by name**.
+  `model.eval()` is a torch method, not `eval()`, and is never reported.
+  `exec()` is a warning, not an error: it has legitimate code-generation uses.
+- **`hardcoded-credential`** ignores endpoint constants. An OAuth *token URL*
+  is configuration, not a secret.
+
+At the time of writing the fabric reports **zero errors**.
+
+### `warn` — ratcheted, never ratcheted away
+
+Ten rules whose correction is either a judgement call or too large to land
+safely in one change:
+
+| Rule | Current | Why it is not an error |
+|---|---:|---|
+| `fstring-no-placeholder` | 248 | dead `f` prefix; provably removable but an 80-file diff |
+| `silent-except` | 88 | mostly correct teardown of best-effort sockets and handles |
+| `missing-module-docstring` | 45 | needs a sentence from someone who knows the module |
+| `async-without-await` | 17 | correct for FastAPI handlers, but each blocks the event loop |
+| `print-in-library` | 8 | stdout belongs to entry points, not libraries |
+| `dynamic-exec` | 1 | a test executing a workflow's own inline block |
+| `deprecated-utcnow` | 0 | `datetime.utcnow()` returns naive UTC |
+| `logging-warn` | 0 | `logging.warn()` is deprecated |
+| `type-equality` | 0 | `type(x) == T` misses subclasses |
+| `eq-none` | 0 | `== None` instead of `is None` |
+
+Totals: **407 warnings, 0 errors**.
+
+The ceiling is stored in `WARN_CEILINGS`, keyed by rule *and* package. A count
+may fall freely. It may not rise, and debt may not be moved into another
+package while the fabric-wide total stays constant. Raising a ceiling is an
+edit to reviewed code, not a routine regeneration.
+
+When `--check` fails on a breach it prints both the offending counts and the
+command that regenerates the block:
+
+```bash
+python -m icarus_engine.source_integrity --print-ratchet
+```
+
+## Command line
+
+```bash
+python -m icarus_engine.source_integrity            # human report
+python -m icarus_engine.source_integrity --check    # exit 1 when not conformant
+python -m icarus_engine.source_integrity --json     # full machine-readable report
+python -m icarus_engine.source_integrity --print-ratchet
+python -m icarus_engine.source_integrity --no-js    # skip node --check
+python -m icarus_engine.source_integrity --root <dir>
+```
+
+The JSON report contains the summary, per-package coverage, every file with
+its SHA-256 and line count, and every finding. `digest()` is a stable hash of
+the whole result, suitable for a receipt: the same tree always produces the
+same digest.
+
+## Adding a rule
+
+1. Add a `Rule(...)` entry to `RULES` with an id, severity, title and the
+   guidance a reader needs in order to fix it.
+2. Add the check to `_Visitor`, or to `_check_scope`/`python_findings` if it
+   needs scope or module context.
+3. Add **both** a positive and a negative test to
+   `tests_engine/test_source_integrity.py`. A rule with only a positive test
+   drifts into false positives the first time someone legitimately needs the
+   construct it forbids.
+4. If the rule is a warning, add its measured count to `WARN_CEILINGS` with a
+   note saying why the debt is being accepted.
+
+Prefer precision over coverage. A rule that cries wolf gets suppressed, and a
+suppressed gate is worse than no gate.
+
+## Deliberate non-goals
+
+- **Formatting and style.** Whitespace, line length, quote style and import
+  ordering are not defects and are not reported. This gate must stay stable
+  enough to run on every push.
+- **Type checking.** No inference, no stub resolution.
+- **Import resolution.** Modules are parsed, never imported, so a missing
+  dependency is invisible here; the test jobs cover that.
+- **Runtime behaviour.** A file can satisfy every rule and still be wrong. This
+  is a floor, not a substitute for tests.
+
+## Known limits
+
+- JavaScript is checked for **syntax only**, with `node --check`. Node resolves
+  `.mjs` as ESM and `.js` as CommonJS unless a `package.json` says otherwise;
+  an ESM-style `.js` file would be misreported until that is configured.
+- `print-in-library` ignores `if __name__ == "__main__":` blocks and functions
+  named `main`/`cli`, so genuine stdout writes inside library functions are the
+  only thing reported.
+- `silent-except` cannot tell a deliberate `pass` from a forgotten one. Read
+  the site; the ceiling exists because that judgement is not mechanical.
+- When Node is unavailable, the JavaScript check reports `unavailable` rather
+  than silently passing.
+
+## Where this sits
+
+This is a truth contract, not a feature. It answers one question mechanically
+-- *is every line of the fabric sound?* -- the same way the other fabric
+contracts answer their own single question.
+
+The shared properties are deliberate: deterministic output so two runs can be
+compared, offline operation so a gate cannot fail because a provider is down,
+no imports of the code under test, and no execution authority of any kind.
+Passing this gate proves that a file is well formed. It proves nothing about
+whether the strategy is sound, the data is fresh, or an order is safe.

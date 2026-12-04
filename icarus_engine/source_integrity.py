@@ -1,0 +1,1338 @@
+"""Whole-fabric source integrity: every line of every module, on every run.
+
+ICARUS is not one package. It is seven installable packages plus the offline
+tooling, studies and test suites that keep them honest. A defect that only one
+package can see is still a defect in the fabric, and a rule that only one worker
+remembers to run is not a rule at all.
+
+This module is the single, executable answer to "is every line of ICARUS sound?".
+It discovers every Python and JavaScript source file under the project root,
+compiles or parses *every* one of them, applies a fixed rule set to every syntax
+node, and reduces the result to a deterministic, reviewable report.
+
+Two severities, two different contracts:
+
+``error``
+    A defect that is wrong under every reading: a module that does not compile,
+    a ``finally`` block that discards an exception, a mutable default argument,
+    a duplicated definition in the same scope, an unguarded ``eval``. The error
+    budget is **zero**. There is no baseline and no allow-list; a single error
+    makes ``--check`` fail. If a genuine exception is ever needed it belongs in
+    the rule, with a comment saying why, not in a file of waivers.
+
+``warn``
+    A real smell whose correction is either a judgement call or too large to
+    land safely in one change: an exception handler that silently discards its
+    exception, an f-string with no placeholder, a library module that prints to
+    stdout. Warnings are ratcheted per ``(rule, package)`` against
+    :data:`WARN_CEILINGS`. A count may fall freely; it may never rise, and debt
+    may not be moved into another package by keeping the total constant. Raising
+    a ceiling is a reviewed edit to this file, which is the point.
+
+The instrument is deliberately offline and read-only. It never imports the
+modules it inspects (importing runs code), never writes to the repository, and
+never touches the network. It reports; CI decides.
+
+Usage::
+
+    python -m icarus_engine.source_integrity --check
+    python -m icarus_engine.source_integrity --json
+    python -m icarus_engine.source_integrity --print-ratchet
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import warnings
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, Mapping, Sequence, Tuple
+
+SCHEMA_VERSION = "icarus-source-integrity-v1"
+
+#: Directory names that never hold fabric source. Vendored dependencies,
+#: interpreter caches and build output are not ICARUS and must not dilute the
+#: report; everything else is scanned, including data directories, so a stray
+#: module cannot hide by living somewhere unexpected.
+EXCLUDED_DIRS = frozenset(
+    {
+        ".git",
+        ".hg",
+        ".svn",
+        ".venv",
+        "venv",
+        "env",
+        "node_modules",
+        "__pycache__",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".tox",
+        ".eggs",
+        "build",
+        "dist",
+        "site-packages",
+        ".superpowers",
+        ".omc",
+        ".freebuff",
+    }
+)
+
+#: Packages whose modules are test fixtures rather than shipped behaviour.
+#: Credential-looking literals and stdout writes are normal there.
+TEST_PACKAGES = frozenset({"tests", "tests_engine"})
+
+#: Files that are entry points by design and may legitimately print.
+_ENTRY_POINT_NAMES = re.compile(
+    r"(^|_)(cli|main|__main__|doctor|preview|demo|probe|report|advisory_cli)$"
+)
+
+_CREDENTIAL_NAME = re.compile(
+    r"(api[_-]?key|secret|token|passwd|password|credential)", re.IGNORECASE
+)
+_CREDENTIAL_SUFFIX = re.compile(
+    r"(_env|_var|_name|_path|_file|_url|_uri|_header|_prefix|_field|_param|_kind|_type|_attr|_key_name)$",
+    re.IGNORECASE,
+)
+_CREDENTIAL_PLACEHOLDER = re.compile(
+    r"(your[_-]|example|placeholder|dummy|fake|redacted|\*\*\*|xxxx|<[a-z_]+>|\$\{|^test[_-])",
+    re.IGNORECASE,
+)
+
+
+# --------------------------------------------------------------------------- #
+# Rule registry
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One mechanically checkable property of a source file."""
+
+    id: str
+    severity: str  # "error" | "warn"
+    title: str
+    guidance: str
+
+
+RULES: Tuple[Rule, ...] = (
+    Rule(
+        "syntax-error",
+        "error",
+        "module does not parse",
+        "A file that cannot be parsed cannot run. Fix the syntax before anything else.",
+    ),
+    Rule(
+        "syntax-warning",
+        "error",
+        "compiler emitted a syntax warning",
+        "CPython warns about constructs such as invalid escape sequences and "
+        "identity comparison with literals. Treat the warning as a defect.",
+    ),
+    Rule(
+        "bare-except",
+        "error",
+        "bare except catches everything, including KeyboardInterrupt and SystemExit",
+        "Name the exceptions the handler can actually recover from.",
+    ),
+    Rule(
+        "mutable-default",
+        "error",
+        "mutable default argument shared across calls",
+        "Use None as the sentinel and build the container inside the function.",
+    ),
+    Rule(
+        "duplicate-definition",
+        "error",
+        "same name defined twice in one scope and the first definition is dead",
+        "Rename one of them or delete the unreachable definition. Property "
+        "setters, @overload stubs and deliberate facade layering are exempt: "
+        "when the earlier class is captured under another module-level name "
+        "(``_Base = Facade``) before being subclassed, it stays reachable.",
+    ),
+    Rule(
+        "unreachable-code",
+        "error",
+        "statement after an unconditional return/raise/break/continue",
+        "Delete the dead statement or make the preceding exit conditional.",
+    ),
+    Rule(
+        "return-in-finally",
+        "error",
+        "return inside finally discards the in-flight exception",
+        "Move the return out of the finally block.",
+    ),
+    Rule(
+        "wildcard-import",
+        "error",
+        "star import hides the module's real dependency surface",
+        "Import the names that are used.",
+    ),
+    Rule(
+        "unguarded-eval",
+        "error",
+        "eval() of a non-constant expression",
+        "Never evaluate untrusted text. Parse a literal or dispatch through a table.",
+    ),
+    Rule(
+        "dynamic-exec",
+        "warn",
+        "exec() of a non-constant expression",
+        "exec has legitimate code-generation uses, but it must be traceable: "
+        "build the source from a reviewed literal, a template or a code object, "
+        "never from request data.",
+    ),
+    Rule(
+        "os-system",
+        "error",
+        "os.system runs a shell command with no argument isolation",
+        "Use subprocess.run with an argument list.",
+    ),
+    Rule(
+        "shell-true",
+        "error",
+        "subprocess with shell=True passes text to a shell",
+        "Pass an argument list and leave the shell out of it.",
+    ),
+    Rule(
+        "is-literal",
+        "error",
+        "identity comparison against a str/int/float literal",
+        "Identity is not equality; interning is an implementation detail. Use ==.",
+    ),
+    Rule(
+        "hardcoded-credential",
+        "error",
+        "credential-shaped name assigned a long non-URL string literal",
+        "Read the value from the environment or the credential store; never "
+        "commit it. Endpoint constants such as an OAuth token URL are not "
+        "credentials and are not reported.",
+    ),
+    Rule(
+        "silent-except",
+        "warn",
+        "exception handler whose entire body is pass",
+        "Swallowing an exception is sometimes right, but it must be deliberate. "
+        "Log at debug level or narrow the exception so the intent is visible.",
+    ),
+    Rule(
+        "fstring-no-placeholder",
+        "warn",
+        "f-string with no replacement field",
+        "Drop the f prefix; an f-string with no placeholders is dead syntax.",
+    ),
+    Rule(
+        "missing-module-docstring",
+        "warn",
+        "module has no docstring",
+        "One sentence saying what the module owns and what it must never do.",
+    ),
+    Rule(
+        "print-in-library",
+        "warn",
+        "library module writes to stdout",
+        "Return the value or use logging; stdout belongs to entry points.",
+    ),
+    Rule(
+        "async-without-await",
+        "warn",
+        "async function that never awaits",
+        "Either the function does no asynchronous work and should be sync, or "
+        "an await is missing.",
+    ),
+    Rule(
+        "deprecated-utcnow",
+        "warn",
+        "datetime.utcnow()/utcfromtimestamp() return naive UTC",
+        "Use datetime.now(timezone.utc) so the value cannot be misread as local.",
+    ),
+    Rule(
+        "logging-warn",
+        "warn",
+        "logging.warn() is deprecated",
+        "Use logging.warning().",
+    ),
+    Rule(
+        "type-equality",
+        "warn",
+        "type(x) == T instead of isinstance",
+        "isinstance honours subclasses and ABC registrations.",
+    ),
+    Rule(
+        "eq-none",
+        "warn",
+        "comparison with None using ==",
+        "Use 'is None'/'is not None'.",
+    ),
+)
+
+RULES_BY_ID: Mapping[str, Rule] = {rule.id: rule for rule in RULES}
+ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
+
+
+# --------------------------------------------------------------------------- #
+# Debt ceilings
+# --------------------------------------------------------------------------- #
+
+#: Reviewed ceiling for every warning that exists today, keyed by rule and then
+#: by fabric package. ``--check`` fails when a count exceeds its ceiling. The
+#: numbers may be lowered at any time; raising one is a deliberate edit to this
+#: table, reviewed like any other code change.
+#:
+#: Ceilings are pinned at the population measured on ``origin/main`` at
+#: 4488099f (730 files, 192,862 lines). They are a ratchet against growth, not
+#: a claim that the debt is acceptable: ``fstring-no-placeholder`` is dead
+#: syntax, and ``silent-except`` deserves a comment or a narrower handler at
+#: almost every site. The two largest categories are left whole deliberately --
+#: rewriting 248 f-strings across 80 files would collide with every open change
+#: in a federated repository for no behavioural gain.
+#:
+#: Regenerate after an intentional change with::
+#:
+#:     python -m icarus_engine.source_integrity --print-ratchet
+WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
+    # Async route handlers that call synchronous services: correct for FastAPI,
+    # but they block the event loop, so each one is a candidate for a thread
+    # hop. 13 engine handlers and 4 test doubles.
+    "async-without-await": {
+        "icarus_engine": 13,
+        "tests_engine": 4,
+    },
+    # One test executes a workflow's own inline Python block to prove the real
+    # gate, rather than a reimplementation of it. Deliberate; kept visible.
+    "dynamic-exec": {
+        "tests_engine": 1,
+    },
+    # Dead f prefixes. Provably semantics-preserving to remove where the literal
+    # contains no brace escapes, but not worth an 80-file diff today.
+    "fstring-no-placeholder": {
+        "icarus_bridge": 11,
+        "icarus_engine": 157,
+        "icarus_futures": 13,
+        "studies": 9,
+        "tests_engine": 58,
+    },
+    # Modules predating the docstring convention. Each needs a sentence written
+    # by someone who knows what the module owns.
+    "missing-module-docstring": {
+        "icarus_engine": 34,
+        "icarus_mobile_gateway": 7,
+        "icarus_plant": 2,
+        "studies": 2,
+    },
+    # Genuine stdout writes outside a CLI entry point or __main__ guard.
+    "print-in-library": {
+        "icarus_engine": 5,
+        "studies": 2,
+        "tools": 1,
+    },
+    # Mostly teardown of best-effort sockets and file handles, where discarding
+    # the exception is correct. The background sync loops are deliberate too:
+    # sync_once records status="degraded" and last_error in durable state before
+    # returning, so the outer handler only absorbs a failure of the state write
+    # itself. Read a site before assuming it hides a bug.
+    "silent-except": {
+        "icarus_agent": 1,
+        "icarus_bridge": 11,
+        "icarus_engine": 48,
+        "icarus_futures": 2,
+        "icarus_mobile_gateway": 10,
+        "icarus_plant": 8,
+        "tests_engine": 5,
+        "tools": 3,
+    },
+}
+
+
+# --------------------------------------------------------------------------- #
+# Findings
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True, order=True)
+class Finding:
+    """One rule violation at one location."""
+
+    package: str
+    path: str
+    line: int
+    rule: str
+    detail: str = ""
+
+    @property
+    def severity(self) -> str:
+        return RULES_BY_ID[self.rule].severity
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "rule": self.rule,
+            "severity": self.severity,
+            "package": self.package,
+            "path": self.path,
+            "line": self.line,
+            "detail": self.detail,
+        }
+
+
+@dataclass(frozen=True)
+class SourceFile:
+    """One discovered source file, with the evidence that it was read."""
+
+    path: str
+    package: str
+    language: str  # "python" | "javascript"
+    lines: int
+    sha256: str
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "path": self.path,
+            "package": self.package,
+            "language": self.language,
+            "lines": self.lines,
+            "sha256": self.sha256,
+        }
+
+
+@dataclass(frozen=True)
+class PackageCoverage:
+    """Per-package proof that the scan reached it."""
+
+    package: str
+    python_files: int
+    javascript_files: int
+    lines: int
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "package": self.package,
+            "python_files": self.python_files,
+            "javascript_files": self.javascript_files,
+            "lines": self.lines,
+        }
+
+
+@dataclass
+class Report:
+    """Deterministic result of scanning the whole fabric once."""
+
+    root: str
+    files: List[SourceFile] = field(default_factory=list)
+    findings: List[Finding] = field(default_factory=list)
+    javascript_check: str = "skipped"  # "ok" | "unavailable" | "skipped"
+    js_check_error: str = ""
+
+    # -- derived views ----------------------------------------------------- #
+
+    @property
+    def errors(self) -> List[Finding]:
+        return [f for f in self.findings if f.severity == "error"]
+
+    @property
+    def warnings(self) -> List[Finding]:
+        return [f for f in self.findings if f.severity == "warn"]
+
+    @property
+    def lines_scanned(self) -> int:
+        return sum(f.lines for f in self.files)
+
+    def counts(self) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for finding in self.findings:
+            counts[finding.rule] = counts.get(finding.rule, 0) + 1
+        return dict(sorted(counts.items()))
+
+    def by_package(self) -> Dict[str, Dict[str, int]]:
+        table: Dict[str, Dict[str, int]] = {}
+        for finding in self.findings:
+            table.setdefault(finding.package, {})
+            table[finding.package][finding.rule] = (
+                table[finding.package].get(finding.rule, 0) + 1
+            )
+        return {pkg: dict(sorted(rules.items())) for pkg, rules in sorted(table.items())}
+
+    def coverage(self) -> List[PackageCoverage]:
+        table: Dict[str, List[SourceFile]] = {}
+        for source in self.files:
+            table.setdefault(source.package, []).append(source)
+        out: List[PackageCoverage] = []
+        for package, sources in sorted(table.items()):
+            out.append(
+                PackageCoverage(
+                    package=package,
+                    python_files=sum(1 for s in sources if s.language == "python"),
+                    javascript_files=sum(
+                        1 for s in sources if s.language == "javascript"
+                    ),
+                    lines=sum(s.lines for s in sources),
+                )
+            )
+        return out
+
+    def ceiling_breaches(self, ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS) -> List[Dict[str, Any]]:
+        """Warnings above their reviewed ceiling, or with no ceiling at all."""
+
+        observed: Dict[str, Dict[str, int]] = {}
+        for finding in self.warnings:
+            observed.setdefault(finding.rule, {})
+            observed[finding.rule][finding.package] = (
+                observed[finding.rule].get(finding.package, 0) + 1
+            )
+
+        breaches: List[Dict[str, Any]] = []
+        for rule, packages in sorted(observed.items()):
+            allowed = ceilings.get(rule, {})
+            for package, count in sorted(packages.items()):
+                ceiling = allowed.get(package)
+                if ceiling is None or count > ceiling:
+                    breaches.append(
+                        {
+                            "rule": rule,
+                            "package": package,
+                            "count": count,
+                            "ceiling": ceiling,
+                            "reason": (
+                                "no reviewed ceiling"
+                                if ceiling is None
+                                else "exceeds reviewed ceiling"
+                            ),
+                        }
+                    )
+        return breaches
+
+    def is_conformant(self, ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS) -> bool:
+        """True when there are no errors and no warning exceeds *ceilings*."""
+
+        return not self.errors and not self.ceiling_breaches(ceilings)
+
+    @property
+    def conformant(self) -> bool:
+        return self.is_conformant()
+
+    def digest(self) -> str:
+        """Stable identity of this exact result, for receipts and drift checks."""
+
+        payload = {
+            "schema": SCHEMA_VERSION,
+            "files": [s.as_dict() for s in self.files],
+            "findings": [f.as_dict() for f in self.findings],
+            "javascript_check": self.javascript_check,
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def summary(self) -> Dict[str, Any]:
+        return {
+            "schema": SCHEMA_VERSION,
+            "conformant": self.conformant,
+            "digest": self.digest(),
+            "files": len(self.files),
+            "lines": self.lines_scanned,
+            "errors": len(self.errors),
+            "warnings": len(self.warnings),
+            "rules": self.counts(),
+            "javascript_check": self.javascript_check,
+            "ceiling_breaches": self.ceiling_breaches(),
+        }
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "schema": SCHEMA_VERSION,
+            "root": self.root,
+            "summary": self.summary(),
+            "coverage": [c.as_dict() for c in self.coverage()],
+            "files": [s.as_dict() for s in self.files],
+            "findings": [f.as_dict() for f in self.findings],
+            "js_check_error": self.js_check_error,
+        }
+
+
+# --------------------------------------------------------------------------- #
+# Discovery
+# --------------------------------------------------------------------------- #
+
+
+def _is_test(path: Path, rel: str) -> bool:
+    package = rel.split("/", 1)[0]
+    return package in TEST_PACKAGES
+
+
+def _is_entry_point(rel: str) -> bool:
+    name = Path(rel).stem
+    return bool(_ENTRY_POINT_NAMES.search(name))
+
+
+def iter_source_files(root: Path) -> Iterator[Tuple[Path, str, str]]:
+    """Yield ``(absolute_path, relative_posix_path, language)`` for every source file.
+
+    Discovery is sorted and directory-pruned so the same tree always produces the
+    same order on Windows, Linux and macOS.
+    """
+
+    root = root.resolve()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(
+            d for d in dirnames if d not in EXCLUDED_DIRS and not d.endswith(".egg-info")
+        )
+        for filename in sorted(filenames):
+            if filename.endswith(".py"):
+                language = "python"
+            elif filename.endswith((".js", ".mjs")):
+                language = "javascript"
+            else:
+                continue
+            absolute = Path(dirpath) / filename
+            rel = absolute.relative_to(root).as_posix()
+            yield absolute, rel, language
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# --------------------------------------------------------------------------- #
+# Python analysis
+# --------------------------------------------------------------------------- #
+
+
+def _is_mutable(node: ast.AST) -> bool:
+    if isinstance(node, (ast.List, ast.Dict, ast.Set, ast.ListComp, ast.DictComp, ast.SetComp)):
+        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return node.func.id in {
+            "list",
+            "dict",
+            "set",
+            "bytearray",
+            "defaultdict",
+            "OrderedDict",
+            "deque",
+            "Counter",
+        }
+    return False
+
+
+def _body_is_only_pass(body: Sequence[ast.stmt]) -> bool:
+    """True when a handler body is a bare ``pass`` (optionally with a comment/doc)."""
+
+    saw_pass = False
+    for statement in body:
+        if isinstance(statement, ast.Pass):
+            saw_pass = True
+        elif isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant):
+            # A string constant is a comment-like statement; harmless.
+            continue
+        else:
+            return False
+    return saw_pass
+
+
+def _decorator_is_property_setter(node: ast.AST) -> bool:
+    """True for ``@x.setter``/``@x.getter``/``@x.deleter``/``@overload``.
+
+    These legitimately define the same name more than once in one scope, so the
+    duplicate-definition rule must not fire on them.
+    """
+
+    for decorator in getattr(node, "decorator_list", ()):
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if isinstance(target, ast.Attribute) and target.attr in {
+            "setter",
+            "getter",
+            "deleter",
+        }:
+            return True
+        if isinstance(target, ast.Name) and target.id in {"overload", "abstractmethod"}:
+            return True
+        if isinstance(target, ast.Attribute) and target.attr == "overload":
+            return True
+    return False
+
+
+def _scope_name(node: ast.AST) -> str:
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return node.name
+    if isinstance(node, ast.ClassDef):
+        return node.name
+    return ""
+
+
+def _sub_blocks(statement: ast.stmt) -> Iterator[Sequence[ast.stmt]]:
+    """Yield the nested statement blocks of *statement* that need their own scope check."""
+
+    for field_name in ("body", "orelse", "finalbody"):
+        block = getattr(statement, field_name, None)
+        if isinstance(block, list) and block and isinstance(block[0], ast.stmt):
+            yield block
+    if isinstance(statement, ast.Try):
+        for handler in statement.handlers:
+            if handler.body:
+                yield handler.body
+    match = getattr(ast, "Match", None)
+    if match is not None and isinstance(statement, match):
+        for case in statement.cases:  # type: ignore[attr-defined]
+            if case.body:
+                yield case.body
+
+
+def _check_scope(body: Sequence[ast.stmt], rel: str, package: str) -> List[Finding]:
+    """Duplicate definitions in exactly one scope, then recurse into children.
+
+    Only names defined *directly* in this body are compared, so conditional
+    definitions inside ``if``/``try`` blocks are not treated as shadowing: the
+    ``try: import x except ImportError: x = None`` and ``if TYPE_CHECKING``
+    fallback patterns are correct as written.
+
+    A redefinition is not reported when the earlier binding was captured under a
+    different name first (``_Base = Facade`` followed by ``class Facade(_Base)``).
+    That is deliberate progressive layering and the earlier class is still
+    reachable through the alias.
+    """
+
+    findings: List[Finding] = []
+    seen: Dict[str, int] = {}
+    aliased: set[str] = set()
+
+    for statement in body:
+        if isinstance(statement, ast.Assign) and isinstance(statement.value, ast.Name):
+            for target in statement.targets:
+                if isinstance(target, ast.Name) and statement.value.id in seen:
+                    aliased.add(statement.value.id)
+            continue
+
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            name = _scope_name(statement)
+            if not _decorator_is_property_setter(statement):
+                if name in seen and name not in aliased:
+                    findings.append(
+                        Finding(
+                            package=package,
+                            path=rel,
+                            line=statement.lineno,
+                            rule="duplicate-definition",
+                            detail=f"{name} first defined on line {seen[name]}",
+                        )
+                    )
+                else:
+                    seen.setdefault(name, statement.lineno)
+            findings.extend(_check_scope(statement.body, rel, package))
+            continue
+
+        for block in _sub_blocks(statement):
+            findings.extend(_check_scope(block, rel, package))
+
+    return findings
+
+
+def _is_main_guard(node: ast.If) -> bool:
+    """True for ``if __name__ == "__main__":`` in either operand order."""
+
+    test = node.test
+    if not isinstance(test, ast.Compare) or len(test.ops) != 1:
+        return False
+    if not isinstance(test.ops[0], ast.Eq):
+        return False
+
+    def is_name(node_: ast.AST) -> bool:
+        return isinstance(node_, ast.Name) and node_.id == "__name__"
+
+    def is_main(node_: ast.AST) -> bool:
+        return isinstance(node_, ast.Constant) and node_.value == "__main__"
+
+    left = test.left
+    right = test.comparators[0]
+    return (is_name(left) and is_main(right)) or (is_name(right) and is_main(left))
+
+
+def _awaits_in_own_body(node: ast.AsyncFunctionDef) -> bool:
+    """True when *node* itself awaits, ignoring nested scopes.
+
+    A nested ``async def`` or ``lambda`` that awaits does not make the outer
+    function asynchronous in any meaningful sense, so the walk prunes them.
+    """
+
+    pending: List[ast.AST] = list(node.body)
+    while pending:
+        current = pending.pop()
+        if isinstance(current, (ast.Await, ast.AsyncWith, ast.AsyncFor)):
+            return True
+        if isinstance(
+            current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+        ):
+            continue
+        pending.extend(ast.iter_child_nodes(current))
+    return False
+
+
+def _iter_terminal_violations(body: Sequence[ast.stmt]) -> Iterator[Tuple[int, str]]:
+    for index, statement in enumerate(body[:-1]):
+        if isinstance(statement, ast.Return):
+            kind = "return"
+        elif isinstance(statement, ast.Raise):
+            kind = "raise"
+        elif isinstance(statement, ast.Continue):
+            kind = "continue"
+        elif isinstance(statement, ast.Break):
+            kind = "break"
+        else:
+            continue
+        yield body[index + 1].lineno, kind
+
+
+class _Visitor(ast.NodeVisitor):
+    """Rule checks that only need one node and its immediate neighbourhood."""
+
+    def __init__(self, rel: str, package: str, is_test: bool) -> None:
+        self.rel = rel
+        self.package = package
+        self.is_test = is_test
+        self.findings: List[Finding] = []
+        self._main_guard_depth = 0
+
+    def add(self, node: ast.AST, rule: str, detail: str = "") -> None:
+        self.findings.append(
+            Finding(
+                package=self.package,
+                path=self.rel,
+                line=getattr(node, "lineno", 1),
+                rule=rule,
+                detail=detail,
+            )
+        )
+
+    # -- handlers ---------------------------------------------------------- #
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if node.type is None:
+            self.add(node, "bare-except")
+        elif _body_is_only_pass(node.body):
+            self.add(node, "silent-except", ast.unparse(node.type)[:60])
+        self.generic_visit(node)
+
+    # -- calls ------------------------------------------------------------- #
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+
+        # A bare-name eval/exec is the dangerous form. ``model.eval()`` is a
+        # method call on a torch module and must never be reported as eval().
+        # eval is an error, exec a ratcheted warning: exec has legitimate
+        # code-generation uses, eval almost never does.
+        if isinstance(func, ast.Name) and func.id in {"eval", "exec"}:
+            first = node.args[0] if node.args else None
+            if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
+                self.add(
+                    node,
+                    "unguarded-eval" if func.id == "eval" else "dynamic-exec",
+                    func.id,
+                )
+
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr == "system"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "os"
+        ):
+            self.add(node, "os-system")
+
+        for keyword in node.keywords:
+            if (
+                keyword.arg == "shell"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+            ):
+                self.add(node, "shell-true")
+
+        if isinstance(func, ast.Attribute) and func.attr == "warn":
+            owner = func.value
+            owner_name = owner.id if isinstance(owner, ast.Name) else getattr(owner, "attr", "")
+            if owner_name in {"logging", "logger", "log", "LOGGER", "LOG"}:
+                self.add(node, "logging-warn")
+
+        if (
+            isinstance(func, ast.Name)
+            and func.id == "print"
+            and not self.is_test
+            and not self._main_guard_depth
+            and not _is_entry_point(self.rel)
+        ):
+            self.add(node, "print-in-library")
+
+        self.generic_visit(node)
+
+    # -- __main__ guard ---------------------------------------------------- #
+
+    def visit_If(self, node: ast.If) -> None:
+        if _is_main_guard(node):
+            self._main_guard_depth += 1
+            self.generic_visit(node)
+            self._main_guard_depth -= 1
+            return
+        self.generic_visit(node)
+
+    # -- definitions ------------------------------------------------------- #
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._check_function(node)
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._check_function(node)
+
+    def _check_function(self, node: ast.AST) -> None:
+        # ``def main()``/``def cli()`` is where a module is allowed to speak to
+        # a human; stdout anywhere else in a library is a design smell.
+        is_cli_entry = getattr(node, "name", "") in {"main", "cli"}
+        if is_cli_entry:
+            self._main_guard_depth += 1
+        args = node.args  # type: ignore[attr-defined]
+        for default in list(args.defaults) + [d for d in args.kw_defaults if d is not None]:
+            if _is_mutable(default):
+                self.add(node, "mutable-default", node.name)  # type: ignore[attr-defined]
+                break
+
+        if isinstance(node, ast.AsyncFunctionDef):
+            if not _awaits_in_own_body(node):
+                self.add(node, "async-without-await", node.name)
+
+        self.generic_visit(node)
+        if is_cli_entry:
+            self._main_guard_depth -= 1
+
+    # -- expressions ------------------------------------------------------- #
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        for operator, comparator in zip(node.ops, node.comparators):
+            if isinstance(comparator, ast.Constant) and comparator.value is None:
+                if isinstance(operator, (ast.Eq, ast.NotEq)):
+                    self.add(node, "eq-none")
+                continue
+
+            if isinstance(operator, (ast.Is, ast.IsNot)) and isinstance(
+                comparator, ast.Constant
+            ):
+                value = comparator.value
+                # bool identity (``flag is True``) is a deliberate strict check;
+                # str/int/float identity is the real defect.
+                if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+                    self.add(node, "is-literal", repr(value)[:40])
+                continue
+
+            if (
+                isinstance(operator, ast.Eq)
+                and isinstance(comparator, ast.Call)
+                and isinstance(comparator.func, ast.Name)
+                and comparator.func.id == "type"
+            ):
+                self.add(node, "type-equality")
+
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if any(alias.name == "*" for alias in node.names):
+            self.add(node, "wildcard-import", node.module or "")
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr in {"utcnow", "utcfromtimestamp"}:
+            self.add(node, "deprecated-utcnow", node.attr)
+        self.generic_visit(node)
+
+    def visit_JoinedStr(self, node: ast.JoinedStr) -> None:
+        if not any(isinstance(value, ast.FormattedValue) for value in node.values):
+            self.add(node, "fstring-no-placeholder")
+        self.generic_visit(node)
+
+    def visit_Try(self, node: ast.Try) -> None:
+        for statement in node.finalbody:
+            for child in ast.walk(statement):
+                if isinstance(child, ast.Return):
+                    self.add(child, "return-in-finally")
+                    break
+        self.generic_visit(node)
+
+    # -- unreachable ------------------------------------------------------- #
+
+    def _visit_block(self, body: Sequence[ast.stmt]) -> None:
+        for line, kind in _iter_terminal_violations(body):
+            self.findings.append(
+                Finding(self.package, self.rel, line, "unreachable-code", f"after {kind}")
+            )
+
+    def generic_visit(self, node: ast.AST) -> None:
+        for field_name, value in ast.iter_fields(node):
+            if field_name == "body" and isinstance(value, list):
+                self._visit_block([s for s in value if isinstance(s, ast.stmt)])
+            elif field_name in {"orelse", "finalbody"} and isinstance(value, list):
+                self._visit_block([s for s in value if isinstance(s, ast.stmt)])
+        super().generic_visit(node)
+
+    # -- credentials ------------------------------------------------------- #
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        self._check_credentials(node, node.targets, node.value)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None:
+            self._check_credentials(node, [node.target], node.value)
+        self.generic_visit(node)
+
+    def _check_credentials(
+        self, node: ast.AST, targets: Sequence[ast.AST], value: ast.AST
+    ) -> None:
+        if self.is_test:
+            return
+        if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+            return
+        literal = value.value
+        if len(literal) < 24 or _CREDENTIAL_PLACEHOLDER.search(literal):
+            return
+        # An endpoint or path constant is configuration, not a secret.
+        if literal.startswith(("http://", "https://", "ws://", "wss://")):
+            return
+        head = literal.split("/", 1)[0]
+        if "/" in literal and "." in head:
+            return
+        for target in targets:
+            if not isinstance(target, ast.Name):
+                continue
+            if not _CREDENTIAL_NAME.search(target.id):
+                continue
+            if _CREDENTIAL_SUFFIX.search(target.id):
+                continue
+            self.add(node, "hardcoded-credential", target.id)
+
+
+def python_findings(
+    source: str, rel: str, package: str
+) -> Tuple[List[Finding], str]:
+    """Analyse one Python file. Returns ``(findings, hard_error)``.
+
+    ``hard_error`` is non-empty when the module could not be parsed; callers use
+    it to report a single precise location instead of a traceback.
+    """
+
+    is_test = package in TEST_PACKAGES
+    findings: List[Finding] = []
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            tree = ast.parse(source, filename=rel)
+        except SyntaxError as exc:
+            return (
+                [
+                    Finding(
+                        package,
+                        rel,
+                        exc.lineno or 1,
+                        "syntax-error",
+                        f"{exc.__class__.__name__}: {exc.msg}",
+                    )
+                ],
+                exc.msg or exc.__class__.__name__,
+            )
+        except Exception as exc:  # noqa: BLE001 - a broken file must not abort the scan
+            return (
+                [
+                    Finding(
+                        package,
+                        rel,
+                        1,
+                        "syntax-error",
+                        f"{exc.__class__.__name__}: {str(exc)[:120]}",
+                    )
+                ],
+                str(exc),
+            )
+
+        for warning in caught:
+            if issubclass(warning.category, SyntaxWarning):
+                findings.append(
+                    Finding(
+                        package,
+                        rel,
+                        getattr(warning, "lineno", 1),
+                        "syntax-warning",
+                        str(warning.message)[:120],
+                    )
+                )
+
+    visitor = _Visitor(rel, package, is_test)
+    visitor.visit(tree)
+    findings.extend(visitor.findings)
+    findings.extend(_check_scope(tree.body, rel, package))
+
+    if not is_test and ast.get_docstring(tree) is None and Path(rel).name not in {
+        "__init__.py",
+        "__main__.py",
+    }:
+        findings.append(Finding(package, rel, 1, "missing-module-docstring"))
+
+    return findings, ""
+
+
+# --------------------------------------------------------------------------- #
+# JavaScript analysis
+# --------------------------------------------------------------------------- #
+
+
+def _javascript_findings(
+    files: Sequence[Tuple[Path, str, str]]
+) -> Tuple[List[Finding], str, str]:
+    """Syntax-check every JavaScript file with ``node --check``.
+
+    Returns ``(findings, status, error)``. When Node is not installed the check
+    is reported as ``unavailable`` rather than silently passing.
+    """
+
+    node = shutil.which("node")
+    if not node:
+        return [], "unavailable", "node executable not found on PATH"
+
+    findings: List[Finding] = []
+    for absolute, rel, _ in files:
+        try:
+            completed = subprocess.run(
+                [node, "--check", str(absolute)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return [], "unavailable", f"{absolute}: {exc}"
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout or "").strip().splitlines()
+            message = detail[0] if detail else "node --check failed"
+            findings.append(
+                Finding(
+                    package=rel.split("/", 1)[0],
+                    path=rel,
+                    line=1,
+                    rule="syntax-error",
+                    detail=f"javascript: {message[:160]}",
+                )
+            )
+    return findings, "ok", ""
+
+
+# --------------------------------------------------------------------------- #
+# Scan
+# --------------------------------------------------------------------------- #
+
+
+def _package_of(rel: str) -> str:
+    return rel.split("/", 1)[0] if "/" in rel else "(root)"
+
+
+def scan(root: Path | str, check_javascript: bool = True) -> Report:
+    """Scan every source file under *root* and return a deterministic report."""
+
+    root = Path(root).resolve()
+    report = Report(root=str(root))
+
+    python_files: List[Tuple[Path, str, str]] = []
+    javascript_files: List[Tuple[Path, str, str]] = []
+
+    for absolute, rel, language in iter_source_files(root):
+        try:
+            raw = absolute.read_bytes()
+        except OSError as exc:
+            report.findings.append(
+                Finding(
+                    package=_package_of(rel),
+                    path=rel,
+                    line=1,
+                    rule="syntax-error",
+                    detail=f"unreadable: {exc.__class__.__name__}",
+                )
+            )
+            continue
+
+        text = raw.decode("utf-8", errors="replace")
+        package = _package_of(rel)
+        report.files.append(
+            SourceFile(
+                path=rel,
+                package=package,
+                language=language,
+                lines=text.count("\n") + (1 if text and not text.endswith("\n") else 0),
+                sha256=_sha256(raw),
+            )
+        )
+        if language == "python":
+            python_files.append((absolute, rel, language))
+        else:
+            javascript_files.append((absolute, rel, language))
+
+    for absolute, rel, _ in python_files:
+        try:
+            source = absolute.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            report.findings.append(
+                Finding(_package_of(rel), rel, 1, "syntax-error", f"unreadable: {exc.__class__.__name__}")
+            )
+            continue
+        findings, _ = python_findings(source, rel, _package_of(rel))
+        report.findings.extend(findings)
+
+    if check_javascript and javascript_files:
+        js_findings, status, error = _javascript_findings(javascript_files)
+        report.findings.extend(js_findings)
+        report.javascript_check = status
+        report.js_check_error = error
+    elif javascript_files:
+        report.javascript_check = "skipped"
+
+    report.findings.sort()
+    return report
+
+
+# --------------------------------------------------------------------------- #
+# Rendering
+# --------------------------------------------------------------------------- #
+
+
+def _format_human(report: Report, limit: int = 25) -> str:
+    lines: List[str] = []
+    lines.append(
+        f"source integrity: {len(report.files)} files, {report.lines_scanned} lines "
+        f"(javascript syntax check: {report.javascript_check})"
+    )
+    lines.append(
+        f"errors: {len(report.errors)}   warnings: {len(report.warnings)}   "
+        f"digest: {report.digest()[:16]}"
+    )
+
+    if report.errors:
+        lines.append("")
+        lines.append("ERRORS (budget is zero):")
+        for finding in report.errors[:limit]:
+            detail = f"  [{finding.detail}]" if finding.detail else ""
+            lines.append(f"  {finding.path}:{finding.line}  {finding.rule}{detail}")
+        if len(report.errors) > limit:
+            lines.append(f"  ... {len(report.errors) - limit} more")
+
+    breaches = report.ceiling_breaches()
+    if breaches:
+        lines.append("")
+        lines.append("WARNING CEILING BREACHES:")
+        for breach in breaches[:limit]:
+            lines.append(
+                f"  {breach['rule']} in {breach['package']}: "
+                f"{breach['count']} > {breach['ceiling']} ({breach['reason']})"
+            )
+        lines.append("")
+        lines.append(
+            "  Fix the new findings, or raise the ceiling in "
+            "icarus_engine/source_integrity.py::WARN_CEILINGS as a reviewed change."
+        )
+        lines.append(
+            "  Print the current block with: python -m icarus_engine.source_integrity "
+            "--print-ratchet"
+        )
+
+    counts = report.counts()
+    if counts:
+        lines.append("")
+        lines.append("counts by rule:")
+        for rule, count in counts.items():
+            lines.append(f"  {count:6d}  {rule}  [{RULES_BY_ID[rule].severity}]")
+
+    lines.append("")
+    for coverage in report.coverage():
+        lines.append(
+            f"  {coverage.package:24s} {coverage.python_files:4d} py  "
+            f"{coverage.javascript_files:4d} js  {coverage.lines:7d} lines"
+        )
+
+    lines.append("")
+    lines.append(
+        "CONFORMANT" if report.conformant else "NOT CONFORMANT: fix the errors "
+        "above; warning growth must be reviewed against WARN_CEILINGS"
+    )
+    return "\n".join(lines)
+
+
+def _format_ratchet(report: Report) -> str:
+    observed: Dict[str, Dict[str, int]] = {}
+    for finding in report.warnings:
+        observed.setdefault(finding.rule, {})
+        observed[finding.rule][finding.package] = (
+            observed[finding.rule].get(finding.package, 0) + 1
+        )
+
+    lines = [
+        "# Generated by: python -m icarus_engine.source_integrity --print-ratchet",
+        "# Paste into WARN_CEILINGS. Counts may fall freely; raising one is a",
+        "# reviewed decision, not a routine regeneration.",
+        "WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {",
+    ]
+    for rule in sorted(observed):
+        lines.append(f'    "{rule}": {{')
+        for package in sorted(observed[rule]):
+            lines.append(f'        "{package}": {observed[rule][package]},')
+        lines.append("    },")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# CLI
+# --------------------------------------------------------------------------- #
+
+
+def _default_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python -m icarus_engine.source_integrity",
+        description="Scan every ICARUS source file and enforce the integrity contract.",
+    )
+    parser.add_argument("--root", default=None, help="project root (default: repository root)")
+    parser.add_argument("--json", action="store_true", help="emit the full JSON report")
+    parser.add_argument("--check", action="store_true", help="exit 1 when not conformant")
+    parser.add_argument(
+        "--no-js",
+        action="store_true",
+        help="skip `node --check` (JavaScript syntax check is then reported as skipped)",
+    )
+    parser.add_argument(
+        "--print-ratchet",
+        action="store_true",
+        help="print the WARN_CEILINGS block for the current tree and exit",
+    )
+    parser.add_argument("--limit", type=int, default=25, help="max findings to render")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    report = scan(args.root or _default_root(), check_javascript=not args.no_js)
+
+    if args.print_ratchet:
+        print(_format_ratchet(report))
+        return 0
+
+    if args.json:
+        print(json.dumps(report.as_dict(), indent=2, sort_keys=False))
+    else:
+        print(_format_human(report, limit=args.limit))
+
+    if args.check and not report.conformant:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
