@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import threading
 
 import pytest
 
@@ -283,3 +284,29 @@ def test_unified_intelligence_bridge_enforces_normalized_claim_contract():
         event_from_intelligence_claim(_claim(execution_authorized=True))
     with pytest.raises(ValueError, match="production_decision_authorized"):
         event_from_intelligence_claim(_claim(production_decision_authorized=True))
+
+
+def test_fabric_is_safe_to_share_across_threads():
+    fabric = IntelligenceFabric()
+    errors: list[BaseException] = []
+
+    def worker(index: int) -> None:
+        try:
+            for step in range(25):
+                fabric.publish(_event(thread_key=f"thread-{index}", title=f"event-{index}-{step}"))
+                fabric.query(thread_key=f"thread-{index}", limit=5)
+                fabric.replay(after_sequence=0, limit=5)
+                fabric.inbox(as_of="2026-10-14T00:00:00Z", limit=5)
+        except BaseException as exc:  # hand the failure to the test thread
+            errors.append(exc)
+
+    workers = [threading.Thread(target=worker, args=(index,)) for index in range(8)]
+    for thread in workers:
+        thread.start()
+    for thread in workers:
+        thread.join(timeout=30)
+
+    assert errors == []
+    assert len(fabric.replay(limit=1000)) == 200
+    for index in range(8):
+        assert len(fabric.thread(f"thread-{index}", limit=100)) == 25

@@ -16,6 +16,7 @@ from icarus_plant.cli import _auto_select_feed, main as plant_main
 from icarus_plant.downloads import ingest_downloads
 from icarus_plant.drop import infer_symbol, ingest_drop, ingest_file
 import icarus_plant.drop as drop_mod
+import icarus_plant.supervisor as supervisor_mod
 
 drop_mod._SETTLE_SEC = 0.0  # tests write then ingest immediately
 from icarus_plant.layout import ensure, plant_root
@@ -621,3 +622,48 @@ def test_plant_loads_databento_key_from_local_env_without_overriding_process_env
     monkeypatch.setenv("DATABENTO_API_KEY", "db-from-process")
     plant_cli._load_root_env(str(tmp_path))
     assert os.environ["DATABENTO_API_KEY"] == "db-from-process"
+
+
+def test_supervisor_publishes_ingest_failures_in_status(tmp_path, monkeypatch):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    attempts = {"loops": 0}
+
+    def failing_ingest(_root):
+        raise RuntimeError("drop exploded")
+
+    def fake_sleep(_seconds):
+        attempts["loops"] += 1
+        if attempts["loops"] >= 2:
+            plant._stop = True
+
+    monkeypatch.setattr(supervisor_mod, "ingest_drop", failing_ingest)
+    monkeypatch.setattr(supervisor_mod, "ingest_downloads", lambda _root: [])
+    monkeypatch.setattr(supervisor_mod.time, "sleep", fake_sleep)
+    plant.loop(poll=0.0)
+
+    payload = json.loads((tmp_path / "run" / "status.json").read_text(encoding="utf-8"))
+    failure = payload["failures"]["ingest_drop"]
+    assert failure["count"] == 2
+    assert failure["ok"] is False
+    assert failure["error"] == "RuntimeError: drop exploded"
+    assert payload["degraded"] == ["ingest_drop"]
+    assert payload["ok"] is False
+
+
+def test_supervisor_records_a_failed_status_write(tmp_path):
+    plant = Plant(str(tmp_path), repo=str(tmp_path))
+    assert plant.status()["degraded"] == []
+
+    plant.record_failure("write_status", OSError("disk full"))
+    failure = plant.status()["failures"]["write_status"]
+    assert failure["error"] == "OSError: disk full"
+    assert plant.status()["degraded"] == ["write_status"]
+
+    plant.record_failure("write_status", OSError("disk full"))
+    assert plant.status()["failures"]["write_status"]["count"] == 2
+
+    plant.record_success("write_status")
+    recovered = plant.status()
+    assert recovered["degraded"] == []
+    assert recovered["failures"]["write_status"]["count"] == 2
+    assert recovered["failures"]["write_status"]["last_ok_at"] is not None

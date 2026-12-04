@@ -291,8 +291,9 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #: 4488099f plus this change. They are a ratchet against growth, not a claim that
 #: the debt is acceptable: ``silent-except`` deserves a comment or a narrower
 #: handler at almost every site. The largest category is left whole deliberately
-#: -- rewriting 88 handlers inside a federated repository, whose intent is only
-#: visible one site at a time, would be an unverifiable mass edit. The docstring
+#: -- rewriting the remaining 83 handlers inside a federated repository, whose
+#: intent is only visible one site at a time, would be an unverifiable mass edit.
+#: The two sites that swallowed real failures now record them. The docstring
 #: category was cleared instead of capped, and has no entry left to drift.
 #:
 #: Only warnings that actually occur appear here. A rule with no findings has no
@@ -302,13 +303,13 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #:
 #:     python -m icarus_engine.source_integrity --print-ratchet
 WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
-    # Six engine sites, each reviewed. start() is awaited by the lifespan and
+    # Two engine sites, each reviewed. start() is awaited by the lifespan and
     # creates the recovery task; intelligence_stream returns a StreamingResponse
-    # whose generator is async; four command routes read a thread-affine SQLite
-    # connection, so a worker thread would raise ProgrammingError on every call.
-    # The four in tests_engine are async fixtures that never await.
+    # whose generator is async. The command routes are plain ``def`` again
+    # because IntelligenceFabric now serializes its own connection. The four in
+    # tests_engine are async fixtures that never await.
     "async-without-await": {
-        "icarus_engine": 6,
+        "icarus_engine": 2,
         "tests_engine": 4,
     },
     # One test executes a workflow's own inline block.
@@ -324,13 +325,16 @@ WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
     },
     # Reviewed one site at a time: each either records its own failure in durable
     # state, would turn shutdown into a second error, or is a best-effort close.
+    # The plant supervisor and the gateway push sink used to swallow real
+    # failures; both now publish what they dropped, which is why those two
+    # ceilings are five and nine instead of eight and ten.
     "silent-except": {
         "icarus_agent": 1,
         "icarus_bridge": 10,
         "icarus_engine": 48,
         "icarus_futures": 2,
-        "icarus_mobile_gateway": 10,
-        "icarus_plant": 8,
+        "icarus_mobile_gateway": 9,
+        "icarus_plant": 5,
         "tests_engine": 5,
         "tools": 3,
     },

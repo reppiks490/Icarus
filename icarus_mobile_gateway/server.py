@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 from .audit import GatewayAuditLog
 from .auth import AuthError, SessionSigner, load_or_create_key
 from .proxy import UpstreamClient, UpstreamError
-from .push import ExpoPushClient, system_alerts, validate_push_token
+from .push import ExpoPushClient, PushDeliveryStats, system_alerts, validate_push_token
 from .store import DeviceStore
 
 
@@ -61,6 +61,8 @@ class SnapshotCache:
         self._cond = threading.Condition()
         self._payload: dict[str, Any] | None = None
         self._thread: threading.Thread | None = None
+        self.callback_failures = 0
+        self.last_callback_error: str | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -106,8 +108,13 @@ class SnapshotCache:
             if changed and prior_payload is not None and self.on_change:
                 try:
                     self.on_change(prior_payload, payload)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # A notification sink must never stop snapshot sampling.
+                    # Keep the failure for the health payload instead of
+                    # dropping it; the sampler retries on the next tick.
+                    with self._cond:
+                        self.callback_failures += 1
+                        self.last_callback_error = f"{type(exc).__name__}: {exc}"[:500]
             self._stop.wait(min(60.0, self.interval * (2 ** failures)))
 
     def current(self) -> dict[str, Any]:
@@ -144,6 +151,7 @@ class GatewayContext:
     limiter: PairRateLimiter
     actions: PairRateLimiter
     audit: GatewayAuditLog
+    push: PushDeliveryStats
 
 
 def make_server(
@@ -168,18 +176,29 @@ def make_server(
     signer = SessionSigner(load_or_create_key(gateway_dir / "session.key"), ttl=session_ttl)
     upstream_client = upstream or UpstreamClient(engine_url, admin_token=admin_token)
     push_client = ExpoPushClient(access_token=os.environ.get("EXPO_ACCESS_TOKEN", ""))
+    push = PushDeliveryStats()
 
     def _snapshot_notifications(previous, current):
         tokens = devices.push_targets("system")
         if not tokens:
             return
         for alert in system_alerts(previous, current):
-            push_client.send(
-                tokens,
-                title=alert["title"],
-                body=alert["body"],
-                data=alert.get("data") or {},
-            )
+            try:
+                result = push_client.send(
+                    tokens,
+                    title=alert["title"],
+                    body=alert["body"],
+                    data=alert.get("data") or {},
+                )
+            except Exception as exc:
+                # One failed alert must not abort the rest, and must not
+                # disappear: /healthz publishes the counters.
+                push.record_failure(exc)
+                continue
+            if result.get("ok"):
+                push.record_success(int(result.get("sent") or 0))
+            else:
+                push.record_failure(result.get("error") or "push send failed")
 
     cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
     context = GatewayContext(
@@ -191,6 +210,7 @@ def make_server(
         limiter=PairRateLimiter(),
         actions=PairRateLimiter(attempts=8, window=60),
         audit=audit,
+        push=push,
     )
 
     class H(BaseHTTPRequestHandler):
@@ -280,6 +300,11 @@ def make_server(
                     "capabilities": MOBILE_CAPABILITIES,
                     "execution_mutations": False,
                     "upstream_ok": upstream_ok,
+                    "notifications": {
+                        **self.ctx.push.snapshot(),
+                        "callback_failures": self.ctx.cache.callback_failures,
+                        "last_callback_error": self.ctx.cache.last_callback_error,
+                    },
                 })
 
             try:

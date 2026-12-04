@@ -969,7 +969,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return request_failure()
 
         @app.get("/v1/work")
-        async def command_list_work(request: Request, limit: int = 30):
+        def command_list_work(request: Request, limit: int = 30):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -998,7 +998,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return request_failure()
 
         @app.get("/v1/work/{work_id}")
-        async def command_get_work(work_id: str, request: Request):
+        def command_get_work(work_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1172,7 +1172,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return command_not_found()
 
         @app.get("/v1/work/{work_id}/incidents")
-        async def read_incident(work_id: str, request: Request):
+        def read_incident(work_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()
@@ -1268,7 +1268,7 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                 return command_not_found()
 
         @app.get("/v1/work/{work_id}/councils/{council_id}")
-        async def council_view(work_id: str, council_id: str, request: Request):
+        def council_view(work_id: str, council_id: str, request: Request):
             actor = command_actor(request)
             if actor is None:
                 return auth_failure()

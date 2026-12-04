@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import sqlite3
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
@@ -278,29 +279,37 @@ def attention_score(event: IntelligenceEvent | Mapping[str, Any]) -> float:
 class IntelligenceFabric:
     """Append-only SQLite journal and deterministic projections for intelligence events.
 
-    The connection is thread-affine: sqlite3 refuses use from another thread
-    unless check_same_thread=False is passed. The gateway builds one fabric on
-    the event-loop thread, so a handler that reads it must stay ``async``.
-    Declaring such a route ``def`` moves it to Starlette's worker threadpool
-    and every query then raises ProgrammingError.
+    Safe to share across threads: the connection is opened with
+    ``check_same_thread=False`` and every statement runs under one re-entrant
+    lock, so a FastAPI route may be declared ``def`` and Starlette's worker
+    threadpool can query the fabric the event loop built. A connection passed
+    in by the caller keeps its own thread policy -- open it with
+    ``check_same_thread=False`` if worker threads will use it.
     """
 
     def __init__(self, path_or_connection: str | sqlite3.Connection = ":memory:") -> None:
+        # One re-entrant lock guards the whole connection: sqlite3 connections
+        # are not safe to interleave across threads, and a worker-thread route
+        # must be able to use the fabric the event loop built.
+        self._lock = threading.RLock()
         if isinstance(path_or_connection, sqlite3.Connection):
+            # A caller-supplied connection keeps its own thread policy; open it
+            # with check_same_thread=False if workers will use this fabric.
             self._conn = path_or_connection
             self._owns_connection = False
         elif isinstance(path_or_connection, str):
-            self._conn = sqlite3.connect(path_or_connection)
+            self._conn = sqlite3.connect(path_or_connection, check_same_thread=False)
             self._owns_connection = True
         else:
             raise ValueError("path_or_connection must be a SQLite path or connection")
-        register_time_collation(self._conn)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA foreign_keys = ON")
-        self._create_schema()
+        with self._lock:
+            register_time_collation(self._conn)
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA foreign_keys = ON")
+            self._create_schema()
 
     def _create_schema(self) -> None:
-        with self._conn:
+        with self._lock, self._conn:
             self._conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS fabric_events (
@@ -357,7 +366,7 @@ class IntelligenceFabric:
         event_id = _sha256_text(envelope_json)
         score = attention_score(normalized)
 
-        with self._conn:
+        with self._lock, self._conn:
             cursor = self._conn.execute(
                 """
                 INSERT OR IGNORE INTO fabric_events(
@@ -419,17 +428,19 @@ class IntelligenceFabric:
 
     def get(self, event_id: str) -> dict[str, Any] | None:
         key = _text(event_id, "event_id", 128)
-        row = self._conn.execute("SELECT * FROM fabric_events WHERE event_id = ?", (key,)).fetchone()
-        return None if row is None else self._record(row)
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM fabric_events WHERE event_id = ?", (key,)).fetchone()
+            return None if row is None else self._record(row)
 
     def replay(self, *, after_sequence: int = 0, limit: int = 100) -> list[dict[str, Any]]:
         after_sequence = _nonnegative_int(after_sequence, "after_sequence")
         limit = _limit(limit)
-        rows = self._conn.execute(
-            "SELECT * FROM fabric_events WHERE sequence > ? ORDER BY sequence ASC LIMIT ?",
-            (after_sequence, limit),
-        ).fetchall()
-        return [self._record(row) for row in rows]
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM fabric_events WHERE sequence > ? ORDER BY sequence ASC LIMIT ?",
+                (after_sequence, limit),
+            ).fetchall()
+            return [self._record(row) for row in rows]
 
     def query(
         self,
@@ -501,8 +512,9 @@ class IntelligenceFabric:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY e.sequence ASC LIMIT ?"
         params.append(limit)
-        rows = self._conn.execute(sql, params).fetchall()
-        return [self._record(row) for row in rows]
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            return [self._record(row) for row in rows]
 
     def thread(self, thread_key: str, *, limit: int = 100) -> list[dict[str, Any]]:
         return self.query(thread_key=_text(thread_key, "thread_key", 240), limit=limit)
@@ -535,12 +547,14 @@ class IntelligenceFabric:
             + " ORDER BY e.attention_score DESC, e.received_at COLLATE ICARUS_TIME DESC, e.sequence DESC LIMIT ?"
         )
         params.append(limit)
-        rows = self._conn.execute(sql, params).fetchall()
-        return [self._record(row) for row in rows]
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            return [self._record(row) for row in rows]
 
     def close(self) -> None:
-        if self._owns_connection:
-            self._conn.close()
+        with self._lock:
+            if self._owns_connection:
+                self._conn.close()
 
     def __enter__(self) -> "IntelligenceFabric":
         return self

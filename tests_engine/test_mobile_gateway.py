@@ -10,8 +10,8 @@ import pytest
 from icarus_mobile_gateway.audit import GatewayAuditLog
 from icarus_mobile_gateway.auth import AuthError, SessionSigner
 from icarus_mobile_gateway.proxy import UpstreamClient, UpstreamError
-from icarus_mobile_gateway.push import system_alerts, validate_push_token
-from icarus_mobile_gateway.server import make_server
+from icarus_mobile_gateway.push import PushDeliveryStats, system_alerts, validate_push_token
+from icarus_mobile_gateway.server import SnapshotCache, make_server
 from icarus_mobile_gateway.store import DeviceStore
 
 
@@ -269,6 +269,8 @@ def test_gateway_pair_refresh_read_and_revoke(tmp_path):
         assert health["api_version"] == 1
         assert health["execution_mutations"] is False
         assert "backtest" in health["capabilities"]
+        assert health["notifications"]["attempts"] == 0
+        assert health["notifications"]["callback_failures"] == 0
 
         code, denied = _request(base + "/v1/status")
         assert code == 401
@@ -372,3 +374,42 @@ def test_gateway_response_swallows_client_disconnect(tmp_path):
         assert handler.close_connection is True
     finally:
         server.server_close()
+
+
+def test_push_delivery_stats_count_failures_without_raising():
+    stats = PushDeliveryStats()
+    stats.record_success(3)
+    stats.record_failure(urllib.error.URLError("network down"))
+
+    snapshot = stats.snapshot()
+    assert snapshot["attempts"] == 2
+    assert snapshot["sent"] == 3
+    assert snapshot["failed"] == 1
+    assert "network down" in str(snapshot["last_error"])
+    assert snapshot["last_error_at"] is not None
+
+
+def test_snapshot_cache_keeps_sampling_after_a_failing_sink():
+    class ChangingUpstream:
+        def __init__(self):
+            self.count = 0
+
+        def snapshot(self):
+            self.count += 1
+            return {"cursor": f"cursor-{self.count}", "status": {"assets": []}}
+
+    def exploding_sink(_previous, _current):
+        raise RuntimeError("push exploded")
+
+    cache = SnapshotCache(ChangingUpstream(), interval=0.01, on_change=exploding_sink)
+    cache.start()
+    try:
+        deadline = time.monotonic() + 5
+        while cache.callback_failures < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert cache.callback_failures >= 2
+        assert "push exploded" in str(cache.last_callback_error)
+        # The sampler kept running after the sink raised.
+        assert str(cache.current()["cursor"]).startswith("cursor-")
+    finally:
+        cache.close()

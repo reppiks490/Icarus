@@ -21,7 +21,7 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **731 files and 194,324 lines**, with per-package
+deterministic pass over **732 files and 194,598 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
@@ -30,15 +30,15 @@ coverage printed as evidence that nothing was skipped.
 | `icarus_agent` | 3 | 0 | 80 |
 | `icarus_bridge` | 13 | 0 | 3,792 |
 | `icarus_control` | 5 | 0 | 981 |
-| `icarus_engine` | 303 | 36 | 104,391 |
+| `icarus_engine` | 303 | 36 | 104,409 |
 | `icarus_futures` | 9 | 0 | 2,752 |
-| `icarus_mobile_gateway` | 9 | 0 | 1,267 |
-| `icarus_plant` | 10 | 0 | 1,316 |
+| `icarus_mobile_gateway` | 9 | 0 | 1,333 |
+| `icarus_plant` | 10 | 0 | 1,360 |
 | `studies` | 2 | 0 | 218 |
 | `tests` | 6 | 0 | 1,179 |
-| `tests_engine` | 323 | 0 | 75,839 |
+| `tests_engine` | 324 | 0 | 75,985 |
 | `tools` | 11 | 0 | 2,235 |
-| **total** | **695** | **36** | **194,324** |
+| **total** | **696** | **36** | **194,598** |
 
 That table is the output of `--print-coverage`, not a transcription: it drifted
 twice while it was typed by hand, which is exactly what a truth contract must
@@ -90,9 +90,9 @@ safely in one change:
 
 | Rule | Current | Why it is not an error |
 |---|---:|---|
-| `silent-except` | 87 | mostly best-effort closes and retry loops; two known blind spots are named under Limits |
+| `silent-except` | 83 | mostly best-effort closes and retry loops; the two blind spots that swallowed real failures now record them |
 | `print-in-library` | 8 | stdout belongs to entry points; `__main__` guards, `main`/`cli` functions and entry-point filenames are exempt |
-| `async-without-await` | 6 | all reviewed: `start()` is awaited by the lifespan; `intelligence_stream` returns a `StreamingResponse` whose generator is async; four command routes query a thread-affine SQLite connection, so a worker thread would raise on every call |
+| `async-without-await` | 6 | all reviewed: `start()` is awaited by the lifespan; `intelligence_stream` returns a `StreamingResponse` whose generator is async; the four in `tests_engine` are async fixtures that never await |
 | `dynamic-exec` | 1 | a test executing a workflow's own inline block |
 | `missing-module-docstring` | 0 | every module now opens with a sentence saying what it owns, so the rule is enforced at zero |
 | `fstring-no-placeholder` | 0 | see below: the first measurement of this rule was wrong |
@@ -101,7 +101,7 @@ safely in one change:
 | `type-equality` | 0 | `type(x) == T` misses subclasses |
 | `eq-none` | 0 | `== None` instead of `is None` |
 
-Totals: **106 warnings, 0 errors**.
+Totals: **98 warnings, 0 errors**.
 
 One warning deserves its own note. The first measurement reported 248 dead
 `f` prefixes, and that number was wrong: CPython represents a format spec such
@@ -114,14 +114,15 @@ One category has been cleared rather than merely capped: all 45 modules that
 lacked a docstring now open with a sentence saying what they own, so that rule is
 enforced at zero and has no ledger entry left to drift.
 
-The gateway needed more care. Seven FastAPI routes declared `async` without
+The gateway needed more care. Eleven FastAPI routes declared `async` without
 awaiting anything are plain `def` now, so Starlette runs them in a worker thread
-and a blocking read no longer stalls the event loop. Four more look identical but
-cannot move: they query an `IntelligenceFabric` whose SQLite connection is
-thread-affine, and off the loop every call raises `ProgrammingError` -- which the
-command-plane suite caught. Those four stay `async`, `IntelligenceFabric` now
-documents the constraint at its class, and the ledger keeps all six visible so
-the next handler author meets the rule instead of the exception.
+and a blocking read no longer stalls the event loop. The last four could not move
+at first: they query an `IntelligenceFabric` whose SQLite connection was
+thread-affine, and off the loop every call raised `ProgrammingError` -- which the
+command-plane suite caught. Rather than leave that as a rule the next handler
+author has to remember, the fabric now opens its connection with
+`check_same_thread=False` and runs every statement under one re-entrant lock, so
+a worker thread is safe by construction and all eleven routes are `def`.
 
 The ceiling is stored in `WARN_CEILINGS`, keyed by rule *and* package. A count
 may fall without any ledger edit; the report then prints the accumulated
@@ -194,12 +195,13 @@ suppressed gate is worse than no gate.
   named `main`/`cli`, so genuine stdout writes inside library functions are the
   only thing reported.
 - `silent-except` cannot tell a deliberate `pass` from a forgotten one. Read
-  the site; the ceiling exists because that judgement is not mechanical. Two of
-  the 87 are real blind spots rather than teardown: the plant supervisor drops
-  ingest and status failures with no record at all
-  (`icarus_plant/supervisor.py:213,218,223`), and the mobile gateway drops push
-  callback failures (`icarus_mobile_gateway/server.py:100`). Naming them keeps
-  the count from reading as a clean bill of health.
+  the site; the ceiling exists because that judgement is not mechanical. The
+  two former blind spots now leave a record: the plant supervisor keeps the
+  last ingest and status-write failure in `status.json` (`failures` and
+  `degraded`), and the mobile gateway counts push attempts, sent messages and
+  failures and publishes them from `/healthz`. Those four sites are why the
+  plant and gateway ceilings fell to 5 and 9; the rest are teardown and
+  best-effort closes, reviewed one at a time.
 - When Node is unavailable, the JavaScript check reports `unavailable` rather
   than silently passing.
 
