@@ -47,6 +47,7 @@ def _blocked(blocker: str | None = None) -> dict:
         "ORDER_ROUTE_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
         "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
         "PER_CONTRACT_MARGIN_NOT_VERIFIED",
+        "MFFU_NEWS_WINDOW_AND_REQUIRED_FLATTEN_RULES_NOT_ENFORCED",
     ]
     if blocker:
         blockers.insert(0, blocker)
@@ -259,6 +260,7 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
         "FIRM_RULE_PROFILE_NOT_QUALIFIED_FOR_THIS_ACCOUNT",
         "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
         "PER_CONTRACT_MARGIN_NOT_VERIFIED",
+        "MFFU_NEWS_WINDOW_AND_REQUIRED_FLATTEN_RULES_NOT_ENFORCED",
         "MFFU_ACCOUNT_SPECIFIC_INSTRUMENT_ELIGIBILITY_NOT_VERIFIED",
     ])
     if not isinstance(account, dict):
