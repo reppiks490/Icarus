@@ -201,6 +201,21 @@ def test_engine_and_federation_inventories_are_pinned(index: dict) -> None:
         "icarus-main": "NONE",
         "icarus-owner-actions": "NONE",
     }
+    assert {node["id"]: node["repository"] for node in mesh["nodes"]} == {
+        "divine-providence": "reppiks490/divine-providence",
+        "icarus-causal-router": "reppiks490/icarus-causal-router",
+        "icarus-csv-evidence-lab": "reppiks490/icarus-csv-evidence-lab",
+        "icarus-engine": "reppiks490/Icarus-engine",
+        "icarus-main": "reppiks490/Icarus",
+        "icarus-owner-actions": "reppiks490/icarus-owner-actions",
+    }
+    assert {lane["id"]: (lane["from"], lane["to"]) for lane in mesh["lanes"]} == {
+        "assurance": ("implementation", "s5-assurance"),
+        "implementation-proposal": ("research-lab", "protected-core"),
+        "raw-evidence": ("provider-or-satellite", "evidence-fabric"),
+        "release": ("s5-assurance", "production"),
+        "research": ("evidence-fabric", "research-lab"),
+    }
     assert _invariant(index, "inventory.federation_mesh")["ok"] is True
     assert _invariant(index, "federation.authority_ceilings")["ok"] is True
 
@@ -323,6 +338,44 @@ def test_removed_gateway_session_check_is_drift(tmp_path: Path) -> None:
     assert _invariant(index, "gateway.session_enforced")["ok"] is False
 
 
+def test_route_moved_before_session_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        "            try:\n                self._session_device()",
+        "            if parsed.path == \"/v1/snapshot\":\n"
+        "                return self._json(200, {})\n"
+        "            try:\n                self._session_device()",
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "gateway.session_enforced")["ok"] is False
+
+
+def test_webhook_secret_in_comment_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_bridge/webhook.py",
+        "expected_secret=cfg.webhook_secret",
+        "expected_secret=None  # expected_secret=cfg.webhook_secret",
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "bridge.webhook_requires_secret")["ok"] is False
+
+
+def test_pairing_secret_in_comment_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        "hmac.compare_digest(supplied, self.ctx.pairing_secret)",
+        "supplied == self.ctx.pairing_secret  # hmac.compare_digest(supplied, self.ctx.pairing_secret)",
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "gateway.session_enforced")["ok"] is False
+
+
 def test_single_quoted_execution_authority_is_drift(tmp_path: Path) -> None:
     root = _copy_sources(tmp_path)
     with (root / "app.py").open("a", encoding="utf-8") as handle:
@@ -349,6 +402,19 @@ def test_raised_lane_authority_is_drift(tmp_path: Path) -> None:
     path = root / "integration/ICARUS_MESH.json"
     mesh = json.loads(path.read_text(encoding="utf-8"))
     mesh["lanes"][1]["max_authority"] = "PROPOSE"
+    path.write_text(json.dumps(mesh), encoding="utf-8")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "federation.authority_ceilings")["ok"] is False
+
+
+def test_retargeted_mesh_repository_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    path = root / "integration/ICARUS_MESH.json"
+    mesh = json.loads(path.read_text(encoding="utf-8"))
+    for node in mesh["nodes"]:
+        if node["id"] == "icarus-engine":
+            node["repository"] = "reppiks490/not-the-engine"
     path.write_text(json.dumps(mesh), encoding="utf-8")
     index = build_federation_index(root=root)
     assert index["status"] == "drift"

@@ -8,6 +8,14 @@ declared satellite mesh, and the contracts that must hold between them.
 It is diagnostic only. It never grants execution, production-decision, broker,
 provider, or deployment authority.
 
+## Scope
+
+This index covers three planes: transport surfaces, the futures asset graph, and
+the declared satellite mesh. It does **not** compile the research/Brain,
+provider-data, dashboard, or coordination-bus planes. Those stay explicit
+`evidence_requirements` with their canonical evidence paths, so a conformant
+index is a structural baseline rather than whole-system readiness.
+
 ## Why it exists
 
 ICARUS is a federation: a local paper engine, a mobile gateway (public HTTP
@@ -59,14 +67,17 @@ and pull request.
   inventory, its upstream client keeps 18 static routes, 3 prefix routes, and the
   single `/v1/backtest` → `/admin/backtest` authenticated mutation, and every
   forwarded path resolves to real engine dispatch;
-- gateway reads and mutations call `_session_device()` before dispatch, that
-  helper verifies the signed session against an active device, and pairing
-  compares the supplied secret with `hmac.compare_digest`;
+- every protected gateway route (all GETs except `/healthz`; all POSTs except
+  `/v1/pair` and `/v1/session`) is positioned after a `_session_device()` call,
+  that helper verifies the signed session against an active device, and pairing
+  calls `hmac.compare_digest` with the configured pairing secret;
 - gateway public mutations stay limited to pairing, session, notification, and
   backtest operations — no order/trade/position routes;
 - the hosted edge exposes exactly the pinned GET routes and declares
   `execution_authorized=false` / `production_decision_authorized=false`;
-- the paper bridge keeps its secret-validated `/webhook`, and the bridge MCP
+- the paper bridge keeps `/webhook` wired to
+  `parse_alert(..., expected_secret=cfg.webhook_secret)` as an AST-verified call,
+  and the bridge MCP
   keeps exactly its 85 pinned tools (including 10 required read/control tools),
   with every engine or bridge mutation targeting `/admin/` through an
   `Authorization: Bearer ENGINE_TOKEN` client;
@@ -75,9 +86,9 @@ and pull request.
 - live execution stays disabled, the asset graph covers all 32 roots, and the
   asset digest recomputes;
 - the federation mesh keeps exactly its six nodes and five lanes with pinned
-  per-node ceilings, per-lane authorities, and policy booleans; no node carries
-  cross-repository execution authority, lanes never move backwards, and the
-  RELEASE lane remains explicitly owner-gated;
+  repositories, per-node ceilings, per-lane authorities and endpoints, and
+  policy booleans; no node carries cross-repository execution authority, lanes
+  never move backwards, and the RELEASE lane remains explicitly owner-gated;
 - no surface source contains a literal `True` execution authority flag, detected
   by AST so either quote style and keyword arguments are covered;
 - the hosted edge and both mobile gateway planes import no broker or runtime

@@ -1,4 +1,4 @@
-"""Deterministic capability index for the *entire* ICARUS federation.
+"""Deterministic capability index for the transport, asset, and mesh planes of ICARUS.
 
 ``icarus_engine.system_index`` answers the futures question: which roots exist,
 which are structurally executable, and which are safe for broker paper. This
@@ -17,6 +17,11 @@ deliberately conservative:
 * execution-authority literals are detected with an AST, so quote style and
   keyword arguments cannot hide them;
 * the payload is deterministic and integrity-hashed, so any change is visible.
+
+It does not compile the research/Brain, provider-data, dashboard, or
+coordination-bus planes. Those remain explicit evidence requirements with their
+canonical evidence paths; a conformant index is a structural baseline, not
+whole-system readiness.
 
 This plane is diagnostic only. It never grants execution authority.
 """
@@ -157,6 +162,21 @@ EXPECTED_INVENTORY: dict[str, Any] = {
             "cross_revision_authority": False,
             "default_trust": "none",
             "production_mutation_from_provider": False,
+        },
+        "node_repositories": {
+            "divine-providence": "reppiks490/divine-providence",
+            "icarus-causal-router": "reppiks490/icarus-causal-router",
+            "icarus-csv-evidence-lab": "reppiks490/icarus-csv-evidence-lab",
+            "icarus-engine": "reppiks490/Icarus-engine",
+            "icarus-main": "reppiks490/Icarus",
+            "icarus-owner-actions": "reppiks490/icarus-owner-actions",
+        },
+        "lane_endpoints": {
+            "assurance": {"from": "implementation", "to": "s5-assurance"},
+            "implementation-proposal": {"from": "research-lab", "to": "protected-core"},
+            "raw-evidence": {"from": "provider-or-satellite", "to": "evidence-fabric"},
+            "release": {"from": "s5-assurance", "to": "production"},
+            "research": {"from": "evidence-fabric", "to": "research-lab"},
         },
     },
     "assets": {"futures_roots": 32},
@@ -665,8 +685,45 @@ def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
     return min(lines) if lines else None
 
 
+def _path_comparison_lines(handler: ast.AST) -> dict[str, int]:
+    """Map each ``<x>.path == "/..."`` to its earliest source line."""
+    lines: dict[str, int] = {}
+    for node in ast.walk(handler):
+        if not isinstance(node, ast.Compare):
+            continue
+        left = node.left
+        if not (isinstance(left, ast.Attribute) and left.attr == "path"):
+            continue
+        for op, comparator in zip(node.ops, node.comparators):
+            if isinstance(op, ast.Eq):
+                path = _const_str(comparator)
+                if path:
+                    lines[path] = min(lines.get(path, node.lineno), node.lineno)
+    return lines
+
+
+def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: str) -> bool:
+    if func is None:
+        return False
+    for node in ast.walk(func):
+        if not isinstance(node, ast.Call):
+            continue
+        target = node.func
+        name = target.attr if isinstance(target, ast.Attribute) else (
+            target.id if isinstance(target, ast.Name) else None
+        )
+        if name != call_name:
+            continue
+        if any(
+            isinstance(argument, ast.Attribute) and argument.attr == attribute
+            for argument in node.args
+        ):
+            return True
+    return False
+
+
 def _gateway_auth(text: str) -> dict[str, bool]:
-    """Prove the gateway still authenticates before it serves or mutates."""
+    """Prove every protected gateway route sits behind session validation."""
     tree = _parse(text)
     get_handlers = _functions(tree, "do_GET")
     post_handlers = _functions(tree, "do_POST")
@@ -676,19 +733,25 @@ def _gateway_auth(text: str) -> dict[str, bool]:
     session_handler = session_handlers[0] if session_handlers else None
 
     session_get = _call_min_line(get_handler, {"_session_device"}) if get_handler else None
-    forward_get = _call_min_line(get_handler, {"mobile_get"}) if get_handler else None
     session_post = _call_min_line(post_handler, {"_session_device"}) if post_handler else None
-    forward_post = _call_min_line(post_handler, {"mobile_post"}) if post_handler else None
+    get_routes = _path_comparison_lines(get_handler) if get_handler else {}
+    post_routes = _path_comparison_lines(post_handler) if post_handler else {}
 
-    post_source = ast.get_source_segment(text, post_handler) if post_handler is not None else None
-    post_source = post_source or ""
+    get_protected = {path: line for path, line in get_routes.items() if path != "/healthz"}
+    post_protected = {
+        path: line
+        for path, line in post_routes.items()
+        if path not in {"/v1/pair", "/v1/session"}
+    }
     return {
-        "get_requires_session": bool(session_get and forward_get and session_get < forward_get),
-        "post_requires_session": bool(
-            session_post and forward_post and session_post < forward_post
-        ),
-        "pair_secret_compared": (
-            "pairing_secret" in post_source and "compare_digest" in post_source
+        "get_requires_session": bool(session_get)
+        and bool(get_protected)
+        and all(session_get < line for line in get_protected.values()),
+        "post_requires_session": bool(session_post)
+        and bool(post_protected)
+        and all(session_post < line for line in post_protected.values()),
+        "pair_secret_compared": _call_has_attribute_arg(
+            post_handler, "compare_digest", "pairing_secret"
         ),
         "session_verifies_signer": bool(
             session_handler is not None
@@ -696,6 +759,28 @@ def _gateway_auth(text: str) -> dict[str, bool]:
             and _call_min_line(session_handler, {"active"}) is not None
         ),
     }
+
+
+def _webhook_secret_wired(text: str) -> bool:
+    """Require parse_alert(..., expected_secret=cfg.webhook_secret) as a real call."""
+    tree = _parse(text)
+    if tree is None:
+        return False
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else (
+            node.func.id if isinstance(node.func, ast.Name) else None
+        )
+        if name != "parse_alert":
+            continue
+        for keyword in node.keywords:
+            if keyword.arg != "expected_secret":
+                continue
+            value = keyword.value
+            if isinstance(value, ast.Attribute) and value.attr == "webhook_secret":
+                return True
+    return False
 
 
 def _uses_name(node: ast.AST, name: str) -> bool:
@@ -944,7 +1029,12 @@ def _build_invariants(
     )
 
     node_ceilings = {str(node["id"]): str(node["authority_ceiling"]) for node in mesh.get("nodes") or []}
+    node_repositories = {str(node["id"]): str(node["repository"]) for node in mesh.get("nodes") or []}
     lane_authorities = {str(lane["id"]): str(lane["max_authority"]) for lane in mesh.get("lanes") or []}
+    lane_endpoints = {
+        str(lane["id"]): {"from": str(lane["from"]), "to": str(lane["to"])}
+        for lane in mesh.get("lanes") or []
+    }
     mesh_policy = mesh.get("policy") if isinstance(mesh.get("policy"), dict) else {}
     policy_ok = all(
         mesh_policy.get(key) == value
@@ -952,7 +1042,9 @@ def _build_invariants(
     )
     ceilings_ok = (
         node_ceilings == mesh_expected["node_ceilings"]
+        and node_repositories == mesh_expected["node_repositories"]
         and lane_authorities == mesh_expected["lane_authorities"]
+        and lane_endpoints == mesh_expected["lane_endpoints"]
         and policy_ok
     )
     invariants.append(
@@ -1049,11 +1141,7 @@ def _build_invariants(
     bridge_post = _path_set(
         [row for row in surfaces.get("paper-bridge", {}).get("routes", []) if row.get("method") == "POST"]
     )
-    webhook_guarded = (
-        "/webhook" in bridge_post
-        and "webhook_secret" in bridge_text
-        and "expected_secret=cfg.webhook_secret" in bridge_text
-    )
+    webhook_guarded = "/webhook" in bridge_post and _webhook_secret_wired(bridge_text)
     invariants.append(
         _invariant(
             "bridge.webhook_requires_secret",
