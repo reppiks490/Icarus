@@ -7,6 +7,8 @@ margin and order/fill reconciliation remain separate requirements.
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import math
 import re
 
@@ -184,6 +186,31 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     }
 
 
+def _mffu_session_open(timestamp: float) -> bool | None:
+    """Check the published Sun 18:00–Fri 16:10 America/New_York window.
+
+    Return None when the timestamp cannot be interpreted; this preflight does
+    not model holiday-specific schedules.
+    """
+    try:
+        local = datetime.fromtimestamp(float(timestamp), ZoneInfo("America/New_York"))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+    seconds = (
+        local.hour * 3600 + local.minute * 60 + local.second
+        + local.microsecond / 1_000_000
+    )
+    close = 16 * 3600 + 10 * 60
+    reopen = 18 * 3600
+    if local.weekday() == 5:  # Saturday
+        return False
+    if local.weekday() == 6:  # Sunday
+        return seconds >= reopen
+    if local.weekday() == 4:  # Friday
+        return seconds < close
+    return seconds < close or seconds >= reopen
+
+
 def _root(symbol: object) -> str | None:
     if not isinstance(symbol, str) or not symbol.strip():
         return None
@@ -266,6 +293,12 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
             quantity = 0
         if side is None:
             blockers.append("EXPLICIT_ORDER_SIDE_REQUIRED")
+
+    session_open = _mffu_session_open(now)
+    if session_open is None:
+        blockers.append("MFFU_SESSION_TIME_UNVERIFIABLE")
+    elif not session_open:
+        blockers.append("MFFU_GENERAL_TRADING_WINDOW_CLOSED")
 
     projected = {"mini_equivalent": None, "micro_metal_contracts": None, "by_root": {}}
     if limits is not None and root is not None and quantity > 0:
