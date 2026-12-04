@@ -80,6 +80,7 @@ class SnapshotCache:
     def _run(self) -> None:
         failures = 0
         error_payload = None
+        outages = 0
         while not self._stop.is_set():
             try:
                 payload = self.upstream.snapshot()
@@ -90,8 +91,13 @@ class SnapshotCache:
             except Exception:
                 failures = min(failures + 1, 8)
                 if error_payload is None:
+                    # The clock alone is not unique: on Windows monotonic_ns()
+                    # is millisecond-granular, so two outages in one tick would
+                    # share a cursor and a long-polling client would miss the
+                    # second. The outage ordinal makes every new outage distinct.
+                    outages += 1
                     error_payload = {
-                        "cursor": "error-" + str(time.monotonic_ns()),
+                        "cursor": f"error-{time.monotonic_ns()}-{outages}",
                         "generated_at": time.time(),
                         "error": "engine snapshot unavailable",
                     }
