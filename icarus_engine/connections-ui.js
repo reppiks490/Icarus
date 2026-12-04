@@ -328,6 +328,7 @@
         rows.push('Maximum loss: $'+limits.max_loss_usd+' ('+limits.drawdown_type+'). Daily loss: '+(limits.daily_loss_usd==null||limits.daily_loss_usd===0?'none published':('$'+limits.daily_loss_usd+' '+limits.daily_loss_behavior))+'.');
         rows.push('Position caps: '+limits.max_minis+' minis / '+limits.max_micros+' micros; combined '+limits.max_combined_mini_equivalent+' mini-equivalent; MBT counts as a mini.');
         rows.push('Tier 1 news: '+(limits.tier1_news_allowed?'allowed for this stage':'prohibited for this stage')+'; all news requires flat positions and orders 2 minutes before and after.');
+        rows.push('News enforcement: no live MFFU release calendar or auto-flatten route is active; proposal preflight blocks until these controls are verified.');
         rows.push('Published futures list (public preview): '+limits.publicly_tradeable_instruments.join(', ')+'.');
         rows.push('Currently restricted products: '+limits.restricted_instruments.join(', ')+'. Micro metals total cap: '+limits.micro_metal_total_cap+'.');
         rows.push('General trading window: '+limits.session_start+'–'+limits.session_end+' '+limits.session_timezone+'.');
