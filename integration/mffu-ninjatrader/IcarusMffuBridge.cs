@@ -21,6 +21,11 @@ namespace NinjaTrader.NinjaScript.AddOns
         private Thread worker;
         private volatile bool stopping;
         private string baseUrl, pairingCode, accountName, bridgeToken, lastErrorMessage;
+        private readonly object lifecycleLock = new object();
+        private readonly Queue<string> lifecycleEvents = new Queue<string>();
+        private const int MaxLifecycleEvents = 512;
+        private Account subscribedAccount;
+        private bool lifecycleReadbackFault;
 
         protected override void OnStateChange()
         {
@@ -34,6 +39,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             else if (State == State.Terminated)
             {
                 stopping = true;
+                SetSubscribedAccount(null);
                 if (worker != null && worker.IsAlive) worker.Join(1500);
                 worker = null; bridgeToken = null;
             }
@@ -84,8 +90,17 @@ namespace NinjaTrader.NinjaScript.AddOns
                             a.Connection.Options!=null&&String.Equals(a.Connection.Options.Name,"My NinjaTrader",StringComparison.OrdinalIgnoreCase)).ToList();
                         if(candidates.Count==1) account=candidates[0];
                     }
-                    if(account!=null) SendSnapshot(account);
-                    Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken); // server remains order-blocked
+                    SetSubscribedAccount(account);
+                    bool snapshotConnected=false;
+                    if(account!=null) snapshotConnected=SendSnapshot(account);
+                    if(HasLifecycleReadbackFault())
+                    {
+                        stopping=true; SetSubscribedAccount(null);
+                        NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: order/execution readback encountered a gap or queue overflow; reload only after reviewing the account session and pairing a fresh code.",PrintTo.OutputTab1);
+                        break;
+                    }
+                    if(snapshotConnected) FlushLifecycleEvents();
+                    Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken); // always returns no orders
                     lastErrorMessage=null;
                 }
                 catch(Exception ex)
@@ -121,7 +136,125 @@ namespace NinjaTrader.NinjaScript.AddOns
             File.WriteAllLines(ConfigPath,lines);
         }
 
-        private void SendSnapshot(Account a)
+        private void SetSubscribedAccount(Account next)
+        {
+            lock(lifecycleLock)
+            {
+                if(Object.ReferenceEquals(subscribedAccount,next)) return;
+                if(subscribedAccount!=null)
+                {
+                    subscribedAccount.OrderUpdate -= OnOrderUpdate;
+                    subscribedAccount.ExecutionUpdate -= OnExecutionUpdate;
+                    if(!stopping) lifecycleReadbackFault=true;
+                }
+                subscribedAccount=next;
+                if(subscribedAccount!=null)
+                {
+                    subscribedAccount.OrderUpdate += OnOrderUpdate;
+                    subscribedAccount.ExecutionUpdate += OnExecutionUpdate;
+                }
+            }
+        }
+
+        private bool HasLifecycleReadbackFault()
+        {
+            lock(lifecycleLock) return lifecycleReadbackFault;
+        }
+
+        private void MarkLifecycleReadbackFault()
+        {
+            lock(lifecycleLock) lifecycleReadbackFault=true;
+        }
+
+        private void EnqueueLifecycleEvent(Account source,string json)
+        {
+            lock(lifecycleLock)
+            {
+                if(!Object.ReferenceEquals(source,subscribedAccount) || lifecycleReadbackFault) return;
+                if(lifecycleEvents.Count>=MaxLifecycleEvents)
+                {
+                    lifecycleReadbackFault=true;
+                    return;
+                }
+                lifecycleEvents.Enqueue(json);
+            }
+        }
+
+        private void OnOrderUpdate(object sender,OrderEventArgs e)
+        {
+            Account source=sender as Account;
+            if(source==null||e==null||e.Order==null) return;
+            Order o=e.Order;
+            if(o.Instrument==null) { MarkLifecycleReadbackFault(); return; }
+            int quantity=e.Quantity, filled=e.Filled;
+            if(quantity<=0||filled<0||filled>quantity) { MarkLifecycleReadbackFault(); return; }
+            string json="{\"schema_version\":\"icarus.mffu-ninjatrader-event/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
+                ",\"kind\":\"ORDER_UPDATE\",\"account_name\":"+Quote(source.Name)+",\"instrument\":"+Quote(o.Instrument.FullName)+
+                ",\"order_id\":"+OptionalQuote(o.OrderId)+",\"execution_id\":null,\"observed_at_utc\":"+
+                Quote(DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture))+",\"order_state\":"+OptionalQuote(e.OrderState.ToString())+
+                ",\"action\":"+OptionalQuote(o.OrderAction.ToString())+",\"order_type\":"+OptionalQuote(o.OrderType.ToString())+
+                ",\"quantity\":"+quantity.ToString(CultureInfo.InvariantCulture)+",\"filled\":"+filled.ToString(CultureInfo.InvariantCulture)+
+                ",\"execution_quantity\":null,\"price\":null,\"average_fill_price\":"+Num(e.AverageFillPrice)+
+                ",\"limit_price\":"+Num(o.LimitPrice)+",\"stop_price\":"+Num(o.StopPrice)+"}";
+            EnqueueLifecycleEvent(source,json);
+        }
+
+        private void OnExecutionUpdate(object sender,ExecutionEventArgs e)
+        {
+            Account source=sender as Account;
+            if(source==null||e==null||e.Execution==null) return;
+            Execution x=e.Execution;
+            if(x.Instrument==null||e.Quantity<=0||Double.IsNaN(e.Price)||Double.IsInfinity(e.Price)||
+               String.IsNullOrWhiteSpace(x.ExecutionId))
+            { MarkLifecycleReadbackFault(); return; }
+            Order o=x.Order;
+            int quantity=o!=null&&o.Quantity>0?o.Quantity:e.Quantity;
+            int filled=o!=null?o.Filled:e.Quantity;
+            if(quantity<=0||filled<e.Quantity||filled>quantity) { MarkLifecycleReadbackFault(); return; }
+            string orderId=!String.IsNullOrWhiteSpace(x.OrderId)?x.OrderId:(o==null?null:o.OrderId);
+            string json="{\"schema_version\":\"icarus.mffu-ninjatrader-event/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
+                ",\"kind\":\"EXECUTION_UPDATE\",\"account_name\":"+Quote(source.Name)+",\"instrument\":"+Quote(x.Instrument.FullName)+
+                ",\"order_id\":"+OptionalQuote(orderId)+",\"execution_id\":"+Quote(x.ExecutionId)+",\"observed_at_utc\":"+
+                Quote(DateTime.UtcNow.ToString("o",CultureInfo.InvariantCulture))+",\"order_state\":"+
+                OptionalQuote(o==null?null:o.OrderState.ToString())+",\"action\":"+OptionalQuote(o==null?null:o.OrderAction.ToString())+
+                ",\"order_type\":"+OptionalQuote(o==null?null:o.OrderType.ToString())+
+                ",\"quantity\":"+quantity.ToString(CultureInfo.InvariantCulture)+",\"filled\":"+filled.ToString(CultureInfo.InvariantCulture)+
+                ",\"execution_quantity\":"+e.Quantity.ToString(CultureInfo.InvariantCulture)+",\"price\":"+Num(e.Price)+
+                ",\"average_fill_price\":"+Num(o==null?e.Price:o.AverageFillPrice)+
+                ",\"limit_price\":"+Num(o==null?Double.NaN:o.LimitPrice)+",\"stop_price\":"+Num(o==null?Double.NaN:o.StopPrice)+"}";
+            EnqueueLifecycleEvent(source,json);
+        }
+
+        private void FlushLifecycleEvents()
+        {
+            while(true)
+            {
+                string json;
+                lock(lifecycleLock)
+                {
+                    if(lifecycleReadbackFault) throw new InvalidDataException("Order/execution readback queue is no longer trustworthy.");
+                    if(lifecycleEvents.Count==0) return;
+                    json=lifecycleEvents.Peek();
+                }
+                string reply=Call("POST",baseUrl+"/api/mffu-bridge/event",json,bridgeToken);
+                bool authorizedFalse=Regex.IsMatch(reply,"\\\"execution_authorized\\\"\\s*:\\s*false");
+                bool accepted=Regex.IsMatch(reply,"\\\"accepted\\\"\\s*:\\s*true");
+                bool duplicate=Regex.IsMatch(reply,"\\\"duplicate\\\"\\s*:\\s*true");
+                if(!authorizedFalse||(!accepted&&!duplicate))
+                    throw new InvalidDataException("NinjaTrader lifecycle event was not acknowledged as readback-only.");
+                lock(lifecycleLock)
+                {
+                    if(lifecycleEvents.Count==0||lifecycleEvents.Peek()!=json)
+                    {
+                        lifecycleReadbackFault=true;
+                        throw new InvalidDataException("Order/execution readback queue order changed unexpectedly.");
+                    }
+                    lifecycleEvents.Dequeue();
+                }
+            }
+        }
+
+        private bool SendSnapshot(Account a)
         {
             bool connected=a.Connection!=null&&a.Connection.Status==ConnectionStatus.Connected;
             var positions=new List<string>(); lock(a.Positions) foreach(Position p in a.Positions)
@@ -141,7 +274,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                 ",\"excess_initial_margin\":"+Item(a,AccountItem.ExcessInitialMargin)+",\"excess_maintenance_margin\":"+Item(a,AccountItem.ExcessMaintenanceMargin)+
                 ",\"excess_intraday_margin\":"+Item(a,AccountItem.ExcessIntradayMargin)+",\"positions\":["+String.Join(",",positions)+"],\"open_orders\":["+String.Join(",",orders)+"]}";
             Call("POST",baseUrl+"/api/mffu-bridge/snapshot",json,bridgeToken);
+            return connected;
         }
+
+        private static string OptionalQuote(string value)
+        { return String.IsNullOrWhiteSpace(value)?"null":Quote(value); }
 
         private static string Item(Account a,AccountItem item)
         {
