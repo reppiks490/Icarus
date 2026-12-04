@@ -8,18 +8,25 @@ from icarus_engine import subsystem_realization as realization
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_every_registered_subsystem_has_a_realization_status():
+def _registered_ids() -> set[str]:
+    return {str(item["id"]) for item in brain.SUBSYSTEMS}
+
+
+def test_every_registered_subsystem_is_classified():
+    evidence_ids = set(realization.EVIDENCE)
+    reason_ids = set(realization.REGISTRY_ONLY_REASONS)
+    assert evidence_ids | reason_ids == _registered_ids()
+    assert evidence_ids & reason_ids == set()
+
     audit = realization.audit_realization(ROOT)
     assert audit["subsystem_count"] == len(brain.SUBSYSTEMS)
-    assert {row["id"] for row in audit["rows"]} == {
-        str(item["id"]) for item in brain.SUBSYSTEMS
-    }
+    assert {row["id"] for row in audit["rows"]} == _registered_ids()
     assert audit["counts"]["unexplained"] == 0
     assert audit["execution_authorized"] is False
     assert audit["production_decision_authorized"] is False
 
 
-def test_committed_baseline_matches_the_live_fabric():
+def test_committed_manifest_is_conformant():
     result = realization.check_realization(ROOT)
     assert result["conformant"] is True, result["drift"]
     assert result["subsystem_count"] == len(brain.SUBSYSTEMS)
@@ -33,126 +40,96 @@ def test_audit_is_deterministic():
     assert first["rows"] == second["rows"]
 
 
-def test_baseline_pins_every_status_and_test_evidence():
+def test_referenced_rows_name_existing_modules_and_tests():
     audit = realization.audit_realization(ROOT)
-    baseline = realization.load_baseline()
-    assert baseline["subsystem_count"] == audit["subsystem_count"]
-    assert set(baseline["statuses"]) == {row["id"] for row in audit["rows"]}
-    assert set(baseline["test_evidence"]) == set(baseline["statuses"])
-    for row in audit["rows"]:
-        assert baseline["statuses"][row["id"]] == row["status"]
-        assert baseline["test_evidence"][row["id"]] == row["test_evidence"]
+    referenced = [row for row in audit["rows"] if row["status"] == realization.REFERENCED]
+    assert referenced
+    for row in referenced:
+        assert row["implementation_paths"], row["id"]
+        assert row["reason"] == ""
+        for relative in [*row["implementation_paths"], *row["test_paths"]]:
+            assert (ROOT / relative).exists(), f"{row['id']} evidence missing: {relative}"
+        assert row["test_evidence"] is bool(row["test_paths"])
 
 
-def test_registry_only_declarations_are_explained_and_unimplemented():
+def test_registry_only_rows_have_reasons_and_no_evidence():
     audit = realization.audit_realization(ROOT)
-    rows = {row["id"]: row for row in audit["rows"]}
-    registry_only = {
-        subsystem_id
-        for subsystem_id, row in rows.items()
-        if row["status"] == realization.REGISTRY_ONLY
-    }
-    assert registry_only == set(realization.REGISTRY_ONLY_REASONS)
-    for subsystem_id in registry_only:
-        assert rows[subsystem_id]["reason"].strip()
-        assert rows[subsystem_id]["implementation_paths"] == []
+    registry_only = [
+        row for row in audit["rows"] if row["status"] == realization.REGISTRY_ONLY
+    ]
+    assert registry_only
+    for row in registry_only:
+        assert row["reason"].strip(), row["id"]
+        assert row["implementation_paths"] == []
+        assert row["test_paths"] == []
+        assert row["test_evidence"] is False
 
 
-def test_local_overrides_point_at_existing_evidence():
-    registered = {str(item["id"]) for item in brain.SUBSYSTEMS}
-    for subsystem_id, override in realization.LOCAL_OVERRIDES.items():
-        assert subsystem_id in registered
-        for relative in [*override["modules"], *override["tests"]]:
-            assert (ROOT / relative).exists(), f"{subsystem_id} evidence missing: {relative}"
-
-
-def test_references_do_not_match_inside_larger_words():
-    # "ml" must not be satisfied by "html"; "data" must not be satisfied by "metadata".
-    assert realization._pattern("ml").search("html") is None
-    assert realization._pattern("data").search("metadata") is None
-    assert realization._pattern("apex-omega").search("apex-omega") is not None
-    assert realization._pattern("apex-omega").search("apex_omega") is None
-
-
-def test_unknown_subsystem_is_unexplained():
-    audit = realization.audit_realization(
-        ROOT,
-        subsystems=[
-            {"id": "phantom-fixture", "title": "PHANTOM", "owner": "test", "job": ""}
-        ],
+def test_common_words_are_not_used_as_evidence():
+    assert realization.EVIDENCE["data"]["modules"] == (
+        "icarus_engine/corpus.py",
+        "icarus_engine/market_sources.py",
     )
-    assert audit["rows"][0]["status"] == realization.UNEXPLAINED
-    assert audit["counts"]["unexplained"] == 1
+    assert realization.EVIDENCE["ml"]["modules"] == ("icarus_engine/trainers",)
+    for entry in realization.EVIDENCE.values():
+        for relative in entry["modules"]:
+            assert not relative.endswith("brain.py")
+            assert not relative.endswith("brain_sync.py")
 
 
-def test_check_reports_unexplained_and_status_drift(monkeypatch):
-    fake_audit = {
-        "subsystem_count": 1,
-        "counts": {
-            "referenced": 0,
-            "registry_only": 0,
-            "unexplained": 1,
-            "referenced_without_test": 0,
-        },
-        "rows": [
-            {
-                "id": "phantom-fixture",
-                "title": "PHANTOM",
-                "owner": "test",
-                "status": realization.UNEXPLAINED,
-                "implementation_paths": [],
-                "test_paths": [],
-                "test_evidence": False,
-                "reason": "",
-            }
-        ],
-        "audit_sha256": "0" * 64,
+def test_check_reports_missing_evidence_path():
+    evidence = dict(realization.EVIDENCE)
+    evidence["aether"] = {
+        "modules": ("icarus_engine/does-not-exist.py",),
+        "tests": (),
     }
-    monkeypatch.setattr(realization, "audit_realization", lambda root=".": fake_audit)
-    baseline = {
-        "schema_version": realization.BASELINE_SCHEMA_VERSION,
-        "subsystem_count": 1,
-        "statuses": {"phantom-fixture": realization.REFERENCED},
-        "test_evidence": {"phantom-fixture": False},
-        "registry_only_reasons": {},
-    }
-    result = realization.check_realization(ROOT, baseline=baseline)
+    result = realization.check_realization(ROOT, evidence=evidence)
     assert result["conformant"] is False
-    assert any("realization changed" in item for item in result["drift"])
-    assert any("no local evidence" in item for item in result["drift"])
+    assert any("evidence path missing" in item for item in result["drift"])
 
 
-def test_check_requires_reason_for_registry_only(monkeypatch):
-    fake_audit = {
-        "subsystem_count": 1,
-        "counts": {
-            "referenced": 0,
-            "registry_only": 1,
-            "unexplained": 0,
-            "referenced_without_test": 0,
-        },
-        "rows": [
-            {
-                "id": "phantom-fixture",
-                "title": "PHANTOM",
-                "owner": "test",
-                "status": realization.REGISTRY_ONLY,
-                "implementation_paths": [],
-                "test_paths": [],
-                "test_evidence": False,
-                "reason": "",
-            }
-        ],
-        "audit_sha256": "0" * 64,
-    }
-    monkeypatch.setattr(realization, "audit_realization", lambda root=".": fake_audit)
-    baseline = {
-        "schema_version": realization.BASELINE_SCHEMA_VERSION,
-        "subsystem_count": 1,
-        "statuses": {"phantom-fixture": realization.REGISTRY_ONLY},
-        "test_evidence": {"phantom-fixture": False},
-        "registry_only_reasons": {},
-    }
-    result = realization.check_realization(ROOT, baseline=baseline)
+def test_check_reports_unclassified_subsystem():
+    evidence = dict(realization.EVIDENCE)
+    evidence.pop("aether")
+    result = realization.check_realization(ROOT, evidence=evidence)
     assert result["conformant"] is False
-    assert any("registry-only status requires a reason" in item for item in result["drift"])
+    assert any("aether: no local evidence" in item for item in result["drift"])
+
+
+def test_check_rejects_both_evidence_and_reason():
+    evidence = dict(realization.EVIDENCE)
+    evidence["athena"] = {
+        "modules": ("icarus_engine/brain.py",),
+        "tests": (),
+    }
+    result = realization.check_realization(ROOT, evidence=evidence)
+    assert result["conformant"] is False
+    assert any(
+        "athena: has both local evidence and a registry-only reason" in item
+        for item in result["drift"]
+    )
+
+
+def test_check_requires_registry_only_reason():
+    evidence = dict(realization.EVIDENCE)
+    evidence.pop("aether")
+    reasons = dict(realization.REGISTRY_ONLY_REASONS)
+    reasons["aether"] = "   "
+    result = realization.check_realization(ROOT, evidence=evidence, reasons=reasons)
+    assert result["conformant"] is False
+    assert any("aether: registry-only status requires a reason" in item for item in result["drift"])
+
+
+def test_contract_and_summary_match_the_audit():
+    audit = realization.audit_realization(ROOT)
+    contract = realization.realization_contract()
+    summary = realization.realization_summary()
+    assert set(contract) == _registered_ids()
+    assert summary["available"] is True
+    assert summary["referenced"] == audit["counts"]["referenced"]
+    assert summary["registry_only"] == audit["counts"]["registry_only"]
+    assert summary["referenced_without_test"] == audit["counts"]["referenced_without_test"]
+    for subsystem_id, row in contract.items():
+        assert row["status"] in {realization.REFERENCED, realization.REGISTRY_ONLY}
+        assert isinstance(row["test_evidence"], bool)
+        assert subsystem_id in _registered_ids()

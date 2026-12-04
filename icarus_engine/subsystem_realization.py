@@ -2,22 +2,24 @@
 
 The adaptive brain registers *research* subsystems. Registration is a claim about
 the research fabric, not evidence that a local implementation or test exists.
-This module makes that distinction explicit, deterministic and CI-checkable.
+This module records, per registered subsystem, which local paths represent it.
+The manifest is reviewed code, not a heuristic scan: every path below is checked
+to exist, and every registered subsystem must have either evidence or a written
+registry-only reason.
 
-Statuses per registered subsystem:
+Statuses:
 
 ``REFERENCED``
-    At least one local module references the subsystem, or an explicit override
-    names its canonical module(s) and tests. A reference is not proof of a
-    complete implementation, so test evidence is recorded separately.
+    One or more named local modules represent the subsystem. A reference is not
+    proof of a complete implementation, so test evidence is recorded separately.
 
 ``REGISTRY_ONLY``
-    No local module/test evidence exists; the declaration is recorded with a
-    reason and remains research-only. Federated implementation is not claimed.
+    No local module/test evidence. The declaration stays in the fabric with a
+    written reason; no runtime implementation is claimed.
 
 ``UNEXPLAINED``
-    Registered with neither local evidence nor a declared reason. This is drift
-    and fails ``--check``.
+    Registered with neither evidence nor a declared reason. This is drift and
+    fails ``--check``.
 
 Nothing here grants execution or production-decision authority.
 """
@@ -26,49 +28,238 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
-SCHEMA_VERSION = "icarus-subsystem-realization-v1"
-BASELINE_SCHEMA_VERSION = "icarus-subsystem-realization-baseline-v1"
-BASELINE_NAME = "subsystem_realization_baseline.json"
+SCHEMA_VERSION = "icarus-subsystem-realization-v2"
 
 REFERENCED = "REFERENCED"
 REGISTRY_ONLY = "REGISTRY_ONLY"
 UNEXPLAINED = "UNEXPLAINED"
 
-_EXCLUDED_IMPLEMENTATION_FILES = frozenset(
-    {"brain.py", "brain_sync.py", "subsystem_realization.py"}
-)
-_MAX_EVIDENCE_PATHS = 8
-
-# Subsystems whose ids do not appear verbatim in their implementation. These are
-# deliberately explicit: a reviewer must be able to see why the mapping is valid.
-LOCAL_OVERRIDES: Mapping[str, Mapping[str, Sequence[str]]] = {
+# Reviewed evidence manifest: subsystem id -> local module paths and tests that
+# intentionally represent it. Paths are repository-relative and validated by
+# ``--check``. Contract-level agents point at the contract/faculty module that
+# defines them, not at incidental mentions elsewhere.
+EVIDENCE: Mapping[str, Mapping[str, Sequence[str]]] = {
+    "aether": {
+        "modules": ("icarus_engine/pantheon/aether.py",),
+        "tests": ("tests_engine/test_pantheon_aether.py",),
+    },
+    "aion": {
+        "modules": ("icarus_engine/native_subsystems/_divine/aion",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "ananke": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
     "apex-omega": {
         "modules": ("icarus_engine/apex",),
         "tests": ("tests_engine/test_apex_kernel.py",),
     },
+    "aporia": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "archon": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "ascendancy-contribution": {
+        "modules": ("icarus_engine/ascendancy/contribution.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-evaluator": {
+        "modules": ("icarus_engine/ascendancy/evaluator.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-foundry": {
+        "modules": ("icarus_engine/ascendancy/foundry.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-governor": {
+        "modules": ("icarus_engine/ascendancy/governor.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-invention": {
+        "modules": ("icarus_engine/ascendancy/invention.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-mechanisms": {
+        "modules": ("icarus_engine/ascendancy/mechanisms.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-unknowns": {
+        "modules": ("icarus_engine/ascendancy/unknowns.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "ascendancy-work-orders": {
+        "modules": ("icarus_engine/ascendancy/work_orders.py",),
+        "tests": ("tests_engine/test_ascendancy_brain.py",),
+    },
+    "atlas": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "autognosis": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "axiom": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
     "capability-orchestrator": {
         "modules": ("icarus_engine/ascendancy/capabilities.py",),
         "tests": ("tests_engine/test_ascendancy_capabilities.py",),
+    },
+    "csv-evidence-lab": {
+        "modules": (
+            "icarus_engine/evidence_lab_sync.py",
+            "icarus_engine/system_audit.py",
+        ),
+        "tests": ("tests_engine/test_brain_sync.py",),
+    },
+    "data": {
+        "modules": (
+            "icarus_engine/corpus.py",
+            "icarus_engine/market_sources.py",
+        ),
+        "tests": (
+            "tests_engine/test_corpus_evidence.py",
+            "tests_engine/test_market_sources.py",
+        ),
+    },
+    "dreamstate": {
+        "modules": ("icarus_engine/dreamstate.py",),
+        "tests": ("tests_engine/test_parallax_dreamstate.py",),
+    },
+    "echo": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "ex-nihilo": {
+        "modules": ("icarus_engine/pantheon/faculties.py",),
+        "tests": ("tests_engine/test_pantheon_aether.py",),
+    },
+    "godel": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "icarus": {
+        "modules": ("icarus_engine/__init__.py",),
+        "tests": (),
+    },
+    "kairos": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "learning-fabric": {
+        "modules": ("icarus_engine/learning_fabric.py",),
+        "tests": ("tests_engine/test_learning_fabric.py",),
+    },
+    "lethe": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "mint": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "ml": {
+        "modules": ("icarus_engine/trainers",),
+        "tests": ("tests_engine/test_trainers.py",),
+    },
+    "nemesis": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "nexus": {
+        "modules": ("icarus_engine/native_subsystems/_divine/nexus",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "nullspace": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "omnigenesis": {
+        "modules": ("icarus_engine/omnigenesis",),
+        "tests": ("tests_engine/test_omnigenesis.py",),
+    },
+    "oracle": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "pantheon": {
+        "modules": ("icarus_engine/pantheon",),
+        "tests": ("tests_engine/test_pantheon_aether.py",),
+    },
+    "parallax": {
+        "modules": ("icarus_engine/parallax.py",),
+        "tests": ("tests_engine/test_parallax_dreamstate.py",),
+    },
+    "provenance": {
+        "modules": ("icarus_engine/code_provenance.py",),
+        "tests": ("tests_engine/test_code_provenance.py",),
+    },
+    "psi": {
+        "modules": ("icarus_engine/psi_evidence.py",),
+        "tests": (),
+    },
+    "sibyl": {
+        "modules": ("icarus_engine/sibyl.py",),
+        "tests": ("tests_engine/test_sibyl.py",),
+    },
+    "socrates": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
+    },
+    "unified-intelligence": {
+        "modules": ("icarus_engine/unified_intelligence.py",),
+        "tests": ("tests_engine/test_unified_intelligence.py",),
+    },
+    "veritas": {
+        "modules": ("icarus_engine/pantheon/contracts.py",),
+        "tests": ("tests_engine/test_evolution_sync.py",),
     },
 }
 
 # Declarations with no local realization. These remain part of the research
 # fabric and must not be presented as implemented modules.
 REGISTRY_ONLY_REASONS: Mapping[str, str] = {
+    "aegis": (
+        "Declared independent qualification role in candidate_qualification.py. "
+        "No dedicated module or test realizes it; the role is exercised only as a "
+        "qualification label."
+    ),
+    "argus": (
+        "Declared qualification role in candidate_qualification.py. No dedicated "
+        "module or test realizes it; the role is exercised only as a qualification "
+        "label."
+    ),
+    "ascension": (
+        "Declared independent qualification role in candidate_qualification.py. No "
+        "dedicated module or test realizes it; the role is exercised only as a "
+        "qualification label."
+    ),
     "athena": (
         "Declared supervisory world-state agent. No local module or test realizes "
-        "it in this repository; federated evidence would be required before "
-        "claiming a runtime implementation."
+        "it in this repository; test files mention the name only in fixtures."
+    ),
+    "daedalus": (
+        "Declared qualification role and work-order label. No dedicated module or "
+        "test realizes it; the role is exercised only as a qualification label."
     ),
     "helios-prime": (
         "Declared cross-system integration agent. No local module or test realizes "
         "it in this repository; integration work lives outside this tree."
+    ),
+    "infrastructure": (
+        "Declared qualification role in candidate_qualification.py. No dedicated "
+        "module or test realizes it; the role is exercised only as a qualification "
+        "label."
     ),
     "janus": (
         "Declared causal project-twin agent. No local module or test realizes it in "
@@ -95,92 +286,73 @@ def _sha256(value: Any) -> str:
     return hashlib.sha256(_canonical(value).encode("utf-8")).hexdigest()
 
 
-def _tokens(subsystem_id: str) -> tuple[str, ...]:
-    lowered = subsystem_id.strip().lower()
-    return tuple(sorted({lowered, lowered.replace("-", "_"), lowered.replace("-", "")}))
-
-
-def _pattern(token: str) -> re.Pattern[str]:
-    # Treat underscores and hyphens as token separators, but never match inside a
-    # larger alphanumeric word ("ml" must not match "html").
-    return re.compile(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])")
-
-
-def _relative(path: Path, root: Path) -> str:
-    try:
-        return path.relative_to(root).as_posix()
-    except ValueError:
-        return path.as_posix()
-
-
-def _python_files(
-    directory: Path, excluded: frozenset[str] = _EXCLUDED_IMPLEMENTATION_FILES
-) -> list[Path]:
-    if not directory.is_dir():
-        return []
-    return sorted(
-        path
-        for path in directory.rglob("*.py")
-        if "__pycache__" not in path.parts and path.name not in excluded
-    )
-
-
-@lru_cache(maxsize=4096)
-def _read_lower(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8", errors="ignore").lower()
-
-
-def _token_index(
-    items: Iterable[Mapping[str, Any]],
-) -> tuple[dict[str, set[str]], re.Pattern[str]]:
-    token_map: dict[str, set[str]] = {}
-    for item in items:
-        subsystem_id = str(item.get("id") or "").strip().lower()
-        for token in _tokens(subsystem_id):
-            token_map.setdefault(token, set()).add(subsystem_id)
-    alternation = "|".join(
-        re.escape(token) for token in sorted(token_map, key=lambda token: (-len(token), token))
-    )
-    return token_map, re.compile(r"(?<![a-z0-9])(" + alternation + r")(?![a-z0-9])")
-
-
-def _scan(
-    directory: Path,
-    base: Path,
-    token_map: Mapping[str, set[str]],
-    token_pattern: re.Pattern[str],
-    excluded: frozenset[str] = _EXCLUDED_IMPLEMENTATION_FILES,
-) -> dict[str, list[str]]:
-    hits: dict[str, list[str]] = {}
-    for path in _python_files(directory, excluded):
-        for token in set(token_pattern.findall(_read_lower(str(path)))):
-            for subsystem_id in token_map.get(token, ()):
-                hits.setdefault(subsystem_id, []).append(_relative(path, base))
-    return {subsystem_id: sorted(set(paths)) for subsystem_id, paths in hits.items()}
-
-
-def _path_evidence(root: Path, relative: str) -> bool:
-    path = root / relative
-    if path.is_file():
-        return path.suffix == ".py"
-    if path.is_dir():
-        return any(child.suffix == ".py" for child in path.rglob("*.py"))
-    return False
-
-
 def _registered_subsystems() -> list[Mapping[str, Any]]:
     from .brain import SUBSYSTEMS
 
     return list(SUBSYSTEMS)
 
 
+def _path_exists(root: Path, relative: str) -> bool:
+    path = root / relative
+    if path.is_file():
+        return True
+    if path.is_dir():
+        return any(child.suffix == ".py" for child in path.rglob("*.py"))
+    return False
+
+
+def _normalize_evidence(
+    evidence: Mapping[str, Mapping[str, Sequence[str]]],
+) -> dict[str, dict[str, list[str]]]:
+    normalized: dict[str, dict[str, list[str]]] = {}
+    for subsystem_id, entry in evidence.items():
+        if not isinstance(entry, Mapping):
+            raise ValueError(f"evidence for {subsystem_id} must be an object")
+        modules = [str(value) for value in entry.get("modules", ())]
+        tests = [str(value) for value in entry.get("tests", ())]
+        if not modules:
+            raise ValueError(f"evidence for {subsystem_id} must name at least one module")
+        normalized[str(subsystem_id)] = {"modules": modules, "tests": tests}
+    return normalized
+
+
+def _manifest_drift(
+    root: Path,
+    registered_ids: set[str],
+    evidence: Mapping[str, Mapping[str, Sequence[str]]],
+    reasons: Mapping[str, str],
+) -> list[str]:
+    drift: list[str] = []
+    evidence_ids = set(evidence)
+    reason_ids = set(reasons)
+    for subsystem_id in sorted(evidence_ids & reason_ids):
+        drift.append(f"{subsystem_id}: has both local evidence and a registry-only reason")
+    for subsystem_id in sorted((evidence_ids | reason_ids) - registered_ids):
+        drift.append(f"{subsystem_id}: manifested but not registered")
+    for subsystem_id in sorted(registered_ids - (evidence_ids | reason_ids)):
+        drift.append(f"{subsystem_id}: no local evidence and no declared reason")
+    for subsystem_id in sorted(evidence_ids):
+        entry = evidence[subsystem_id]
+        for relative in [*entry.get("modules", ()), *entry.get("tests", ())]:
+            if not _path_exists(root, str(relative)):
+                drift.append(f"{subsystem_id}: evidence path missing: {relative}")
+    for subsystem_id in sorted(reason_ids):
+        if not str(reasons[subsystem_id]).strip():
+            drift.append(f"{subsystem_id}: registry-only status requires a reason")
+    return drift
+
+
 def audit_realization(
     root: str | Path = ".",
     subsystems: Iterable[Mapping[str, Any]] | None = None,
+    evidence: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
+    reasons: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compute deterministic realization status for every registered subsystem."""
     base = Path(root).resolve()
     registered = list(subsystems) if subsystems is not None else _registered_subsystems()
+    manifest = _normalize_evidence(evidence if evidence is not None else EVIDENCE)
+    reason_map = dict(reasons if reasons is not None else REGISTRY_ONLY_REASONS)
 
     seen: set[str] = set()
     rows_input: list[Mapping[str, Any]] = []
@@ -195,50 +367,33 @@ def audit_realization(
         seen.add(subsystem_id)
         rows_input.append(item)
 
-    token_map, token_pattern = _token_index(rows_input)
-    implementation_hits = _scan(base / "icarus_engine", base, token_map, token_pattern)
-    test_hits = _scan(
-        base / "tests_engine", base, token_map, token_pattern, excluded=frozenset()
-    )
-
     rows: list[dict[str, Any]] = []
     for item in sorted(rows_input, key=lambda row: str(row.get("id") or "")):
         subsystem_id = str(item["id"]).strip().lower()
-        override = LOCAL_OVERRIDES.get(subsystem_id) or {}
-        override_modules = [str(value) for value in override.get("modules", ())]
-        override_tests = [str(value) for value in override.get("tests", ())]
-        module_exists = any(_path_evidence(base, value) for value in override_modules)
-
-        matched_modules = implementation_hits.get(subsystem_id, [])
-        matched_tests = test_hits.get(subsystem_id, [])
-
-        if override_modules:
-            implementation_paths = sorted(set(override_modules)) if module_exists else []
-            test_paths = sorted(set(override_tests)) if any(
-                (base / value).exists() for value in override_tests
-            ) else []
-        else:
-            implementation_paths = matched_modules
-            test_paths = matched_tests
-
-        if implementation_paths:
+        entry = manifest.get(subsystem_id)
+        if entry:
             status = REFERENCED
-            reason = "explicit local override" if override_modules else ""
-        elif subsystem_id in REGISTRY_ONLY_REASONS:
+            implementation_paths = entry["modules"]
+            test_paths = entry["tests"]
+            reason = ""
+        elif subsystem_id in reason_map:
             status = REGISTRY_ONLY
-            reason = REGISTRY_ONLY_REASONS[subsystem_id]
+            implementation_paths = []
+            test_paths = []
+            reason = str(reason_map[subsystem_id])
         else:
             status = UNEXPLAINED
+            implementation_paths = []
+            test_paths = []
             reason = ""
-
         rows.append(
             {
                 "id": subsystem_id,
                 "title": str(item.get("title") or subsystem_id),
                 "owner": str(item.get("owner") or ""),
                 "status": status,
-                "implementation_paths": implementation_paths[:_MAX_EVIDENCE_PATHS],
-                "test_paths": test_paths[:_MAX_EVIDENCE_PATHS],
+                "implementation_paths": implementation_paths,
+                "test_paths": test_paths,
                 "test_evidence": bool(test_paths),
                 "reason": reason,
             }
@@ -260,150 +415,69 @@ def audit_realization(
         "execution_authorized": False,
         "production_decision_authorized": False,
         "rule": (
-            "Registration is not implementation; REFERENCED requires a local "
-            "module reference, REGISTRY_ONLY requires an explicit reason, "
-            "UNEXPLAINED fails the check."
+            "Registration is not implementation; REFERENCED requires reviewed local "
+            "module evidence, REGISTRY_ONLY requires an explicit reason, UNEXPLAINED "
+            "fails the check."
         ),
     }
     payload["audit_sha256"] = _sha256(payload)
     return payload
 
 
-def build_baseline(audit: Mapping[str, Any]) -> dict[str, Any]:
-    rows = audit.get("rows")
-    if not isinstance(rows, Sequence) or isinstance(rows, (str, bytes)):
-        raise ValueError("audit rows must be a list")
-    statuses: dict[str, str] = {}
-    reasons: dict[str, str] = {}
-    test_evidence: dict[str, bool] = {}
-    for row in rows:
-        if not isinstance(row, Mapping):
-            raise ValueError("audit row must be an object")
-        subsystem_id = str(row.get("id") or "")
-        status = str(row.get("status") or "")
-        if not subsystem_id or status not in {REFERENCED, REGISTRY_ONLY, UNEXPLAINED}:
-            raise ValueError("invalid audit row")
-        statuses[subsystem_id] = status
-        test_evidence[subsystem_id] = bool(row.get("test_evidence"))
-        if status == REGISTRY_ONLY:
-            reasons[subsystem_id] = str(row.get("reason") or "")
-    return {
-        "schema_version": BASELINE_SCHEMA_VERSION,
-        "subsystem_count": int(audit.get("subsystem_count") or 0),
-        "statuses": dict(sorted(statuses.items())),
-        "test_evidence": dict(sorted(test_evidence.items())),
-        "registry_only_reasons": dict(sorted(reasons.items())),
-    }
-
-
-def baseline_path() -> Path:
-    return Path(__file__).with_name(BASELINE_NAME)
-
-
-def load_baseline(path: str | Path | None = None) -> dict[str, Any]:
-    target = Path(path) if path is not None else baseline_path()
-    raw = json.loads(target.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or raw.get("schema_version") != BASELINE_SCHEMA_VERSION:
-        raise ValueError("unsupported realization baseline")
-    statuses = raw.get("statuses")
-    if not isinstance(statuses, dict) or not statuses:
-        raise ValueError("realization baseline has no statuses")
-    return raw
-
-
 def check_realization(
     root: str | Path = ".",
-    baseline: Mapping[str, Any] | None = None,
+    evidence: Mapping[str, Mapping[str, Sequence[str]]] | None = None,
+    reasons: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    audit = audit_realization(root)
-    base = dict(baseline) if baseline is not None else load_baseline()
-    expected = dict(base.get("statuses") or {})
-    expected_tests = dict(base.get("test_evidence") or {})
-    drift: list[str] = []
-
-    if int(base.get("subsystem_count") or 0) != audit["subsystem_count"]:
-        drift.append(
-            f"registered subsystem count changed: baseline {base.get('subsystem_count')} "
-            f"!= live {audit['subsystem_count']}"
-        )
-    live_ids = {str(row["id"]) for row in audit["rows"]}
-    for missing in sorted(set(expected) - live_ids):
-        drift.append(f"baseline subsystem missing from registry: {missing}")
-    for added in sorted(live_ids - set(expected)):
-        drift.append(f"registered subsystem missing from baseline: {added}")
-
+    audit = audit_realization(root, evidence=evidence, reasons=reasons)
+    registered_ids = {str(row["id"]) for row in audit["rows"]}
+    manifest = evidence if evidence is not None else EVIDENCE
+    reason_map = reasons if reasons is not None else REGISTRY_ONLY_REASONS
+    drift = _manifest_drift(Path(root).resolve(), registered_ids, manifest, reason_map)
     for row in audit["rows"]:
-        subsystem_id = str(row["id"])
-        wanted = expected.get(subsystem_id)
-        if wanted is not None and wanted != row["status"]:
-            drift.append(
-                f"{subsystem_id}: realization changed from {wanted} to {row['status']}"
-            )
-        if subsystem_id in expected_tests and bool(expected_tests[subsystem_id]) != bool(row["test_evidence"]):
-            drift.append(
-                f"{subsystem_id}: test evidence changed from "
-                f"{bool(expected_tests[subsystem_id])} to {bool(row['test_evidence'])}"
-            )
         if row["status"] == UNEXPLAINED:
-            drift.append(f"{subsystem_id}: no local evidence and no declared reason")
-        if row["status"] == REGISTRY_ONLY and not str(row["reason"]).strip():
-            drift.append(f"{subsystem_id}: registry-only status requires a reason")
-
+            drift.append(f"{row['id']}: no local evidence and no declared reason")
     return {
         "schema_version": SCHEMA_VERSION,
         "conformant": not drift,
         "subsystem_count": audit["subsystem_count"],
         "counts": audit["counts"],
-        "drift": sorted(drift),
+        "drift": sorted(set(drift)),
         "audit_sha256": audit["audit_sha256"],
     }
 
 
-_CONTRACT: dict[str, dict[str, str]] | None = None
-
-
-def realization_contract() -> dict[str, dict[str, str]]:
-    """Return the committed status map for brain consumers.
-
-    A missing or invalid baseline degrades to an empty contract; the brain then
-    shows ``UNVERIFIED`` rather than inventing a realization claim.
-    """
-    global _CONTRACT
-    if _CONTRACT is not None:
-        return _CONTRACT
-    try:
-        base = load_baseline()
-    except (OSError, ValueError):
-        _CONTRACT = {}
-        return _CONTRACT
-    reasons = dict(base.get("registry_only_reasons") or {})
-    statuses = dict(base.get("statuses") or {})
-    tests = dict(base.get("test_evidence") or {})
-    _CONTRACT = {
-        str(subsystem_id): {
-            "status": str(status),
-            "test_evidence": bool(tests.get(subsystem_id)),
-            "reason": str(reasons.get(subsystem_id) or ""),
+def realization_contract() -> dict[str, dict[str, Any]]:
+    """Return the committed status map for brain consumers."""
+    contract: dict[str, dict[str, Any]] = {}
+    for subsystem_id in EVIDENCE:
+        entry = EVIDENCE[subsystem_id]
+        contract[str(subsystem_id)] = {
+            "status": REFERENCED,
+            "test_evidence": bool(entry.get("tests")),
+            "reason": "",
         }
-        for subsystem_id, status in statuses.items()
-    }
-    return _CONTRACT
+    for subsystem_id, reason in REGISTRY_ONLY_REASONS.items():
+        contract[str(subsystem_id)] = {
+            "status": REGISTRY_ONLY,
+            "test_evidence": False,
+            "reason": str(reason),
+        }
+    return contract
 
 
 def realization_summary() -> dict[str, Any]:
     contract = realization_contract()
-    if not contract:
-        return {
-            "available": False,
-            "referenced": 0,
-            "registry_only": 0,
-            "schema_version": SCHEMA_VERSION,
-        }
-    statuses = sorted(row["status"] for row in contract.values())
+    statuses = [row["status"] for row in contract.values()]
     return {
-        "available": True,
+        "available": bool(contract),
         "referenced": statuses.count(REFERENCED),
         "registry_only": statuses.count(REGISTRY_ONLY),
+        "referenced_without_test": sum(
+            1
+            for row in contract.values()
+            if row["status"] == REFERENCED and not row["test_evidence"]
+        ),
         "schema_version": SCHEMA_VERSION,
         "contract_sha256": _sha256(contract),
     }
@@ -416,15 +490,16 @@ def render_markdown(audit: Mapping[str, Any]) -> str:
         f"- Registered: {audit['subsystem_count']}",
         f"- Referenced: {audit['counts']['referenced']}",
         f"- Registry only: {audit['counts']['registry_only']}",
+        f"- Referenced without test evidence: {audit['counts']['referenced_without_test']}",
         f"- Unexplained: {audit['counts']['unexplained']}",
         "",
-        "| Subsystem | Status | Tests | Reason |",
+        "| Subsystem | Status | Tests | Evidence |",
         "| --- | --- | --- | --- |",
     ]
     for row in audit["rows"]:
         tests = "yes" if row["test_paths"] else "no"
-        reason = str(row["reason"]).replace("|", "/")
-        lines.append(f"| `{row['id']}` | {row['status']} | {tests} | {reason} |")
+        evidence = ", ".join(row["implementation_paths"]) or str(row["reason"])
+        lines.append(f"| `{row['id']}` | {row['status']} | {tests} | {evidence} |")
     return "\n".join(lines) + "\n"
 
 
