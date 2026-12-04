@@ -110,14 +110,26 @@ python -m icarus_engine.restart_defaults --root . --capture-current --replace-li
 Code diff: 5 files, +352/−25, CRLF preserved, `git diff --check` clean; this PR also adds
 this handoff.
 
-## Hosted CI at handoff
+## Hosted CI and the Vercel status
 
-Draft PR #516. On the code commit `4cf5dcc0c9f7`, `browser`, `contracts` (Ubuntu
-and Windows), `mobile` and `engine-windows-python310-restart-setup` passed while
-the `engine` / `engine-windows` jobs were still running; the doc-only handoff
-commit restarts the check set. The Vercel deployment check fails; this PR touches
-no app, runtime or deployment config, and Vercel preview failures are chronic in
-this repository. Do not treat the PR as green until the exact-head run completes.
+All GitHub Actions checks pass on head `abc05f4f` (`engine`, `engine-windows`,
+`engine-windows-python310-restart-setup`, `browser`, `contracts` Ubuntu/Windows,
+`mobile`). The Vercel status fails, and it is environmental rather than caused by
+this PR:
+
+- Vercel's Python runtime looks for an ASGI entrypoint at the repository root.
+  `main` has no `app.py`, `requirements.txt`, `vercel.json`, `.vercelignore` or
+  `.python-version`, and `icarus_engine/server.py` is a standard-library
+  `ThreadingHTTPServer`, not FastAPI. The build fails with "No FastAPI
+  entrypoint found" before it reaches this PR's files.
+- The fix is open PR #518 (`freebuff/vercel-edge`), which adds a read-only
+  FastAPI edge (`app.py`), its requirements and ignore/build config; its preview
+  deployment succeeded. `app.py` is also present on #520's branch, which passes
+  Vercel, while every `main`-based PR without it (#512, #513, #514, #516) fails.
+- Receipt: deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`, Vercel status
+  `failure` at 2026-12-04T02:21:38Z. This PR touches no app, runtime or
+  deployment file, so the status clears when #518 (or an equivalent edge) lands
+  on `main` and Vercel rebuilds.
 
 ## Owner gate state (unchanged by this work)
 
