@@ -343,7 +343,8 @@ or an unrecorded fix.
 
 - An independent model audit (`freebuff-auditor`) ran after the checkpoint. Its first pass found
   and fixed the §6 documentation/CI gaps; the second pass found only state-field cleanup; the third
-  pass found only the §7/§8 wording corrected here. No independent human reviewer ran. The plan's
+  pass found only documentation/state consistency issues (the §8 interface wording, a duplicate
+  revision key, and this review record), all corrected here. No independent human reviewer ran. The plan's
   native fallback was also used: whole-delta reread, comparison against the plan, per-file inspection
   of every changed production file and test, and CI job inspection. Model review is not human
   sign-off.
