@@ -1098,3 +1098,43 @@ def test_pinned_vendored_sources_are_scanned_but_never_asked_to_change(tmp_path)
     assert [f.rule for f in report.vendored] == ["missing-module-docstring"]
     assert report.summary()["vendored_findings"] == 1
     assert report.is_conformant(require_javascript=False)
+
+
+def test_vendored_exemption_covers_only_the_pinned_manifest():
+    manifest = json.loads(
+        (PROJECT_ROOT / "icarus_engine" / "native_subsystems" / "source_manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    pinned = {
+        "icarus_engine/native_subsystems/" + row["path"] for row in manifest["files"]
+    }
+    assert set(si.VENDORED_FILES) == pinned
+
+
+def test_a_pinned_vendored_file_that_does_not_parse_still_fails_the_gate(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/native_subsystems/_divine/nexus/contracts.py",
+        "def broken(:\n",
+    )
+
+    report = scan_tree(tmp_path)
+
+    assert [f.rule for f in report.findings] == ["syntax-error"]
+    assert report.vendored == []
+    assert report.is_conformant(require_javascript=False) is False
+
+
+def test_vendored_exemption_does_not_leak_to_the_next_door(tmp_path):
+    # `_divine/__init__.py` is an ICARUS-owned adapter, not a pinned upstream file.
+    write(
+        tmp_path,
+        "icarus_engine/native_subsystems/_divine/__init__.py",
+        DOCSTRING + "def f(x=[]):\n    return x\n",
+    )
+
+    report = scan_tree(tmp_path)
+
+    assert [f.rule for f in report.findings] == ["mutable-default"]
+    assert report.vendored == []

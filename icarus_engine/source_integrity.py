@@ -275,12 +275,18 @@ RULES: Tuple[Rule, ...] = (
 )
 
 RULES_BY_ID: Mapping[str, Rule] = {rule.id: rule for rule in RULES}
-#: Byte-pinned vendored trees. ``tests_engine/test_native_subsystem_sources.py``
-#: requires these bytes to match an upstream git blob exactly, so a rule that
-#: demanded an edit here would be unsatisfiable by construction. They are still
-#: read, counted and parsed; their findings are reported separately instead of
-#: entering the verdict.
-VENDORED_PREFIXES: tuple[str, ...] = ("icarus_engine/native_subsystems/_divine/",)
+#: The byte-pinned vendored files: exactly the paths in
+#: ``icarus_engine/native_subsystems/source_manifest.json``, which a contract
+#: test asserts. ``tests_engine/test_native_subsystem_sources.py`` requires these
+#: bytes to match an upstream git blob exactly, so a *warning* here cannot be
+#: fixed by editing them. Errors are never suppressed -- an unparseable pinned
+#: file means the pin is broken, which is exactly what the gate must say.
+VENDORED_FILES: frozenset[str] = frozenset({
+    "icarus_engine/native_subsystems/_divine/aion/contracts.py",
+    "icarus_engine/native_subsystems/_divine/aion/store.py",
+    "icarus_engine/native_subsystems/_divine/nexus/contracts.py",
+    "icarus_engine/native_subsystems/_divine/nexus/source_health.py",
+})
 
 
 ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
@@ -426,8 +432,9 @@ class Report:
     findings: List[Finding] = field(default_factory=list)
     javascript_check: str = "skipped"  # "ok" | "unavailable" | "skipped"
     js_check_error: str = ""
-    #: Findings inside byte-pinned vendored sources. They are kept as evidence
-    #: but cannot enter the verdict: the pinning contract forbids the edit.
+    #: Warning findings inside byte-pinned vendored files. They are kept as
+    #: evidence but cannot enter the verdict: the pin forbids the edit that would
+    #: fix them. Errors stay in ``findings`` and always block.
     vendored: List[Finding] = field(default_factory=list)
 
     # -- derived views ----------------------------------------------------- #
@@ -1358,8 +1365,9 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
 
     for rel, source in python_sources:
         found = python_findings(source, rel, _package_of(rel))
-        if rel.startswith(VENDORED_PREFIXES):
-            report.vendored.extend(found)
+        if rel in VENDORED_FILES:
+            report.findings.extend(f for f in found if f.severity == "error")
+            report.vendored.extend(f for f in found if f.severity == "warn")
         else:
             report.findings.extend(found)
 

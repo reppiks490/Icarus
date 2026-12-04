@@ -484,7 +484,9 @@ def test_gateway_counts_push_failures_and_keeps_alerting(tmp_path, monkeypatch):
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
             _, health = _request(base + "/healthz")
-            if health["notifications"]["failed"] >= 1:
+            # Wait for the whole alert batch: the first send raises, the three
+            # that follow it complete microseconds later on the sampler thread.
+            if health["notifications"]["attempts"] >= 4:
                 break
             time.sleep(0.02)
 

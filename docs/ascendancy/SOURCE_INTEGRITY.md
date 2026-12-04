@@ -21,7 +21,7 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **732 files and 194,820 lines**, with per-package
+deterministic pass over **732 files and 194,913 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
@@ -30,15 +30,15 @@ coverage printed as evidence that nothing was skipped.
 | `icarus_agent` | 3 | 0 | 80 |
 | `icarus_bridge` | 13 | 0 | 3,792 |
 | `icarus_control` | 5 | 0 | 981 |
-| `icarus_engine` | 303 | 36 | 104,435 |
+| `icarus_engine` | 303 | 36 | 104,443 |
 | `icarus_futures` | 9 | 0 | 2,752 |
 | `icarus_mobile_gateway` | 9 | 0 | 1,336 |
-| `icarus_plant` | 10 | 0 | 1,396 |
+| `icarus_plant` | 10 | 0 | 1,423 |
 | `studies` | 2 | 0 | 218 |
 | `tests` | 6 | 0 | 1,179 |
-| `tests_engine` | 324 | 0 | 76,142 |
+| `tests_engine` | 324 | 0 | 76,200 |
 | `tools` | 11 | 0 | 2,235 |
-| **total** | **696** | **36** | **194,820** |
+| **total** | **696** | **36** | **194,913** |
 
 That table is the output of `--print-coverage`, not a transcription: it drifted
 twice while it was typed by hand, which is exactly what a truth contract must
@@ -94,7 +94,7 @@ safely in one change:
 | `print-in-library` | 8 | stdout belongs to entry points; `__main__` guards, `main`/`cli` functions and entry-point filenames are exempt |
 | `async-without-await` | 6 | all reviewed: `start()` is awaited by the lifespan; `intelligence_stream` returns a `StreamingResponse` whose generator is async; the four in `tests_engine` are async fixtures that never await |
 | `dynamic-exec` | 1 | a test executing a workflow's own inline block |
-| `missing-module-docstring` | 0 | every ICARUS-owned module opens with a sentence saying what it owns; the byte-pinned DIVINE tree is parsed but exempt, and its findings are reported separately |
+| `missing-module-docstring` | 0 | every ICARUS-owned module opens with a sentence saying what it owns; the four byte-pinned DIVINE files are parsed, their errors still block, and their warnings are reported separately |
 | `fstring-no-placeholder` | 0 | see below: the first measurement of this rule was wrong |
 | `deprecated-utcnow` | 0 | `datetime.utcnow()` returns naive UTC |
 | `logging-warn` | 0 | `logging.warn()` is deprecated |
@@ -116,9 +116,11 @@ that rule is enforced at zero and has no ledger entry left to drift. The four
 byte-pinned DIVINE sources are the exception, and not a quiet one: the gate still
 parses them but reports their findings separately, because their bytes must match
 an upstream git blob exactly and a rule that demanded an edit there would be
-unsatisfiable. The two docstrings this change first added to them were reverted
-when `test_native_subsystem_sources` caught the broken pin -- which is the
-behaviour a truth contract should have.
+unsatisfiable. Only warnings are exempt: an unparseable pinned file still fails
+the gate, because a broken pin is exactly what the gate must say out loud. The
+two docstrings this change first added to them were reverted when
+`test_native_subsystem_sources` caught the broken pin -- which is the behaviour a
+truth contract should have.
 
 The gateway needed more care. Eleven FastAPI routes declared `async` without
 awaiting anything are plain `def` now, so Starlette runs them in a worker thread
@@ -209,11 +211,13 @@ suppressed gate is worse than no gate.
   and publishes them from `/healthz`. Those four sites are why the plant and
   gateway ceilings fell to 5 and 9; the rest are teardown and best-effort
   closes, reviewed one at a time.
-- Byte-pinned vendored sources (`icarus_engine/native_subsystems/_divine/`) are
-  read, counted and parsed, but their findings stay out of the verdict and are
-  printed as `vendored`. The pin requires exact upstream bytes, so a finding
-  there is un-actionable by construction; counting it as debt would be noise
-  with no legal fix.
+- The four files in `source_manifest.json` are read, counted and parsed, but
+  their **warnings** stay out of the verdict and print as `vendored`; errors are
+  never suppressed. The exemption is path-exact, and a contract test asserts the
+  list equals the manifest: the three `_divine/__init__.py` adapters are
+  ICARUS-owned and are checked like any other module. A warning in pinned bytes
+  is un-actionable by construction, so counting it as debt would be noise with
+  no legal fix.
 - When Node is unavailable, the JavaScript check reports `unavailable` rather
   than silently passing.
 

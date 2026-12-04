@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Mapping, Optional
 
 from icarus_engine.process_identity import identity
 
@@ -53,6 +53,11 @@ class Service:
     restarts: int = 0
     last_exit: Optional[int] = None
     next_ok: float = 0.0
+
+
+def degraded_operations(failures: Mapping[str, Mapping[str, object]]) -> List[str]:
+    """Operations whose last recorded attempt failed, in stable order."""
+    return sorted(name for name, row in failures.items() if not row.get("ok"))
 
 
 def _write_pid(path: str, pid: int) -> None:
@@ -221,7 +226,7 @@ class Plant:
                 "last_exit": svc.last_exit,
             })
         failures = {name: dict(row) for name, row in self.failures.items()}
-        degraded = sorted(name for name, row in failures.items() if not row.get("ok"))
+        degraded = degraded_operations(failures)
         return {
             "root": self.root,
             "repo": self.repo,
@@ -330,18 +335,41 @@ def persisted_failures(root: str) -> Dict[str, Dict[str, object]]:
     reporting an empty one.
     """
     path = os.path.join(root, "run", "status.json")
+    if not os.path.isfile(path):
+        # No loop has published anything yet: that is not a failure.
+        return {}
     try:
         with open(path, encoding="utf-8") as fh:
             payload = json.load(fh)
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as exc:
+        return _unreadable_record(exc)
     failures = payload.get("failures") if isinstance(payload, dict) else None
-    if not isinstance(failures, dict):
+    if failures is None:
+        # A payload from before failure tracking existed: nothing recorded.
         return {}
+    if not isinstance(failures, dict):
+        return _unreadable_record(ValueError("failures is not an object"))
     return {
         str(name): dict(row)
         for name, row in failures.items()
         if isinstance(row, dict)
+    }
+
+
+def _unreadable_record(exc: BaseException) -> Dict[str, Dict[str, object]]:
+    """Report a status record that exists but cannot be read as a failure.
+
+    Returning an empty record would make a truncated status.json look exactly
+    like a healthy plant, which is the silent swallow this function exists to
+    undo.
+    """
+    return {
+        "status_record": {
+            "ok": False,
+            "count": 1,
+            "error": f"{type(exc).__name__}: {exc}"[:500],
+            "at": time.time(),
+        }
     }
 
 

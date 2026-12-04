@@ -690,3 +690,19 @@ def test_plant_status_reads_the_failures_the_supervisor_published(tmp_path, caps
     printed = capsys.readouterr().out
     assert "xx ] ingest_drop" in printed
     assert "drop exploded" in printed
+
+
+def test_plant_status_reports_a_corrupt_status_record(tmp_path, capsys):
+    from types import SimpleNamespace
+
+    from icarus_plant import cli as plant_cli
+
+    run = tmp_path / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "status.json").write_text("{truncated", encoding="utf-8")
+
+    args = SimpleNamespace(root=str(tmp_path), json=True, engine_port=1, bridge_port=2)
+    assert plant_cli.cmd_status(args) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["degraded"] == ["status_record"]
+    assert "JSONDecodeError" in payload["failures"]["status_record"]["error"]

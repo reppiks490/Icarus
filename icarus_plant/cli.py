@@ -35,6 +35,7 @@ from .supervisor import (
     _read_pid,
     default_bridge_service,
     default_engine_service,
+    degraded_operations,
     health_ok,
     persisted_failures,
     wait_health,
@@ -258,9 +259,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     recorded = persisted_failures(root)
     if recorded:
         rep["failures"] = recorded
-    rep["degraded"] = sorted(
-        name for name, row in rep["failures"].items() if not row.get("ok")
-    )
+    rep["degraded"] = degraded_operations(rep["failures"])
     rep["ok"] = bool(rep["ok"]) and not rep["degraded"]
     if args.json:
         print(json.dumps(rep, indent=2))
