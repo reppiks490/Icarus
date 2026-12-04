@@ -20,7 +20,7 @@ namespace NinjaTrader.NinjaScript.AddOns
     {
         private Thread worker;
         private volatile bool stopping;
-        private string baseUrl, pairingCode, accountName, bridgeToken;
+        private string baseUrl, pairingCode, accountName, bridgeToken, lastErrorMessage;
 
         protected override void OnStateChange()
         {
@@ -85,15 +85,32 @@ namespace NinjaTrader.NinjaScript.AddOns
                         if(candidates.Count==1) account=candidates[0];
                     }
                     if(account!=null) SendSnapshot(account);
-                    Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken); // server returns no order commands
+                    Call("GET",baseUrl+"/api/mffu-bridge/commands",null,bridgeToken); // server remains order-blocked
+                    lastErrorMessage=null;
                 }
                 catch(Exception ex)
                 {
-                    NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: "+ex.Message,PrintTo.OutputTab1);
-                    bridgeToken=null; baseUrl=null;
+                    if(IsUnauthorized(ex))
+                    {
+                        stopping=true;
+                        bridgeToken=null;
+                        NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: session expired or was superseded; create a new one-use pair code and reload the AddOn.",PrintTo.OutputTab1);
+                    }
+                    else if(!String.Equals(lastErrorMessage,ex.Message,StringComparison.Ordinal))
+                    {
+                        lastErrorMessage=ex.Message;
+                        NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: transient connection error; retrying with the current session. "+ex.Message,PrintTo.OutputTab1);
+                    }
                 }
                 Thread.Sleep(1000);
             }
+        }
+
+        private static bool IsUnauthorized(Exception ex)
+        {
+            var web=ex as WebException;
+            var response=web==null?null:web.Response as HttpWebResponse;
+            return response!=null&&response.StatusCode==HttpStatusCode.Unauthorized;
         }
 
         private void ConsumePairCode()
