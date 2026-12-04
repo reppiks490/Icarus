@@ -21,23 +21,28 @@ tooling, studies and two test suites that keep them honest. The old answer to
 package at a time.
 
 A partial lint is a false claim of health. This module replaces it with one
-deterministic pass over **731 files and 194,266 lines**, with per-package
+deterministic pass over **731 files and 194,324 lines**, with per-package
 coverage printed as evidence that nothing was skipped.
 
 | Package | Python | JavaScript | Lines |
 |---|---:|---:|---:|
-| `icarus_engine` | 303 | 36 | 104,343 |
-| `tests_engine` | 323 | 0 | 75,830 |
-| `icarus_bridge` | 13 | 0 | 3,791 |
-| `icarus_futures` | 9 | 0 | 2,752 |
-| `tools` | 11 | 0 | 2,235 |
-| `icarus_plant` | 10 | 0 | 1,314 |
-| `icarus_mobile_gateway` | 9 | 0 | 1,260 |
-| `tests` | 6 | 0 | 1,179 |
-| `icarus_control` | 5 | 0 | 981 |
-| `(repository root)` | 1 | 0 | 274 |
-| `studies` | 2 | 0 | 216 |
+| `(root)` | 1 | 0 | 274 |
 | `icarus_agent` | 3 | 0 | 80 |
+| `icarus_bridge` | 13 | 0 | 3,792 |
+| `icarus_control` | 5 | 0 | 981 |
+| `icarus_engine` | 303 | 36 | 104,391 |
+| `icarus_futures` | 9 | 0 | 2,752 |
+| `icarus_mobile_gateway` | 9 | 0 | 1,267 |
+| `icarus_plant` | 10 | 0 | 1,316 |
+| `studies` | 2 | 0 | 218 |
+| `tests` | 6 | 0 | 1,179 |
+| `tests_engine` | 323 | 0 | 75,839 |
+| `tools` | 11 | 0 | 2,235 |
+| **total** | **695** | **36** | **194,324** |
+
+That table is the output of `--print-coverage`, not a transcription: it drifted
+twice while it was typed by hand, which is exactly what a truth contract must
+not do. Regenerate it with the command and paste the result.
 
 ## Two severities, two contracts
 
@@ -139,6 +144,7 @@ python -m icarus_engine.source_integrity            # human report
 python -m icarus_engine.source_integrity --check    # exit 1 when not conformant
 python -m icarus_engine.source_integrity --json     # full machine-readable report
 python -m icarus_engine.source_integrity --print-ratchet
+python -m icarus_engine.source_integrity --print-coverage   # the table above
 python -m icarus_engine.source_integrity --no-js    # skip node --check
 python -m icarus_engine.source_integrity --root <dir>
 ```

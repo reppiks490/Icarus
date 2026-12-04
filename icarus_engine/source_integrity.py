@@ -1476,6 +1476,29 @@ def _format_ratchet(report: Report) -> str:
 # --------------------------------------------------------------------------- #
 
 
+def _format_coverage(report: Report) -> str:
+    """Markdown table of what the scan actually read, for the documentation.
+
+    Hand-typed counts drift the moment a file is added, and a document that calls
+    itself a truth contract must not carry numbers nobody regenerated.
+    """
+
+    rows = ["| Package | Python | JavaScript | Lines |", "|---|---:|---:|---:|"]
+    python_files = javascript_files = lines = 0
+    for coverage in report.coverage():
+        rows.append(
+            f"| `{coverage.package}` | {coverage.python_files} | "
+            f"{coverage.javascript_files} | {coverage.lines:,} |"
+        )
+        python_files += coverage.python_files
+        javascript_files += coverage.javascript_files
+        lines += coverage.lines
+    rows.append(
+        f"| **total** | **{python_files}** | **{javascript_files}** | **{lines:,}** |"
+    )
+    return "\n".join(rows)
+
+
 def _default_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
@@ -1498,6 +1521,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="print the WARN_CEILINGS block for the current tree and exit",
     )
+    parser.add_argument(
+        "--print-coverage",
+        action="store_true",
+        help="print the per-package coverage table for the documentation and exit",
+    )
     parser.add_argument("--limit", type=int, default=25, help="max findings to render")
     return parser
 
@@ -1505,6 +1533,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     report = scan(args.root or _default_root(), check_javascript=not args.no_js)
+
+    if args.print_coverage:
+        print(_format_coverage(report))
+        if not args.check:
+            return 0
+        print()
 
     if args.print_ratchet:
         print(_format_ratchet(report))

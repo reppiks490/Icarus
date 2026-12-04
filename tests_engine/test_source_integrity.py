@@ -557,6 +557,15 @@ async def outer():
     assert details == ["outer"]
 
 
+def test_print_coverage_emits_the_documentation_table(tmp_path, capsys):
+    # The published table drifted twice while it was typed by hand.
+    write(tmp_path, "icarus_engine/x.py", DOCSTRING + "VALUE = 1\n")
+    assert si.main(["--root", str(tmp_path), "--print-coverage", "--no-js"]) == 0
+    out = capsys.readouterr().out
+    assert "| `icarus_engine` | 1 | 0 |" in out
+    assert "| **total** | **1** | **0** |" in out
+
+
 # --------------------------------------------------------------------------- #
 # ceiling ratchet
 # --------------------------------------------------------------------------- #

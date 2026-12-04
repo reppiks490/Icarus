@@ -1425,7 +1425,9 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
                     await websocket.send_json(error_frame("GATEWAY_BUSY", message="gateway is busy", retryable=True, request_id=rid))
                 except (ValueError, TypeError):
                     await websocket.send_json(error_frame("DELIVERY_STATE_INVALID", message="delivery operation failed", retryable=False, request_id=rid))
-                except BaseException:
+                except Exception:
+                    # Not BaseException: CancelledError must propagate so a client
+                    # disconnect tears the handler down instead of being answered.
                     await websocket.send_json(error_frame("INTERNAL_ERROR", message="gateway operation failed", retryable=True, request_id=rid))
         except WebSocketDisconnect:
             pass
@@ -1433,7 +1435,9 @@ def create_intelligence_gateway_app(*, db_path: str, bearer_token: str, config: 
             if session is not None:
                 try:
                     await websocket.send_json(error_frame("INVALID_FRAME", message="frame is invalid", retryable=False))
-                except BaseException:
+                except Exception:
+                    # Best-effort reply on an already-failing frame; cancellation
+                    # still belongs to the caller.
                     pass
         finally:
             if session is not None:
