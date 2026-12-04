@@ -23,6 +23,7 @@ _SOURCE_URLS = [
     "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
     "https://help.myfundedfutures.com/en/articles/13134709-rapid-plan-50k-a-comprehensive-look",
     "https://help.myfundedfutures.com/en/articles/16158363-rapid-eod-50k-a-comprehensive-look",
+    "https://help.myfundedfutures.com/en/articles/18337038-rapid-eod-with-dll-a-detailed-look",
     "https://help.myfundedfutures.com/en/articles/17573707-comprehensive-look-into-redesigned-pro-plan",
     "https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list",
     "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
@@ -102,10 +103,15 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     elif program == "Rapid EOD":
         consistency = 30 if stage == "Evaluation" else None
         min_days = 4 if stage == "Evaluation" else None
-        daily_loss = 0
         variant_required = True
-        if variant is None or not isinstance(variant, str) or not variant.strip():
+        if variant not in {
+            "Default: no Daily Loss Limit",
+            "Daily Loss Limit add-on: exact agreement required",
+        }:
             return _blocked("RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
+        if variant == "Daily Loss Limit add-on: exact agreement required":
+            daily_loss = {25000: 500, 50000: 1000}[size]
+            daily_loss_behavior = "SOFT_PAUSE"
         loss_type = "EOD_TRAILING"
         if stage == "Sim Funded":
             news_allowed = False
@@ -148,7 +154,7 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         "session_start": "18:00",
         "session_end": "16:10",
         "checkout_variant_must_match": variant_required,
-        "source_review_date": "2026-12-03",
+        "source_review_date": "2026-12-04",
         "source_urls": list(_SOURCE_URLS),
     }
     return {
