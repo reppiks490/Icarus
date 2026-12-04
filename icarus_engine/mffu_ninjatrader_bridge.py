@@ -281,7 +281,7 @@ class MffuBridge:
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
             "order_id", "execution_id", "observed_at_utc", "order_state", "action",
-            "order_type", "quantity", "filled", "execution_quantity", "price", "average_fill_price",
+            "order_type", "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
             "limit_price", "stop_price",
         }
         if not isinstance(event, dict) or set(event) != required:
@@ -313,24 +313,36 @@ class MffuBridge:
             order_id = None if event["order_id"] is None else self._label(event["order_id"], 128)
             execution_id = None if event["execution_id"] is None else self._label(event["execution_id"], 128)
             execution_quantity = event["execution_quantity"]
-            if kind == "EXECUTION_UPDATE" and (
-                    not execution_id or event["price"] is None
-                    or type(execution_quantity) is not int or execution_quantity <= 0):
-                raise ValueError("execution update requires an execution id, fill price and positive execution quantity")
-            if kind == "ORDER_UPDATE" and execution_quantity is not None:
-                raise ValueError("order update cannot include an execution quantity")
+            execution_operation = event["execution_operation"]
+            if kind == "EXECUTION_UPDATE":
+                if (not execution_id or type(execution_operation) is not str
+                        or execution_operation not in {"Add", "Update", "Remove"}
+                        or type(execution_quantity) is not int or execution_quantity < 0):
+                    raise ValueError("execution update requires an id, known operation and nonnegative quantity")
+                if execution_operation != "Remove" and (execution_quantity <= 0 or event["price"] is None):
+                    raise ValueError("added or updated execution requires a positive quantity and fill price")
+                if (event["quantity"] is None) != (event["filled"] is None):
+                    raise ValueError("execution order quantity and filled amount must both be present or absent")
+            elif execution_quantity is not None or execution_operation is not None:
+                raise ValueError("order update cannot include execution fields")
             order_state = None if event["order_state"] is None else self._label(event["order_state"], 32)
             action = None if event["action"] is None else self._label(event["action"], 32)
             order_type = None if event["order_type"] is None else self._label(event["order_type"], 32)
             quantity, filled = event["quantity"], event["filled"]
-            if type(quantity) is not int or quantity <= 0 or type(filled) is not int or not 0 <= filled <= quantity:
-                raise ValueError("invalid lifecycle event quantity")
+            if quantity is not None and (type(quantity) is not int or quantity <= 0):
+                raise ValueError("invalid lifecycle event order quantity")
+            if filled is not None and (type(filled) is not int or filled < 0):
+                raise ValueError("invalid lifecycle event filled amount")
+            if kind == "ORDER_UPDATE" and (quantity is None or filled is None):
+                raise ValueError("order update requires order quantity and filled amount")
+            if quantity is not None and filled is not None and filled > quantity:
+                raise ValueError("filled amount exceeds order quantity")
             clean = {
                 "event_id": event_id, "kind": kind, "account_name": account_name,
                 "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
                 "observed_at_utc": event_time, "order_state": order_state,
                 "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
-                "execution_quantity": execution_quantity,
+                "execution_quantity": execution_quantity, "execution_operation": execution_operation,
                 "price": None if event["price"] is None else self._num(event["price"]),
                 "average_fill_price": None if event["average_fill_price"] is None else self._num(event["average_fill_price"]),
                 "limit_price": None if event["limit_price"] is None else self._num(event["limit_price"]),
@@ -379,7 +391,7 @@ class MffuBridge:
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
                         "observed_at_utc", "order_state", "action", "order_type",
-                        "quantity", "filled", "execution_quantity", "price", "average_fill_price",
+                        "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
                     )
                 } if fresh and self._account_events else None),
                 "last_strategy_intent": ({
