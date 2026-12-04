@@ -6,9 +6,21 @@ import json
 import subprocess
 import sys
 import tarfile
+from contextlib import contextmanager
 from pathlib import Path
 
-import pytest
+
+@contextmanager
+def raises(expected, match=None):
+    """Local assertion helper so standard-library-only discovery can import us."""
+    try:
+        yield
+    except expected as error:
+        if match is not None and match not in str(error):
+            raise AssertionError(f"{error!r} does not contain {match!r}") from error
+    else:
+        raise AssertionError(f"{expected.__name__} was not raised")
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from external_execution_archive_audit import (  # noqa: E402
@@ -63,14 +75,14 @@ def test_realistic_snapshot_is_not_a_used_integration(tmp_path):
 
 def test_sha_mismatch_blocks(tmp_path):
     manifest, archive = _fixture(tmp_path, manifest_sha="0" * 64)
-    with pytest.raises(AuditError, match="SHA-256"):
+    with raises(AuditError, match="SHA-256"):
         audit_archive(manifest, archive)
 
 
 def test_traversal_and_absolute_paths_block(tmp_path):
     for name in ("source-repos/vendor__engine/../../escape.py", "/tmp/escape.py", "C:\\escape.py"):
         manifest, archive = _fixture(tmp_path, files={name: b"no"})
-        with pytest.raises(AuditError, match="validation failed"):
+        with raises(AuditError, match="validation failed"):
             audit_archive(manifest, archive)
 
 
@@ -78,13 +90,13 @@ def test_internal_symlink_allowed_and_escape_blocked(tmp_path):
     manifest, archive = _fixture(tmp_path, links={"source-repos/vendor__engine/README.md": "engine.py"})
     assert audit_archive(manifest, archive)["archive"]["confined_symlinks"] == 1
     manifest, archive = _fixture(tmp_path, links={"source-repos/vendor__engine/README.md": "../../outside"})
-    with pytest.raises(AuditError, match="Repository-escaping"):
+    with raises(AuditError, match="Repository-escaping"):
         audit_archive(manifest, archive)
 
 
 def test_unmanifested_directory_blocks(tmp_path):
     manifest, archive = _fixture(tmp_path, files={"source-repos/other__repo/engine.py": b"no"})
-    with pytest.raises(AuditError, match="Unmanifested"):
+    with raises(AuditError, match="Unmanifested"):
         audit_archive(manifest, archive)
 
 
@@ -93,7 +105,7 @@ def test_unsafe_manifest_directory_blocks(tmp_path):
     payload = json.loads(manifest.read_text())
     payload["repositories"][0]["directory"] = "source-repos/../outside"
     manifest.write_text(json.dumps(payload))
-    with pytest.raises(AuditError, match="non-canonical"):
+    with raises(AuditError, match="non-canonical"):
         load_manifest(manifest)
 
 
@@ -135,5 +147,5 @@ def test_invalid_repository_list_blocks(tmp_path):
     manifest, archive = _fixture(tmp_path)
     names = tmp_path / "all-repos.txt"
     names.write_text("vendor/engine\n../../escape\n")
-    with pytest.raises(AuditError, match="Invalid repository identity"):
+    with raises(AuditError, match="Invalid repository identity"):
         attach_repository_lists(audit_archive(manifest, archive), [names])
