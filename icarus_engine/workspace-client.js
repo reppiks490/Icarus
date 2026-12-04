@@ -39,6 +39,7 @@
     const context=freeze(JSON.parse(JSON.stringify({id:bootstrap.id,capabilities:bootstrap.capabilities||{}})));
     const scoped=context.id!=='main', api=`/api/command-centers/${context.id}`, admin=`/admin/command-centers/${context.id}`;
     const latest=new Map(), jobs=new Map(), active=new Set();
+    const preAdmissionBusy='selected workspace is busy; retry after its current operation';
     let observedRevision=-1, closed=false, lifecycle=0;
     const token=typeof options.token==='function'?options.token:()=>'';
     function current(generation, signal) {
@@ -214,21 +215,7 @@
       const path=asset===null?admin:`${admin}/assets/${asset}`;
       const operation=path+(action==='flatten'?'/flatten':'/pause');
       const body=action==='flatten'?{confirm:true}:{paused:action==='pause'};
-      let receipt;
-      for (let attempt=0;;attempt++) {
-        try {
-          receipt=await json(operation,{body,historical:true});
-          break;
-        } catch (error) {
-          // Workspace controls can briefly race a chart or ledger reader. The
-          // server's exact 409 is emitted by its admission lock before the
-          // operation runs, so retrying this response cannot repeat a change.
-          const retryable=error instanceof WorkspaceClientError&&error.status===409&&
-            error.receipt?.detail==='selected workspace is busy; retry after its current operation';
-          if (!retryable||attempt>=3) throw error;
-          await new Promise(resolve=>setTimeout(resolve,75*(2**attempt)));
-        }
-      }
+      const receipt=await retryPreAdmission(()=>json(operation,{body,historical:true}));
       // Completed actions retain their receipt while the live observation floor only advances.
       observedRevision=Math.max(observedRevision,receipt.config_revision);
       return receipt;
@@ -336,13 +323,39 @@
       }
       return response;
     }
+    // One policy for the server's exact pre-admission 409. The message is
+    // emitted before the operation runs, so retrying cannot repeat a change.
+    async function retryPreAdmission(operation) {
+      for (let attempt=0;;attempt++) {
+        try {
+          const result=await operation();
+          if (result && typeof result.status==='number' && typeof result.clone==='function' && result.status===409) {
+            let detail='';
+            try { detail=(await result.clone().json())?.detail; } catch (_) {}
+            if (detail!==preAdmissionBusy) return result;
+            if (attempt>=3) return result;
+            await new Promise(resolve=>setTimeout(resolve,75*(2**attempt)));
+            continue;
+          }
+          return result;
+        } catch (error) {
+          const retryable=error instanceof WorkspaceClientError&&error.status===409&&
+            error.receipt?.detail===preAdmissionBusy;
+          if (!retryable||attempt>=3) throw error;
+          await new Promise(resolve=>setTimeout(resolve,75*(2**attempt)));
+        }
+      }
+    }
+    async function requestWithBusyRetry(path, init={}) {
+      return retryPreAdmission(()=>request(path,init));
+    }
     function href(asset=null) {
       const path=scoped?`/dashboards/${context.id}`:'/';
       return path+(asset===null?'':'?asset='+symbol(asset));
     }
     function cancelPending() { lifecycle++; latest.clear(); for (const cancel of active) cancel(); }
     function close() { closed=true; cancelPending(); }
-    return Object.freeze({context,read,configure,backtest,rewarm,control,job,compare,csv,shared,request,href,cancelPending,close});
+    return Object.freeze({context,read,configure,backtest,rewarm,control,job,compare,csv,shared,request,requestWithBusyRetry,href,cancelPending,close});
   }
   globalThis.IcarusWorkspaceClient=Object.freeze({create,WorkspaceClientError});
 })();

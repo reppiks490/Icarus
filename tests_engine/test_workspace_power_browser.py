@@ -157,7 +157,8 @@ def test_starting_and_stopping_wait_for_real_http_readback(workspace_http, monke
             page.wait_for_function("() => document.querySelector('[data-power-state=cc1]').textContent === 'OFF' && !document.querySelector('#workspace-power-cc1').disabled")
             switch.click()
             page.wait_for_function("() => document.querySelector('[data-power-state=cc1]').textContent === 'STARTING'")
-            assert start_entered.is_set() and switch.is_disabled()
+            assert start_entered.wait(5), 'worker start boundary was never entered'
+            assert switch.is_disabled()
             assert not switch.is_checked() and page.evaluate("IcarusWorkspacePower.isOff('cc1')")
             assert page.get_by_role("switch", name="CC2 paper workers", exact=True).is_enabled()
             start_release.set()
@@ -200,7 +201,8 @@ def test_owner_can_cancel_blocked_start_and_wait_for_stopped_readback(workspace_
             page.wait_for_function("() => document.querySelector('[data-power-state=cc1]').textContent === 'OFF' && !document.querySelector('#workspace-power-cc1').disabled")
             switch.click()
             page.wait_for_function("() => document.querySelector('[data-power-state=cc1]').textContent === 'STARTING'")
-            assert entered.is_set() and switch.is_disabled() and not switch.is_checked()
+            assert entered.wait(5), 'blocked worker start boundary was never entered'
+            assert switch.is_disabled() and not switch.is_checked()
             cancel = page.get_by_role("button", name="Cancel CC1 start", exact=True)
             assert cancel.count() == 1, "STARTING must offer an explicit owner OFF action"
             page.wait_for_function("() => !document.querySelector('[aria-label=\"Cancel CC1 start\"]').disabled")

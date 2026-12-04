@@ -26,7 +26,11 @@
     "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json",
     "coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json",
     "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json",
-    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json"
+    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json",
+    "coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json",
+    "coordination/bus/events/2026/12/20261204T072813Z-claim-authority-journal-hardening.json",
+    "coordination/bus/events/2026/12/20261204T082500Z-update-authority-journal-hardening.json",
+    "coordination/bus/events/2026/12/20261204T183957Z-complete-authority-journal-hardening.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
@@ -37,7 +41,11 @@
     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt",
     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt",
     "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
-    "docs/handoffs/icarus-whole-repo-audit-20261203.patch"
+    "docs/handoffs/icarus-whole-repo-audit-20261203.patch",
+    "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md",
+    "docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt",
+    "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md",
+    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch"
   ],
   "handoff_digest": "coordination/bus/HANDOFF.md"
 }

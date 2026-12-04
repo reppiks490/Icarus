@@ -9,7 +9,12 @@ import sqlite3
 import threading
 from typing import Any, Mapping
 
-from .contracts import authority_flags, evidence_id, normalize_evidence, parse_utc
+from .contracts import authority_flags, evidence_id, normalize_evidence, parse_utc, validate_authority_invariants
+
+
+def _quote_ident(name: str) -> str:
+    """Quote an SQLite identifier discovered from the schema, not from a caller."""
+    return '"' + str(name).replace('"', '""') + '"'
 
 
 class ApexStore:
@@ -204,8 +209,10 @@ class ApexStore:
             raise ValueError("stored evidence semantic_json is invalid") from ex
         if not isinstance(semantic, dict):
             raise ValueError("stored evidence semantic_json must be an object")
-        if semantic.get("execution_authorized") is not False or semantic.get("production_decision_authorized") is not False:
-            raise ValueError("stored evidence cannot authorize execution or production")
+        try:
+            validate_authority_invariants(semantic)
+        except ValueError as exc:
+            raise ValueError("stored evidence cannot authorize execution or production") from exc
         if evidence_id(semantic) != row["evidence_id"]:
             raise ValueError("stored evidence identity mismatch")
         out = dict(semantic)
@@ -284,21 +291,69 @@ class ApexStore:
         with self._lock:
             quick = str(self._conn.execute("PRAGMA quick_check").fetchone()[0])
             rows = self._conn.execute("SELECT * FROM evidence ORDER BY evidence_id").fetchall()
+            # Discover every persisted JSON surface instead of listing tables
+            # by hand. A new semantic table must not silently escape integrity
+            # scanning, and event evidence is a separate JSON column from the
+            # event's semantic payload.
+            json_tables: list[tuple[str, str, tuple[str, ...]]] = []
+            table_names = [
+                str(row[0])
+                for row in self._conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+                ).fetchall()
+                if not str(row[0]).startswith("sqlite_")
+            ]
+            for table in table_names:
+                if table == "evidence":
+                    continue
+                columns = self._conn.execute(
+                    f"PRAGMA table_info({_quote_ident(table)})"
+                ).fetchall()
+                names = [str(column[1]) for column in columns]
+                primary_keys = [str(column[1]) for column in columns if column[5]]
+                json_columns = tuple(name for name in names if name.endswith("_json"))
+                if json_columns and primary_keys:
+                    json_tables.append((table, primary_keys[0], json_columns))
+            semantic_rows = {
+                table: self._conn.execute(
+                    f"SELECT {_quote_ident(id_field)}, "
+                    + ", ".join(_quote_ident(column) for column in columns)
+                    + f" FROM {_quote_ident(table)}"
+                ).fetchall()
+                for table, id_field, columns in json_tables
+            }
         corrupt: list[str] = []
         for row in rows:
             try:
                 self._decode_row(row)
             except ValueError:
                 corrupt.append(str(row["evidence_id"]))
+        research_corrupt: list[str] = []
+        for table, id_field, json_columns in json_tables:
+            for row in semantic_rows[table]:
+                corrupt_row = False
+                for column in json_columns:
+                    try:
+                        payload = json.loads(row[column])
+                        if column == "semantic_json" and not isinstance(payload, dict):
+                            raise ValueError("semantic_json must be an object")
+                        validate_authority_invariants(payload, require_mapping=False)
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        corrupt_row = True
+                        break
+                if corrupt_row:
+                    research_corrupt.append(f"{table}:{row[id_field]}")
         sqlite_ok = quick.lower() == "ok"
         return {
             "schema_version": "icarus-apex-store-v1",
             "journal_mode": self.journal_mode,
             "sqlite_ok": sqlite_ok,
-            "integrity_ok": sqlite_ok and not corrupt,
+            "integrity_ok": sqlite_ok and not corrupt and not research_corrupt,
             "evidence_rows": len(rows),
-            "corrupt_rows": len(corrupt),
+            "semantic_rows": sum(len(items) for items in semantic_rows.values()),
+            "corrupt_rows": len(corrupt) + len(research_corrupt),
             "quarantined_evidence_ids": corrupt,
+            "quarantined_research_ids": research_corrupt,
             **authority_flags(),
         }
 
@@ -309,8 +364,10 @@ class ApexStore:
         semantic = dict(body)
         semantic.pop(id_field, None)
         semantic.pop("recorded_at", None)
-        if semantic.get("execution_authorized") is not False or semantic.get("production_decision_authorized") is not False:
-            raise ValueError("research state cannot authorize execution or production")
+        try:
+            validate_authority_invariants(semantic)
+        except ValueError as exc:
+            raise ValueError("research state cannot authorize execution or production") from exc
         asset = semantic.get("asset")
         if not isinstance(asset, str) or not asset.strip():
             raise ValueError("research state asset is required")
@@ -360,7 +417,9 @@ class ApexStore:
                 continue
             if not isinstance(semantic, dict):
                 continue
-            if semantic.get("execution_authorized") is not False or semantic.get("production_decision_authorized") is not False:
+            try:
+                validate_authority_invariants(semantic)
+            except ValueError:
                 continue
             item = dict(semantic)
             item[id_field] = row[id_field]
@@ -383,8 +442,10 @@ class ApexStore:
 
     @staticmethod
     def _validate_research_authority(body: Mapping[str, Any]) -> None:
-        if body.get("execution_authorized") is not False or body.get("production_decision_authorized") is not False:
-            raise ValueError("research authority escalation is forbidden")
+        try:
+            validate_authority_invariants(body)
+        except ValueError as exc:
+            raise ValueError("research authority escalation is forbidden") from exc
 
     def record_causal_edge(self, edge: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(edge, Mapping):

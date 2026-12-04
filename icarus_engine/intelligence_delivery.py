@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
+from icarus_engine.authority import validate_authority_invariants
+
 from icarus_engine.intelligence_time import instant, register_time_collation
 
 MAX_TEXT = 240
@@ -337,6 +339,10 @@ class IntelligenceDeliveryPlane:
             raise ValueError("Phase 1 event integrity failure: unsupported schema")
         if envelope.get("execution_authorized") is not False or envelope.get("production_decision_authorized") is not False:
             raise ValueError("Phase 1 event authority violation")
+        try:
+            validate_authority_invariants(envelope, context="Phase 1 event")
+        except ValueError as ex:
+            raise ValueError(f"Phase 1 event authority violation: {ex}") from ex
         canonical = _finite_json(envelope, "Phase 1 event envelope", 1_000_000)
         if hashlib.sha256(canonical.encode()).hexdigest() != str(event["event_id"]):
             raise ValueError("Phase 1 event integrity failure: event_id hash mismatch")

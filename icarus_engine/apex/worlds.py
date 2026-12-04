@@ -7,7 +7,7 @@ import math
 from copy import deepcopy
 from typing import Any, Mapping, Sequence
 
-from .contracts import authority_flags
+from .contracts import authority_flags, validate_authority_invariants
 
 
 def _finite_nonneg(v: Any, field: str) -> float:
@@ -31,7 +31,10 @@ class WorldPopulation:
         staged=[]; total=0.0
         for raw in worlds:
             if not isinstance(raw,Mapping): raise ValueError("world must be an object")
-            if raw.get("execution_authorized") is True or raw.get("production_decision_authorized") is True: raise ValueError("world cannot authorize")
+            try:
+                validate_authority_invariants(raw, context="world")
+            except ValueError as ex:
+                raise ValueError(f"world cannot authorize: {ex}") from ex
             wid=str(raw.get("world_id") or "").strip()
             if not wid: raise ValueError("world_id required")
             weight=_finite_nonneg(raw.get("weight",0.0),"weight"); total+=weight
@@ -59,14 +62,27 @@ class WorldPopulation:
         parent=self._worlds.get(world_id)
         if parent is None: raise KeyError(world_id)
         if len(self._worlds)-1+len(branches)>self.max_worlds: raise ValueError("split exceeds max_worlds")
+        for b in branches:
+            if not isinstance(b,Mapping): raise ValueError("world branch must be an object")
         shares=[_finite_nonneg(b.get("weight_share",0.0),"weight_share") for b in branches]
         total=sum(shares)
         if total<=0: raise ValueError("branches require positive weight_share")
-        del self._worlds[world_id]
-        ids=[]
+        prepared=[]
         for i,(b,share) in enumerate(zip(branches,shares)):
+            try:
+                validate_authority_invariants(b, context="world branch")
+            except ValueError as ex:
+                raise ValueError(f"world branch cannot authorize: {ex}") from ex
             state=deepcopy(dict(b.get("state") or parent["state"])); assumptions=deepcopy(list(parent["assumptions"]))+deepcopy(list(b.get("assumptions") or []))
             semantic={"state":state,"assumptions":assumptions,"parent":world_id,"ordinal":i}
+            try:
+                validate_authority_invariants(semantic, context="world branch")
+            except ValueError as ex:
+                raise ValueError(f"world branch cannot authorize: {ex}") from ex
+            prepared.append((share,state,assumptions,semantic))
+        del self._worlds[world_id]
+        ids=[]
+        for share,state,assumptions,semantic in prepared:
             wid=hashlib.sha256(json.dumps(semantic,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()[:24]
             self._worlds[wid]={"world_id":wid,"state":state,"assumptions":assumptions,"weight":parent["weight"]*(share/total),**authority_flags()}; ids.append(wid)
         return ids

@@ -966,6 +966,17 @@ def test_existing_crlf_history_remains_exact_and_new_append_is_lf_framed(tmp_pat
     assert len([brain._stored_event(json.loads(line)) for line in raw.splitlines()]) == 2
 
 
+def test_brain_event_rejects_nested_authority():
+    with pytest.raises(ValueError, match="cannot authorize"):
+        brain._event_semantic({
+            "kind": "agent",
+            "subject": "nested authority",
+            "summary": "must fail closed",
+            "status": "observed",
+            "details": {"nested": {"execution_authorized": True}},
+        })
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX modes do not establish Windows ACLs")
 def test_process_lock_sidecar_is_private_at_creation_under_permissive_umask(tmp_path):
     previous = os.umask(0)

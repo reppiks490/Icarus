@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Optional
@@ -84,6 +85,10 @@ class Order:
     fill_ids: set = field(default_factory=set)
     reject: Optional[dict] = None
     history: list = field(default_factory=list)
+    # A replace request whose outcome was not acknowledged. This survives
+    # later fills so reconciliation cannot silently accept a stale price.
+    replace_unresolved: bool = False
+    pending_replace_price: Optional[float] = None
 
     @property
     def id(self) -> str:
@@ -161,6 +166,10 @@ class OrderBook:
         self.positions[sym] = self.positions.get(sym, 0) + (qty if o.intent.side == "BUY" else -qty)
         if o.remaining == 0:
             o._to(S.FILLED, f"fill {fill_id}")
+            # A terminal fill makes the replace outcome moot: no live order can
+            # still be carrying the stale working price.
+            o.replace_unresolved = False
+            o.pending_replace_price = None
             self._oco_cancel(o)
         elif o.state not in (S.PENDING_CANCEL, S.PENDING_REPLACE):
             o._to(S.PARTIALLY_FILLED, f"fill {fill_id}")
@@ -177,11 +186,14 @@ class OrderBook:
         if o.state in TERMINAL:
             return  # e.g. filled while the cancel was in flight
         o._to(S.CANCELLED, "cancel ack")
+        o.replace_unresolved = False
+        o.pending_replace_price = None
 
     def on_replace_requested(self, oid: str) -> bool:
         o = self.orders[oid]
         if o.state not in (S.WORKING, S.PARTIALLY_FILLED):
             return False
+        o.replace_unresolved = True
         o._to(S.PENDING_REPLACE, "replace requested")
         return True
 
@@ -189,7 +201,25 @@ class OrderBook:
         o = self.orders[oid]
         if o.state in TERMINAL:
             return
+        if not o.replace_unresolved and o.state != S.PENDING_REPLACE:
+            # A duplicate/late acknowledgement must not overwrite a newer
+            # working price after the replace already resolved.
+            return
+        if o.pending_replace_price is not None:
+            try:
+                if not math.isclose(float(new_price), float(o.pending_replace_price),
+                                    rel_tol=0.0, abs_tol=1e-9):
+                    # This is an acknowledgement for an older request (or a
+                    # corrupted price); do not let it overwrite the pending one.
+                    self.alarms.append(
+                        f"{oid}: stale replace acknowledgement {new_price}"
+                    )
+                    return
+            except (TypeError, ValueError, OverflowError):
+                return
         o.working_price = new_price
+        o.replace_unresolved = False
+        o.pending_replace_price = None
         o._to(S.PARTIALLY_FILLED if o.filled else S.WORKING, "replace ack")
 
     def on_reject(self, oid: str, code: str) -> None:
@@ -197,12 +227,16 @@ class OrderBook:
         if o.state in TERMINAL:
             return
         o.reject = classify_reject(code)
+        o.replace_unresolved = False
+        o.pending_replace_price = None
         o._to(S.REJECTED, f"reject {o.reject['code']}")
 
     def on_expire(self, oid: str) -> None:
         o = self.orders[oid]
         if o.state not in TERMINAL:
             o._to(S.EXPIRED, "expired")
+            o.replace_unresolved = False
+            o.pending_replace_price = None
 
     def _oco_cancel(self, filled: Order) -> None:
         g = filled.intent.oco_group

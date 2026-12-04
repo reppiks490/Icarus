@@ -26,6 +26,13 @@ def test_internal_liquidity_contradiction_triggers_consistency_objection():
     assert out["judges"]["Consistency"]["state"] in {"OBJECT","VETO"}
 
 
+def test_nested_authority_context_is_vetoed():
+    from icarus_engine.apex.conscience import conscience_verdict
+    out=conscience_verdict(belief_packet=_belief(),risk_context={},capability_state={"consistent":True},authority_context={"production_decision_authorized":False,"execution_authorized":False,"nested":{"execution_authorized":True}})
+    assert out["judges"]["Authority"]["state"]=="VETO"
+    assert out["overall"]=="VETO"
+
+
 def test_missing_provenance_and_research_only_authority_are_explicit():
     from icarus_engine.apex.conscience import conscience_verdict
     b=_belief(); b["evidence_ids"]=[]

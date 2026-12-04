@@ -1,0 +1,2965 @@
+diff --git a/coordination/bus/HANDOFF.md b/coordination/bus/HANDOFF.md
+index 10173597..3b01dae1 100644
+--- a/coordination/bus/HANDOFF.md
++++ b/coordination/bus/HANDOFF.md
+@@ -1,3 +1,43 @@
++# OMNIVISION Stage 1 gateway — relay required (2026-12-03)
++
++Session `freebuff-20261201-data-worker-1`, branch
++`freebuff/icarus-data-readiness-audit` (channel **LOCAL_MIRROR_ONLY**; the
++canonical `reppiks490/icarus-owner-actions` bus is not writable here). Base tip
++`9ad65b94`; this slice is **uncommitted** and was not pushed.
++
++The missing OMNIVISION Stage 1 governed evidence gateway is implemented. The
++new `ControlPlaneStore` composes the existing capability registry, provenance
++DAG and trial ledger with append-only admissions, invalidations, provenance
++journaling and a generation-aware second-store refresh. The new
++`EvidenceGateway` is provider-free: factual world-state only, exact current
++capability, exact capability-to-raw `produced_by` edge, point-in-time admission
++and projection, immutable commit marker, and always
++`execution_authorized=False` / `production_decision_authorized=False`.
++
++Audit passes found and fixed a purpose leak, incomplete provenance binding,
++future provenance, invalidation gaps, sub-second rounding, entitlement breadth,
++ambiguous edges, trial-lineage gaps and a two-store generation race. The focused
++suite is **51 passed, exit 0**, with 4 Stage 1 integration tests also passing.
++A pre-hardening full suite exited 0; two intermediate attempts failed only on
++unrelated timing/worker tests that pass alone. The **exact current tree** then
++completed the full suite with **exit 0**; evidence is in the audit record and
++verification file.
++
++Codex entry points:
++
++- `docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md`
++- `docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md`
++- `coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json`
++
++No provider call, credential use, live arming, execution authority, merge, push
++or canonical-bus write occurred. The lead must relay this record and the local
++documents.
++
++The older whole-repository audit checkpoint below is historical and is **not**
++evidence for this slice or for the current tree.
++
++---
++
+ # WHOLE-REPOSITORY AUDIT checkpoint — relay required (2026-12-02)
+ 
+ Session `freebuff-20261201-data-worker-1`, branch `freebuff/icarus-data-readiness-audit`
+diff --git a/coordination/bus/INDEX.json b/coordination/bus/INDEX.json
+index 73653a17..93a0fd73 100644
+--- a/coordination/bus/INDEX.json
++++ b/coordination/bus/INDEX.json
+@@ -26,7 +26,8 @@
+     "coordination/bus/events/2026/12/20261202T035500Z-complete-data-pass5-receipt-provenance.json",
+     "coordination/bus/events/2026/12/20261202T041456Z-claim-icarus-whole-repo-audit.json",
+     "coordination/bus/events/2026/12/20261202T055011Z-complete-whole-repo-audit.json",
+-    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json"
++    "coordination/bus/events/2026/12/20261203T013313Z-update-final-audit-evidence.json",
++    "coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json"
+   ],
+   "documents": [
+     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
+@@ -37,7 +38,11 @@
+     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_collect_only.txt",
+     "docs/audits/evidence/ICARUS_WHOLE_REPO_AUDIT_20261202_pytest_exit.txt",
+     "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
+-    "docs/handoffs/icarus-whole-repo-audit-20261203.patch"
++    "docs/handoffs/icarus-whole-repo-audit-20261203.patch",
++    "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md",
++    "docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt",
++    "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md",
++    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch"
+   ],
+   "handoff_digest": "coordination/bus/HANDOFF.md"
+ }
+diff --git a/icarus_engine/omnivision/__init__.py b/icarus_engine/omnivision/__init__.py
+index 4f7b625a..f9ccd462 100644
+--- a/icarus_engine/omnivision/__init__.py
++++ b/icarus_engine/omnivision/__init__.py
+@@ -3,6 +3,8 @@
+ from .admissibility import AdmissionDecision, AdmissionRequest, evaluate_admission
+ from .capabilities import SourceCapability, SourceCapabilityRegistry
+ from .contracts import WorldEvent, observation_from_event
++from .control_store import ControlPlaneError, ControlPlaneStore
++from .gateway import EvidenceGateway, EvidenceGatewayError
+ from .provenance import ProvenanceDAG, ProvenanceEdge, ProvenanceNode
+ from .trials import TrialLedger, TrialRecord
+ 
+@@ -10,6 +12,8 @@ __all__ = [
+     "AdmissionDecision", "AdmissionRequest", "evaluate_admission",
+     "SourceCapability", "SourceCapabilityRegistry",
+     "WorldEvent", "observation_from_event",
++    "ControlPlaneError", "ControlPlaneStore",
++    "EvidenceGateway", "EvidenceGatewayError",
+     "ProvenanceDAG", "ProvenanceEdge", "ProvenanceNode",
+     "TrialLedger", "TrialRecord",
+ ]
+diff --git a/tests_engine/test_omnivision_stage1_integration.py b/tests_engine/test_omnivision_stage1_integration.py
+index ca4e1f1e..89656ed1 100644
+--- a/tests_engine/test_omnivision_stage1_integration.py
++++ b/tests_engine/test_omnivision_stage1_integration.py
+@@ -1,5 +1,10 @@
++from datetime import datetime, timezone
++
++from icarus_engine.advisory import AdvisoryLedger
+ from icarus_engine.omnivision import (
+     AdmissionRequest,
++    ControlPlaneStore,
++    EvidenceGateway,
+     ProvenanceDAG,
+     ProvenanceEdge,
+     ProvenanceNode,
+@@ -7,6 +12,7 @@ from icarus_engine.omnivision import (
+     SourceCapabilityRegistry,
+     TrialLedger,
+     TrialRecord,
++    WorldEvent,
+     evaluate_admission,
+ )
+ 
+@@ -127,3 +133,81 @@ def test_stage1_negative_control_is_registrable_but_not_admissible(tmp_path):
+     )
+     assert decision.admitted is False
+     assert decision.reason_code == "negative_control"
++
++
++def test_stage1_gateway_path_survives_restart_and_invalidation(tmp_path):
++    now = 300
++    source = "macro-release"
++    host = "example.gov"
++    item = capability(
++        source_id=source, version=1, valid_from=100, review_after=500,
++        allowed_entities=("US_CPI",), domain_classes=("macro",),
++        entitlement_state="active",
++    )
++    ledger = AdvisoryLedger(
++        tmp_path / "research.sqlite3", {source: [host]},
++        max_event_age_seconds=30 * 86400,
++    )
++    control = ControlPlaneStore(tmp_path / "control.sqlite3")
++    control.put_capability(item)
++    gateway = EvidenceGateway(ledger, control)
++    event = WorldEvent(
++        source=source, source_event_id="release-1", revision_id="v1",
++        source_url=f"https://{host}/release", domain="macro", entity="US_CPI",
++        asset_ids=("NQ",),
++        observed_at=datetime.fromtimestamp(200, timezone.utc).isoformat(),
++        published_at=datetime.fromtimestamp(250, timezone.utc).isoformat(),
++        values={"cpi": 3.1}, units={"cpi": "percent"}, confidence=0.95,
++        timing_basis="published",
++    )
++    admission = gateway.admit_world_event(
++        item, event, purpose="factual_world_state", now=now, run_id="stage1-e2e",
++    )
++    assert admission["execution_authorized"] is False
++    cutoff = datetime.fromtimestamp(now, timezone.utc).isoformat()
++    assert gateway.governed_observations("NQ", cutoff)[0].evidence_id == admission["event_id"]
++
++    first_trial = trial()
++    control.put_trial(first_trial)
++    reopened = EvidenceGateway(
++        AdvisoryLedger(
++            tmp_path / "research.sqlite3", {source: [host]},
++            max_event_age_seconds=30 * 86400,
++        ),
++        ControlPlaneStore(tmp_path / "control.sqlite3"),
++    )
++    assert reopened.governed_observations("NQ", cutoff)[0].evidence_id == admission["event_id"]
++    assert reopened.control.trial(first_trial.trial_id) == first_trial
++    trial_node = ProvenanceNode.build(
++        kind="trial", external_id=first_trial.trial_id,
++        as_of=first_trial.decision_at, content_hash=first_trial.trial_id,
++        metadata=(
++            ("hypothesis_family_id", first_trial.hypothesis_family_id),
++            ("status", first_trial.status),
++            ("dataset_snapshot_count", str(len(first_trial.dataset_snapshot_hashes))),
++        ),
++    )
++    hypothesis_node = ProvenanceNode.build(
++        kind="hypothesis", external_id=first_trial.hypothesis_id,
++        as_of=first_trial.decision_at, content_hash=first_trial.hypothesis_id,
++        metadata=(("hypothesis_family_id", first_trial.hypothesis_family_id),),
++    )
++    dataset_node = ProvenanceNode.build(
++        kind="dataset_snapshot", external_id=first_trial.dataset_snapshot_hashes[0],
++        as_of=first_trial.decision_at,
++        content_hash=first_trial.dataset_snapshot_hashes[0],
++        metadata=(("hypothesis_family_id", first_trial.hypothesis_family_id),),
++    )
++    assert reopened.control.node(trial_node.node_id) == trial_node
++    assert reopened.control.node(hypothesis_node.node_id) == hypothesis_node
++    assert reopened.control.node(dataset_node.node_id) == dataset_node
++    ancestors = set(reopened.control.ancestors(trial_node.node_id))
++    assert {hypothesis_node.node_id, dataset_node.node_id} <= ancestors
++
++    reopened.control.invalidate(
++        admission["raw_node_id"], reason="source withdrew release",
++        run_id="retract-1", as_of=now + 1,
++    )
++    assert reopened.governed_observations("NQ", cutoff)
++    future = datetime.fromtimestamp(now + 1, timezone.utc).isoformat()
++    assert reopened.governed_observations("NQ", future) == ()
+diff --git a/icarus_engine/omnivision/control_store.py b/icarus_engine/omnivision/control_store.py
+new file mode 100644
+index 00000000..dafabfbe
+--- /dev/null
++++ b/icarus_engine/omnivision/control_store.py
+@@ -0,0 +1,675 @@
++"""Durable OMNIVISION control-plane state: capabilities, provenance and admissions.
++
++The store composes the existing capability registry and provenance DAG. It adds an
++append-only SQLite journal for provenance and governed admissions so a restart
++cannot silently widen the governed evidence path. It never calls a provider and
++never authorizes execution.
++"""
++from __future__ import annotations
++
++from contextlib import contextmanager
++from dataclasses import asdict
++import hashlib
++import json
++from pathlib import Path
++import re
++import sqlite3
++import threading
++
++from .capabilities import SourceCapability, SourceCapabilityRegistry
++from .provenance import (
++    DEPENDENCY_EDGES,
++    ProvenanceDAG,
++    ProvenanceEdge,
++    ProvenanceNode,
++)
++from .trials import TrialLedger, TrialRecord
++
++_ID = re.compile(r"^[A-Za-z0-9_.:/-]{1,160}$")
++_HASH = re.compile(r"^[0-9a-f]{64}$")
++
++
++class ControlPlaneError(ValueError):
++    """A closed gate, corruption, or unsupported control-plane transition."""
++
++
++def _canon(value) -> str:
++    try:
++        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
++    except (TypeError, ValueError, OverflowError, RecursionError):
++        raise ControlPlaneError("control-plane payload is not canonical JSON") from None
++
++
++def _digest(value) -> str:
++    return hashlib.sha256(_canon(value).encode("utf-8")).hexdigest()
++
++
++def _identity(value, name: str) -> str:
++    if type(value) is not str or not _ID.fullmatch(value):
++        raise ControlPlaneError(f"invalid {name}")
++    return value
++
++
++def _text(value, name: str) -> str:
++    if type(value) is not str or not value.strip() or len(value) > 4096:
++        raise ControlPlaneError(f"invalid {name}")
++    return value
++
++
++def _hash(value, name: str) -> str:
++    if type(value) is not str or not _HASH.fullmatch(value):
++        raise ControlPlaneError(f"invalid {name}")
++    return value
++
++
++def _time(value, name: str) -> int:
++    if type(value) is not int or value < 0:
++        raise ControlPlaneError(f"invalid {name}")
++    return value
++
++
++def _stored_json(row, name: str):
++    try:
++        body = json.loads(row["body"])
++        encoded = _canon(body)
++        if hashlib.sha256(encoded.encode("utf-8")).hexdigest() != row["digest"]:
++            raise ControlPlaneError(f"{name} digest mismatch")
++        return body
++    except ControlPlaneError:
++        raise
++    except (TypeError, ValueError, KeyError):
++        raise ControlPlaneError(f"{name} payload is corrupt") from None
++
++
++def _node_from_body(body) -> ProvenanceNode:
++    try:
++        values = dict(body)
++        values["metadata"] = tuple(tuple(item) for item in values["metadata"])
++        return ProvenanceNode(**values)
++    except (TypeError, ValueError, KeyError):
++        raise ControlPlaneError("corrupt provenance node") from None
++
++
++def _edge_from_body(body) -> ProvenanceEdge:
++    try:
++        values = dict(body)
++        values["evidence_hashes"] = tuple(values["evidence_hashes"])
++        return ProvenanceEdge(**values)
++    except (TypeError, ValueError, KeyError):
++        raise ControlPlaneError("corrupt provenance edge") from None
++
++
++class ControlPlaneStore:
++    """Append-only control-plane journal with deterministic point-in-time reads.
++
++    Capability versions are delegated to ``SourceCapabilityRegistry`` so there is
++    one trusted implementation of capability identity and validity. Provenance is
++    validated by ``ProvenanceDAG`` and then journalled for restart durability.
++    Trial history is delegated to the append-only ``TrialLedger``.
++    """
++
++    def __init__(self, path: str | Path):
++        self.path = str(Path(path).resolve())
++        self.capabilities = SourceCapabilityRegistry(self.path)
++        self.trials = TrialLedger(self.path)
++        self._lock = threading.RLock()
++        self._generation = 0
++        self._dag = ProvenanceDAG()
++        with self._connect() as connection:
++            connection.executescript(
++                """
++                CREATE TABLE IF NOT EXISTS control_provenance_nodes (
++                    node_id TEXT PRIMARY KEY,
++                    as_of INTEGER NOT NULL,
++                    body TEXT NOT NULL,
++                    digest TEXT NOT NULL
++                );
++                CREATE TABLE IF NOT EXISTS control_provenance_edges (
++                    edge_id TEXT PRIMARY KEY,
++                    source_node_id TEXT NOT NULL,
++                    target_node_id TEXT NOT NULL,
++                    as_of INTEGER NOT NULL,
++                    body TEXT NOT NULL,
++                    digest TEXT NOT NULL
++                );
++                CREATE TABLE IF NOT EXISTS control_admissions (
++                    admission_id TEXT PRIMARY KEY,
++                    event_id TEXT NOT NULL UNIQUE,
++                    capability_version_id TEXT NOT NULL,
++                    raw_node_id TEXT NOT NULL,
++                    run_id TEXT NOT NULL,
++                    admitted_at INTEGER NOT NULL,
++                    purpose TEXT NOT NULL,
++                    body TEXT NOT NULL,
++                    digest TEXT NOT NULL
++                );
++                CREATE TABLE IF NOT EXISTS control_invalidations (
++                    invalidation_id TEXT PRIMARY KEY,
++                    node_id TEXT NOT NULL,
++                    reason TEXT NOT NULL,
++                    run_id TEXT NOT NULL,
++                    as_of INTEGER NOT NULL,
++                    body TEXT NOT NULL,
++                    digest TEXT NOT NULL
++                );
++                CREATE TABLE IF NOT EXISTS control_generation (
++                    singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
++                    generation INTEGER NOT NULL
++                );
++                INSERT OR IGNORE INTO control_generation(singleton,generation)
++                VALUES (1,0);
++                CREATE INDEX IF NOT EXISTS control_admission_event_time
++                ON control_admissions(event_id, admitted_at);
++                CREATE INDEX IF NOT EXISTS control_invalidation_node_time
++                ON control_invalidations(node_id, as_of);
++                CREATE TRIGGER IF NOT EXISTS control_provenance_nodes_no_update
++                BEFORE UPDATE ON control_provenance_nodes
++                BEGIN SELECT RAISE(ABORT, 'control_provenance_nodes is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_provenance_nodes_no_delete
++                BEFORE DELETE ON control_provenance_nodes
++                BEGIN SELECT RAISE(ABORT, 'control_provenance_nodes is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_provenance_edges_no_update
++                BEFORE UPDATE ON control_provenance_edges
++                BEGIN SELECT RAISE(ABORT, 'control_provenance_edges is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_provenance_edges_no_delete
++                BEFORE DELETE ON control_provenance_edges
++                BEGIN SELECT RAISE(ABORT, 'control_provenance_edges is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_admissions_no_update
++                BEFORE UPDATE ON control_admissions
++                BEGIN SELECT RAISE(ABORT, 'control_admissions is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_admissions_no_delete
++                BEFORE DELETE ON control_admissions
++                BEGIN SELECT RAISE(ABORT, 'control_admissions is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_invalidations_no_update
++                BEFORE UPDATE ON control_invalidations
++                BEGIN SELECT RAISE(ABORT, 'control_invalidations is append-only'); END;
++                CREATE TRIGGER IF NOT EXISTS control_invalidations_no_delete
++                BEFORE DELETE ON control_invalidations
++                BEGIN SELECT RAISE(ABORT, 'control_invalidations is append-only'); END;
++                """
++            )
++        self._load()
++
++    @contextmanager
++    def _connect(self):
++        connection = sqlite3.connect(self.path, timeout=10)
++        connection.row_factory = sqlite3.Row
++        try:
++            connection.execute("PRAGMA foreign_keys=ON")
++            yield connection
++            connection.commit()
++        except BaseException:
++            connection.rollback()
++            raise
++        finally:
++            connection.close()
++
++    def _generation_from(self, connection) -> int:
++        row = connection.execute(
++            "SELECT generation FROM control_generation WHERE singleton=1"
++        ).fetchone()
++        return int(row[0]) if row is not None else 0
++
++    def _bump_generation(self, connection) -> int:
++        connection.execute(
++            "UPDATE control_generation SET generation=generation+1 WHERE singleton=1"
++        )
++        return self._generation_from(connection)
++
++    def _graph_from(self, connection) -> tuple[ProvenanceDAG, int]:
++        nodes = connection.execute(
++            "SELECT body,digest FROM control_provenance_nodes ORDER BY rowid"
++        ).fetchall()
++        edges = connection.execute(
++            "SELECT body,digest FROM control_provenance_edges ORDER BY rowid"
++        ).fetchall()
++        generation = self._generation_from(connection)
++        graph = ProvenanceDAG()
++        for row in nodes:
++            node = _node_from_body(_stored_json(row, "provenance node"))
++            graph.add_node(node)
++        for row in edges:
++            edge = _edge_from_body(_stored_json(row, "provenance edge"))
++            try:
++                graph.add_edge(edge)
++            except (KeyError, ValueError):
++                raise ControlPlaneError(
++                    "provenance journal has a missing endpoint or invalid edge"
++                ) from None
++        return graph, generation
++
++    def _load(self):
++        with self._connect() as connection:
++            graph, generation = self._graph_from(connection)
++        self._dag = graph
++        self._generation = generation
++
++    def _ensure_current(self):
++        with self._connect() as connection:
++            generation = self._generation_from(connection)
++        if generation != self._generation:
++            self._load()
++
++    def put_capability(self, capability: SourceCapability) -> str:
++        if not isinstance(capability, SourceCapability):
++            raise TypeError("capability must be SourceCapability")
++        try:
++            return self.capabilities.register(capability, recorded_at=capability.valid_from)
++        except ValueError as error:
++            raise ControlPlaneError(str(error)) from None
++
++    def capability_as_of(self, source_id: str, as_of: int) -> SourceCapability | None:
++        _identity(source_id, "source_id")
++        _time(as_of, "as_of")
++        try:
++            return self.capabilities.as_of(source_id, as_of)
++        except ValueError as error:
++            raise ControlPlaneError(str(error)) from None
++
++    def capability_versions(self, source_id: str) -> tuple[SourceCapability, ...]:
++        _identity(source_id, "source_id")
++        try:
++            return self.capabilities.history(source_id)
++        except ValueError as error:
++            raise ControlPlaneError(str(error)) from None
++
++    def capability_by_id(
++        self, source_id: str, capability_version_id: str
++    ) -> SourceCapability | None:
++        _identity(source_id, "source_id")
++        _hash(capability_version_id, "capability_version_id")
++        for capability in self.capability_versions(source_id):
++            if capability.capability_id == capability_version_id:
++                return capability
++        return None
++
++    def put_node(self, node: ProvenanceNode) -> str:
++        if not isinstance(node, ProvenanceNode):
++            raise TypeError("node must be ProvenanceNode")
++        _node_from_body(asdict(node))
++        body = _canon(asdict(node))
++        digest = _digest(asdict(node))
++        expected = _digest({k: v for k, v in asdict(node).items() if k != "node_id"})
++        if expected != node.node_id:
++            raise ControlPlaneError("provenance node identity mismatch")
++        with self._lock:
++            try:
++                with self._connect() as connection:
++                    connection.execute("BEGIN IMMEDIATE")
++                    graph, generation = self._graph_from(connection)
++                    existing = connection.execute(
++                        "SELECT body,digest FROM control_provenance_nodes WHERE node_id=?",
++                        (node.node_id,),
++                    ).fetchone()
++                    if existing is not None:
++                        if existing["digest"] != digest or existing["body"] != body:
++                            raise ControlPlaneError("provenance node identity collision")
++                    else:
++                        connection.execute(
++                            "INSERT INTO control_provenance_nodes(node_id,as_of,body,digest) "
++                            "VALUES (?,?,?,?)",
++                            (node.node_id, node.as_of, body, digest),
++                        )
++                        generation = self._bump_generation(connection)
++                    graph.add_node(node)
++            except sqlite3.OperationalError:
++                raise ControlPlaneError("provenance graph write is unavailable") from None
++            self._dag = graph
++            self._generation = generation
++        return node.node_id
++
++    def put_edge(self, edge: ProvenanceEdge) -> str:
++        if not isinstance(edge, ProvenanceEdge):
++            raise TypeError("edge must be ProvenanceEdge")
++        _edge_from_body(asdict(edge))
++        body = _canon(asdict(edge))
++        digest = _digest(asdict(edge))
++        expected = _digest({k: v for k, v in asdict(edge).items() if k != "edge_id"})
++        if expected != edge.edge_id:
++            raise ControlPlaneError("provenance edge identity mismatch")
++        with self._lock:
++            try:
++                with self._connect() as connection:
++                    connection.execute("BEGIN IMMEDIATE")
++                    graph, generation = self._graph_from(connection)
++                    if edge.source_node_id not in graph.nodes or edge.target_node_id not in graph.nodes:
++                        raise ControlPlaneError("edge endpoints must already exist")
++                    if edge.kind in DEPENDENCY_EDGES:
++                        if edge.source_node_id in graph.descendants(edge.target_node_id):
++                            raise ControlPlaneError("dependency edge would create a cycle")
++                    existing = connection.execute(
++                        "SELECT body,digest FROM control_provenance_edges WHERE edge_id=?",
++                        (edge.edge_id,),
++                    ).fetchone()
++                    if existing is not None:
++                        if existing["digest"] != digest or existing["body"] != body:
++                            raise ControlPlaneError("provenance edge identity collision")
++                    else:
++                        connection.execute(
++                            "INSERT INTO control_provenance_edges"
++                            "(edge_id,source_node_id,target_node_id,as_of,body,digest) "
++                            "VALUES (?,?,?,?,?,?)",
++                            (edge.edge_id, edge.source_node_id, edge.target_node_id,
++                             edge.created_at, body, digest),
++                        )
++                        generation = self._bump_generation(connection)
++                    graph.add_edge(edge)
++            except sqlite3.OperationalError:
++                raise ControlPlaneError("provenance graph write is unavailable") from None
++            self._dag = graph
++            self._generation = generation
++        return edge.edge_id
++
++    def node(self, node_id: str) -> ProvenanceNode | None:
++        _hash(node_id, "node_id")
++        with self._lock:
++            self._ensure_current()
++            return self._dag.nodes.get(node_id)
++
++    def ancestors(self, node_id: str) -> tuple[str, ...]:
++        _hash(node_id, "node_id")
++        with self._lock:
++            self._ensure_current()
++            try:
++                return self._dag.ancestors(node_id)
++            except KeyError:
++                return ()
++
++    def descendants(self, node_id: str) -> tuple[str, ...]:
++        _hash(node_id, "node_id")
++        with self._lock:
++            self._ensure_current()
++            try:
++                return self._dag.descendants(node_id)
++            except KeyError:
++                return ()
++
++    def _produced_by(
++        self,
++        raw_node_id: str,
++        capability_version_id: str,
++        graph: ProvenanceDAG | None = None,
++    ) -> tuple[ProvenanceEdge, ...]:
++        graph = self._dag if graph is None else graph
++        matches = []
++        for edge in graph.edges.values():
++            if edge.kind != "produced_by" or edge.target_node_id != raw_node_id:
++                continue
++            source = graph.nodes.get(edge.source_node_id)
++            if (source is not None and source.kind == "source_capability"
++                    and source.external_id == capability_version_id):
++                matches.append(edge)
++        return tuple(matches)
++
++    def provenance_binding(
++        self,
++        capability_version_id: str,
++        raw_node_id: str,
++        *,
++        run_id: str | None = None,
++        event_id: str | None = None,
++    ) -> ProvenanceEdge | None:
++        _hash(capability_version_id, "capability_version_id")
++        _hash(raw_node_id, "raw_node_id")
++        if run_id is not None:
++            _text(run_id, "run_id")
++        if event_id is not None:
++            _hash(event_id, "event_id")
++        with self._lock:
++            self._ensure_current()
++            matches = [
++                edge for edge in self._produced_by(raw_node_id, capability_version_id)
++                if (run_id is None or edge.run_id == run_id)
++                and (event_id is None or event_id in edge.evidence_hashes)
++            ]
++            return matches[0] if len(matches) == 1 else None
++
++    def put_trial(self, trial: TrialRecord) -> str:
++        if not isinstance(trial, TrialRecord):
++            raise TypeError("trial must be TrialRecord")
++        recorded = self.trials.record(trial, recorded_at=trial.decision_at)
++        self._write_trial_lineage(trial)
++        return recorded
++
++    def _write_trial_lineage(self, trial: TrialRecord):
++        trial_node = ProvenanceNode.build(
++            kind="trial",
++            external_id=trial.trial_id,
++            as_of=trial.decision_at,
++            content_hash=trial.trial_id,
++            metadata=(
++                ("hypothesis_family_id", trial.hypothesis_family_id),
++                ("status", trial.status),
++                ("dataset_snapshot_count", str(len(trial.dataset_snapshot_hashes))),
++            ),
++        )
++        hypothesis_node = ProvenanceNode.build(
++            kind="hypothesis",
++            external_id=trial.hypothesis_id,
++            as_of=trial.decision_at,
++            content_hash=trial.hypothesis_id,
++            metadata=(
++                ("hypothesis_family_id", trial.hypothesis_family_id),
++            ),
++        )
++        self.put_node(trial_node)
++        self.put_node(hypothesis_node)
++        self.put_edge(ProvenanceEdge.build(
++            kind="tests",
++            source_node_id=hypothesis_node.node_id,
++            target_node_id=trial_node.node_id,
++            run_id="trial:" + trial.trial_id,
++            created_at=trial.decision_at,
++            transform_id="omnivision-trial-lineage-v1",
++            evidence_hashes=(trial.trial_id,),
++        ))
++        for snapshot_hash in trial.dataset_snapshot_hashes:
++            snapshot_node = ProvenanceNode.build(
++                kind="dataset_snapshot",
++                external_id=snapshot_hash,
++                as_of=trial.decision_at,
++                content_hash=snapshot_hash,
++                metadata=(("hypothesis_family_id", trial.hypothesis_family_id),),
++            )
++            self.put_node(snapshot_node)
++            self.put_edge(ProvenanceEdge.build(
++                kind="depends_on",
++                source_node_id=snapshot_node.node_id,
++                target_node_id=trial_node.node_id,
++                run_id="trial:" + trial.trial_id,
++                created_at=trial.decision_at,
++                transform_id="omnivision-trial-lineage-v1",
++                evidence_hashes=(snapshot_hash,),
++            ))
++
++    def repair_trial_lineage(self, trial_id: str) -> TrialRecord:
++        """Idempotently complete a trial graph after a partial write."""
++        trial = self.trial(trial_id)
++        if trial is None:
++            raise ControlPlaneError("unknown trial")
++        self._write_trial_lineage(trial)
++        return trial
++
++    def trial(self, trial_id: str) -> TrialRecord | None:
++        _hash(trial_id, "trial_id")
++        try:
++            return self.trials.get(trial_id)
++        except ValueError as error:
++            raise ControlPlaneError(str(error)) from None
++
++    def trials_for_family(self, hypothesis_family_id: str) -> tuple[TrialRecord, ...]:
++        _hash(hypothesis_family_id, "hypothesis_family_id")
++        try:
++            return self.trials.family(hypothesis_family_id)
++        except ValueError as error:
++            raise ControlPlaneError(str(error)) from None
++
++    def trial_family_count(self, hypothesis_family_id: str) -> int:
++        return len(self.trials_for_family(hypothesis_family_id))
++
++    def put_admission(
++        self,
++        *,
++        event_id: str,
++        capability_version_id: str,
++        raw_node_id: str,
++        run_id: str,
++        admitted_at: int,
++        purpose: str,
++    ) -> str:
++        _hash(event_id, "event_id")
++        _hash(capability_version_id, "capability_version_id")
++        _hash(raw_node_id, "raw_node_id")
++        _text(run_id, "run_id")
++        _time(admitted_at, "admitted_at")
++        _text(purpose, "purpose")
++        body = {
++            "event_id": event_id,
++            "capability_version_id": capability_version_id,
++            "raw_node_id": raw_node_id,
++            "run_id": run_id,
++            "admitted_at": admitted_at,
++            "purpose": purpose,
++        }
++        admission_id = _digest(body)
++        encoded = _canon(body)
++        with self._lock:
++            try:
++                with self._connect() as connection:
++                    connection.execute("BEGIN IMMEDIATE")
++                    graph, _ = self._graph_from(connection)
++                    raw = graph.nodes.get(raw_node_id)
++                    if (raw is None or raw.kind != "raw_evidence"
++                            or raw.external_id != event_id):
++                        raise ControlPlaneError(
++                            "admission raw provenance node is missing or mismatched"
++                        )
++                    candidates = self._produced_by(
++                        raw_node_id, capability_version_id, graph
++                    )
++                    if not candidates:
++                        raise ControlPlaneError(
++                            "admission requires a produced_by edge from the exact capability"
++                        )
++                    candidates = [edge for edge in candidates if edge.run_id == run_id]
++                    if not candidates:
++                        raise ControlPlaneError(
++                            "provenance edge run_id does not match the admission"
++                        )
++                    candidates = [
++                        edge for edge in candidates if event_id in edge.evidence_hashes
++                    ]
++                    if not candidates:
++                        raise ControlPlaneError(
++                            "provenance edge evidence does not include the event"
++                        )
++                    if len(candidates) != 1:
++                        raise ControlPlaneError("admission has ambiguous provenance edges")
++                    produced_by = candidates[0]
++                    capability_node = graph.nodes.get(produced_by.source_node_id)
++                    if capability_node is None:
++                        raise ControlPlaneError("admission capability provenance is missing")
++                    if (raw.as_of > admitted_at or capability_node.as_of > admitted_at
++                            or produced_by.created_at > admitted_at
++                            or produced_by.created_at < raw.as_of
++                            or produced_by.created_at < capability_node.as_of):
++                        raise ControlPlaneError("admission cannot precede its provenance")
++                    existing = connection.execute(
++                        "SELECT body,digest FROM control_admissions WHERE event_id=?",
++                        (event_id,),
++                    ).fetchone()
++                    if existing is not None:
++                        if existing["body"] == encoded and existing["digest"] == admission_id:
++                            return existing["digest"]
++                        raise ControlPlaneError(
++                            "event already has a different capability or admission"
++                        )
++                    connection.execute(
++                        "INSERT INTO control_admissions"
++                        "(admission_id,event_id,capability_version_id,raw_node_id,run_id,admitted_at,purpose,body,digest) "
++                        "VALUES (?,?,?,?,?,?,?,?,?)",
++                        (admission_id, event_id, capability_version_id, raw_node_id,
++                         run_id, admitted_at, purpose, encoded, admission_id),
++                    )
++            except sqlite3.IntegrityError:
++                raise ControlPlaneError(
++                    "event already has a different capability or admission"
++                ) from None
++            except sqlite3.OperationalError:
++                raise ControlPlaneError("admission write is unavailable") from None
++        return admission_id
++
++    def admission_for_event(self, event_id: str, *, as_of: int) -> dict | None:
++        _hash(event_id, "event_id")
++        _time(as_of, "as_of")
++        with self._connect() as connection:
++            row = connection.execute(
++                "SELECT body,digest FROM control_admissions "
++                "WHERE event_id=? AND admitted_at<=? "
++                "ORDER BY admitted_at DESC,rowid DESC LIMIT 1",
++                (event_id, as_of),
++            ).fetchone()
++        if row is None:
++            return None
++        body = _stored_json(row, "admission")
++        if _digest(body) != row["digest"]:
++            raise ControlPlaneError("admission identity mismatch")
++        body["admission_id"] = row["digest"]
++        return body
++
++    def invalidate(
++        self, node_id: str, *, reason: str, run_id: str, as_of: int
++    ) -> tuple[str, ...]:
++        _hash(node_id, "node_id")
++        _text(reason, "reason")
++        _text(run_id, "run_id")
++        _time(as_of, "as_of")
++        with self._lock:
++            self._ensure_current()
++            if node_id not in self._dag.nodes:
++                raise ControlPlaneError("unknown provenance node")
++            closure = (node_id, *self._dag.descendants(node_id))
++            with self._connect() as connection:
++                for affected in closure:
++                    body = {
++                        "node_id": affected,
++                        "reason": reason,
++                        "run_id": run_id,
++                        "as_of": as_of,
++                        "invalidates": node_id,
++                    }
++                    invalidation_id = _digest(body)
++                    encoded = _canon(body)
++                    existing = connection.execute(
++                        "SELECT body,digest FROM control_invalidations WHERE invalidation_id=?",
++                        (invalidation_id,),
++                    ).fetchone()
++                    if existing is not None:
++                        if existing["body"] != encoded or existing["digest"] != invalidation_id:
++                            raise ControlPlaneError("invalidation identity collision")
++                        continue
++                    connection.execute(
++                        "INSERT INTO control_invalidations"
++                        "(invalidation_id,node_id,reason,run_id,as_of,body,digest) "
++                        "VALUES (?,?,?,?,?,?,?)",
++                        (invalidation_id, affected, reason, run_id, as_of, encoded,
++                         invalidation_id),
++                    )
++        return closure
++
++    def invalidated(self, node_id: str, *, as_of: int) -> bool:
++        _hash(node_id, "node_id")
++        _time(as_of, "as_of")
++        with self._lock:
++            self._ensure_current()
++            if node_id not in self._dag.nodes:
++                return False
++            affected = (node_id, *self._dag.ancestors(node_id))
++            placeholders = ",".join("?" for _ in affected)
++            with self._connect() as connection:
++                row = connection.execute(
++                    "SELECT 1 FROM control_invalidations "
++                    f"WHERE node_id IN ({placeholders}) AND as_of<=? LIMIT 1",
++                    (*affected, as_of),
++                ).fetchone()
++            return row is not None
+diff --git a/icarus_engine/omnivision/gateway.py b/icarus_engine/omnivision/gateway.py
+new file mode 100644
+index 00000000..f3977adc
+--- /dev/null
++++ b/icarus_engine/omnivision/gateway.py
+@@ -0,0 +1,288 @@
++"""Local, provider-free governed evidence gateway for OMNIVISION.
++
++Admission is the commit marker. Raw evidence may reach the isolated advisory
++ledger first, but only a complete admission record plus capability/evidence
++provenance can expose a governed observation. ``execution_authorized`` is never
++returned as true.
++"""
++from __future__ import annotations
++
++from datetime import datetime, timezone
++import math
++from typing import Final
++
++from icarus_engine.advisory import AdvisoryLedger
++
++from .admissibility import AdmissionRequest, evaluate_admission
++from .capabilities import SourceCapability
++from .contracts import WorldEvent, observation_from_event
++from .control_store import ControlPlaneStore
++from .provenance import ProvenanceEdge, ProvenanceNode
++
++FACTUAL_PURPOSE: Final = "factual_world_state"
++FACTUAL_ROLES: Final = ("primary_observation", "derived_market_data")
++_TRANSFORM_ID = "omnivision-evidence-gateway-v1"
++
++
++class EvidenceGatewayError(ValueError):
++    """A governed admission gate is closed or its journal is inconsistent."""
++
++
++def _time(value, name: str) -> int:
++    if type(value) is int and value >= 0:
++        return value
++    if type(value) is float:
++        try:
++            finite = math.isfinite(value)
++        except OverflowError:
++            finite = False
++        if finite and value >= 0 and value.is_integer():
++            return int(value)
++    raise EvidenceGatewayError(f"{name} must be whole non-negative epoch seconds")
++
++
++def _text(value, name: str) -> str:
++    if type(value) is not str or not value.strip() or len(value) > 4096:
++        raise EvidenceGatewayError(f"invalid {name}")
++    return value
++
++
++def _as_of(value) -> int:
++    if type(value) is not str:
++        raise EvidenceGatewayError("as_of must be timezone-aware ISO 8601")
++    try:
++        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
++    except ValueError:
++        raise EvidenceGatewayError("as_of must be timezone-aware ISO 8601") from None
++    if stamp.tzinfo is None or stamp.utcoffset() is None:
++        raise EvidenceGatewayError("as_of must be timezone-aware ISO 8601")
++    timestamp = stamp.timestamp()
++    if not math.isfinite(timestamp) or timestamp < 0 or not timestamp.is_integer():
++        raise EvidenceGatewayError("as_of must use whole non-negative epoch seconds")
++    return int(timestamp)
++
++
++def _factual_roles(purpose: str) -> tuple[str, ...]:
++    _text(purpose, "purpose")
++    if purpose != FACTUAL_PURPOSE:
++        raise EvidenceGatewayError("purpose is not an allowed governed use")
++    return FACTUAL_ROLES
++
++
++class EvidenceGateway:
++    """Admit world events through current capabilities and durable provenance."""
++
++    def __init__(self, ledger: AdvisoryLedger, control: ControlPlaneStore):
++        if not isinstance(ledger, AdvisoryLedger):
++            raise TypeError("ledger must be AdvisoryLedger")
++        if not isinstance(control, ControlPlaneStore):
++            raise TypeError("control must be ControlPlaneStore")
++        self.ledger = ledger
++        self.control = control
++
++    def admit_world_event(
++        self,
++        capability: SourceCapability,
++        event: WorldEvent,
++        *,
++        purpose: str,
++        now: int | float | None = None,
++        run_id: str,
++    ) -> dict:
++        if not isinstance(capability, SourceCapability):
++            raise TypeError("capability must be SourceCapability")
++        if not isinstance(event, WorldEvent):
++            raise TypeError("event must be WorldEvent")
++        _text(run_id, "run_id")
++        roles = _factual_roles(purpose)
++        decision_at = _time(
++            int(datetime.now(timezone.utc).timestamp()) if now is None else now,
++            "now",
++        )
++
++        if event.source != capability.source_id:
++            raise EvidenceGatewayError("event source does not match the capability")
++        if event.observed_at and datetime.fromisoformat(
++            event.observed_at.replace("Z", "+00:00")
++        ).timestamp() > decision_at:
++            raise EvidenceGatewayError("event observation time is in the future")
++        if event.published_at is not None and datetime.fromisoformat(
++            event.published_at.replace("Z", "+00:00")
++        ).timestamp() > decision_at:
++            raise EvidenceGatewayError("event publication time is in the future")
++
++        current = self.control.capability_as_of(capability.source_id, decision_at)
++        if current is None:
++            versions = self.control.capability_versions(capability.source_id)
++            if not versions:
++                raise EvidenceGatewayError("capability is not registered")
++            raise EvidenceGatewayError(
++                "capability admission rejected: capability_not_yet_valid"
++            )
++        if current.capability_id != capability.capability_id:
++            raise EvidenceGatewayError(
++                "capability version is not current at the admission decision time"
++            )
++        if capability.review_after is not None and decision_at > capability.review_after:
++            raise EvidenceGatewayError("capability review is overdue")
++        entitled = capability.entitlement_state == "active" or (
++            capability.entitlement_state == "not_required"
++            and capability.access_class == "public"
++        )
++        if not entitled:
++            raise EvidenceGatewayError(
++                "capability admission rejected: entitlement_not_active"
++            )
++        if capability.rate_limit_state not in ("within_limit", "normal"):
++            raise EvidenceGatewayError(
++                "capability admission rejected: rate_limit_not_usable"
++            )
++
++        decision = evaluate_admission(
++            capability,
++            AdmissionRequest(
++                domain=event.domain,
++                required_roles=roles,
++                entity=event.entity,
++                intended_use="research_evidence",
++            ),
++            decision_at=decision_at,
++        )
++        if not decision.admitted:
++            raise EvidenceGatewayError(
++                f"capability admission rejected: {decision.reason_code}"
++            )
++
++        raw_event = self.ledger.ingest_event(
++            event.to_advisory_event(), now=decision_at
++        )
++        event_id = raw_event["event_id"]
++
++        capability_node = ProvenanceNode.build(
++            kind="source_capability",
++            external_id=capability.capability_id,
++            as_of=decision_at,
++            content_hash=capability.capability_id,
++            metadata=(
++                ("source_id", capability.source_id),
++                ("version", str(capability.version)),
++                ("role", capability.epistemic_role),
++            ),
++        )
++        raw_node = ProvenanceNode.build(
++            kind="raw_evidence",
++            external_id=event_id,
++            as_of=decision_at,
++            content_hash=event_id,
++            metadata=(
++                ("source_id", event.source),
++                ("domain", event.domain),
++                ("entity", event.entity),
++            ),
++        )
++        produced_by = ProvenanceEdge.build(
++            kind="produced_by",
++            source_node_id=capability_node.node_id,
++            target_node_id=raw_node.node_id,
++            run_id=run_id,
++            created_at=decision_at,
++            transform_id=_TRANSFORM_ID,
++            evidence_hashes=(event_id,),
++        )
++
++        self.control.put_node(capability_node)
++        self.control.put_node(raw_node)
++        self.control.put_edge(produced_by)
++        admission_id = self.control.put_admission(
++            event_id=event_id,
++            capability_version_id=capability.capability_id,
++            raw_node_id=raw_node.node_id,
++            run_id=run_id,
++            admitted_at=decision_at,
++            purpose=purpose,
++        )
++        return {
++            "admission_id": admission_id,
++            "event_id": event_id,
++            "capability_version_id": capability.capability_id,
++            "capability_node_id": capability_node.node_id,
++            "raw_node_id": raw_node.node_id,
++            "admitted_at": decision_at,
++            "purpose": purpose,
++            "run_id": run_id,
++            "execution_authorized": False,
++            "production_decision_authorized": False,
++        }
++
++    def governed_observations(self, asset: str, as_of: str) -> tuple:
++        if type(asset) is not str or not asset:
++            raise EvidenceGatewayError("asset must be a non-empty registry symbol")
++        cutoff = _as_of(as_of)
++        try:
++            events = self.ledger.events_as_of(asset, as_of)
++        except ValueError as error:
++            raise EvidenceGatewayError(str(error)) from None
++
++        observations = []
++        for event in events:
++            if event.get("event_type") != "world_state":
++                continue
++            event_id = event.get("event_id")
++            if type(event_id) is not str:
++                raise EvidenceGatewayError("ledger event is missing its evidence id")
++            admission = self.control.admission_for_event(event_id, as_of=cutoff)
++            if admission is None:
++                continue
++            if admission["purpose"] != FACTUAL_PURPOSE:
++                continue
++            capability = self.control.capability_by_id(
++                event["source"], admission["capability_version_id"]
++            )
++            if capability is None:
++                raise EvidenceGatewayError(
++                    "admission references a missing capability version"
++                )
++            if not (
++                capability.valid_from <= admission["admitted_at"]
++                and (
++                    capability.valid_until is None
++                    or admission["admitted_at"] < capability.valid_until
++                )
++            ):
++                raise EvidenceGatewayError(
++                    "admission capability was not valid at the admission time"
++                )
++            raw_node = self.control.node(admission["raw_node_id"])
++            if (raw_node is None or raw_node.kind != "raw_evidence"
++                    or raw_node.external_id != event_id
++                    or raw_node.as_of > cutoff):
++                raise EvidenceGatewayError(
++                    "admission provenance does not bind the ledger event"
++                )
++            produced_by = self.control.provenance_binding(
++                admission["capability_version_id"], raw_node.node_id,
++                run_id=admission["run_id"], event_id=event_id,
++            )
++            if produced_by is None or produced_by.created_at > cutoff:
++                raise EvidenceGatewayError(
++                    "admission provenance path is incomplete or from the future"
++                )
++            if (produced_by.run_id != admission["run_id"]
++                    or event_id not in produced_by.evidence_hashes):
++                raise EvidenceGatewayError(
++                    "admission provenance edge does not bind the admission"
++                )
++            if self.control.invalidated(raw_node.node_id, as_of=cutoff):
++                continue
++            for variable in sorted(event["values"]):
++                try:
++                    observations.append(observation_from_event(event, variable))
++                except ValueError as error:
++                    raise EvidenceGatewayError(str(error)) from None
++        observations.sort(
++            key=lambda row: (
++                row.available_at, row.entity, row.variable, row.source, row.id,
++            )
++        )
++        return tuple(observations)
++
+diff --git a/tests_engine/test_omnivision_control_store.py b/tests_engine/test_omnivision_control_store.py
+new file mode 100644
+index 00000000..8d679fa1
+--- /dev/null
++++ b/tests_engine/test_omnivision_control_store.py
+@@ -0,0 +1,673 @@
++import pytest
++import sqlite3
++import threading
++
++from icarus_engine.omnivision.capabilities import SourceCapability
++from icarus_engine.omnivision.control_store import ControlPlaneError, ControlPlaneStore
++from icarus_engine.omnivision.provenance import ProvenanceDAG, ProvenanceEdge, ProvenanceNode
++from icarus_engine.omnivision.trials import TrialRecord
++
++NOW = 1789560000
++
++
++def capability(**changes):
++    values = dict(
++        source_id="cftc",
++        provider="CFTC",
++        version=1,
++        domain_classes=("cot",),
++        access_class="public",
++        epistemic_role="primary_observation",
++        auth_mode="public",
++        entitlement_state="active",
++        health_state="healthy",
++        rate_limit_state="within_limit",
++        cost_class="free",
++        reliability_evidence=("official-report",),
++        timing_semantics="publication_time",
++        revision_semantics="append_revision",
++        freshness_policy="until_superseded",
++        allowed_entities=("NQ",),
++        forbidden_uses=("live_execution",),
++        valid_from=NOW - 1000,
++        review_after=NOW + 1000,
++        upstream_source_ids=(),
++    )
++    values.update(changes)
++    return SourceCapability(**values)
++
++
++def node(kind, external_id, content_hash, as_of=NOW):
++    return ProvenanceNode.build(
++        kind=kind,
++        external_id=external_id,
++        as_of=as_of,
++        content_hash=content_hash,
++        metadata=(("source_id", "cftc"),),
++    )
++
++
++def produced_by(cap_node, raw_node, **changes):
++    values = dict(
++        kind="produced_by",
++        source_node_id=cap_node.node_id,
++        target_node_id=raw_node.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="gateway-v1",
++        evidence_hashes=("e" * 64,),
++    )
++    values.update(changes)
++    return ProvenanceEdge.build(**values)
++
++
++def trial(**changes):
++    values = dict(
++        hypothesis_id="a" * 64,
++        hypothesis_family_id="b" * 64,
++        parent_trial_ids=(),
++        generation_method="pre_registered_grid",
++        feature_config_hash="c" * 64,
++        dataset_snapshot_hashes=("d" * 64,),
++        train_start=100,
++        train_end=200,
++        validation_start=200,
++        validation_end=300,
++        holdout_start=300,
++        holdout_end=400,
++        code_hash="e" * 64,
++        config_hash="f" * 64,
++        decision_at=500,
++        metrics=(("sharpe", 1.5),),
++        cost_assumptions=(("slippage_bps", 2.0),),
++        status="passed",
++        rejection_reason=None,
++        family_memberships=("g" * 64,),
++    )
++    values.update(changes)
++    return TrialRecord.build(**values)
++
++
++def test_trial_history_is_shared_with_the_append_only_trial_ledger(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    store = ControlPlaneStore(path)
++    item = trial()
++    assert store.put_trial(item) == item.trial_id
++    assert store.put_trial(item) == item.trial_id
++    assert store.trial(item.trial_id) == item
++    assert store.trials_for_family(item.hypothesis_family_id) == (item,)
++    assert store.trial_family_count(item.hypothesis_family_id) == 1
++    trial_node = ProvenanceNode.build(
++        kind="trial",
++        external_id=item.trial_id,
++        as_of=item.decision_at,
++        content_hash=item.trial_id,
++        metadata=(
++            ("hypothesis_family_id", item.hypothesis_family_id),
++            ("status", item.status),
++            ("dataset_snapshot_count", "1"),
++        ),
++    )
++    assert store.node(trial_node.node_id) == trial_node
++    hypothesis_node = ProvenanceNode.build(
++        kind="hypothesis",
++        external_id=item.hypothesis_id,
++        as_of=item.decision_at,
++        content_hash=item.hypothesis_id,
++        metadata=(("hypothesis_family_id", item.hypothesis_family_id),),
++    )
++    dataset_node = ProvenanceNode.build(
++        kind="dataset_snapshot",
++        external_id=item.dataset_snapshot_hashes[0],
++        as_of=item.decision_at,
++        content_hash=item.dataset_snapshot_hashes[0],
++        metadata=(("hypothesis_family_id", item.hypothesis_family_id),),
++    )
++    assert store.node(hypothesis_node.node_id) == hypothesis_node
++    assert store.node(dataset_node.node_id) == dataset_node
++    assert hypothesis_node.node_id in store.ancestors(trial_node.node_id)
++    assert dataset_node.node_id in store.ancestors(trial_node.node_id)
++    assert trial_node.node_id in store.descendants(hypothesis_node.node_id)
++
++    reopened = ControlPlaneStore(path)
++    assert reopened.trial(item.trial_id) == item
++    assert reopened.trial_family_count(item.hypothesis_family_id) == 1
++
++
++def test_capability_history_is_append_only_and_as_of(tmp_path):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    first = capability()
++    second = capability(
++        version=2,
++        health_state="rate_limited",
++        valid_from=NOW - 500,
++    )
++
++    assert store.put_capability(first) == first.capability_id
++    assert store.put_capability(second) == second.capability_id
++    assert store.put_capability(first) == first.capability_id
++
++    assert store.capability_as_of("cftc", NOW - 700).capability_id == first.capability_id
++    assert store.capability_as_of("cftc", NOW).capability_id == second.capability_id
++    assert [item.capability_id for item in store.capability_versions("cftc")] == [
++        first.capability_id,
++        second.capability_id,
++    ]
++
++
++def test_capability_history_and_capability_survive_restart(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    first = capability()
++    second = capability(version=2, valid_from=NOW - 500)
++    ControlPlaneStore(path).put_capability(first)
++    ControlPlaneStore(path).put_capability(second)
++
++    reopened = ControlPlaneStore(path)
++    assert reopened.capability_as_of("cftc", NOW).capability_id == second.capability_id
++    assert reopened.capability_as_of("cftc", NOW - 700).capability_id == first.capability_id
++
++
++def test_provenance_nodes_edges_traversal_and_cycle_survive_restart(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    store = ControlPlaneStore(path)
++    cap_node = node("source_capability", "cap", "a" * 64)
++    raw_node = node("raw_evidence", "raw", "b" * 64)
++    trial_node = node("trial", "trial", "c" * 64)
++    for item in (cap_node, raw_node, trial_node):
++        store.put_node(item)
++    forward = ProvenanceEdge.build(
++        kind="produced_by",
++        source_node_id=cap_node.node_id,
++        target_node_id=raw_node.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="gateway-v1",
++        evidence_hashes=("a" * 64,),
++    )
++    downstream = ProvenanceEdge.build(
++        kind="tests",
++        source_node_id=raw_node.node_id,
++        target_node_id=trial_node.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="trial-v1",
++        evidence_hashes=("b" * 64,),
++    )
++    store.put_edge(forward)
++    store.put_edge(downstream)
++
++    reopened = ControlPlaneStore(path)
++    assert reopened.node(cap_node.node_id) == cap_node
++    assert reopened.ancestors(trial_node.node_id) == (cap_node.node_id, raw_node.node_id)
++    assert reopened.descendants(cap_node.node_id) == (raw_node.node_id, trial_node.node_id)
++
++    backwards = ProvenanceEdge.build(
++        kind="depends_on",
++        source_node_id=trial_node.node_id,
++        target_node_id=cap_node.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="bad-v1",
++        evidence_hashes=("c" * 64,),
++    )
++    with pytest.raises(ValueError, match="cycle"):
++        reopened.put_edge(backwards)
++
++
++def test_admissions_are_durable_idempotent_and_point_in_time(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    store = ControlPlaneStore(path)
++    cap = capability()
++    store.put_capability(cap)
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id)
++    raw = node("raw_evidence", "e" * 64, "d" * 64)
++    store.put_node(cap_node)
++    store.put_node(raw)
++    store.put_edge(produced_by(cap_node, raw))
++    admission_id = store.put_admission(
++        event_id="e" * 64,
++        capability_version_id=cap.capability_id,
++        raw_node_id=raw.node_id,
++        run_id="run-1",
++        admitted_at=NOW,
++        purpose="factual_world_state",
++    )
++    assert admission_id == store.put_admission(
++        event_id="e" * 64,
++        capability_version_id=cap.capability_id,
++        raw_node_id=raw.node_id,
++        run_id="run-1",
++        admitted_at=NOW,
++        purpose="factual_world_state",
++    )
++    assert store.admission_for_event("e" * 64, as_of=NOW - 1) is None
++    admission = store.admission_for_event("e" * 64, as_of=NOW)
++    assert admission["admission_id"] == admission_id
++    assert admission["event_id"] == "e" * 64
++    assert admission["capability_version_id"] == cap.capability_id
++
++    reopened = ControlPlaneStore(path)
++    assert reopened.admission_for_event("e" * 64, as_of=NOW)["admission_id"] == admission_id
++    with pytest.raises(ValueError, match="capability"):
++        reopened.put_admission(
++            event_id="e" * 64,
++            capability_version_id="f" * 64,
++            raw_node_id=raw.node_id,
++            run_id="run-1",
++            admitted_at=NOW,
++            purpose="factual_world_state",
++        )
++
++
++def test_admission_requires_the_complete_capability_provenance_path(tmp_path):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    cap = capability()
++    store.put_capability(cap)
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id)
++    raw = node("raw_evidence", "e" * 64, "d" * 64)
++    store.put_node(cap_node)
++    store.put_node(raw)
++    with pytest.raises(ValueError, match="produced_by"):
++        store.put_admission(
++            event_id="e" * 64,
++            capability_version_id=cap.capability_id,
++            raw_node_id=raw.node_id,
++            run_id="run-1",
++            admitted_at=NOW,
++            purpose="factual_world_state",
++        )
++    store.put_edge(produced_by(cap_node, raw))
++    admission_id = store.put_admission(
++        event_id="e" * 64,
++        capability_version_id=cap.capability_id,
++        raw_node_id=raw.node_id,
++        run_id="run-1",
++        admitted_at=NOW,
++        purpose="factual_world_state",
++    )
++    edge = store.provenance_binding(cap.capability_id, raw.node_id)
++    assert edge.source_node_id == cap_node.node_id
++    assert edge.target_node_id == raw.node_id
++    assert store.admission_for_event("e" * 64, as_of=NOW)["admission_id"] == admission_id
++
++
++@pytest.mark.parametrize(
++    ("changes", "message"),
++    [
++        ({"created_at": NOW + 1}, "precede"),
++        ({"run_id": "other-run"}, "run_id"),
++        ({"evidence_hashes": ("b" * 64,)}, "evidence"),
++    ],
++)
++def test_admission_requires_matching_production_edge(tmp_path, changes, message):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    cap = capability()
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id)
++    raw = node("raw_evidence", "e" * 64, "d" * 64)
++    store.put_node(cap_node)
++    store.put_node(raw)
++    store.put_edge(produced_by(cap_node, raw, **changes))
++    with pytest.raises(ValueError, match=message):
++        store.put_admission(
++            event_id="e" * 64,
++            capability_version_id=cap.capability_id,
++            raw_node_id=raw.node_id,
++            run_id="run-1",
++            admitted_at=NOW,
++            purpose="factual_world_state",
++        )
++
++
++def test_ambiguous_production_edges_are_not_admitted(tmp_path):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    cap = capability()
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id)
++    raw = node("raw_evidence", "e" * 64, "d" * 64)
++    store.put_node(cap_node)
++    store.put_node(raw)
++    store.put_edge(produced_by(cap_node, raw))
++    store.put_edge(produced_by(cap_node, raw, transform_id="gateway-v2"))
++    assert store.provenance_binding(
++        cap.capability_id, raw.node_id, run_id="run-1", event_id="e" * 64
++    ) is None
++    with pytest.raises(ValueError, match="ambiguous"):
++        store.put_admission(
++            event_id="e" * 64,
++            capability_version_id=cap.capability_id,
++            raw_node_id=raw.node_id,
++            run_id="run-1",
++            admitted_at=NOW,
++            purpose="factual_world_state",
++        )
++
++
++def test_admission_cannot_precede_its_provenance(tmp_path):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    cap = capability()
++    store.put_capability(cap)
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id, NOW + 1)
++    raw = node("raw_evidence", "e" * 64, "d" * 64, NOW)
++    store.put_node(cap_node)
++    store.put_node(raw)
++    store.put_edge(produced_by(cap_node, raw))
++    with pytest.raises(ValueError, match="precede"):
++        store.put_admission(
++            event_id="e" * 64,
++            capability_version_id=cap.capability_id,
++            raw_node_id=raw.node_id,
++            run_id="run-1",
++            admitted_at=NOW,
++            purpose="factual_world_state",
++        )
++
++
++def test_invalidation_is_append_only_recursive_and_not_retroactive(tmp_path):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    upstream = node("source_capability", "cap", "a" * 64)
++    raw = node("raw_evidence", "raw", "b" * 64)
++    trial = node("trial", "trial", "c" * 64)
++    for item in (upstream, raw, trial):
++        store.put_node(item)
++    store.put_edge(ProvenanceEdge.build(
++        kind="produced_by",
++        source_node_id=upstream.node_id,
++        target_node_id=raw.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="gateway-v1",
++        evidence_hashes=("a" * 64,),
++    ))
++    store.put_edge(ProvenanceEdge.build(
++        kind="tests",
++        source_node_id=raw.node_id,
++        target_node_id=trial.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="trial-v1",
++        evidence_hashes=("b" * 64,),
++    ))
++
++    closure = store.invalidate(upstream.node_id, reason="source withdrawn", run_id="retract-1", as_of=NOW + 50)
++    assert closure == (upstream.node_id, raw.node_id, trial.node_id)
++    assert not store.invalidated(upstream.node_id, as_of=NOW + 49)
++    assert store.invalidated(upstream.node_id, as_of=NOW + 50)
++    assert store.invalidated(raw.node_id, as_of=NOW + 50)
++    assert store.invalidated(trial.node_id, as_of=NOW + 50)
++
++    later = node("trial", "later", "d" * 64)
++    reopened = ControlPlaneStore(store.path)
++    reopened.put_node(later)
++    reopened.put_edge(ProvenanceEdge.build(
++        kind="tests",
++        source_node_id=raw.node_id,
++        target_node_id=later.node_id,
++        run_id="run-2",
++        created_at=NOW + 60,
++        transform_id="trial-v2",
++        evidence_hashes=("d" * 64,),
++    ))
++    assert reopened.invalidated(later.node_id, as_of=NOW + 50)
++
++    assert reopened.invalidated(trial.node_id, as_of=NOW + 50)
++    with pytest.raises(ValueError, match="unknown provenance node"):
++        reopened.invalidate("9" * 64, reason="bad", run_id="bad", as_of=NOW)
++
++
++def test_control_store_fails_closed_on_a_partial_provenance_edge(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    store = ControlPlaneStore(path)
++    cap_node = node("source_capability", "cap", "a" * 64)
++    raw_node = node("raw_evidence", "raw", "b" * 64)
++    store.put_node(cap_node)
++    store.put_node(raw_node)
++    edge = ProvenanceEdge.build(
++        kind="produced_by",
++        source_node_id=cap_node.node_id,
++        target_node_id="f" * 64,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="gateway-v1",
++        evidence_hashes=("a" * 64,),
++    )
++    import hashlib
++    import json
++    import sqlite3
++
++    body = json.dumps(
++        {
++            "edge_id": edge.edge_id,
++            "kind": edge.kind,
++            "source_node_id": edge.source_node_id,
++            "target_node_id": edge.target_node_id,
++            "run_id": edge.run_id,
++            "created_at": edge.created_at,
++            "transform_id": edge.transform_id,
++            "evidence_hashes": list(edge.evidence_hashes),
++            "code_hash": edge.code_hash,
++            "config_hash": edge.config_hash,
++        },
++        sort_keys=True,
++        separators=(",", ":"),
++    )
++
++    with sqlite3.connect(path) as connection:
++        connection.execute(
++            "INSERT INTO control_provenance_edges"
++            "(edge_id,source_node_id,target_node_id,as_of,body,digest) "
++            "VALUES (?,?,?,?,?,?)",
++            (edge.edge_id, edge.source_node_id, "f" * 64, NOW, body,
++             hashlib.sha256(body.encode()).hexdigest()),
++        )
++    with pytest.raises(ValueError, match="endpoint|missing"):
++        ControlPlaneStore(path)
++
++
++def test_second_store_sees_new_provenance_without_restart(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    first = ControlPlaneStore(path)
++    second = ControlPlaneStore(path)
++    cap_node = node("source_capability", "cap", "a" * 64)
++    raw_node = node("raw_evidence", "e" * 64, "b" * 64)
++    first.put_node(cap_node)
++    first.put_node(raw_node)
++    first.put_edge(produced_by(cap_node, raw_node))
++
++    assert second.node(cap_node.node_id) == cap_node
++    assert second.node(raw_node.node_id) == raw_node
++    assert second.descendants(cap_node.node_id) == (raw_node.node_id,)
++    first.invalidate(cap_node.node_id, reason="withdrawn", run_id="retract", as_of=NOW)
++    assert second.invalidated(raw_node.node_id, as_of=NOW)
++
++
++def test_graph_write_loads_committed_external_nodes_before_validating(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    first = ControlPlaneStore(path)
++    second = ControlPlaneStore(path)
++    external = node("raw_evidence", "external", "c" * 64)
++    local = node("raw_evidence", "local", "d" * 64)
++    first.put_node(external)
++    second.put_node(local)
++    assert second.node(external.node_id) == external
++    assert second.node(local.node_id) == local
++
++
++def test_graph_write_checks_the_database_not_a_stale_local_dag(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    first = ControlPlaneStore(path)
++    cap_node = node("source_capability", "cap", "a" * 64)
++    raw_node = node("raw_evidence", "raw", "b" * 64)
++    first.put_node(cap_node)
++    first.put_node(raw_node)
++
++    second = ControlPlaneStore(path)
++    second._dag = ProvenanceDAG()
++    second._generation = first._generation
++    edge = produced_by(cap_node, raw_node)
++    assert second.put_edge(edge) == edge.edge_id
++    assert second.node(cap_node.node_id) == cap_node
++
++    third = ControlPlaneStore(path)
++    third._dag = ProvenanceDAG()
++    third._generation = second._generation
++    backwards = ProvenanceEdge.build(
++        kind="depends_on",
++        source_node_id=raw_node.node_id,
++        target_node_id=cap_node.node_id,
++        run_id="run-1",
++        created_at=NOW,
++        transform_id="bad-v1",
++        evidence_hashes=("c" * 64,),
++    )
++    with pytest.raises(ValueError, match="cycle"):
++        third.put_edge(backwards)
++
++
++def test_concurrent_cycle_attempts_keep_the_journal_loadable(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    seed = ControlPlaneStore(path)
++    left = node("hypothesis", "left", "a" * 64)
++    right = node("trial", "right", "b" * 64)
++    seed.put_node(left)
++    seed.put_node(right)
++    first = ControlPlaneStore(path)
++    second = ControlPlaneStore(path)
++    barrier = threading.Barrier(2)
++    outcomes = []
++
++    def add(store, source, target, char):
++        edge = ProvenanceEdge.build(
++            kind="depends_on",
++            source_node_id=source.node_id,
++            target_node_id=target.node_id,
++            run_id="race",
++            created_at=NOW,
++            transform_id="race-v1",
++            evidence_hashes=(char * 64,),
++        )
++        barrier.wait()
++        try:
++            store.put_edge(edge)
++            outcomes.append("accepted")
++        except ControlPlaneError:
++            outcomes.append("rejected")
++
++    threads = [
++        threading.Thread(target=add, args=(first, left, right, "c")),
++        threading.Thread(target=add, args=(second, right, left, "d")),
++    ]
++    for thread in threads:
++        thread.start()
++    for thread in threads:
++        thread.join(timeout=10)
++
++    assert sorted(outcomes) == ["accepted", "rejected"]
++    reopened = ControlPlaneStore(path)
++    assert len(reopened.descendants(left.node_id)) + len(reopened.descendants(right.node_id)) == 1
++
++
++def test_graph_write_lock_failure_is_a_control_plane_error(tmp_path, monkeypatch):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    item = node("raw_evidence", "locked", "a" * 64)
++
++    def unavailable(*args, **kwargs):
++        raise sqlite3.OperationalError("database is locked")
++
++    monkeypatch.setattr(
++        "icarus_engine.omnivision.control_store.sqlite3.connect", unavailable
++    )
++    with pytest.raises(ControlPlaneError, match="unavailable"):
++        store.put_node(item)
++
++
++def test_concurrent_duplicate_admissions_are_serialized_and_idempotent(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    seed = ControlPlaneStore(path)
++    cap = capability()
++    seed.put_capability(cap)
++    event_id = "e" * 64
++    cap_node = node("source_capability", cap.capability_id, cap.capability_id)
++    raw_node = node("raw_evidence", event_id, "b" * 64)
++    seed.put_node(cap_node)
++    seed.put_node(raw_node)
++    seed.put_edge(produced_by(cap_node, raw_node))
++    first = ControlPlaneStore(path)
++    second = ControlPlaneStore(path)
++    barrier = threading.Barrier(2)
++    outcomes = []
++
++    def admit(store):
++        barrier.wait()
++        try:
++            outcomes.append(store.put_admission(
++                event_id=event_id,
++                capability_version_id=cap.capability_id,
++                raw_node_id=raw_node.node_id,
++                run_id="run-1",
++                admitted_at=NOW,
++                purpose="factual_world_state",
++            ))
++        except ControlPlaneError as error:
++            outcomes.append(error)
++
++    threads = [
++        threading.Thread(target=admit, args=(first,)),
++        threading.Thread(target=admit, args=(second,)),
++    ]
++    for thread in threads:
++        thread.start()
++    for thread in threads:
++        thread.join(timeout=10)
++
++    assert all(isinstance(item, str) for item in outcomes)
++    assert len(outcomes) == 2
++    assert len(set(outcomes)) == 1
++    assert ControlPlaneStore(path).admission_for_event(event_id, as_of=NOW) is not None
++
++
++def test_trial_lineage_can_be_repaired_after_a_partial_write(tmp_path, monkeypatch):
++    store = ControlPlaneStore(tmp_path / "control.sqlite3")
++    item = trial()
++    original = store.put_node
++    calls = []
++
++    def fail_once(node):
++        if not calls:
++            calls.append(True)
++            raise RuntimeError("simulated graph write failure")
++        return original(node)
++
++    monkeypatch.setattr(store, "put_node", fail_once)
++    with pytest.raises(RuntimeError, match="simulated"):
++        store.put_trial(item)
++    assert store.trial(item.trial_id) == item
++    store.repair_trial_lineage(item.trial_id)
++    trial_node = ProvenanceNode.build(
++        kind="trial",
++        external_id=item.trial_id,
++        as_of=item.decision_at,
++        content_hash=item.trial_id,
++        metadata=(
++            ("hypothesis_family_id", item.hypothesis_family_id),
++            ("status", item.status),
++            ("dataset_snapshot_count", "1"),
++        ),
++    )
++    assert store.node(trial_node.node_id) == trial_node
++
++
++def test_control_store_rejects_tampered_persisted_payload(tmp_path):
++    path = tmp_path / "control.sqlite3"
++    store = ControlPlaneStore(path)
++    item = node("source_capability", "cap", "a" * 64)
++    store.put_node(item)
++    import sqlite3
++
++    with sqlite3.connect(path) as connection:
++        connection.execute("DROP TRIGGER control_provenance_nodes_no_update")
++        connection.execute(
++            "UPDATE control_provenance_nodes SET body='{\"kind\":\"trial\"}' WHERE node_id=?",
++            (item.node_id,),
++        )
++    # A corrupt journal must fail closed rather than silently omit provenance.
++    with pytest.raises(ValueError, match="corrupt|digest|invalid"):
++        ControlPlaneStore(path)
+diff --git a/tests_engine/test_omnivision_gateway.py b/tests_engine/test_omnivision_gateway.py
+new file mode 100644
+index 00000000..ba74d9fc
+--- /dev/null
++++ b/tests_engine/test_omnivision_gateway.py
+@@ -0,0 +1,340 @@
++from datetime import datetime, timezone
++
++import pytest
++
++from icarus_engine.advisory import AdvisoryError, AdvisoryLedger
++from icarus_engine.omnivision.capabilities import SourceCapability
++from icarus_engine.omnivision.contracts import WorldEvent
++from icarus_engine.omnivision.control_store import ControlPlaneStore
++from icarus_engine.omnivision.gateway import EvidenceGateway, EvidenceGatewayError
++from icarus_engine.omnivision.provenance import ProvenanceEdge, ProvenanceNode
++
++NOW = 1789560000
++SOURCE = "cftc"
++HOST = "publicreporting.cftc.gov"
++
++
++def iso(value):
++    return datetime.fromtimestamp(value, timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
++
++
++def capability(**changes):
++    values = dict(
++        source_id=SOURCE,
++        provider="CFTC",
++        version=1,
++        domain_classes=("cot",),
++        access_class="public",
++        epistemic_role="primary_observation",
++        auth_mode="public",
++        entitlement_state="active",
++        health_state="healthy",
++        rate_limit_state="within_limit",
++        cost_class="free",
++        reliability_evidence=("official-report",),
++        timing_semantics="publication_time",
++        revision_semantics="append_revision",
++        freshness_policy="during_publication_window",
++        allowed_entities=("NQ",),
++        forbidden_uses=("live_execution",),
++        valid_from=NOW - 1000,
++        review_after=NOW + 1000,
++        upstream_source_ids=(),
++    )
++    values.update(changes)
++    return SourceCapability(**values)
++
++
++def event(**changes):
++    values = dict(
++        source=SOURCE,
++        source_event_id="report-1",
++        revision_id="v1",
++        source_url="https://publicreporting.cftc.gov/report",
++        domain="cot",
++        entity="NQ",
++        asset_ids=("NQ",),
++        observed_at=iso(NOW - 86400),
++        published_at=iso(NOW - 60),
++        values={"net_contracts": 12.0},
++        units={"net_contracts": "contracts"},
++        confidence=0.9,
++        timing_basis="published",
++    )
++    values.update(changes)
++    return WorldEvent(**values)
++
++
++@pytest.fixture
++def ledger(tmp_path):
++    return AdvisoryLedger(
++        tmp_path / "research.sqlite3",
++        {SOURCE: [HOST]},
++        max_event_age_seconds=35 * 86400,
++    )
++
++
++def gateway_for(tmp_path, ledger, *capabilities):
++    control = ControlPlaneStore(tmp_path / "control.sqlite3")
++    for item in capabilities:
++        control.put_capability(item)
++    return EvidenceGateway(ledger, control), control
++
++
++def test_factual_event_is_admitted_with_provenance_and_projected_observation(tmp_path, ledger):
++    gateway, control = gateway_for(tmp_path, ledger, capability())
++    admission = gateway.admit_world_event(
++        capability(),
++        event(),
++        purpose="factual_world_state",
++        now=NOW,
++        run_id="ingest-1",
++    )
++
++    assert admission["execution_authorized"] is False
++    assert admission["event_id"]
++    assert admission["capability_version_id"] == capability().capability_id
++    assert admission["purpose"] == "factual_world_state"
++    assert control.admission_for_event(admission["event_id"], as_of=NOW) is not None
++    assert control.descendants(admission["capability_node_id"]) == (admission["raw_node_id"],)
++
++    observations = gateway.governed_observations("NQ", iso(NOW))
++    assert len(observations) == 1
++    assert observations[0].evidence_id == admission["event_id"]
++    assert observations[0].value == 12.0
++    assert observations[0].provenance == "https://publicreporting.cftc.gov/report"
++
++
++def test_gateway_and_admission_survive_restart(tmp_path, ledger):
++    gateway, _ = gateway_for(tmp_path, ledger, capability())
++    admission = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    del gateway
++
++    reopened_ledger = AdvisoryLedger(
++        tmp_path / "research.sqlite3",
++        {SOURCE: [HOST]},
++        max_event_age_seconds=35 * 86400,
++    )
++    control = ControlPlaneStore(tmp_path / "control.sqlite3")
++    reopened = EvidenceGateway(reopened_ledger, control)
++    observations = reopened.governed_observations("NQ", iso(NOW))
++    assert [row.evidence_id for row in observations] == [admission["event_id"]]
++
++
++def test_same_event_retry_is_idempotent(tmp_path, ledger):
++    gateway, control = gateway_for(tmp_path, ledger, capability())
++    first = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    second = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    assert first["admission_id"] == second["admission_id"]
++    assert first["event_id"] == second["event_id"]
++    assert len(gateway.governed_observations("NQ", iso(NOW))) == 1
++
++
++def test_default_now_uses_a_whole_second_and_admits(tmp_path, ledger):
++    current = int(datetime.now(timezone.utc).timestamp())
++    live_capability = capability(valid_from=current - 1000, review_after=current + 1000)
++    gateway, _ = gateway_for(tmp_path, ledger, live_capability)
++    live_event = event(
++        observed_at=iso(current - 86400),
++        published_at=iso(current - 60),
++    )
++    admission = gateway.admit_world_event(
++        live_capability,
++        live_event,
++        purpose="factual_world_state",
++        run_id="ingest-default-now",
++    )
++    assert admission["admitted_at"] <= int(datetime.now(timezone.utc).timestamp())
++    assert admission["execution_authorized"] is False
++    assert gateway.governed_observations("NQ", iso(current + 5))[0].evidence_id == admission["event_id"]
++
++
++@pytest.mark.parametrize(
++    ("changes", "message"),
++    [
++        ({"health_state": "stale"}, "admission"),
++        ({"health_state": "rate_limited"}, "admission"),
++        ({"entitlement_state": "missing"}, "admission"),
++        ({"access_class": "licensed", "entitlement_state": "not_required"}, "entitlement"),
++        ({"valid_from": NOW + 10}, "admission"),
++        ({"valid_until": NOW - 1}, "admission"),
++        ({"domain_classes": ("macro",)}, "admission"),
++        ({"allowed_entities": ("ES",)}, "admission"),
++        ({"forbidden_uses": ("research_evidence",)}, "admission"),
++        ({"epistemic_role": "negative_control"}, "admission"),
++        ({"review_after": NOW - 1}, "review"),
++    ],
++)
++def test_unusable_capability_is_rejected_before_evidence_ingest(tmp_path, ledger, changes, message):
++    if changes.get("epistemic_role") == "negative_control":
++        changes = {**changes, "forbidden_uses": ("research_evidence",)}
++    broken = capability(**changes)
++    gateway, control = gateway_for(tmp_path, ledger, broken)
++    with pytest.raises(EvidenceGatewayError, match=message):
++        gateway.admit_world_event(
++            broken, event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++    assert control.admission_for_event("e" * 64, as_of=NOW) is None
++
++
++def test_historical_capability_version_cannot_admit_current_event(tmp_path, ledger):
++    old = capability()
++    new = capability(version=2, valid_from=NOW - 500, health_state="rate_limited")
++    gateway, control = gateway_for(tmp_path, ledger, old, new)
++    with pytest.raises(EvidenceGatewayError, match="current"):
++        gateway.admit_world_event(
++            old, event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++
++
++@pytest.mark.parametrize(
++    ("changes", "message"),
++    [
++        ({"source": "other"}, "source"),
++        ({"domain": "macro"}, "admission"),
++        ({"entity": "ES"}, "admission"),
++        ({"published_at": iso(NOW + 10)}, "future"),
++        ({"observed_at": iso(NOW + 10), "published_at": iso(NOW + 20)}, "future"),
++        ({"values": {"net_contracts": 1.0}, "units": {"other": "contracts"}}, "matching"),
++    ],
++)
++def test_event_must_match_the_governed_source_and_time(tmp_path, ledger, changes, message):
++    gateway, _ = gateway_for(tmp_path, ledger, capability())
++    with pytest.raises((EvidenceGatewayError, ValueError), match=message):
++        gateway.admit_world_event(
++            capability(), event(**changes), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++
++
++def test_unknown_purpose_is_rejected(tmp_path, ledger):
++    gateway, _ = gateway_for(tmp_path, ledger, capability())
++    with pytest.raises(EvidenceGatewayError, match="purpose"):
++        gateway.admit_world_event(
++            capability(), event(), purpose="live_execution", now=NOW, run_id="ingest-1"
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++
++
++def test_non_factual_purposes_are_not_accepted(tmp_path, ledger):
++    gateway, _ = gateway_for(tmp_path, ledger, capability())
++    for purpose in ("opinion_signal", "media_context", "aggregated_research"):
++        with pytest.raises(EvidenceGatewayError, match="purpose"):
++            gateway.admit_world_event(
++                capability(), event(), purpose=purpose, now=NOW, run_id="ingest-1"
++            )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++
++
++def test_non_factual_admission_without_capability_is_ignored(tmp_path, ledger):
++    raw_event = ledger.ingest_event(event().to_advisory_event(), now=NOW)
++    cap = capability()
++    cap_node = ProvenanceNode.build(
++        kind="source_capability", external_id=cap.capability_id, as_of=NOW,
++        content_hash=cap.capability_id, metadata=(("source_id", SOURCE),),
++    )
++    raw_node = ProvenanceNode.build(
++        kind="raw_evidence", external_id=raw_event["event_id"], as_of=NOW,
++        content_hash=raw_event["event_id"], metadata=(("source_id", SOURCE),),
++    )
++    control = ControlPlaneStore(tmp_path / "control.sqlite3")
++    control.put_node(cap_node)
++    control.put_node(raw_node)
++    control.put_edge(ProvenanceEdge.build(
++        kind="produced_by", source_node_id=cap_node.node_id,
++        target_node_id=raw_node.node_id, run_id="ingest-1", created_at=NOW,
++        transform_id="omnivision-evidence-gateway-v1",
++        evidence_hashes=(raw_event["event_id"],),
++    ))
++    control.put_admission(
++        event_id=raw_event["event_id"], capability_version_id=cap.capability_id,
++        raw_node_id=raw_node.node_id, run_id="ingest-1", admitted_at=NOW,
++        purpose="opinion_signal",
++    )
++    reopened = EvidenceGateway(ledger, control)
++    assert reopened.governed_observations("NQ", iso(NOW)) == ()
++
++
++def test_opinion_source_is_never_admitted_as_factual_world_state(tmp_path, ledger):
++    opinion = capability(epistemic_role="analyst_opinion", forbidden_uses=("live_execution",))
++    gateway, _ = gateway_for(tmp_path, ledger, opinion)
++    with pytest.raises(EvidenceGatewayError, match="admission"):
++        gateway.admit_world_event(
++            opinion, event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++
++
++def test_provenance_invalidation_removes_only_future_projection(tmp_path, ledger):
++    gateway, control = gateway_for(tmp_path, ledger, capability())
++    admission = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    control.invalidate(
++        admission["raw_node_id"],
++        reason="source retracted the report",
++        run_id="retract-1",
++        as_of=NOW + 10,
++    )
++    assert gateway.governed_observations("NQ", iso(NOW + 5))
++    assert gateway.governed_observations("NQ", iso(NOW + 10)) == ()
++
++
++def test_later_source_disablement_does_not_rewrite_past_admissions(tmp_path, ledger):
++    gateway, control = gateway_for(tmp_path, ledger, capability())
++    admission = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    control.put_capability(capability(
++        version=2,
++        valid_from=NOW + 100,
++        review_after=NOW + 1000,
++        health_state="disabled",
++    ))
++    assert gateway.governed_observations("NQ", iso(NOW))[0].evidence_id == admission["event_id"]
++
++
++def test_unadmitted_ledger_event_never_appears_in_governed_projection(tmp_path, ledger):
++    ledger.ingest_event(event().to_advisory_event(), now=NOW)
++    gateway, _ = gateway_for(tmp_path, ledger, capability())
++    assert gateway.governed_observations("NQ", iso(NOW)) == ()
++
++
++def test_gateway_rejects_unregistered_and_invalid_arguments(tmp_path, ledger):
++    gateway, control = gateway_for(tmp_path, ledger)
++    with pytest.raises(EvidenceGatewayError, match="not registered"):
++        gateway.admit_world_event(
++            capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++        )
++    control.put_capability(capability())
++    with pytest.raises(EvidenceGatewayError, match="run_id"):
++        gateway.admit_world_event(
++            capability(), event(), purpose="factual_world_state", now=NOW, run_id=""
++        )
++    with pytest.raises(EvidenceGatewayError, match="now"):
++        gateway.admit_world_event(
++            capability(), event(), purpose="factual_world_state", now=-1, run_id="ingest-1"
++        )
++    with pytest.raises(EvidenceGatewayError, match="whole"):
++        gateway.admit_world_event(
++            capability(), event(), purpose="factual_world_state",
++            now=NOW + 0.1, run_id="ingest-1",
++        )
++    assert ledger.status(now=NOW)["counts"]["events"] == 0
++    admission = gateway.admit_world_event(
++        capability(), event(), purpose="factual_world_state", now=NOW, run_id="ingest-1"
++    )
++    assert admission["execution_authorized"] is False
++    with pytest.raises(EvidenceGatewayError, match="ISO"):
++        gateway.governed_observations("NQ", NOW)
++    fractional = datetime.fromtimestamp(NOW + 0.5, timezone.utc).isoformat()
++    with pytest.raises(EvidenceGatewayError, match="whole"):
++        gateway.governed_observations("NQ", fractional)
+diff --git a/docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md b/docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md
+new file mode 100644
+index 00000000..da903e23
+--- /dev/null
++++ b/docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md
+@@ -0,0 +1,316 @@
++# OMNIVISION Stage 1 governed evidence gateway — audit record
++
++Status: **IMPLEMENTED, AUDITED AND VERIFIED GREEN — local branch, uncommitted**
++Date: 2026-12-03
++Base tip: `9ad65b94` (`Publish the evidence-complete Codex export`)
++Branch: `freebuff/icarus-data-readiness-audit`
++Canonical bus: `reppiks490/icarus-owner-actions` — **not writable here**
++
++## Why this slice exists
++
++The Stage 1 design calls for a governed evidence path that binds a source
++capability, raw evidence, provenance and admission into one control plane. The
++repository already had `SourceCapabilityRegistry`, `ProvenanceDAG`, `TrialLedger`,
++`evaluate_admission`, `WorldEvent` and the read-only `ledger_observations`
++bridge. It did **not** have a durable admission journal or an `EvidenceGateway`.
++
++This slice implements that missing path without adding a provider adapter, a
++broker action, or any execution authority.
++
++## Implemented surface
++
++### `icarus_engine/omnivision/control_store.py`
++
++`ControlPlaneStore` is an append-only SQLite control journal over the existing
++tested components:
++
++- capability versions: delegated to `SourceCapabilityRegistry`;
++- trial history: delegated to `TrialLedger`;
++- provenance nodes and edges: validated by `ProvenanceDAG`, journaled with
++  digest checks and immutable triggers;
++- governed admissions: unique by ledger `event_id`, immutable;
++- invalidation: append-only closure rows;
++- generation counter: lets a second store instance refresh its in-memory DAG
++  without restarting.
++
++Public methods:
++
++```python
++put_capability(capability) -> capability_id
++capability_as_of(source_id, as_of) -> SourceCapability | None
++capability_versions(source_id) -> tuple[SourceCapability, ...]
++capability_by_id(source_id, capability_version_id) -> SourceCapability | None
++
++put_node(node) -> node_id
++put_edge(edge) -> edge_id
++put_trial(trial) -> trial_id
++repair_trial_lineage(trial_id) -> TrialRecord
++trial(trial_id) -> TrialRecord | None
++trials_for_family(family_id) -> tuple[TrialRecord, ...]
++trial_family_count(family_id) -> int
++
++provenance_binding(capability_version_id, raw_node_id, *, run_id=None,
++                   event_id=None) -> ProvenanceEdge | None
++put_admission(*, event_id, capability_version_id, raw_node_id, run_id,
++              admitted_at, purpose) -> admission_id
++admission_for_event(event_id, *, as_of) -> dict | None
++invalidate(node_id, *, reason, run_id, as_of) -> affected_node_ids
++invalidated(node_id, *, as_of) -> bool
++```
++
++### `icarus_engine/omnivision/gateway.py`
++
++`EvidenceGateway(ledger, control)` is local and provider-free.
++
++`admit_world_event()` order is fixed:
++
++```text
++validate types and whole-second time
++resolve the current capability at now
++require exact capability version match and review/entitlement/rate gates
++evaluate the semantic admission firewall for factual_world_state
++ingest raw evidence into AdvisoryLedger
++create SourceCapability and RawEvidence provenance nodes
++create produced_by edge
++write immutable admission record last
++return execution_authorized=False, production_decision_authorized=False
++```
++
++`governed_observations(asset, as_of)` is fail-closed:
++
++- only `factual_world_state` admissions are projected;
++- the admission must exist by the cutoff;
++- the exact capability version must have been valid at admission time;
++- the raw node must exist, be `raw_evidence`, and not be newer than the cutoff;
++- the `produced_by` edge must match run, event evidence hash and cutoff;
++- an invalidation on the node or any ancestor excludes it;
++- observations retain the ledger `event_id` and use the same deterministic sort
++  as the existing bridge.
++
++### Trial lineage
++
++`put_trial()` writes the trial ledger record and adds:
++
++```text
++Hypothesis --tests--> Trial <--depends_on-- DatasetSnapshot
++```
++
++The trial node carries family, status and dataset-snapshot count. This is the
++first executable trial lineage in the control store; candidate/validation nodes
++remain future work.
++
++### Concurrent graph writes
++
++`put_node()` and `put_edge()` open a SQLite `BEGIN IMMEDIATE` transaction,
++reload the complete graph inside that transaction, validate endpoints/cycles
++against it, insert, bump the generation and only then publish the new local
++graph. Two writers therefore cannot both pass a stale check and persist a
++cyclic edge. A blocked writer waits up to the connection timeout and then fails
++closed; there is still no cross-process retry protocol.
++
++### Package surface
++
++`icarus_engine/omnivision/__init__.py` now exports:
++
++```python
++ControlPlaneError, ControlPlaneStore, EvidenceGateway, EvidenceGatewayError
++```
++
++## Safety invariants
++
++| Invariant | Enforcement |
++| --- | --- |
++| No execution authority | Admission result always has `execution_authorized=False` and `production_decision_authorized=False`; no broker/provider code is called. |
++| No provider call | Gateway only touches `AdvisoryLedger` and the local control store. |
++| Current capability only | Gateway resolves `capability_as_of` at the decision time and compares the exact `capability_id`. |
++| Purpose firewall | Only `factual_world_state` is accepted; opinion/media/aggregator purposes fail before ledger ingest. |
++| Semantic source firewall | `evaluate_admission` rejects non-factual roles, domain/entity mismatch, forbidden research use and negative controls. |
++| Complete provenance | Admission requires the exact capability node and `produced_by` edge to the raw event. Edge creation time cannot follow admission. |
++| Point-in-time projection | Nodes, edges, admissions and invalidations are all checked against the cutoff. |
++| No retroactive health rewrite | Later capability versions do not remove past admitted observations. |
++| Explicit invalidation | Invalidation is append-only and follows ancestors, including descendants appended later. |
++| Immutable records | SQLite triggers reject UPDATE/DELETE for capabilities, nodes, edges, admissions and invalidations. |
++| No sub-second rounding leak | Gateway rejects non-whole-second `now` and `as_of` instead of rounding forward. |
++| No silent ambiguity | More than one matching `produced_by` edge fails admission. |
++
++## Audit passes
++
++Three implementation audit passes, three handoff audits and three continuation
++audits were run.
++Each finding below was reproduced or reviewed, fixed, and covered by a
++regression test where executable behavior was involved.
++
++### Pass 1
++
++- Confirmed purpose leak: non-factual admissions could be projected as
++  observations. Fixed by restricting the gateway to factual world state and
++  filtering purpose before capability resolution.
++- Admission did not require a capability node or `produced_by` edge. Fixed.
++- Provenance could postdate admission; projection did not check node creation
++  time. Fixed with node/edge cutoff checks.
++- Invalidation was materialized once and missed later descendants. Fixed with
++  ancestor-aware invalidation.
++- Trial history was absent from the control facade. Fixed by composing
++  `TrialLedger`.
++- Removed unused snapshot/provenance/`require_provenance` scaffolding.
++
++### Pass 2
++
++- Confirmed future `produced_by` edge and mismatched run/evidence could be
++  admitted. Fixed by binding the edge itself.
++- Purpose check happened after capability resolution. Moved earlier.
++- Simplified one-purpose mapping.
++- Added future-edge, run-mismatch, evidence-mismatch and non-factual-admission
++  regressions.
++
++### Pass 3
++
++- Confirmed a sub-second `ceil` leak: admission or projection could round
++  forward. Fixed by requiring whole non-negative epoch seconds.
++- Tightened `not_required` entitlement to public access only.
++- Removed first-match ambiguity for multiple provenance edges.
++- Added hypothesis and dataset-snapshot lineage to trial recording.
++- Confirmed append-time backdating as a residual model limitation; see below.
++
++### Handoff audit (pass 4)
++
++- Confirmed a two-store generation race: store B could refresh, store A could
++  insert, and B could then write while retaining a DAG missing A's node.
++  Fixed by reloading the journal after every committed graph write; added an
++  interleaving regression test.
++- Corrected the earlier draft's full-suite language to mark the post-refresh run
++  provisional rather than recorded.
++- Added the missing local coordination event, INDEX entries and handoff digest.
++
++### Handoff audit 2 (pass 5)
++
++- Required a transportable export and exact-tree full-suite evidence before the
++  package can be called Codex-ready.
++- Added `repair_trial_lineage()` so a trial-ledger record whose graph write
++  failed can be reconciled idempotently; added a partial-write regression.
++- Aligned the audit-pass count between the audit record and the handoff.
++
++### Handoff audit 3 (pass 6)
++
++- Confirmed the no-`now` path always failed because it passed a fractional
++  wall-clock value into the whole-second validator. Fixed with a whole-second
++  default and a live-event regression.
++- Caught a stale transport patch and inconsistent coordination counts. The final
++  patch is regenerated from the final docs; that package used 47 focused tests.
++
++### Post-handoff continuation
++
++- Moved provenance endpoint/cycle validation inside a `BEGIN IMMEDIATE`
++  transaction, eliminating the check-then-insert race that could previously
++  poison the journal. Added stale-local-DAG and concurrent-cycle regressions.
++- Added a real Stage 1 end-to-end gateway test covering admission, restart,
++  trial-lineage persistence and future-only invalidation projection.
++- Focused suite is now 51 tests and the Stage 1 integration file is 4 tests.
++
++### Continuation audit 1 (pass 7)
++
++- Found the transport patch and coordination counts stale after the hardening.
++- Found the new integration test checked the trial record but not its provenance
++  lineage; added node and ancestor assertions after restart.
++- Found SQLite lock failures escaped as raw `OperationalError`; graph writes now
++  translate them to `ControlPlaneError`, with a regression.
++
++### Continuation audit 2 (pass 8)
++
++- Found `put_admission()` still validated outside the write transaction. It now
++  loads the graph and validates inside `BEGIN IMMEDIATE`.
++- Added a two-store concurrent duplicate-admission regression and mapped
++  `IntegrityError`/`OperationalError` to `ControlPlaneError`.
++
++### Continuation audit 3 (pass 9)
++
++- Confirmed the remaining completion blocker was the missing full-suite result
++  for this exact tree. It was closed by attempt 3, which exited 0.
++- Recorded the continuation audit history and made the older unrelated full-suite
++  checkpoint explicitly historical in the coordination handoff.
++
++## Verification
++
++Focused suite:
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest \
++  tests_engine/test_omnivision_control_store.py \
++  tests_engine/test_omnivision_gateway.py -q
++```
++
++Result: **51 passed, exit 0** after the transaction hardening and default-now changes.
++
++Stage 1 integration suite:
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest \
++  tests_engine/test_omnivision_stage1_integration.py -q
++```
++
++Result: **4 passed, exit 0**, including a full gateway path that restarts,
++preserves the governed observation and trial lineage, and invalidates only the
++future projection.
++
++Full repository command (optional Chromium file excluded):
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest tests_engine tests/test_provider_corpus_intake.py \
++  -q --ignore=tests_engine/test_workspace_dashboard_browser.py
++```
++
++The exact current tree completed the full suite with **exit 0**. Earlier attempts
++on the pre-hardening tree failed only on unrelated timing/worker tests that pass
++in isolation; those failures are historical and superseded:
++
++- attempt 1: only `test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts`
++  failed (observed 16 ms against a 30 ms floor); the file passes alone;
++- attempt 2: only two `test_native_validation.py` worker tests failed, leaving
++  `next_stage` at `CONTRACT_VALIDATION`; the whole file passes alone (17 passed);
++- attempt 3 (current tree): **exit 0**.
++
++Evidence is in
++`docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt`.
++
++Additional checks:
++
++- `python -m compileall -q icarus_engine/omnivision` — passed;
++- `git diff --check` — passed;
++- no reserved path modified (`pyproject.toml`, `.github/workflows/test.yml`,
++  `LICENSE.md`, `README.md`);
++- no provider call, credential use, live arming, merge, push or canonical-bus
++  write occurred.
++
++## Residual risks and honest limits
++
++1. **Deterministic append times.** `put_capability()` records at
++   `capability.valid_from`; `put_trial()` records at `trial.decision_at`. The
++   control plane is a deterministic replay model, not proof that a record was
++   written to disk at that wall-clock second. A future version should persist a
++   trusted append clock and gate historical reads on it.
++2. **Cross-process writes.** The generation counter refreshes a second store's
++   DAG, but there is no distributed transaction across `AdvisoryLedger`,
++   `TrialLedger` and the control journal. A crash can leave raw evidence without
++   an admission; that evidence is invisible to the governed path and retrying
++   the same event is idempotent.
++3. **Concurrent graph writes.** `BEGIN IMMEDIATE` now serializes the check and
++   insert, so a peer cannot poison the journal between them. A writer that
++   cannot acquire the write lock within the timeout fails closed as a
++   `ControlPlaneError`; there is no retry/merge protocol.
++4. **Trial lineage is partial.** Hypothesis, trial and dataset-snapshot nodes
++   exist. Candidate, validation, integration-decision and gateway-event chains
++   are not yet connected.
++5. **Store size.** `control_store.py` owns persistence, verification, the
++   public facade and invalidation. A future refactor should split a
++   `ControlJournal` from the validated facade; this pass deliberately avoided a
++   broad rewrite.
++6. **Existing admissibility semantics.** `health_state="degraded"` remains
++   unusable because the existing `evaluate_admission` firewall is stricter than
++   the Stage 1 prose. This slice did not weaken that firewall.
++7. **Optional browser suite.** The 88-item Chromium-only file was not run and is
++   not counted as passing.
++8. **No publication.** The branch has no remote and the canonical bus is not
++   writable. The handoff and local bus mirror require relay by the lead.
+diff --git a/docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt b/docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt
+new file mode 100644
+index 00000000..022f0798
+--- /dev/null
++++ b/docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt
+@@ -0,0 +1,59 @@
++OMNIVISION Stage 1 gateway — verification evidence
++Date: 2026-12-03
++Branch: freebuff/icarus-data-readiness-audit
++Base: 9ad65b94
++Worktree: C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40
++
++FOCUSED SUITE
++Command:
++  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++    .venv/Scripts/python.exe -m pytest \
++    tests_engine/test_omnivision_control_store.py \
++    tests_engine/test_omnivision_gateway.py -q
++Result: 51 passed, exit 0
++Coverage: control journal, admissions, invalidation, point-in-time projection,
++trial lineage/repair, two-store refresh/race, concurrent cycle serialization,
++purpose firewall, exact provenance, default-now path and all rejection paths.
++
++STAGE 1 INTEGRATION SUITE
++Command:
++  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++    .venv/Scripts/python.exe -m pytest \
++    tests_engine/test_omnivision_stage1_integration.py -q
++Result: 4 passed, exit 0
++Coverage: governed gateway admission, restart, trial lineage persistence and
++future-only invalidation projection.
++
++FULL SUITE (optional Chromium file excluded)
++Command:
++  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++    .venv/Scripts/python.exe -m pytest tests_engine \
++    tests/test_provider_corpus_intake.py -q \
++    --ignore=tests_engine/test_workspace_dashboard_browser.py
++
++Attempt 1 result: exit 1
++Only failure: tests_engine/test_yahoo_request_pacing.py::
++  test_shared_client_paces_concurrent_request_starts
++  AssertionError: min gap 0.016 s < 0.030 s.
++Isolated rerun: 1 passed, exit 0.
++
++Attempt 2 result: exit 1
++Failures (both in tests_engine/test_native_validation.py):
++  test_native_contract_runs_real_worker_once_and_stops_at_smoke
++  test_background_worker_performs_cycle_and_stops
++Both observed next_stage == CONTRACT_VALIDATION instead of SMOKE_NULLS.
++Whole-file isolated rerun: 17 passed, exit 0.
++
++Attempt 3 (current tree, after transaction hardening and integration test):
++exit 0.
++
++Interpretation: attempts 1 and 2 failed only on tests outside the OMNIVISION
++gateway or its imports, while other worktrees ran CPU-heavy suites. Attempt 3
++on the exact current tree is green, so the earlier failures are historical.
++
++ADDITIONAL CHECKS
++  python -m json.tool on the coordination event and INDEX: exit 0
++  .venv/Scripts/python.exe -m compileall -q icarus_engine/omnivision: exit 0
++  git diff --check: exit 0
++  Reserved paths unchanged: pyproject.toml, .github/workflows/test.yml,
++    LICENSE.md, README.md
+diff --git a/docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md b/docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md
+new file mode 100644
+index 00000000..5d33c2b3
+--- /dev/null
++++ b/docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md
+@@ -0,0 +1,310 @@
++# ICARUS OMNIVISION Stage 1 gateway — Codex handoff
++
++Status: **IMPLEMENTED, AUDITED AND VERIFIED GREEN — LOCAL ONLY**
++Audience: Codex lead and any next ICARUS worker.
++Date: 2026-12-03
++Canonical bus: `reppiks490/icarus-owner-actions` — **not writable from this
++workspace**. All coordination records here are `LOCAL_MIRROR_ONLY`; relay them.
++
++## Start here
++
++Read in this order:
++
++1. `AGENTS.md` — federation rules, provider ownership, execution boundary and
++   coordination requirements.
++2. `docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md` — implementation record,
++   implementation audits plus handoff audits, fixes, verification and residual risks.
++3. `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-control-plane.md` —
++   original Stage 1 plan. The gateway follows its admission ordering; the
++   implementation composes the already-existing capability registry, provenance
++   DAG and trial ledger instead of duplicating them.
++4. This handoff — exact state, API, reproduction, continuation checklist and
++   transport instructions.
++5. `coordination/bus/HANDOFF.md` and the latest event under
++   `coordination/bus/events/` — relay digest and machine-readable state.
++
++## One-paragraph result
++
++Added the missing governed evidence path for OMNIVISION Stage 1. A local,
++provider-free `EvidenceGateway` now admits factual world-state evidence only
++when a current source capability, semantic admission firewall, exact
++capability/raw provenance edge, point-in-time admission, and immutable control
++record all agree. `ControlPlaneStore` provides durable append-only storage for
++capabilities, provenance, trials, admissions and invalidations, while reusing the
++tested capability registry, provenance DAG and trial ledger. The work passed
++three implementation audits, three handoff audits and three continuation audits;
++all confirmed defects found
++in those passes were fixed with regression tests. No live broker arming,
++provider call, credential use, production decision, merge or push was added.
++
++## Exact state
++
++| Item | Value |
++| --- | --- |
++| Worktree | `C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40` |
++| Branch | `freebuff/icarus-data-readiness-audit` (never `main`) |
++| Base tip before this slice | `9ad65b94` — `Publish the evidence-complete Codex export` |
++| Commit made for this slice | **none** — changes are uncommitted |
++| Transport patch | `docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch` (12 files, single diff from `9ad65b94`; does not include itself) |
++| Remote | none configured; not pushed |
++| Canonical bus | not writable; local mirror requires relay |
++| Execution | `execution_authorized=False`; live arming disabled |
++| Reserved files | untouched |
++| Full suite | **exit 0 on the current continuation tree**; earlier unrelated failures are historical; see evidence |
++
++Uncommitted files:
++
++```text
++M  icarus_engine/omnivision/__init__.py
++M  coordination/bus/INDEX.json
++M  coordination/bus/HANDOFF.md
++M  tests_engine/test_omnivision_stage1_integration.py
++?? icarus_engine/omnivision/control_store.py
++?? icarus_engine/omnivision/gateway.py
++?? tests_engine/test_omnivision_control_store.py
++?? tests_engine/test_omnivision_gateway.py
++?? docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md
++?? docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt
++?? docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md
++?? docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch
++?? coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json
++```
++
++If Codex is working in the same worktree, use it directly. If not, apply the
++transport patch from a clean checkout of `9ad65b94` with
++`git apply --index docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch`
++(after copying the patch into that checkout). The patch preserves content, not
++commit objects, and deliberately does not include itself. Do not claim the
++branch exists on a remote; no commit or push has been made.
++
++## Architecture
++
++```text
++SourceCapabilityRegistry ─┐
++TrialLedger ──────────────┼──> ControlPlaneStore
++ProvenanceDAG ────────────┘         │
++                                    │ immutable SQLite journal
++AdvisoryLedger ───────────┐         │
++                          └──> EvidenceGateway
++                                    │
++                                    ├─ factual admission only
++                                    ├─ capability version exact match
++                                    ├─ semantic admission firewall
++                                    ├─ raw event in AdvisoryLedger
++                                    ├─ capability/raw provenance
++                                    ├─ produced_by edge binding
++                                    └─ governed_observations()
++                                            │
++                                            └─ only complete admissions
++```
++
++### Admission order
++
++`EvidenceGateway.admit_world_event()` is intentionally sequential:
++
++1. type validation and whole-second time validation;
++2. current capability lookup at `now`;
++3. exact capability-version match;
++4. review, entitlement and rate-limit gates;
++5. `evaluate_admission` for `factual_world_state`;
++6. `AdvisoryLedger.ingest_event`;
++7. capability provenance node;
++8. raw-evidence provenance node;
++9. `produced_by` edge;
++10. immutable admission record last.
++
++The admission record is the commit marker. Raw ledger evidence without a
++complete admission is never visible through the governed path.
++
++### Projection order
++
++`governed_observations(asset, as_of)`:
++
++1. read ledger events as of the ISO cutoff;
++2. keep only `world_state` events;
++3. require an admission visible as of the same cutoff;
++4. drop non-factual admissions before looking up capabilities;
++5. require the exact historical capability version and its validity window;
++6. require the raw node, its kind, and `as_of <= cutoff`;
++7. require the matching `produced_by` edge, run ID, evidence hash and
++   `created_at <= cutoff`;
++8. exclude invalidated nodes and descendants;
++9. call existing `observation_from_event`;
++10. sort deterministically.
++
++## Public API
++
++```python
++from icarus_engine.omnivision import (
++    ControlPlaneStore, ControlPlaneError,
++    EvidenceGateway, EvidenceGatewayError,
++    SourceCapability, WorldEvent,
++)
++```
++
++Minimal construction:
++
++```python
++ledger = AdvisoryLedger(
++    "research.sqlite3",
++    {"cftc": ["publicreporting.cftc.gov"]},
++)
++control = ControlPlaneStore("control.sqlite3")
++gateway = EvidenceGateway(ledger, control)
++
++control.put_capability(capability)
++admission = gateway.admit_world_event(
++    capability,
++    world_event,
++    purpose="factual_world_state",
++    now=decision_at,
++    run_id="ingest-run-1",
++)
++observations = gateway.governed_observations("NQ", as_of_iso)
++```
++
++Important behavior:
++
++- `purpose` must be exactly `factual_world_state`; the gateway does not accept
++  opinion/media/aggregator purposes.
++- `now` and `as_of` must be whole non-negative epoch seconds. Sub-second values
++  are rejected rather than rounded forward.
++- admission returns `execution_authorized=False` and
++  `production_decision_authorized=False`.
++- `ControlPlaneStore.provenance_binding()` returns the actual edge, not just a
++  node; an ambiguous match returns `None`.
++- `ControlPlaneStore.put_trial()` writes the trial ledger and the
++  hypothesis/trial/dataset-snapshot provenance graph.
++  `repair_trial_lineage(trial_id)` idempotently completes that graph after a
++  simulated or real partial write.
++- `put_node()` and `put_edge()` validate inside a SQLite `BEGIN IMMEDIATE`
++  transaction; concurrent writers cannot both pass a stale endpoint/cycle check.
++
++## What each audit changed
++
++The full audit record is `docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md`.
++Codex should know these were not cosmetic:
++
++- **Purpose leak:** non-factual admissions were projected as ordinary
++  observations. Gateway now accepts only factual world state and filters
++  purpose before capability lookup.
++- **Commit-marker gap:** admission did not require capability provenance or the
++  `produced_by` edge. It now requires both, plus edge run/evidence/time binding.
++- **Future provenance:** future nodes/edges could appear in earlier projections.
++  Nodes and edges are now checked against admission and projection cutoffs.
++- **Invalidation gap:** invalidating a node did not affect descendants appended
++  later. `invalidated()` now checks the node and all ancestors.
++- **Sub-second leak:** `ceil` could round an admission or cutoff forward. Gateway
++  now rejects non-whole-second times.
++- **Entitlement breadth:** `not_required` is accepted only for public access.
++- **Ambiguity:** multiple matching `produced_by` edges fail closed.
++- **Stale DAG:** a second store instance now refreshes through a SQLite
++  generation counter, and every committed graph write reloads the journal so an
++  interleaved external write cannot be missed.
++- **Trial lineage:** hypothesis and dataset-snapshot nodes with `tests` and
++  `depends_on` edges are written with each trial; `repair_trial_lineage()`
++  completes a graph after a partial write.
++- **Default now:** omitting `now` passed a fractional timestamp into the
++  whole-second validator and always failed. It now uses a whole-second default.
++- **Concurrent graph race:** endpoint/cycle checks were outside the write
++  transaction. They now run inside `BEGIN IMMEDIATE`; a concurrent-cycle
++  regression proves the journal stays loadable.
++- **Missing end-to-end path:** added a Stage 1 integration test covering
++  gateway admission, restart, trial lineage and future-only invalidation.
++- **Admission race:** `put_admission()` now validates and inserts inside
++  `BEGIN IMMEDIATE`; concurrent duplicates return the same admission id and
++  lock/constraint failures map to `ControlPlaneError`.
++
++## Verification commands
++
++Focused (final code state, 51 tests):
++
++```bash
++cd C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest \
++  tests_engine/test_omnivision_control_store.py \
++  tests_engine/test_omnivision_gateway.py -q
++```
++
++Adjacent suites:
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest \
++  tests_engine/test_omnivision_*.py tests_engine/test_advisory.py -q
++```
++
++Full repository (optional browser file excluded):
++
++```bash
++PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
++  .venv/Scripts/python.exe -m pytest tests_engine tests/test_provider_corpus_intake.py \
++  -q --ignore=tests_engine/test_workspace_dashboard_browser.py
++```
++
++Static checks:
++
++```bash
++.venv/Scripts/python.exe -m compileall -q icarus_engine/omnivision
++git diff --check
++```
++
++The current continuation tree completed the full suite with **exit 0**. Two
++earlier attempts exited 1, each only on unrelated tests that pass in isolation:
++a Yahoo request-pacing timing test in attempt 1, and two native-validation
++worker tests in attempt 2. Those attempts predate the transaction hardening and
++integration test and are superseded. See
++`docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt`.
++
++## Codex continuation checklist
++
++1. Verify the worktree, branch and `git status`; do not work on `main`.
++2. Read the audit record and this handoff.
++3. Run the focused 51-test command.
++4. Run the adjacent OMNIVISION/advisory suites.
++5. Preserve the recorded exit 0 from the current tree; re-run the full suite in
++   a quiet environment if the tree changes. Do not substitute an earlier
++   attempt or the pre-refresh run for a changed tree.
++6. Review the residual risk list before adding live/provider behavior.
++7. If continuing, prioritize, in order:
++   - trusted append timestamps for capabilities and trials;
++   - a journal/facade split to reduce `control_store.py` concentration;
++   - candidate/validation/integration-decision lineage;
++   - a retry/merge policy for concurrent graph writers;
++   - integration of the governed projection into a higher-level research flow.
++8. Do not add live arming, provider adapters, credential copying or execution
++   authority. Keep `STANDBY_PREFERRED_OWNER` and bounded failover unchanged.
++9. If publishing, commit on the isolated branch, create a portable export, and
++   relay the local coordination records to the canonical bus. Publishing,
++   pushing and canonical-bus writes require the owner/lead authorization.
++
++## Residual risks
++
++- Append times are deterministic historical labels (`valid_from`,
++  `decision_at`), not wall-clock write proofs.
++- No distributed transaction spans the advisory ledger, trial ledger and control
++  journal; a crash can leave invisible raw evidence. Retrying the same event is
++  idempotent.
++- Concurrent graph writers are serialized by SQLite but can still fail closed on
++  a stale endpoint check; no retry/merge protocol exists.
++- Trial lineage is partial: hypothesis, trial and dataset snapshots only.
++- `health_state="degraded"` remains unusable under the existing stricter
++  admissibility firewall.
++- `control_store.py` is large and would benefit from a journal/facade split.
++- The optional 88-item Chromium-only suite was not run and is not counted as
++  passing.
++- No commit, push, deployment, provider call or credential use was performed.
++
++## Coordination
++
++Session: `freebuff-20261201-data-worker-1`
++Channel: `LOCAL_MIRROR_ONLY`
++Canonical bus: `reppiks490/icarus-owner-actions` (unwritable here)
++
++The local mirror contains the session, summary, `INDEX.json`, `HANDOFF.md` and
++the new `UPDATE` event
++`coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json`
++for this slice. The event records the exact focused pass and the two failed
++full-suite attempts; the lead must relay the digest and event and must not
++present the local mirror as already published to the canonical bus.
+diff --git a/coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json b/coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json
+new file mode 100644
+index 00000000..084fbb6c
+--- /dev/null
++++ b/coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json
+@@ -0,0 +1,54 @@
++{
++  "schema_version": "icarus-coordination-event-v2",
++  "event_id": "20261203T032000Z-update-omnivision-gateway",
++  "session_id": "freebuff-20261201-data-worker-1",
++  "at_utc": "2026-12-03T03:20:00Z",
++  "type": "UPDATE",
++  "phase": "omnivision-stage1-governed-evidence-gateway",
++  "summary": "Implemented the missing OMNIVISION Stage 1 governed evidence path on branch freebuff/icarus-data-readiness-audit from base 9ad65b94. New ControlPlaneStore composes the existing SourceCapabilityRegistry, ProvenanceDAG and TrialLedger with an append-only SQLite journal for provenance, admissions, invalidations and a generation counter that refreshes a second store without restart. New EvidenceGateway is local and provider-free: it requires the exact current capability version, factual-world-state purpose, semantic admission, raw AdvisoryLedger evidence, exact capability->raw produced_by edge (run, event evidence, creation time), and writes the immutable admission record last. governed_observations projects only complete factual admissions, enforces point-in-time nodes/edges/admissions, excludes invalidated nodes and descendants, and preserves ledger event IDs. Trial records now add hypothesis, trial and dataset-snapshot provenance, with an idempotent repair path for a partial graph write. Audit passes found and fixed purpose leakage, missing provenance binding, future provenance, invalidation gaps, sub-second rounding, entitlement breadth, ambiguous edges, a two-store generation race, a concurrent graph-write race, a missing trial-lineage repair path, a broken no-now default and stale transport evidence; every confirmed defect has a regression. Focused suite is 51 passed, exit 0, with 4 Stage 1 integration tests also passing. The exact current tree completed the full tests_engine plus provider-corpus suite with exit 0; earlier attempts failed only on unrelated pacing/native-worker tests that pass in isolation and are historical. No provider call, credential use, live arming, execution authority, merge, push or canonical-bus write occurred. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace.",
++  "repos": [
++    "reppiks490/Icarus"
++  ],
++  "paths": [
++    "icarus_engine/omnivision/control_store.py",
++    "icarus_engine/omnivision/gateway.py",
++    "icarus_engine/omnivision/__init__.py",
++    "tests_engine/test_omnivision_control_store.py",
++    "tests_engine/test_omnivision_gateway.py",
++    "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md",
++    "docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt",
++    "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md",
++    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch"
++  ],
++  "targets": [
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md"
++    },
++    {
++      "repo": "reppiks490/Icarus",
++      "path": "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md"
++    }
++  ],
++  "dependencies": [
++    "lead:codex-20261025-icarus-completion",
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "cooperates_with": [
++    "role:SCIENCE",
++    "role:RELIABILITY",
++    "role:INTEGRATION"
++  ],
++  "coordination_mode": "independent",
++  "evidence": [
++    "base tip 9ad65b94 Publish the evidence-complete Codex export",
++    "new code and docs are uncommitted on freebuff/icarus-data-readiness-audit",
++    "focused suite: 51 passed, exit 0; stage1 integration: 4 passed, exit 0",
++    "exact current tree: full tests_engine + provider-corpus suite exit 0",
++    "git diff --check and compileall passed for the changed OMNIVISION modules; graph writes now validate inside BEGIN IMMEDIATE",
++    "no reserved path modified; no provider call, credential use, live arming, execution authority, merge, push or canonical-bus write"
++  ],
++  "next_action": "Commit on the isolated branch only with owner/lead authorization, relay this LOCAL_MIRROR_ONLY record to the canonical bus, then continue with trusted append timestamps and a journal/facade split."
++}

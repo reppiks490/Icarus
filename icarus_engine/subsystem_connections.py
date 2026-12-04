@@ -16,6 +16,7 @@ import threading
 import time
 from typing import Any, Mapping
 
+from .authority import validate_authority_invariants
 from .native_subsystems._divine.aion.contracts import EvidenceTier, Observation, SourceSpec, digest as _native_digest
 from .native_subsystems._divine.aion.store import EventStore
 from .native_subsystems._divine.nexus.contracts import VectorEvent
@@ -289,6 +290,10 @@ class NativeSubsystemConnections:
             for record in rows:
                 event = Observation.from_dict(record["event"])
                 payload = event.payload
+                try:
+                    validate_authority_invariants(payload, context="native context payload")
+                except ValueError as ex:
+                    raise ValueError(f"native context authority escalation: {ex}") from ex
                 plane = SourceHealthPlane.from_dict(payload["nexus_plane"])
                 if (record["source"] != self._source_id or record["representation_id"] != SCHEMA_VERSION
                         or event.kind != "context" or event.plane != "research"

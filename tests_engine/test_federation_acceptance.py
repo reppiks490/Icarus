@@ -47,6 +47,13 @@ def _receipt(**overrides):
     return payload
 
 
+def test_receipt_rejects_authority_nested_below_its_top_level_flags():
+    """A receipt is file/CLI ingress; a nested grant must not pass as research."""
+    receipt = _receipt(peer_source_witness={"annex": {"production_decision_authorized": True}})
+    with pytest.raises(ValueError, match="authority escalation"):
+        build_acceptance(receipt)
+
+
 def test_acceptance_is_research_only_and_provenance_bound():
     acceptance = build_acceptance(_receipt())
     assert acceptance["schema_version"] == ACCEPTANCE_SCHEMA

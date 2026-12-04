@@ -4,7 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Callable, Mapping
 
-from .contracts import authority_flags
+from .contracts import authority_flags, validate_authority_invariants
 
 
 def safe_snapshot(name: str, producer: Callable[[], Mapping[str,Any]]) -> dict[str,Any]:
@@ -13,8 +13,10 @@ def safe_snapshot(name: str, producer: Callable[[], Mapping[str,Any]]) -> dict[s
         snap=producer()
         if not isinstance(snap,Mapping): raise ValueError("snapshot must be an object")
         copied=deepcopy(dict(snap))
-        if copied.get("execution_authorized") is True or copied.get("production_decision_authorized") is True:
-            raise ValueError("snapshot attempted authority escalation")
+        try:
+            validate_authority_invariants(copied, context="sibling snapshot")
+        except ValueError as ex:
+            raise ValueError(f"snapshot attempted authority escalation: {ex}") from ex
         return {**base,"status":"AVAILABLE","snapshot":copied,"error":None}
     except Exception as ex:
         return {**base,"status":"DEGRADED","snapshot":None,"error":f"{type(ex).__name__}: {ex}"[:800]}

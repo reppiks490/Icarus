@@ -1,5 +1,10 @@
+from datetime import datetime, timezone
+
+from icarus_engine.advisory import AdvisoryLedger
 from icarus_engine.omnivision import (
     AdmissionRequest,
+    ControlPlaneStore,
+    EvidenceGateway,
     ProvenanceDAG,
     ProvenanceEdge,
     ProvenanceNode,
@@ -7,6 +12,7 @@ from icarus_engine.omnivision import (
     SourceCapabilityRegistry,
     TrialLedger,
     TrialRecord,
+    WorldEvent,
     evaluate_admission,
 )
 
@@ -127,3 +133,81 @@ def test_stage1_negative_control_is_registrable_but_not_admissible(tmp_path):
     )
     assert decision.admitted is False
     assert decision.reason_code == "negative_control"
+
+
+def test_stage1_gateway_path_survives_restart_and_invalidation(tmp_path):
+    now = 300
+    source = "macro-release"
+    host = "example.gov"
+    item = capability(
+        source_id=source, version=1, valid_from=100, review_after=500,
+        allowed_entities=("US_CPI",), domain_classes=("macro",),
+        entitlement_state="active",
+    )
+    ledger = AdvisoryLedger(
+        tmp_path / "research.sqlite3", {source: [host]},
+        max_event_age_seconds=30 * 86400,
+    )
+    control = ControlPlaneStore(tmp_path / "control.sqlite3")
+    control.put_capability(item)
+    gateway = EvidenceGateway(ledger, control)
+    event = WorldEvent(
+        source=source, source_event_id="release-1", revision_id="v1",
+        source_url=f"https://{host}/release", domain="macro", entity="US_CPI",
+        asset_ids=("NQ",),
+        observed_at=datetime.fromtimestamp(200, timezone.utc).isoformat(),
+        published_at=datetime.fromtimestamp(250, timezone.utc).isoformat(),
+        values={"cpi": 3.1}, units={"cpi": "percent"}, confidence=0.95,
+        timing_basis="published",
+    )
+    admission = gateway.admit_world_event(
+        item, event, purpose="factual_world_state", now=now, run_id="stage1-e2e",
+    )
+    assert admission["execution_authorized"] is False
+    cutoff = datetime.fromtimestamp(now, timezone.utc).isoformat()
+    assert gateway.governed_observations("NQ", cutoff)[0].evidence_id == admission["event_id"]
+
+    first_trial = trial()
+    control.put_trial(first_trial)
+    reopened = EvidenceGateway(
+        AdvisoryLedger(
+            tmp_path / "research.sqlite3", {source: [host]},
+            max_event_age_seconds=30 * 86400,
+        ),
+        ControlPlaneStore(tmp_path / "control.sqlite3"),
+    )
+    assert reopened.governed_observations("NQ", cutoff)[0].evidence_id == admission["event_id"]
+    assert reopened.control.trial(first_trial.trial_id) == first_trial
+    trial_node = ProvenanceNode.build(
+        kind="trial", external_id=first_trial.trial_id,
+        as_of=first_trial.decision_at, content_hash=first_trial.trial_id,
+        metadata=(
+            ("hypothesis_family_id", first_trial.hypothesis_family_id),
+            ("status", first_trial.status),
+            ("dataset_snapshot_count", str(len(first_trial.dataset_snapshot_hashes))),
+        ),
+    )
+    hypothesis_node = ProvenanceNode.build(
+        kind="hypothesis", external_id=first_trial.hypothesis_id,
+        as_of=first_trial.decision_at, content_hash=first_trial.hypothesis_id,
+        metadata=(("hypothesis_family_id", first_trial.hypothesis_family_id),),
+    )
+    dataset_node = ProvenanceNode.build(
+        kind="dataset_snapshot", external_id=first_trial.dataset_snapshot_hashes[0],
+        as_of=first_trial.decision_at,
+        content_hash=first_trial.dataset_snapshot_hashes[0],
+        metadata=(("hypothesis_family_id", first_trial.hypothesis_family_id),),
+    )
+    assert reopened.control.node(trial_node.node_id) == trial_node
+    assert reopened.control.node(hypothesis_node.node_id) == hypothesis_node
+    assert reopened.control.node(dataset_node.node_id) == dataset_node
+    ancestors = set(reopened.control.ancestors(trial_node.node_id))
+    assert {hypothesis_node.node_id, dataset_node.node_id} <= ancestors
+
+    reopened.control.invalidate(
+        admission["raw_node_id"], reason="source withdrew release",
+        run_id="retract-1", as_of=now + 1,
+    )
+    assert reopened.governed_observations("NQ", cutoff)
+    future = datetime.fromtimestamp(now + 1, timezone.utc).isoformat()
+    assert reopened.governed_observations("NQ", future) == ()

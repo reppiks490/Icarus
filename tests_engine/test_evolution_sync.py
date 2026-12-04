@@ -16,6 +16,32 @@ from icarus_engine.system_audit import load_repository_audit
 from icarus_engine.brain import SUBSYSTEMS, brain_snapshot
 
 
+def test_interface_event_rejects_nested_authority():
+    from icarus_engine.evolution_sync import normalize_interface_event
+
+    with pytest.raises(ValueError, match="authority escalation"):
+        normalize_interface_event(
+            event_payload(details={"nested": {"production_decision_authorized": True}}),
+            source_path="automation_intelligence/mcp_interface/events/nested.json",
+            blob_sha="a" * 40,
+        )
+
+
+def test_local_evolution_state_rejects_nested_authority(tmp_path):
+    from icarus_engine.evolution_sync import _read_state
+
+    path = tmp_path / "audit" / "mcp_evolution_sync.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({
+        "execution_authorized": False,
+        "production_decision_authorized": False,
+        "nested": {"production_decision_authorized": True},
+    }), encoding="utf-8")
+    state = _read_state(tmp_path, 60)
+    assert state["status"] == "degraded"
+    assert "authority validation" in state["last_error"]
+
+
 def event_payload(**overrides):
     base = {
         "schema_version": "icarus-interface-event-v1",

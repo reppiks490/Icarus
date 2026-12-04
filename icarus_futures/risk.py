@@ -39,6 +39,13 @@ class RiskConfig:
     vol_shock_ratio: float = 3.0
     event_blackouts: list = field(default_factory=list)   # [(start_iso, end_iso, label)]
     session_windows: Optional[list] = None                # [(start "HH:MM", end "HH:MM")] UTC; None = always
+    # Signed net limits are opt-in and appended last so existing positional
+    # RiskConfig construction keeps its original meaning. Gross limits bound
+    # absolute exposure; these bound the directional residual so long and short
+    # legs cannot hide a large one-way position inside the same gross budget.
+    max_net_full_equiv: dict = field(default_factory=dict)          # full root -> abs net full-size equivalents
+    max_cluster_net_notional: dict = field(default_factory=dict)    # cluster -> abs net notional
+    max_net_notional: Optional[float] = None                        # abs global net notional
 
 
 @dataclass
@@ -126,10 +133,27 @@ class RiskGovernor:
             marks = dict(st.marks)
             marks[intent.symbol] = price
             notional = {k: spec_of(k).notional(q, marks.get(k, price)) for k, q in after.items() if q}
+            signed_notional = {
+                k: value if after[k] > 0 else -value for k, value in notional.items()
+            }
             cl = sum(v for k, v in notional.items() if spec_of(k).cluster == spec.cluster)
             climit = c.max_cluster_notional.get(spec.cluster)
             if climit is not None and cl > climit:
                 veto("CLUSTER_LIMIT", f"{spec.cluster} notional {cl:,.0f} exceeds {climit:,.0f}")
             if sum(notional.values()) > c.max_gross_notional:
                 veto("GROSS_LIMIT", f"gross notional {sum(notional.values()):,.0f} exceeds {c.max_gross_notional:,.0f}")
+            net_lim = c.max_net_full_equiv.get(spec.full_root)
+            if net_lim is not None and abs(full) > net_lim + 1e-9:
+                veto("ASSET_NET_LIMIT",
+                     f"{spec.full_root} net exposure {full:+.1f} full-size equiv exceeds {net_lim}")
+            cluster_net = sum(v for k, v in signed_notional.items()
+                              if spec_of(k).cluster == spec.cluster)
+            cluster_net_lim = c.max_cluster_net_notional.get(spec.cluster)
+            if cluster_net_lim is not None and abs(cluster_net) > cluster_net_lim:
+                veto("CLUSTER_NET_LIMIT",
+                     f"{spec.cluster} net notional {cluster_net:+,.0f} exceeds {cluster_net_lim:,.0f}")
+            global_net = sum(signed_notional.values())
+            if c.max_net_notional is not None and abs(global_net) > c.max_net_notional:
+                veto("NET_LIMIT",
+                     f"global net notional {global_net:+,.0f} exceeds {c.max_net_notional:,.0f}")
         return Decision(not codes, codes, why, False)

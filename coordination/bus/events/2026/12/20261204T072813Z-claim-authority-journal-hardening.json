@@ -1,0 +1,48 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261204T072813Z-claim-authority-journal-hardening",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-04T07:28:13Z",
+  "type": "CLAIM",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Claiming the unreserved authority-ingress and execution-journal hardening surface on the isolated branch freebuff/icarus-data-readiness-audit. No live execution, provider call, deployment, merge or push. The canonical bus was read through the authenticated GitHub API; this record is LOCAL_MIRROR_ONLY because canonical publication was not separately authorized.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/",
+    "icarus_engine/brain_sync.py",
+    "icarus_engine/evolution_sync.py",
+    "icarus_engine/market_universe.py",
+    "icarus_engine/decision_trace.py",
+    "icarus_futures/journal.py"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/authority.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/apex/"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/brain_sync.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/evolution_sync.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/market_universe.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/decision_trace.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_futures/journal.py"}
+  ],
+  "dependencies": [
+    "coordination:reppiks490/icarus-owner-actions:coordination/ACTIVE.md",
+    "constraint:execution_authorized_false",
+    "constraint:no-provider-spend",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "canonical ACTIVE.md and collisions.json read at 2026-12-04T07:28Z",
+    "canonical data manifest and gap ledger read; external provider blockers remain explicit",
+    "authority.py and journal changes are uncommitted on the isolated branch",
+    "overlap disclosure: codebuff-20261204-fabric-realization retains icarus_engine/brain.py; no further edits there",
+    "targeted 516-test collection passed with 7 environment skips and 0 failures before this claim"
+  ],
+  "next_action": "Extend the shared recursive authority rule to the remaining unreserved federation ingress paths, verify focused suites, then audit the final tree."
+}

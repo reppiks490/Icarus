@@ -227,6 +227,12 @@ def _claim(**overrides):
     return claim
 
 
+def test_unified_intelligence_bridge_rejects_nested_authority():
+    claim = _claim(details={"nested": {"execution_authorized": True}})
+    with pytest.raises(ValueError, match="authority escalation"):
+        event_from_intelligence_claim(claim, claim_id="claim-nested")
+
+
 def test_unified_intelligence_bridge_preserves_claim_without_granting_authority():
     event = event_from_intelligence_claim(_claim(), claim_id="claim-1")
     normalized = event.normalized()

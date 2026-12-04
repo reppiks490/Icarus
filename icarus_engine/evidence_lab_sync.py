@@ -17,6 +17,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Callable, Mapping
 from urllib.request import Request, urlopen
 
+from .authority import validate_authority_invariants
 from .brain import record_brain_event
 
 REMOTE_REPOSITORY = "reppiks490/icarus-csv-evidence-lab"
@@ -100,6 +101,12 @@ def _read_state(base_dir: str | os.PathLike[str], interval_seconds: int) -> dict
         state["status"] = "degraded"
         state["last_error"] = "local evidence-lab sync state failed authority validation"
         return state
+    try:
+        validate_authority_invariants(raw, context="evidence-lab sync state")
+    except ValueError:
+        state["status"] = "degraded"
+        state["last_error"] = "local evidence-lab sync state failed nested authority validation"
+        return state
     state.update(raw)
     state["interval_seconds"] = interval_seconds
     state["execution_authorized"] = False
@@ -132,6 +139,10 @@ def _normalize_snapshot(documents: Mapping[str, Mapping[str, Any]], blobs: Mappi
     for name, payload in documents.items():
         if payload.get("execution_authorized") is not False:
             raise ValueError(f"{name} does not explicitly preserve execution_authorized=false")
+        try:
+            validate_authority_invariants(payload, context=f"evidence-lab document {name}")
+        except ValueError as ex:
+            raise ValueError(f"{name} authority escalation: {ex}") from ex
 
     if contract.get("schema_version") != "icarus-csv-evidence-federation-v1":
         raise ValueError("unsupported CSV Evidence Lab federation contract")

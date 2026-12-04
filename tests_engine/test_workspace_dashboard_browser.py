@@ -285,7 +285,7 @@ def test_common_backtest_job_and_csv_retain_accepted_source_revision(workspace_h
                 if req.method=='POST' and req.url.endswith('/assets/NQ/backtest') else None)
         page.evaluate("async()=>{await refresh();setView('backtest')}")
         page.locator('#btPreset').select_option('')
-        page.locator('#btTf').select_option('1')
+        page.locator('#btTf').select_option('20')
         page.locator('#btRun').click()
         try:
             page.wait_for_function("()=>Boolean(BT.res)||/^(?:error:|backtest (?:start|status) failed:)/i.test(document.querySelector('#btStatus')?.textContent||'')")
@@ -331,13 +331,25 @@ def test_common_linked_panels_never_request_parent_runtime_readers(workspace_htt
 
 def test_common_commissioning_direct_post_uses_real_selected_endpoint(workspace_http):
     server,parent,request=workspace_http
-    with common_page(workspace_http) as (page,_):
+    with common_page(workspace_http, pause_periodic=True) as (page,base):
         held=[]
-        page.route(re.compile(r'.*/(?:api/commissioning|api/command-centers/cc1/panels/commissioning).*'),lambda route:held.append(route))
+        busy=[0]
+        def transient_busy(route):
+            if busy[0]==0:
+                busy[0]+=1
+                route.fulfill(status=409,content_type='application/json',body=json.dumps({
+                    'workspace_id':'cc1','available':False,'execution_authorized':False,
+                    'detail':'selected workspace is busy; retry after its current operation'}))
+            else:
+                route.continue_()
+        page.route(re.compile(r'.*/api/commissioning.*'),lambda route:held.append(route))
+        page.route(base+'/admin/command-centers/cc1/panels/engine-control',transient_busy)
         page.on('dialog',lambda dialog:dialog.dismiss())
         page.evaluate("setView('commissioning')")
-        with page.expect_response(lambda res:res.request.method=='POST') as submitted:
+        with page.expect_response(lambda res:res.request.method=='POST' and res.status==200) as submitted:
             page.evaluate("()=>document.querySelector('#scTick').onclick()")
+        assert busy[0]==1
+        assert not held
         assert urlparse(submitted.value.url).path=='/admin/command-centers/cc1/panels/engine-control'
         assert submitted.value.status==200
         assert submitted.value.json()['workspace_id']=='cc1'
@@ -346,6 +358,43 @@ def test_common_commissioning_direct_post_uses_real_selected_endpoint(workspace_
         assert code==200 and data['ledger']['predictions']>=1
         assert not parent.runners['NQ'].paused
         assert not server.command_centers.portfolios['cc1'].runners['NQ'].paused
+
+
+def test_common_engine_control_action_retries_pre_admission_busy(workspace_http):
+    with common_page(workspace_http, pause_periodic=True) as (page,base):
+        busy=[0]
+        def transient_busy(route):
+            busy[0]+=1
+            if busy[0]==1:
+                route.fulfill(status=409,content_type='application/json',body=json.dumps({
+                    'workspace_id':'cc1','available':False,'execution_authorized':False,
+                    'detail':'selected workspace is busy; retry after its current operation'}))
+            else:
+                route.fulfill(status=200,content_type='application/json',body=json.dumps({
+                    'ok':True,'workspace_id':'cc1','config_revision':0,'paper_only':True,
+                    'execution_authorized':False}))
+        page.route(base+'/admin/command-centers/cc1/panels/engine-control',transient_busy)
+        receipt=page.evaluate("""async()=>{await refresh();
+          return admin('/admin/engine-control',{action:'asset.pause',target:'NQ'});}""")
+        assert busy[0]==2
+        assert receipt and receipt.get('ok') is True
+
+
+def test_common_engine_control_does_not_retry_an_unrelated_409(workspace_http):
+    with common_page(workspace_http, pause_periodic=True) as (page,base):
+        calls=[]
+        def unrelated_conflict(route):
+            calls.append(route.request.post_data)
+            route.fulfill(status=409,content_type='application/json',body=json.dumps({
+                'workspace_id':'cc1','available':True,'execution_authorized':False,
+                'detail':'workspace revision conflict; reload required'}))
+        page.route(base+'/admin/command-centers/cc1/panels/engine-control',unrelated_conflict)
+        message=page.evaluate("""async()=>{await refresh();
+          try{await IcarusUI.admin('/admin/engine-control',{action:'asset.pause',target:'NQ'});
+            return 'accepted';}
+          catch(e){return e.message;}}""")
+        assert len(calls)==1
+        assert 'revision conflict' in message
 
 
 def test_common_selected_panel_controls_and_shared_evidence_are_labeled(workspace_http):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from icarus_engine.brain import SUBSYSTEMS
 from icarus_engine.unified_intelligence import IntelligenceClaim, UnifiedIntelligenceSpine
 
@@ -22,6 +24,14 @@ def _claim(source: str, stance: float, **overrides):
     )
     body.update(overrides)
     return IntelligenceClaim(**body)
+
+
+def test_unified_spine_rejects_authority_nested_inside_details():
+    """``details`` is copied verbatim, so the receipt must not outrun the claim."""
+    spine = UnifiedIntelligenceSpine()
+    with pytest.raises(ValueError, match="authority escalation"):
+        spine.ingest(_claim("chronofold", 0.5, details={"annex": {"execution_authorized": True}}))
+    assert spine.snapshot()["claim_count"] == 0
 
 
 def test_unified_spine_preserves_disagreement_and_never_grants_authority():

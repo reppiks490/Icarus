@@ -7,7 +7,7 @@ execution authority.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import math
 import hashlib
 import json
@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Any, Callable, Mapping, Sequence
 
+from .authority import validate_authority_invariants
 from .bar_receipts import BarBatchReceipt, make_bar_batch_receipt
 from .calendar import get_calendar
 from .market_universe import snapshot
@@ -113,6 +114,10 @@ def _receipt_matches_bars(
     if receipt.schema_version != "icarus.bar-batch-receipt.v1":
         return False
     if receipt.execution_authorized is not False:
+        return False
+    try:
+        validate_authority_invariants(asdict(receipt), context="bar batch receipt")
+    except ValueError:
         return False
     if receipt.instrument_id != row.get("instrument_id"):
         return False

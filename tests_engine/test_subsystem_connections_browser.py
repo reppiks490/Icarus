@@ -143,7 +143,10 @@ def test_subsystems_reject_foreign_authorized_or_stale_frames(workspace_http, ch
         _serve(page, base, "cc2", state)
         _mount(page)
         state["changes"] = changes
-        page.get_by_role("button", name="Refresh subsystem status", exact=True).click()
+        # The frame rejection is the assertion; the click is setup. Under a loaded
+        # machine Chromium can take longer than the 30 s default to report the button
+        # as stable, which is a harness timeout rather than a rejected frame.
+        page.get_by_role("button", name="Refresh subsystem status", exact=True).click(timeout=90000)
         page.wait_for_function("() => /UNAVAILABLE|STALE/.test(document.querySelector('#subsystem-state').textContent)")
         assert "OBSERVING" not in page.locator("#subsystem-state").inner_text()
         assert not page.icarus_errors

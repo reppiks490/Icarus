@@ -100,6 +100,20 @@ def test_autopilot_replans_after_new_safe_transition_then_stops_at_external_boun
     assert out["production_decision_authorized"] is False
 
 
+def test_autopilot_rejects_nested_plan_authority(tmp_path):
+    plan = _plan("a" * 64)
+    plan["plan"]["nested"] = {"execution_authorized": True}
+    auto = GovernorAutopilot(
+        tmp_path,
+        plan_callback=lambda: plan,
+        execute_callback=lambda p: _execution(p, new=0),
+        interval_seconds=30,
+    )
+    out = auto.run_cycle()
+    assert out["status"] == "DEGRADED"
+    assert "authority" in out["last_error"]
+
+
 def test_autopilot_stops_on_idempotent_replay_not_fake_progress(tmp_path):
     plan = _plan("c" * 64)
     calls = {"execute": 0}

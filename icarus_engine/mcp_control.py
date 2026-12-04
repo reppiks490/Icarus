@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping
 import json
 
+from .authority import validate_authority_invariants
 from .evolution_sync import (
     REMOTE_ROOT,
     SCHEMA_VERSION,
@@ -128,6 +129,10 @@ class MCPControlPlane:
             return None, "MCP contract execution_authorized must be false"
         if raw.get("production_decision_authorized") is not False:
             return None, "MCP contract production_decision_authorized must be false"
+        try:
+            validate_authority_invariants(raw, context="MCP contract")
+        except ValueError as ex:
+            return None, f"MCP contract authority escalation: {ex}"
         categories = raw.get("required_categories")
         if not isinstance(categories, list) or set(categories) != IMPORTANT_CATEGORIES:
             return None, "MCP contract required_categories do not match the operator projector"

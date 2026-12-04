@@ -16,6 +16,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..authority import validate_authority_invariants
 from ..process_launch import background_kwargs
 from .contract_worker import implementation_hash
 from .evaluator import EvaluatorCascade
@@ -41,11 +42,14 @@ def _artifact_hash(report: str, receipt: str) -> str:
 
 class NativeContractValidator:
     def __init__(self, base_dir, *, evaluator: EvaluatorCascade, checkout_root=None,
-                 max_candidates=4, worker_timeout=2.0, interval_seconds=300, enabled=True):
+                 max_candidates=4, worker_timeout=5.0, interval_seconds=300, enabled=True):
         if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 16:
             raise ValueError("max_candidates must be between 1 and 16")
         if isinstance(worker_timeout, bool) or not isinstance(worker_timeout, (int, float)) or not math.isfinite(worker_timeout) or not 0 < worker_timeout <= 5:
             raise ValueError("worker_timeout must be between zero and five seconds")
+        # Five seconds is the existing upper bound. The old two-second default
+        # was too tight for a cold Python worker start on Windows under load;
+        # the worker remains bounded, and tests can still force a tiny timeout.
         if isinstance(interval_seconds, bool) or not isinstance(interval_seconds, int) or not 1 <= interval_seconds <= 86400:
             raise ValueError("interval_seconds must be between 1 and 86400")
         if not isinstance(enabled, bool):
@@ -146,6 +150,8 @@ class NativeContractValidator:
             if result.returncode or len(result.stdout.encode()) > 65536:
                 raise ValueError("native worker did not return a bounded successful report")
             report = json.loads(result.stdout)
+            if isinstance(report, dict):
+                validate_authority_invariants(report, context="native worker report")
             if (not isinstance(report, dict) or report.get("run_id") != run_id or report.get("candidate_id") != candidate["candidate_id"]
                 or report.get("evaluation_contract_hash") != candidate["evaluation_contract"]["contract_hash"]
                 or report.get("stage") != _STAGE or report.get("outcome") not in {"PASS", "FAIL", "INCONCLUSIVE"}

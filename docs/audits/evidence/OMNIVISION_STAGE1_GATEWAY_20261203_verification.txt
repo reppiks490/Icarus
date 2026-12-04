@@ -1,0 +1,59 @@
+OMNIVISION Stage 1 gateway — verification evidence
+Date: 2026-12-03
+Branch: freebuff/icarus-data-readiness-audit
+Base: 9ad65b94
+Worktree: C:/Users/tripl/.freebuff/worktrees/8253b774/1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40
+
+FOCUSED SUITE
+Command:
+  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
+    .venv/Scripts/python.exe -m pytest \
+    tests_engine/test_omnivision_control_store.py \
+    tests_engine/test_omnivision_gateway.py -q
+Result: 51 passed, exit 0
+Coverage: control journal, admissions, invalidation, point-in-time projection,
+trial lineage/repair, two-store refresh/race, concurrent cycle serialization,
+purpose firewall, exact provenance, default-now path and all rejection paths.
+
+STAGE 1 INTEGRATION SUITE
+Command:
+  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
+    .venv/Scripts/python.exe -m pytest \
+    tests_engine/test_omnivision_stage1_integration.py -q
+Result: 4 passed, exit 0
+Coverage: governed gateway admission, restart, trial lineage persistence and
+future-only invalidation projection.
+
+FULL SUITE (optional Chromium file excluded)
+Command:
+  PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
+    .venv/Scripts/python.exe -m pytest tests_engine \
+    tests/test_provider_corpus_intake.py -q \
+    --ignore=tests_engine/test_workspace_dashboard_browser.py
+
+Attempt 1 result: exit 1
+Only failure: tests_engine/test_yahoo_request_pacing.py::
+  test_shared_client_paces_concurrent_request_starts
+  AssertionError: min gap 0.016 s < 0.030 s.
+Isolated rerun: 1 passed, exit 0.
+
+Attempt 2 result: exit 1
+Failures (both in tests_engine/test_native_validation.py):
+  test_native_contract_runs_real_worker_once_and_stops_at_smoke
+  test_background_worker_performs_cycle_and_stops
+Both observed next_stage == CONTRACT_VALIDATION instead of SMOKE_NULLS.
+Whole-file isolated rerun: 17 passed, exit 0.
+
+Attempt 3 (current tree, after transaction hardening and integration test):
+exit 0.
+
+Interpretation: attempts 1 and 2 failed only on tests outside the OMNIVISION
+gateway or its imports, while other worktrees ran CPU-heavy suites. Attempt 3
+on the exact current tree is green, so the earlier failures are historical.
+
+ADDITIONAL CHECKS
+  python -m json.tool on the coordination event and INDEX: exit 0
+  .venv/Scripts/python.exe -m compileall -q icarus_engine/omnivision: exit 0
+  git diff --check: exit 0
+  Reserved paths unchanged: pyproject.toml, .github/workflows/test.yml,
+    LICENSE.md, README.md

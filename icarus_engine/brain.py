@@ -22,6 +22,7 @@ from typing import Any, Mapping
 
 from .champion_challenger import select_shadow_champion
 from .evidence_graph import build_evidence_graph
+from .authority import validate_authority_invariants
 
 SCHEMA_VERSION = "icarus-adaptive-brain-v1"
 _EVENT_SCHEMA = "icarus-brain-event-v1"
@@ -234,6 +235,10 @@ def _journal_path(base_dir: str | os.PathLike[str]) -> Path:
 def _event_semantic(body: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(body, Mapping):
         raise ValueError("brain event must be an object")
+    try:
+        validate_authority_invariants(body, context="brain event")
+    except ValueError as ex:
+        raise ValueError(f"brain event cannot authorize execution or production: {ex}") from ex
 
     kind = _text(body.get("kind"), "kind", 32, required=True).lower()
     status = _text(body.get("status", "observed"), "status", 32, required=True).lower()
@@ -318,8 +323,10 @@ def _event_id(semantic: Mapping[str, Any]) -> str:
 def _stored_event(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValueError("stored brain event must be an object")
-    if raw.get("execution_authorized") is not False or raw.get("production_decision_authorized") is not False:
-        raise ValueError("stored brain event cannot authorize production or execution")
+    try:
+        validate_authority_invariants(raw, context="stored brain event")
+    except ValueError as ex:
+        raise ValueError("stored brain event cannot authorize production or execution") from ex
     semantic = _event_semantic(raw)
     event_id = _text(raw.get("id"), "id", 64, required=True)
     if event_id != _event_id(semantic):

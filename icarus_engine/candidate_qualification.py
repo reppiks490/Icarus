@@ -16,6 +16,9 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
+from .authority import validate_authority_invariants
+from .statistical_validity import STATISTICAL_GATE_SCHEMA
+
 SCHEMA_VERSION = "icarus-candidate-qualification-v1"
 RECEIPT_SCHEMA = "icarus-candidate-gate-receipt-v1"
 
@@ -138,6 +141,24 @@ def _normalize_receipt(body: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("evidence must be a non-empty list with at most 32 items")
     clean_evidence = [_text(x, "evidence item", 700) for x in evidence]
 
+    if gate == "multiple_testing" and body["passed"] is True:
+        statistical = []
+        for item in clean_evidence:
+            try:
+                parsed = json.loads(item)
+            except (TypeError, ValueError):
+                continue
+            if (isinstance(parsed, Mapping)
+                    and parsed.get("schema") == STATISTICAL_GATE_SCHEMA
+                    and parsed.get("passed") is True
+                    and parsed.get("execution_authorized") is False
+                    and parsed.get("production_decision_authorized") is False):
+                statistical.append(parsed)
+        if not statistical:
+            raise ValueError(
+                "multiple_testing pass requires a passed statistical-validity gate evidence object"
+            )
+
     semantic = {
         "schema_version": RECEIPT_SCHEMA,
         "candidate_id": _text(body["candidate_id"], "candidate_id", 180),
@@ -236,6 +257,11 @@ class QualificationLedger:
                 errors.append(f"line {line_no}: wrong schema")
             if row.get("execution_authorized") is not False or row.get("production_decision_authorized") is not False:
                 errors.append(f"line {line_no}: authority violation")
+            else:
+                try:
+                    validate_authority_invariants(row, context=f"gate receipt line {line_no}")
+                except ValueError:
+                    errors.append(f"line {line_no}: nested authority violation")
             prev = supplied or expected
             rows.append(row)
         return rows, errors

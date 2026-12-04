@@ -233,6 +233,16 @@ def test_work_orders_cannot_claim_authority_or_completion(tmp_path):
         )
 
 
+def test_work_orders_reject_nested_authority(tmp_path):
+    action = _action("REQUEST_PROTECTED_HOLDOUT", "a" * 64, "1" * 64)
+    action["details"] = {"nested": {"production_decision_authorized": True}}
+    with pytest.raises(ValueError, match="authority"):
+        ResearchWorkOrderBoard(tmp_path).dispatch(
+            _plan([action]),
+            _executor([_receipt(action, "AWAITING_EXTERNAL_AUTHORITY")]),
+        )
+
+
 def test_snapshot_exposes_open_and_claimed_without_success_claims(tmp_path):
     first = _action("RUN_EVALUATOR_STAGE", "a" * 64, "1" * 64, stage="ROBUSTNESS")
     second = _action("MINE_FEDERATED_CONTEXT", "flow_microstructure", "2" * 64)

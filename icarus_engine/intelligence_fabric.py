@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
+from icarus_engine.authority import validate_authority_invariants
+
 from icarus_engine.intelligence_time import register_time_collation
 
 SCHEMA_VERSION = "icarus-intelligence-fabric-v1"
@@ -576,6 +578,10 @@ def event_from_intelligence_claim(
         raise ValueError("execution_authorized must be false for Unified Intelligence claims")
     if claim["production_decision_authorized"] is not False:
         raise ValueError("production_decision_authorized must be false for Unified Intelligence claims")
+    try:
+        validate_authority_invariants(claim, context="Unified Intelligence claim")
+    except ValueError as ex:
+        raise ValueError(f"Unified Intelligence claim authority escalation: {ex}") from ex
     source = _text(claim["source"], "source", 160)
     source_kind = _text(claim["source_kind"], "source_kind", 40).lower()
     if source_kind not in UNIFIED_SOURCE_KINDS:

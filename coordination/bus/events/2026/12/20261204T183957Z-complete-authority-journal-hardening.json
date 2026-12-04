@@ -1,0 +1,68 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261204T183957Z-complete-authority-journal-hardening",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-04T18:39:57Z",
+  "type": "COMPLETE",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Completed the repository-wide authority ingress and execution-journal hardening on branch freebuff/icarus-data-readiness-audit. One dependency-free recursive, cycle-safe rule (icarus_engine/authority.py) now rejects nested execution_authorized / production_decision_authorized grants at APEX adapters, worlds, conscience, contracts, epistemics and store integrity, Brain and Evolution federation ingress, market universe, ASCENDANCY actions/plans/archive/native validation/unknowns, intelligence fabric, delivery, coordination, collaboration and unified-intelligence spine, evidence and research sync, candidate qualification, discovery receipts, learning fabric, trainer qualification, A200 receipts, MCP control, subsystem connections and the decision trace. Three ingress points found by audit were closed afterwards: unified-intelligence ingest copied details verbatim, federation acceptance validated only the top-level flags, and the collaboration envelope accepted an arbitrary persisted payload mapping. The execution journal now serializes per-path appends inside one process, repairs an uncommitted torn tail (including trailing blank lines, CRLF, a newline-terminated partial record and a partial-only journal), terminates a valid unterminated tail before the next append, and still refuses malformed or mid-file-corrupt records. APEX integrity_status discovers persisted JSON columns dynamically, accepts production-shaped empty evidence lists and quarantines nested authority. The whole-repository suite is green: 4736 collected, 4578 passed, 158 skipped, 0 failed, 0 errors, 113 subtests passed, exit 0. Three audits ran; the confirmed defects were fixed and each has a regression. No provider call, credential use, live broker arming, deployment or merge occurred; execution_authorized and production_decision_authorized remain false. LOCAL_MIRROR_ONLY because canonical publication to reppiks490/icarus-owner-actions was not separately authorized.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/",
+    "icarus_engine/ascendancy/",
+    "icarus_engine/brain_sync.py",
+    "icarus_engine/evolution_sync.py",
+    "icarus_engine/market_universe.py",
+    "icarus_engine/unified_intelligence.py",
+    "icarus_engine/federation_acceptance.py",
+    "icarus_engine/intelligence_collaboration.py",
+    "icarus_engine/intelligence_fabric.py",
+    "icarus_engine/evidence_lab_sync.py",
+    "icarus_engine/research_brain_sync.py",
+    "icarus_engine/candidate_qualification.py",
+    "icarus_engine/subsystem_connections.py",
+    "icarus_engine/learning_fabric.py",
+    "icarus_engine/decision_trace.py",
+    "icarus_futures/journal.py",
+    "tests_engine/test_futures_execution.py",
+    "tests_engine/test_apex_epistemic_kernel.py",
+    "tests_engine/test_brain_historical_context_v2.py",
+    "tests_engine/test_coordination_bus_records.py",
+    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261204.md",
+    "docs/handoffs/ICARUS_PARALLEL_EXPANSION_CODEX_HANDOFF_20261203.md"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261204.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION",
+    "constraint:execution_authorized_false",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "whole-repository suite: 4736 collected, 4578 passed, 158 skipped, 0 failed, 0 errors, 113 subtests passed, exit 0 in 2538.41s",
+    "same tree: compileall over icarus_engine, icarus_futures and tests_engine exit 0; git diff --check exit 0",
+    "targeted guard check after the audit fixes: 300 passed across collaboration, fabric, unified intelligence, federation acceptance, APEX and Brain sync, futures execution and decision trace",
+    "the three audit-found ingress holes each have a regression: unified-intelligence details, federation acceptance receipt, collaboration envelope payload",
+    "journal recovery regressions cover torn tails, CRLF, blank lines, newline-terminated partial records and partial-only journals",
+    "three audits ran; every confirmed defect was fixed and rechecked before this record",
+    "no provider call, credential use, live arming, deployment or merge; canonical bus publication not performed"
+  ],
+  "next_action": "Relay this LOCAL_MIRROR_ONLY record to the canonical bus when publication is authorized; the next engineering step is an OS-level cross-process journal lock, as listed in docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261204.md."
+}

@@ -96,6 +96,13 @@ def test_evidence_lab_rejects_authority_escalation():
         _normalize_snapshot(docs, {name: "a" * 40 for name in docs})
 
 
+def test_evidence_lab_rejects_nested_authority():
+    docs = _docs()
+    docs["heartbeat.json"]["nested"] = {"production_decision_authorized": True}
+    with pytest.raises(ValueError, match="authority escalation"):
+        _normalize_snapshot(docs, {name: "a" * 40 for name in docs})
+
+
 def test_evidence_lab_remote_sync_verifies_blobs_and_surfaces_pointer_lag(tmp_path):
     docs = _docs()
     urls = {name: f"https://example.invalid/{name}" for name in docs}

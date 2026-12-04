@@ -9,6 +9,7 @@ from icarus_engine.candidate_qualification import (
     QualificationLedger,
     REQUIRED_GATES,
 )
+from icarus_engine.statistical_validity import qualification_gate
 
 
 def candidate():
@@ -24,7 +25,17 @@ def candidate():
     }
 
 
-def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None, independent=False, evidence_hash=None):
+def statistical_evidence():
+    return json.dumps(qualification_gate(
+        {"deflated_sharpe": 0.99, "confidence": 0.95},
+        {"pbo": 0.10, "pbo_defined": True},
+        stability={"stable_local_optimum": True},
+        regime={"under_sampled_regimes": []},
+    ))
+
+
+def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None,
+            independent=False, evidence_hash=None, evidence=None):
     return {
         "candidate_id": "NQ:fixture",
         "source_repo": "reppiks490/Icarus",
@@ -36,7 +47,7 @@ def receipt(gate, *, passed=True, reviewer_role="daedalus", reviewer_id=None, in
         "independent": independent,
         "observed_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "evidence_hash": evidence_hash or ("b" * 64),
-        "evidence": [f"{gate} deterministic fixture evidence"],
+        "evidence": evidence or [f"{gate} deterministic fixture evidence"],
     }
 
 
@@ -61,6 +72,7 @@ def fill_all(ledger):
             ledger.record(receipt(
                 gate,
                 evidence_hash=("%064x" % (i + 1))[-64:],
+                evidence=([statistical_evidence()] if gate == "multiple_testing" else None),
             ))
 
 
@@ -77,6 +89,28 @@ def test_candidate_fails_closed_until_every_gate_is_proven(tmp_path):
     assert len(snap["independent_reviewers"]) == 2
     assert snap["execution_authorized"] is False
     assert snap["production_decision_authorized"] is False
+
+
+def test_gate_receipt_integrity_rejects_nested_authority(tmp_path):
+    ledger = QualificationLedger(tmp_path)
+    ledger.record(receipt("causal_time"))
+    path = next(tmp_path.rglob("*.jsonl"))
+    row = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+    row["nested"] = {"execution_authorized": True}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+    _, errors = ledger._read_raw()
+    assert any("nested authority violation" in error for error in errors)
+
+
+def test_multiple_testing_pass_requires_structured_statistical_evidence(tmp_path):
+    ledger = QualificationLedger(tmp_path)
+    with pytest.raises(ValueError, match="statistical-validity"):
+        ledger.record(receipt("multiple_testing"))
+    recorded = ledger.record(receipt("multiple_testing", evidence=[statistical_evidence()]))
+    assert recorded["ok"] is True
+    snap = ledger.snapshot(candidate())
+    assert snap["gate_state"]["multiple_testing"] is True
 
 
 def test_qualification_event_is_shadow_only_and_exact_revision_bound(tmp_path):
@@ -111,7 +145,11 @@ def test_independent_verification_requires_two_distinct_independent_reviewers(tm
     ledger = QualificationLedger(tmp_path)
     for gate in REQUIRED_GATES:
         if gate != "independent_verification":
-            ledger.record(receipt(gate, evidence_hash=("%064x" % (len(gate) + 200))[-64:]))
+            ledger.record(receipt(
+                gate,
+                evidence_hash=("%064x" % (len(gate) + 200))[-64:],
+                evidence=([statistical_evidence()] if gate == "multiple_testing" else None),
+            ))
     ledger.record(receipt(
         "independent_verification",
         reviewer_role="daedalus",

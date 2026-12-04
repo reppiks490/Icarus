@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 from .brain import SUBSYSTEMS as BRAIN_SUBSYSTEMS, record_brain_event
 from .system_audit import append_system_event
+from .authority import validate_authority_invariants
 
 REMOTE_REPOSITORY = "reppiks490/Icarus"
 REMOTE_REF = "main"
@@ -141,7 +142,9 @@ def _read_state(base_dir: str | os.PathLike[str], interval_seconds: int) -> dict
         state["status"] = "degraded"
         state["last_error"] = "local MCP evolution sync state is not an object"
         return state
-    if raw.get("execution_authorized") is not False or raw.get("production_decision_authorized") is not False:
+    try:
+        validate_authority_invariants(raw, context="local MCP evolution sync state")
+    except ValueError:
         state["status"] = "degraded"
         state["last_error"] = "local MCP evolution sync state failed authority validation"
         return state
@@ -264,6 +267,10 @@ def _normalize_event(payload: Mapping[str, Any], *, remote_path: str, blob_sha: 
         raise ValueError("execution_authorized must be false")
     if payload.get("production_decision_authorized") is not False:
         raise ValueError("production_decision_authorized must be false")
+    try:
+        validate_authority_invariants(payload, context="MCP interface event")
+    except ValueError as ex:
+        raise ValueError(f"MCP interface event authority escalation: {ex}") from ex
 
     event_id = _text(payload.get("event_id"), 180, "event_id")
     category = _text(payload.get("category"), 32, "category").upper()

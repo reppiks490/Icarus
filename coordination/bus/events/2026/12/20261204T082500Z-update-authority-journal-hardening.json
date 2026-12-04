@@ -1,0 +1,68 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261204T082500Z-update-authority-journal-hardening",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-04T08:25:00Z",
+  "type": "UPDATE",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Authority and journal hardening verified on the isolated branch. No live execution, provider call, deployment, merge or push. Canonical publication still not performed.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/",
+    "icarus_engine/ascendancy/",
+    "icarus_engine/brain_sync.py",
+    "icarus_engine/evolution_sync.py",
+    "icarus_engine/market_universe.py",
+    "icarus_engine/intelligence_fabric.py",
+    "icarus_engine/intelligence_delivery.py",
+    "icarus_engine/intelligence_coordination.py",
+    "icarus_engine/evidence_lab_sync.py",
+    "icarus_engine/research_brain_sync.py",
+    "icarus_engine/candidate_qualification.py",
+    "icarus_engine/subsystem_connections.py",
+    "icarus_engine/mcp_control.py",
+    "icarus_engine/learning_fabric.py",
+    "icarus_engine/discovery_registry/receipts.py",
+    "icarus_engine/a200_runtime_feed.py",
+    "icarus_engine/trainers/qualify.py",
+    "icarus_futures/journal.py",
+    "tests_engine/test_futures_execution.py",
+    "tests_engine/test_apex_epistemic_kernel.py"
+  ],
+  "targets": [
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/authority.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/apex/"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/brain_sync.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/evolution_sync.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/ascendancy/"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_engine/intelligence_*.py"},
+    {"repo": "reppiks490/Icarus", "path": "icarus_futures/journal.py"}
+  ],
+  "dependencies": [
+    "constraint:execution_authorized_false",
+    "constraint:no-provider-spend",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "targeted suite: 705 collected, 696 passed, 9 skipped, 0 failed, 21 subtests passed",
+    "separate 153-test module run: 152 passed, 1 skipped",
+    "compileall exit 0; git diff --check exit 0",
+    "journal constructor lock and torn-tail repair regressions pass, including a partial-only newline-terminated journal",
+    "ApexStore integrity accepts production evidence_json lists and still quarantines nested authority",
+    "no canonical publication, commit, push, deployment, provider call or live arming"
+  ],
+  "remaining_limits": [
+    "journal and decision-trace locks are in-process only; cross-process appenders are not file-locked",
+    "whole-repository suite completed on the repaired tree after this update: 4736 collected, 4578 passed, 158 skipped, 0 failed, 113 subtests passed, exit 0",
+    "brain.py overlaps the active codebuff-20261204-fabric-realization reservation; no further edits were made there",
+    "external provider, credential, licensing and canonical-bus publication blockers remain explicit"
+  ],
+  "next_action": "Committed and pushed on the isolated branch for owner review; live execution remains disabled."
+}

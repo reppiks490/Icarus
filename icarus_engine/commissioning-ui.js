@@ -18,7 +18,7 @@
     const token=localStorage.getItem('icarus-engine-token')||'icarus';
     const body={action,reason:'commissioning-panel'};
     if(target)body.target=target;
-    const r=await IcarusClient.request('/admin/engine-control',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
+    const r=await IcarusClient.requestWithBusyRetry('/admin/engine-control',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
     const d=await r.json(); if(!r.ok)throw new Error(d.detail||d.error||('HTTP '+r.status)); return d;
   }
 

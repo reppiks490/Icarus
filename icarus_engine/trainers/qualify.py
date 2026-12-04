@@ -5,6 +5,7 @@
 # unverifiable can only keep or lower authority, never promote swap_recommend.
 from __future__ import annotations
 from pathlib import Path
+from icarus_engine.authority import validate_authority_invariants
 from icarus_engine.spec import FEATURE_KEYS, XGB_CLASSIFIER
 from . import ledger, xgb_slot
 from .artifact import close, finite, read_json, sha
@@ -39,6 +40,10 @@ def _load(path, schema, slot):
         return None, ("BLOCKED_MALFORMED", "holdout_claim needs a ledger path and finite bounds")
     if d.get("execution_authorized") is not False:
         return None, ("BLOCKED_EXECUTION_AUTHORITY", "execution_authorized must be exactly false")
+    try:
+        validate_authority_invariants(d, context=f"{slot} qualification artifact")
+    except ValueError:
+        return None, ("BLOCKED_EXECUTION_AUTHORITY", "nested execution authority is forbidden")
     return d, None
 
 def _claim_state(d, slot, ledger_path, start, end):

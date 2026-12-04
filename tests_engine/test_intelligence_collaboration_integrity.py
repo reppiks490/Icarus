@@ -123,6 +123,14 @@ class FakeFabric:
         return list(page[:limit])
 
 
+def test_collaboration_envelope_rejects_authority_nested_inside_its_payload():
+    """Persisted and replayed payloads are attested, not trusted."""
+    root = _root()
+    root["payload"]["annex"] = {"execution_authorized": True}
+    with pytest.raises(CollaborationIntegrityError, match="authority escalation"):
+        project_work([root])
+
+
 def test_mismatched_thread_correlation_or_payload_work_id_fails_closed():
     root = _root()
     work_id = root["payload"]["work_id"]

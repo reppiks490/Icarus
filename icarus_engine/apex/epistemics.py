@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import math
 from typing import Any, Mapping
-from .contracts import authority_flags, parse_utc
+from .contracts import authority_flags, parse_utc, validate_authority_invariants
 from .store import ApexStore
 
 
@@ -14,13 +14,6 @@ def _unit(value: Any, field: str) -> float:
     if not math.isfinite(x) or not 0 <= x <= 1:
         raise ValueError(f"{field} must be in [0, 1]")
     return x
-
-
-def validate_authority_invariants(payload: Mapping[str, Any]) -> None:
-    if payload.get("execution_authorized") is True:
-        raise ValueError("execution authority is forbidden in APEX research state")
-    if payload.get("production_decision_authorized") is True:
-        raise ValueError("production decision authority is forbidden in APEX research state")
 
 
 def confidence_after_independence(nominal: float, support: Mapping[str, Any]) -> float:

@@ -20,6 +20,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
+from .authority import validate_authority_invariants
 from .brain import REQUIRED_CANDIDATE_GATES, record_brain_event
 
 _TERMINAL = {"complete", "no_candidate", "cancelled", "time_limit", "error", "interrupted"}
@@ -70,6 +71,12 @@ def _read_state(base_dir: str | os.PathLike[str], interval_seconds: int) -> dict
     if not isinstance(raw, dict) or raw.get("execution_authorized") is not False:
         state["status"] = "degraded"
         state["last_error"] = "local research-sync state failed authority validation"
+        return state
+    try:
+        validate_authority_invariants(raw, context="research-sync state")
+    except ValueError:
+        state["status"] = "degraded"
+        state["last_error"] = "local research-sync state failed nested authority validation"
         return state
     state.update(raw)
     state["interval_seconds"] = interval_seconds

@@ -1,5 +1,6 @@
 # CL (Claude, Anthropic) — 2026-10-04 — tests for icarus_futures: contracts, order state machine, journal, recovery, chaos
 from datetime import date, datetime, timezone
+import math
 
 import pytest
 
@@ -103,6 +104,190 @@ def test_reject_is_classified(tmp_path):
     assert o.state == S.REJECTED and o.reject == dict(code="INSUFFICIENT_MARGIN", retryable=False, raw="INSUFFICIENT_MARGIN")
 
 
+# ---------------- replace lifecycle ----------------
+def _working_limit(tmp_path):
+    e, v = _engine(tmp_path)
+    result = e.submit(_buy(qty=2, kind="LIMIT", price=19000.0), NOW)
+    order = e.book.orders[result["order_id"]]
+    assert order.state == S.WORKING and order.broker_id
+    return e, v, order
+
+
+def test_replace_working_limit_updates_working_price_and_venue(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    result = e.replace(order.id, 19010.0)
+    assert result["status"] == "REPLACE_REQUESTED"
+    assert result["state"] == "WORKING"
+    assert order.state == S.WORKING
+    assert order.working_price == pytest.approx(19010.0)
+    assert v._orders[order.broker_id].price == pytest.approx(19010.0)
+
+
+def test_replace_rejects_unknown_unacknowledged_and_invalid_prices(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    assert e.replace("unknown-order", 19010.0)["status"] == "UNKNOWN_ORDER"
+    for price in (0, -1, math.nan, math.inf, True):
+        result = e.replace(order.id, price)
+        assert result["status"] == "INVALID_PRICE"
+    assert order.state == S.WORKING and order.working_price == pytest.approx(19000.0)
+
+    ambiguous, _ = _engine(tmp_path / "unacknowledged", faults={"drop_ack": 1})
+    submitted = ambiguous.submit(_buy(kind="LIMIT", price=19000.0), NOW)
+    result = ambiguous.replace(submitted["order_id"], 19010.0)
+    assert result["status"] == "NOT_REPLACEABLE"
+    assert "not acknowledged" in result["reason"]
+
+
+def test_replace_rejects_terminal_and_unavailable_venue(tmp_path):
+    e, v = _engine(tmp_path)
+    result = e.submit(_buy(qty=1), NOW)
+    v.mark(SYM, 20001.0)
+    e.pump()
+    terminal = e.replace(result["order_id"], 20002.0)
+    assert terminal["status"] == "NOT_REPLACEABLE"
+    assert "FILLED" in terminal["reason"]
+
+    e2, v2, order = _working_limit(tmp_path / "no-replace")
+    v2.replace = None
+    unavailable = e2.replace(order.id, 19010.0)
+    assert unavailable["status"] == "UNAVAILABLE"
+    assert order.state == S.WORKING
+
+
+def test_replace_venue_timeout_becomes_ambiguous_and_blocks_risk(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    v.replace = lambda broker_id, new_price, client_id=None: dict(status="timeout")
+    result = e.replace(order.id, 19010.0)
+    assert result["status"] == "AMBIGUOUS"
+    assert order.state == S.AMBIGUOUS and e.needs_reconcile
+    blocked = e.submit(_buy(qty=1, ts="replacement-blocked"), NOW)
+    assert blocked["status"] == "VETOED" and "AMBIGUOUS_ORDERS" in blocked["codes"]
+
+
+def test_replace_without_ack_or_malformed_response_becomes_ambiguous(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    v.replace = lambda broker_id, new_price, client_id=None: dict(status="ok")
+    result = e.replace(order.id, 19010.0)
+    assert result["status"] == "AMBIGUOUS" and result["reason"] == "ack_not_received"
+    assert order.state == S.AMBIGUOUS and e.needs_reconcile
+
+    e2, v2, order2 = _working_limit(tmp_path / "malformed")
+    v2.replace = lambda broker_id, new_price, client_id=None: None
+    result = e2.replace(order2.id, 19010.0)
+    assert result["status"] == "AMBIGUOUS" and result["reason"] == "malformed_response"
+    assert order2.state == S.AMBIGUOUS and e2.needs_reconcile
+
+
+def test_duplicate_replace_ack_cannot_overwrite_newer_price():
+    b = OrderBook()
+    o, _ = b.add(_buy(qty=2, kind="LIMIT", price=19000.0))
+    b.on_sent(o.id); b.on_ack(o.id, "S1")
+    assert b.on_replace_requested(o.id)
+    b.on_replace_ack(o.id, 19010.0)
+    assert o.working_price == pytest.approx(19010.0)
+    b.on_replace_ack(o.id, 19000.0)
+    assert o.working_price == pytest.approx(19010.0)
+    assert o.replace_unresolved is False
+
+
+def test_replace_journal_failure_restores_order_and_does_not_send(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    original_price = order.working_price
+    e.journal.append = lambda *args, **kwargs: (_ for _ in ()).throw(OSError("disk full"))
+    result = e.replace(order.id, 19010.0)
+    assert result["status"] == "UNAVAILABLE"
+    assert result["reason"] == "journal_write_failed"
+    assert order.state == S.WORKING
+    assert order.working_price == pytest.approx(original_price)
+    assert order.replace_unresolved is False
+    assert v._orders[order.broker_id].price == pytest.approx(original_price)
+
+
+def test_stale_replace_ack_cannot_overwrite_pending_price():
+    b = OrderBook()
+    o, _ = b.add(_buy(qty=2, kind="LIMIT", price=19000.0))
+    b.on_sent(o.id); b.on_ack(o.id, "S1")
+    assert b.on_replace_requested(o.id)
+    o.pending_replace_price = 19010.0
+    b.on_replace_ack(o.id, 19010.0)
+    assert b.on_replace_requested(o.id)
+    o.pending_replace_price = 19020.0
+    b.on_replace_ack(o.id, 19010.0)  # stale ack for the previous request
+    assert o.working_price == pytest.approx(19010.0)
+    assert o.replace_unresolved is True
+    b.on_replace_ack(o.id, 19020.0)
+    assert o.working_price == pytest.approx(19020.0)
+    assert o.replace_unresolved is False
+
+
+def test_second_replace_is_rejected_while_recovery_is_unresolved(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    e.journal.append("replace_requested", dict(
+        order_id=order.id, new_price=19010.0, broker_id=order.broker_id,
+        at="2026-10-05T14:10:00+00:00",
+    ))
+    restarted = ExecutionEngine(v, RiskGovernor(), Journal(str(tmp_path / "j.jsonl")), mode="SIM")
+    replayed = restarted.book.orders[order.id]
+    assert replayed.replace_unresolved is True
+    result = restarted.replace(order.id, 19020.0)
+    assert result["status"] == "NOT_REPLACEABLE"
+    assert "unresolved" in result["reason"]
+    assert restarted.needs_reconcile is True
+
+
+def test_replace_journal_replay_and_restart_reconcile(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    assert e.replace(order.id, 19010.0)["status"] == "REPLACE_REQUESTED"
+    restarted = ExecutionEngine(v, RiskGovernor(), Journal(str(tmp_path / "j.jsonl")), mode="SIM")
+    replayed = restarted.book.orders[order.id]
+    assert replayed.state == S.WORKING
+    assert replayed.working_price == pytest.approx(19010.0)
+    assert restarted.reconcile()["position_mismatch"] == {}
+    assert not restarted.needs_reconcile
+
+
+def test_replace_recovery_keeps_ambiguity_through_partial_fill(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    e.journal.append("replace_requested", dict(
+        order_id=order.id, new_price=19010.0, broker_id=order.broker_id,
+        at="2026-10-05T14:10:00+00:00",
+    ))
+    # The venue applied the replace and filled one unit, but the acknowledgement
+    # was lost before it could be journaled.
+    v._orders[order.broker_id].price = 19010.0
+    v._orders[order.broker_id].filled = 1
+    v._pos[SYM] = 1
+    e._apply(dict(type="fill", client_id=order.id, broker_id=order.broker_id,
+                  fill_id="F-replace-partial", qty=1, price=19010.0))
+
+    restarted = ExecutionEngine(v, RiskGovernor(), Journal(str(tmp_path / "j.jsonl")), mode="SIM")
+    replayed = restarted.book.orders[order.id]
+    assert replayed.state == S.PARTIALLY_FILLED
+    assert replayed.replace_unresolved is True
+    assert restarted.needs_reconcile
+    rep = restarted.reconcile()
+    assert rep["mismatched_orders"] == {}
+    assert replayed.working_price == pytest.approx(19010.0)
+    assert replayed.replace_unresolved is False
+    assert restarted.needs_reconcile is False
+
+
+def test_unacknowledged_replace_replay_is_ambiguous_until_reconcile(tmp_path):
+    e, v, order = _working_limit(tmp_path)
+    e.journal.append("replace_requested", dict(
+        order_id=order.id, new_price=19010.0, broker_id=order.broker_id,
+        at="2026-10-05T14:10:00+00:00",
+    ))
+    restarted = ExecutionEngine(v, RiskGovernor(), Journal(str(tmp_path / "j.jsonl")), mode="SIM")
+    replayed = restarted.book.orders[order.id]
+    assert replayed.state == S.AMBIGUOUS
+    assert restarted.needs_reconcile
+    rep = restarted.reconcile()
+    assert order.id in rep["resolved"]
+    assert replayed.state == S.WORKING
+    assert not restarted.needs_reconcile
+
+
 def test_oco_sibling_cancelled_when_one_leg_fills():
     b = OrderBook()
     tp, _ = b.add(Intent("t", SYM, "SELL", 1, "LIMIT", 20100.0, "x", oco_group="g1"))
@@ -178,6 +363,96 @@ def test_position_mismatch_blocks_new_risk_but_allows_reduction(tmp_path):
     assert "BROKER_MISMATCH" in e.submit(_buy(qty=1, ts="t2"), NOW)["codes"]
     out = e.flatten_all(NOW)
     assert out and out[0]["status"] in ("FILLED", "WORKING", "SUBMITTED")
+
+
+def test_two_journal_instances_extend_one_chain(tmp_path):
+    p = tmp_path / "j.jsonl"
+    first = Journal(str(p))
+    second = Journal(str(p))
+    first.append("a", {"x": 1})
+    second.append("b", {"x": 2})
+    first.append("c", {"x": 3})
+
+    records = first.replay()
+    assert [record["kind"] for record in records] == ["a", "b", "c"]
+    assert [record["prev"] for record in records[1:]] == [records[0]["hash"], records[1]["hash"]]
+
+
+def test_journal_terminates_valid_unterminated_tail_before_append(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = Journal(str(p))
+    j.append("a", {"x": 1})
+    p.write_text(p.read_text().rstrip("\n"), encoding="utf-8")
+
+    restarted = Journal(str(p))
+    restarted.append("b", {"x": 2})
+    records = restarted.replay()
+    assert [record["kind"] for record in records] == ["a", "b"]
+    assert p.read_text(encoding="utf-8").endswith("\n")
+
+
+def test_journal_rejects_valid_json_malformed_final_record(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = Journal(str(p))
+    j.append("a", {"x": 1})
+    with open(p, "a") as f:
+        f.write('{"kind":"b"}\n')
+
+    with pytest.raises(JournalCorrupt, match="malformed record"):
+        Journal(str(p))
+
+
+def test_journal_repairs_uncommitted_tail_before_next_append(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = Journal(str(p))
+    j.append("a", {"x": 1})
+    with open(p, "a") as f:
+        f.write('{"kind":"b","pay')
+
+    restarted = Journal(str(p))
+    assert restarted.torn_tail and len(restarted.replay()) == 1
+    restarted.append("c", {"x": 3})
+
+    assert not restarted.torn_tail
+    assert [record["kind"] for record in restarted.replay()] == ["a", "c"]
+
+
+def test_journal_repairs_trailing_blank_line_before_next_append(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = Journal(str(p))
+    j.append("a", {"x": 1})
+    with open(p, "a") as f:
+        f.write("\n")
+
+    restarted = Journal(str(p))
+    assert restarted.torn_tail
+    restarted.append("b", {"x": 2})
+
+    assert [record["kind"] for record in restarted.replay()] == ["a", "b"]
+
+
+def test_journal_repairs_newline_terminated_partial_record(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = Journal(str(p))
+    j.append("a", {"x": 1})
+    with open(p, "a") as f:
+        f.write('{"kind":"b","pay\n')
+
+    restarted = Journal(str(p))
+    restarted.append("c", {"x": 3})
+
+    assert [record["kind"] for record in restarted.replay()] == ["a", "c"]
+
+
+def test_journal_recovers_when_only_a_partial_record_was_ever_written(tmp_path):
+    p = tmp_path / "j.jsonl"
+    p.write_text('{"kind":"b","pay\n', encoding="utf-8")
+
+    restarted = Journal(str(p))
+    assert restarted.torn_tail
+    restarted.append("a", {"x": 1})
+
+    assert [record["kind"] for record in restarted.replay()] == ["a"]
 
 
 def test_journal_torn_tail_tolerated_but_mid_file_corruption_fails_closed(tmp_path):

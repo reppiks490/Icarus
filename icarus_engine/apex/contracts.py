@@ -12,15 +12,10 @@ import json
 import math
 from typing import Any, Mapping
 
+from ..authority import authority_flags, validate_authority_invariants
+
 EVIDENCE_KINDS = frozenset({"observed", "derived", "reconstructed", "inferred", "unavailable"})
 _SCHEMA_VERSION = "icarus-apex-evidence-v1"
-
-
-def authority_flags() -> dict[str, bool]:
-    return {
-        "execution_authorized": False,
-        "production_decision_authorized": False,
-    }
 
 
 def _text(value: Any, field: str, *, required: bool = True, max_len: int = 512) -> str:
@@ -150,6 +145,7 @@ def normalize_evidence(body: Mapping[str, Any]) -> dict[str, Any]:
         "falsifiers": _string_list(body.get("falsifiers", []), "falsifiers"),
         **authority_flags(),
     }
+    validate_authority_invariants(semantic)
     _finite_json(semantic, "evidence")
     return semantic
 

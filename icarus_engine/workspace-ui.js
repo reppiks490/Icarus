@@ -139,7 +139,7 @@
       return client.configure('*', {assets, asset_overrides:overrides}, profile.config_revision);
     }
     async function requestAdmin(path, body) {
-      const response = await client.request(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+      const response = await client.requestWithBusyRetry(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
       const receipt = await response.json().catch(() => null);
       if (!response.ok) fail('HTTP_ERROR', receipt?.detail || receipt?.error || `HTTP ${response.status}`, response.status, object(receipt) ? receipt : undefined);
       if (!object(receipt)) fail('INVALID_RESPONSE', 'Operation receipt is not valid JSON');

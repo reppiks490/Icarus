@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 from icarus_engine.brain import brain_snapshot
-from icarus_engine.research_brain_sync import BrainResearchSync
+from icarus_engine.research_brain_sync import BrainResearchSync, _read_state, _state_path
 
 
 def _sha(char="a", n=64):
@@ -135,3 +135,19 @@ def test_research_sync_is_idempotent(tmp_path):
     assert first["candidates_recorded"] == 1
     assert second["candidates_recorded"] == 1
     assert len(brain_snapshot(tmp_path)["candidates"]) == 1
+
+
+def test_research_state_rejects_nested_authority(tmp_path):
+    path = _state_path(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({
+            "execution_authorized": False,
+            "production_decision_authorized": False,
+            "nested": {"execution_authorized": True},
+        }),
+        encoding="utf-8",
+    )
+    state = _read_state(tmp_path, 10)
+    assert state["status"] == "degraded"
+    assert "nested authority" in state["last_error"]

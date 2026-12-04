@@ -26,3 +26,5 @@ def test_malformed_or_authorizing_sibling_snapshot_is_quarantined():
     assert malformed["status"]=="DEGRADED"
     auth=safe_snapshot("bad",lambda:{"execution_authorized":True,"production_decision_authorized":False})
     assert auth["status"]=="DEGRADED"
+    nested=safe_snapshot("bad",lambda:{"nested":{"execution_authorized":True}})
+    assert nested["status"]=="DEGRADED"

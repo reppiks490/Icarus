@@ -1,0 +1,54 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261203T032000Z-update-omnivision-gateway",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-03T03:20:00Z",
+  "type": "UPDATE",
+  "phase": "omnivision-stage1-governed-evidence-gateway",
+  "summary": "Implemented the missing OMNIVISION Stage 1 governed evidence path on branch freebuff/icarus-data-readiness-audit from base 9ad65b94. New ControlPlaneStore composes the existing SourceCapabilityRegistry, ProvenanceDAG and TrialLedger with an append-only SQLite journal for provenance, admissions, invalidations and a generation counter that refreshes a second store without restart. New EvidenceGateway is local and provider-free: it requires the exact current capability version, factual-world-state purpose, semantic admission, raw AdvisoryLedger evidence, exact capability->raw produced_by edge (run, event evidence, creation time), and writes the immutable admission record last. governed_observations projects only complete factual admissions, enforces point-in-time nodes/edges/admissions, excludes invalidated nodes and descendants, and preserves ledger event IDs. Trial records now add hypothesis, trial and dataset-snapshot provenance, with an idempotent repair path for a partial graph write. Audit passes found and fixed purpose leakage, missing provenance binding, future provenance, invalidation gaps, sub-second rounding, entitlement breadth, ambiguous edges, a two-store generation race, a concurrent graph-write race, a missing trial-lineage repair path, a broken no-now default and stale transport evidence; every confirmed defect has a regression. Focused suite is 51 passed, exit 0, with 4 Stage 1 integration tests also passing. The exact current tree completed the full tests_engine plus provider-corpus suite with exit 0; earlier attempts failed only on unrelated pacing/native-worker tests that pass in isolation and are historical. No provider call, credential use, live arming, execution authority, merge, push or canonical-bus write occurred. LOCAL_MIRROR_ONLY because reppiks490/icarus-owner-actions is not writable from this workspace.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/omnivision/control_store.py",
+    "icarus_engine/omnivision/gateway.py",
+    "icarus_engine/omnivision/__init__.py",
+    "tests_engine/test_omnivision_control_store.py",
+    "tests_engine/test_omnivision_gateway.py",
+    "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md",
+    "docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt",
+    "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md",
+    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md"
+    },
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "cooperates_with": [
+    "role:SCIENCE",
+    "role:RELIABILITY",
+    "role:INTEGRATION"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "base tip 9ad65b94 Publish the evidence-complete Codex export",
+    "new code and docs are uncommitted on freebuff/icarus-data-readiness-audit",
+    "focused suite: 51 passed, exit 0; stage1 integration: 4 passed, exit 0",
+    "exact current tree: full tests_engine + provider-corpus suite exit 0",
+    "git diff --check and compileall passed for the changed OMNIVISION modules; graph writes now validate inside BEGIN IMMEDIATE",
+    "no reserved path modified; no provider call, credential use, live arming, execution authority, merge, push or canonical-bus write"
+  ],
+  "next_action": "Commit on the isolated branch only with owner/lead authorization, relay this LOCAL_MIRROR_ONLY record to the canonical bus, then continue with trusted append timestamps and a journal/facade split."
+}

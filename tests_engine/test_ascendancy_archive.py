@@ -107,6 +107,17 @@ def test_archive_records_compile_receipts_idempotently(tmp_path):
     assert store.snapshot()["compile_count"] == 1
 
 
+def test_compile_receipt_rejects_nested_authority(tmp_path):
+    store = GenomeArchive(tmp_path)
+    genome = normalize_genome(_genome())
+    store.register(genome)
+    compiled = compile_genome(genome, available_native_subsystems=REGISTERED)
+    compiled["nested"] = {"execution_authorized": True}
+
+    with pytest.raises(ValueError, match="authority escalation"):
+        store.record_compile(compiled)
+
+
 def test_evaluations_are_append_only_contract_bound_and_finite(tmp_path):
     store = GenomeArchive(tmp_path)
     genome = normalize_genome(_genome())

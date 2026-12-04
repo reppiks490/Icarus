@@ -17,6 +17,21 @@ from icarus_engine.brain_sync import (
 )
 
 
+def test_local_sync_state_rejects_nested_authority(tmp_path):
+    from icarus_engine.brain_sync import _read_state
+
+    path = tmp_path / "audit" / "brain_remote_sync.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({
+        "execution_authorized": False,
+        "production_decision_authorized": False,
+        "nested": {"execution_authorized": True},
+    }), encoding="utf-8")
+    state = _read_state(tmp_path, 60)
+    assert state["status"] == "degraded"
+    assert "authority validation" in state["last_error"]
+
+
 def _remote_event(**overrides):
     payload = {
         "schema": "icarus-mcp-event-v1",
@@ -1294,6 +1309,22 @@ def test_remote_sync_rejects_peer_packet_blob_substitution_without_blocking_even
     assert status["peer_lanes"] == []
     assert status["ingested_total"] == 1
     assert "peer packet Git blob SHA mismatch" in status["last_error"]
+
+
+def test_remote_sync_rejects_nested_event_authority(tmp_path):
+    fixture = _fixture(_remote_event(details={"nested": {"execution_authorized": True}}))
+    sync = BrainRemoteSync(
+        tmp_path,
+        interval_seconds=60,
+        fetch_json=fixture["fetch_json"],
+        fetch_bytes=fixture["fetch_bytes"],
+        now_utc=fixture["now_utc"],
+    )
+    status = sync.sync_once()
+    assert status["status"] == "degraded"
+    assert status["rejected_total"] == 1
+    assert "authority escalation" in status["last_error"]
+    assert brain_snapshot(tmp_path)["events"] == []
 
 
 def test_remote_sync_rejects_peer_packet_authority_escalation(tmp_path):

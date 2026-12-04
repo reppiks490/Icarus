@@ -834,6 +834,11 @@ def test_catalog_validation_rejects_duplicate_ids_and_pulse_enablement():
     with pytest.raises(ValueError, match="exactly 200"):
         validate_catalog(undersized)
 
+    nested = deepcopy(base)
+    nested["authority"]["nested"] = {"execution_authorized": True}
+    with pytest.raises(ValueError, match="catalog authority"):
+        validate_catalog(nested)
+
 
 def test_us_equity_calendar_uses_bounded_exchange_schedule():
     calendar = get_calendar("US_EQUITIES")

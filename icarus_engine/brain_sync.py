@@ -19,6 +19,7 @@ from typing import Any, Callable, Mapping
 from urllib.request import Request, urlopen
 
 from .brain import record_brain_event
+from .authority import validate_authority_invariants
 
 REMOTE_REPOSITORY = "reppiks490/Icarus-engine"
 REMOTE_REF = "main"
@@ -251,7 +252,13 @@ def _read_state(base_dir: str | os.PathLike[str], interval_seconds: int) -> dict
         state["status"] = "degraded"
         state["last_error"] = "local sync state is unreadable; remote events will be safely replayed idempotently"
         return state
-    if not isinstance(raw, dict) or raw.get("execution_authorized") is not False:
+    if not isinstance(raw, dict):
+        state["status"] = "degraded"
+        state["last_error"] = "local sync state failed authority validation"
+        return state
+    try:
+        validate_authority_invariants(raw, context="local sync state")
+    except ValueError:
         state["status"] = "degraded"
         state["last_error"] = "local sync state failed authority validation"
         return state
@@ -268,6 +275,7 @@ def _write_state(base_dir: str | os.PathLike[str], state: Mapping[str, Any]) -> 
     payload = dict(state)
     payload["execution_authorized"] = False
     payload["production_decision_authorized"] = False
+    validate_authority_invariants(payload, context="local sync state")
     raw = json.dumps(payload, sort_keys=True, indent=2, allow_nan=False) + "\n"
     with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".brain-sync-", delete=False) as fh:
         tmp = Path(fh.name)
@@ -453,10 +461,25 @@ def _parse_context_clock(value: Any, label: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _reject_nested_authority(payload: Mapping[str, Any], source_id: str) -> None:
+    """Backstop for authority flags nested where the flat field checks cannot see them."""
+    try:
+        validate_authority_invariants(payload, context=f"historical source {source_id}")
+    except ValueError as ex:
+        raise ValueError(f"historical source attempts authority escalation: {ex}") from ex
+
+
 def _validate_historical_source_semantics(
     source: Mapping[str, Any],
     payload: Mapping[str, Any],
 ) -> None:
+    """Reject authority escalation in a historical source payload.
+
+    The structural checks run first so that a rejection keeps its canonical
+    reason code (AUTHORITY_EXPANSION, KIND_CONFUSION, INVALID_SOURCE_CLOCK, ...).
+    The recursive sweep then backstops the flags hidden inside a nested object,
+    which the flat field checks below cannot observe.
+    """
     if source.get("kind") == "RESEARCH_CONTEXT_DOCUMENT":
         if payload.get(source["schema_key"]) != source["schema_value"]:
             raise ValueError(f"SCHEMA_MISMATCH: historical context {source['id']}")
@@ -471,6 +494,7 @@ def _validate_historical_source_semantics(
         if eligibility and payload.get(eligibility["field"]) != eligibility["equals"]:
             raise ValueError(f"SOURCE_NOT_ELIGIBLE: historical context {source['id']}")
         _parse_context_clock(payload.get(source["collection_clock_field"]), source["id"])
+        _reject_nested_authority(payload, source["id"])
         return
 
     if payload.get("execution_authorized") is not False:
@@ -484,6 +508,7 @@ def _validate_historical_source_semantics(
         raise ValueError(f"historical context {source['id']} attempts trading authority")
     if source.get("collection_only") is True and payload.get("COLLECTION_ONLY") is not True:
         raise ValueError(f"historical context {source['id']} must preserve collection-only semantics")
+    _reject_nested_authority(payload, source["id"])
 
 
 def _normalize_historical_document(
@@ -664,6 +689,10 @@ def _normalize_federation_contract(
         raise ValueError("consumer contract must preserve execution_authorized=false")
     if consumer.get("production_decision_authorized") is not False:
         raise ValueError("consumer contract must preserve production_decision_authorized=false")
+    try:
+        validate_authority_invariants(consumer, context="federation consumer contract")
+    except ValueError as ex:
+        raise ValueError(f"federation contract attempts authority escalation: {ex}") from ex
     if consumer.get("schema_version") != "icarus-engine-brain-federation-v1":
         raise ValueError("unsupported Icarus-engine Brain federation contract")
     if (
@@ -852,6 +881,10 @@ def _normalize_federation_contract(
         raise ValueError("producer MCP required event envelope disagrees with federation contract")
     if producer.get("trading_execution_authorized") is not False:
         raise ValueError("producer MCP contract attempts trading authority escalation")
+    try:
+        validate_authority_invariants(producer, context="federation producer contract")
+    except ValueError as ex:
+        raise ValueError(f"federation contract attempts authority escalation: {ex}") from ex
 
     consumer_blob = str(blobs.get("consumer") or "").lower()
     producer_blob = str(blobs.get("producer") or "").lower()
@@ -926,6 +959,12 @@ def _normalize_roundtrip_ack(value: Any) -> dict[str, Any]:
     ):
         if value.get(key) is not False:
             raise ValueError(f"Icarus-engine peer packet canonical acceptance attempts authority escalation: {key}")
+    try:
+        validate_authority_invariants(value, context="peer packet canonical acceptance")
+    except ValueError as ex:
+        raise ValueError(
+            f"Icarus-engine peer packet canonical acceptance attempts authority escalation: {ex}"
+        ) from ex
 
     normalized = {
         "status": status,
@@ -1012,7 +1051,6 @@ def _normalize_peer_packet(
     for key in ("execution_authorized", "production_decision_authorized", "peer_write_authorized"):
         if packet.get(key) is not False:
             raise ValueError(f"Icarus-engine peer packet attempts authority escalation: {key}")
-
     source_contracts = packet.get("source_contracts")
     expected_contracts = {
         "control_plane": "automation_intelligence/restored_five_native/control_plane.json",
@@ -1091,6 +1129,13 @@ def _normalize_peer_packet(
         raise ValueError("Icarus-engine peer packet_id mismatch")
 
     roundtrip_ack = _normalize_roundtrip_ack(packet.get("canonical_acceptance"))
+    try:
+        validate_authority_invariants(
+            {key: value for key, value in packet.items() if key != "canonical_acceptance"},
+            context="peer packet",
+        )
+    except ValueError as ex:
+        raise ValueError(f"Icarus-engine peer packet attempts authority escalation: {ex}") from ex
     lanes_raw = packet.get("lanes")
     if not isinstance(lanes_raw, list):
         raise ValueError("Icarus-engine peer packet lanes must be an array")
@@ -2391,6 +2436,10 @@ class BrainRemoteSync:
                         raise ValueError("event payload is not an object")
                     if payload.get("execution_authorized") is not False:
                         raise ValueError("event does not explicitly preserve execution_authorized=false")
+                    try:
+                        validate_authority_invariants(payload, context="federation event")
+                    except ValueError as ex:
+                        raise ValueError(f"event attempts authority escalation: {ex}") from ex
 
                     source = str(payload.get("source") or "").strip().upper()
                     agent_id = SOURCE_TO_AGENT.get(source)

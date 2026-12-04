@@ -1,15 +1,64 @@
+# OMNIVISION Stage 1 gateway — relay required (2026-12-03)
+
+Session `freebuff-20261201-data-worker-1`, branch
+`freebuff/icarus-data-readiness-audit` (channel **LOCAL_MIRROR_ONLY**). Base tip
+`9ad65b94`; this slice is **uncommitted** and was not pushed. The canonical
+`reppiks490/icarus-owner-actions` bus is reachable and the GitHub CLI is
+authenticated with `repo` scope, but this record remains local because
+publication was not separately authorized.
+
+The missing OMNIVISION Stage 1 governed evidence gateway is implemented. The
+new `ControlPlaneStore` composes the existing capability registry, provenance
+DAG and trial ledger with append-only admissions, invalidations, provenance
+journaling and a generation-aware second-store refresh. The new
+`EvidenceGateway` is provider-free: factual world-state only, exact current
+capability, exact capability-to-raw `produced_by` edge, point-in-time admission
+and projection, immutable commit marker, and always
+`execution_authorized=False` / `production_decision_authorized=False`.
+
+Audit passes found and fixed a purpose leak, incomplete provenance binding,
+future provenance, invalidation gaps, sub-second rounding, entitlement breadth,
+ambiguous edges, trial-lineage gaps and a two-store generation race. The focused
+suite is **51 passed, exit 0**, with 4 Stage 1 integration tests also passing.
+A pre-hardening full suite exited 0; two intermediate attempts failed only on
+unrelated timing/worker tests that pass alone. The **exact current tree** then
+completed the full suite with **exit 0**; evidence is in the audit record and
+verification file.
+
+Codex entry points:
+
+- `docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md`
+- `docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md`
+- `coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json`
+
+No provider call, credential use, live arming, execution authority, merge, push
+or canonical-bus write occurred. The lead must relay this record and the local
+documents.
+
+The older whole-repository audit checkpoint below is historical and is **not**
+evidence for this slice or for the current tree.
+
+---
+
 # WHOLE-REPOSITORY AUDIT checkpoint — relay required (2026-12-02)
 
 Session `freebuff-20261201-data-worker-1`, branch `freebuff/icarus-data-readiness-audit`
-(channel **LOCAL_MIRROR_ONLY**; the canonical `reppiks490/icarus-owner-actions`
-bus is not writable from this workspace). `git log -1 --oneline` verifies the tip.
+(channel **LOCAL_MIRROR_ONLY**). At that checkpoint the canonical
+`reppiks490/icarus-owner-actions` bus was not writable from this workspace;
+the current connection verification above supersedes that access statement.
+`git log -1 --oneline` verifies the tip.
 
 Fresh verification on audited code commit
 `ea4a79d2cf32b4bc6c550420b73ef9cd300f6682`: **4,285 passed, 210 skipped, 0
 failed** of 4,495 collected (exit 0). The optional 88-item Playwright dashboard
-suite is excluded because this machine has no Chromium and is not counted as
-passing. No provider call, credential use, live arming, merge or canonical-bus
-write occurred.
+suite was excluded at that checkpoint because Chromium was not installed. The
+current workspace follow-up installed Playwright Chromium and passes the
+dashboard suite (89 cases before final consolidation; 3 focused post-change
+regressions) and power browser module (16 cases) separately; the
+historical audit record remains scoped to the commit above. A fresh
+whole-repository run on the final tree is not claimed: concurrent test work
+exhausted the shared temp volume. No provider call, credential use, live
+arming, merge or canonical-bus write occurred.
 
 **Codex entry point:** read
 `docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md` first, then the
@@ -40,9 +89,11 @@ Session `freebuff-20261201-data-worker-1`, historical branch before the current
 rename to `freebuff/icarus-data-readiness-audit` (channel **LOCAL_MIRROR_ONLY**;
 verify the current tip with `git log -1 --oneline`).
 
-`reppiks490/icarus-owner-actions` is not writable from this workspace, so the
-canonical bus holds none of these records. The lead must relay this digest and
-the referenced records. Everything below is offline evidence: no provider call,
+At this checkpoint `reppiks490/icarus-owner-actions` was not writable from this
+workspace, so the canonical bus holds none of those records. The current
+connection verification above supersedes the access statement; the records
+remain local until separately authorized for publication. The lead must relay
+this digest and the referenced records. Everything below is offline evidence: no provider call,
 no credential, no execution authority and no merge happened.
 
 ## For each role
