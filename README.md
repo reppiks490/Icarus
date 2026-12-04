@@ -22,6 +22,12 @@ Paper trading engine, local Plant supervisor and selected-workspace dashboards. 
 
 The previous README and operator instructions are preserved in [the historical archive](docs/recovery/archive/2026-10-23/INDEX.md). Their startup commands are superseded by the current guide. Existing technical specifications and source evidence retain their original scope.
 
+## Hosted edge surface
+
+The `app.py` FastAPI entrypoint and `vercel.json` deploy a read-only health and
+status surface to Vercel; the stateful engine remains local. Setup, environment
+variables, and boundaries are in [docs/VERCEL.md](docs/VERCEL.md).
+
 ## License and ownership
 
 Copyright (c) 2026 reppiks490. **Proprietary — all rights reserved.**
