@@ -1,0 +1,286 @@
+{
+  "schema_version": "icarus-loop-state-v1",
+  "generated_at_utc": "2026-12-04T02:12:00Z",
+  "active_build": {
+    "phase": "v2_stage1_verified",
+    "status": "ready_for_stage2_plan"
+  },
+  "stage": "omnivision_v2_stage1_trust_substrate",
+  "plan": "docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md",
+  "audit": {
+    "path": "docs/audits/2026-09-24-omnivision-v2-stage1-trust-substrate-audit.md",
+    "audited_implementation_revision": "3768a747201af4d5659a86779563cce43be5ace3",
+    "stage1_modules_unchanged_since": "3768a747201af4d5659a86779563cce43be5ace3",
+    "review_mode": "native_fallback_no_independent_reviewer",
+    "verdict": "GO_STAGE2_PLAN",
+    "verdict_source_run": 47247889616
+  },
+  "repository": {
+    "remote": "https://github.com/reppiks490/Icarus.git",
+    "branch": "freebuff/icarus-reliability-audit-and-claim",
+    "base_revision": "3768a747201af4d5659a86779563cce43be5ace3",
+    "evidence_revision": "2973c2748253799ec5299944e2bb4473fe3c9d69",
+    "checkpoint_code_revision": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c"
+  },
+  "environment": {
+    "audit_host": "Windows NTFS local temp, Git Bash",
+    "local_python": "3.11.9",
+    "sqlite": "stdlib sqlite3, rollback journal, synchronous=FULL",
+    "ci": "GitHub Actions ubuntu-latest, Python 3.10/3.11/3.12/3.13"
+  },
+  "ci": {
+    "workflow": ".github/workflows/omnivision-stage0.yml",
+    "matrix": ["3.10", "3.11", "3.12", "3.13"],
+    "runs": [
+      {
+        "run_id": 47226410016,
+        "head": "d7b62dda1d78614f3eec35ef428d00a17bdc1683",
+        "status": "completed",
+        "conclusion": "failure",
+        "cause": "install used .[dev], so eight bridge modules failed collection: ModuleNotFoundError fastapi x8, httpx x1",
+        "jobs": {
+          "3.10": {"id": 144681774219, "conclusion": "failure"},
+          "3.11": {"id": 144681774731, "conclusion": "failure"},
+          "3.12": {"id": 144681774602, "conclusion": "failure"},
+          "3.13": {"id": 144681774897, "conclusion": "failure"}
+        }
+      },
+      {
+        "run_id": 47226702229,
+        "head": "2973c2748253799ec5299944e2bb4473fe3c9d69",
+        "status": "completed",
+        "conclusion": "failure",
+        "cause": "bridge extra fixed; full suite then failed on ml-only trainer tests (xgboost/numpy absent; 16 ModuleNotFoundError numpy) and a Python 3.13 dataclasses.replace TypeError expectation in test_corpus_intake",
+        "jobs": {
+          "3.10": {"id": 144682789456, "conclusion": "failure"},
+          "3.11": {"id": 144682789009, "conclusion": "failure"},
+          "3.12": {"id": 144682789401, "conclusion": "failure"},
+          "3.13": {"id": 144682789564, "conclusion": "failure"}
+        }
+      },
+      {
+        "run_id": 47244386927,
+        "head": "14758593aaa7c1c05b20226977b1327bf498b72a",
+        "status": "completed",
+        "conclusion": "failure",
+        "cause": "3.12/3.13 green; 3.10 failed only on eight pre-existing ISO-8601 tests; 3.11 cancelled at the 20-minute timeout at 95% of the first full suite",
+        "jobs": {
+          "3.10": {"id": 144743709616, "conclusion": "failure"},
+          "3.11": {"id": 144743709281, "conclusion": "cancelled"},
+          "3.12": {"id": 144743709553, "conclusion": "success"},
+          "3.13": {"id": 144743709597, "conclusion": "success"}
+        }
+      },
+      {
+        "run_id": 47247889616,
+        "head": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
+        "status": "completed",
+        "conclusion": "success",
+        "cause": "all four jobs passed the focused OMNIVISION step and the full tests_engine suite with --durations=20",
+        "jobs": {
+          "3.10": {"id": 144755737306, "conclusion": "success"},
+          "3.11": {"id": 144755736836, "conclusion": "success"},
+          "3.12": {"id": 144755737198, "conclusion": "success"},
+          "3.13": {"id": 144755737477, "conclusion": "success"}
+        }
+      }
+    ]
+  },
+  "tests": {
+    "stage1_focused": {
+      "command": "python -m pytest tests_engine/test_world_state.py tests_engine/test_omnivision_contracts.py tests_engine/test_omnivision_bridge.py tests_engine/test_omnivision_hypotheses.py tests_engine/test_omnivision_novelty.py tests_engine/test_omnivision_falsification.py tests_engine/test_omnivision_candidates.py tests_engine/test_omnivision_integration.py tests_engine/test_omnivision_stage0_temporal.py tests_engine/test_omnivision_stage0_boundaries.py tests_engine/test_omnivision_capabilities.py tests_engine/test_omnivision_admissibility.py tests_engine/test_omnivision_provenance.py tests_engine/test_omnivision_trials.py tests_engine/test_omnivision_stage1_integration.py tests_engine/test_omnivision_stage1_capability_profiles.py tests_engine/test_advisory.py tests_engine/test_research.py -o addopts=\"\" -q",
+      "result": "284 passed",
+      "observed_at_utc": "2026-12-04T01:31:00Z"
+    },
+    "capability_module": {
+      "command": "python -m pytest tests_engine/test_omnivision_capabilities.py -o addopts=\"\" -q",
+      "result": "36 passed",
+      "observed_at_utc": "2026-12-04T01:31:00Z"
+    },
+    "capability_profiles": {
+      "command": "python -m pytest tests_engine/test_omnivision_stage1_capability_profiles.py -o addopts=\"\" -q",
+      "result": "9 passed",
+      "observed_at_utc": "2026-12-04T01:34:00Z"
+    },
+    "stage0_boundaries": {
+      "command": "python -m pytest tests_engine/test_omnivision_stage0_boundaries.py -o addopts=\"\" -q",
+      "result": "3 passed",
+      "observed_at_utc": "2026-12-04T01:34:00Z"
+    },
+    "ci_repair_affected": {
+      "command": "python -m pytest tests_engine/test_data_integrity.py tests_engine/test_review_fixes.py tests_engine/test_xgb_slot1.py -o addopts=\"\" -q",
+      "result": "84 passed",
+      "observed_at_utc": "2026-12-04T01:31:00Z"
+    },
+    "py310_iso_repair": {
+      "command": "py -3.10 -m pytest tests_engine/test_brain.py::test_brain_chronological_order_uses_utc_and_fractional_seconds tests_engine/test_coverage_intelligence_time.py tests_engine/test_review_fixes.py::test_offsets_without_a_colon_parse_on_this_python tests_engine/test_source_data_contract.py::SourceDataContractTests::test_exact_iso_subseconds_cannot_masquerade_as_whole_seconds -o addopts=\"\" -q",
+      "result": "15 passed, 6 subtests passed",
+      "observed_at_utc": "2026-12-04T01:56:00Z"
+    },
+    "iso_repair_wide": {
+      "command": "python -m pytest tests_engine/test_brain.py tests_engine/test_coverage_intelligence_time.py tests_engine/test_source_data_contract.py tests_engine/test_review_fixes.py tests_engine/test_workflow_hardening.py -o addopts=\"\" -q",
+      "result": "145 passed, 8 skipped, 48 subtests passed",
+      "observed_at_utc": "2026-12-04T01:57:00Z"
+    },
+    "compile": {
+      "command": "python -m compileall -q icarus_engine tests_engine",
+      "result": "exit 0",
+      "observed_at_utc": "2026-12-04T01:31:00Z"
+    },
+    "full_suite": {
+      "command": "python -m pytest tests_engine -q --durations=20",
+      "result": "success in CI run 47247889616 on Python 3.10/3.11/3.12/3.13 (focused and full suite, slowest 20 recorded)",
+      "observed_at_utc": "2026-12-04T02:12:00Z",
+      "local_note": "A local Windows rerun was invalidated by disk exhaustion (OSError 28) and is not evidence."
+    }
+  },
+  "performance_observations": {
+    "source": "docs/audits/2026-09-24-omnivision-v2-stage1-trust-substrate-audit.md section 5.2",
+    "environment_specific": true,
+    "capability_registration_1000": "12.3891 s",
+    "capability_as_of_1000_versions": "0.002357 s",
+    "trial_record_10000": "102.634921 s",
+    "trial_family_summary_10000": "1.017212 s",
+    "provenance_build_10000_nodes_9999_edges": "1.722759 s",
+    "provenance_descendants": "0.012326 s",
+    "provenance_snapshot_10000_nodes": "0.576836 s"
+  },
+  "stable_interfaces": [
+    "SourceCapability(capability_id, valid_from, valid_until, review_after, upstream_source_ids)",
+    "SourceCapabilityRegistry.register",
+    "SourceCapabilityRegistry.as_of",
+    "SourceCapabilityRegistry.history",
+    "SourceCapabilityRegistry.eligible",
+    "AdmissionRequest",
+    "AdmissionDecision",
+    "evaluate_admission",
+    "ProvenanceNode",
+    "ProvenanceEdge",
+    "ProvenanceDAG.add_node",
+    "ProvenanceDAG.add_edge",
+    "ProvenanceDAG.ancestors",
+    "ProvenanceDAG.descendants",
+    "ProvenanceDAG.shared_ancestors",
+    "ProvenanceDAG.invalidation_closure",
+    "ProvenanceDAG.snapshot_hash",
+    "TrialRecord.build",
+    "TrialLedger.record",
+    "TrialLedger.get",
+    "TrialLedger.family",
+    "TrialLedger.family_summary",
+    "TrialLedger.search_burden"
+  ],
+  "residuals": [
+    {
+      "id": "S1-CAP-003",
+      "class": "RESIDUAL_LATER_STAGE_REQUIRED",
+      "summary": "as_of() filters valid_from only and ignores recorded_at, so a capability recorded at 200 but valid from 100 replays at 150.",
+      "condition": "Stage 2 must define a knowledge-time read (recorded_at <= decision_at) separately from validity time before any decision-replay consumer uses the registry; otherwise this becomes BLOCKING_FAIL.",
+      "executable_contract": "tests_engine/test_omnivision_capabilities.py::test_as_of_replays_validity_time_only_and_ignores_recorded_at"
+    },
+    {
+      "id": "S1-CAP-004",
+      "class": "MINOR_ACCEPTED_STAGE1",
+      "summary": "auth_mode, entitlement_state, rate_limit_state, cost_class, timing_semantics, revision_semantics and freshness_policy remain free text, unlike the closed access_class/epistemic_role/health_state sets."
+    },
+    {
+      "id": "S1-PERF-002",
+      "class": "MINOR_DEFERRED",
+      "summary": "SourceCapabilityRegistry.eligible() opens one connection per distinct source (N+1), about 1.0 s per 1000 sources; no product callers."
+    },
+    {
+      "id": "S1-PROV-004",
+      "class": "MINOR_ACCEPTED_STAGE1",
+      "summary": "ProvenanceEdge.code_hash and config_hash are optional; trial records still require both."
+    },
+    {
+      "id": "S1-PERF-003",
+      "class": "DESIGN_INHERENT",
+      "summary": "Registry and trial writes commit per record (about 10 ms/record here); batching measured about 165x faster but changes the durability contract and was not adopted."
+    },
+    {
+      "id": "S1-PERF-004",
+      "class": "MEASURED_REJECTED",
+      "summary": "PRAGMA journal_mode=WAL was 2.0-2.6x slower for this single-writer per-record pattern on this host and was not adopted."
+    },
+    {
+      "id": "S1-REVIEW-001",
+      "class": "CAPABILITY_LIMITATION",
+      "summary": "No independent human or model reviewer lifecycle was available; the plan's approved fallback was used and no reviewer is claimed."
+    },
+    {
+      "id": "S1-SCOPE-001",
+      "class": "DEFERRED_EXPLICIT",
+      "summary": "Governed control_store, ledger-writing gateway, shared identity.py, calibration, staleness decay, causal identification, regime models, integration promotion and provider adapters are not implemented and were not exercised."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-DOC-001",
+      "severity": "Important",
+      "status": "FIXED_AND_PASS",
+      "revision": "d7b62dda1d78614f3eec35ef428d00a17bdc1683",
+      "summary": "Perf guard imported an ambient icarus_engine from another worktree; it now pins sys.path to its own checkout."
+    },
+    {
+      "id": "S1-CI-001",
+      "severity": "Important",
+      "status": "FIXED_AND_PASS",
+      "revision": "2973c2748253799ec5299944e2bb4473fe3c9d69",
+      "summary": "OMNIVISION matrix installed .[dev] and could not collect eight bridge modules; it now installs the declared bridge extra."
+    },
+    {
+      "id": "S1-CI-002",
+      "severity": "Important",
+      "status": "FIXED_AND_PASS",
+      "revision": "14758593aaa7c1c05b20226977b1327bf498b72a",
+      "summary": "Matrix also needed the declared ml extra (xgboost/numpy), and the Python 3.13 dataclasses.replace exception-type change required accepting TypeError alongside ValueError in the authority-refusal test. Neither change excludes a test or weakens a gate."
+    },
+    {
+      "id": "S1-CI-003",
+      "severity": "Important",
+      "status": "FIXED_AND_PASS",
+      "revision": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
+      "summary": "Python 3.10 fromisoformat rejects short/long fractions and colonless offsets used by the full suite; a strict compatibility parser fixes the three exercised call sites."
+    },
+    {
+      "id": "S1-CI-004",
+      "severity": "Important",
+      "status": "FIXED_AND_PASS",
+      "revision": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
+      "summary": "The 3.11 job ran the full suite twice and hit its 20-minute timeout; it now runs once with --durations=20 under a 30-minute bound."
+    },
+    {
+      "id": "S1-CAP-003",
+      "severity": "Important",
+      "status": "RESIDUAL_LATER_STAGE_REQUIRED",
+      "revision": null,
+      "summary": "Validity time is not knowledge time; now pinned by an executable test."
+    },
+    {
+      "id": "S1-CAP-004",
+      "severity": "Minor",
+      "status": "ACCEPTED_STAGE1",
+      "revision": null,
+      "summary": "Seven capability contract fields remain free text."
+    },
+    {
+      "id": "S1-PERF-002",
+      "severity": "Minor",
+      "status": "DEFERRED",
+      "revision": null,
+      "summary": "eligible() N+1 connection pattern; no product callers."
+    },
+    {
+      "id": "S1-PROV-004",
+      "severity": "Minor",
+      "status": "ACCEPTED_STAGE1",
+      "revision": null,
+      "summary": "Provenance edge code/config hash bindings are optional."
+    }
+  ],
+  "plugin_capability_contributions": [],
+  "provider_capability_probes": "none executed; capability classes are synthetic design evidence only and no provider was called",
+  "next_stage": "Write the Stage 2 plan for decomposed confidence, empirical calibration, staleness/half-life and abstention; define knowledge time before any replay consumer.",
+  "execution_authorized": false
+}
