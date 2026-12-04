@@ -10,14 +10,19 @@ provider, or deployment authority.
 
 ## Why it exists
 
-ICARUS is a federation: a local paper engine, a mobile gateway, a hosted read-only
-edge, a TradingView paper bridge, 32 futures products, and several satellite
-repositories. Each surface has its own tests. Nothing previously proved that the
-surfaces still agree with one another — for example, that every path the mobile
-gateway forwards is actually served by the engine, or that the hosted edge stayed
-read-only.
+ICARUS is a federation: a local paper engine, a mobile gateway (public HTTP
+server plus its curated upstream client), a hosted read-only edge, a TradingView
+paper bridge, a bridge MCP control surface, 32 futures products, and several
+satellite repositories. Each surface has its own tests. Nothing previously
+proved that the surfaces still agreed with one another — for example, that every
+path the mobile gateway forwards is actually served by the engine, that its
+public mutation set stayed limited to pairing/session/notification/backtest, or
+that the hosted edge stayed read-only.
 
-The index makes those relationships executable invariants instead of prose.
+The index makes those relationships executable invariants instead of prose. Its
+high-value route, tool, node, and lane inventories are **pinned** in
+`EXPECTED_INVENTORY`, so silently losing coverage is drift rather than a smaller
+"conformant" report.
 
 ## Compile it
 
@@ -35,30 +40,41 @@ no timestamps, network calls, or environment-dependent fields.
 
 | Section | Meaning |
 |---|---|
-| `surfaces` | Entry point, transport kind, routes, mutation-capable route count, and source SHA-256 for the local engine, mobile gateway, hosted edge, and paper bridge. |
+| `surfaces` | Entry point, kind, routes, mutation-capable route count, and source SHA-256 for the engine, mobile gateway server, mobile gateway upstream contract, hosted edge, paper bridge, and bridge MCP. |
 | `assets` | The canonical system index summary: 32 futures roots, execution qualification counts, and the recomputed asset digest. |
 | `federation` | Nodes and authority lanes from `integration/ICARUS_MESH.json`, including each node's authority ceiling. |
-| `invariants` | Enforced cross-surface contracts with pass/fail and evidence paths. |
+| `invariants` | Enforced or pinned cross-surface contracts with pass/fail and evidence paths. |
 | `gaps` | One typed gap per failed invariant, naming an owner and the evidence to inspect. |
 | `evidence_requirements` | Truths static inspection cannot establish (deployment identity, runtime warmth, provider freshness, broker reconciliation, coordination leases). |
 | `integrity` | SHA-256 over the canonical payload, excluding the digest field itself. |
 
 ## Enforced invariants
 
-- every declared surface source is readable;
-- the hosted edge exposes GET routes only and declares `execution_authorized=false`;
-- the mobile gateway's only POST route is the rate-limited `/v1/backtest`, and
-  every upstream path it forwards is served by the engine;
-- the hosted edge and mobile gateway import no broker or runtime execution modules;
-- the paper bridge's `/webhook` validates a configured webhook secret;
-- live execution stays disabled and the asset capability graph covers all 32 roots;
-- no federation node carries cross-repository execution authority, authority lanes
-  never move backwards, and any RELEASE lane requires explicit owner authorization;
-- no surface source contains a literal `True` execution authority flag.
+- every declared surface source is readable (a missing surface fails closed);
+- the mobile gateway's public GET and POST sets exactly match the pinned
+  inventory, its upstream client keeps 18 static routes, 3 prefix routes, and the
+  single `/v1/backtest` → `/admin/backtest` authenticated mutation, and every
+  forwarded path resolves to real engine dispatch;
+- gateway public mutations stay limited to pairing, session, notification, and
+  backtest operations — no order/trade/position routes;
+- the hosted edge exposes exactly the pinned GET routes and declares
+  `execution_authorized=false` / `production_decision_authorized=false`;
+- the paper bridge keeps its secret-validated `/webhook`, and every bridge-MCP
+  engine or bridge mutation targets an admin-authenticated `/admin/` endpoint;
+- the engine keeps at least 200 dispatched paths and all pinned critical routes;
+- live execution stays disabled, the asset graph covers all 32 roots, and the
+  asset digest recomputes;
+- the federation mesh keeps exactly its six nodes and five lanes, no node carries
+  cross-repository execution authority, lanes never move backwards, and the
+  RELEASE lane remains explicitly owner-gated;
+- no surface source contains a literal `True` execution authority flag, detected
+  by AST so either quote style and keyword arguments are covered;
+- the hosted edge and both mobile gateway planes import no broker or runtime
+  execution modules.
 
-Adding a new transport surface means adding it to `SURFACE_SOURCES` and to the
-tests. Until its sources are readable and its contract is declared, the
-`surfaces.sources_available` invariant fails closed.
+Adding a new transport surface, route, tool, federation node, or lane means
+updating `EXPECTED_INVENTORY` and the tests in the same change. Until then, the
+inventory invariant fails closed.
 
 ## What it cannot prove
 

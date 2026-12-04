@@ -12,8 +12,11 @@ deliberately conservative:
 * static declarations are never treated as verified provider, deployment, or
   broker evidence;
 * a surface that cannot be read fails closed instead of disappearing;
-* every cross-surface contract is checked as an invariant, not a comment;
-* the payload is deterministic and integrity-hashed, so drift is visible.
+* high-value route, tool, node, and lane inventories are pinned, so silent
+  coverage loss is drift rather than a smaller "conformant" report;
+* execution-authority literals are detected with an AST, so quote style and
+  keyword arguments cannot hide them;
+* the payload is deterministic and integrity-hashed, so any change is visible.
 
 This plane is diagnostic only. It never grants execution authority.
 """
@@ -34,14 +37,84 @@ SCHEMA_VERSION = "icarus-federation-index-v1"
 REPOSITORY = "reppiks490/Icarus"
 OWNER_EXECUTION_POLICY = "live_disabled"
 
-# The source of record for every surface. New transport surfaces must be added
-# here; the ``surfaces.available`` invariant then fails closed until they are.
+# Every transport plane, including the real mobile HTTP server and the bridge MCP
+# control surface. A new plane must be added here; otherwise it is invisible to
+# the contract and the sources-available invariant cannot vouch for it.
 SURFACE_SOURCES: tuple[tuple[str, str, str], ...] = (
     ("local-engine", "icarus_engine/server.py", "runtime"),
-    ("mobile-gateway", "icarus_mobile_gateway/proxy.py", "transport"),
+    ("mobile-gateway", "icarus_mobile_gateway/server.py", "transport"),
+    ("mobile-gateway-upstream", "icarus_mobile_gateway/proxy.py", "transport-contract"),
     ("hosted-edge", "app.py", "hosted"),
     ("paper-bridge", "icarus_bridge/webhook.py", "paper-execution"),
+    ("bridge-mcp", "icarus_bridge/mcp_server.py", "paper-control"),
 )
+
+# Pinned expectations. These are the "entirety" contract: losing a route, tool,
+# node, lane, or mutation target is drift even if every remaining record is
+# internally consistent.
+EXPECTED_INVENTORY: dict[str, Any] = {
+    "mobile-gateway": {
+        "get_paths": ("/healthz", "/v1/events", "/v1/notifications", "/v1/snapshot"),
+        "post_paths": (
+            "/v1/backtest",
+            "/v1/notifications/register",
+            "/v1/notifications/unregister",
+            "/v1/pair",
+            "/v1/revoke",
+            "/v1/session",
+        ),
+    },
+    "mobile-gateway-upstream": {
+        "static_routes": 18,
+        "prefix_routes": 3,
+        "post_routes": ("/v1/backtest",),
+        "post_targets": {
+            "/v1/backtest": {"upstream": "/admin/backtest", "authenticated": True}
+        },
+    },
+    "hosted-edge": {
+        "paths": (
+            "/",
+            "/api/deployment",
+            "/api/engine/status",
+            "/api/health",
+            "/health",
+            "/healthz",
+            "/robots.txt",
+        ),
+    },
+    "paper-bridge": {
+        "required_paths": ("/healthz", "/status", "/status/public", "/webhook"),
+    },
+    "bridge-mcp": {"minimum_tools": 80},
+    "local-engine": {
+        "minimum_routes": 200,
+        "required_paths": (
+            "/admin/backtest",
+            "/api/briefing",
+            "/api/system/audit",
+            "/status/public",
+        ),
+    },
+    "federation": {
+        "nodes": (
+            "divine-providence",
+            "icarus-causal-router",
+            "icarus-csv-evidence-lab",
+            "icarus-engine",
+            "icarus-main",
+            "icarus-owner-actions",
+        ),
+        "lanes": (
+            "assurance",
+            "implementation-proposal",
+            "raw-evidence",
+            "release",
+            "research",
+        ),
+    },
+    "assets": {"futures_roots": 32},
+}
 
 AUTHORITY_RANK = {
     "NONE": 0,
@@ -52,15 +125,18 @@ AUTHORITY_RANK = {
     "ASSURE": 5,
     "RELEASE": 6,
 }
+AUTHORITY_FLAGS = {
+    "execution_authorized",
+    "live_authorized",
+    "live_tradeable",
+    "production_decision_authorized",
+}
+MUTATION_WORDS = ("order", "trade", "position", "flatten", "liquidat")
 
 _GATEWAY_PREFIX_PAIR = re.compile(
     r'\(\s*"(/v1/[^"]+)"\s*,\s*"(/api/[^"]+)"\s*,'
 )
-_GATEWAY_POST = re.compile(r'if\s+path\s*!=\s*"(/v1/[^"]+)"')
-_TRUE_EXECUTION = re.compile(
-    r'(?:"execution_authorized"|"live_authorized"|"production_decision_authorized")'
-    r"\s*[:=]\s*True"
-)
+_GATEWAY_PUBLIC_POST = re.compile(r'if\s+path\s*!=\s*"(/v1/[^"]+)"')
 
 
 def _canonical_json(value: Mapping[str, Any]) -> str:
@@ -80,15 +156,29 @@ def _source_sha256(text: str) -> str:
 
 
 def _read_source(base: Path, relative: str) -> Optional[str]:
-    path = base / relative
     try:
-        return path.read_text(encoding="utf-8")
+        return (base / relative).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
 
 
+def _parse(text: Optional[str]) -> Optional[ast.Module]:
+    if text is None:
+        return None
+    try:
+        return ast.parse(text)
+    except SyntaxError:
+        return None
+
+
+def _const_str(node: Optional[ast.AST]) -> Optional[str]:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
 def _route_kind(path: str) -> str:
-    if path.startswith("/admin/"):
+    if path.startswith(("/admin/", "/_internal/")):
         return "admin"
     if path.startswith("/api/") or path in {"/healthz", "/health", "/status/public"}:
         return "api"
@@ -97,32 +187,30 @@ def _route_kind(path: str) -> str:
     return "page"
 
 
-def _string_constants(node: ast.AST, consts: Mapping[str, Any]) -> set[str]:
-    """Collect string constants from a literal container or a named literal."""
+def _literal_constants(node: ast.AST, consts: Mapping[str, ast.AST]) -> set[str]:
     if isinstance(node, ast.Name):
         value = consts.get(node.id)
-        return set(_string_constants(value, consts)) if value is not None else set()
+        return set(_literal_constants(value, consts)) if value is not None else set()
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return {node.value}
     if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
         out: set[str] = set()
         for item in node.elts:
-            out |= _string_constants(item, consts)
+            out |= _literal_constants(item, consts)
         return out
     if isinstance(node, ast.Dict):
         out = set()
         for key in node.keys:
             if key is not None:
-                out |= _string_constants(key, consts)
+                out |= _literal_constants(key, consts)
         return out
     return set()
 
 
 def _engine_routes(text: str) -> list[dict[str, Any]]:
-    """Extract paths tested against ``p.path``, including dict/set dispatch."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
+    """Extract paths tested against a ``.path`` attribute, including dict dispatch."""
+    tree = _parse(text)
+    if tree is None:
         return []
     consts: dict[str, ast.AST] = {}
     for node in ast.walk(tree):
@@ -137,55 +225,48 @@ def _engine_routes(text: str) -> list[dict[str, Any]]:
     exact: set[str] = set()
     prefixes: set[str] = set()
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Compare):
-            continue
-        left = node.left
-        if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-            continue
-        for op, comparator in zip(node.ops, node.comparators):
-            if isinstance(op, ast.Eq):
-                exact |= _string_constants(comparator, consts)
-            elif isinstance(op, ast.In):
-                exact |= _string_constants(comparator, consts)
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
-            continue
-        if node.func.attr != "startswith":
-            continue
-        receiver = node.func.value
-        if not (isinstance(receiver, ast.Attribute) and receiver.attr == "path"):
-            continue
-        for argument in node.args:
-            prefixes |= _string_constants(argument, consts)
-    prefixes -= exact
+        if isinstance(node, ast.Compare):
+            left = node.left
+            if not (isinstance(left, ast.Attribute) and left.attr == "path"):
+                continue
+            for op, comparator in zip(node.ops, node.comparators):
+                if isinstance(op, (ast.Eq, ast.In)):
+                    exact |= _literal_constants(comparator, consts)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr != "startswith":
+                continue
+            receiver = node.func.value
+            if isinstance(receiver, ast.Attribute) and receiver.attr == "path":
+                for argument in node.args:
+                    prefixes |= _literal_constants(argument, consts)
+
     exact = {path for path in exact if path.startswith("/")}
-    prefixes = {path for path in prefixes if path.startswith("/")}
+    prefixes = {path for path in prefixes if path.startswith("/")} - exact
     routes = [
         {
-            "method": "GET",
+            "method": "ANY",
             "path": path,
             "kind": _route_kind(path),
-            "mutation_capable": path.startswith("/admin/"),
+            "mutation_capable": path.startswith(("/admin/", "/_internal/")),
         }
-        for path in exact
+        for path in sorted(exact)
     ]
     routes.extend(
         {
-            "method": "GET",
+            "method": "ANY",
             "path": prefix + "*",
             "kind": _route_kind(prefix),
-            "mutation_capable": prefix.startswith("/admin/"),
+            "mutation_capable": prefix.startswith(("/admin/", "/_internal/")),
         }
-        for prefix in prefixes
+        for prefix in sorted(prefixes)
     )
     return routes
 
 
-def _decorated_routes(text: str, *, module: str) -> list[dict[str, Any]]:
+def _decorated_routes(text: str) -> list[dict[str, Any]]:
     """Return routes declared as ``@<name>.<verb>("path")`` in one module."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
+    tree = _parse(text)
+    if tree is None:
         return []
     routes: list[dict[str, Any]] = []
     for node in ast.walk(tree):
@@ -200,13 +281,11 @@ def _decorated_routes(text: str, *, module: str) -> list[dict[str, Any]]:
             verb = func.attr.upper()
             if verb not in {"GET", "POST", "PUT", "DELETE", "PATCH"}:
                 continue
-            first = decorator.args[0]
-            if not isinstance(first, ast.Constant) or not isinstance(first.value, str):
+            path = _const_str(decorator.args[0])
+            if path is None:
                 continue
-            path = first.value
             routes.append(
                 {
-                    "module": module,
                     "method": verb,
                     "path": path,
                     "kind": _route_kind(path),
@@ -216,73 +295,95 @@ def _decorated_routes(text: str, *, module: str) -> list[dict[str, Any]]:
     return sorted(routes, key=lambda row: (row["path"], row["method"]))
 
 
-def _gateway_static_routes(text: str) -> dict[str, dict[str, Any]]:
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return {}
+def _gateway_server_routes(text: str) -> list[dict[str, Any]]:
+    """Extract ``do_GET`` / ``do_POST`` path comparisons from the real server."""
+    tree = _parse(text)
+    if tree is None:
+        return []
+    routes: list[dict[str, Any]] = []
     for node in ast.walk(tree):
-        target = None
+        if not isinstance(node, ast.FunctionDef) or node.name not in {"do_GET", "do_POST"}:
+            continue
+        method = "GET" if node.name == "do_GET" else "POST"
+        paths: set[str] = set()
+        for child in ast.walk(node):
+            if not isinstance(child, ast.Compare):
+                continue
+            left = child.left
+            if not (isinstance(left, ast.Attribute) and left.attr == "path"):
+                continue
+            for op, comparator in zip(child.ops, child.comparators):
+                if isinstance(op, ast.Eq):
+                    value = _const_str(comparator)
+                    if value:
+                        paths.add(value)
+        routes.extend(
+            {
+                "method": method,
+                "path": path,
+                "kind": _route_kind(path),
+                "mutation_capable": method != "GET",
+            }
+            for path in sorted(paths)
+        )
+    return sorted(routes, key=lambda row: (row["path"], row["method"]))
+
+
+def _gateway_proxy_routes(text: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Parse the curated upstream allowlist, including the real POST target."""
+    tree = _parse(text)
+    if tree is None:
+        return [], {}
+    static: dict[str, dict[str, Any]] = {}
+    posted: list[dict[str, Any]] = []
+    for node in ast.walk(tree):
         value = None
         if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            target, value = node.target.id, node.value
+            if node.target.id == "STATIC_ROUTES":
+                value = node.value
         elif isinstance(node, ast.Assign):
-            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-            if "STATIC_ROUTES" in names:
-                target, value = "STATIC_ROUTES", node.value
-        if target != "STATIC_ROUTES" or value is None:
-            continue
-        try:
-            raw = ast.literal_eval(value)
-        except (ValueError, SyntaxError):
-            return {}
-        if not isinstance(raw, dict):
-            return {}
-        out: dict[str, dict[str, Any]] = {}
-        for path, entry in raw.items():
-            if not isinstance(path, str) or not isinstance(entry, (tuple, list)) or len(entry) < 2:
-                continue
-            out[path] = {"upstream": str(entry[0]), "authenticated": bool(entry[1])}
-        return dict(sorted(out.items()))
-    return {}
+            if any(isinstance(t, ast.Name) and t.id == "STATIC_ROUTES" for t in node.targets):
+                value = node.value
+        if value is not None:
+            try:
+                raw = ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                raw = {}
+            if isinstance(raw, dict):
+                static = {
+                    str(path): {"upstream": str(entry[0]), "authenticated": bool(entry[1])}
+                    for path, entry in raw.items()
+                    if isinstance(path, str)
+                    and isinstance(entry, (tuple, list))
+                    and len(entry) >= 2
+                }
+        if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)):
+            name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+            if name == "_post" and node.args:
+                target = _const_str(node.args[0])
+                if target:
+                    authenticated = bool(
+                        isinstance(node.args[2], ast.Constant) and node.args[2].value is True
+                    )
+                    posted.append({"upstream": target, "authenticated": authenticated})
 
+    prefixes: dict[str, str] = {}
+    for public, upstream in _GATEWAY_PREFIX_PAIR.findall(text):
+        prefixes[public] = upstream
+    # Job-scoped routes are dispatched with a literal startswith, not the pair table.
+    for public in re.findall(r'path\.startswith\(\s*"(/v1/[^"]+)"', text):
+        prefixes.setdefault(public, "/api/" + public[len("/v1/") :])
+    public_posts = sorted(set(_GATEWAY_PUBLIC_POST.findall(text)))
+    # Pair each public mutation route with the upstream call the client makes.
+    post_targets = {
+        public: posted[index]
+        for index, public in enumerate(public_posts)
+        if index < len(posted)
+    }
 
-def _gateway_prefix_routes(text: str) -> dict[str, str]:
-    pairs = _GATEWAY_PREFIX_PAIR.findall(text)
-    return {public: upstream for public, upstream in sorted(set(pairs))}
-
-
-def _gateway_mobile_post_paths(text: str) -> list[str]:
-    marker = "def mobile_post"
-    if marker not in text:
-        return []
-    tail = text.split(marker, 1)[1]
-    # Bound the scan to the function body before the next top-level method.
-    end = tail.find("\n    def ")
-    body = tail if end < 0 else tail[:end]
-    return sorted(set(_GATEWAY_POST.findall(body)))
-
-
-def _surface_routes(
-    surface_id: str, text: Optional[str]
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Return (routes, contract) for one surface. Missing sources fail closed."""
-    contract: dict[str, Any] = {}
-    if text is None:
-        return [], contract
-    if surface_id == "local-engine":
-        routes = _engine_routes(text)
-        contract = {
-            "route_model": "path-equality-dispatch",
-            "admin_prefix": "/admin/",
-            "admin_requires_auth": text.count("_require_admin") > 0 or "admin_token" in text,
-        }
-        return routes, contract
-    if surface_id == "mobile-gateway":
-        static = _gateway_static_routes(text)
-        prefixes = _gateway_prefix_routes(text)
-        posts = _gateway_mobile_post_paths(text)
-        routes = [
+    routes: list[dict[str, Any]] = []
+    for public, entry in sorted(static.items()):
+        routes.append(
             {
                 "method": "GET",
                 "path": public,
@@ -291,9 +392,9 @@ def _surface_routes(
                 "upstream": entry["upstream"],
                 "authenticated": entry["authenticated"],
             }
-            for public, entry in static.items()
-        ]
-        routes.extend(
+        )
+    for public, upstream in sorted(prefixes.items()):
+        routes.append(
             {
                 "method": "GET",
                 "path": public + "*",
@@ -302,52 +403,198 @@ def _surface_routes(
                 "upstream": upstream + "*",
                 "authenticated": False,
             }
-            for public, upstream in prefixes.items()
         )
-        routes.extend(
+    for public in public_posts:
+        target = post_targets.get(public, {})
+        routes.append(
             {
                 "method": "POST",
-                "path": path,
-                "kind": _route_kind(path),
+                "path": public,
+                "kind": _route_kind(public),
                 "mutation_capable": True,
-                "upstream": "/admin/backtest",
-                "authenticated": True,
+                "upstream": target.get("upstream"),
+                "authenticated": bool(target.get("authenticated")),
             }
-            for path in posts
         )
-        contract = {
-            "route_model": "curated-allowlist",
-            "static_routes": len(static),
-            "prefix_routes": len(prefixes),
-            "post_routes": posts,
-            "upstream_targets": sorted(
-                {entry["upstream"] for entry in static.values()} | set(prefixes.values())
-            ),
-        }
-        return sorted(routes, key=lambda row: (row["path"], row["method"])), contract
-    routes = _decorated_routes(text, module=surface_id)
     contract = {
+        "route_model": "curated-allowlist",
+        "static_routes": len(static),
+        "prefix_routes": len(prefixes),
+        "post_routes": public_posts,
+        "post_targets": post_targets,
+        "upstream_targets": sorted(
+            {entry["upstream"] for entry in static.values()} | set(prefixes.values())
+        ),
+    }
+    return sorted(routes, key=lambda row: (row["path"], row["method"])), contract
+
+
+def _mcp_routes(text: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Index every ``@mcp.tool()`` and the endpoints it calls."""
+    tree = _parse(text)
+    if tree is None:
+        return [], {}
+    routes: list[dict[str, Any]] = []
+    engine_posts: list[str] = []
+    bridge_posts: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if not any(
+            isinstance(decorator, ast.Call)
+            and isinstance(decorator.func, ast.Attribute)
+            and decorator.func.attr == "tool"
+            for decorator in node.decorator_list
+        ):
+            continue
+        tool_name = node.name
+        posts: list[str] = []
+        for child in ast.walk(node):
+            if not isinstance(child, ast.Call) or not child.args:
+                continue
+            func_name = None
+            if isinstance(child.func, ast.Name):
+                func_name = child.func.id
+            elif isinstance(child.func, ast.Attribute):
+                func_name = child.func.attr
+            target = _const_str(child.args[0])
+            if func_name is None or target is None:
+                continue
+            if func_name == "_engine_post":
+                engine_posts.append(target)
+                posts.append(target)
+            elif func_name == "_post":
+                bridge_posts.append(target)
+                posts.append(target)
+        routes.append(
+            {
+                "method": "TOOL",
+                "path": tool_name,
+                "kind": "tool",
+                "mutation_capable": bool(posts),
+                "targets": sorted(set(posts)),
+            }
+        )
+    contract = {
+        "route_model": "mcp-tools",
+        "tool_count": len(routes),
+        "mutation_tools": sorted(row["path"] for row in routes if row["mutation_capable"]),
+        "engine_posts": sorted(set(engine_posts)),
+        "bridge_posts": sorted(set(bridge_posts)),
+    }
+    return sorted(routes, key=lambda row: row["path"]), contract
+
+
+def _surface_routes(
+    surface_id: str, text: Optional[str]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    if text is None:
+        return [], {}
+    if surface_id == "local-engine":
+        return _engine_routes(text), {
+            "route_model": "path-dispatch",
+            "method_semantics": "ANY",
+        }
+    if surface_id == "mobile-gateway":
+        routes = _gateway_server_routes(text)
+        contract = {
+            "route_model": "http-server",
+            "get_paths": sorted({row["path"] for row in routes if row["method"] == "GET"}),
+            "post_paths": sorted({row["path"] for row in routes if row["method"] == "POST"}),
+        }
+        return routes, contract
+    if surface_id == "mobile-gateway-upstream":
+        return _gateway_proxy_routes(text)
+    if surface_id == "bridge-mcp":
+        return _mcp_routes(text)
+    routes = _decorated_routes(text)
+    return routes, {
         "route_model": "decorator",
         "post_routes": [row["path"] for row in routes if row["method"] == "POST"],
     }
-    return routes, contract
 
 
-def _system_assets() -> dict[str, Any]:
-    index = build_system_index()
-    return {
-        "schema_version": index["schema_version"],
-        "owner_policy": index["owner_policy"],
-        "counts": index["counts"],
-        "integrity_sha256": index["integrity"]["sha256"],
-        "recomputed_sha256": system_index_sha256(index),
-    }
+def _true_authority_literals(text: str) -> list[str]:
+    """Return every literal True execution-authority setting in one source."""
+    tree = _parse(text)
+    if tree is None:
+        return []
+    hits: set[str] = set()
+
+    def add(name: str) -> None:
+        if name in AUTHORITY_FLAGS:
+            hits.add(f"{name}=True")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and isinstance(value, ast.Constant)
+                    and value.value is True
+                ):
+                    add(key.value)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and isinstance(node.value, ast.Constant):
+                    if node.value.value is True:
+                        add(target.id)
+                elif isinstance(target, ast.Attribute) and isinstance(node.value, ast.Constant):
+                    if node.value.value is True:
+                        add(target.attr)
+        elif isinstance(node, ast.AnnAssign):
+            target = node.target
+            if isinstance(target, ast.Name) and isinstance(node.value, ast.Constant):
+                if node.value.value is True:
+                    add(target.id)
+        elif isinstance(node, ast.Call):
+            for keyword in node.keywords:
+                if (
+                    keyword.arg
+                    and isinstance(keyword.value, ast.Constant)
+                    and keyword.value.value is True
+                ):
+                    add(keyword.arg)
+    return sorted(hits)
+
+
+def _false_authority_keys(text: str) -> set[str]:
+    tree = _parse(text)
+    if tree is None:
+        return set()
+    keys: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        for key, value in zip(node.keys, node.values):
+            if (
+                isinstance(key, ast.Constant)
+                and isinstance(key.value, str)
+                and key.value in AUTHORITY_FLAGS
+                and isinstance(value, ast.Constant)
+                and value.value is False
+            ):
+                keys.add(key.value)
+    return keys
+
+
+def _import_roots(text: str) -> set[str]:
+    tree = _parse(text)
+    if tree is None:
+        return set()
+    roots: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            roots |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            roots.add(node.module.split(".")[0])
+    return roots
 
 
 def _federation_mesh(base: Path) -> dict[str, Any]:
-    path = base / "integration" / "ICARUS_MESH.json"
     try:
-        mesh = json.loads(path.read_text(encoding="utf-8"))
+        mesh = json.loads((base / "integration" / "ICARUS_MESH.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return {"available": False, "nodes": [], "lanes": [], "policy": {}}
     nodes = []
@@ -387,19 +634,24 @@ def _federation_mesh(base: Path) -> dict[str, Any]:
         "canonical_repository": str(mesh.get("canonical_repository", "")),
         "policy": mesh.get("policy") if isinstance(mesh.get("policy"), dict) else {},
         "nodes": sorted(nodes, key=lambda row: row["id"]),
-        # Lane order is the declared flow order; sorting would hide a backwards
-        # authority transition, so it is preserved exactly as published.
+        # Declaration order is the authority flow; sorting would hide a backwards lane.
         "lanes": lanes,
     }
 
 
+def _assets() -> dict[str, Any]:
+    index = build_system_index()
+    return {
+        "schema_version": index["schema_version"],
+        "owner_policy": index["owner_policy"],
+        "counts": index["counts"],
+        "integrity_sha256": index["integrity"]["sha256"],
+        "recomputed_sha256": system_index_sha256(index),
+    }
+
+
 def _invariant(
-    invariant_id: str,
-    ok: bool,
-    detail: str,
-    *,
-    evidence: str,
-    gap_owner: str,
+    invariant_id: str, ok: bool, detail: str, *, evidence: str, gap_owner: str
 ) -> dict[str, Any]:
     return {
         "id": invariant_id,
@@ -410,22 +662,12 @@ def _invariant(
     }
 
 
-def _import_roots(text: str) -> set[str]:
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return set()
-    roots: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            roots |= {alias.name.split(".")[0] for alias in node.names}
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            roots.add(node.module.split(".")[0])
-    return roots
-
-
-def _surface_texts(base: Path) -> dict[str, Optional[str]]:
-    return {surface_id: _read_source(base, relative) for surface_id, relative, _ in SURFACE_SOURCES}
+def _path_set(routes: Iterable[Mapping[str, Any]], method: Optional[str] = None) -> set[str]:
+    return {
+        str(row["path"])
+        for row in routes
+        if method is None or row.get("method") == method
+    }
 
 
 def _build_invariants(
@@ -440,13 +682,157 @@ def _build_invariants(
     missing = sorted(surface_id for surface_id, text in texts.items() if text is None)
     invariants.append(
         _invariant(
-            "surfaces.sources_available",
+            "inventory.sources_available",
             not missing,
-            "all declared surface sources are readable"
+            "all six declared surface sources are readable"
             if not missing
             else "unreadable surface sources: " + ", ".join(missing),
             evidence="icarus_engine/federation_index.py:SURFACE_SOURCES",
             gap_owner="federation",
+        )
+    )
+
+    gateway = surfaces.get("mobile-gateway", {})
+    gateway_contract = gateway.get("contract", {})
+    expected = EXPECTED_INVENTORY["mobile-gateway"]
+    gateway_get = sorted(gateway_contract.get("get_paths") or [])
+    gateway_post = sorted(gateway_contract.get("post_paths") or [])
+    invariants.append(
+        _invariant(
+            "inventory.mobile_gateway_routes",
+            gateway_get == list(expected["get_paths"])
+            and gateway_post == list(expected["post_paths"]),
+            f"GET {gateway_get} / POST {gateway_post}",
+            evidence="icarus_mobile_gateway/server.py",
+            gap_owner="mobile-gateway",
+        )
+    )
+
+    upstream = surfaces.get("mobile-gateway-upstream", {}).get("contract", {})
+    expected_upstream = EXPECTED_INVENTORY["mobile-gateway-upstream"]
+    upstream_ok = (
+        upstream.get("static_routes") == expected_upstream["static_routes"]
+        and upstream.get("prefix_routes") == expected_upstream["prefix_routes"]
+        and tuple(upstream.get("post_routes") or ()) == expected_upstream["post_routes"]
+        and upstream.get("post_targets") == expected_upstream["post_targets"]
+    )
+    invariants.append(
+        _invariant(
+            "inventory.mobile_gateway_upstream",
+            upstream_ok,
+            f"{upstream.get('static_routes')} static / {upstream.get('prefix_routes')} prefix / "
+            f"POST targets {sorted((upstream.get('post_targets') or {}))}",
+            evidence="icarus_mobile_gateway/proxy.py",
+            gap_owner="mobile-gateway",
+        )
+    )
+
+    edge_paths = sorted(_path_set(surfaces.get("hosted-edge", {}).get("routes", [])))
+    invariants.append(
+        _invariant(
+            "inventory.hosted_edge_routes",
+            edge_paths == list(EXPECTED_INVENTORY["hosted-edge"]["paths"]),
+            f"edge paths: {edge_paths}",
+            evidence="app.py",
+            gap_owner="hosted-edge",
+        )
+    )
+
+    bridge_paths = _path_set(surfaces.get("paper-bridge", {}).get("routes", []))
+    missing_bridge = sorted(
+        set(EXPECTED_INVENTORY["paper-bridge"]["required_paths"]) - bridge_paths
+    )
+    invariants.append(
+        _invariant(
+            "inventory.paper_bridge_routes",
+            not missing_bridge,
+            f"{len(bridge_paths)} bridge paths; required present"
+            if not missing_bridge
+            else "missing bridge paths: " + ", ".join(missing_bridge),
+            evidence="icarus_bridge/webhook.py",
+            gap_owner="paper-bridge",
+        )
+    )
+
+    mcp = surfaces.get("bridge-mcp", {})
+    mcp_contract = mcp.get("contract", {})
+    tool_paths = _path_set(mcp.get("routes", []))
+    tool_count = int(mcp_contract.get("tool_count") or 0)
+    invariants.append(
+        _invariant(
+            "inventory.bridge_mcp_tools",
+            tool_count >= int(EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"])
+            and len(tool_paths) == tool_count,
+            f"{tool_count} unique MCP tools (minimum "
+            f"{EXPECTED_INVENTORY['bridge-mcp']['minimum_tools']})",
+            evidence="icarus_bridge/mcp_server.py",
+            gap_owner="bridge-mcp",
+        )
+    )
+
+    engine_paths = _path_set(surfaces.get("local-engine", {}).get("routes", []))
+    engine_exact = {path for path in engine_paths if not path.endswith("*")}
+    engine_prefixes = tuple(path[:-1] for path in engine_paths if path.endswith("*"))
+    required_engine = set(EXPECTED_INVENTORY["local-engine"]["required_paths"])
+    invariants.append(
+        _invariant(
+            "inventory.local_engine_routes",
+            len(engine_paths) >= int(EXPECTED_INVENTORY["local-engine"]["minimum_routes"])
+            and required_engine <= engine_exact,
+            f"{len(engine_paths)} dispatched paths; "
+            f"{len(required_engine & engine_exact)}/{len(required_engine)} required present",
+            evidence="icarus_engine/server.py",
+            gap_owner="local-engine",
+        )
+    )
+
+    node_ids = {str(node["id"]) for node in mesh.get("nodes") or []}
+    lane_ids = {str(lane["id"]) for lane in mesh.get("lanes") or []}
+    mesh_expected = EXPECTED_INVENTORY["federation"]
+    invariants.append(
+        _invariant(
+            "inventory.federation_mesh",
+            node_ids == set(mesh_expected["nodes"]) and lane_ids == set(mesh_expected["lanes"]),
+            f"{len(node_ids)} nodes, {len(lane_ids)} lanes; expected "
+            f"{len(mesh_expected['nodes'])}/{len(mesh_expected['lanes'])}",
+            evidence="integration/ICARUS_MESH.json",
+            gap_owner="federation",
+        )
+    )
+
+    upstream_targets = list(upstream.get("upstream_targets") or [])
+    unresolved = []
+    for target in upstream_targets:
+        bare = target[:-1] if target.endswith("*") else target
+        if bare in engine_exact or any(bare.startswith(prefix) for prefix in engine_prefixes):
+            continue
+        unresolved.append(target)
+    invariants.append(
+        _invariant(
+            "gateway.upstream_parity",
+            bool(upstream_targets) and not unresolved,
+            f"{len(upstream_targets)} upstream targets resolved against engine dispatch"
+            if upstream_targets and not unresolved
+            else "unresolved gateway upstreams: " + ", ".join(unresolved or ["<none declared>"]),
+            evidence="icarus_mobile_gateway/proxy.py -> icarus_engine/server.py",
+            gap_owner="mobile-gateway",
+        )
+    )
+
+    trade_mutations = sorted(
+        path
+        for path in gateway_post
+        if any(word in path.casefold() for word in MUTATION_WORDS)
+    )
+    invariants.append(
+        _invariant(
+            "gateway.no_trade_mutations",
+            not trade_mutations,
+            "public gateway mutations are pairing/session/notifications/backtest only"
+            if not trade_mutations
+            else "gateway exposes trade-like mutations: " + ", ".join(trade_mutations),
+            evidence="icarus_mobile_gateway/server.py",
+            gap_owner="mobile-gateway",
         )
     )
 
@@ -464,73 +850,25 @@ def _build_invariants(
         )
     )
 
-    edge_text = texts.get("hosted-edge") or ""
-    edge_authority_false = (
-        '"execution_authorized": False' in edge_text
-        and '"production_decision_authorized": False' in edge_text
-    )
+    edge_authority = _false_authority_keys(texts.get("hosted-edge") or "")
     invariants.append(
         _invariant(
             "edge.authority_flags_false",
-            edge_authority_false,
+            {"execution_authorized", "production_decision_authorized"} <= edge_authority,
             "edge declares execution_authorized=false and production_decision_authorized=false"
-            if edge_authority_false
+            if {"execution_authorized", "production_decision_authorized"} <= edge_authority
             else "edge authority flags are missing or not literal false",
             evidence="app.py:AUTHORITY",
             gap_owner="hosted-edge",
         )
     )
 
-    gateway = surfaces.get("mobile-gateway", {})
-    gateway_contract = gateway.get("contract", {})
-    post_routes = list(gateway_contract.get("post_routes") or [])
-    allowed_posts = {"/v1/backtest"}
-    invariants.append(
-        _invariant(
-            "gateway.trade_mutations_blocked",
-            bool(post_routes) and set(post_routes) <= allowed_posts,
-            f"gateway POST routes: {post_routes}" if post_routes else "no gateway POST routes discovered",
-            evidence="icarus_mobile_gateway/proxy.py",
-            gap_owner="mobile-gateway",
-        )
-    )
-
-    engine_paths = {
-        row["path"]
-        for row in surfaces.get("local-engine", {}).get("routes", [])
-        if not str(row["path"]).endswith("*")
-    }
-    engine_prefixes = tuple(
-        str(row["path"])[:-1]
-        for row in surfaces.get("local-engine", {}).get("routes", [])
-        if str(row["path"]).endswith("*")
-    )
-    upstream_targets = list(gateway_contract.get("upstream_targets") or [])
-    unresolved = []
-    for target in upstream_targets:
-        bare = target[:-1] if target.endswith("*") else target
-        if bare in engine_paths:
-            continue
-        if any(bare.startswith(prefix) for prefix in engine_prefixes):
-            continue
-        unresolved.append(target)
-    invariants.append(
-        _invariant(
-            "gateway.upstream_parity",
-            bool(upstream_targets) and not unresolved,
-            f"{len(upstream_targets)} upstream targets resolved against the engine"
-            if upstream_targets and not unresolved
-            else "unresolved gateway upstream targets: " + ", ".join(unresolved or ["<none declared>"]),
-            evidence="icarus_mobile_gateway/proxy.py -> icarus_engine/server.py",
-            gap_owner="mobile-gateway",
-        )
-    )
-
     bridge_text = texts.get("paper-bridge") or ""
-    bridge_routes = list(surfaces.get("paper-bridge", {}).get("routes", []))
-    bridge_post = [row for row in bridge_routes if row.get("method") == "POST"]
+    bridge_post = _path_set(
+        [row for row in surfaces.get("paper-bridge", {}).get("routes", []) if row.get("method") == "POST"]
+    )
     webhook_guarded = (
-        "/webhook" in {row["path"] for row in bridge_post}
+        "/webhook" in bridge_post
         and "webhook_secret" in bridge_text
         and "expected_secret=cfg.webhook_secret" in bridge_text
     )
@@ -543,6 +881,24 @@ def _build_invariants(
             else "paper bridge webhook route or webhook-secret validation is missing",
             evidence="icarus_bridge/webhook.py",
             gap_owner="paper-bridge",
+        )
+    )
+
+    mcp_text = texts.get("bridge-mcp") or ""
+    engine_posts = list(mcp_contract.get("engine_posts") or [])
+    bridge_posts = list(mcp_contract.get("bridge_posts") or [])
+    admin_ok = all(path.startswith("/admin/") for path in engine_posts + bridge_posts)
+    token_ok = "ENGINE_TOKEN" in mcp_text and "Authorization" in mcp_text
+    invariants.append(
+        _invariant(
+            "bridge_mcp.admin_authenticated",
+            bool(mcp_contract.get("tool_count")) and admin_ok and token_ok,
+            f"{len(engine_posts)} engine mutations and {len(bridge_posts)} bridge mutations, "
+            "all under /admin/ with bearer credentials"
+            if bool(mcp_contract.get("tool_count")) and admin_ok and token_ok
+            else "MCP mutation targets or bearer credential wiring are not admin-scoped",
+            evidence="icarus_bridge/mcp_server.py",
+            gap_owner="bridge-mcp",
         )
     )
 
@@ -563,7 +919,7 @@ def _build_invariants(
     invariants.append(
         _invariant(
             "assets.capability_graph_complete",
-            roots == 32 and qualified > 0,
+            roots == int(EXPECTED_INVENTORY["assets"]["futures_roots"]) and qualified > 0,
             f"{roots} futures roots indexed, {qualified} structurally execution-qualified",
             evidence="icarus_engine/futures_catalog.py",
             gap_owner="assets",
@@ -583,16 +939,17 @@ def _build_invariants(
         )
     )
 
-    nodes = list(mesh.get("nodes") or [])
     cross_repo = [
-        node["id"] for node in nodes if node.get("cross_repository_execution_authorized") is True
+        node["id"]
+        for node in mesh.get("nodes") or []
+        if node.get("cross_repository_execution_authorized") is True
     ]
     invariants.append(
         _invariant(
             "federation.execution_stays_local",
-            bool(nodes) and not cross_repo,
-            f"{len(nodes)} federation nodes, none carry cross-repository execution authority"
-            if nodes and not cross_repo
+            bool(mesh.get("nodes")) and not cross_repo,
+            f"{len(mesh.get('nodes') or [])} federation nodes, none carry cross-repository execution authority"
+            if mesh.get("nodes") and not cross_repo
             else "cross-repository execution claimed by: " + ", ".join(cross_repo or ["<no mesh nodes>"]),
             evidence="integration/ICARUS_MESH.json",
             gap_owner="federation",
@@ -604,16 +961,16 @@ def _build_invariants(
     monotonic = bool(lanes) and all(
         later >= earlier for earlier, later in zip(lane_ranks, lane_ranks[1:])
     )
-    release_gated = all(
-        lane.get("requires_explicit_owner_authorization") is True
-        for lane in lanes
-        if lane.get("max_authority") == "RELEASE"
+    release = [lane for lane in lanes if lane.get("max_authority") == "RELEASE"]
+    release_gated = bool(release) and all(
+        lane.get("requires_explicit_owner_authorization") is True for lane in release
     )
     invariants.append(
         _invariant(
             "federation.authority_monotonic",
             monotonic and release_gated,
-            f"{len(lanes)} lanes ordered non-decreasing by authority; release lane explicitly gated"
+            f"{len(lanes)} lanes ordered non-decreasing by authority; "
+            f"{len(release)} release lane(s) explicitly owner-gated"
             if monotonic and release_gated
             else "federation lanes increase out of order or release is not owner-gated",
             evidence="integration/ICARUS_MESH.json",
@@ -621,7 +978,26 @@ def _build_invariants(
         )
     )
 
-    isolated_planes = ("hosted-edge", "mobile-gateway")
+    true_flags = sorted(
+        relative
+        for surface_id, relative, _ in SURFACE_SOURCES
+        if (texts.get(surface_id) or "")
+        and _true_authority_literals(texts.get(surface_id) or "")
+    )
+    invariants.append(
+        _invariant(
+            "authority.no_true_execution_literals",
+            not true_flags,
+            f"AST-scanned {len([text for text in texts.values() if text])} surface sources; "
+            "no literal True execution authority"
+            if not true_flags
+            else "literal True execution authority in: " + ", ".join(true_flags),
+            evidence="surface sources",
+            gap_owner="authority",
+        )
+    )
+
+    isolated = ("hosted-edge", "mobile-gateway", "mobile-gateway-upstream")
     execution_imports = {
         "icarus_bridge",
         "icarus_engine",
@@ -631,35 +1007,17 @@ def _build_invariants(
     }
     reachable = sorted(
         surface_id
-        for surface_id in isolated_planes
+        for surface_id in isolated
         if _import_roots(texts.get(surface_id) or "") & execution_imports
     )
     invariants.append(
         _invariant(
             "transport.no_execution_imports",
             not reachable,
-            "hosted edge and mobile gateway import no broker or runtime execution modules"
+            "hosted edge and both gateway planes import no broker or runtime execution modules"
             if not reachable
             else "execution modules imported by: " + ", ".join(reachable),
-            evidence="app.py, icarus_mobile_gateway/proxy.py",
-            gap_owner="authority",
-        )
-    )
-
-    surface_texts = [text for text in texts.values() if text]
-    true_flags = sorted(
-        relative
-        for surface_id, relative, _ in SURFACE_SOURCES
-        if (texts.get(surface_id) or "") and _TRUE_EXECUTION.search(texts[surface_id] or "")
-    )
-    invariants.append(
-        _invariant(
-            "authority.no_true_execution_literals",
-            not true_flags,
-            f"scanned {len(surface_texts)} surface sources; no literal True execution authority"
-            if not true_flags
-            else "literal True execution authority in: " + ", ".join(true_flags),
-            evidence="surface sources",
+            evidence="app.py, icarus_mobile_gateway/server.py, icarus_mobile_gateway/proxy.py",
             gap_owner="authority",
         )
     )
@@ -700,7 +1058,8 @@ def _evidence_requirements() -> list[dict[str, str]]:
 def build_federation_index(*, root: Optional[str | Path] = None) -> dict[str, Any]:
     """Compile the whole-federation capability index. Deterministic, read-only."""
     base = Path(root).resolve() if root is not None else Path(__file__).resolve().parent.parent
-    texts = _surface_texts(base)
+    texts = {surface_id: _read_source(base, relative) for surface_id, relative, _ in SURFACE_SOURCES}
+
     surfaces: dict[str, Any] = {}
     for surface_id, relative, kind in SURFACE_SOURCES:
         text = texts.get(surface_id)
@@ -716,11 +1075,9 @@ def build_federation_index(*, root: Optional[str | Path] = None) -> dict[str, An
             "contract": contract,
         }
 
-    assets = _system_assets()
+    assets = _assets()
     mesh = _federation_mesh(base)
-    invariants = _build_invariants(
-        texts=texts, surfaces=surfaces, assets=assets, mesh=mesh
-    )
+    invariants = _build_invariants(texts=texts, surfaces=surfaces, assets=assets, mesh=mesh)
     failures = [row for row in invariants if not row["ok"]]
     gaps = [
         {
@@ -732,7 +1089,6 @@ def build_federation_index(*, root: Optional[str | Path] = None) -> dict[str, An
         for row in failures
     ]
 
-    route_total = sum(surface["route_count"] for surface in surfaces.values())
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "repository": REPOSITORY,
@@ -757,10 +1113,11 @@ def build_federation_index(*, root: Optional[str | Path] = None) -> dict[str, An
         "counts": {
             "surfaces": len(surfaces),
             "surfaces_available": sum(1 for surface in surfaces.values() if surface["available"]),
-            "routes": route_total,
+            "routes": sum(surface["route_count"] for surface in surfaces.values()),
             "mutation_capable_routes": sum(
                 surface["mutation_route_count"] for surface in surfaces.values()
             ),
+            "mcp_tools": int(surfaces["bridge-mcp"]["contract"].get("tool_count") or 0),
             "federation_nodes": len(mesh.get("nodes") or []),
             "federation_lanes": len(mesh.get("lanes") or []),
             "futures_roots": int(assets["counts"].get("futures_roots", 0)),
@@ -780,8 +1137,7 @@ def federation_index_violations(index: Mapping[str, Any]) -> list[str]:
     violations: list[str] = []
     integrity = index.get("integrity")
     expected = integrity.get("sha256") if isinstance(integrity, dict) else None
-    actual = federation_index_sha256(index)
-    if not expected or expected != actual:
+    if not expected or expected != federation_index_sha256(index):
         violations.append("integrity digest does not match the payload")
     for row in index.get("invariants") or []:
         if not isinstance(row, dict) or row.get("ok") is not True:
@@ -824,10 +1180,10 @@ def federation_index_markdown(index: Optional[Mapping[str, Any]] = None) -> str:
             "",
             "## Asset graph",
             "",
-            f"Futures roots: {assets.get('futures_roots', 0)} · "
-            f"runtime admitted: {assets.get('runtime_admitted', 0)} · "
-            f"structurally execution-qualified: {assets.get('structural_execution_qualified', 0)} · "
-            f"broker-paper tradeable: {assets.get('broker_paper_tradeable', 0)} · "
+            f"Futures roots: {assets.get('futures_roots', 0)} | "
+            f"runtime admitted: {assets.get('runtime_admitted', 0)} | "
+            f"structurally execution-qualified: {assets.get('structural_execution_qualified', 0)} | "
+            f"broker-paper tradeable: {assets.get('broker_paper_tradeable', 0)} | "
             f"live tradeable: {assets.get('live_tradeable', 0)}",
         ]
     )
@@ -854,10 +1210,20 @@ def federation_index_markdown(index: Optional[Mapping[str, Any]] = None) -> str:
 
     lines.extend(["", "## Evidence still required", ""])
     for item in data["evidence_requirements"]:
-        lines.append(f"- **{item['id']}** — {item['requirement']} (`{item['evidence_path']}`)")
+        lines.append(f"- **{item['id']}** - {item['requirement']} (`{item['evidence_path']}`)")
 
     lines.extend(["", f"Integrity SHA-256: `{data['integrity']['sha256']}`", ""])
     return "\n".join(lines)
+
+
+def _write_stdout(rendered: str) -> None:
+    stream = sys.stdout
+    encoding = (getattr(stream, "encoding", None) or "").lower().replace("_", "-")
+    if encoding not in {"utf-8", "utf8"} and hasattr(stream, "buffer"):
+        stream.buffer.write(rendered.encode("utf-8"))
+        stream.buffer.flush()
+    else:
+        stream.write(rendered)
 
 
 def main(argv: Optional[Iterable[str]] = None) -> int:
@@ -865,22 +1231,20 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         prog="python -m icarus_engine.federation_index",
         description="Compile the deterministic whole-federation capability index.",
     )
-    parser.add_argument("--json", action="store_true", help="emit canonical JSON")
-    parser.add_argument("--markdown", action="store_true", help="emit the Markdown projection")
+    projection = parser.add_mutually_exclusive_group()
+    projection.add_argument("--json", action="store_true", help="emit canonical JSON (default)")
+    projection.add_argument("--markdown", action="store_true", help="emit the Markdown projection")
     parser.add_argument("--check", action="store_true", help="exit 1 on drift or integrity failure")
     parser.add_argument("--output", help="write the selected projection to a file")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     index = build_federation_index()
-    if args.markdown:
-        rendered = federation_index_markdown(index)
-    else:
-        rendered = federation_index_json(index)
+    rendered = federation_index_markdown(index) if args.markdown else federation_index_json(index)
 
     if args.output:
         Path(args.output).write_text(rendered, encoding="utf-8")
     else:
-        sys.stdout.write(rendered)
+        _write_stdout(rendered)
 
     if args.check:
         violations = federation_index_violations(index)
@@ -890,7 +1254,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             return 1
         sys.stderr.write(
             f"federation index conformant: {index['counts']['surfaces']} surfaces, "
-            f"{index['counts']['routes']} routes, {index['counts']['invariants']} invariants\n"
+            f"{index['counts']['routes']} routes, {index['counts']['mcp_tools']} MCP tools, "
+            f"{index['counts']['invariants']} invariants\n"
         )
     return 0
 

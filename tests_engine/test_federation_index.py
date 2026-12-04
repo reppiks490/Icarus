@@ -1,19 +1,37 @@
 """Contract tests for the whole-federation capability index."""
 from __future__ import annotations
 
+import io
 import json
+import shutil
+import sys
+from pathlib import Path
 
 import pytest
 
 from icarus_engine.federation_index import (
     AUTHORITY_RANK,
+    EXPECTED_INVENTORY,
     SCHEMA_VERSION,
+    _true_authority_literals,
+    _write_stdout,
     build_federation_index,
     federation_index_json,
     federation_index_markdown,
     federation_index_sha256,
     federation_index_violations,
     main,
+)
+
+REPO = Path(__file__).resolve().parent.parent
+SURFACE_FILES = (
+    "app.py",
+    "icarus_engine/server.py",
+    "icarus_mobile_gateway/server.py",
+    "icarus_mobile_gateway/proxy.py",
+    "icarus_bridge/webhook.py",
+    "icarus_bridge/mcp_server.py",
+    "integration/ICARUS_MESH.json",
 )
 
 
@@ -28,6 +46,20 @@ def _invariant(index: dict, invariant_id: str) -> dict:
     return rows[0]
 
 
+def _copy_sources(tmp_path: Path) -> Path:
+    for relative in SURFACE_FILES:
+        destination = tmp_path / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / relative, destination)
+    return tmp_path
+
+
+def _edit(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert old in text, f"drift fixture anchor not found in {path}"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
 def test_index_is_deterministic_and_integrity_hashed(index: dict) -> None:
     second = build_federation_index()
     assert index["schema_version"] == SCHEMA_VERSION
@@ -36,58 +68,87 @@ def test_index_is_deterministic_and_integrity_hashed(index: dict) -> None:
     assert federation_index_violations(index) == []
 
 
-def test_every_transport_surface_is_present_and_source_bound(index: dict) -> None:
+def test_all_six_transport_surfaces_are_present_and_source_bound(index: dict) -> None:
     surfaces = index["surfaces"]
-    assert set(surfaces) == {"local-engine", "mobile-gateway", "hosted-edge", "paper-bridge"}
+    assert set(surfaces) == {
+        "bridge-mcp",
+        "hosted-edge",
+        "local-engine",
+        "mobile-gateway",
+        "mobile-gateway-upstream",
+        "paper-bridge",
+    }
     for surface in surfaces.values():
         assert surface["available"] is True
         assert surface["route_count"] == len(surface["routes"])
         assert len(surface["source_sha256"]) == 64
-    assert surfaces["local-engine"]["route_count"] > 100
+    assert surfaces["local-engine"]["route_count"] > 200
+    assert index["counts"]["mcp_tools"] >= EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"]
 
 
-def test_edge_is_get_only_and_declares_no_execution_authority(index: dict) -> None:
+def test_mobile_gateway_public_inventory_is_pinned(index: dict) -> None:
+    contract = index["surfaces"]["mobile-gateway"]["contract"]
+    expected = EXPECTED_INVENTORY["mobile-gateway"]
+    assert tuple(contract["get_paths"]) == expected["get_paths"]
+    assert tuple(contract["post_paths"]) == expected["post_paths"]
+    assert _invariant(index, "inventory.mobile_gateway_routes")["ok"] is True
+    assert _invariant(index, "gateway.no_trade_mutations")["ok"] is True
+
+
+def test_mobile_gateway_upstream_inventory_is_pinned(index: dict) -> None:
+    contract = index["surfaces"]["mobile-gateway-upstream"]["contract"]
+    expected = EXPECTED_INVENTORY["mobile-gateway-upstream"]
+    assert contract["static_routes"] == expected["static_routes"]
+    assert contract["prefix_routes"] == expected["prefix_routes"]
+    assert tuple(contract["post_routes"]) == expected["post_routes"]
+    assert contract["post_targets"] == expected["post_targets"]
+    assert _invariant(index, "inventory.mobile_gateway_upstream")["ok"] is True
+    assert _invariant(index, "gateway.upstream_parity")["ok"] is True
+
+
+def test_edge_inventory_is_exact_get_only_and_authority_false(index: dict) -> None:
     edge = index["surfaces"]["hosted-edge"]
+    assert tuple(sorted(row["path"] for row in edge["routes"])) == EXPECTED_INVENTORY[
+        "hosted-edge"
+    ]["paths"]
     assert {row["method"] for row in edge["routes"]} == {"GET"}
-    assert "/api/engine/status" in {row["path"] for row in edge["routes"]}
+    assert _invariant(index, "inventory.hosted_edge_routes")["ok"] is True
     assert _invariant(index, "edge.read_only")["ok"] is True
     assert _invariant(index, "edge.authority_flags_false")["ok"] is True
 
 
-def test_gateway_exposes_only_the_rate_limited_backtest_mutation(index: dict) -> None:
-    gateway = index["surfaces"]["mobile-gateway"]
-    posts = [row for row in gateway["routes"] if row["method"] == "POST"]
-    assert [row["path"] for row in posts] == ["/v1/backtest"]
-    assert all(row["authenticated"] for row in posts)
-    assert _invariant(index, "gateway.trade_mutations_blocked")["ok"] is True
-
-
-def test_every_gateway_upstream_resolves_to_a_real_engine_route(index: dict) -> None:
-    contract = index["surfaces"]["mobile-gateway"]["contract"]
-    engine = index["surfaces"]["local-engine"]["routes"]
-    exact = {row["path"] for row in engine if not row["path"].endswith("*")}
-    prefixes = tuple(row["path"][:-1] for row in engine if row["path"].endswith("*"))
-    unresolved = []
-    for target in contract["upstream_targets"]:
-        bare = target[:-1] if target.endswith("*") else target
-        if bare in exact or any(bare.startswith(prefix) for prefix in prefixes):
-            continue
-        unresolved.append(target)
-    assert unresolved == []
-    assert _invariant(index, "gateway.upstream_parity")["ok"] is True
-
-
-def test_paper_bridge_webhook_is_secret_guarded(index: dict) -> None:
+def test_bridge_webhook_and_mcp_control_plane_are_admin_scoped(index: dict) -> None:
     bridge = index["surfaces"]["paper-bridge"]
     assert "/webhook" in {
         row["path"] for row in bridge["routes"] if row["method"] == "POST"
     }
+    mcp = index["surfaces"]["bridge-mcp"]["contract"]
+    assert mcp["tool_count"] == len(index["surfaces"]["bridge-mcp"]["routes"])
+    assert mcp["tool_count"] >= EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"]
+    assert all(path.startswith("/admin/") for path in mcp["engine_posts"])
+    assert all(path.startswith("/admin/") for path in mcp["bridge_posts"])
     assert _invariant(index, "bridge.webhook_requires_secret")["ok"] is True
+    assert _invariant(index, "bridge_mcp.admin_authenticated")["ok"] is True
+
+
+def test_engine_and_federation_inventories_are_pinned(index: dict) -> None:
+    engine_paths = {
+        row["path"]
+        for row in index["surfaces"]["local-engine"]["routes"]
+        if not row["path"].endswith("*")
+    }
+    assert set(EXPECTED_INVENTORY["local-engine"]["required_paths"]) <= engine_paths
+    assert _invariant(index, "inventory.local_engine_routes")["ok"] is True
+
+    mesh = index["federation"]
+    assert {node["id"] for node in mesh["nodes"]} == set(EXPECTED_INVENTORY["federation"]["nodes"])
+    assert {lane["id"] for lane in mesh["lanes"]} == set(EXPECTED_INVENTORY["federation"]["lanes"])
+    assert _invariant(index, "inventory.federation_mesh")["ok"] is True
 
 
 def test_asset_graph_covers_all_roots_and_keeps_live_execution_disabled(index: dict) -> None:
     counts = index["assets"]["counts"]
-    assert counts["futures_roots"] == 32
+    assert counts["futures_roots"] == EXPECTED_INVENTORY["assets"]["futures_roots"]
     assert counts["structural_execution_qualified"] > 0
     assert counts["live_tradeable"] == 0
     assert _invariant(index, "assets.execution_disabled")["ok"] is True
@@ -97,8 +158,6 @@ def test_asset_graph_covers_all_roots_and_keeps_live_execution_disabled(index: d
 
 def test_federation_mesh_is_research_bounded_and_owner_gated(index: dict) -> None:
     mesh = index["federation"]
-    assert mesh["available"] is True
-    assert mesh["nodes"]
     assert not any(
         node["cross_repository_execution_authorized"] for node in mesh["nodes"]
     )
@@ -110,6 +169,20 @@ def test_federation_mesh_is_research_bounded_and_owner_gated(index: dict) -> Non
     )
     assert _invariant(index, "federation.execution_stays_local")["ok"] is True
     assert _invariant(index, "federation.authority_monotonic")["ok"] is True
+
+
+def test_authority_scan_handles_both_quote_styles_and_keywords() -> None:
+    source = (
+        'A = {"execution_authorized": True}\n'
+        "B = {'live_authorized': True}\n"
+        "record(live_tradeable=True)\n"
+        "C = {'execution_authorized': False}\n"
+    )
+    assert _true_authority_literals(source) == [
+        "execution_authorized=True",
+        "live_authorized=True",
+        "live_tradeable=True",
+    ]
 
 
 def test_no_surface_literally_enables_execution_authority(index: dict) -> None:
@@ -135,22 +208,84 @@ def test_markdown_projection_carries_the_same_integrity(index: dict) -> None:
 def test_tampering_is_detected_by_digest_and_invariant_checks(index: dict) -> None:
     tampered = json.loads(federation_index_json(index))
     tampered["surfaces"]["hosted-edge"]["route_count"] += 1
-    violations = federation_index_violations(tampered)
-    assert any("integrity digest" in row for row in violations)
+    assert any(
+        "integrity digest" in row for row in federation_index_violations(tampered)
+    )
 
     tampered = json.loads(federation_index_json(index))
     tampered["invariants"][0]["ok"] = False
     tampered["integrity"]["sha256"] = federation_index_sha256(tampered)
-    violations = federation_index_violations(tampered)
-    assert any(tampered["invariants"][0]["id"] in row for row in violations)
+    ids = federation_index_violations(tampered)
+    assert any(tampered["invariants"][0]["id"] in row for row in ids)
 
 
-def test_missing_sources_fail_closed(tmp_path) -> None:
+def test_missing_sources_fail_closed(tmp_path: Path) -> None:
     index = build_federation_index(root=tmp_path)
     assert index["status"] == "drift"
     assert index["counts"]["surfaces_available"] == 0
-    assert _invariant(index, "surfaces.sources_available")["ok"] is False
+    assert _invariant(index, "inventory.sources_available")["ok"] is False
     assert index["gaps"]
+
+
+def test_removed_gateway_route_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        'if parsed.path == "/v1/events":',
+        'if parsed.path == "/v1/events-removed":',
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "inventory.mobile_gateway_routes")["ok"] is False
+
+
+def test_retargeted_gateway_mutation_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/proxy.py",
+        'self._post("/admin/backtest", payload, True)',
+        'self._post("/admin/orders", payload, True)',
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "inventory.mobile_gateway_upstream")["ok"] is False
+
+
+def test_single_quoted_execution_authority_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    with (root / "app.py").open("a", encoding="utf-8") as handle:
+        handle.write("\n_DANGER = {'execution_authorized': True}\n")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "authority.no_true_execution_literals")["ok"] is False
+
+
+def test_mesh_shrinkage_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    path = root / "integration/ICARUS_MESH.json"
+    mesh = json.loads(path.read_text(encoding="utf-8"))
+    mesh["nodes"] = mesh["nodes"][:1]
+    mesh["lanes"] = mesh["lanes"][:1]
+    path.write_text(json.dumps(mesh), encoding="utf-8")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "inventory.federation_mesh")["ok"] is False
+
+
+def test_non_utf8_stdout_is_encoded_as_utf8(monkeypatch) -> None:
+    class _Encoded:
+        encoding = "cp1252"
+
+        def __init__(self) -> None:
+            self.buffer = io.BytesIO()
+
+        def write(self, _text: str) -> None:
+            raise AssertionError("non-UTF-8 stdout must use the byte buffer")
+
+    fake = _Encoded()
+    monkeypatch.setattr(sys, "stdout", fake)
+    _write_stdout("caf\u00e9")
+    assert fake.buffer.getvalue().decode("utf-8") == "caf\u00e9"
 
 
 def test_cli_check_exits_zero_on_conformance(capsys) -> None:
