@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-loop-state-v1",
-  "generated_at_utc": "2026-12-04T02:22:00Z",
+  "generated_at_utc": "2026-12-04T02:35:00Z",
   "active_build": {
     "phase": "v2_stage1_verified",
     "status": "ready_for_stage2_plan"
@@ -14,7 +14,7 @@
     "stage1_revision": "3768a747201af4d5659a86779563cce43be5ace3",
     "review_mode": "independent_model_audit_plus_native_fallback",
     "verdict": "GO_STAGE2_PLAN",
-    "verdict_source_run": 47247889616
+    "verdict_source_run": 47250869927
   },
   "review": {
     "independent_model_audit": true,
@@ -31,6 +31,8 @@
     "checkpoint_code_revision": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
     "verified_code_head": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
     "checkpoint_commit": "550225cb89ee537145b91d6f857b68f614a9629e",
+    "audit_fix_commit": "8e75a80752389fd8346050ec0ca43eeaf80ce593",
+    "final_checkpoint_head": "8e75a80752389fd8346050ec0ca43eeaf80ce593",
     "head_note": "audited_stage1_revision is the Stage 1 code base; verified_code_head is the CI-verified code head; checkpoint_commit first contained this audit and state."
   },
   "environment": {
@@ -94,6 +96,19 @@
           "3.12": {"id": 144755737198, "conclusion": "success"},
           "3.13": {"id": 144755737477, "conclusion": "success"}
         }
+      },
+      {
+        "run_id": 47250869927,
+        "head": "8e75a80752389fd8346050ec0ca43eeaf80ce593",
+        "status": "completed",
+        "conclusion": "success",
+        "cause": "final test-only head; all four jobs passed the focused OMNIVISION step and the full tests_engine suite with --durations=20",
+        "jobs": {
+          "3.10": {"id": 144765945647, "conclusion": "success"},
+          "3.11": {"id": 144765945211, "conclusion": "success"},
+          "3.12": {"id": 144765945866, "conclusion": "success"},
+          "3.13": {"id": 144765945511, "conclusion": "success"}
+        }
       }
     ]
   },
@@ -145,7 +160,7 @@
     },
     "full_suite": {
       "command": "python -m pytest tests_engine -q --durations=20",
-      "result": "success in CI run 47247889616 on Python 3.10/3.11/3.12/3.13 (focused and full suite)",
+      "result": "success in CI run 47247889616 (production head) and 47250869927 (final test-only head) on Python 3.10/3.11/3.12/3.13 (focused and full suite)",
       "runtime_seconds_by_python": {
         "3.10": 730.6,
         "3.11": 547.3,

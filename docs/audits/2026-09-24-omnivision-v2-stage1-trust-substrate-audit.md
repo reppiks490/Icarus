@@ -2,7 +2,7 @@
 
 **Status:** audit complete · **Plan:** `docs/superpowers/plans/2026-09-24-omnivision-v2-stage1-trust-substrate.md` (Task 9)
 **Audited code head:** `3768a747` (Stage 1 production modules unchanged through `4e69d1d8`; the checkpoint also fixes a non-Stage-1 Python 3.10 timestamp parser; see §2.1)
-**Verdict:** `GO_STAGE2_PLAN` — run `47247889616` passed all four Python versions; see §9.
+**Verdict:** `GO_STAGE2_PLAN` — runs `47247889616` and `47250869927` passed all four Python versions; see §9.
 
 No provider was called. No execution authority was created. `execution_authorized=false` holds for
 every research artifact in scope and is enforced in the data model, not by convention.
@@ -78,6 +78,7 @@ literal "no diff in `icarus_bridge`".
 | `47226702229` | `2973c274` | failure | failure | failure | failure |
 | `47244386927` | `14758593` | failure | cancelled | success | success |
 | `47247889616` | `4e69d1d8` | success | success | success | success |
+| `47250869927` | `8e75a807` | success | success | success | success |
 
 Run `47226410016` failed for one reason only, and it is not Stage 1: the job installed `.[dev]`, so
 the full-suite step could not collect eight gateway/transport modules (`ModuleNotFoundError:
@@ -108,7 +109,9 @@ types and now also matches `init=False`, so it still pins refusal rather than su
 
 Run `47247889616` then passed all four jobs at `4e69d1d8`: the focused OMNIVISION regression step
 and the full `tests_engine` suite with `--durations=20`, on Python 3.10, 3.11, 3.12 and 3.13. This is
-the final evidence head for the verdict.
+the production-code evidence head for the verdict. The final head `8e75a807` adds only audit/test
+documentation changes (parser docstring, direct parser tests, corpus refusal match) and passed the same
+matrix in `47250869927`.
 
 ---
 
@@ -290,7 +293,8 @@ The 3.11 slowest 20 (the required durations sample):
 No Stage 1 OMNIVISION test appears in the slowest 20; the slowest entry is an unrelated
 walk-forward test. The CI step uses the repository's `-q` addopts plus `-q`, so the final pass-count
 line is suppressed; the job conclusion is the pass signal, and the local focused runs supply the
-counts quoted in §2 and §3.
+counts quoted in §2 and §3. Run `47250869927` (final test-only head) also passed all four jobs; the
+table above is the production-head sample from `47247889616`.
 
 ---
 
@@ -371,8 +375,9 @@ promotion, provider adapters.
 
 `GO_STAGE2_PLAN`
 
-All four Python versions passed run `47247889616` at `4e69d1d8`: the focused OMNIVISION regression
-step and the full `tests_engine` suite with `--durations=20`. Locally, the nine capability profiles,
+All four Python versions passed run `47247889616` at `4e69d1d8`, and the final test-only head
+`8e75a807` passed again in run `47250869927`: the focused OMNIVISION regression step and the full
+`tests_engine` suite with `--durations=20`. Locally, the nine capability profiles,
 the 36-test capability module (including the validity-time-only contract), the 3 boundary tests and
 the 284-test focused suite passed. No blocking finding remains; `S1-CAP-003` is a later-stage residual
 pinned by an executable test. The next cycle may write the Stage 2 plan. It must not implement Stage 2
