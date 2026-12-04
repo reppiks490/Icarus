@@ -1,0 +1,24 @@
+name: MFFU durable readback qualification
+on:
+  push:
+    branches: [chatgpt/mffu-durable-readback-20261204]
+permissions:
+  contents: read
+jobs:
+  readback:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests_engine/test_mffu_readback_journal.py tests_engine/test_mffu_ninjatrader_bridge.py tests_engine/test_mffu_policy.py tests_engine/test_mffu_order_lifecycle.py
+      - run: python -m py_compile icarus_engine/mffu_readback_journal.py icarus_engine/mffu_ninjatrader_bridge.py icarus_engine/server.py
