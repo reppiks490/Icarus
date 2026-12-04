@@ -73,7 +73,7 @@
     el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/4d793cdd43707a78ca7959175b1a9aa93f3954b1/integration/mffu-ninjatrader/';
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/8bacaa73cf7aacff5ac95bbe5635422726882992/integration/mffu-ninjatrader/';
   for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
@@ -354,7 +354,7 @@
       const lifecycle=bridge.last_account_lifecycle_event;
       if(lifecycle) {
         const size=lifecycle.kind==='EXECUTION_UPDATE'
-          ? String(lifecycle.execution_quantity)+' filled'
+          ? String(lifecycle.execution_operation)+' · qty '+String(lifecycle.execution_quantity)
           : String(lifecycle.filled)+'/'+String(lifecycle.quantity)+' filled';
         const reference=lifecycle.execution_id||lifecycle.order_id||lifecycle.event_id;
         const details=[lifecycle.kind,lifecycle.instrument,reference,lifecycle.order_state,size,
