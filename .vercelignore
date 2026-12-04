@@ -1,0 +1,15 @@
+# The edge surface is standalone. Do not upload the local engine, state,
+# journals, history, tests, or private runtime artifacts to Vercel.
+/*
+!app.py
+!requirements.txt
+!vercel.json
+!.vercelignore
+!.python-version
+!README.md
+!LICENSE.md
+
+# Vercel's current uv installer prefers pyproject.toml over requirements.txt.
+# Keep the root package manifest out of the edge upload so requirements.txt is
+# the single, small dependency source for app.py.
+pyproject.toml
