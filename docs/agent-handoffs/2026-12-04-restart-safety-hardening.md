@@ -112,30 +112,28 @@ this handoff.
 
 ## Hosted CI and the Vercel status
 
-All GitHub Actions checks pass on head `abc05f4f` (`engine`, `engine-windows`,
-`engine-windows-python310-restart-setup`, `browser`, `contracts` Ubuntu/Windows,
-`mobile`). The Vercel status fails, and it is environmental rather than caused by
-this PR:
+All 12 GitHub Actions checks pass on the current head `c748357e` (`engine` ×2,
+`engine-windows` ×2, `engine-windows-python310-restart-setup` ×2, `browser` ×2,
+`contracts` Ubuntu/Windows, `mobile` ×2). The only red status is Vercel, and it is
+environmental rather than a judgement on this PR:
 
-- Vercel's Python runtime looks for an ASGI entrypoint at the repository root.
-  `main` has no `app.py`, `requirements.txt`, `vercel.json`, `.vercelignore` or
-  `.python-version`, and `icarus_engine/server.py` is a standard-library
-  `ThreadingHTTPServer`, not FastAPI. #518's `docs/VERCEL.md` records the
-  resulting build error, "No FastAPI entrypoint found", which occurs before the
-  build reaches this PR's files.
-- The fix is open PR #518 (`freebuff/vercel-edge`), which adds a read-only
-  FastAPI edge (`app.py`), its requirements and ignore/build config; its PR body
-  reports a successful preview deployment. `app.py` is also present on #520's
-  branch, which passes Vercel, while every reviewed PR whose tree lacks it
-  (#512, #513, #514, #516) fails.
-- Receipt for `abc05f4f`: deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`, Vercel
-  status `failure` at 2026-12-04T02:21:38Z. This PR touches no app, runtime or
-  deployment file, so the status clears when #518 (or an equivalent edge) lands
-  on `main` and Vercel rebuilds.
-- The latest head is additionally blocked by Vercel's build rate limit
-  ("Deployment rate limited — retry in 24 hours"), because every documentation
-  push to this PR starts a new preview deployment. That is a project plan quota,
-  not a build error in this branch.
+- The failure at `abc05f4f` (deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`,
+  02:21:38Z) came from building a branch whose base predates the Vercel edge.
+  `icarus_engine/server.py` is a standard-library `ThreadingHTTPServer`, not
+  FastAPI, and that tree had no root `app.py`, `requirements.txt` or
+  `vercel.json`. #518's `docs/VERCEL.md` records the resulting build error,
+  "No FastAPI entrypoint found".
+- #518 has since merged (`4849dda19f59e69dfb0dd61cbb8408154aa2a0cf`, 03:34:05Z).
+  `main` now carries `app.py`, `requirements.txt` and `vercel.json`, and main's
+  Vercel deployment succeeded at 04:35:11Z. This branch is 7 commits behind main
+  and does not include #518, so its own preview tree still lacks the entrypoint;
+  syncing main would add it.
+- The latest status on this PR is not a build failure: "Deployment rate limited —
+  retry in 24 hours". Repeated deployment attempts have exhausted the project's
+  build quota, so Vercel cannot go green here until the quota resets, even after
+  syncing main.
+- This PR touches no app, runtime or deployment file. The Vercel status is not
+  evidence about these changes and is not a correctness gate for this review.
 
 ## Owner gate state (unchanged by this work)
 
