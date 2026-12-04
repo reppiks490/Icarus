@@ -92,7 +92,8 @@ Real-data, read-only refusal on the owner PC:
 python -m icarus_engine.restart_defaults \
   --root "C:/Users/tripl/Icarus" \
   --capture-file "C:/Users/tripl/Icarus/current-nq-restart-capture.json" --verify
-# exit 1: NQ capture current-nq-restart-capture.json is 885 hours old;
+# exit 1 (observed 2026-12-04; the age grows with time):
+# NQ capture current-nq-restart-capture.json is 885 hours old;
 # captures expire after 24 hours. Capture the current Main NQ again with the
 # engine listening, then use the newer file.
 ```
@@ -104,7 +105,17 @@ python -m icarus_engine.restart_defaults --root . --capture-current --replace-li
 # error: --replace-live-capture only applies to --prepare
 ```
 
-Diff: 5 files, +352/−25, CRLF preserved, `git diff --check` clean.
+Code diff: 5 files, +352/−25, CRLF preserved, `git diff --check` clean; this PR also adds
+this handoff.
+
+## Hosted CI at handoff
+
+Draft PR #516 at `4cf5dcc0c9f7`. At handoff time: `browser`, `contracts`
+(Ubuntu and Windows), `mobile` and `engine-windows-python310-restart-setup` had
+passed; the `engine` and `engine-windows` jobs were still running; the Vercel
+deployment check was failing. This PR touches no app, runtime or deployment
+config, and Vercel preview failures are chronic in this repository, but do not
+treat the PR as green until the exact-head run completes.
 
 ## Owner gate state (unchanged by this work)
 
@@ -133,6 +144,18 @@ Diff: 5 files, +352/−25, CRLF preserved, `git diff --check` clean.
    `-pc.json` capture.
 6. Launch the candidate, require warm `/healthz`, then the rendered Main / public status /
    CC1–CC4 / Connections checks and sign-off.
+
+## Prior work in this workstream (2026-12-03)
+
+- `reppiks490/Icarus#508` — orbital command deck, merged
+  `fce203485a176895a22dc5084a5b1fda9a739696` at 2026-12-03T08:30:13Z.
+- Bus `reppiks490/icarus-owner-actions#105`, `#106`, `#107`, `#108` — PC evidence,
+  handoff and checklist chain, merged 08:56–09:16Z. Canonical evidence:
+  `coordination/handoffs/2026-12-03-pr485-pc-evidence.md`.
+- Engine heartbeat recovery observed: workflow run `47043261660` completed
+  successfully at 11:31:59Z, with peer-packet commits continuing afterwards.
+- The read-only review of #485's 149-file diff, which produced R1–R3 above, was
+  performed in this workstream; #485 itself was never edited.
 
 ## Related pull requests
 
