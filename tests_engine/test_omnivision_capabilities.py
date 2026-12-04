@@ -153,6 +153,34 @@ def test_registry_never_leaks_future_version_and_honors_expiry(tmp_path):
     assert registry.as_of(expiring.source_id, 200) == future
 
 
+def test_as_of_replays_validity_time_only_and_ignores_recorded_at(tmp_path):
+    """S1-CAP-003: as_of() is a validity-time read, not a knowledge-time read.
+
+    This pins the current contract so the gap is executable rather than prose:
+    a capability recorded at 200 but valid from 100 is replayed at 150, before
+    ICARUS could know it. Stage 2 must add a separate knowledge-time read
+    (recorded_at <= decision_at) before a decision-replay consumer uses this
+    registry; replacing this test is the signal that the semantics changed.
+    """
+    path = tmp_path / "capabilities.sqlite3"
+    registry = SourceCapabilityRegistry(path)
+    known_late = capability(version=1, valid_from=100)
+    registry.register(known_late, recorded_at=200)
+
+    connection = sqlite3.connect(path)
+    try:
+        stored = connection.execute(
+            "SELECT recorded_at FROM source_capabilities WHERE source_id=? AND version=?",
+            (known_late.source_id, known_late.version),
+        ).fetchone()
+    finally:
+        connection.close()
+    assert stored == (200,)
+
+    assert registry.as_of(known_late.source_id, 150) == known_late
+    assert registry.as_of(known_late.source_id, 99) is None
+
+
 def test_registry_preserves_review_after_without_auto_disabling(tmp_path):
     registry = SourceCapabilityRegistry(tmp_path / "capabilities.sqlite3")
     item = capability(review_after=120)

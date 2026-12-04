@@ -339,7 +339,9 @@ def test_feed_public_dataset_reference_cannot_change_provenance_after_constructi
 
 def test_receipt_authority_flags_cannot_be_promoted(tmp_path):
     dataset = _load(_source(tmp_path))
-    with pytest.raises(ValueError):
+    # Python 3.13 changed replace() to raise TypeError (not ValueError) for
+    # init=False fields; both outcomes refuse the promotion.
+    with pytest.raises((TypeError, ValueError)):
         replace(dataset.receipt, execution_authorized=True)
 
 
