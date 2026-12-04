@@ -1,23 +1,28 @@
 {
   "schema_version": "icarus-codex-handoff-v1",
-  "generated_at_utc": "2026-12-04T17:17:00Z",
+  "generated_at_utc": "2026-12-04T17:40:00Z",
   "owner": "Codebuff (Freebuff)",
   "sessions": [
     "freebuff-20261204-whole-system-certification"
   ],
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
-  "head_note": "Evidence head at generation. This manifest is published by a later documentation commit; resolve the actual branch tip with git rev-parse HEAD. Documentation-only commits after this snapshot are not self-listed.",
+  "head_note": "Evidence head at generation. Two documentation commits (6cf086d9, 3aa49548) are recorded separately; the correction commit publishing this manifest is later. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
   "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
   "parent": "bc667676fdd61b38185125a7873456b0df04df05",
   "integration_start": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
   "commit_count": 5,
-  "documentation_commit": "The commit that publishes this manifest is a later documentation commit and is not counted in commit_count.",
-  "pushed_range": "e5ef4b9f..5782ec4c",
-  "pushed_commit_count": 28,
+  "documentation_commit_count": 2,
+  "session_commit_count": 7,
+  "documentation_note": "The two documentation commits bring the pushed range to 30 through 3aa49548; the correction commit publishing this manifest is later and is not self-listed.",
+  "code_push_range": "e5ef4b9f..5782ec4c",
+  "code_push_commit_count": 28,
+  "pushed_range_at_generation": "e5ef4b9f..3aa49548",
+  "pushed_commit_count_at_generation": 30,
   "remote": "origin",
   "remote_branch": "freebuff/icarus-integration-cross-agent-handoff",
-  "remote_head_at_push": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+  "remote_head_at_code_push": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+  "remote_head_at_generation": "3aa49548cd65d877e422bf100cf24acc1fcbbe39",
   "publication_channel": "GITHUB_BRANCH_PUSHED",
   "canonical_bus_channel": "LOCAL_MIRROR_ONLY",
   "execution_authorized": false,
@@ -125,6 +130,22 @@
       "note": "Names 7e1dae47 as the certified code head; documentation/metadata only."
     }
   ],
+  "documentation_commits": [
+    {
+      "sha": "6cf086d9092db7b4d3e42e52fdac2c38dd8d36ce",
+      "short": "6cf086d9",
+      "at_utc": "2026-12-04T17:29:59Z",
+      "subject": "Document the certification pass for Codex",
+      "note": "Markdown, manifest, local HANDOFF event, and work-log pointer."
+    },
+    {
+      "sha": "3aa49548cd65d877e422bf100cf24acc1fcbbe39",
+      "short": "3aa49548",
+      "at_utc": "2026-12-04T17:39:50Z",
+      "subject": "Correct the Codex handoff evidence details",
+      "note": "Actual 14-file tail, three isolated runs, ABSENT roles, 5s attribution, session definition."
+    }
+  ],
   "verification": {
     "current_focused": [
       {
@@ -170,7 +191,7 @@
       "policy": "only transient TimeoutExpired/OSError with a valid local source is retried; deterministic source/observation inconclusives keep their identity"
     },
     "full_suite": {
-      "revision": "5782ec4c (not run); code head 7e1dae47",
+      "revision": "current branch tip (not run); code head 7e1dae47; code-push evidence head 5782ec4c",
       "status": "not rerun end-to-end",
       "last_no_maxfail_attempt": "killed externally at 93%; no pytest summary",
       "unsummarized_lines": 48,
@@ -190,14 +211,14 @@
     },
     {
       "surface": "full suite",
-      "status": "not run end-to-end at 5782ec4c/7e1dae47",
+      "status": "not run end-to-end at the current branch tip (code head 7e1dae47; code-push evidence head 5782ec4c)",
       "cause": "the prior no-maxfail attempt was killed at 93% with no summary; time/risk prevented a safe rerun"
     }
   ],
   "blockers": [
     "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; coordination records are LOCAL_MIRROR_ONLY and must be relayed by a writer with access.",
     "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
-    "The full suite was not rerun end-to-end at the final head; focused, tail, and historical evidence only.",
+    "The full suite was not rerun end-to-end at the current branch tip (code head 7e1dae47); focused, tail, and historical evidence only.",
     "The Windows symlink fixture cannot run on this host without privilege (WinError 1314).",
     "The retry regression's second attempt uses a test-only 30s window; it proves attempt identity/admission, not immunity of the public 5s ceiling.",
     "No merge authority is implied. main advanced externally from 140d08b6 to 18ba53a4; re-check heads before integration."
@@ -224,7 +245,7 @@
   ],
   "next_actions": [
     "git fetch origin and verify the remote ref and the five session commits.",
-    "Run the documented full suite at 5782ec4c (or 7e1dae47 for the code head) without --maxfail in a Python 3.10 + tzdata + Chromium environment; record the exact summary and exit status.",
+    "Run the documented full suite at the current branch tip (code head 7e1dae47; code-push evidence head 5782ec4c) without --maxfail in a Python 3.10 + tzdata + Chromium environment; record the exact summary and exit status.",
     "Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.",
     "Read and revalidate the local mirror; relay the COMPLETE/HANDOFF records only if the canonical bus writer is available.",
     "Review 7e1dae47 specifically: attempt identity, transient-only policy, _claim stage guard, and the forced-timeout regression. Do not revert to a7bff05e's test-level retry.",
@@ -232,6 +253,8 @@
   ],
   "stopping_point": {
     "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+    "documentation_tip_at_generation": "3aa49548cd65d877e422bf100cf24acc1fcbbe39",
+    "pushed_range_at_generation": "e5ef4b9f..3aa49548",
     "resolve": "The actual branch tip is the commit publishing this manifest; use git rev-parse HEAD.",
     "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
     "state": "stopped; branch pushed; worktree clean; no merge",

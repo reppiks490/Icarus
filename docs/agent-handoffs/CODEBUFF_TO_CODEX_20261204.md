@@ -6,11 +6,16 @@
 
 **Evidence HEAD at generation:** `5782ec4c46d97691fee7b306952322b39e7e78bc` (documentation and final-head metadata only)
 **Certified code HEAD:** `7e1dae47fc425fac336a828dc365fec829b14960`
-**Session code commits:** 5, from `6f2607ea` through `5782ec4c`; this handoff is a later documentation commit
-**Branch tip:** resolve with `git rev-parse HEAD`; documentation-only commits made after this snapshot are intentionally not self-listed
+**Session code commits:** 5, from `6f2607ea` through `5782ec4c`
+**Documentation commits:** `6cf086d9` (initial handoff) and `3aa49548` (evidence corrections); the
+correction commit publishing this file is later and is not self-listed
+**Branch tip:** resolve with `git rev-parse HEAD`; documentation-only commits made after this snapshot
+are intentionally not self-listed
 **Parent of the session:** `bc667676fdd61b38185125a7873456b0df04df05`
-**Pushed range this turn:** `e5ef4b9f..5782ec4c` — 28 commits; it includes the earlier local campaign
-history that had not yet reached `origin`, not only this session's five commits.
+**Code-push range:** `e5ef4b9f..5782ec4c` — 28 commits; it includes the earlier local campaign
+history that had not yet reached `origin`, not only this session's five code commits. The two
+documentation commits bring the pushed range to 30 through `3aa49548`; the correction commit that
+publishes this file follows.
 **Remote:** `origin/freebuff/icarus-integration-cross-agent-handoff`; the remote ref matched
 `5782ec4c` before this handoff was published. Resolve the current tip rather than assuming it equals
 the evidence hash above.
@@ -173,10 +178,13 @@ subsystem.
 | 3 | `97f8e9ab1b1726b9611f5285c3fbbb5995d560d1` | 2026-12-04T16:53:27Z | Align the bus COMPLETE record with both pushed commits | Timestamp/evidence correction only |
 | 4 | `7e1dae47fc425fac336a828dc365fec829b14960` | 2026-12-04T17:11:01Z | Make native retries attempt-unique and transient-only | The real retry fix; forced-timeout regression; 19/19 native |
 | 5 | `5782ec4c46d97691fee7b306952322b39e7e78bc` | 2026-12-04T17:15:05Z | Record the final pushed head and stopping point | Names `7e1dae47` as the certified code head |
+| 6 | `6cf086d9092db7b4d3e42e52fdac2c38dd8d36ce` | 2026-12-04T17:29:59Z | Document the certification pass for Codex | Markdown, manifest, HANDOFF event, work-log pointer |
+| 7 | `3aa49548cd65d877e422bf100cf24acc1fcbbe39` | 2026-12-04T17:39:50Z | Correct the Codex handoff evidence details | 14-file tail, three isolated runs, ABSENT roles, 5s attribution |
 
-The parent of commit 1 is `bc667676`; the pushed range `e5ef4b9f..5782ec4c` contains 28 commits
-because earlier local campaign commits were published by the same fast-forward. This session
-authored the five rows above, not the other 23.
+The parent of commit 1 is `bc667676`; the code-push range `e5ef4b9f..5782ec4c` contains 28
+commits because earlier local campaign commits were published by the same fast-forward. This session
+authored the five code rows above, not the other 23. Adding `6cf086d9` and `3aa49548` makes 30
+commits through `3aa49548`; the correction commit that publishes this file is later.
 
 `main` was observed to advance externally from `140d08b6` to `18ba53a4` during this work. This lane
 only pushed the feature branch and did not touch `main`.
@@ -204,7 +212,8 @@ pair passed immediately on retry (9.66s), the file then passed 18/18, and after 
 passed 19/19. The policy now retries only transient timeouts with a valid local source; deterministic
 inconclusives are not retried.
 
-**Full suite.** Not rerun end-to-end at `5782ec4c` or `7e1dae47`. The last no-maxfail attempt was
+**Full suite.** Not rerun end-to-end at the current branch tip (code head `7e1dae47`; code-push
+evidence head `5782ec4c`). The last no-maxfail attempt was
 killed externally at 93% before pytest printed a summary; its 48 unsummarized FAILED/ERROR lines are
 not counted as code failures. The earlier committed-green-ish record at `0c452653` was **4461
 passed / 157 skipped / 2 failed / 113 subtests** in 4107.92s; it is historical, not evidence for this
@@ -256,10 +265,11 @@ clean and the branch is pushed. This lane is stopped and waiting for a new owner
 
 Codex's useful sequence:
 
-1. `git fetch origin` and `git rev-parse HEAD`; verify the remote ref and the five session commits.
-2. Run the documented full suite at `5782ec4c` (or `7e1dae47` for the code head) without
-   `--maxfail`, in a Python 3.10 + `tzdata` + Chromium environment. Record the exact summary and
-   exit status.
+1. `git fetch origin` and `git rev-parse HEAD`; verify the remote ref, the five session code commits,
+   and the two documentation commits.
+2. Run the documented full suite at the current branch tip (code head `7e1dae47`; the code-push
+   evidence head is `5782ec4c`) without `--maxfail`, in a Python 3.10 + `tzdata` + Chromium
+   environment. Record the exact summary and exit status.
 3. Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.
 4. Read the local mirror and revalidate:
    `python -m icarus_control.integration_audit validate --mirror coordination/bus` and

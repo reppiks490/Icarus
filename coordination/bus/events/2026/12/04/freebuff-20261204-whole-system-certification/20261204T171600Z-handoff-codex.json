@@ -5,7 +5,7 @@
   "at_utc": "2026-12-04T17:16:00Z",
   "type": "HANDOFF",
   "phase": "codex-handoff",
-  "summary": "Published the complete Codex handoff for the 2026-12-04 whole-system certification and retry-identity pass: evidence head 5782ec4c at generation (this handoff's publishing commit is the final branch tip), certified code head 7e1dae47, five session code commits. The first retry at a7bff05e was dead and is superseded by 7e1dae47; native 19/19 passes. The full suite remains unrun at the head; the Windows symlink fixture remains unverified; the canonical bus is unwritable here.",
+  "summary": "Published the complete Codex handoff for the 2026-12-04 whole-system certification and retry-identity pass: evidence head 5782ec4c at generation (this handoff's publishing commit was the branch tip when published; later documentation corrections exist, so resolve HEAD), certified code head 7e1dae47, five session code commits. The first retry at a7bff05e was dead and is superseded by 7e1dae47; native 19/19 passes. The full suite remains unrun at the head; the Windows symlink fixture remains unverified; the canonical bus is unwritable here.",
   "repos": [
     "reppiks490/Icarus"
   ],
