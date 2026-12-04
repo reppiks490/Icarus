@@ -13,15 +13,19 @@ This is a deliberate stopping point, not an abandoned branch.
 
 - Everything is committed and pushed; `origin/codebuff/source-integrity-20261204`
   equals local HEAD and both worktrees are clean.
-- The branch sits on `origin/main` at `18ba53a4`: 13 linear commits, no merge
-  commits. It was rebased onto that base by the coordinating process on
-  2026-12-04 (11:10 local), after this file was first written. Before the rebase
-  it carried a merge of an earlier main; the one conflict there was
+- The branch sits on `origin/main` at `18ba53a4`, linear with no merge commits
+  (count it with `git rev-list --count origin/main..HEAD`). It was rebased onto
+  that base by the coordinating process on 2026-12-04 (11:10 local), after this
+  file was first written. Before the rebase it carried a merge of an earlier
+  main; the one conflict there was
   `icarus_mobile_gateway/server.py`, and the resolution -- main's outage backoff
   plus this branch's failure recording -- is what the rebase preserved, file for
   file. Do not go looking for the merge commit; it no longer exists.
-- Local verification on the rebased head: gate conformant (0 errors, 98
-  warnings), 326 tests passed, 1 skipped across every affected suite.
+- Local verification on head `6ae69e7e`: gate conformant (0 errors, 98
+  warnings), 326 tests passed, 1 skipped across every affected suite. Every
+  commit after it touches documentation only; confirm with
+  `git diff 6ae69e7e..HEAD -- '*.py' '*.js' '*.yml' '*.json'`, which prints
+  nothing.
 - CI runs on each push; the `integrity` job (this branch's own gate) takes about
   20 seconds. Check the PR before merging; do not treat a saved run as current.
 - No further code changes are planned in this tranche. The next useful work is
@@ -184,7 +188,7 @@ PYTHONPATH=. python -m pytest \
 Do not append `-q`: `pyproject.toml` already passes it, and a second one
 (`-qq`) suppresses the summary line, so a green run prints no counts at all.
 
-Last result on the rebased head: **326 passed, 1 skipped in 55.26s**. The skip is
+Last result on head `6ae69e7e`: **326 passed, 1 skipped in 55.26s**. The skip is
 `tests_engine/test_plant.py::test_yahoo_launcher_uses_existing_install_and_ecosystem_assets`
 (line 353), which calls `pytest.skip("PowerShell launcher executes on Windows
 CI")` when `shutil.which("pwsh")` is `None`. The reason string is misleading:
@@ -262,14 +266,14 @@ Bus repository `reppiks490/icarus-owner-actions`, branch
 `codebuff/source-integrity-plan-20261204`. Events under
 `coordination/events/2026/12/04/codebuff-20261204-source-integrity/`:
 
-- `20261204T073923Z-plan-source-integrity.json` - PLAN: Add a deterministic, offline, CI-enforced source-integrity contract over every Python and JavaScript file in the fabric: 731 files and 193,660 lines across icarus_engi...
-- `20261204T094130Z-update-source-integrity.json` - UPDATE: Scope grew from building the gate to paying down the debt it measures, in the same PR (#525), after three review passes rejected the instrument-only version as measure...
-- `20261204T152711Z-update-blind-spots-and-fabric-lock.json` - UPDATE: The two silenced handlers the integrity doc named as real blind spots are fixed in place of merely documented, and the route constraint they exposed is gone.
-- `20261204T160500Z-update-pin-exemption-and-status-reader.json` - UPDATE: Review pass two found a self-inflicted regression and two gaps, all fixed on head d03f3ff5.
-- `20261204T164500Z-update-exemption-hardening.json` - UPDATE: Review pass three found two ways the previous fixes could lie, both closed on head 210b4119.
-- `20261204T171500Z-update-count-correction.json` - UPDATE: Correction and two closing guards on head 1bfc64ec.
-- `20261204T182000Z-handoff-source-integrity.json` - HANDOFF: Stopping point for PR #525 on head a64102e5, before the coordinating process rebased the branch.
-- `20261204T173500Z-update-rebase-and-handoff-correction.json` - UPDATE: Live head 6ae69e7e: rebased onto main 18ba53a4, re-verified, handoff corrected.
+- `20261204T073923Z-plan-source-integrity.json` (2026-12-04 07:39Z) - PLAN: Add a deterministic, offline, CI-enforced source-integrity contract over every Python and JavaScript file in the fabric: 731 files and 193,660 lines...
+- `20261204T094130Z-update-source-integrity.json` (2026-12-04 09:41Z) - UPDATE: Scope grew from building the gate to paying down the debt it measures, in the same PR (#525), after three review passes rejected the instrument-only...
+- `20261204T152711Z-update-blind-spots-and-fabric-lock.json` (2026-12-04 15:27Z) - UPDATE: The two silenced handlers the integrity doc named as real blind spots are fixed in place of merely documented, and the route constraint they exposed...
+- `20261204T160500Z-update-pin-exemption-and-status-reader.json` (2026-12-04 16:05Z) - UPDATE: Review pass two found a self-inflicted regression and two gaps, all fixed on head d03f3ff5.
+- `20261204T164500Z-update-exemption-hardening.json` (2026-12-04 16:45Z) - UPDATE: Review pass three found two ways the previous fixes could lie, both closed on head 210b4119.
+- `20261204T171500Z-update-count-correction.json` (2026-12-04 17:15Z) - UPDATE: Correction and two closing guards on head 1bfc64ec.
+- `20261204T182000Z-handoff-source-integrity.json` (2026-12-04 17:20Z) - HANDOFF: Stopping point for PR #525 on head a64102e5, before the coordinating process rebased the branch.
+- `20261204T173500Z-update-rebase-and-handoff-correction.json` (2026-12-04 17:35Z) - UPDATE: Head 6ae69e7e at this update: rebased onto main 18ba53a4, re-verified, handoff corrected.
 
 Ordered by `at_utc`; the file names are labels.
 
