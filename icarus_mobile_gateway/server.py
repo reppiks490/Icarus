@@ -259,8 +259,13 @@ def make_server(
                 raise AuthError("session required")
             payload = self.ctx.signer.verify(token)
             device_id = str(payload["sub"])
-            if not self.ctx.devices.active(device_id):
-                raise AuthError("device revoked")
+            scope = self.ctx.devices.scope(device_id)
+            if scope is None:
+                raise AuthError("device revoked or invalid scope")
+            if scope == "observer":
+                route = (self.command, urlparse(self.path).path)
+                if route not in {("GET", "/v1/snapshot"), ("GET", "/v1/events"), ("POST", "/v1/revoke")}:
+                    raise PermissionError("observer session is restricted to cached telemetry")
             return device_id
 
         def do_GET(self) -> None:  # noqa: N802
@@ -289,6 +294,8 @@ def make_server(
                 self._session_device()
             except AuthError as ex:
                 return self._json(401, {"detail": str(ex)})
+            except PermissionError as ex:
+                return self._json(403, {"detail": str(ex)})
 
             if parsed.path == "/v1/snapshot":
                 return self._json(200, self.ctx.cache.current())
@@ -322,7 +329,7 @@ def make_server(
             except ValueError as ex:
                 return self._json(400, {"detail": str(ex)})
 
-            if parsed.path == "/v1/pair":
+            if parsed.path in {"/v1/pair", "/v1/observe/pair"}:
                 peer = str(self.client_address[0])
                 if not self.ctx.limiter.allow(peer):
                     self.ctx.audit.record("pair", status="rate_limited")
@@ -332,7 +339,8 @@ def make_server(
                     self.ctx.audit.record("pair", status="denied")
                     return self._json(401, {"detail": "invalid pairing secret"})
                 try:
-                    device_id, refresh = self.ctx.devices.pair(str(body.get("device_name") or "ICARUS Mobile"))
+                    scope = "observer" if parsed.path == "/v1/observe/pair" else "native"
+                    device_id, refresh = self.ctx.devices.pair(str(body.get("device_name") or "ICARUS Mobile"), scope=scope)
                     session, exp = self.ctx.signer.issue(device_id)
                     self.ctx.audit.record("pair", device_id=device_id)
                     return self._json(201, {
@@ -365,6 +373,8 @@ def make_server(
                 device_id = self._session_device()
             except AuthError as ex:
                 return self._json(401, {"detail": str(ex)})
+            except PermissionError as ex:
+                return self._json(403, {"detail": str(ex)})
 
             if parsed.path == "/v1/revoke":
                 self.ctx.devices.revoke(device_id)
