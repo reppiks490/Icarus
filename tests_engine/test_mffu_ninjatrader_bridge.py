@@ -161,7 +161,10 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
     }
     assert status["strategy_intent_observer"] == "ATTACHED"
     assert status["strategy_intent_count"] == 1
-    assert status["last_strategy_intent"] == {
+    last_intent = status["last_strategy_intent"]
+    assert {key: last_intent[key] for key in (
+        "intent_id", "source", "asset", "method", "received_at", "status"
+    )} == {
         "intent_id": "MNQ:run-1:1",
         "source": "PulseStrategy",
         "asset": "MNQ",
@@ -169,7 +172,13 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
         "received_at": 1000.0,
         "status": "OBSERVED_ONLY_BLOCKED",
     }
-    assert "args" not in status["last_strategy_intent"]
+    assert last_intent["preflight_status"] == "BLOCKED"
+    assert "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED" in last_intent["preflight_blockers"]
+    assert "ACCOUNT_RISK_FIELD_MISSING:daily_realized_pnl" in last_intent["preflight_blockers"]
+    assert "ACCOUNT_RISK_FIELD_MISSING:high_water_equity" in last_intent["preflight_blockers"]
+    assert "ACCOUNT_RISK_FIELD_MISSING:available_margin" in last_intent["preflight_blockers"]
+    assert last_intent["projected_exposure"]["mini_equivalent"] == 0.1
+    assert "args" not in last_intent
     assert status["order_route"] == "NOT_IMPLEMENTED"
     assert bridge.commands(token)["commands"] == []
     assert bridge.commands(token)["execution_authorized"] is False
@@ -207,3 +216,17 @@ def test_proposals_are_rejected_without_fresh_mffu_simulation():
     result = bridge.observe_intent(strategy_intent())
     assert result["accepted"] is False
     assert result["reason"] == "FRESH_MFFU_SIMULATION_SESSION_REQUIRED"
+
+
+
+def test_proposal_preflight_blocks_unlisted_roots_without_exposing_strategy_arguments():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    row = strategy_intent(asset="ZB")
+
+    assert bridge.observe_intent(row)["accepted"] is True
+    latest = bridge.status()["last_strategy_intent"]
+    assert latest["preflight_status"] == "BLOCKED"
+    assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" in latest["preflight_blockers"]
+    assert "args" not in latest
+    assert bridge.status()["execution_authorized"] is False
