@@ -298,7 +298,7 @@ table above is the production-head sample from `47247889616`.
 
 ---
 
-## 6. Findings
+## 6. Findings and dispositions
 
 | ID | Severity | Finding | Status |
 | --- | --- | --- | --- |
@@ -341,10 +341,12 @@ or an unrecorded fix.
 
 ## 7. What this audit does not prove
 
-- An independent model audit (`freebuff-auditor`) ran after the checkpoint and its findings were
-  fixed; no independent human reviewer ran. The plan's native fallback was also used: whole-delta
-  reread, comparison against the plan, per-file inspection of every changed production file and test,
-  and CI job inspection. Model review is not human sign-off.
+- An independent model audit (`freebuff-auditor`) ran after the checkpoint. Its first pass found
+  and fixed the §6 documentation/CI gaps; the second pass found only state-field cleanup; the third
+  pass found only the §7/§8 wording corrected here. No independent human reviewer ran. The plan's
+  native fallback was also used: whole-delta reread, comparison against the plan, per-file inspection
+  of every changed production file and test, and CI job inspection. Model review is not human
+  sign-off.
 - CI results are evidence only once §2.3 is final. A green focused step is not a green matrix.
 - Local Windows timings do not predict Linux CI timings, and neither predicts production volume.
 - The audit did not exercise provider adapters, because Stage 1 contains none and calling a provider
@@ -356,9 +358,10 @@ or an unrecorded fix.
 
 ---
 
-## 8. Stable interfaces (carried into Stage 2)
+## 8. Selected stable interfaces (carried into Stage 2)
 
-`SourceCapability` (`capability_id`, `valid_from`, `valid_until`, `review_after`, `upstream_source_ids`),
+This is a replay-facing selection, not every field or method. `SourceCapability` fields (`valid_from`,
+`valid_until`, `review_after`, `upstream_source_ids`); `capability_id` is a derived property.
 `SourceCapabilityRegistry` (`register`, `as_of`, `history`, `eligible`), `AdmissionRequest`,
 `AdmissionDecision`, `evaluate_admission`, `ProvenanceNode`, `ProvenanceEdge`, `ProvenanceDAG`
 (`add_node`, `add_edge`, `ancestors`, `descendants`, `shared_ancestors`, `invalidation_closure`,

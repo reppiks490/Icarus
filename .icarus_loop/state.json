@@ -1,6 +1,6 @@
 {
   "schema_version": "icarus-loop-state-v1",
-  "generated_at_utc": "2026-12-04T02:35:00Z",
+  "generated_at_utc": "2026-12-04T02:50:00Z",
   "active_build": {
     "phase": "v2_stage1_verified",
     "status": "ready_for_stage2_plan"
@@ -11,7 +11,6 @@
   "audit": {
     "path": "docs/audits/2026-09-24-omnivision-v2-stage1-trust-substrate-audit.md",
     "audited_stage1_revision": "3768a747201af4d5659a86779563cce43be5ace3",
-    "stage1_revision": "3768a747201af4d5659a86779563cce43be5ace3",
     "review_mode": "independent_model_audit_plus_native_fallback",
     "verdict": "GO_STAGE2_PLAN",
     "verdict_source_run": 47250869927
@@ -20,7 +19,7 @@
     "independent_model_audit": true,
     "reviewer": "freebuff-auditor",
     "human_reviewer": false,
-    "note": "Model review is not human sign-off; the audit history is in the audit document."
+    "note": "Model review is not human sign-off; the review record and all three audit passes are in audit §7."
   },
   "repository": {
     "remote": "https://github.com/reppiks490/Icarus.git",
