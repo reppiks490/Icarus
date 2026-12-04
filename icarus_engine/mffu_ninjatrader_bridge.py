@@ -7,6 +7,8 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_order_gateway import (GatewayError, IdentityConflict, MffuOrderGateway,
+                                 sanitize_strategy_intent_args)
 from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 from .mffu_readback_reconciliation import compare_readback
 from collections import deque
@@ -16,6 +18,7 @@ import json
 from datetime import datetime, timezone
 import math
 import secrets
+import sqlite3
 import threading
 import time
 import uuid
@@ -24,8 +27,18 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None, readback_root=None):
+    def __init__(self, *, clock=None, readback_root=None, order_gateway_path=None):
         self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
+        # Server-created gateways have no qualification/policy verifiers and
+        # remain queue-disabled. This is durable schema initialization only.
+        self._order_gateway = None
+        if order_gateway_path is not None:
+            try:
+                self._order_gateway = MffuOrderGateway(order_gateway_path)
+            except (OSError, ValueError, sqlite3.Error):
+                # Optional command ledger failure must not disable the
+                # existing readback-only bridge.
+                self._order_gateway = None
         self.clock = time.time if clock is None else clock
         self._lock = threading.RLock()
         self._pairing = {}
@@ -140,11 +153,6 @@ class MffuBridge:
             fresh = self._fresh(snap)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
-            if intent_id in self._seen_intent_ids:
-                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
-            if len(self._observed_intents) == self._observed_intents.maxlen:
-                expired = self._observed_intents.popleft()
-                self._seen_intent_ids.discard(expired["intent_id"])
             if method == "entry":
                 direction = intent["args"].get("direction")
                 side = "long" if type(direction) is int and direction == 1 else (
@@ -175,17 +183,48 @@ class MffuBridge:
                     "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
                     "projected_exposure": None,
                 }
+            try:
+                safe_args = sanitize_strategy_intent_args(method, json.loads(encoded))
+            except (TypeError, ValueError, OverflowError):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS",
+                        "execution_authorized": False}
             normalized = {
                 "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
                 "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
-                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "method": method, "args": safe_args, "received_at": self.clock(),
                 "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
                 "execution_authorized": False,
             }
-            self._observed_intents.append(normalized)
-            self._seen_intent_ids.add(intent_id)
+            if self._order_gateway is None:
+                return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                        "execution_authorized": False}
+            durable_proposal = {
+                "schema_version": "icarus.strategy-order-intent/1",
+                "intent_id": intent_id, "sequence": intent["sequence"],
+                "source": source, "asset": asset, "bar_index": intent["bar_index"],
+                "bar_ts": bar_ts, "method": method, "args": safe_args,
+                "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+            }
+            try:
+                durable = self._order_gateway.record_strategy_intent(
+                    intent_id=intent_id, account_name=self._profile["account_name"],
+                    proposal=durable_proposal, now=normalized["received_at"],
+                )
+            except IdentityConflict:
+                return {"accepted": False, "reason": "STRATEGY_INTENT_ID_CONFLICT",
+                        "execution_authorized": False}
+            except (GatewayError, OSError, ValueError, sqlite3.Error):
+                return {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                        "execution_authorized": False}
+            if intent_id not in self._seen_intent_ids:
+                if len(self._observed_intents) == self._observed_intents.maxlen:
+                    expired = self._observed_intents.popleft()
+                    self._seen_intent_ids.discard(expired["intent_id"])
+                self._observed_intents.append(normalized)
+                self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
-                    "execution_authorized": False, "orders_blocked": True}
+                    "duplicate": durable["duplicate"], "execution_authorized": False,
+                    "orders_blocked": True}
 
     def _clear_observed_intents(self):
         self._observed_intents.clear()
@@ -206,6 +245,19 @@ class MffuBridge:
         return bool(snap and snap["connected"] and 0 <= now - snap["received_at"] <= 5
                     and any(expiry > now and profile == self._profile
                             for expiry, profile in self._tokens.values()))
+
+    def _order_gateway_status(self):
+        if self._order_gateway is None:
+            return {"configured": False, "available": False,
+                    "queue_enabled": False, "command_count": 0}
+        try:
+            snapshot = self._order_gateway.snapshot()
+        except (OSError, sqlite3.Error):
+            return {"configured": True, "available": False,
+                    "queue_enabled": False, "command_count": None}
+        return {"configured": True, "available": True,
+                "queue_enabled": snapshot["command_queue_enabled"] is True,
+                "command_count": len(snapshot["commands"])}
 
     def ingest(self, token, snapshot):
         with self._lock:
@@ -459,6 +511,7 @@ class MffuBridge:
                 "full_account_usage_verified": False,
                 "execution_authorized": False,
             }
+            gateway_status = self._order_gateway_status()
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -478,6 +531,11 @@ class MffuBridge:
                 "account_lifecycle_events_are_readback_only": True,
                 "readback_comparison": compare_readback(self._account_events) if fresh else None,
                 "durable_lifecycle_receipts_configured": self._readback_journal is not None,
+                "durable_order_gateway_configured": gateway_status["configured"],
+                "durable_order_gateway_available": gateway_status["available"],
+                "order_command_queue_enabled": gateway_status["queue_enabled"],
+                "durable_order_command_count": gateway_status["command_count"],
+                "order_delivery_enabled": False,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
@@ -506,10 +564,19 @@ class MffuBridge:
         with self._lock:
             if self._session(token) is None:
                 raise PermissionError("invalid or expired bridge session")
-            # No order can be returned until an exact MFFU account profile and
-            # the broker route are source-verified and qualified.
+            # Durable queue records are intentionally never exposed to the
+            # AddOn. Qualification, policy, strategy-ledger reconciliation,
+            # and an enabled broker transport are not implemented here.
+            gateway_status = self._order_gateway_status()
             return {"commands": [], "execution_authorized": False, "orders_blocked": True,
-                    "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED"}
+                    "durable_gateway_configured": gateway_status["configured"],
+                    "durable_gateway_available": gateway_status["available"],
+                    "command_queue_enabled": gateway_status["queue_enabled"],
+                    "durable_command_count": gateway_status["command_count"],
+                    "delivery_enabled": False,
+                    "reason": ("ORDER_GATEWAY_UNAVAILABLE" if not gateway_status["available"]
+                               and gateway_status["configured"] else
+                               "QUALIFICATION_POLICY_RECONCILIATION_AND_ORDER_TRANSPORT_UNIMPLEMENTED")}
 
     def close(self):
         with self._lock:

@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
@@ -45,8 +47,8 @@ def snapshot(**overrides):
     return row
 
 
-def paired(clock):
-    bridge = MffuBridge(clock=clock)
+def paired(clock, order_gateway_path=None):
+    bridge = MffuBridge(clock=clock, order_gateway_path=order_gateway_path)
     result = bridge.pair(config())
     token = bridge.exchange(result["pairing_code"])["bridge_token"]
     return bridge, token
@@ -133,7 +135,10 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert preview["execution_authorized"] is False
     assert bridge.commands(token) == {
         "commands": [], "execution_authorized": False, "orders_blocked": True,
-        "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED",
+        "durable_gateway_configured": False, "durable_gateway_available": False,
+        "command_queue_enabled": False,
+        "durable_command_count": 0, "delivery_enabled": False,
+        "reason": "QUALIFICATION_POLICY_RECONCILIATION_AND_ORDER_TRANSPORT_UNIMPLEMENTED",
     }
     now[0] += 6
     stale = bridge.status()
@@ -141,6 +146,57 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert stale["armed"] is False
     assert stale["account_usage_verification"]["status"] == "UNAVAILABLE"
     assert stale["account_usage_verification"]["full_account_usage_verified"] is False
+
+
+def test_durable_order_gateway_is_configured_but_stays_disarmed(tmp_path):
+    bridge = MffuBridge(clock=lambda: 100.0,
+                        order_gateway_path=tmp_path / "gateway.sqlite3")
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+    command_response = bridge.commands(token)
+    assert command_response["durable_gateway_configured"] is True
+    assert command_response["durable_gateway_available"] is True
+    assert command_response["command_queue_enabled"] is False
+    assert command_response["durable_command_count"] == 0
+    assert command_response["commands"] == []
+    assert command_response["delivery_enabled"] is False
+    assert command_response["execution_authorized"] is False
+    assert (tmp_path / "gateway.sqlite3").exists()
+
+
+def test_optional_gateway_storage_failure_keeps_readback_bridge_available(tmp_path):
+    invalid_path = tmp_path / "is-a-directory"
+    invalid_path.mkdir()
+    bridge = MffuBridge(clock=lambda: 100.0, order_gateway_path=invalid_path)
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+    response = bridge.commands(token)
+    assert response["commands"] == []
+    assert response["durable_gateway_configured"] is False
+    assert response["execution_authorized"] is False
+
+
+def test_runtime_gateway_storage_failure_keeps_commands_and_status_fail_closed(tmp_path):
+    bridge = MffuBridge(clock=lambda: 100.0,
+                        order_gateway_path=tmp_path / "gateway.sqlite3")
+    result = bridge.pair(config())
+    token = bridge.exchange(result["pairing_code"])["bridge_token"]
+
+    def unavailable():
+        raise sqlite3.OperationalError("private storage detail")
+
+    bridge._order_gateway.snapshot = unavailable
+    command_response = bridge.commands(token)
+    status = bridge.status()
+    assert command_response["commands"] == []
+    assert command_response["durable_gateway_available"] is False
+    assert command_response["durable_command_count"] is None
+    assert command_response["execution_authorized"] is False
+    assert command_response["delivery_enabled"] is False
+    assert command_response["reason"] == "ORDER_GATEWAY_UNAVAILABLE"
+    assert "private storage detail" not in str(command_response)
+    assert status["durable_order_gateway_available"] is False
+    assert status["execution_authorized"] is False
 
 
 @pytest.mark.parametrize("changes", [
@@ -191,8 +247,8 @@ def strategy_intent(intent_id="MNQ:run-1:1", **overrides):
     return row
 
 
-def test_strategy_proposals_are_visible_but_never_become_commands():
-    bridge, token = paired(lambda: 1000.0)
+def test_strategy_proposals_are_visible_but_never_become_commands(tmp_path):
+    bridge, token = paired(lambda: 1000.0, tmp_path / "gateway.sqlite3")
     bridge.mark_strategy_intent_observer_attached(True)
     bridge.ingest(token, snapshot())
 
@@ -203,6 +259,7 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
         "accepted": True,
         "intent_id": "MNQ:run-1:1",
         "status": "OBSERVED_ONLY_BLOCKED",
+        "duplicate": False,
         "execution_authorized": False,
         "orders_blocked": True,
     }
@@ -231,15 +288,25 @@ def test_strategy_proposals_are_visible_but_never_become_commands():
     assert bridge.commands(token)["execution_authorized"] is False
 
 
-def test_strategy_proposal_ids_are_deduplicated_and_bounded_to_fresh_account_session():
-    bridge, token = paired(lambda: 1000.0)
+def test_strategy_proposal_ids_are_durable_idempotent_and_bounded_to_fresh_account_session(tmp_path):
+    path = tmp_path / "gateway.sqlite3"
+    bridge, token = paired(lambda: 1000.0, path)
     bridge.ingest(token, snapshot())
     row = strategy_intent()
 
     assert bridge.observe_intent(row)["accepted"] is True
     duplicate = bridge.observe_intent(row)
     assert duplicate["duplicate"] is True
+    changed = dict(row, args={"id": "Long", "direction": 1, "qty": 2, "limit": None})
+    conflict = bridge.observe_intent(changed)
+    assert conflict["accepted"] is False
+    assert conflict["reason"] == "STRATEGY_INTENT_ID_CONFLICT"
     assert bridge.status()["strategy_intent_count"] == 1
+
+    restarted, restarted_token = paired(lambda: 1000.0, path)
+    restarted.ingest(restarted_token, snapshot())
+    assert restarted.observe_intent(row)["duplicate"] is True
+    assert restarted.status()["strategy_intent_count"] == 1
 
     bridge.ingest(token, snapshot(connected=False))
     assert bridge.status()["strategy_intent_count"] == 0
@@ -266,8 +333,8 @@ def test_proposals_are_rejected_without_fresh_mffu_simulation():
 
 
 
-def test_proposal_preflight_blocks_unlisted_roots_without_exposing_strategy_arguments():
-    bridge, token = paired(lambda: 1000.0)
+def test_proposal_preflight_blocks_unlisted_roots_without_exposing_strategy_arguments(tmp_path):
+    bridge, token = paired(lambda: 1000.0, tmp_path / "gateway.sqlite3")
     bridge.ingest(token, snapshot())
     row = strategy_intent(asset="ZB")
 
@@ -277,6 +344,53 @@ def test_proposal_preflight_blocks_unlisted_roots_without_exposing_strategy_argu
     assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" in latest["preflight_blockers"]
     assert "args" not in latest
     assert bridge.status()["execution_authorized"] is False
+
+
+def test_strategy_proposal_rejected_safely_without_durable_store():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    result = bridge.observe_intent(strategy_intent())
+    assert result == {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                      "execution_authorized": False}
+
+
+def test_strategy_proposal_storage_failure_does_not_return_accepted(tmp_path):
+    bridge, token = paired(lambda: 1000.0, tmp_path / "gateway.sqlite3")
+    bridge.ingest(token, snapshot())
+
+    def unavailable(**_kwargs):
+        raise sqlite3.OperationalError("private storage detail")
+
+    assert bridge._order_gateway is not None
+    bridge._order_gateway.record_strategy_intent = unavailable
+    result = bridge.observe_intent(strategy_intent())
+    assert result == {"accepted": False, "reason": "DURABLE_INTENT_STORE_UNAVAILABLE",
+                      "execution_authorized": False}
+    assert "private storage detail" not in str(result)
+    assert bridge.status()["strategy_intent_count"] == 0
+
+
+def test_strategy_proposal_status_and_storage_drop_unknown_secret_arguments(tmp_path):
+    bridge, token = paired(lambda: 1000.0, tmp_path / "gateway.sqlite3")
+    bridge.ingest(token, snapshot())
+    row = strategy_intent(args={"id": "Long", "direction": 1, "qty": 1, "limit": None,
+                                "comment": "PRIVATE COMMENT", "api_key": "SECRET"})
+    assert bridge.observe_intent(row)["accepted"] is True
+    assert "PRIVATE COMMENT" not in str(bridge.status())
+    assert "SECRET" not in str(bridge.status())
+    with sqlite3.connect(tmp_path / "gateway.sqlite3") as db:
+        stored = db.execute("SELECT payload_json FROM strategy_intents").fetchone()[0]
+    assert "PRIVATE COMMENT" not in stored and "SECRET" not in stored
+
+
+def test_invalid_strategy_argument_returns_bounded_rejection_without_raising(tmp_path):
+    bridge, token = paired(lambda: 1000.0, tmp_path / "gateway.sqlite3")
+    bridge.ingest(token, snapshot())
+    invalid = strategy_intent(args={"id": "Long", "direction": 1, "qty": 0, "limit": None})
+    result = bridge.observe_intent(invalid)
+    assert result == {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS",
+                      "execution_authorized": False}
+    assert bridge.status()["strategy_intent_count"] == 0
 
 
 

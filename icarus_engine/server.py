@@ -299,7 +299,11 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
         from .mffu_readback_journal import ReadbackStorageError
-        mffu_bridge = MffuBridge(readback_root=port.base_dir or os.getcwd())
+        bridge_root = port.base_dir or os.getcwd()
+        mffu_bridge = MffuBridge(
+            readback_root=bridge_root,
+            order_gateway_path=os.path.join(bridge_root, "mffu-order-gateway.sqlite3"),
+        )
     except (ImportError, OSError, ValueError):
         mffu_bridge = None
     if mffu_bridge is not None:

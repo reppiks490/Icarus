@@ -30,6 +30,10 @@ def blocked(request, token):
     code, payload, _=request(COMMANDS,token=token)
     assert code==200
     assert payload["commands"]==[] and payload["execution_authorized"] is False
+    assert payload["durable_gateway_configured"] is True
+    assert payload["durable_gateway_available"] is True
+    assert payload["command_queue_enabled"] is False
+    assert payload["delivery_enabled"] is False
 
 def test_owner_only_readback_and_legacy_workspace_privacy(workspace_http):
     _,_,request=workspace_http
@@ -50,6 +54,10 @@ def test_owner_only_readback_and_legacy_workspace_privacy(workspace_http):
 def test_durable_http_receipts_and_conflicting_replays(workspace_http):
     _,parent,request=workspace_http
     token=connect(request)
+    gateway_db=Path(parent.base_dir)/"mffu-order-gateway.sqlite3"
+    assert gateway_db.exists()
+    with sqlite3.connect(gateway_db) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM commands").fetchone()[0]==0
     event=account_event()
     code, receipt, _=request(EVENT,body=event,token=token)
     assert code==200 and receipt["accepted"] and not receipt["execution_authorized"]
