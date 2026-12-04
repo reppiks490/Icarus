@@ -229,3 +229,54 @@ def test_engine_redirect_does_not_replay_bearer_token(client, monkeypatch):
     finally:
         server.shutdown()
         thread.join(timeout=5)
+
+@pytest.mark.parametrize("url", ["http://engine.example.com", "http://127.0.0.1", "https://localhost", "https://127.0.0.1", "https://[::1]", "https://169.254.169.254", "https://engine.example.com:bad"])
+def test_cloud_rejects_unsafe_origins_even_with_http_override(client, monkeypatch, url):
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_EDGE_ALLOW_HTTP", "1")
+    monkeypatch.setenv("ICARUS_ENGINE_URL", url)
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: pytest.fail("unsafe origin contacted"))
+    assert client.get("/api/engine/status", headers=edge_auth()).status_code == 503
+
+def test_preview_stays_closed_even_with_production_credentials(client, monkeypatch):
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_ENGINE_TOKEN", "synthetic-secret")
+    monkeypatch.setenv("ICARUS_ENGINE_URL", "https://engine.example.com")
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: pytest.fail("preview contacted engine"))
+    health = client.get("/healthz").json()
+    assert health["engine_configured"] is False
+    assert health["engine_status_access_configured"] is False
+    assert client.get("/api/engine/status", headers=edge_auth()).status_code == 503
+
+@pytest.mark.parametrize("body", [b'{"value":NaN}', b'{"value":Infinity}', b'{"value":1e999}', b'{"value":-Infinity}'])
+def test_nonfinite_payload_is_controlled_502(client, monkeypatch, body):
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_ENGINE_URL", "https://engine.example.com")
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: Response(body))
+    response = client.get("/api/engine/status", headers=edge_auth())
+    assert response.status_code == 502
+    assert response.json()["reason"] == "engine_invalid_json"
+
+def test_relay_cannot_inherit_write_authority(client, monkeypatch):
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_ENGINE_URL", "https://engine.example.com")
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: Response(b'{"permissions":{"can_write":true},"execution_authorized":true,"production_decision_authorized":true}'))
+    payload = client.get("/api/engine/status", headers=edge_auth()).json()["engine"]
+    assert payload["permissions"]["can_write"] is False
+    assert payload["execution_authorized"] is False
+    assert payload["production_decision_authorized"] is False
+
+def test_nonloopback_http_rejected_in_local_mode(client, monkeypatch):
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_ENGINE_URL", "http://engine.example.com")
+    monkeypatch.setenv("ICARUS_EDGE_ALLOW_HTTP", "1")
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: pytest.fail("plaintext remote contacted"))
+    assert client.get("/api/engine/status", headers=edge_auth()).status_code == 503
+
+def test_loopback_http_requires_explicit_local_opt_in(client, monkeypatch):
+    monkeypatch.setenv("ICARUS_EDGE_TOKEN", EDGE_TOKEN)
+    monkeypatch.setenv("ICARUS_ENGINE_URL", "http://127.0.0.1:8791")
+    monkeypatch.setattr(edge, "_open_engine", lambda *a, **k: pytest.fail("unapproved plaintext contacted"))
+    assert client.get("/api/engine/status", headers=edge_auth()).status_code == 503
