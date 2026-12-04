@@ -242,6 +242,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                      f'const icContext={encoded};Object.freeze(icContext.capabilities);Object.freeze(icContext);'
                      'Object.defineProperty(window,"IcarusWorkspace",{value:icContext,writable:false,configurable:false});'
                      '</script>')
+        if workspace_id == "main":
+            bootstrap += '<script defer src="/propfirm-dashboard-status.js"></script>'
         return bootstrap.encode("utf-8")
 
     def dashboard_html(workspace_id):
@@ -1574,10 +1576,17 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 try:
                     catalog = json.loads((html_path.parent / "propfirm-rules.json").read_text())
                     return self._json(200, {"firms": catalog.get("firms", []),
-                        "topstep_configuration_phase": "LATER", "execution_authorized": False,
+                        "topstep_configuration_phase": "READ_ONLY_ACCOUNT_VERIFICATION_AVAILABLE", "execution_authorized": False,
                         "scope": "Public official-source metadata only; no private account state"})
                 except (OSError, ValueError, TypeError):
                     return self._json(503, {"detail": "firm catalog unavailable", "execution_authorized": False})
+            if p.path == "/api/propfirm/dashboard-status":
+                if account_connections is None:
+                    return self._json(200, {"verified_connections": [], "execution_authorized": False})
+                try:
+                    return self._json(200, account_connections.dashboard_status())
+                except (OSError, ValueError, TypeError):
+                    return self._json(200, {"verified_connections": [], "execution_authorized": False})
             if p.path == "/api/account-connections":
                 if not self._auth():
                     return self._json(401, {"detail": "authentication required"})
@@ -1589,6 +1598,11 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(503, {"detail": "account connection unavailable", "execution_authorized": False})
             if p.path == "/connections":
                 return self._send(200, legacy_dashboard_html(), "text/html")
+            if p.path == "/propfirm-dashboard-status.js":
+                script = html_path.parent / "propfirm-dashboard-status.js"
+                if not script.is_file():
+                    return self._json(503, {"detail": "prop firm dashboard status unavailable"})
+                return self._send(200, script.read_bytes(), "text/javascript")
             if p.path == "/connections-ui.js":
                 script = html_path.parent / "connections-ui.js"
                 if not script.is_file():

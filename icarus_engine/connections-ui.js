@@ -31,9 +31,8 @@
   input('alias', 'Display alias', 'text', 'Paper account');
   const platformLabel = el('label', 'Platform');
   const platform = el('select', null, {name: 'platform'});
-  for (const [value, label] of [['manual_inventory', 'Prop firm — free local inventory (no remote API)'], ['alpaca_paper', 'Alpaca paper — account readback'], ['projectx_topstep', 'TopstepX — later configuration (paid API access required)'], ['rithmic', 'Rithmic — unsupported'], ['tradovate', 'Tradovate — unsupported'], ['ibkr', 'IBKR — unsupported'], ['other', 'Other — unsupported']]) {
+  for (const [value, label] of [['manual_inventory', 'Prop firm — free local inventory (no remote API)'], ['alpaca_paper', 'Alpaca paper — account readback'], ['projectx_topstep', 'TopstepX / Topstep — read-only verification (existing API access required)'], ['rithmic', 'Rithmic — unsupported'], ['tradovate', 'Tradovate — unsupported'], ['ibkr', 'IBKR — unsupported'], ['other', 'Other — unsupported']]) {
     const option = el('option', label, {value});
-    if (value === 'projectx_topstep') option.disabled = true;
     platform.append(option);
   }
   platformLabel.append(platform);
@@ -41,11 +40,11 @@
   input('environment', 'Environment (paper, demo, simulated, evaluation or funded)', 'text', 'paper');
   input('firm', 'Firm', 'text', 'independent');
   input('program', 'Exact program and account stage', 'text', 'paper');
-  input('account_id', 'Topstep account ID (required for selection; hashed in browser, never persisted here)', 'password');
+  input('account_id', 'TopstepX account ID (used only to select your account; hashed in browser)', 'password');
   const secretNotice = el('p', 'Alpaca uses approved runtime references ALPACA_API_KEY and ALPACA_SECRET_KEY. Optional owner entry below requires an already provisioned encrypted local store; credentials are never stored in this browser.');
   form.append(secretNotice);
-  input('api_key', 'Optional API key (encrypted local store only)', 'password');
-  input('secret_key', 'Optional secret key (encrypted local store only)', 'password');
+  input('api_key', 'TopstepX API key (encrypted local store only)', 'password');
+  input('secret_key', 'Topstep platform username (encrypted local store only)', 'password');
   input('owner_token', 'Owner or viewer token to load inventory (owner required for changes)', 'password');
   const submit = el('button', 'Save account configuration', {type: 'submit'});
   const refresh = el('button', 'Refresh account inventory', {type: 'button'});
@@ -92,7 +91,7 @@
     const catalog=await IcarusPaperPnl.fetchJson('/api/prop-firm-catalog');firms=Array.isArray(catalog.firms)?catalog.firms:[];
     firmSelect.replaceChildren(el('option','Choose a researched firm',{value:''}));
     for(const firm of firms)firmSelect.append(el('option',firm.name,{value:firm.id}));
-    const overview=el('section',null,{'aria-label':'Eight researched prop firms'});overview.append(el('h2','Eight prop firm integrations · no local software charge'),el('p','Local account records are free. Evaluations, funded access, exchange data and APIs can cost money. No external account is connected and no purchases are made. TopstepX is deferred.'));
+    const overview=el('section',null,{'aria-label':'Researched prop firms'});overview.append(el('h2','Prop firm catalog · account readback availability varies by firm'),el('p','Catalog entries describe policy research; only TopstepX read-only account verification and Alpaca paper readback currently have remote adapters. No purchases are made.'));
     for(const firm of firms){const card=el('details');card.append(el('summary',firm.name+' · '+firm.account_types.length+' documented account types'),el('p',(firm.confirmed_restrictions||[]).join(' ')));
       const types=el('ul');for(const type of firm.account_types)types.append(el('li',type.name+' — '+type.stages.join(' → ')+((type.funded_choices||type.funding_choices)?.length?' · alternative funding choices: '+(type.funded_choices||type.funding_choices).join(' OR '):'')+(type.documented_sizes_usd?.length?' · '+(type.size_scope==='EVALUATION_ENTRY'?'Evaluation entry ':'')+'USD '+type.documented_sizes_usd.join(', '):' · sizes require exact agreement')+(type.funded_progression_sizes_usd?.length?' · Funded progression sizes USD '+type.funded_progression_sizes_usd.join(', '):'')+(type.variants?.length?' · Risk variants: '+type.variants.join(' OR '):'')));card.append(types);
       card.append(el('p','Complete FAQ coverage and account-specific compliance remain unverified. All new intents are blocked.'));
@@ -155,7 +154,9 @@
       }
       const secure = snapshot.credential_entry?.encrypted_local_store_available === true;
       fields.api_key.disabled = fields.secret_key.disabled = !secure;
-      secretNotice.textContent = (secure ? 'Approved environment references or encrypted owner entry are available.' : 'Encrypted owner entry is unavailable: the runtime has no provisioned secure master key. Approved environment references remain supported.') + ' TopstepX is deferred to a later configuration and requires existing paid API subscription access; this interface never enrolls or purchases access, and sends no orders. For Topstep, the second credential field is your platform username.';
+      fields.api_key.required = fields.secret_key.required = false;
+      fields.api_key.autocomplete = fields.secret_key.autocomplete = 'new-password';
+      secretNotice.textContent = (secure ? 'Encrypted credential entry is available on this device.' : 'Encrypted credential entry is unavailable until a protected local key provider or ICARUS_CONNECTION_STORE_KEY is available.') + ' For TopstepX, enter your API key, platform username, and account ID. API access must already be enabled on your TopstepX account. ICARUS only checks authentication and account visibility; it does not place orders or access Live Funded accounts.';
       status.textContent = 'Account inventory loaded. Readback never authorizes execution.';
     } catch (error) { status.textContent = error.message; }
   }

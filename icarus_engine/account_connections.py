@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import base64
 import copy
+import ctypes
+from ctypes import wintypes
 from datetime import datetime
 import hashlib
 import json
@@ -157,6 +159,70 @@ def _json(value):
     return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
 
 
+def _windows_user_key(path):
+    """Load/create an AES key wrapped by Windows DPAPI for the current user."""
+    if os.name != "nt":
+        raise ValueError("no OS-backed credential key provider")
+    class DataBlob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+    crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    protect = crypt32.CryptProtectData
+    protect.argtypes = [ctypes.POINTER(DataBlob), wintypes.LPCWSTR, ctypes.c_void_p,
+                        ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DataBlob)]
+    protect.restype = wintypes.BOOL
+    unprotect = crypt32.CryptUnprotectData
+    unprotect.argtypes = [ctypes.POINTER(DataBlob), ctypes.POINTER(wintypes.LPWSTR),
+                          ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                          wintypes.DWORD, ctypes.POINTER(DataBlob)]
+    unprotect.restype = wintypes.BOOL
+    free = kernel32.LocalFree
+    free.argtypes = [ctypes.c_void_p]
+    free.restype = ctypes.c_void_p
+
+    def blob(raw):
+        buf = (ctypes.c_ubyte * len(raw)).from_buffer_copy(raw)
+        return DataBlob(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte))), buf
+    def protect_bytes(raw):
+        source, keepalive = blob(raw)
+        result = DataBlob()
+        if not protect(ctypes.byref(source), "ICARUS account credential key", None, None, None, 0, ctypes.byref(result)):
+            raise OSError(ctypes.get_last_error(), "Windows DPAPI protect failed")
+        try:
+            return ctypes.string_at(result.pbData, result.cbData)
+        finally:
+            free(result.pbData)
+    def unprotect_bytes(raw):
+        source, keepalive = blob(raw)
+        result = DataBlob()
+        if not unprotect(ctypes.byref(source), None, None, None, None, 0, ctypes.byref(result)):
+            raise OSError(ctypes.get_last_error(), "Windows DPAPI unprotect failed")
+        try:
+            return ctypes.string_at(result.pbData, result.cbData)
+        finally:
+            free(result.pbData)
+
+    if path.exists():
+        if path.is_symlink():
+            raise ValueError("unsafe DPAPI key store")
+        wrapped = _read(path)
+        key = unprotect_bytes(wrapped)
+        if len(key) != 32:
+            raise ValueError("invalid DPAPI key")
+        return key
+    key = os.urandom(32)
+    wrapped = protect_bytes(key)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return unprotect_bytes(_read(path))
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(wrapped)
+        stream.flush()
+        os.fsync(stream.fileno())
+    return key
+
+
 def _transport(method, url, headers, payload):
     allowed = method == "GET" and url == _URL and payload is None
     if method == "POST" and isinstance(payload, dict):
@@ -227,12 +293,16 @@ class ConnectionManager:
     def _cipher(self):
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-            key = base64.b64decode(self.env.get("ICARUS_CONNECTION_STORE_KEY", ""), validate=True)
-            if len(key) != 32:
-                raise ValueError()
+            encoded = self.env.get("ICARUS_CONNECTION_STORE_KEY", "")
+            if encoded:
+                key = base64.b64decode(encoded, validate=True)
+                if len(key) != 32:
+                    raise ValueError()
+            else:
+                key = _windows_user_key(self.root / "credential-key.dpapi")
             return AESGCM(key)
-        except (ImportError, ValueError, TypeError):
-            raise ValueError("encrypted credential store requires a provisioned secure master key") from None
+        except (ImportError, ValueError, TypeError, OSError):
+            raise ValueError("encrypted credential store requires Windows user protection or ICARUS_CONNECTION_STORE_KEY") from None
 
     def _public(self, row):
         result = copy.deepcopy(row)
@@ -246,6 +316,26 @@ class ConnectionManager:
                       new_intents_blocked=True, policy_status="UNVERIFIED")
         return result
 
+    def dashboard_status(self):
+        """Return only fresh, verified-readback labels safe for the main dashboard."""
+        with self.lock:
+            self._load()
+            rows = []
+            for key in sorted(self._records):
+                row = self._public(self._records[key])
+                if row.get("platform") != "projectx_topstep" or row.get("status") != "CONNECTED_READ_ONLY":
+                    continue
+                rows.append({
+                    "firm": "Topstep",
+                    "program": row.get("program"),
+                    "environment": row.get("environment"),
+                    "status": "CONNECTED_READ_ONLY",
+                    "policy_status": "UNVERIFIED",
+                    "new_intents_blocked": True,
+                    "execution_authorized": False,
+                })
+            return {"verified_connections": rows, "execution_authorized": False}
+
     def snapshot(self):
         with self.lock:
             self._load()
@@ -254,12 +344,12 @@ class ConnectionManager:
                     "execution_authorized": False,
                     "connections": [self._public(self._records[key]) for key in sorted(self._records)],
                     "firms": rules.get("firms", []),
-                    "topstep_configuration_phase": "LATER",
+                    "topstep_configuration_phase": "READ_ONLY_ACCOUNT_VERIFICATION_AVAILABLE",
                     "platforms": [{"id": "manual_inventory", "implementation_status": "LOCAL_RECORDS_ONLY", "capabilities": ["LOCAL_ACCOUNT_INVENTORY"], "remote_connection": False, "local_cost_usd": 0},
                         {"id": "alpaca_paper", "environments": ["paper"],
                         "capabilities": ["ACCOUNT_READ"], "markets": ["equities"],
                         "implementation_status": "CODED_MOCK_TESTED", "credential_refs": _REFS["alpaca_paper"]},
-                        {"id": "projectx_topstep", "configuration_phase": "LATER", "environments": ["evaluation", "simulated"],
+                        {"id": "projectx_topstep", "configuration_phase": "READ_ONLY_ACCOUNT_VERIFICATION_AVAILABLE", "environments": ["evaluation", "simulated"],
                          "implementation_status": "CODED_MOCK_TESTED", "capabilities": ["AUTHENTICATE", "ACCOUNT_READ"],
                          "credential_refs": _REFS["projectx_topstep"], "explicit_account_selector_required": True,
                          "access_cost": "EXISTING_SUBSCRIPTION_REQUIRED_NO_ENROLLMENT",
