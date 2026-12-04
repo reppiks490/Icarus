@@ -219,14 +219,14 @@ def test_preflight_enforces_the_published_mffu_session_window_and_dst():
     def check(utc_text):
         timestamp = datetime.fromisoformat(utc_text).replace(tzinfo=timezone.utc).timestamp()
         return evaluate_mffu_intent(
-            profile(), account,
+            profile(), {**account, "received_at": timestamp},
             {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
             now=timestamp,
         )
 
-    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-05T22:59:00").get("blockers", [])
-    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-12-05T23:00:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-06T22:59:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-12-06T23:00:00").get("blockers", [])
     assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-05T17:00:00").get("blockers", [])
-    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-04T21:09:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-12-04T21:09:00").get("blockers", [])
     assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-04T21:10:00").get("blockers", [])
     assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-07-05T22:00:00").get("blockers", [])
