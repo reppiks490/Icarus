@@ -87,7 +87,10 @@ def test_only_fresh_ninjatrader_simulation_is_reported_and_never_armed():
     assert preview["limits"]["max_minis"] == 3
     assert preview["limits"]["max_micros"] == 30
     assert preview["execution_authorized"] is False
-    assert bridge.commands(token) == {"commands": [], "execution_authorized": False}
+    assert bridge.commands(token) == {
+        "commands": [], "execution_authorized": False, "orders_blocked": True,
+        "reason": "ORDER_ROUTE_NOT_IMPLEMENTED_AND_MFFU_PROFILE_UNQUALIFIED",
+    }
     now[0] += 6
     stale = bridge.status()
     assert stale["connection_status"] == "DISCONNECTED_OR_STALE"
@@ -121,3 +124,86 @@ def test_expired_pair_code_is_rejected():
     now[0] += 301
     with pytest.raises(ValueError):
         bridge.exchange(code)
+
+
+
+def strategy_intent(intent_id="MNQ:run-1:1", **overrides):
+    row = {
+        "schema_version": "icarus.strategy-order-intent/1",
+        "intent_id": intent_id,
+        "sequence": 1,
+        "source": "PulseStrategy",
+        "asset": "MNQ",
+        "bar_index": 12,
+        "bar_ts": 1700000000,
+        "method": "entry",
+        "args": {"id": "Long", "direction": 1, "qty": 1, "limit": None},
+        "execution_authorized": False,
+    }
+    row.update(overrides)
+    return row
+
+
+def test_strategy_proposals_are_visible_but_never_become_commands():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.mark_strategy_intent_observer_attached(True)
+    bridge.ingest(token, snapshot())
+
+    accepted = bridge.observe_intent(strategy_intent())
+    status = bridge.status()
+
+    assert accepted == {
+        "accepted": True,
+        "intent_id": "MNQ:run-1:1",
+        "status": "OBSERVED_ONLY_BLOCKED",
+        "execution_authorized": False,
+        "orders_blocked": True,
+    }
+    assert status["strategy_intent_observer"] == "ATTACHED"
+    assert status["strategy_intent_count"] == 1
+    assert status["last_strategy_intent"] == {
+        "intent_id": "MNQ:run-1:1",
+        "source": "PulseStrategy",
+        "asset": "MNQ",
+        "method": "entry",
+        "received_at": 1000.0,
+        "status": "OBSERVED_ONLY_BLOCKED",
+    }
+    assert "args" not in status["last_strategy_intent"]
+    assert status["order_route"] == "NOT_IMPLEMENTED"
+    assert bridge.commands(token)["commands"] == []
+    assert bridge.commands(token)["execution_authorized"] is False
+
+
+def test_strategy_proposal_ids_are_deduplicated_and_bounded_to_fresh_account_session():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    row = strategy_intent()
+
+    assert bridge.observe_intent(row)["accepted"] is True
+    duplicate = bridge.observe_intent(row)
+    assert duplicate["duplicate"] is True
+    assert bridge.status()["strategy_intent_count"] == 1
+
+    bridge.ingest(token, snapshot(connected=False))
+    assert bridge.status()["strategy_intent_count"] == 0
+
+
+def test_strategy_proposals_reject_invalid_schemas_without_pausing_the_runtime():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    row = strategy_intent()
+    row["execution_authorized"] = True
+
+    result = bridge.observe_intent(row)
+
+    assert result["accepted"] is False
+    assert result["execution_authorized"] is False
+    assert bridge.status()["strategy_intent_count"] == 0
+
+
+def test_proposals_are_rejected_without_fresh_mffu_simulation():
+    bridge, _token = paired(lambda: 1000.0)
+    result = bridge.observe_intent(strategy_intent())
+    assert result["accepted"] is False
+    assert result["reason"] == "FRESH_MFFU_SIMULATION_SESSION_REQUIRED"
