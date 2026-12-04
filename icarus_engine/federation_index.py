@@ -86,13 +86,38 @@ EXPECTED_INVENTORY: dict[str, Any] = {
     "paper-bridge": {
         "required_paths": ("/healthz", "/status", "/status/public", "/webhook"),
     },
-    "bridge-mcp": {"minimum_tools": 80},
+    "bridge-mcp": {
+        "tool_count": 85,
+        "required_tools": (
+            "bridge_status",
+            "engine_brain_state",
+            "engine_integrity_state",
+            "engine_repository_audit",
+            "engine_sibyl_state",
+            "engine_status",
+            "flatten_all",
+            "pause_trading",
+            "record_engine_system_event",
+            "start_engine_backtest",
+        ),
+    },
     "local-engine": {
-        "minimum_routes": 200,
+        "minimum_routes": 240,
+        "minimum_admin_routes": 100,
+        "minimum_api_routes": 85,
         "required_paths": (
             "/admin/backtest",
+            "/admin/system/audit",
+            "/admin/system/event",
+            "/api/apex",
+            "/api/brain",
             "/api/briefing",
+            "/api/integrity",
+            "/api/learning/health",
+            "/api/research",
+            "/api/sibyl",
             "/api/system/audit",
+            "/healthz",
             "/status/public",
         ),
     },
@@ -112,6 +137,27 @@ EXPECTED_INVENTORY: dict[str, Any] = {
             "release",
             "research",
         ),
+        "node_ceilings": {
+            "divine-providence": "RESEARCH",
+            "icarus-causal-router": "NONE",
+            "icarus-csv-evidence-lab": "OBSERVE",
+            "icarus-engine": "RESEARCH",
+            "icarus-main": "NONE",
+            "icarus-owner-actions": "NONE",
+        },
+        "lane_authorities": {
+            "assurance": "ASSURE",
+            "implementation-proposal": "PROPOSE",
+            "raw-evidence": "OBSERVE",
+            "release": "RELEASE",
+            "research": "RESEARCH",
+        },
+        "policy": {
+            "authority_monotonicity": True,
+            "cross_revision_authority": False,
+            "default_trust": "none",
+            "production_mutation_from_provider": False,
+        },
     },
     "assets": {"futures_roots": 32},
 }
@@ -592,6 +638,90 @@ def _import_roots(text: str) -> set[str]:
     return roots
 
 
+def _functions(tree: Optional[ast.Module], name: str) -> list[ast.AST]:
+    if tree is None:
+        return []
+    return [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
+    ]
+
+
+def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
+    lines: list[int] = []
+    for node in ast.walk(func):
+        if not isinstance(node, ast.Call):
+            continue
+        func_node = node.func
+        if isinstance(func_node, ast.Attribute):
+            name = func_node.attr
+        elif isinstance(func_node, ast.Name):
+            name = func_node.id
+        else:
+            continue
+        if name in names:
+            lines.append(node.lineno)
+    return min(lines) if lines else None
+
+
+def _gateway_auth(text: str) -> dict[str, bool]:
+    """Prove the gateway still authenticates before it serves or mutates."""
+    tree = _parse(text)
+    get_handlers = _functions(tree, "do_GET")
+    post_handlers = _functions(tree, "do_POST")
+    session_handlers = _functions(tree, "_session_device")
+    get_handler = get_handlers[0] if get_handlers else None
+    post_handler = post_handlers[0] if post_handlers else None
+    session_handler = session_handlers[0] if session_handlers else None
+
+    session_get = _call_min_line(get_handler, {"_session_device"}) if get_handler else None
+    forward_get = _call_min_line(get_handler, {"mobile_get"}) if get_handler else None
+    session_post = _call_min_line(post_handler, {"_session_device"}) if post_handler else None
+    forward_post = _call_min_line(post_handler, {"mobile_post"}) if post_handler else None
+
+    post_source = ast.get_source_segment(text, post_handler) if post_handler is not None else None
+    post_source = post_source or ""
+    return {
+        "get_requires_session": bool(session_get and forward_get and session_get < forward_get),
+        "post_requires_session": bool(
+            session_post and forward_post and session_post < forward_post
+        ),
+        "pair_secret_compared": (
+            "pairing_secret" in post_source and "compare_digest" in post_source
+        ),
+        "session_verifies_signer": bool(
+            session_handler is not None
+            and _call_min_line(session_handler, {"verify"}) is not None
+            and _call_min_line(session_handler, {"active"}) is not None
+        ),
+    }
+
+
+def _uses_name(node: ast.AST, name: str) -> bool:
+    return any(
+        isinstance(child, ast.Name) and child.id == name for child in ast.walk(node)
+    )
+
+
+def _engine_client_uses_bearer(text: str) -> bool:
+    """Prove the MCP engine client still sends Authorization: Bearer ENGINE_TOKEN."""
+    tree = _parse(text)
+    clients = _functions(tree, "_engine_client")
+    if not clients:
+        return False
+    for node in ast.walk(clients[0]):
+        if not isinstance(node, ast.Call):
+            continue
+        for keyword in node.keywords:
+            if keyword.arg != "headers" or not isinstance(keyword.value, ast.Dict):
+                continue
+            for key, value in zip(keyword.value.keys, keyword.value.values):
+                if _const_str(key) == "Authorization" and _uses_name(value, "ENGINE_TOKEN"):
+                    return True
+    return False
+
+
 def _federation_mesh(base: Path) -> dict[str, Any]:
     try:
         mesh = json.loads((base / "integration" / "ICARUS_MESH.json").read_text(encoding="utf-8"))
@@ -758,28 +888,41 @@ def _build_invariants(
     mcp_contract = mcp.get("contract", {})
     tool_paths = _path_set(mcp.get("routes", []))
     tool_count = int(mcp_contract.get("tool_count") or 0)
+    mcp_expected = EXPECTED_INVENTORY["bridge-mcp"]
+    required_tools = set(mcp_expected["required_tools"])
+    missing_tools = sorted(required_tools - tool_paths)
     invariants.append(
         _invariant(
             "inventory.bridge_mcp_tools",
-            tool_count >= int(EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"])
-            and len(tool_paths) == tool_count,
-            f"{tool_count} unique MCP tools (minimum "
-            f"{EXPECTED_INVENTORY['bridge-mcp']['minimum_tools']})",
+            tool_count == int(mcp_expected["tool_count"])
+            and len(tool_paths) == tool_count
+            and not missing_tools,
+            f"{tool_count} unique MCP tools (pinned {mcp_expected['tool_count']}); "
+            f"{len(required_tools - set(missing_tools))}/{len(required_tools)} required present",
             evidence="icarus_bridge/mcp_server.py",
             gap_owner="bridge-mcp",
         )
     )
 
-    engine_paths = _path_set(surfaces.get("local-engine", {}).get("routes", []))
+    engine_routes = list(surfaces.get("local-engine", {}).get("routes", []))
+    engine_paths = _path_set(engine_routes)
     engine_exact = {path for path in engine_paths if not path.endswith("*")}
     engine_prefixes = tuple(path[:-1] for path in engine_paths if path.endswith("*"))
     required_engine = set(EXPECTED_INVENTORY["local-engine"]["required_paths"])
+    admin_count = sum(1 for row in engine_routes if row.get("kind") == "admin")
+    api_count = sum(1 for row in engine_routes if row.get("kind") == "api")
+    engine_expected = EXPECTED_INVENTORY["local-engine"]
+    engine_ok = (
+        len(engine_paths) >= int(engine_expected["minimum_routes"])
+        and admin_count >= int(engine_expected["minimum_admin_routes"])
+        and api_count >= int(engine_expected["minimum_api_routes"])
+        and required_engine <= engine_exact
+    )
     invariants.append(
         _invariant(
             "inventory.local_engine_routes",
-            len(engine_paths) >= int(EXPECTED_INVENTORY["local-engine"]["minimum_routes"])
-            and required_engine <= engine_exact,
-            f"{len(engine_paths)} dispatched paths; "
+            engine_ok,
+            f"{len(engine_paths)} paths ({admin_count} admin, {api_count} api); "
             f"{len(required_engine & engine_exact)}/{len(required_engine)} required present",
             evidence="icarus_engine/server.py",
             gap_owner="local-engine",
@@ -795,6 +938,30 @@ def _build_invariants(
             node_ids == set(mesh_expected["nodes"]) and lane_ids == set(mesh_expected["lanes"]),
             f"{len(node_ids)} nodes, {len(lane_ids)} lanes; expected "
             f"{len(mesh_expected['nodes'])}/{len(mesh_expected['lanes'])}",
+            evidence="integration/ICARUS_MESH.json",
+            gap_owner="federation",
+        )
+    )
+
+    node_ceilings = {str(node["id"]): str(node["authority_ceiling"]) for node in mesh.get("nodes") or []}
+    lane_authorities = {str(lane["id"]): str(lane["max_authority"]) for lane in mesh.get("lanes") or []}
+    mesh_policy = mesh.get("policy") if isinstance(mesh.get("policy"), dict) else {}
+    policy_ok = all(
+        mesh_policy.get(key) == value
+        for key, value in mesh_expected["policy"].items()
+    )
+    ceilings_ok = (
+        node_ceilings == mesh_expected["node_ceilings"]
+        and lane_authorities == mesh_expected["lane_authorities"]
+        and policy_ok
+    )
+    invariants.append(
+        _invariant(
+            "federation.authority_ceilings",
+            ceilings_ok,
+            "node ceilings, lane authorities, and mesh policy match the pinned contract"
+            if ceilings_ok
+            else "mesh ceilings, lane authorities, or policy drifted from the pinned contract",
             evidence="integration/ICARUS_MESH.json",
             gap_owner="federation",
         )
@@ -831,6 +998,21 @@ def _build_invariants(
             "public gateway mutations are pairing/session/notifications/backtest only"
             if not trade_mutations
             else "gateway exposes trade-like mutations: " + ", ".join(trade_mutations),
+            evidence="icarus_mobile_gateway/server.py",
+            gap_owner="mobile-gateway",
+        )
+    )
+
+    gateway_auth = _gateway_auth(texts.get("mobile-gateway") or "")
+    session_ok = bool(gateway_auth) and all(gateway_auth.values())
+    invariants.append(
+        _invariant(
+            "gateway.session_enforced",
+            session_ok,
+            "gateway authenticates reads and mutations and compares the pairing secret"
+            if session_ok
+            else "gateway session/pairing enforcement drifted: "
+            + ", ".join(sorted(key for key, ok in gateway_auth.items() if not ok)),
             evidence="icarus_mobile_gateway/server.py",
             gap_owner="mobile-gateway",
         )
@@ -888,14 +1070,21 @@ def _build_invariants(
     engine_posts = list(mcp_contract.get("engine_posts") or [])
     bridge_posts = list(mcp_contract.get("bridge_posts") or [])
     admin_ok = all(path.startswith("/admin/") for path in engine_posts + bridge_posts)
-    token_ok = "ENGINE_TOKEN" in mcp_text and "Authorization" in mcp_text
+    token_ok = _engine_client_uses_bearer(mcp_text)
+    engine_post_functions = _functions(_parse(mcp_text), "_engine_post")
+    client_wired = bool(engine_post_functions) and (
+        _call_min_line(engine_post_functions[0], {"_engine_client"}) is not None
+    )
+    mcp_auth_ok = (
+        bool(mcp_contract.get("tool_count")) and admin_ok and token_ok and client_wired
+    )
     invariants.append(
         _invariant(
             "bridge_mcp.admin_authenticated",
-            bool(mcp_contract.get("tool_count")) and admin_ok and token_ok,
+            mcp_auth_ok,
             f"{len(engine_posts)} engine mutations and {len(bridge_posts)} bridge mutations, "
-            "all under /admin/ with bearer credentials"
-            if bool(mcp_contract.get("tool_count")) and admin_ok and token_ok
+            "all under /admin/ with Authorization: Bearer ENGINE_TOKEN"
+            if mcp_auth_ok
             else "MCP mutation targets or bearer credential wiring are not admin-scoped",
             evidence="icarus_bridge/mcp_server.py",
             gap_owner="bridge-mcp",
@@ -1089,9 +1278,15 @@ def build_federation_index(*, root: Optional[str | Path] = None) -> dict[str, An
         for row in failures
     ]
 
+    package_root = Path(__file__).resolve().parent.parent
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "repository": REPOSITORY,
+        "revision": {
+            "surface_root": str(base),
+            "asset_source": str(package_root),
+            "mixed_root": base != package_root,
+        },
         "owner_policy": {
             "live_execution": OWNER_EXECUTION_POLICY,
             "research": "allowed",
@@ -1236,9 +1431,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     projection.add_argument("--markdown", action="store_true", help="emit the Markdown projection")
     parser.add_argument("--check", action="store_true", help="exit 1 on drift or integrity failure")
     parser.add_argument("--output", help="write the selected projection to a file")
+    parser.add_argument(
+        "--root",
+        help="compile surface sources from this checkout (diagnostics and drift tests)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    index = build_federation_index()
+    index = build_federation_index(root=args.root)
     rendered = federation_index_markdown(index) if args.markdown else federation_index_json(index)
 
     if args.output:

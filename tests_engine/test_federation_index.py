@@ -11,7 +11,6 @@ import pytest
 
 from icarus_engine.federation_index import (
     AUTHORITY_RANK,
-    EXPECTED_INVENTORY,
     SCHEMA_VERSION,
     _true_authority_literals,
     _write_stdout,
@@ -34,6 +33,40 @@ SURFACE_FILES = (
     "integration/ICARUS_MESH.json",
 )
 
+GATEWAY_GET = ("/healthz", "/v1/events", "/v1/notifications", "/v1/snapshot")
+GATEWAY_POST = (
+    "/v1/backtest",
+    "/v1/notifications/register",
+    "/v1/notifications/unregister",
+    "/v1/pair",
+    "/v1/revoke",
+    "/v1/session",
+)
+EDGE_PATHS = (
+    "/",
+    "/api/deployment",
+    "/api/engine/status",
+    "/api/health",
+    "/health",
+    "/healthz",
+    "/robots.txt",
+)
+MESH_NODES = (
+    "divine-providence",
+    "icarus-causal-router",
+    "icarus-csv-evidence-lab",
+    "icarus-engine",
+    "icarus-main",
+    "icarus-owner-actions",
+)
+MESH_LANES = (
+    "assurance",
+    "implementation-proposal",
+    "raw-evidence",
+    "release",
+    "research",
+)
+
 
 @pytest.fixture(scope="module")
 def index() -> dict:
@@ -54,10 +87,13 @@ def _copy_sources(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _edit(path: Path, old: str, new: str) -> None:
+def _edit(path: Path, old: str, new: str, *, all_occurrences: bool = False) -> None:
     text = path.read_text(encoding="utf-8")
     assert old in text, f"drift fixture anchor not found in {path}"
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    path.write_text(
+        text.replace(old, new) if all_occurrences else text.replace(old, new, 1),
+        encoding="utf-8",
+    )
 
 
 def test_index_is_deterministic_and_integrity_hashed(index: dict) -> None:
@@ -82,35 +118,34 @@ def test_all_six_transport_surfaces_are_present_and_source_bound(index: dict) ->
         assert surface["available"] is True
         assert surface["route_count"] == len(surface["routes"])
         assert len(surface["source_sha256"]) == 64
-    assert surfaces["local-engine"]["route_count"] > 200
-    assert index["counts"]["mcp_tools"] >= EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"]
+    assert surfaces["local-engine"]["route_count"] >= 240
+    assert index["counts"]["mcp_tools"] == 85
 
 
 def test_mobile_gateway_public_inventory_is_pinned(index: dict) -> None:
     contract = index["surfaces"]["mobile-gateway"]["contract"]
-    expected = EXPECTED_INVENTORY["mobile-gateway"]
-    assert tuple(contract["get_paths"]) == expected["get_paths"]
-    assert tuple(contract["post_paths"]) == expected["post_paths"]
+    assert tuple(contract["get_paths"]) == GATEWAY_GET
+    assert tuple(contract["post_paths"]) == GATEWAY_POST
     assert _invariant(index, "inventory.mobile_gateway_routes")["ok"] is True
     assert _invariant(index, "gateway.no_trade_mutations")["ok"] is True
+    assert _invariant(index, "gateway.session_enforced")["ok"] is True
 
 
 def test_mobile_gateway_upstream_inventory_is_pinned(index: dict) -> None:
     contract = index["surfaces"]["mobile-gateway-upstream"]["contract"]
-    expected = EXPECTED_INVENTORY["mobile-gateway-upstream"]
-    assert contract["static_routes"] == expected["static_routes"]
-    assert contract["prefix_routes"] == expected["prefix_routes"]
-    assert tuple(contract["post_routes"]) == expected["post_routes"]
-    assert contract["post_targets"] == expected["post_targets"]
+    assert contract["static_routes"] == 18
+    assert contract["prefix_routes"] == 3
+    assert tuple(contract["post_routes"]) == ("/v1/backtest",)
+    assert contract["post_targets"] == {
+        "/v1/backtest": {"upstream": "/admin/backtest", "authenticated": True}
+    }
     assert _invariant(index, "inventory.mobile_gateway_upstream")["ok"] is True
     assert _invariant(index, "gateway.upstream_parity")["ok"] is True
 
 
 def test_edge_inventory_is_exact_get_only_and_authority_false(index: dict) -> None:
     edge = index["surfaces"]["hosted-edge"]
-    assert tuple(sorted(row["path"] for row in edge["routes"])) == EXPECTED_INVENTORY[
-        "hosted-edge"
-    ]["paths"]
+    assert tuple(sorted(row["path"] for row in edge["routes"])) == EDGE_PATHS
     assert {row["method"] for row in edge["routes"]} == {"GET"}
     assert _invariant(index, "inventory.hosted_edge_routes")["ok"] is True
     assert _invariant(index, "edge.read_only")["ok"] is True
@@ -123,10 +158,10 @@ def test_bridge_webhook_and_mcp_control_plane_are_admin_scoped(index: dict) -> N
         row["path"] for row in bridge["routes"] if row["method"] == "POST"
     }
     mcp = index["surfaces"]["bridge-mcp"]["contract"]
-    assert mcp["tool_count"] == len(index["surfaces"]["bridge-mcp"]["routes"])
-    assert mcp["tool_count"] >= EXPECTED_INVENTORY["bridge-mcp"]["minimum_tools"]
+    assert mcp["tool_count"] == 85
     assert all(path.startswith("/admin/") for path in mcp["engine_posts"])
     assert all(path.startswith("/admin/") for path in mcp["bridge_posts"])
+    assert _invariant(index, "inventory.bridge_mcp_tools")["ok"] is True
     assert _invariant(index, "bridge.webhook_requires_secret")["ok"] is True
     assert _invariant(index, "bridge_mcp.admin_authenticated")["ok"] is True
 
@@ -137,18 +172,42 @@ def test_engine_and_federation_inventories_are_pinned(index: dict) -> None:
         for row in index["surfaces"]["local-engine"]["routes"]
         if not row["path"].endswith("*")
     }
-    assert set(EXPECTED_INVENTORY["local-engine"]["required_paths"]) <= engine_paths
+    for path in (
+        "/admin/backtest",
+        "/admin/system/audit",
+        "/admin/system/event",
+        "/api/apex",
+        "/api/brain",
+        "/api/briefing",
+        "/api/integrity",
+        "/api/learning/health",
+        "/api/research",
+        "/api/sibyl",
+        "/api/system/audit",
+        "/healthz",
+        "/status/public",
+    ):
+        assert path in engine_paths
     assert _invariant(index, "inventory.local_engine_routes")["ok"] is True
 
     mesh = index["federation"]
-    assert {node["id"] for node in mesh["nodes"]} == set(EXPECTED_INVENTORY["federation"]["nodes"])
-    assert {lane["id"] for lane in mesh["lanes"]} == set(EXPECTED_INVENTORY["federation"]["lanes"])
+    assert {node["id"] for node in mesh["nodes"]} == set(MESH_NODES)
+    assert {lane["id"] for lane in mesh["lanes"]} == set(MESH_LANES)
+    assert {node["id"]: node["authority_ceiling"] for node in mesh["nodes"]} == {
+        "divine-providence": "RESEARCH",
+        "icarus-causal-router": "NONE",
+        "icarus-csv-evidence-lab": "OBSERVE",
+        "icarus-engine": "RESEARCH",
+        "icarus-main": "NONE",
+        "icarus-owner-actions": "NONE",
+    }
     assert _invariant(index, "inventory.federation_mesh")["ok"] is True
+    assert _invariant(index, "federation.authority_ceilings")["ok"] is True
 
 
 def test_asset_graph_covers_all_roots_and_keeps_live_execution_disabled(index: dict) -> None:
     counts = index["assets"]["counts"]
-    assert counts["futures_roots"] == EXPECTED_INVENTORY["assets"]["futures_roots"]
+    assert counts["futures_roots"] == 32
     assert counts["structural_execution_qualified"] > 0
     assert counts["live_tradeable"] == 0
     assert _invariant(index, "assets.execution_disabled")["ok"] is True
@@ -251,6 +310,19 @@ def test_retargeted_gateway_mutation_is_drift(tmp_path: Path) -> None:
     assert _invariant(index, "inventory.mobile_gateway_upstream")["ok"] is False
 
 
+def test_removed_gateway_session_check_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        "self._session_device()",
+        'self._json(401, {"detail": "removed"})',
+        all_occurrences=True,
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "gateway.session_enforced")["ok"] is False
+
+
 def test_single_quoted_execution_authority_is_drift(tmp_path: Path) -> None:
     root = _copy_sources(tmp_path)
     with (root / "app.py").open("a", encoding="utf-8") as handle:
@@ -270,6 +342,62 @@ def test_mesh_shrinkage_is_drift(tmp_path: Path) -> None:
     index = build_federation_index(root=root)
     assert index["status"] == "drift"
     assert _invariant(index, "inventory.federation_mesh")["ok"] is False
+
+
+def test_raised_lane_authority_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    path = root / "integration/ICARUS_MESH.json"
+    mesh = json.loads(path.read_text(encoding="utf-8"))
+    mesh["lanes"][1]["max_authority"] = "PROPOSE"
+    path.write_text(json.dumps(mesh), encoding="utf-8")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "federation.authority_ceilings")["ok"] is False
+
+
+def test_raised_node_ceiling_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    path = root / "integration/ICARUS_MESH.json"
+    mesh = json.loads(path.read_text(encoding="utf-8"))
+    for node in mesh["nodes"]:
+        if node["id"] == "icarus-engine":
+            node["authority_ceiling"] = "RELEASE"
+    path.write_text(json.dumps(mesh), encoding="utf-8")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "federation.authority_ceilings")["ok"] is False
+
+
+def test_removed_engine_route_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_engine/server.py",
+        'if p.path == "/api/brain":',
+        'if p.path == "/api/brain-gone":',
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "inventory.local_engine_routes")["ok"] is False
+
+
+def test_removed_mcp_tool_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(root / "icarus_bridge/mcp_server.py", "@mcp.tool()\ndef bridge_status", "def bridge_status")
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "inventory.bridge_mcp_tools")["ok"] is False
+
+
+def test_removed_mcp_bearer_header_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_bridge/mcp_server.py",
+        'headers={"Authorization": f"Bearer {ENGINE_TOKEN}"}',
+        "headers={}",
+    )
+    index = build_federation_index(root=root)
+    assert index["status"] == "drift"
+    assert _invariant(index, "bridge_mcp.admin_authenticated")["ok"] is False
 
 
 def test_non_utf8_stdout_is_encoded_as_utf8(monkeypatch) -> None:
@@ -293,3 +421,17 @@ def test_cli_check_exits_zero_on_conformance(capsys) -> None:
     captured = capsys.readouterr()
     assert json.loads(captured.out)["status"] == "conformant"
     assert "federation index conformant" in captured.err
+
+
+def test_cli_check_exits_one_on_drift(tmp_path: Path, capsys) -> None:
+    assert main(["--check", "--root", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert "FEDERATION DRIFT" in captured.err
+
+
+def test_cli_output_writes_utf8_markdown(tmp_path: Path) -> None:
+    target = tmp_path / "federation-index.md"
+    assert main(["--markdown", "--output", str(target)]) == 0
+    text = target.read_text(encoding="utf-8")
+    assert text.startswith("# ICARUS Federation Index")
+    assert "Integrity SHA-256" in text

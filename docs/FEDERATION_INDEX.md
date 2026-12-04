@@ -30,11 +30,14 @@ high-value route, tool, node, and lane inventories are **pinned** in
 python -m icarus_engine.federation_index --json
 python -m icarus_engine.federation_index --markdown --output federation-index.md
 python -m icarus_engine.federation_index --check
+python -m icarus_engine.federation_index --check --root /path/to/checkout   # diagnostics
 ```
 
 `--check` exits `1` on any invariant failure or integrity mismatch and prints one
 `FEDERATION DRIFT:` line per violation. It is safe to use in CI: the payload has
-no timestamps, network calls, or environment-dependent fields.
+no timestamps, network calls, or environment-dependent fields. The main `tests`
+workflow runs it after the pytest suite, so the gate is enforced on every push
+and pull request.
 
 ## What it records
 
@@ -46,6 +49,7 @@ no timestamps, network calls, or environment-dependent fields.
 | `invariants` | Enforced or pinned cross-surface contracts with pass/fail and evidence paths. |
 | `gaps` | One typed gap per failed invariant, naming an owner and the evidence to inspect. |
 | `evidence_requirements` | Truths static inspection cannot establish (deployment identity, runtime warmth, provider freshness, broker reconciliation, coordination leases). |
+| `revision` | Which checkout the surfaces came from, and whether the imported asset authority came from a different root (`mixed_root`). |
 | `integrity` | SHA-256 over the canonical payload, excluding the digest field itself. |
 
 ## Enforced invariants
@@ -55,16 +59,23 @@ no timestamps, network calls, or environment-dependent fields.
   inventory, its upstream client keeps 18 static routes, 3 prefix routes, and the
   single `/v1/backtest` → `/admin/backtest` authenticated mutation, and every
   forwarded path resolves to real engine dispatch;
+- gateway reads and mutations call `_session_device()` before dispatch, that
+  helper verifies the signed session against an active device, and pairing
+  compares the supplied secret with `hmac.compare_digest`;
 - gateway public mutations stay limited to pairing, session, notification, and
   backtest operations — no order/trade/position routes;
 - the hosted edge exposes exactly the pinned GET routes and declares
   `execution_authorized=false` / `production_decision_authorized=false`;
-- the paper bridge keeps its secret-validated `/webhook`, and every bridge-MCP
-  engine or bridge mutation targets an admin-authenticated `/admin/` endpoint;
-- the engine keeps at least 200 dispatched paths and all pinned critical routes;
+- the paper bridge keeps its secret-validated `/webhook`, and the bridge MCP
+  keeps exactly its 85 pinned tools (including 10 required read/control tools),
+  with every engine or bridge mutation targeting `/admin/` through an
+  `Authorization: Bearer ENGINE_TOKEN` client;
+- the engine keeps at least 240 dispatched paths (100 admin, 85 API) and all 13
+  pinned critical routes;
 - live execution stays disabled, the asset graph covers all 32 roots, and the
   asset digest recomputes;
-- the federation mesh keeps exactly its six nodes and five lanes, no node carries
+- the federation mesh keeps exactly its six nodes and five lanes with pinned
+  per-node ceilings, per-lane authorities, and policy booleans; no node carries
   cross-repository execution authority, lanes never move backwards, and the
   RELEASE lane remains explicitly owner-gated;
 - no surface source contains a literal `True` execution authority flag, detected
