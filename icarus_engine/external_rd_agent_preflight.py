@@ -18,7 +18,7 @@ GIB = 1024 ** 3
 
 def _integer(path: Path) -> int | None:
     try:
-        raw = path.read_text(encoding="ascii").strip()
+        raw = path.read_text(encoding="utf-8").strip()
         n = int(raw)
         return n if n >= 0 else None
     except (OSError, ValueError, UnicodeError):
@@ -27,7 +27,7 @@ def _integer(path: Path) -> int | None:
 
 def _linux_memory(meminfo: Path = Path("/proc/meminfo")) -> tuple[int | None, int | None]:
     try:
-        lines = meminfo.read_text(encoding="ascii").splitlines()
+        lines = meminfo.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError):
         return None, None
     values = {}

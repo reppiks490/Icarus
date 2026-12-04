@@ -57,13 +57,13 @@ class Service:
 
 def _write_pid(path: str, pid: int) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="ascii") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(str(pid))
 
 
 def _read_pid(path: str) -> Optional[int]:
     try:
-        return int(open(path, encoding="ascii").read().strip())
+        return int(open(path, encoding="utf-8").read().strip())
     except (OSError, ValueError):
         return None
 
