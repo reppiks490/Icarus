@@ -99,3 +99,106 @@ def test_http_pair_supersedes_token_and_rejects_queries(workspace_http):
     assert request(COMMANDS+"?x=1",token=new)[0]==403
     assert request(STATUS)[1]["account"] is not None
     blocked(request,new)
+
+
+def test_process_restart_after_lost_acknowledgment_preserves_receipt_not_authority(tmp_path):
+    """Kill the isolated HTTP process after commit; resend with a freshly paired token."""
+    from contextlib import closing, contextmanager
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+
+    script = r'''
+import copy
+import sys
+from pathlib import Path
+from tests_engine.test_workspace_api import _NoNetwork, _seed
+from icarus_engine.runtime import Journal, Portfolio
+from icarus_engine.assets import REGISTRY
+from icarus_engine.server import serve
+from icarus_engine import paper_workspaces
+paper_workspaces._PROFILE_DEFAULTS=tuple({**p,"assets":["NQ"]} for p in paper_workspaces._PROFILE_DEFAULTS)
+root=Path(sys.argv[1])
+feed=_NoNetwork()
+parent=Portfolio(Journal(":memory:"),str(root),feeds={"yahoo":feed,"coinbase":feed})
+parent.pts_ref_price=100
+_seed(parent.add_asset(copy.deepcopy(REGISTRY["NQ"]),start=False),900,"fixture")
+server=serve(parent,0,token="api-owner",start=False)
+ready=Path(sys.argv[2])
+temp=ready.with_suffix(".tmp")
+temp.write_text(str(server.server_port),encoding="ascii")
+temp.replace(ready)
+server.serve_forever()
+'''
+
+    @contextmanager
+    def process(index):
+        ready=tmp_path/f"ready-{index}.txt"
+        log=tmp_path/f"server-{index}.log"
+        env={**os.environ,"ICARUS_FEED":"file","PYTHONUNBUFFERED":"1"}
+        with log.open("wb") as output:
+            p=subprocess.Popen([sys.executable,"-u","-c",script,str(tmp_path),str(ready)],
+                               stdout=output,stderr=subprocess.STDOUT,env=env)
+            try:
+                deadline=time.monotonic()+45
+                while not ready.is_file() and p.poll() is None and time.monotonic()<deadline:
+                    time.sleep(.05)
+                assert ready.is_file(), "isolated server did not start: "+log.read_text(errors="replace")[-2000:]
+                port=int(ready.read_text(encoding="ascii"))
+                def request(path,*,body=None,token="api-owner"):
+                    headers={"Content-Type":"application/json"}
+                    if token:headers["Authorization"]="Bearer "+token
+                    conn=HTTPConnection("127.0.0.1",port,timeout=5)
+                    try:
+                        conn.request("GET" if body is None else "POST",path,
+                                     body=None if body is None else json.dumps(body),headers=headers)
+                        response=conn.getresponse()
+                        return response.status,json.loads(response.read()),dict(response.getheaders())
+                    finally:
+                        conn.close()
+                yield port,request
+            finally:
+                if p.poll() is None:p.terminate()
+                try:p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    p.kill();p.wait(timeout=10)
+
+    event=account_event(event_id="lost-ack-fixture")
+    db=tmp_path/"mffu-lifecycle-readback.sqlite3"
+    with process(1) as (port,request):
+        old=connect(request)
+        data=json.dumps(event).encode("utf-8")
+        header=(f"POST {EVENT} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                f"Authorization: Bearer {old}\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(data)}\r\nConnection: close\r\n\r\n").encode("ascii")
+        with socket.create_connection(("127.0.0.1",port),timeout=5) as sock:
+            sock.sendall(header+data)
+            # Deliberately discard the HTTP response. A lost acknowledgment
+            # cannot be interpreted as a failed database commit.
+            sock.shutdown(socket.SHUT_WR)
+        deadline=time.monotonic()+5
+        committed=False
+        while time.monotonic()<deadline:
+            try:
+                if db.is_file():
+                    with closing(sqlite3.connect(db,timeout=.1)) as conn:
+                        committed=conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]==1
+                if committed:break
+            except sqlite3.Error:
+                pass
+            time.sleep(.025)
+        assert committed,"receipt not committed after response was abandoned"
+        blocked(request,old)
+    with process(2) as (_,request):
+        assert request(STATUS)[1]["account"] is None
+        assert request(COMMANDS,token=old)[0]==401
+        token=connect(request)
+        code,receipt,_=request(EVENT,body=event,token=token)
+        assert code==200 and receipt["duplicate"]
+        assert request(STATUS)[1]["account_lifecycle_event_count"]==0
+        blocked(request,token)
+        with closing(sqlite3.connect(db)) as conn:
+            assert conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]==1
+            assert conn.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
