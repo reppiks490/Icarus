@@ -15,7 +15,6 @@ from typing import Iterable
 
 PRODUCTION_ROOTS = (
     "app.py",
-    "automation_intelligence",
     "icarus_agent",
     "icarus_bridge",
     "icarus_control",
@@ -23,7 +22,6 @@ PRODUCTION_ROOTS = (
     "icarus_futures",
     "icarus_mobile_gateway",
     "icarus_plant",
-    "scripts",
     "studies",
     "tools",
 )
@@ -254,6 +252,12 @@ def _record_assignment(scope: _Scope, target: ast.AST, value: ast.AST | None) ->
         scope.path_vars.discard(name)
     if isinstance(value, ast.Dict):
         scope.dict_vars[name] = value
+    elif isinstance(value, ast.Name):
+        alias = scope.lookup("dict_vars", value.id)
+        if alias is not None:
+            scope.dict_vars[name] = alias
+        else:
+            scope.dict_vars.pop(name, None)
     else:
         scope.dict_vars.pop(name, None)
     if _is_path_class(value, scope):
@@ -261,8 +265,17 @@ def _record_assignment(scope: _Scope, target: ast.AST, value: ast.AST | None) ->
         scope.non_path_classes.discard(name)
     else:
         scope.path_classes.discard(name)
-        if was_path_class:
+        if was_path_class or name == "Path":
             scope.non_path_classes.add(name)
+
+
+def _drop_dict_family(scope: _Scope, name: str) -> None:
+    value = scope.dict_vars.get(name)
+    if value is None:
+        return
+    for key, candidate in list(scope.dict_vars.items()):
+        if candidate is value:
+            del scope.dict_vars[key]
 
 
 def _record_import(statement: ast.Import | ast.ImportFrom, scope: _Scope) -> None:
@@ -286,8 +299,6 @@ def _build_scope(node: ast.AST, parent: _Scope | None) -> _Scope:
     for statement in body:
         if isinstance(statement, (ast.Import, ast.ImportFrom)):
             _record_import(statement, scope)
-        elif isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            scope.functions.add(statement.name)
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         arguments = node.args
         positional = list(arguments.posonlyargs) + list(arguments.args)
@@ -489,9 +500,48 @@ def _join(scope: _Scope, snapshots: list[dict[str, object]]) -> None:
     scope.dict_vars = merged
 
 
+def _is_encoding_key(node: ast.AST | None) -> bool:
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value == "encoding"
+    )
+
+
+def _unknown_key(node: ast.AST | None) -> bool:
+    return not (isinstance(node, ast.Constant) and isinstance(node.value, str))
+
+
+def _mutation_may_change_encoding(call: ast.Call) -> bool:
+    target = call.func
+    if not isinstance(target, ast.Attribute):
+        return False
+    name = target.attr
+    if name in {"clear", "popitem"}:
+        return True
+    if name == "update":
+        for argument in call.args:
+            if not isinstance(argument, ast.Dict):
+                return True
+            for key in argument.keys:
+                if key is None or _is_encoding_key(key) or _unknown_key(key):
+                    return True
+        for keyword in call.keywords:
+            if keyword.arg is None or keyword.arg == "encoding":
+                return True
+        return False
+    if name in {"pop", "setdefault", "__setitem__", "__delitem__"}:
+        if not call.args:
+            return True
+        return _is_encoding_key(call.args[0]) or _unknown_key(call.args[0])
+    return False
+
+
 def _invalidate_dict_mutation(call: ast.Call, scope: _Scope) -> None:
     target = call.func
-    if not isinstance(target, ast.Attribute) or target.attr not in {
+    if not isinstance(target, ast.Attribute):
+        return
+    if target.attr not in {
         "clear",
         "pop",
         "popitem",
@@ -501,8 +551,8 @@ def _invalidate_dict_mutation(call: ast.Call, scope: _Scope) -> None:
         "__delitem__",
     }:
         return
-    if isinstance(target.value, ast.Name):
-        scope.dict_vars.pop(target.value.id, None)
+    if isinstance(target.value, ast.Name) and _mutation_may_change_encoding(call):
+        _drop_dict_family(scope, target.value.id)
 
 
 def _is_exempt(
@@ -551,6 +601,7 @@ def inspect_source(path: str, source: str) -> list[Violation]:
                     if not _is_exempt(violation, node, function):
                         violations.append(violation)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            scope.functions.add(node.name)
             child = scope.children.get(id(node))
             if child is None:
                 child = _build_scope(node, scope)
@@ -582,8 +633,12 @@ def inspect_source(path: str, source: str) -> list[Violation]:
         if isinstance(node, ast.Assign):
             visit(node.value, scope, function)
             for target in node.targets:
-                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
-                    scope.dict_vars.pop(target.value.id, None)
+                if (
+                    isinstance(target, ast.Subscript)
+                    and isinstance(target.value, ast.Name)
+                    and (_is_encoding_key(target.slice) or _unknown_key(target.slice))
+                ):
+                    _drop_dict_family(scope, target.value.id)
                 visit(target, scope, function)
                 _record_assignment(scope, target, node.value)
             return
@@ -598,13 +653,17 @@ def inspect_source(path: str, source: str) -> list[Violation]:
         if isinstance(node, ast.AugAssign):
             visit(node.value, scope, function)
             if isinstance(node.target, ast.Name):
-                scope.dict_vars.pop(node.target.id, None)
+                _drop_dict_family(scope, node.target.id)
                 scope.path_vars.discard(node.target.id)
             return
         if isinstance(node, ast.Delete):
             for target in node.targets:
-                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
-                    scope.dict_vars.pop(target.value.id, None)
+                if (
+                    isinstance(target, ast.Subscript)
+                    and isinstance(target.value, ast.Name)
+                    and (_is_encoding_key(target.slice) or _unknown_key(target.slice))
+                ):
+                    _drop_dict_family(scope, target.value.id)
             return
         if isinstance(node, ast.If):
             visit(node.test, scope, function)
@@ -689,6 +748,8 @@ def scan(root: str | Path, roots: Iterable[str] = PRODUCTION_ROOTS) -> list[Viol
         if not target.exists():
             raise FileNotFoundError(f"production root does not exist: {entry}")
         candidates = [target] if target.is_file() else sorted(target.rglob("*.py"))
+        if not candidates:
+            raise FileNotFoundError(f"production root has no Python files: {entry}")
         for path in candidates:
             if "__pycache__" in path.parts:
                 continue

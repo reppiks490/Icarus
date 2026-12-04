@@ -163,15 +163,36 @@ def _calls(source: str, path: str = "fixture.py") -> list[str]:
             'from pathlib import Path\nPath = str\nPath("x").open("r")',
             None,
         ),
+        (
+            'opts = {"encoding": "utf-8"}\nd = opts\nd.update({"encoding": "latin-1"})\nopen("x", **opts)',
+            "open",
+        ),
+        (
+            'opts = {"encoding": "utf-8"}\nopts.update({"x": 1})\nopen("x", **opts)',
+            None,
+        ),
+        ('open("x")\ndef open(path):\n    return path', "open"),
+        ('class MyClass:\n    pass\nPath = MyClass\nPath("x").open("r")', None),
     ],
 )
 def test_scanner_catches_known_bypasses(source: str, expected: str | None) -> None:
     assert _calls(source) == ([expected] if expected else [])
 
 
-def test_missing_root_fails_closed() -> None:
+def test_missing_root_fails_closed(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         scan(ROOT, ("does-not-exist",))
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(FileNotFoundError):
+        scan(tmp_path, ("empty",))
+    from icarus_engine.source_text_io import PRODUCTION_ROOTS
+
+    for entry in PRODUCTION_ROOTS:
+        target = ROOT / entry
+        assert target.exists(), entry
+        if target.is_dir():
+            assert list(target.rglob("*.py")), entry
 
 
 def test_production_tree_pins_literal_utf8() -> None:
