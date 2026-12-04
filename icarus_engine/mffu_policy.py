@@ -231,7 +231,8 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
     blockers.extend([
         "FIRM_RULE_PROFILE_NOT_QUALIFIED_FOR_THIS_ACCOUNT",
         "NINJATRADER_ORDER_AND_FILL_RECONCILIATION_NOT_IMPLEMENTED",
-        "PER_CONTRACT_MARGIN_AND_ASSET_ALLOWLIST_NOT_VERIFIED",
+        "PER_CONTRACT_MARGIN_NOT_VERIFIED",
+        "MFFU_ACCOUNT_SPECIFIC_INSTRUMENT_ELIGIBILITY_NOT_VERIFIED",
     ])
     if not isinstance(account, dict):
         blockers.append("FRESH_ACCOUNT_SNAPSHOT_REQUIRED")
