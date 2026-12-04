@@ -115,8 +115,8 @@ this handoff.
 All 12 GitHub Actions checks passed on the code head `c748357e` (`engine` ×2,
 `engine-windows` ×2, `engine-windows-python310-restart-setup` ×2, `browser` ×2,
 `contracts` Ubuntu/Windows, `mobile` ×2); later documentation commits re-run the
-matrix, and the PR shows the current run. The only red status is Vercel, and it is
-environmental rather than a judgement on this PR:
+matrix, and the PR shows the current run. Vercel's status history on this PR is
+environmental rather than a judgement on these changes:
 
 - The failure at `abc05f4f` (deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`,
   02:21:38Z) came from building a branch whose base predates the Vercel edge.
@@ -129,9 +129,13 @@ environmental rather than a judgement on this PR:
   Vercel deployment succeeded at 04:35:11Z. This branch is 7 commits behind main
   and does not include #518, so its own preview tree still lacks the entrypoint;
   syncing main would add it.
-- The latest status on this PR is not a build failure: "Deployment rate limited —
-  retry in 24 hours". The status proves only the limit and its retry window, so
-  Vercel cannot go green here until the quota resets, even after syncing main.
+- Vercel has since reported `success` on head `515a3331`, but as "Canceled by
+  Ignored Build Step", not as a completed preview build. The project now skips
+  deployments that do not touch the deployed edge, so the green status reflects
+  project configuration rather than a preview of these changes.
+- Earlier heads were blocked by a 24-hour build rate limit ("Deployment rate
+  limited — retry in 24 hours"); the quota and the entrypoint both belong to the
+  project and `main`, not to this PR.
 - This PR touches no app, runtime or deployment file. The Vercel status is not
   evidence about these changes and is not a correctness gate for this review.
 
