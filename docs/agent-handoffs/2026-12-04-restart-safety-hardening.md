@@ -110,12 +110,12 @@ this handoff.
 
 ## Hosted CI at handoff
 
-Draft PR #516 at `4cf5dcc0c9f7`. At handoff time: `browser`, `contracts`
-(Ubuntu and Windows), `mobile` and `engine-windows-python310-restart-setup` had
-passed; the `engine` and `engine-windows` jobs were still running; the Vercel
-deployment check was failing. This PR touches no app, runtime or deployment
-config, and Vercel preview failures are chronic in this repository, but do not
-treat the PR as green until the exact-head run completes.
+Draft PR #516. On the code commit `4cf5dcc0c9f7`, `browser`, `contracts` (Ubuntu
+and Windows), `mobile` and `engine-windows-python310-restart-setup` passed while
+the `engine` / `engine-windows` jobs were still running; the doc-only handoff
+commit restarts the check set. The Vercel deployment check fails; this PR touches
+no app, runtime or deployment config, and Vercel preview failures are chronic in
+this repository. Do not treat the PR as green until the exact-head run completes.
 
 ## Owner gate state (unchanged by this work)
 
