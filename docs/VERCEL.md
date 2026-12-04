@@ -23,8 +23,7 @@ loadable `app` object. This branch adds one:
 - `vercel.json` adds security headers, no-store caching for health/API routes,
   and a `/health` redirect.
 
-This supplies the missing entrypoint for the next Vercel build. It has not been
-deployed from this checkout. The deployed app is intentionally a **read-only
+The missing entrypoint was merged in PR #518 and verified on Vercel production. The deployed app is intentionally a **read-only
 edge surface**, not the local dashboard or trading engine.
 
 Vercel builds the project's **Production Branch** (currently `main`). Until
@@ -45,14 +44,14 @@ merge or promote it.
 | `GET /api/engine/status` | Bearer-protected, read-only relay to `ICARUS_ENGINE_URL/status/public` |
 | `GET /robots.txt` | Disallows indexing |
 
-`/api/engine/status` is opt-in and closed by default:
+`/api/engine/status` is opt-in and closed by default. Preview deployments always disable the relay, even if production-style environment variables are accidentally present:
 
 - no `ICARUS_EDGE_TOKEN` → `503` with `status: "access_not_configured"`;
 - missing or wrong bearer token → `401` with `WWW-Authenticate: Bearer`;
 - authenticated but no engine URL → `503` with `status: "not_configured"`.
 
 It only ever calls the engine's public status route; there is no generic proxy
-and no mutation route. The response is the engine's full public status, so use
+and no mutation route. The response includes engine status but projects both authority flags and device write permissions to false. Non-finite or malformed JSON is rejected. Use
 a dedicated edge token and rotate it if it is shared with a monitor. Redirects
 are refused so the engine bearer token cannot be replayed to a different URL.
 
@@ -103,7 +102,7 @@ py -3.11 -m pytest tests_engine/test_vercel_edge.py -q
    status relay; the engine variables are optional.
 
    ```bash
-   # Production only. Use `vercel env add NAME preview` for previews.
+   # Production only. Previews never enable the engine relay.
    vercel env add ICARUS_EDGE_TOKEN production
    vercel env add ICARUS_ENGINE_URL production
    vercel env add ICARUS_ENGINE_TOKEN production
@@ -112,9 +111,9 @@ py -3.11 -m pytest tests_engine/test_vercel_edge.py -q
    | Variable | Scope | Meaning |
    |---|---|---|
    | `ICARUS_EDGE_TOKEN` | Secret, required for relay | At least 32 characters of high-entropy random data; callers must present it as a bearer token. Without it the route stays closed. |
-   | `ICARUS_ENGINE_URL` | Production/preview | Origin of a separately hosted engine, e.g. `https://engine.example.com`; no credentials, path, query, fragment, or trailing slash |
+   | `ICARUS_ENGINE_URL` | Production only (local development permitted) | Origin of a separately hosted engine, e.g. `https://engine.example.com`; no credentials, path, query, fragment, or trailing slash |
    | `ICARUS_ENGINE_TOKEN` | Secret, optional | Bearer token sent to the fixed `/status/public` relay request when that engine requires auth |
-   | `ICARUS_EDGE_ALLOW_HTTP` | Development only | Set to `1` only for a loopback/local engine over plain HTTP |
+   | `ICARUS_EDGE_ALLOW_HTTP` | Local development only | Set to `1` only for local loopback HTTP; non-loopback plaintext and cloud loopback/non-global literal IP addresses are rejected |
    | `ICARUS_ENGINE_TIMEOUT` | Optional | Relay timeout in seconds, clamped to 1–15; default 4 |
 
    Vercel encrypts environment values. Never put these values in
@@ -123,7 +122,7 @@ py -3.11 -m pytest tests_engine/test_vercel_edge.py -q
    `ICARUS_ENGINE_URL` cannot point at `127.0.0.1` or `localhost` on Vercel:
    loopback means the Vercel function itself, not your computer. Use a
    separately hosted engine or a secured tunnel/private network that the
-   function can reach; keep the engine's admin token server-side.
+   function can reach; use a separately scoped read-only credential, never the engine's admin or brokerage credential.
 
    Generate an edge token locally without putting it in shell history:
 
@@ -137,14 +136,11 @@ py -3.11 -m pytest tests_engine/test_vercel_edge.py -q
    vercel deploy
    ```
 
-   Verify `/healthz` and `/api/deployment` on the preview URL. Test the relay
-   with the edge token; an unauthenticated request must be `401`:
+   Verify `/healthz` and `/api/deployment` on the preview URL. The preview relay must return `503` (closed), even with an edge token:
 
    ```bash
    curl -i https://YOUR-PREVIEW.vercel.app/healthz
    curl -i https://YOUR-PREVIEW.vercel.app/api/engine/status
-   curl -i -H "Authorization: Bearer $ICARUS_EDGE_TOKEN" \
-     https://YOUR-PREVIEW.vercel.app/api/engine/status
    ```
 
    Only then promote:
@@ -165,9 +161,7 @@ py -3.11 -m pytest tests_engine/test_vercel_edge.py -q
   previews should not receive the production engine token.
 - **Firewall / rate limiting:** enable Vercel Firewall for `/api/*`; the relay
   is read-only but still consumes your engine's capacity.
-- **Edge token rotation:** rotate `ICARUS_EDGE_TOKEN` in Vercel and update the
-  monitor/client that calls the protected route; previews should use a
-  different token from production.
+- **Edge token rotation:** rotate `ICARUS_EDGE_TOKEN` in production and update the monitor/client that calls the protected route; do not provision the engine token in previews.
 - **Observability:** use Vercel Logs and the deployment's function metrics.
   `/healthz` is deliberately cheap and suitable for an external uptime check.
 - **Domains:** attach a custom domain in **Project Settings → Domains**; use
