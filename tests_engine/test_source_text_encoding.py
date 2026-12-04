@@ -143,10 +143,35 @@ def _calls(source: str, path: str = "fixture.py") -> list[str]:
             'import functools\nfrom pathlib import Path\nfunctools.partial(Path.open, encoding="latin-1")',
             "partial-open",
         ),
+        (
+            'opts = {"encoding": "latin-1"}\nif cond:\n    opts = {"encoding": "utf-8"}\nopen("x", **opts)',
+            "open",
+        ),
+        (
+            'import subprocess\nsubprocess.run(["git"], universal_newlines=False)',
+            None,
+        ),
+        (
+            'opts = {"encoding": "utf-8"}\nopts.update({"encoding": "latin-1"})\nopen("x", **opts)',
+            "open",
+        ),
+        (
+            'def f():\n    open("x", **opts)\nopts = {"encoding": "utf-8"}',
+            None,
+        ),
+        (
+            'from pathlib import Path\nPath = str\nPath("x").open("r")',
+            None,
+        ),
     ],
 )
-def test_scanner_catches_every_bypass(source: str, expected: str | None) -> None:
+def test_scanner_catches_known_bypasses(source: str, expected: str | None) -> None:
     assert _calls(source) == ([expected] if expected else [])
+
+
+def test_missing_root_fails_closed() -> None:
+    with pytest.raises(FileNotFoundError):
+        scan(ROOT, ("does-not-exist",))
 
 
 def test_production_tree_pins_literal_utf8() -> None:

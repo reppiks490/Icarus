@@ -114,6 +114,7 @@ class _Scope:
     symbols: dict[str, tuple[str, str]] = field(default_factory=dict)
     path_vars: set[str] = field(default_factory=set)
     path_classes: set[str] = field(default_factory=set)
+    non_path_classes: set[str] = field(default_factory=set)
     dict_vars: dict[str, ast.Dict] = field(default_factory=dict)
     functions: set[str] = field(default_factory=set)
     children: dict[int, "_Scope"] = field(default_factory=dict)
@@ -180,9 +181,13 @@ def _module_of(node: ast.AST, scope: _Scope) -> str | None:
 
 def _is_path_class(node: ast.AST, scope: _Scope) -> bool:
     if isinstance(node, ast.Name):
-        return node.id in scope.path_classes or (
-            node.id == "Path" and scope.lookup("symbols", "Path") in {None, ("pathlib", "Path")}
-        )
+        if node.id in scope.path_classes:
+            return True
+        if node.id in scope.non_path_classes:
+            return False
+        if node.id == "Path":
+            return scope.lookup("symbols", "Path") in {None, ("pathlib", "Path")}
+        return False
     return _module_of(node, scope) == "pathlib.Path"
 
 
@@ -238,6 +243,11 @@ def _record_assignment(scope: _Scope, target: ast.AST, value: ast.AST | None) ->
     if value is None:
         return
     name = target.id
+    was_path_class = name in scope.path_classes or (
+        name == "Path" and scope.lookup("symbols", "Path") == ("pathlib", "Path")
+    )
+    scope.symbols.pop(name, None)
+    scope.modules.pop(name, None)
     if _returns_path(value, scope):
         scope.path_vars.add(name)
     else:
@@ -248,8 +258,11 @@ def _record_assignment(scope: _Scope, target: ast.AST, value: ast.AST | None) ->
         scope.dict_vars.pop(name, None)
     if _is_path_class(value, scope):
         scope.path_classes.add(name)
+        scope.non_path_classes.discard(name)
     else:
         scope.path_classes.discard(name)
+        if was_path_class:
+            scope.non_path_classes.add(name)
 
 
 def _record_import(statement: ast.Import | ast.ImportFrom, scope: _Scope) -> None:
@@ -259,6 +272,7 @@ def _record_import(statement: ast.Import | ast.ImportFrom, scope: _Scope) -> Non
             scope.symbols[local] = (statement.module, alias.name)
             if statement.module == "pathlib" and alias.name == "Path":
                 scope.path_classes.add(local)
+                scope.non_path_classes.discard(local)
         return
     if isinstance(statement, ast.Import):
         for alias in statement.names:
@@ -301,7 +315,10 @@ def _subprocess_is_text(call: ast.Call, scope: _Scope) -> bool:
         return True
     text = _mapping_value(call, "text", scope)
     universal = _mapping_value(call, "universal_newlines", scope)
-    return universal is not None or (
+    universal_on = universal is not None and not (
+        isinstance(universal, ast.Constant) and universal.value is False
+    )
+    return universal_on or (
         text is not None and not (isinstance(text, ast.Constant) and text.value is False)
     )
 
@@ -422,6 +439,72 @@ def _function_has_utf8_options(function: ast.AST | None, call: ast.Call) -> bool
     )
 
 
+def _snapshot(scope: _Scope) -> dict[str, object]:
+    return {
+        "modules": dict(scope.modules),
+        "symbols": dict(scope.symbols),
+        "path_vars": set(scope.path_vars),
+        "path_classes": set(scope.path_classes),
+        "non_path_classes": set(scope.non_path_classes),
+        "dict_vars": dict(scope.dict_vars),
+        "functions": set(scope.functions),
+    }
+
+
+def _restore(scope: _Scope, snapshot: dict[str, object]) -> None:
+    for name, value in snapshot.items():
+        setattr(scope, name, value.copy())
+
+
+def _join(scope: _Scope, snapshots: list[dict[str, object]]) -> None:
+    """Keep only facts true on every incoming path; Path facts are possible."""
+    if not snapshots:
+        return
+    scope.path_vars = set().union(*(item["path_vars"] for item in snapshots))
+    scope.path_classes = set().union(*(item["path_classes"] for item in snapshots))
+    scope.non_path_classes = set(snapshots[0]["non_path_classes"])
+    for item in snapshots[1:]:
+        scope.non_path_classes &= set(item["non_path_classes"])
+    for attribute in ("modules", "symbols"):
+        common = set(snapshots[0][attribute])
+        for item in snapshots[1:]:
+            common &= set(item[attribute])
+        setattr(scope, attribute, {key: snapshots[0][attribute][key] for key in common})
+    common_functions = set(snapshots[0]["functions"])
+    for item in snapshots[1:]:
+        common_functions &= set(item["functions"])
+    scope.functions = common_functions
+    dict_keys = set(snapshots[0]["dict_vars"])
+    for item in snapshots[1:]:
+        dict_keys &= set(item["dict_vars"])
+    merged: dict[str, ast.Dict] = {}
+    for key in dict_keys:
+        values = [item["dict_vars"][key] for item in snapshots]
+        if all(
+            ast.dump(value, include_attributes=False)
+            == ast.dump(values[0], include_attributes=False)
+            for value in values[1:]
+        ):
+            merged[key] = values[0]
+    scope.dict_vars = merged
+
+
+def _invalidate_dict_mutation(call: ast.Call, scope: _Scope) -> None:
+    target = call.func
+    if not isinstance(target, ast.Attribute) or target.attr not in {
+        "clear",
+        "pop",
+        "popitem",
+        "setdefault",
+        "update",
+        "__setitem__",
+        "__delitem__",
+    }:
+        return
+    if isinstance(target.value, ast.Name):
+        scope.dict_vars.pop(target.value.id, None)
+
+
 def _is_exempt(
     violation: Violation, call: ast.Call, function: ast.AST | None
 ) -> bool:
@@ -444,9 +527,15 @@ def inspect_source(path: str, source: str) -> list[Violation]:
     tree = ast.parse(source)
     root_scope = _build_scope(tree, None)
     violations: list[Violation] = []
+    deferred: list[tuple[ast.AST, _Scope]] = []
+
+    def visit_block(statements: list[ast.stmt], scope: _Scope, function: ast.AST | None) -> None:
+        for statement in statements:
+            visit(statement, scope, function)
 
     def visit(node: ast.AST, scope: _Scope, function: ast.AST | None) -> None:
         if isinstance(node, ast.Call):
+            _invalidate_dict_mutation(node, scope)
             kind = _call_kind(node, scope)
             if kind is not None:
                 spec = SPECS[kind]
@@ -461,20 +550,31 @@ def inspect_source(path: str, source: str) -> list[Violation]:
                     )
                     if not _is_exempt(violation, node, function):
                         violations.append(violation)
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             child = scope.children.get(id(node))
             if child is None:
                 child = _build_scope(node, scope)
                 scope.children[id(node)] = child
             for decorator in getattr(node, "decorator_list", []):
                 visit(decorator, scope, function)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for default in list(node.args.defaults) + [
-                    item for item in node.args.kw_defaults if item is not None
-                ]:
-                    visit(default, scope, function)
-            for statement in node.body:
-                visit(statement, child, node if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else function)
+            for default in list(node.args.defaults) + [
+                item for item in node.args.kw_defaults if item is not None
+            ]:
+                visit(default, scope, function)
+            deferred.append((node, child))
+            return
+        if isinstance(node, ast.ClassDef):
+            child = scope.children.get(id(node))
+            if child is None:
+                child = _build_scope(node, scope)
+                scope.children[id(node)] = child
+            for decorator in node.decorator_list:
+                visit(decorator, scope, function)
+            for base in node.bases:
+                visit(base, scope, function)
+            for keyword in node.keywords:
+                visit(keyword.value, scope, function)
+            visit_block(node.body, child, function)
             return
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             _record_import(node, scope)
@@ -482,6 +582,8 @@ def inspect_source(path: str, source: str) -> list[Violation]:
         if isinstance(node, ast.Assign):
             visit(node.value, scope, function)
             for target in node.targets:
+                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+                    scope.dict_vars.pop(target.value.id, None)
                 visit(target, scope, function)
                 _record_assignment(scope, target, node.value)
             return
@@ -493,10 +595,88 @@ def inspect_source(path: str, source: str) -> list[Violation]:
             elif _annotation_is_path(node.annotation, scope) and isinstance(node.target, ast.Name):
                 scope.path_vars.add(node.target.id)
             return
+        if isinstance(node, ast.AugAssign):
+            visit(node.value, scope, function)
+            if isinstance(node.target, ast.Name):
+                scope.dict_vars.pop(node.target.id, None)
+                scope.path_vars.discard(node.target.id)
+            return
+        if isinstance(node, ast.Delete):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+                    scope.dict_vars.pop(target.value.id, None)
+            return
+        if isinstance(node, ast.If):
+            visit(node.test, scope, function)
+            base = _snapshot(scope)
+            visit_block(node.body, scope, function)
+            body = _snapshot(scope)
+            _restore(scope, base)
+            visit_block(node.orelse, scope, function)
+            other = _snapshot(scope)
+            _join(scope, [body, other])
+            return
+        if isinstance(node, (ast.For, ast.AsyncFor)):
+            visit(node.iter, scope, function)
+            base = _snapshot(scope)
+            visit(node.target, scope, function)
+            visit_block(node.body, scope, function)
+            body = _snapshot(scope)
+            _join(scope, [base, body])
+            visit_block(node.orelse, scope, function)
+            return
+        if isinstance(node, ast.While):
+            visit(node.test, scope, function)
+            base = _snapshot(scope)
+            visit_block(node.body, scope, function)
+            body = _snapshot(scope)
+            _join(scope, [base, body])
+            visit_block(node.orelse, scope, function)
+            return
+        if isinstance(node, ast.Try) or node.__class__.__name__ == "TryStar":
+            base = _snapshot(scope)
+            visit_block(node.body, scope, function)
+            body = _snapshot(scope)
+            outcomes = [body]
+            for handler in node.handlers:
+                _restore(scope, base)
+                if handler.type is not None:
+                    visit(handler.type, scope, function)
+                visit_block(handler.body, scope, function)
+                outcomes.append(_snapshot(scope))
+            _restore(scope, body)
+            visit_block(node.orelse, scope, function)
+            outcomes[0] = _snapshot(scope)
+            _join(scope, outcomes)
+            visit_block(node.finalbody, scope, function)
+            return
+        if node.__class__.__name__ == "Match":
+            visit(node.subject, scope, function)
+            base = _snapshot(scope)
+            outcomes = [base]
+            for case in node.cases:
+                _restore(scope, base)
+                if case.guard is not None:
+                    visit(case.guard, scope, function)
+                visit_block(case.body, scope, function)
+                outcomes.append(_snapshot(scope))
+            _join(scope, outcomes)
+            return
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                visit(item.context_expr, scope, function)
+                if item.optional_vars is not None:
+                    visit(item.optional_vars, scope, function)
+            visit_block(node.body, scope, function)
+            return
         for child in ast.iter_child_nodes(node):
             visit(child, scope, function)
 
     visit(tree, root_scope, None)
+    while deferred:
+        node, child = deferred.pop(0)
+        visit_block(node.body, child, node)
+    violations.sort(key=lambda item: item.line)
     return violations
 
 
@@ -506,6 +686,8 @@ def scan(root: str | Path, roots: Iterable[str] = PRODUCTION_ROOTS) -> list[Viol
     violations: list[Violation] = []
     for entry in roots:
         target = base / entry
+        if not target.exists():
+            raise FileNotFoundError(f"production root does not exist: {entry}")
         candidates = [target] if target.is_file() else sorted(target.rglob("*.py"))
         for path in candidates:
             if "__pycache__" in path.parts:
