@@ -280,7 +280,7 @@ class MffuBridge:
         """Accept NinjaTrader lifecycle readback only; never reconcile or authorize trades."""
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
-            "order_id", "execution_id", "event_time_utc", "order_state", "action",
+            "order_id", "execution_id", "observed_at_utc", "order_state", "action",
             "order_type", "quantity", "filled", "execution_quantity", "price", "average_fill_price",
             "limit_price", "stop_price",
         }
@@ -303,7 +303,7 @@ class MffuBridge:
             if account_name != profile["account_name"]:
                 raise ValueError("NinjaTrader lifecycle event account does not match the paired account")
             instrument = self._label(event["instrument"], 128)
-            event_time = self._label(event["event_time_utc"], 64)
+            event_time = self._label(event["observed_at_utc"], 64)
             try:
                 parsed_time = datetime.fromisoformat(event_time.replace("Z", "+00:00"))
             except ValueError as exc:
@@ -328,7 +328,7 @@ class MffuBridge:
             clean = {
                 "event_id": event_id, "kind": kind, "account_name": account_name,
                 "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
-                "event_time_utc": event_time, "order_state": order_state,
+                "observed_at_utc": event_time, "order_state": order_state,
                 "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
                 "execution_quantity": execution_quantity,
                 "price": None if event["price"] is None else self._num(event["price"]),
@@ -378,7 +378,7 @@ class MffuBridge:
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
-                        "event_time_utc", "order_state", "action", "order_type",
+                        "observed_at_utc", "order_state", "action", "order_type",
                         "quantity", "filled", "execution_quantity", "price", "average_fill_price",
                     )
                 } if fresh and self._account_events else None),
