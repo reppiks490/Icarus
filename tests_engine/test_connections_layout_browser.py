@@ -71,8 +71,14 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
         "schema_version": "icarus.mffu-bridge-status/1",
         "provider": "My Funded Futures", "platform": "NinjaTrader Desktop",
         "profile": {"program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL"},
-        "connection_status": "DISCONNECTED_OR_STALE", "account_identity_verified_by_firm": False,
-        "account_usage_verification": {"status": "UNAVAILABLE", "full_account_usage_verified": False,
+        "connection_status": "CONNECTED_SIMULATED", "account_identity_verified_by_firm": False,
+        "account": {"account_type": "Simulation", "currency": "USD", "cash": 50000,
+            "net_liquidation": 50125, "unrealized_pnl": 125, "buying_power": 48000,
+            "initial_margin": 500, "maintenance_margin": 350, "intraday_margin": 450,
+            "excess_initial_margin": 47500, "positions": [], "open_orders": []},
+        "account_usage_verification": {"status": "PARTIAL_READBACK_ONLY", "fresh_snapshot": True,
+            "open_position_count": 0, "working_order_count": 0, "reported_metrics": ["cash", "net_liquidation", "buying_power"],
+            "full_account_usage_verified": False,
             "missing_for_full_verification": ["daily_realized_pnl", "high_water_equity"]},
         "execution_authorized": False, "armed": False, "blockers": ["ORDER_ROUTE_NOT_QUALIFIED"],
         "public_rule_preview": {"limits": {
@@ -154,7 +160,10 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "4 minis / 40 micros" in status
             assert "Currently restricted products: HG, NG, PL, QG, SI" in status
             assert "conflicting official MFFU sources" in status
-            assert "Account usage verification: unavailable" in status
+            assert "Account usage readback: 0 open positions and 0 working orders" in status
+            assert "NinjaTrader account telemetry (read-only)" in status
+            assert "USD 50,000.00" in status
+            assert "Full account usage verification: NOT VERIFIED" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
