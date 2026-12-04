@@ -21,9 +21,10 @@ coordination/lineage commits; the ledger's Author column preserves that distinct
 execution-gate changes, merges, pushes, restarts, phone pairing, provider calls, and credential reads were
 not performed. No merge or deployment authority is implied by this record.
 
-**Publication:** `LOCAL_MIRROR_ONLY`. The canonical
-`reppiks490/icarus-owner-actions` bus and the Engine repository were unreachable from this workspace.
-Everything here is repository-local evidence for Codex or the owner to verify and relay.
+**Publication:** `LOCAL_MIRROR_ONLY` — this branch's records are not published. At the original 05:35Z
+snapshot the canonical `reppiks490/icarus-owner-actions` bus and the Engine repository were unreachable.
+Read access was restored at 10:11Z; §12 records the live readback. Everything here remains repository-local
+evidence for Codex or the owner to verify and relay until this branch is published.
 
 ---
 
@@ -37,8 +38,9 @@ Everything here is repository-local evidence for Codex or the owner to verify an
    and [terminal event](../../coordination/bus/events/2026/12/03/freebuff-20261203-exhaustive-evolution/20261203T052815Z-complete-parallel-hardening.json).
 5. `AGENTS.md` — federation, data-evidence, and execution-boundary rules.
 
-The canonical bus files named by `AGENTS.md` are not available at the paths this branch can reach. Do not
-claim a canonical publication or a current cross-repository freshness fact without re-reading the canonical
+At the 05:35Z snapshot the canonical bus files named by `AGENTS.md` were not available at the paths this
+branch could reach. They became reachable again at 10:11Z; §12 records the readback. Do not claim a canonical
+publication of this branch or a current cross-repository freshness fact without re-reading the canonical
 repository and Engine evidence.
 
 ---
@@ -378,11 +380,11 @@ focused-verified. Failures 2–5 remain open, and tests after the stop point rem
    remains visible: the earlier lane's broad `tests_engine/` claim intersected the later specific
    `tests_engine/test_integration_audit*.py` paths. Do not remove the cooperation records or describe the
    overlap as a live collision. `validate` alone is not the gate; run `report`.
-2. **Canonical coordination is unreachable.** Records here are `LOCAL_MIRROR_ONLY`; do not claim canonical
-   publication. The canonical bus's checked-out tree also failed its own validator on legacy records at the
-   packet snapshot; re-check before relaying.
-3. **Engine evidence is not re-read.** The Engine repository was unreachable from this workspace, so no
-   current Engine freshness, manifest, or data-gap claim is made here.
+2. **Canonical coordination was unreachable at the 05:35Z snapshot.** Read access was restored at 10:11Z
+   (§12). Records here are still `LOCAL_MIRROR_ONLY`; do not claim canonical publication. The canonical
+   bus's checked-out tree is now independently `VALID`; re-check before relaying.
+3. **Engine evidence was not re-read at the 05:35Z snapshot.** It was read at 10:11Z (§12); those counts are
+   observations, not provider entitlement or collection proof.
 4. **SCIENCE is absent, not passing.** The integration packet must not be read as a four-lane green.
 5. **DATA and RELIABILITY remain merge-held** at the packet snapshot. Their exact heads are snapshots; use
    `HEADS.json` and re-run reproduction rather than trusting this prose.
@@ -478,8 +480,8 @@ trainer/audit tests; full-suite data records the first five failures from a maxf
 
 **Open:** full suite is not green and was not exhausted; two Python 3.10 timezone failures and two
 order-dependent power browser failures were observed before the maxfail stop; canonical bus/Engine
-repositories are unreachable; DATA/RELIABILITY/SCIENCE dispositions remain as recorded in the integration
-packet.
+repositories were unreachable at the 05:35Z snapshot and became readable at 10:11Z (§12); DATA/RELIABILITY/SCIENCE
+dispositions remain as recorded in the integration packet.
 
 **Authority:** `execution_authorized=false`; paper/shadow only; no push, merge, live arming, or restart.
 
@@ -648,7 +650,95 @@ focused-tested; they are not a claim that every ICARUS federation gap is closed.
    not treat the Windows privilege error as a product pass.
 3. Re-run the phone relay against a live loopback tunnel only when an owner authorizes that observation; the
    unit boundary is verified, the tunnel is not.
-4. Keep canonical bus/Engine claims `LOCAL_MIRROR_ONLY` until those repositories are reachable.
+4. Canonical read access is restored (§12), but this branch's records are still unpublished. Keep them
+   `LOCAL_MIRROR_ONLY` and re-read canonical state before relaying.
 
 **Authority:** `execution_authorized=false`; paper/shadow only; no live broker, credential, provider, merge,
 push, or restart action.
+
+---
+
+## 12. Connection restoration — 2026-12-03T10:11Z
+
+Freebuff reached the owner PC and both previously blocked repositories. This is read-only evidence; it does
+not publish this branch, merge anything, restart the runtime, or create execution authority.
+
+### 12.1 Computer and runtime
+
+| Check | Observed |
+|---|---|
+| Host | `NQMoney_Machine` / `tripl` |
+| Freebuff filesystem | temporary write/read/delete succeeded |
+| Python | `3.11.9` |
+| Engine listener | `127.0.0.1:8791`, PID `14132` |
+| Health | `ok=true`, `warm=true`, 35 assets |
+| Mobile gateway | `127.0.0.1:8792`, PID `18740`; `/healthz` returned `ok=true`, `upstream_ok=true`, `execution_mutations=false`, API v1 |
+| Legacy phone relay | no listener observed on `8790` |
+| GitHub CLI | authenticated as `reppiks490`; scopes `gist`, `read:org`, `repo`, `workflow` |
+
+The engine process was not stopped, replaced, or restarted. Against the running engine, only read-only
+health requests and socket inspection were performed; the filesystem check above was a separate temporary
+write/read/delete. The gateway had an established loopback connection from the Freebuff desktop process
+(PID `16224`); that is a local client, not proof that a physical phone is paired. `coordination/owner_status.json`
+records `live_broker_arming=false`; `coordination/START_HERE.md` records `WAITING_OWNER_PC_MOBILE_PAIRING`
+and `FULL_RESTART_HELD`.
+
+### 12.2 Repository readback
+
+| Repository | Observed HEAD |
+|---|---|
+| `reppiks490/icarus-owner-actions` | `7dae9411fa9b1bf91f1becffe2044cbd1279c677` |
+| `reppiks490/Icarus-engine` | `23c62067a8dda98880a26540bcf6c79db7982416` |
+| `reppiks490/Icarus` (`origin/main`, fetched) | `fce203485a176895a22dc5084a5b1fda9a739696` |
+
+`git fetch origin main` succeeded. This branch was **47 ahead / 317 behind** that main at the observation;
+it was not rebased, merged, or pushed. Canonical `coordination_fabric validate` on the checkout returned
+`{"events": 452, "sessions": 68, "summaries": 32, "valid": true}`. The generated `ACTIVE.md` (10:09:13Z)
+reports 3 current sessions, 33 stale/reclaimable, 36 non-terminal, and 0 collisions.
+
+Another Freebuff session, `freebuff-20261203-parallel-expansion`, published a terminal `COMPLETE` to the
+canonical bus at 10:00Z for a different branch (`d7498c2321bfb87efc8ad8976d7158f98ae0b041`). That is its
+evidence, not this branch's. `coordination/owner_status.json` records `live_broker_arming=false`;
+`coordination/START_HERE.md` records `WAITING_OWNER_PC_MOBILE_PAIRING` and `FULL_RESTART_HELD`.
+
+### 12.3 Engine data evidence (observation only)
+
+At Engine `23c62067`, `config/data_ingestion_manifest.json` contains 55 sources; Sentinel health was generated
+at `2026-12-03T08:26:27Z` and counts 86 sources: **34 OK, 37 FAILING, 6 BLOCKED, 3 DEGRADED, 6 STALE**;
+`execution_authorized=false`. The manifest still records the external boundaries:
+
+- missing credentials: Intrinio, Quiver, Alpaca, Tickstream;
+- blocked authentication: Unusual Whales and Finnhub;
+- Databento depth: integrity-blocked primary-feature gap and exhausted/limited budget lanes;
+- BLS 403 with an explicit official snapshot fallback.
+
+These are external/entitlement or provider facts, not ICARUS code passes. No provider request, credential read,
+collection run, or spend was performed.
+
+### 12.4 Native-worker test stabilization
+
+The native file's validators originally used the 2-second default worker window. Under full-suite or host
+load, a real worker could time out and produce an unrelated `INCONCLUSIVE` result. The initial 10:11Z
+observation pinned only `test_blocked_receipt_cannot_starve_pending_recovery`; a later re-read found that the
+same load sensitivity affected other real-worker cases. The shared test helper now constructs every validator
+with the public maximum, `worker_timeout = 5`. Production's default remains 2.0 seconds. The separate
+`test_timeout_is_inconclusive_with_measured_usage` still overrides the value to `.00001` and covers the
+timeout contract; no test is skipped.
+
+```text
+tests_engine/test_native_validation.py, three consecutive full-file runs after the helper change
+17 passed in 46.46s
+17 passed in 46.15s
+17 passed in 45.34s
+
+Earlier 10:11Z observation before the broader change
+17 passed in 53.89s
+test_blocked_receipt_cannot_starve_pending_recovery, 3 isolated runs
+1 passed in 6.04s; 1 passed in 4.73s; 1 passed in 6.74s
+```
+
+A transient re-read before the helper change failed two default-window cases (`2 failed, 15 passed` in
+111.79s); the pair passed together in 7.23s, confirming load sensitivity rather than a semantic failure.
+This is focused evidence, not a new full-suite run. The Windows symlink fixture remains unproven on this host
+(`WinError 1314`); it was not skipped or relabeled as a pass. The prior full-suite record at `0c452653`
+(4461 passed / 157 skipped / 2 failed) remains the complete-run reference, and it is **not green**.

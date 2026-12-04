@@ -33,7 +33,9 @@ def validator(base, cascade, source):
     name = "icarus_engine.ascendancy.native_validation"
     assert importlib.util.find_spec(name) is not None, "native validator is not connected"
     from icarus_engine.ascendancy.native_validation import NativeContractValidator
-    return NativeContractValidator(base, evaluator=cascade, checkout_root=source)
+    # Real-worker tests use the full bounded window to reduce host-load flakiness.
+    # Timeout behavior has its own test that overrides this value.
+    return NativeContractValidator(base, evaluator=cascade, checkout_root=source, worker_timeout=5)
 
 
 def test_native_contract_runs_real_worker_once_and_stops_at_smoke(tmp_path, source_checkout):

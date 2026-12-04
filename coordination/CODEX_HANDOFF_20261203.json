@@ -146,9 +146,9 @@
     }
   ],
   "blockers": [
-    "Canonical reppiks490/icarus-owner-actions bus unreachable; records are LOCAL_MIRROR_ONLY",
-    "Canonical bus checked-out tree failed its own validator on legacy records at the packet snapshot",
-    "Engine repository unreachable; no current Engine manifest/freshness claim made",
+    "At the 05:32Z packet snapshot, the canonical reppiks490/icarus-owner-actions bus was unreachable; read access was restored at 10:11Z (see connection_restoration). This branch's records remain LOCAL_MIRROR_ONLY.",
+    "At the 05:32Z packet snapshot, the canonical bus's checked-out tree failed its own validator on legacy records; it independently revalidated VALID at 10:11Z (452 events / 68 sessions / 32 summaries).",
+    "At the 05:32Z packet snapshot, the Engine repository was unreachable; Engine 23c62067 was read at 10:11Z (see connection_restoration). Its counts remain observations, not provider entitlement.",
     "SCIENCE absent, not passing; DATA and RELIABILITY merge-held at the packet snapshot",
     "Post-change no-maxfail run at 0c452653: 4461 passed, 157 skipped, 2 failed, 113 subtests; native blocked-receipt test passes alone but failed under load, and the Windows symlink fixture cannot run without privilege"
   ],
@@ -526,6 +526,95 @@
       "coordination/bus/events/2026/12/03/freebuff-20261203-exhaustive-evolution/20261203T054500Z-update-cooperative-integration-overlap.json"
     ],
     "interpretation": "The historical broad tests_engine/ claim and later specific integration-test claims are explicitly cooperative between the same-owner sessions. Report passes; validate alone is not the gate."
+  },
+  "connection_restoration": {
+    "observed_at_utc": "2026-12-03T10:11:14Z",
+    "host": "NQMoney_Machine",
+    "user": "tripl",
+    "python": "3.11.9",
+    "publication_state": "CANONICAL_READ_ACCESS_RESTORED; THIS_BRANCH_REMAINS_UNPUBLISHED",
+    "engine": {
+      "base_url": "http://127.0.0.1:8791",
+      "pid": 14132,
+      "health_ok": true,
+      "warm": true,
+      "asset_count": 35,
+      "mobile_gateway": {
+        "base_url": "http://127.0.0.1:8792",
+        "pid": 18740,
+        "health_ok": true,
+        "api_version": 1,
+        "upstream_ok": true,
+        "execution_mutations": false
+      },
+      "legacy_phone_relay_listening": false
+    },
+    "github": {
+      "account": "reppiks490",
+      "scopes": ["gist", "read:org", "repo", "workflow"]
+    },
+    "remote_heads": {
+      "reppiks490/icarus-owner-actions": "7dae9411fa9b1bf91f1becffe2044cbd1279c677",
+      "reppiks490/Icarus-engine": "23c62067a8dda98880a26540bcf6c79db7982416",
+      "reppiks490/Icarus@origin/main": "fce203485a176895a22dc5084a5b1fda9a739696"
+    },
+    "branch_relationship": {
+      "ahead": 47,
+      "behind": 317,
+      "action": "fetched only; not rebased, merged, or pushed"
+    },
+    "canonical_validation": {
+      "events": 452,
+      "sessions": 68,
+      "summaries": 32,
+      "valid": true
+    },
+    "canonical_owner_state": {
+      "sources": [
+        "coordination/owner_status.json",
+        "coordination/START_HERE.md"
+      ],
+      "live_broker_arming": false,
+      "phone_pairing": "WAITING_OWNER_PC_MOBILE_PAIRING",
+      "full_restart": "HELD",
+      "collisions": 0
+    },
+    "other_freebuff_session": {
+      "session_id": "freebuff-20261203-parallel-expansion",
+      "terminal_event": "20261203T100000Z-complete-connection-closeout",
+      "head": "d7498c2321bfb87efc8ad8976d7158f98ae0b041",
+      "note": "Separate branch and evidence; not this branch's publication."
+    },
+    "engine_evidence": {
+      "manifest_sources": 55,
+      "health_generated_at": "2026-12-03T08:26:27Z",
+      "health_sources": 86,
+      "health_counts": {"OK": 34, "FAILING": 37, "BLOCKED": 6, "DEGRADED": 3, "STALE": 6},
+      "execution_authorized": false,
+      "external_blockers": [
+        "Intrinio, Quiver, Alpaca and Tickstream credentials missing",
+        "Unusual Whales and Finnhub authentication blocked",
+        "Databento depth primary-feature integrity gap and limited budget",
+        "BLS 403 with official snapshot fallback"
+      ],
+      "provider_or_credential_action": "none"
+    },
+    "native_test_stabilization": {
+      "test": "tests_engine/test_native_validation.py",
+      "change": "the shared test validator helper now sets worker_timeout to the public maximum of 5 seconds for every real-worker case; the timeout contract test overrides it to .00001; production default remains 2.0 seconds",
+      "prior_observation": "17 passed in 53.89s at 10:11Z",
+      "observed_load_sensitivity": "a later full-file run failed two default-window cases: 2 failed, 15 passed in 111.79s; the pair passed together in 7.23s",
+      "repeated_file_runs": ["17 passed in 46.46s", "17 passed in 46.15s", "17 passed in 45.34s"],
+      "isolated_starvation_case_runs": ["1 passed in 6.04s", "1 passed in 4.73s", "1 passed in 6.74s"],
+      "full_suite_rerun": false,
+      "windows_symlink_fixture": "unproven on this host (WinError 1314); not skipped or called a pass"
+    },
+    "limitations": [
+      "Engine health and data counts are observations, not provider entitlement or collection proof.",
+      "Physical phone pairing and the held restart still require the owner.",
+      "This branch was not published, merged, or deployed.",
+      "No live broker arming, credential read, provider request, spend, or runtime restart."
+    ]
   },
   "documentation_corrections": [
     {

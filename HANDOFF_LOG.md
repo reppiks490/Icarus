@@ -137,3 +137,37 @@ failures remain. The local integration `report` exits 0 after matching same-owne
 (32 events, lifetime CLEAR); `validate` alone is not the gate. The full suite was not rerun at the final head. Canonical coordination
 and Engine repositories were unreachable, so records are `LOCAL_MIRROR_ONLY`. No push, merge, live arming,
 credential read, provider call, or runtime restart. `execution_authorized=false`.
+
+## 2026-12-03 10:11Z — Codebuff: connection restored and native test stabilized
+
+Freebuff reached `NQMoney_Machine`; the owner engine at `127.0.0.1:8791` (PID `14132`) was healthy and warm
+with 35 assets, and the mobile gateway at `127.0.0.1:8792` (PID `18740`) returned `ok=true`,
+`upstream_ok=true`, API v1, with `execution_mutations=false`. GitHub CLI was authenticated as `reppiks490`.
+The canonical bus at `7dae9411` validated
+(452 events / 68 sessions / 32 summaries), Engine `23c62067` was readable (55 manifest sources; health 34 OK /
+37 FAILING / 6 BLOCKED / 3 DEGRADED / 6 STALE at 08:26Z; `execution_authorized=false`), and `origin/main` was
+fetched at `fce20348`. This branch is 47 ahead / 317 behind; nothing was rebased, merged, or pushed.
+`coordination/owner_status.json` records live arming off; `coordination/START_HERE.md` records
+`WAITING_OWNER_PC_MOBILE_PAIRING` and `FULL_RESTART_HELD`. Another Freebuff session's
+10:00Z canonical `COMPLETE` (`d7498c23`) belongs to a separate branch.
+
+The initial stabilization pinned only the blocked-receipt starvation test to the validator's public 5-second
+maximum; the separate timeout contract was unchanged. `test_native_validation.py` passed 17/17 in 53.89s,
+and the repaired case passed 3/3 isolated runs (6.04s, 4.73s, 6.74s). The prior complete-suite record
+(4461 passed / 157 skipped / 2 failed) remains not green, and the Windows symlink fixture remains unproven on
+this host. No full-suite rerun, provider call, credential read, live arming, or restart.
+
+## 2026-12-04 — Codebuff: native helper hardened and evidence revalidated
+
+A fresh re-read found the same load sensitivity in other real-worker cases: one full-file run failed two
+default-window tests (2 failed, 15 passed in 111.79s), while the failed pair passed together in 7.23s. The
+shared test helper now sets `worker_timeout=5` for every real-worker case; the separate timeout test still
+overrides to `.00001`, and the production default remains 2.0. Three consecutive full-file runs after the
+helper change passed 17/17 (46.46s, 46.15s, 45.34s).
+
+Revalidated at the same uncommitted diff: handoff JSON parses, `git diff --check` is clean, canonical ACTIVE
+at `7dae9411` is 3 current / 33 stale / 36 non-terminal / 0 collisions, canonical validation is 452 events /
+68 sessions / 32 summaries / `valid=true`, and Engine `23c62067` has 55 manifest sources with health 34 OK /
+37 FAILING / 6 BLOCKED / 3 DEGRADED / 6 STALE and `execution_authorized=false`. The 10:11Z runtime
+observations remain historical; the engine listener was down on re-read and is not claimed current. No push,
+merge, provider call, credential read, live arming, or restart.
