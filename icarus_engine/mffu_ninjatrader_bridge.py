@@ -11,6 +11,7 @@ from collections import deque
 import hashlib
 import hmac
 import json
+from datetime import datetime, timezone
 import math
 import secrets
 import threading
@@ -31,6 +32,8 @@ class MffuBridge:
         self._commands = deque(maxlen=64)
         self._observed_intents = deque(maxlen=64)
         self._seen_intent_ids = set()
+        self._account_events = deque(maxlen=256)
+        self._seen_account_event_ids = set()
         self._strategy_intent_observer_attached = False
         self._armed = False
         self._arm_receipt = None
@@ -85,6 +88,8 @@ class MffuBridge:
             self._snapshot = None
             self._commands.clear()
             self._clear_observed_intents()
+            self._account_events.clear()
+            self._seen_account_event_ids.clear()
             self._armed = False
             self._arm_receipt = None
         return {"bridge_token": token, "expires_in_seconds": 86400}
@@ -256,10 +261,76 @@ class MffuBridge:
             }
             if not snapshot["connected"]:
                 self._clear_observed_intents()
+                self._account_events.clear()
+                self._seen_account_event_ids.clear()
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
             return self.status()
+
+    def ingest_event(self, token, event):
+        """Accept NinjaTrader lifecycle readback only; never reconcile or authorize trades."""
+        required = {
+            "schema_version", "event_id", "kind", "account_name", "instrument",
+            "order_id", "execution_id", "event_time_utc", "order_state", "action",
+            "order_type", "quantity", "filled", "price", "average_fill_price",
+            "limit_price", "stop_price",
+        }
+        if not isinstance(event, dict) or set(event) != required:
+            raise ValueError("invalid NinjaTrader lifecycle event schema")
+        with self._lock:
+            profile = self._session(token)
+            if profile is None or profile != self._profile:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            snap = self._snapshot
+            if not snap or not snap.get("connected") or self.clock() - snap["received_at"] > 5:
+                raise PermissionError("fresh NinjaTrader Simulation snapshot required")
+            if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
+                raise ValueError("unsupported NinjaTrader lifecycle event schema")
+            kind = self._label(event["kind"], 32)
+            if kind not in {"ORDER_UPDATE", "EXECUTION_UPDATE"}:
+                raise ValueError("unsupported NinjaTrader lifecycle event kind")
+            event_id = self._label(event["event_id"], 128)
+            account_name = self._label(event["account_name"], 128)
+            if account_name != profile["account_name"]:
+                raise ValueError("NinjaTrader lifecycle event account does not match the paired account")
+            instrument = self._label(event["instrument"], 128)
+            event_time = self._label(event["event_time_utc"], 64)
+            try:
+                parsed_time = datetime.fromisoformat(event_time.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("invalid lifecycle event time") from exc
+            if parsed_time.tzinfo is None or parsed_time.utcoffset() != timezone.utc.utcoffset(parsed_time):
+                raise ValueError("lifecycle event time must be UTC")
+            order_id = None if event["order_id"] is None else self._label(event["order_id"], 128)
+            execution_id = None if event["execution_id"] is None else self._label(event["execution_id"], 128)
+            if kind == "EXECUTION_UPDATE" and (not execution_id or event["price"] is None):
+                raise ValueError("execution update requires an execution id and fill price")
+            order_state = None if event["order_state"] is None else self._label(event["order_state"], 32)
+            action = None if event["action"] is None else self._label(event["action"], 32)
+            order_type = None if event["order_type"] is None else self._label(event["order_type"], 32)
+            quantity, filled = event["quantity"], event["filled"]
+            if type(quantity) is not int or quantity <= 0 or type(filled) is not int or not 0 <= filled <= quantity:
+                raise ValueError("invalid lifecycle event quantity")
+            clean = {
+                "event_id": event_id, "kind": kind, "account_name": account_name,
+                "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
+                "event_time_utc": event_time, "order_state": order_state,
+                "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
+                "price": None if event["price"] is None else self._num(event["price"]),
+                "average_fill_price": None if event["average_fill_price"] is None else self._num(event["average_fill_price"]),
+                "limit_price": None if event["limit_price"] is None else self._num(event["limit_price"]),
+                "stop_price": None if event["stop_price"] is None else self._num(event["stop_price"]),
+                "received_at": self.clock(),
+            }
+            if event_id in self._seen_account_event_ids:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+            if len(self._account_events) == self._account_events.maxlen:
+                expired = self._account_events.popleft()
+                self._seen_account_event_ids.discard(expired["event_id"])
+            self._account_events.append(clean)
+            self._seen_account_event_ids.add(event_id)
+            return {"accepted": True, "status": "READBACK_ONLY", "execution_authorized": False}
 
     def status(self):
         with self._lock:
@@ -286,6 +357,15 @@ class MffuBridge:
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
                 "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
+                "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
+                "account_lifecycle_events_are_readback_only": True,
+                "last_account_lifecycle_event": ({
+                    key: self._account_events[-1][key] for key in (
+                        "event_id", "kind", "instrument", "order_id", "execution_id",
+                        "event_time_utc", "order_state", "action", "order_type",
+                        "quantity", "filled", "price", "average_fill_price",
+                    )
+                } if fresh and self._account_events else None),
                 "last_strategy_intent": ({
                     **{key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")},
                     "preflight_status": self._observed_intents[-1]["preflight"]["status"],
@@ -318,6 +398,8 @@ class MffuBridge:
             self._tokens.clear()
             self._commands.clear()
             self._clear_observed_intents()
+            self._account_events.clear()
+            self._seen_account_event_ids.clear()
             self._snapshot = None
             self._profile = None
             self._armed = False
