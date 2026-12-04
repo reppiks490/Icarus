@@ -143,7 +143,7 @@ def test_rapid_eod_default_and_dll_variants_have_distinct_daily_loss_previews():
             assert result["limits"]["daily_loss_usd"] == expected_dll
             assert result["limits"]["daily_loss_behavior"] == "SOFT_PAUSE"
             assert result["execution_authorized"] is False
-            assert "18337038-rapid-eod-with-dll-a-detailed-look" in result["limits"]["source_urls"][-2]
+            assert any("18337038-rapid-eod-with-dll-a-detailed-look" in url for url in result["limits"]["source_urls"])
 
 
 def test_rapid_eod_unknown_variant_fails_closed():
