@@ -196,6 +196,7 @@ def test_mffu_comparison_panel_uses_real_readback_and_never_claims_reconciliatio
             page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base+"/") else route.abort())
             page.goto(base + "/connections", wait_until="load")
             page.locator('[name="owner_token"]').fill("api-owner")
+            page.locator('[name="firm_id"]').select_option("myfundedfutures")
             token=connect(request)
             assert request(EVENT,body=account_event(event_id="order-observed",filled=1),token=token)[0]==200
             assert request(EVENT,body=account_event("EXECUTION_UPDATE",event_id="fill-observed"),token=token)[0]==200
