@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install pytest tzdata
-      - run: python -m pytest -q tests_engine/test_mffu_readback_journal.py tests_engine/test_mffu_ninjatrader_bridge.py tests_engine/test_mffu_policy.py tests_engine/test_mffu_order_lifecycle.py tests_engine/test_mffu_simulation_lifecycle.py tests_engine/test_mffu_risk_evidence.py tests_engine/test_mffu_readback_reconciliation.py tests_engine/test_mffu_offline_reconciliation.py
+      - run: python -m pytest -q tests_engine/test_mffu_readback_journal.py tests_engine/test_mffu_ninjatrader_bridge.py tests_engine/test_mffu_policy.py tests_engine/test_mffu_order_lifecycle.py tests_engine/test_mffu_simulation_lifecycle.py tests_engine/test_mffu_risk_evidence.py tests_engine/test_mffu_readback_reconciliation.py tests_engine/test_mffu_offline_reconciliation.py tests_engine/test_mffu_sdk_preflight.py
       - run: python -m py_compile icarus_engine/mffu_readback_journal.py icarus_engine/mffu_ninjatrader_bridge.py icarus_engine/server.py icarus_engine/mffu_simulation_lifecycle.py icarus_engine/mffu_risk_evidence.py icarus_engine/mffu_readback_reconciliation.py icarus_engine/mffu_offline_reconciliation.py
       - name: Parse read-only NinjaTrader preflight
         if: runner.os == 'Windows'
