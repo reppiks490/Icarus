@@ -120,14 +120,16 @@ this PR:
 - Vercel's Python runtime looks for an ASGI entrypoint at the repository root.
   `main` has no `app.py`, `requirements.txt`, `vercel.json`, `.vercelignore` or
   `.python-version`, and `icarus_engine/server.py` is a standard-library
-  `ThreadingHTTPServer`, not FastAPI. The build fails with "No FastAPI
-  entrypoint found" before it reaches this PR's files.
+  `ThreadingHTTPServer`, not FastAPI. #518's `docs/VERCEL.md` records the
+  resulting build error, "No FastAPI entrypoint found", which occurs before the
+  build reaches this PR's files.
 - The fix is open PR #518 (`freebuff/vercel-edge`), which adds a read-only
-  FastAPI edge (`app.py`), its requirements and ignore/build config; its preview
-  deployment succeeded. `app.py` is also present on #520's branch, which passes
-  Vercel, while every `main`-based PR without it (#512, #513, #514, #516) fails.
-- Receipt: deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`, Vercel status
-  `failure` at 2026-12-04T02:21:38Z. This PR touches no app, runtime or
+  FastAPI edge (`app.py`), its requirements and ignore/build config; its PR body
+  reports a successful preview deployment. `app.py` is also present on #520's
+  branch, which passes Vercel, while every reviewed PR whose tree lacks it
+  (#512, #513, #514, #516) fails.
+- Receipt for `abc05f4f`: deployment `dpl_C92WaUKuszcroYLAQ1ixAAViq5R1`, Vercel
+  status `failure` at 2026-12-04T02:21:38Z. This PR touches no app, runtime or
   deployment file, so the status clears when #518 (or an equivalent edge) lands
   on `main` and Vercel rebuilds.
 - The latest head is additionally blocked by Vercel's build rate limit
