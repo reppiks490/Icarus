@@ -262,20 +262,16 @@ Bus repository `reppiks490/icarus-owner-actions`, branch
 `codebuff/source-integrity-plan-20261204`. Events under
 `coordination/events/2026/12/04/codebuff-20261204-source-integrity/`:
 
-- `20261204T073923Z-plan-source-integrity.json` - the plan and ownership split.
-- `20261204T094130Z-update-source-integrity.json` - the gate and the first debt
-  tranche.
-- `20261204T152711Z-update-blind-spots-and-fabric-lock.json` - blind spots fixed,
-  fabric thread-safe, ledger moved.
-- `20261204T160500Z-update-pin-exemption-and-status-reader.json` - pinned bytes
-  restored, vendored exemption, `plant status` reader.
-- `20261204T164500Z-update-exemption-hardening.json` - severity-aware,
-  path-exact exemption; corrupt record surfacing.
-- `20261204T171500Z-update-count-correction.json` - test-count correction.
-- `20261204T182000Z-handoff-source-integrity.json` - the HANDOFF that accompanies
-  this file.
-- `20261204T184500Z-update-rebase-and-handoff-correction.json` - the rebase, the
-  new head, and this correction.
+- `20261204T073923Z-plan-source-integrity.json` - PLAN: Add a deterministic, offline, CI-enforced source-integrity contract over every Python and JavaScript file in the fabric: 731 files and 193,660 lines across icarus_engi...
+- `20261204T094130Z-update-source-integrity.json` - UPDATE: Scope grew from building the gate to paying down the debt it measures, in the same PR (#525), after three review passes rejected the instrument-only version as measure...
+- `20261204T152711Z-update-blind-spots-and-fabric-lock.json` - UPDATE: The two silenced handlers the integrity doc named as real blind spots are fixed in place of merely documented, and the route constraint they exposed is gone.
+- `20261204T160500Z-update-pin-exemption-and-status-reader.json` - UPDATE: Review pass two found a self-inflicted regression and two gaps, all fixed on head d03f3ff5.
+- `20261204T164500Z-update-exemption-hardening.json` - UPDATE: Review pass three found two ways the previous fixes could lie, both closed on head 210b4119.
+- `20261204T171500Z-update-count-correction.json` - UPDATE: Correction and two closing guards on head 1bfc64ec.
+- `20261204T182000Z-handoff-source-integrity.json` - HANDOFF: Stopping point for PR #525 on head a64102e5, before the coordinating process rebased the branch.
+- `20261204T173500Z-update-rebase-and-handoff-correction.json` - UPDATE: Live head 6ae69e7e: rebased onto main 18ba53a4, re-verified, handoff corrected.
+
+Ordered by `at_utc`; the file names are labels.
 
 Session record: `coordination/sessions/codebuff-20261204-source-integrity.json`.
 
