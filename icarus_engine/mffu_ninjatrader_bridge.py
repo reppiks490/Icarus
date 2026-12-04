@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
+from .mffu_readback_reconciliation import compare_readback
 from collections import deque
 import hashlib
 import hmac
@@ -456,6 +457,7 @@ class MffuBridge:
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
                 "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
                 "account_lifecycle_events_are_readback_only": True,
+                "readback_comparison": compare_readback(self._account_events) if fresh else None,
                 "durable_lifecycle_receipts_configured": self._readback_journal is not None,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
