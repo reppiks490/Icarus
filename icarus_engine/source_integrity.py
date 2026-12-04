@@ -473,9 +473,18 @@ class Report:
             )
         return out
 
-    def ceiling_breaches(self, ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS) -> List[Dict[str, Any]]:
-        """Warnings above their reviewed ceiling, or with no ceiling at all."""
+    def ceiling_breaches(
+        self, ceilings: Mapping[str, Mapping[str, int]] | None = None
+    ) -> List[Dict[str, Any]]:
+        """Warnings above their reviewed ceiling, or with no ceiling at all.
 
+        ``ceilings`` is resolved at call time, never bound as a default, so a
+        caller that replaces ``WARN_CEILINGS`` (a profile, a test, a stricter
+        gate) cannot silently keep measuring against the old ledger.
+        """
+
+        if ceilings is None:
+            ceilings = WARN_CEILINGS
         observed = self.observed_by_rule_package()
         breaches: List[Dict[str, Any]] = []
         for rule, packages in sorted(observed.items()):
@@ -498,13 +507,17 @@ class Report:
                     )
         return breaches
 
-    def ceiling_slack(self, ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS) -> List[Dict[str, Any]]:
+    def ceiling_slack(
+        self, ceilings: Mapping[str, Mapping[str, int]] | None = None
+    ) -> List[Dict[str, Any]]:
         """Ledger entries above the measured count, so accumulated slack is visible.
 
         Debt may fall without editing the ledger; this is how the report shows
         that a tightening edit is available.
         """
 
+        if ceilings is None:
+            ceilings = WARN_CEILINGS
         observed = self.observed_by_rule_package()
         slack: List[Dict[str, Any]] = []
         for rule, packages in sorted(ceilings.items()):
@@ -532,7 +545,7 @@ class Report:
 
     def blocking_reasons(
         self,
-        ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS,
+        ceilings: Mapping[str, Mapping[str, int]] | None = None,
         require_javascript: bool = True,
     ) -> List[str]:
         """Every reason the gate would fail, in a fixed order.
@@ -554,7 +567,7 @@ class Report:
 
     def is_conformant(
         self,
-        ceilings: Mapping[str, Mapping[str, int]] = WARN_CEILINGS,
+        ceilings: Mapping[str, Mapping[str, int]] | None = None,
         require_javascript: bool = True,
     ) -> bool:
         """True when there are no blocking reasons."""
@@ -1150,6 +1163,16 @@ class _Visitor(ast.NodeVisitor):
                 if isinstance(key, ast.Constant) and isinstance(key.value, str):
                     self._check_credential_name(node, key.value, item)
             return
+        if len(targets) == 1 and isinstance(targets[0], (ast.Tuple, ast.List)):
+            # ``api_key, host = "...", "..."`` binds the secret positionally; a
+            # scalar check of the whole tuple would miss it entirely.
+            elements: Sequence[ast.AST] = targets[0].elts
+            if isinstance(value, (ast.Tuple, ast.List)) and len(value.elts) == len(
+                elements
+            ):
+                for target, item in zip(elements, value.elts):
+                    self._check_credentials(node, [target], item)
+                return
         for name in _target_names(targets):
             self._check_credential_name(node, name, value)
 

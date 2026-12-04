@@ -818,6 +818,28 @@ class Client:
     assert findings_for(report, "hardcoded-credential")
 
 
+def test_credential_in_tuple_unpacking_is_reported(tmp_path):
+    # A scalar check of the assignment value would miss this entirely.
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING
+        + 'api_key, host = "abcdefghijklmnopqrstuvwxyz012345", "api.example.com"\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "hardcoded-credential")
+
+
+def test_tuple_unpacking_of_safe_values_is_fine(tmp_path):
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'api_key, host = load_credentials()\n',
+    )
+    report = scan_tree(tmp_path)
+    assert findings_for(report, "hardcoded-credential") == []
+
+
 def test_from_os_import_system_is_reported(tmp_path):
     write(
         tmp_path,
@@ -951,6 +973,18 @@ def test_print_ratchet_does_not_mask_a_failing_check(tmp_path, capsys):
     write(tmp_path, "icarus_engine/broken.py", "def broken(:\n")
     assert si.main(["--root", str(tmp_path), "--check", "--print-ratchet", "--no-js"]) == 1
     capsys.readouterr()
+
+
+def test_ledger_is_resolved_at_call_time(tmp_path, monkeypatch):
+    # A ledger bound as a default argument fails open: a stricter replacement is
+    # ignored and the gate reports green against the old numbers.
+    _two_silent_modules(tmp_path)
+    report = scan_tree(tmp_path)
+
+    monkeypatch.setattr(si, "WARN_CEILINGS", {"silent-except": {"icarus_engine": 1}})
+    assert len(report.ceiling_breaches()) == 1
+    assert report.is_conformant() is False
+    assert report.conformant is False
 
 
 def test_ceiling_slack_is_reported(tmp_path):
