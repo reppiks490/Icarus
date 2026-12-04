@@ -43,6 +43,8 @@ def local_code_provenance(repo_root: str | os.PathLike[str] | None = None) -> di
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=3,
             **background_kwargs(),
         ).stdout.strip()
@@ -54,6 +56,8 @@ def local_code_provenance(repo_root: str | os.PathLike[str] | None = None) -> di
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=3,
             **background_kwargs(),
         ).stdout.strip()

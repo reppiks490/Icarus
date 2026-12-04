@@ -86,5 +86,5 @@ def losers_from_journal(db_path, events=None):
 def write_losers(report, dest):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(report, indent=2, allow_nan=False))
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     return dest
