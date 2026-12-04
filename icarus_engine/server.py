@@ -298,7 +298,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         account_connections = None
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
-        mffu_bridge = MffuBridge()
+        bridge_root = port.base_dir or os.getcwd()
+        mffu_bridge = MffuBridge(
+            order_gateway_path=os.path.join(bridge_root, "mffu-order-gateway.sqlite3"),
+        )
     except (ImportError, OSError, ValueError):
         mffu_bridge = None
     if mffu_bridge is not None:

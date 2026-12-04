@@ -7,6 +7,7 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_order_gateway import MffuOrderGateway
 from collections import deque
 import hashlib
 import hmac
@@ -14,6 +15,7 @@ import json
 from datetime import datetime, timezone
 import math
 import secrets
+import sqlite3
 import threading
 import time
 import uuid
@@ -22,7 +24,15 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None):
+    def __init__(self, *, clock=None, order_gateway_path=None):
+        # Without server-owned qualification and policy verifiers, the command
+        # queue remains disabled. This only initializes durable evidence storage.
+        self._order_gateway = None
+        if order_gateway_path is not None:
+            try:
+                self._order_gateway = MffuOrderGateway(order_gateway_path)
+            except (OSError, ValueError, sqlite3.Error):
+                self._order_gateway = None
         self.clock = time.time if clock is None else clock
         self._lock = threading.RLock()
         self._pairing = {}
@@ -220,6 +230,19 @@ class MffuBridge:
             self._tokens.pop(digest, None)
             return None
         return row[1]
+
+    def _order_gateway_status(self):
+        if self._order_gateway is None:
+            return {"configured": False, "available": False,
+                    "queue_enabled": False, "command_count": 0}
+        try:
+            snapshot = self._order_gateway.snapshot()
+        except (OSError, sqlite3.Error):
+            return {"configured": True, "available": False,
+                    "queue_enabled": False, "command_count": None}
+        return {"configured": True, "available": True,
+                "queue_enabled": snapshot["command_queue_enabled"] is True,
+                "command_count": len(snapshot["commands"])}
 
     def ingest(self, token, snapshot):
         if not isinstance(snapshot, dict) or set(snapshot) != {
@@ -517,6 +540,7 @@ class MffuBridge:
                 "blockers": ["NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
                 "execution_authorized": False,
             }
+            gateway_status = self._order_gateway_status()
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -535,6 +559,11 @@ class MffuBridge:
                 "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
                 "account_lifecycle_events_are_readback_only": True,
                 "account_lifecycle_projection": lifecycle_projection,
+                "durable_order_gateway_configured": gateway_status["configured"],
+                "durable_order_gateway_available": gateway_status["available"],
+                "order_command_queue_enabled": gateway_status["queue_enabled"],
+                "durable_order_command_count": gateway_status["command_count"],
+                "order_delivery_enabled": False,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
@@ -565,9 +594,15 @@ class MffuBridge:
                 raise PermissionError("invalid or expired bridge session")
             # The AddOn has Simulation-only command handlers, but this session
             # cannot issue commands until every account-specific gate is proven.
+            gateway_status = self._order_gateway_status()
             return {"commands": [], "execution_authorized": False, "orders_blocked": True,
                     "supported_operations": ["submit", "cancel", "change", "flatten"],
-                    "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"]}
+                    "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"],
+                    "durable_gateway_configured": gateway_status["configured"],
+                    "durable_gateway_available": gateway_status["available"],
+                    "command_queue_enabled": gateway_status["queue_enabled"],
+                    "durable_command_count": gateway_status["command_count"],
+                    "delivery_enabled": False}
 
     def close(self):
         with self._lock:
