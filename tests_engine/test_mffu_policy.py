@@ -127,3 +127,26 @@ def test_numeric_prefix_and_micro_underlying_aliases_are_normalized():
     assert "MFFU_HEDGING_PROHIBITED" in result["blockers"]
     currency = evaluate_mffu_intent(profile(), {"received_at": 1000}, {"symbol": "6A 03-27", "side": "buy", "quantity": 1}, now=1001)
     assert "SUPPORTED_FUTURES_INSTRUMENT_REQUIRED" not in currency["blockers"]
+
+def test_rapid_eod_default_and_dll_variants_have_distinct_daily_loss_previews():
+    default = resolve_mffu_program(profile(
+        "Rapid EOD", "Evaluation", 25000, "Default: no Daily Loss Limit"
+    ))
+    assert default["limits"]["daily_loss_usd"] is None
+    assert default["limits"]["daily_loss_behavior"] == "NONE"
+
+    for stage in ("Evaluation", "Sim Funded"):
+        for size, expected_dll in ((25000, 500), (50000, 1000)):
+            result = resolve_mffu_program(profile(
+                "Rapid EOD", stage, size, "Daily Loss Limit add-on: exact agreement required"
+            ))
+            assert result["limits"]["daily_loss_usd"] == expected_dll
+            assert result["limits"]["daily_loss_behavior"] == "SOFT_PAUSE"
+            assert result["execution_authorized"] is False
+            assert "18337038-rapid-eod-with-dll-a-detailed-look" in result["limits"]["source_urls"][-2]
+
+
+def test_rapid_eod_unknown_variant_fails_closed():
+    result = resolve_mffu_program(profile("Rapid EOD", "Evaluation", 50000, "Unknown add-on"))
+    assert result["limits"] is None
+    assert "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
