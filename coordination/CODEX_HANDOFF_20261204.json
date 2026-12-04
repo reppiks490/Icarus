@@ -1,28 +1,28 @@
 {
   "schema_version": "icarus-codex-handoff-v1",
-  "generated_at_utc": "2026-12-04T17:40:00Z",
+  "generated_at_utc": "2026-12-04T17:45:00Z",
   "owner": "Codebuff (Freebuff)",
   "sessions": [
     "freebuff-20261204-whole-system-certification"
   ],
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
-  "head_note": "Evidence head at generation. Two documentation commits (6cf086d9, 3aa49548) are recorded separately; the correction commit publishing this manifest is later. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
+  "head_note": "Evidence head at generation. Documentation commits 6cf086d9, 3aa49548, and ecfa3377 are recorded separately; the correction commit publishing this manifest is later. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
   "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
   "parent": "bc667676fdd61b38185125a7873456b0df04df05",
   "integration_start": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
   "commit_count": 5,
-  "documentation_commit_count": 2,
-  "session_commit_count": 7,
-  "documentation_note": "The two documentation commits bring the pushed range to 30 through 3aa49548; the correction commit publishing this manifest is later and is not self-listed.",
+  "documentation_commit_count": 3,
+  "session_commit_count": 8,
+  "documentation_note": "The three documentation commits bring the pushed range to 31 through ecfa3377; the correction commit publishing this manifest is later and is not self-listed.",
   "code_push_range": "e5ef4b9f..5782ec4c",
   "code_push_commit_count": 28,
-  "pushed_range_at_generation": "e5ef4b9f..3aa49548",
-  "pushed_commit_count_at_generation": 30,
+  "pushed_range_at_generation": "e5ef4b9f..ecfa3377",
+  "pushed_commit_count_at_generation": 31,
   "remote": "origin",
   "remote_branch": "freebuff/icarus-integration-cross-agent-handoff",
   "remote_head_at_code_push": "5782ec4c46d97691fee7b306952322b39e7e78bc",
-  "remote_head_at_generation": "3aa49548cd65d877e422bf100cf24acc1fcbbe39",
+  "remote_head_at_generation": "ecfa3377f0508a47ba0ebdb071e78048921e09bd",
   "publication_channel": "GITHUB_BRANCH_PUSHED",
   "canonical_bus_channel": "LOCAL_MIRROR_ONLY",
   "execution_authorized": false,
@@ -34,7 +34,7 @@
     "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
     "coordination/bus/sessions/freebuff-20261204-whole-system-certification.json",
     "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json",
-    "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json",
+    "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T172959Z-handoff-codex.json",
     "HANDOFF_LOG.md",
     "AGENTS.md",
     "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261203.md"
@@ -85,7 +85,7 @@
       "paths": [
         "coordination/bus/sessions/freebuff-20261204-whole-system-certification.json",
         "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json",
-        "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json",
+        "coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T172959Z-handoff-codex.json",
         "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
         "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md",
         "coordination/CODEX_HANDOFF_20261204.json"
@@ -144,6 +144,13 @@
       "at_utc": "2026-12-04T17:39:50Z",
       "subject": "Correct the Codex handoff evidence details",
       "note": "Actual 14-file tail, three isolated runs, ABSENT roles, 5s attribution, session definition."
+    },
+    {
+      "sha": "ecfa3377f0508a47ba0ebdb071e78048921e09bd",
+      "short": "ecfa3377",
+      "at_utc": "2026-12-04T17:44:34Z",
+      "subject": "Reconcile the Codex handoff commit range and tip",
+      "note": "Separated the 28-commit code-push range from the documentation tip and made the HANDOFF event's tip wording historical."
     }
   ],
   "verification": {
@@ -244,7 +251,7 @@
     }
   ],
   "next_actions": [
-    "git fetch origin and verify the remote ref and the five session commits.",
+    "git fetch origin and verify the remote ref, the five session code commits, and the three documented documentation commits; resolve HEAD for the publishing correction.",
     "Run the documented full suite at the current branch tip (code head 7e1dae47; code-push evidence head 5782ec4c) without --maxfail in a Python 3.10 + tzdata + Chromium environment; record the exact summary and exit status.",
     "Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.",
     "Read and revalidate the local mirror; relay the COMPLETE/HANDOFF records only if the canonical bus writer is available.",
@@ -253,8 +260,8 @@
   ],
   "stopping_point": {
     "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
-    "documentation_tip_at_generation": "3aa49548cd65d877e422bf100cf24acc1fcbbe39",
-    "pushed_range_at_generation": "e5ef4b9f..3aa49548",
+    "documentation_tip_at_generation": "ecfa3377f0508a47ba0ebdb071e78048921e09bd",
+    "pushed_range_at_generation": "e5ef4b9f..ecfa3377",
     "resolve": "The actual branch tip is the commit publishing this manifest; use git rev-parse HEAD.",
     "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
     "state": "stopped; branch pushed; worktree clean; no merge",

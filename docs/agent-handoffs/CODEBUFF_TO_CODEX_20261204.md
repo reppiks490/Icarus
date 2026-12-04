@@ -7,14 +7,15 @@
 **Evidence HEAD at generation:** `5782ec4c46d97691fee7b306952322b39e7e78bc` (documentation and final-head metadata only)
 **Certified code HEAD:** `7e1dae47fc425fac336a828dc365fec829b14960`
 **Session code commits:** 5, from `6f2607ea` through `5782ec4c`
-**Documentation commits:** `6cf086d9` (initial handoff) and `3aa49548` (evidence corrections); the
-correction commit publishing this file is later and is not self-listed
+**Documentation commits:** `6cf086d9` (initial handoff), `3aa49548` (evidence corrections), and
+`ecfa3377` (range/tip reconciliation); the correction commit publishing this file is later and is
+not self-listed
 **Branch tip:** resolve with `git rev-parse HEAD`; documentation-only commits made after this snapshot
 are intentionally not self-listed
 **Parent of the session:** `bc667676fdd61b38185125a7873456b0df04df05`
 **Code-push range:** `e5ef4b9f..5782ec4c` — 28 commits; it includes the earlier local campaign
-history that had not yet reached `origin`, not only this session's five code commits. The two
-documentation commits bring the pushed range to 30 through `3aa49548`; the correction commit that
+history that had not yet reached `origin`, not only this session's five code commits. The three
+documentation commits bring the pushed range to 31 through `ecfa3377`; the correction commit that
 publishes this file follows.
 **Remote:** `origin/freebuff/icarus-integration-cross-agent-handoff`; the remote ref matched
 `5782ec4c` before this handoff was published. Resolve the current tip rather than assuming it equals
@@ -45,7 +46,7 @@ implementation to rely on. Do not cite `a7bff05e` alone as evidence of recovery.
    and [COMPLETE event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json).
    The [session definition](../../coordination/bus/sessions/freebuff-20261204-whole-system-certification.json)
    is the local session record.
-4. [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json)
+4. [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T172959Z-handoff-codex.json)
    in the local mirror.
 5. [HANDOFF_LOG.md](../../HANDOFF_LOG.md) — the chronological work log; the 2026-12-04 entry is the
    short form of this handoff.
@@ -180,11 +181,13 @@ subsystem.
 | 5 | `5782ec4c46d97691fee7b306952322b39e7e78bc` | 2026-12-04T17:15:05Z | Record the final pushed head and stopping point | Names `7e1dae47` as the certified code head |
 | 6 | `6cf086d9092db7b4d3e42e52fdac2c38dd8d36ce` | 2026-12-04T17:29:59Z | Document the certification pass for Codex | Markdown, manifest, HANDOFF event, work-log pointer |
 | 7 | `3aa49548cd65d877e422bf100cf24acc1fcbbe39` | 2026-12-04T17:39:50Z | Correct the Codex handoff evidence details | 14-file tail, three isolated runs, ABSENT roles, 5s attribution |
+| 8 | `ecfa3377f0508a47ba0ebdb071e78048921e09bd` | 2026-12-04T17:44:34Z | Reconcile the Codex handoff commit range and tip | 28-commit code push vs 31-commit documentation tip; full-suite head |
 
 The parent of commit 1 is `bc667676`; the code-push range `e5ef4b9f..5782ec4c` contains 28
 commits because earlier local campaign commits were published by the same fast-forward. This session
-authored the five code rows above, not the other 23. Adding `6cf086d9` and `3aa49548` makes 30
-commits through `3aa49548`; the correction commit that publishes this file is later.
+authored the five session rows above, not the other 23. Adding `6cf086d9`, `3aa49548`, and
+`ecfa3377` makes 31 commits through `ecfa3377`; the correction commit that publishes this file is
+later.
 
 `main` was observed to advance externally from `140d08b6` to `18ba53a4` during this work. This lane
 only pushed the feature branch and did not touch `main`.
@@ -243,7 +246,8 @@ head.
 
 ## 8. Audit trail
 
-Three independent audit passes reviewed this work; the material corrections were:
+Three independent audit passes reviewed the code work, and the documentation then received its own
+three-pass audit. The material corrections were:
 
 1. **Shared native deadline.** The first split still let the source check consume the worker budget.
    Fixed by the independent 3s source window and the worker's full timeout.
@@ -252,6 +256,10 @@ Three independent audit passes reviewed this work; the material corrections were
    `_next_attempt`, transient-only policy, and the forced-timeout regression.
 3. **Final-head metadata.** The bus summary still pointed at `a7bff05e`/`6f2607ea` as the remote head.
    Corrected in `97f8e9ab` and `5782ec4c`.
+4. **Documentation consistency.** `3aa49548` fixed the 14-file tail list, the 3/3 wording, the ABSENT
+   roles, and the 5s attribution; `ecfa3377` reconciled the 28-commit code-push range with the
+   documentation tip. This correction aligns the HANDOFF event's publication time and the summary's
+   push boundary.
 
 Audit reports are review evidence, not a substitute for your own verification.
 
@@ -290,7 +298,7 @@ resolved or formally waived, and the owner authorizes integration.
 - [Machine-readable handoff](../../coordination/CODEX_HANDOFF_20261204.json)
 - [Local session summary](../../coordination/bus/summaries/freebuff-20261204-whole-system-certification.json)
 - [COMPLETE event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T163601Z-complete-whole-system-certification.json)
-- [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T171600Z-handoff-codex.json)
+- [Codex handoff event](../../coordination/bus/events/2026/12/04/freebuff-20261204-whole-system-certification/20261204T172959Z-handoff-codex.json)
 - [Chronological work log](../../HANDOFF_LOG.md)
 - [Prior Codebuff → Codex handoff](CODEBUFF_TO_CODEX_20261203.md)
 - [Coordination mirror README](../../coordination/bus/README.md)
