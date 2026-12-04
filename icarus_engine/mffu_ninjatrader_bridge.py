@@ -6,7 +6,7 @@ entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 """
 from __future__ import annotations
 
-from .mffu_policy import resolve_mffu_program
+from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 from collections import deque
 import hashlib
 import hmac
@@ -137,11 +137,42 @@ class MffuBridge:
             if len(self._observed_intents) == self._observed_intents.maxlen:
                 expired = self._observed_intents.popleft()
                 self._seen_intent_ids.discard(expired["intent_id"])
+            if method == "entry":
+                direction = intent["args"].get("direction")
+                side = "long" if type(direction) is int and direction == 1 else (
+                    "short" if type(direction) is int and direction == -1 else None
+                )
+                assessment = evaluate_mffu_intent(
+                    self._profile,
+                    {
+                        "received_at": snap["received_at"],
+                        "positions": snap["positions"],
+                        "open_orders": snap["open_orders"],
+                    },
+                    {
+                        "symbol": asset,
+                        "side": side,
+                        "quantity": intent["args"].get("qty"),
+                    },
+                    now=self.clock(),
+                )
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": assessment["blockers"],
+                    "projected_exposure": assessment["projected_exposure"],
+                }
+            else:
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
+                    "projected_exposure": None,
+                }
             normalized = {
                 "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
                 "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
                 "method": method, "args": json.loads(encoded), "received_at": self.clock(),
-                "status": "OBSERVED_ONLY_BLOCKED", "execution_authorized": False,
+                "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
+                "execution_authorized": False,
             }
             self._observed_intents.append(normalized)
             self._seen_intent_ids.add(intent_id)
@@ -255,8 +286,12 @@ class MffuBridge:
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
                 "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
                 "strategy_intent_count": len(self._observed_intents) if fresh else 0,
-                "last_strategy_intent": ({key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")}
-                                          if fresh and self._observed_intents else None),
+                "last_strategy_intent": ({
+                    **{key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")},
+                    "preflight_status": self._observed_intents[-1]["preflight"]["status"],
+                    "preflight_blockers": list(self._observed_intents[-1]["preflight"]["blockers"]),
+                    "projected_exposure": self._observed_intents[-1]["preflight"]["projected_exposure"],
+                } if fresh and self._observed_intents else None),
                 "strategy_intents_are_proposals_only": True,
                 "per_contract_margin_verified": False,
                 "asset_eligibility_filter_active": False,
