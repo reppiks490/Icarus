@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import datetime
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import math
 import re
 
@@ -229,8 +229,10 @@ def _mffu_session_open(timestamp: float) -> bool | None:
     not model holiday-specific schedules.
     """
     try:
+        if not _finite_number(timestamp):
+            return None
         local = datetime.fromtimestamp(float(timestamp), ZoneInfo("America/New_York"))
-    except (TypeError, ValueError, OverflowError, OSError):
+    except (TypeError, ValueError, OverflowError, OSError, ZoneInfoNotFoundError):
         return None
     seconds = (
         local.hour * 3600 + local.minute * 60 + local.second
@@ -245,6 +247,37 @@ def _mffu_session_open(timestamp: float) -> bool | None:
     if local.weekday() == 4:  # Friday
         return seconds < close
     return seconds < close or seconds >= reopen
+
+
+def _finite_number(value):
+    return type(value) in (int, float) and abs(value) < 1e15 and math.isfinite(value)
+
+
+def _instrument_session_open(root, timestamp):
+    """Additional published regular-hours preview; not holiday or account qualification.
+
+    MFFU's source table lists HE/LE and ZC separately. Its other grain rows
+    conflict with the corresponding exchange schedule: leave them unresolved.
+    """
+    if root in {"ZS", "ZM", "ZL", "ZW"}:
+        return None
+    if root not in {"HE", "LE", "ZC"}:
+        return True
+    try:
+        if not _finite_number(timestamp):
+            return None
+        local = datetime.fromtimestamp(float(timestamp), ZoneInfo("America/Chicago"))
+    except (TypeError, ValueError, OverflowError, OSError, ZoneInfoNotFoundError):
+        return None
+    minute = local.hour * 60 + local.minute
+    weekday = local.weekday()
+    if root in {"HE", "LE"}:
+        return weekday < 5 and 510 <= minute < 785
+    if weekday == 5:
+        return False
+    if weekday == 6:
+        return minute >= 1140
+    return minute < 465 or 510 <= minute < 800 or (weekday < 4 and minute >= 1140)
 
 
 def _root(symbol: object) -> str | None:
@@ -303,6 +336,8 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
         positions, orders = [], []
     else:
         try:
+            if not _finite_number(now) or not _finite_number(account["received_at"]):
+                raise ValueError("invalid account timestamp")
             age = float(now) - float(account["received_at"])
             if not math.isfinite(age) or age < 0 or age > 5:
                 blockers.append("ACCOUNT_SNAPSHOT_STALE")
@@ -311,6 +346,8 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
         for field in ("daily_realized_pnl", "high_water_equity", "available_margin"):
             if field not in account or account[field] is None:
                 blockers.append("ACCOUNT_RISK_FIELD_MISSING:" + field)
+            elif not _finite_number(account[field]) or (field == "available_margin" and account[field] < 0):
+                blockers.append("ACCOUNT_RISK_FIELD_INVALID:" + field)
         positions, orders = account.get("positions", []), account.get("open_orders", [])
         if not isinstance(positions, list) or not isinstance(orders, list):
             blockers.append("ACCOUNT_EXPOSURE_SNAPSHOT_INVALID")
@@ -336,6 +373,15 @@ def evaluate_mffu_intent(profile: dict | None, account: dict | None, intent: dic
         blockers.append("MFFU_SESSION_TIME_UNVERIFIABLE")
     elif not session_open:
         blockers.append("MFFU_GENERAL_TRADING_WINDOW_CLOSED")
+
+    if root in _LISTED_INSTRUMENTS:
+        product_open = _instrument_session_open(root, now)
+        if root in {"ZS", "ZM", "ZL", "ZW"}:
+            blockers.append("MFFU_INSTRUMENT_SESSION_SOURCE_CONFLICT")
+        elif product_open is None:
+            blockers.append("MFFU_INSTRUMENT_SESSION_TIME_UNVERIFIABLE")
+        elif not product_open:
+            blockers.append("MFFU_INSTRUMENT_REGULAR_SESSION_CLOSED")
 
     projected = {"mini_equivalent": None, "micro_metal_contracts": None, "by_root": {}}
     if limits is not None and root is not None and quantity > 0:

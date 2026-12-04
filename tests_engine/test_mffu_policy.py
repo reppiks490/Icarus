@@ -278,3 +278,46 @@ def test_preflight_blocks_until_mffu_news_window_and_flatten_controls_exist():
     assert "MFFU_NEWS_WINDOW_AND_REQUIRED_FLATTEN_RULES_NOT_ENFORCED" in result["blockers"]
     assert result["new_intent_allowed"] is False
     assert result["execution_authorized"] is False
+
+
+def test_product_session_preview_respects_livestock_and_corn_windows():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    def check(root, text):
+        ts=datetime.fromisoformat(text).replace(tzinfo=ZoneInfo("America/Chicago")).timestamp()
+        result=evaluate_mffu_intent(profile(),{"received_at":ts},
+                                    {"symbol":root,"side":"buy","quantity":1},now=ts)
+        assert result["execution_authorized"] is False
+        return result["blockers"]
+
+    closed="MFFU_INSTRUMENT_REGULAR_SESSION_CLOSED"
+    for root in ("HE","LE"):
+        assert closed in check(root,"2026-12-03T08:29:59")
+        assert closed not in check(root,"2026-12-03T08:30:00")
+        assert closed in check(root,"2026-12-03T13:05:00")
+        assert closed in check(root,"2026-12-06T19:00:00")
+    assert closed in check("ZC","2026-12-03T07:45:00")
+    assert closed not in check("ZC","2026-12-03T08:30:00")
+    assert closed in check("ZC","2026-12-03T13:20:00")
+    assert closed in check("ZC","2026-12-06T18:59:59")
+    assert closed not in check("ZC","2026-12-06T19:00:00")
+    assert closed in check("ZC","2026-12-04T19:00:00")
+
+def test_conflicting_grain_hours_cannot_be_interpreted_as_open():
+    from datetime import datetime, timezone
+    ts=datetime(2026,12,3,16,tzinfo=timezone.utc).timestamp()
+    for root in ("ZS","ZM","ZL","ZW"):
+        result=evaluate_mffu_intent(profile(),{"received_at":ts},
+                                    {"symbol":root,"side":"buy","quantity":1},now=ts)
+        assert "MFFU_INSTRUMENT_SESSION_SOURCE_CONFLICT" in result["blockers"]
+        assert not result["execution_authorized"]
+
+def test_invalid_account_risk_values_and_snapshot_time_are_flagged():
+    account={"received_at":True,"daily_realized_pnl":float("nan"),
+             "high_water_equity":"50000","available_margin":False}
+    result=evaluate_mffu_intent(profile(),account,{"symbol":"MNQ","side":"buy","quantity":1},now=1000)
+    assert "ACCOUNT_SNAPSHOT_INVALID" in result["blockers"]
+    for field in ("daily_realized_pnl","high_water_equity","available_margin"):
+        assert "ACCOUNT_RISK_FIELD_INVALID:"+field in result["blockers"]
+    assert not result["execution_authorized"]
