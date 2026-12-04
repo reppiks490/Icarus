@@ -85,9 +85,9 @@ safely in one change:
 
 | Rule | Current | Why it is not an error |
 |---|---:|---|
-| `silent-except` | 88 | mostly correct teardown of best-effort sockets and handles |
+| `silent-except` | 87 | mostly best-effort closes and retry loops; two known blind spots are named under Limits |
 | `print-in-library` | 8 | stdout belongs to entry points; `__main__` guards, `main`/`cli` functions and entry-point filenames are exempt |
-| `async-without-await` | 2 | both reviewed: `start()` is awaited by the lifespan and creates the recovery task; `intelligence_stream` returns a `StreamingResponse` whose generator is async, so the handler itself has nothing to await |
+| `async-without-await` | 6 | all reviewed: `start()` is awaited by the lifespan; `intelligence_stream` returns a `StreamingResponse` whose generator is async; four command routes query a thread-affine SQLite connection, so a worker thread would raise on every call |
 | `dynamic-exec` | 1 | a test executing a workflow's own inline block |
 | `missing-module-docstring` | 0 | every module now opens with a sentence saying what it owns, so the rule is enforced at zero |
 | `fstring-no-placeholder` | 0 | see below: the first measurement of this rule was wrong |
@@ -96,7 +96,7 @@ safely in one change:
 | `type-equality` | 0 | `type(x) == T` misses subclasses |
 | `eq-none` | 0 | `== None` instead of `is None` |
 
-Totals: **103 warnings, 0 errors**.
+Totals: **106 warnings, 0 errors**.
 
 One warning deserves its own note. The first measurement reported 248 dead
 `f` prefixes, and that number was wrong: CPython represents a format spec such
@@ -105,15 +105,18 @@ fabric looked like an f-string with no placeholder. The rule now knows about
 format specs and reports **zero**. The correction mattered -- a refactor driven
 by the first number would have rewritten hundreds of valid lines for nothing.
 
-Two categories have since been cleared rather than merely capped. All 45 modules
-that lacked a docstring now open with a sentence saying what they own, so that
-rule is enforced at zero and has no ledger entry left to drift. And the eleven
-FastAPI routes that were declared `async` without ever awaiting are plain `def`
-now: Starlette runs those in a threadpool, so a blocking store read no longer
-stalls the gateway's event loop for every other request. The two remaining
-engine sites were reviewed and must stay coroutines -- `start()` is awaited by
-the lifespan and creates the recovery task, and `intelligence_stream` returns a
-`StreamingResponse` whose generator is the async part.
+One category has been cleared rather than merely capped: all 45 modules that
+lacked a docstring now open with a sentence saying what they own, so that rule is
+enforced at zero and has no ledger entry left to drift.
+
+The gateway needed more care. Seven FastAPI routes declared `async` without
+awaiting anything are plain `def` now, so Starlette runs them in a worker thread
+and a blocking read no longer stalls the event loop. Four more look identical but
+cannot move: they query an `IntelligenceFabric` whose SQLite connection is
+thread-affine, and off the loop every call raises `ProgrammingError` -- which the
+command-plane suite caught. Those four stay `async`, `IntelligenceFabric` now
+documents the constraint at its class, and the ledger keeps all six visible so
+the next handler author meets the rule instead of the exception.
 
 The ceiling is stored in `WARN_CEILINGS`, keyed by rule *and* package. A count
 may fall without any ledger edit; the report then prints the accumulated
@@ -185,7 +188,12 @@ suppressed gate is worse than no gate.
   named `main`/`cli`, so genuine stdout writes inside library functions are the
   only thing reported.
 - `silent-except` cannot tell a deliberate `pass` from a forgotten one. Read
-  the site; the ceiling exists because that judgement is not mechanical.
+  the site; the ceiling exists because that judgement is not mechanical. Two of
+  the 87 are real blind spots rather than teardown: the plant supervisor drops
+  ingest and status failures with no record at all
+  (`icarus_plant/supervisor.py:213,218,223`), and the mobile gateway drops push
+  callback failures (`icarus_mobile_gateway/server.py:100`). Naming them keeps
+  the count from reading as a clean bill of health.
 - When Node is unavailable, the JavaScript check reports `unavailable` rather
   than silently passing.
 

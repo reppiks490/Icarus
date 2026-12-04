@@ -276,7 +276,14 @@ def attention_score(event: IntelligenceEvent | Mapping[str, Any]) -> float:
 
 
 class IntelligenceFabric:
-    """Append-only SQLite journal and deterministic projections for intelligence events."""
+    """Append-only SQLite journal and deterministic projections for intelligence events.
+
+    The connection is thread-affine: sqlite3 refuses use from another thread
+    unless check_same_thread=False is passed. The gateway builds one fabric on
+    the event-loop thread, so a handler that reads it must stay ``async``.
+    Declaring such a route ``def`` moves it to Starlette's worker threadpool
+    and every query then raises ProgrammingError.
+    """
 
     def __init__(self, path_or_connection: str | sqlite3.Connection = ":memory:") -> None:
         if isinstance(path_or_connection, sqlite3.Connection):

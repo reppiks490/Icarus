@@ -1,4 +1,4 @@
-"""Decide whether a discovered source may be used: licence, access terms and intent."""
+"""Classify a discovered source and refuse one whose access needs circumvention."""
 from __future__ import annotations
 
 from datetime import datetime, timezone

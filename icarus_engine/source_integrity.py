@@ -302,10 +302,13 @@ ERROR_RULES = frozenset(rule.id for rule in RULES if rule.severity == "error")
 #:
 #:     python -m icarus_engine.source_integrity --print-ratchet
 WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
-    # ``start()`` creates the recovery task and must stay a coroutine; the four
-    # in tests_engine are async fixtures that never await.
+    # Six engine sites, each reviewed. start() is awaited by the lifespan and
+    # creates the recovery task; intelligence_stream returns a StreamingResponse
+    # whose generator is async; four command routes read a thread-affine SQLite
+    # connection, so a worker thread would raise ProgrammingError on every call.
+    # The four in tests_engine are async fixtures that never await.
     "async-without-await": {
-        "icarus_engine": 2,
+        "icarus_engine": 6,
         "tests_engine": 4,
     },
     # One test executes a workflow's own inline block.
@@ -323,7 +326,7 @@ WARN_CEILINGS: Mapping[str, Mapping[str, int]] = {
     # state, would turn shutdown into a second error, or is a best-effort close.
     "silent-except": {
         "icarus_agent": 1,
-        "icarus_bridge": 11,
+        "icarus_bridge": 10,
         "icarus_engine": 48,
         "icarus_futures": 2,
         "icarus_mobile_gateway": 10,

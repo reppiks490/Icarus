@@ -67,12 +67,13 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             try:
                 acct = broker.account()
                 eq = float(acct.get("equity") or 0.0)
-                unreal = 0.0
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    pass
-                if eq > 0:
+                    # An unreadable positions call is not zero P&L; skip the
+                    # sample rather than record a number that was never observed.
+                    unreal = None
+                if eq > 0 and unreal is not None:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
                     today = time.strftime("%Y-%m-%d")
                     day = journal.get_state("day_start", {}) or {}
