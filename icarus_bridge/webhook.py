@@ -70,8 +70,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    # An unreadable positions call is not zero P&L; skip the
-                    # sample rather than record a number that was never observed.
+                    # An unreadable positions call is not zero P&L: keep the
+                    # equity point and record the field as unknown.
                     unreal = None
                 if eq > 0:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
