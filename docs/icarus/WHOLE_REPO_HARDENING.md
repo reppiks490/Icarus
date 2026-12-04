@@ -1,8 +1,8 @@
 # Whole-Repository Code Hardening
 
 Status: implemented, locally verified and committed on 2026-12-04 on branch
-`freebuff/icarus-reliability-audit-and-claim`. The remote branch head is the
-authority for push status.
+`freebuff/icarus-reliability-audit-and-claim` at `4e8ac75e`; pushed to origin.
+The remote branch head is the authority for push status.
 
 This pass surveyed every Python package in the repository, plus the operator
 scripts, tools, studies and static web assets. It removes dead code, closes

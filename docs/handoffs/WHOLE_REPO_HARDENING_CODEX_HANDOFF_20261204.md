@@ -6,7 +6,10 @@ This handoff is the current entry point for the whole-repository hardening lane.
 ## Status
 
 - Branch: `freebuff/icarus-reliability-audit-and-claim`
-- State: implemented, locally verified, and committed with this handoff.
+- Commit: `4e8ac75e` (the commit that introduced this handoff), pushed to
+  `origin/freebuff/icarus-reliability-audit-and-claim`. Verify the remote head
+  with `git ls-remote origin refs/heads/freebuff/icarus-reliability-audit-and-claim`.
+- State: implemented, locally verified, committed and pushed.
 - Execution authorization: `false`. Production decision authorization: `false`.
 - No live broker arming, provider call, deployment, merge, reserved-path edit or
   Stage 2 implementation was performed.

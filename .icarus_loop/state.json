@@ -1,13 +1,13 @@
 {
   "schema_version": "icarus-loop-state-v1",
-  "generated_at_utc": "2026-12-04T17:39:32Z",
+  "generated_at_utc": "2026-12-04T17:43:37Z",
   "active_build": {
     "phase": "v2_stage2_plan_written",
     "status": "awaiting_explicit_stage2_execution_authorization"
   },
   "current_work": {
     "phase": "whole_repo_hardening",
-    "status": "IMPLEMENTED_VERIFIED_LOCAL",
+    "status": "IMPLEMENTED_VERIFIED_COMMITTED_PUSHED",
     "started_at_utc": "2026-12-04T06:35:00Z",
     "summary": "Repository-wide defect and invariant sweep across every production package, operator tool and test asset: dead code removed, latent resource/typing/NaN defects closed, -O-unsafe script assertions replaced, ClassVar and self-assignment guards added, Windows ingress refusal delivery fixed, and hygiene coverage extended to all production trees. A single clean bounded 22-shard run of the final tree then passed every test file. Reserved paths and execution authority untouched.",
     "execution_authorized": false
@@ -36,7 +36,8 @@
     "stage1_code_head": "4e69d1d885d369aecfdba5efa566fd9bba3cf26c",
     "last_matrix_verified_head": "8e75a80752389fd8346050ec0ca43eeaf80ce593",
     "checkpoint_commit": "550225cb89ee537145b91d6f857b68f614a9629e",
-    "head_note": "stage1_code_head is the CI-verified production code; last_matrix_verified_head is the final test-only head; checkpoint_commit first contained this audit and state. The branch HEAD may be later than last_matrix_verified_head because documentation commits follow the matrix."
+    "head_note": "stage1_code_head is the CI-verified production code; last_matrix_verified_head is the final test-only head; checkpoint_commit first contained this audit and state. The branch HEAD may be later than last_matrix_verified_head because documentation commits follow the matrix.",
+    "last_pushed_head": "4e8ac75e0b98fae03cea7b0ff706fc7ee5012f24"
   },
   "environment": {
     "audit_host": "Windows NTFS local temp, Git Bash",
@@ -627,6 +628,14 @@
       "native_byte_pinned_ruff012": 1
     },
     "finalized_at_utc": "2026-12-04T17:34:48Z",
-    "handoff": "docs/handoffs/WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md"
+    "handoff": "docs/handoffs/WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md",
+    "commit": "4e8ac75e0b98fae03cea7b0ff706fc7ee5012f24",
+    "pushed_to_origin": true,
+    "push": {
+      "branch": "freebuff/icarus-reliability-audit-and-claim",
+      "remote": "origin",
+      "head": "4e8ac75e0b98fae03cea7b0ff706fc7ee5012f24",
+      "verified_at_utc": "2026-12-04T17:43:37Z"
+    }
   }
 }
