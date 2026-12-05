@@ -29,12 +29,14 @@ coordination records, and what is deliberately deferred.
 | `2d0c02e2` | Tighten the stopping point's evidence and handoff references | 1 file, +14/−8 |
 | `e28fe142` | Correct the stopping point's record counts and evidence wording | 2 files, +23/−14 |
 | `eea7dad7` | Use the shared journal lock in Brain and close its last guard wrappers | 3 files, +92/−54 |
+| `768861c8` | Preserve the stored-event rejection and check the caller's sidecar path | 5 files, +32/−8 |
+| `08e14e46` | Keep the Brain sidecar name in the lock and refuse a symlinked journal early | 4 files, +18/−2 |
 
-The table lists every code commit through `eea7dad7`. Commits after it are
+The table lists every code commit through `08e14e46`. Commits after it are
 corrections to this document or the coordination records only;
 `git log 76cbd4fe..HEAD` and `git diff --stat 76cbd4fe..HEAD` are the exact
-current state. From base `76cbd4fe` through `eea7dad7` the branch is **32
-files, +1,033/−215**, including the coordination records and this document. It
+current state. From base `76cbd4fe` through `08e14e46` the branch is **33
+files, +1,158/−216**, including the coordination records and this document. It
 contains the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
 sites, the new regressions in `tests_engine/test_futures_execution.py` and
@@ -82,7 +84,7 @@ not a normal state.
 authority_guard(payload, *, context, prefix, detail=True, error=ValueError)
 ```
 
-and **29 call sites across 20 modules** now use it instead of repeating the
+and **31 call sites across 21 modules** now use it instead of repeating the
 same `try: validate_authority_invariants(...) except ValueError as ex: raise
 X(f"{prefix}: {ex}") from ex` frame. Messages, error classes and `from ex`
 chaining are preserved byte-for-byte, including the seven `detail=False` sites
@@ -98,8 +100,9 @@ Modules converted (`apex/contracts` only re-exports the helper): `apex/{adapters
 `unified_intelligence`.
 
 **31 of 31.** Brain's `_event_semantic` and `_stored_event` joined in
-`eea7dad7`, after the `codebuff-20261204-fabric-realization` reservation was
-shown stale by its own canonical record. See §2.3 and §5.
+`eea7dad7` and were pinned by `768861c8`, after the
+`codebuff-20261204-fabric-realization` reservation was shown stale by its own
+canonical record. See §2.3 and §5.
 
 ### 2.3 Brain takes the shared journal lock
 
@@ -112,7 +115,11 @@ acquisition it re-verifies the descriptor the lock is actually held on, and
 `record_brain_event` re-checks that descriptor and the journal beside every
 read, write and fsync. The regular-file, no-symlink, `st_nlink == 1`, dev/ino
 and `0o600` rules now come from the shared lock before Brain's checks run, so
-no check was dropped. The four-spawn timing case in `test_brain.py` is a
+no check was dropped. `768861c8` restores `_stored_event`'s bare rejection
+message (`detail=False`) and pins both wrapper messages. `08e14e46` refuses a
+symlinked journal before locking so the shared lock cannot create a sidecar
+beside its target, and asks `JournalLock.sidecar_path()` for the caller-path
+sidecar name. The four-spawn timing case in `test_brain.py` is a
 pre-existing host-latency flake, isolated in §3.4.
 
 ## 3. Test evidence
@@ -147,7 +154,7 @@ run were live). That is a load effect, not a code timing change.
 | Every module touching the guard or the journal: `test_apex_*`, `test_ascendancy_*`, `test_intelligence_*`, `test_brain_sync`, `test_decision_trace`, `test_evidence_lab_sync`, `test_evolution_sync`, `test_federation_acceptance`, `test_learning_fabric`, `test_market_universe`, `test_subsystem_connections{,_api}`, `test_unified_intelligence`, `test_futures_execution`, `test_coordination_bus_records`, `test_discovery_registry*` | **1,118 passed, 3 skipped** in 315.44 s |
 | `test_futures_execution`, `test_decision_trace`, `test_ibkr_paper_venue`, `test_futures`, `test_futures_catalog`, `test_futures_contract_families`, `test_futures_fee_reconciliation` | **179 passed, 3 skipped, 21 subtests passed** in 22.55 s |
 | `test_futures_execution` + `test_decision_trace` | 52 passed, 3 skipped in 13.53 s |
-| `test_brain` minus the four-spawn timing case | **80 passed, 8 skipped** in 16.63 s |
+| `test_brain` minus the four-spawn timing case | **80 passed, 8 skipped** in 15.07 s |
 | `test_futures_execution` on the final journal code | **41 passed, 3 skipped** in 42.33 s |
 | `test_coordination_bus_records` | 6 passed |
 
@@ -157,7 +164,7 @@ journal rows were run on the final journal code, committed as `961390a6` and
 `icarus_engine`, `icarus_futures`, `tests_engine` exits 0 on the final tree, and
 a static AST check confirms all 31 `authority_guard` calls pass `context` and
 `prefix`. The `test_brain` and final `test_futures_execution` rows were run
-after `eea7dad7`, on the tree this document describes.
+after `08e14e46`, on the tree this document describes.
 
 The lock provably has teeth, measured on this host: with another process holding
 the sidecar an append waited **1.047 s**; with the OS lock disabled the same
@@ -248,7 +255,7 @@ by `tests_engine/test_coordination_bus_records.py`:
   the focused evidence;
 - `coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json`
   — HANDOFF pointing at this document;
-- `coordination/bus/events/2026/12/20261205T101800Z-complete-brain-guard-and-lock.json`
+- `coordination/bus/events/2026/12/20261205T103400Z-complete-brain-guard-and-lock.json`
   — COMPLETE for the stale-reservation check and the Brain conversion;
 - `coordination/bus/INDEX.json` lists all four, and the session summary
   records the same evidence. Canonical publication still needs owner

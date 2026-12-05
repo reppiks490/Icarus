@@ -34,7 +34,7 @@
     "coordination/bus/events/2026/12/20261205T075630Z-complete-cross-process-journal-lock.json",
     "coordination/bus/events/2026/12/20261205T082200Z-update-journal-lock-audit-fixes.json",
     "coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json",
-    "coordination/bus/events/2026/12/20261205T101800Z-complete-brain-guard-and-lock.json"
+    "coordination/bus/events/2026/12/20261205T103400Z-complete-brain-guard-and-lock.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
