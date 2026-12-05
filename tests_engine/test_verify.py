@@ -180,10 +180,37 @@ def test_the_integrity_skip_expires(tmp_path):
     before = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, today=date(2026, 12, 30))
     assert before["status"] == "skipped"
     assert "expires on 2026-12-31" in before["skip_reason"]
+    # The deadline date itself is already red: "expires on X" means X is not optional.
+    boundary = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, today=date(2026, 12, 31))
+    assert boundary["status"] == "failed"
     after = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, today=date(2027, 1, 1))
     assert after["status"] == "failed"
     assert after["exit_code"] == 1
     assert "cannot be skipped any more" in after["failure_reason"]
+
+
+def test_every_optional_chunk_has_a_deadline():
+    optional = [chunk for chunk in verify.CHUNKS if chunk.optional]
+    assert optional, "the plan should exercise the deadline path"
+    assert all(chunk.optional_until for chunk in optional), (
+        "an optional chunk without a deadline can disappear forever and leave the gate green"
+    )
+
+
+def test_a_pytest_chunk_with_no_files_fails_instead_of_running_everything(tmp_path):
+    chunk = verify.Chunk(name="apex", description="apex", timeout_s=60, kind="pytest")
+    assert chunk.test_commands([]) == ()
+    receipt = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, files=[])
+    assert receipt["status"] == "failed"
+    assert receipt["commands"] == []
+    assert "nothing to verify" in receipt["failure_reason"]
+
+
+def test_the_catch_all_chunk_runs_nothing_when_everything_is_claimed(tmp_path):
+    chunk = verify.CHUNKS_BY_NAME[verify.CATCH_ALL]
+    receipt = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, files=[])
+    assert receipt["status"] == "passed"
+    assert receipt["commands"] == []
 
 
 def test_receipt_digest_covers_content(tmp_path):
@@ -250,16 +277,83 @@ def test_assemble_refuses_an_unknown_receipt(tmp_path):
 
 def test_assemble_allows_a_declared_optional_skip_only(tmp_path):
     chunks = _chunks(("gate", True), ("must", False))
-    verify.write_receipt(tmp_path / "receipt-gate.json", _part("gate", "skipped"))
+    verify.write_receipt(
+        tmp_path / "receipt-gate.json", _part("gate", "skipped", skip_reason="prerequisite absent")
+    )
     verify.write_receipt(tmp_path / "receipt-must.json", _part("must"))
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 0
     assert assembled["verdict"]["skipped_chunks"] == ["gate"]
 
-    verify.write_receipt(tmp_path / "receipt-must.json", _part("must", "skipped"))
+    verify.write_receipt(
+        tmp_path / "receipt-must.json", _part("must", "skipped", skip_reason="not allowed here")
+    )
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
     assert any("non-optional chunk 'must' skipped" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_refuses_an_expired_optional_skip(tmp_path):
+    chunk = verify.Chunk(
+        name="gate",
+        description="gate",
+        timeout_s=60,
+        optional=True,
+        optional_until="2026-12-31",
+    )
+    verify.write_receipt(
+        tmp_path / "receipt-gate.json", _part("gate", "skipped", skip_reason="not yet")
+    )
+    code, _ = verify.assemble(tmp_path, None, chunks=(chunk,), today=date(2026, 12, 30))
+    assert code == 0
+    code, assembled = verify.assemble(tmp_path, None, chunks=(chunk,), today=date(2026, 12, 31))
+    assert code == 1
+    assert any(
+        "non-optional chunk 'gate' skipped" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_refuses_a_pass_with_a_nonzero_exit(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", exit_code=7))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "passed but exited 7" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_refuses_a_skip_without_a_reason(tmp_path):
+    chunks = _chunks(("a", True),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", "skipped"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "skipped without a reason" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_requires_a_clean_commit_in_ci(tmp_path):
+    chunks = _chunks(("a", False), ("b", False))
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", dirty=True))
+    verify.write_receipt(tmp_path / "receipt-b.json", _part("b", commit=None))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks, require_commit=True)
+    assert code == 1
+    problems = " ".join(assembled["verdict"]["problems"])
+    assert "uncommitted changes" in problems
+    assert "records no commit" in problems
+    assert "none for b" in problems
+
+
+def test_assemble_labels_a_dirty_local_run(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", dirty=True, commit=None))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks, require_commit=False)
+    assert code == 0
+    assert assembled["dirty"] is True
+    assert assembled["dirty_chunks"] == ["a"]
+    assert assembled["verdict"]["passed"] is True
 
 
 def test_assemble_refuses_a_part_with_another_schema(tmp_path):

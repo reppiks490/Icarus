@@ -135,11 +135,17 @@ class Chunk:
             return False
         if self.optional_until is None:
             return True
-        return (today or date.today()) <= date.fromisoformat(self.optional_until)
+        # Strictly before the deadline: the deadline date is already red, so a
+        # published "expires on 2026-12-31" means exactly that.
+        return (today or date.today()) < date.fromisoformat(self.optional_until)
 
     def test_commands(self, files: Sequence[str]) -> tuple[Command, ...]:
         if self.kind != "pytest":
             return self.commands
+        if not files:
+            # A bare ``pytest`` would run the entire suite under this chunk's budget and
+            # book the result as this chunk's verdict.  Nothing routed means nothing ran.
+            return ()
         return (Command("pytest", (PYTHON, "-m", "pytest", *files)),)
 
 
@@ -163,6 +169,9 @@ CHUNKS: tuple[Chunk, ...] = (
         timeout_s=300,
         fetch_depth=0,
         optional=True,
+        # Same rule as integrity: an environment that cannot answer the question is a
+        # skip only until this date.  After it, run `git fetch --unshallow` or fail.
+        optional_until="2026-12-31",
         commands=(Command("verify-docs", (PYTHON, "-m", "icarus_engine.verify", "--verify-docs")),),
     ),
     Chunk(
@@ -679,15 +688,26 @@ def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str
                 )
             return (
                 "",
-                "icarus_engine/source_integrity.py is still absent after "
+                "icarus_engine/source_integrity.py is still absent on "
                 f"{chunk.optional_until}: the gate cannot be skipped any more",
             )
     if chunk.name == "handoffs":
+        blocker = ""
         if shutil.which("git") is None:
-            return "git is not installed, so cited commits cannot be checked", ""
-        shallow = _git(root, "rev-parse", "--is-shallow-repository")
-        if shallow == "true":
-            return "shallow clone: cited commits are absent, so the claims cannot be checked", ""
+            blocker = "git is not installed, so cited commits cannot be checked"
+        elif _git(root, "rev-parse", "--is-shallow-repository") == "true":
+            blocker = "shallow clone: cited commits are absent, so the claims cannot be checked"
+        if blocker:
+            if chunk.optional_today(today):
+                return (
+                    f"{blocker}; this skip expires on {chunk.optional_until}",
+                    "",
+                )
+            return (
+                "",
+                f"{blocker} on {chunk.optional_until}: the gate cannot be skipped any more "
+                "(run `git fetch --unshallow` to restore full history)",
+            )
     return "", ""
 
 
@@ -748,6 +768,19 @@ def run_chunk(
             status="failed",
             exit_code=1,
             failure_reason=failure_reason,
+            finished_at=_now(),
+            duration_s=round(time.monotonic() - started_clock, 3),
+        )
+        return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
+
+    if chunk.kind == "pytest" and not routed and chunk.name != CATCH_ALL:
+        payload.update(
+            status="failed",
+            exit_code=1,
+            failure_reason=(
+                "no test file matched this chunk, so there was nothing to verify; "
+                "check its patterns against the tree"
+            ),
             finished_at=_now(),
             duration_s=round(time.monotonic() - started_clock, 3),
         )
@@ -821,14 +854,21 @@ def assemble(
     *,
     chunks: Sequence[Chunk] = CHUNKS,
     summary_path: Path | None = None,
+    today: date | None = None,
+    require_commit: bool | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Verify every part receipt and fold them into one verdict.
 
     Missing, unknown, edited-after-writing or failed chunks all fail the assembly: a
-    partial run must never look like a verified tree.
+    partial run must never look like a verified tree.  A local run on an uncommitted
+    tree still passes, but the assembled receipt says ``dirty`` and names no commit; in
+    CI (``require_commit``) a dirty part or a part with no commit is a problem, because
+    the verdict then has to belong to a commit somebody can point at.
     """
+    if require_commit is None:
+        require_commit = os.environ.get("GITHUB_ACTIONS") == "true"
     expected = [chunk.name for chunk in chunks]
-    optional = {chunk.name for chunk in chunks if chunk.optional_today()}
+    optional = {chunk.name for chunk in chunks if chunk.optional_today(today)}
     parts: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
     for name in expected:
@@ -850,6 +890,14 @@ def assemble(
         if part.get("digest") != digest_of(part):
             problems.append(f"chunk {name!r} receipt digest does not match its content")
             continue
+        if part.get("status") == "passed" and part.get("exit_code") != 0:
+            problems.append(f"chunk {name!r} says it passed but exited {part.get('exit_code')}")
+        if part.get("status") == "skipped" and not part.get("skip_reason"):
+            problems.append(f"chunk {name!r} skipped without a reason")
+        if require_commit and part.get("dirty"):
+            problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
+        if require_commit and not part.get("commit"):
+            problems.append(f"chunk {name!r} records no commit")
         parts[name] = part
 
     unknown = sorted(
@@ -863,6 +911,13 @@ def assemble(
     commits = {part.get("commit") for part in parts.values() if part.get("commit")}
     if len(commits) > 1:
         problems.append(f"part receipts disagree on the commit: {', '.join(sorted(commits))}")
+    missing_commit = sorted(name for name, part in parts.items() if not part.get("commit"))
+    if commits and missing_commit:
+        problems.append(
+            "part receipts disagree on the commit: "
+            f"{', '.join(sorted(commits))} and none for {', '.join(missing_commit)}"
+        )
+    dirty = sorted(name for name, part in parts.items() if part.get("dirty"))
 
     failed = [
         name
@@ -882,6 +937,8 @@ def assemble(
         "generated_at": _now(),
         "commit": next((part.get("commit") for part in parts.values() if part.get("commit")), None),
         "ref": next((part.get("ref") for part in parts.values() if part.get("ref")), None),
+        "dirty": bool(dirty),
+        "dirty_chunks": dirty,
         "python": platform.python_version(),
         "platform": platform.platform(),
         "chunks": [
@@ -925,6 +982,9 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
         "| chunk | status | exit | duration | files |",
         "|---|---|---|---|---|",
     ]
+    if assembled.get("dirty"):
+        lines.insert(4, "Uncommitted working tree: this verdict describes the checkout, not a commit.")
+        lines.insert(5, "")
     for row in assembled["chunks"]:
         duration = row.get("duration_s") or 0
         lines.append(
@@ -1263,7 +1323,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         # A local full run gets the same folded verdict CI consumes.
         out = _assemble_out(receipt_dir, args.out)
         code, assembled = assemble(receipt_dir, out)
-        print(f"== receipt: {out} ({'verified' if assembled['verdict']['passed'] else 'NOT verified'})")
+        verdict = "verified" if assembled["verdict"]["passed"] else "NOT verified"
+        if assembled.get("dirty"):
+            where = "uncommitted tree"
+        else:
+            where = f"commit {assembled.get('commit') or 'unknown'}"
+        print(f"== receipt: {out} ({verdict}, {where})")
         return code
     return 1 if failed else 0
 

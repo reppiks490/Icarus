@@ -37,7 +37,10 @@ One JSON file per chunk, plus one assembled file:
 - `verify-receipt.json` — the same commit, one row per chunk, the verdict, and the
   digest of every part receipt. `--assemble` re-computes each digest and refuses
   **missing, unknown, edited or failed** chunks, so a cancelled matrix cannot fold into
-  "verified". The digest proves a part was not changed after it was written; it is a
+  "verified". On a workstation a run on an uncommitted tree is allowed and labelled
+  "uncommitted tree" (commit unknown) in the assembled receipt and the summary; in CI
+  (`GITHUB_ACTIONS=true`) any part with uncommitted changes or no commit is a problem.
+  The digest proves a part was not changed after it was written; it is a
   consistency check, not a signature, and anyone who can write the file can recompute
   it. The trust comes from the artifact store and the run that produced it.
 
@@ -64,11 +67,19 @@ Routing is declared, not discovered:
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
   each. The audit prints the table, so an exclusion is on the record.
 
-One chunk is time-boxed: `integrity` skips while `icarus_engine/source_integrity.py` is
-absent (it lands with PR #525), and that skip **expires on 2026-12-31**. After that date
-the same absence fails the chunk, because a gate that disappears must not leave the
-required check green. To move the deadline, change `optional_until` on the chunk and say
-why in the commit message.
+Two chunks are time-boxed, and every optional chunk must carry a deadline:
+
+- `integrity` skips while `icarus_engine/source_integrity.py` is absent (it lands with
+  PR #525).
+- `handoffs` skips when the clone cannot answer the commit question (no git, or a
+  shallow clone).
+
+Both skips **expire on 2026-12-31**: that date is the first red day, so 2026-12-30 is
+the last day a skip is allowed. After it the same condition fails the chunk, because a
+gate that disappears must not leave the required check green. A shallow clone after the
+deadline is fixed with `git fetch --unshallow`, not by editing the deadline. To move a
+deadline, change `optional_until` on the chunk and say why in the commit message; a test
+refuses an optional chunk with no deadline at all.
 
 To add a chunk: add a `Chunk(...)` entry and nothing else. CI picks it up on the next
 push; do not hard-code job names in the workflow.
@@ -85,8 +96,9 @@ push; do not hard-code job names in the workflow.
 - **exempt** — every file the tip changed is under `data/`, `research/`, `corpus/`,
   `docs/`, `artifacts/` or `automation_intelligence/` **and** none of them is a code
   file by suffix; the file count is printed;
-- **missing** — no run touches a code tip (`[skip ci]`, cancelled run) — fails;
-- **failed** — runs exist but none succeeded — fails.
+- **missing** — no run touches a code tip at all (for example a `[skip ci]` title) —
+  fails;
+- **failed** — runs exist but none succeeded, including a cancelled run — fails.
 
 The exemption exists because this repository receives data and federation packet
 commits every few minutes; an alarm that is always red is not an alarm. It fails
