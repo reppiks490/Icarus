@@ -20,6 +20,7 @@ import errno
 import hashlib
 import json
 import os
+import stat
 import threading
 import time
 
@@ -71,10 +72,13 @@ def _is_contention(error: OSError) -> bool:
 def _open_locked_file(path: str) -> int:
     """Open (creating if needed) and exclusively lock the sidecar lock file.
 
-    The sidecar is ours to create, so it must never be a symlink: following one
-    would hand us a descriptor on somebody else's file and the 0o600 hardening
-    below would then chmod that file. ``O_NOFOLLOW`` closes the race; the
-    explicit check covers Windows, which has no such flag.
+    The sidecar is ours to create, so it must never be a symlink or a hard
+    link: following one would hand us a descriptor on somebody else's file and
+    the 0o600 hardening below would then change that file's mode. The mode is
+    only set after the inode proves to be our own regular file, and its identity
+    is re-checked after the open so a swap in between cannot slip through.
+    ``O_NOFOLLOW`` closes the symlink race; the explicit checks cover Windows,
+    which has no such flag.
     """
     if os.path.islink(path):
         raise ValueError(f"execution journal lock path must not be a symlink: {path}")
@@ -85,6 +89,17 @@ def _open_locked_file(path: str) -> int:
             raise ValueError(f"execution journal lock path must not be a symlink: {path}") from error
         raise
     try:
+        opened = os.fstat(fd)
+        if not stat.S_ISREG(opened.st_mode):
+            raise ValueError(f"execution journal lock path must be a regular file: {path}")
+        if opened.st_nlink != 1:
+            raise ValueError(f"execution journal lock path must not be a hard link: {path}")
+        try:
+            current = os.lstat(path)
+        except FileNotFoundError:
+            raise ValueError(f"execution journal lock path changed while opening: {path}") from None
+        if stat.S_ISLNK(current.st_mode) or (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
+            raise ValueError(f"execution journal lock path changed while opening: {path}")
         if _msvcrt is None:
             os.fchmod(fd, 0o600)
         deadline = time.monotonic() + _LOCK_TIMEOUT_SECONDS
@@ -108,6 +123,10 @@ def _open_locked_file(path: str) -> int:
         raise
 
 
+def _normalize(path: str) -> str:
+    return os.path.normcase(os.path.realpath(os.path.abspath(path)))
+
+
 class JournalLock:
     """One re-entrant lock per journal path, held by threads and by other processes.
 
@@ -119,7 +138,7 @@ class JournalLock:
     """
 
     def __init__(self, path: str) -> None:
-        self.path = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+        self.path = _normalize(path)
         self.lock_path = self.path + _LOCK_SUFFIX
         self._thread = threading.RLock()
         self._fd: int | None = None
@@ -178,14 +197,14 @@ class JournalLock:
 
 
 def journal_lock(path: str) -> JournalLock:
-    """Hold the execution journal's append lock across threads and processes.
+    """Return the re-entrant, cross-process lock for the journal at ``path``.
 
-    ``Journal`` takes it for every replay and append; a caller that needs the
-    file to stand still (a snapshot, an offline repair) takes the same lock
-    rather than trusting a bare file handle. The parent directory must already
-    exist; ``Journal`` creates it.
+    ``Journal`` holds it for every replay and append. It is public so a test or
+    a maintenance tool can serialize against a live journal rather than trusting
+    a bare file handle; the parent directory must already exist (``Journal``
+    creates it).
     """
-    key = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+    key = _normalize(path)
     with _LOCKS_GUARD:
         return _LOCKS.setdefault(key, JournalLock(key))
 

@@ -570,6 +570,32 @@ def test_journal_lock_rejects_a_symlinked_sidecar(tmp_path):
         Journal(path)
 
 
+def test_journal_lock_rejects_a_hardlinked_sidecar(tmp_path):
+    path = os.path.join(str(tmp_path), "j.jsonl")
+    target = os.path.join(str(tmp_path), "target.txt")
+    with open(target, "w", encoding="utf-8") as stream:
+        stream.write("must not be chmodded")
+    try:
+        os.link(target, path + ".lock")
+    except (OSError, NotImplementedError, AttributeError):
+        pytest.skip("this filesystem cannot create hard links")
+    before = os.stat(target)
+    with pytest.raises(ValueError, match="hard link"):
+        with journal_lock(path):
+            pass
+    after = os.stat(target)
+    assert (before.st_mode, before.st_size) == (after.st_mode, after.st_size)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no FIFOs on this platform")
+def test_journal_lock_rejects_a_fifo_sidecar(tmp_path):
+    path = os.path.join(str(tmp_path), "j.jsonl")
+    os.mkfifo(path + ".lock")
+    with pytest.raises(ValueError, match="regular file"):
+        with journal_lock(path):
+            pass
+
+
 def test_journal_lock_times_out_while_another_process_holds_it(tmp_path, monkeypatch):
     path = str(tmp_path / "j.jsonl")
     Journal(path)
