@@ -67,6 +67,9 @@ jobs:
           name: verify-part-${{ matrix.name }}
           path: receipts/
           if-no-files-found: error
+          # A rerun of a failed job must be able to replace its own receipt, which is
+          # what makes `gh run rerun --failed` a working recovery path.
+          overwrite: true
           retention-days: 30
       - name: Propagate the chunk verdict
         if: steps.run.outcome != 'success'
@@ -74,7 +77,7 @@ jobs:
           echo "::error::chunk ${{ matrix.name }} did not pass; read its step log and receipt artifact."
           exit 1
 
-  # One verdict owner. It refuses missing, unknown, tampered or failed chunks, so a
+  # One verdict owner. It refuses missing, unknown, edited or failed chunks, so a
   # cancelled or partially-run matrix can never assemble into "verified".
   verify-receipt:
     name: verify-receipt
@@ -107,4 +110,5 @@ jobs:
           name: verify-receipt-json
           path: verify-receipt.json
           if-no-files-found: warn
+          overwrite: true
           retention-days: 90

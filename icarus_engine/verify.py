@@ -36,6 +36,7 @@ Exit codes: 0 verified, 1 verification failed, 2 the plan or configuration is wr
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import fnmatch
 import hashlib
 import json
@@ -124,7 +125,17 @@ class Chunk:
     needs_install: bool = False
     fetch_depth: int = 1
     optional: bool = False
+    # An optional chunk may skip, but not forever: after this ISO date a missing
+    # prerequisite is a failure, so a gate that quietly disappeared cannot stay green.
+    optional_until: str | None = None
     kind: str = "commands"
+
+    def optional_today(self, today: date | None = None) -> bool:
+        if not self.optional:
+            return False
+        if self.optional_until is None:
+            return True
+        return (today or date.today()) <= date.fromisoformat(self.optional_until)
 
     def test_commands(self, files: Sequence[str]) -> tuple[Command, ...]:
         if self.kind != "pytest":
@@ -138,6 +149,7 @@ CHUNKS: tuple[Chunk, ...] = (
         description="source integrity gate (13 error rules, ratcheted warnings)",
         timeout_s=600,
         optional=True,
+        optional_until="2026-12-31",
         commands=(
             Command(
                 "source-integrity",
@@ -648,20 +660,35 @@ def execute(argv: Sequence[str], cwd: Path, timeout_s: float, echo: bool = True)
 # ---------------------------------------------------------------------- chunking
 
 
-def _preflight(chunk: Chunk, root: Path) -> str | None:
-    """Return a skip reason, or None when the chunk can run."""
-    if chunk.name == "integrity" and not (root / "icarus_engine" / "source_integrity.py").is_file():
-        return (
-            "icarus_engine/source_integrity.py is not in this commit "
-            "(it lands with PR #525); the chunk runs as soon as it is merged"
-        )
+def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str, str]:
+    """Return ``(skip_reason, failure_reason)``; at most one of them is set.
+
+    A missing prerequisite is a skip only while the chunk's ``optional_until`` date has
+    not passed. After it, the same absence fails: deleting the gate must not turn the
+    required check green, which is the exact drift this runner exists to stop.
+    """
+    if chunk.name == "integrity":
+        module = root / "icarus_engine" / "source_integrity.py"
+        if not module.is_file():
+            if chunk.optional_today(today):
+                return (
+                    "icarus_engine/source_integrity.py is not in this commit (it lands with "
+                    f"PR #525); the chunk runs as soon as it is merged, and this skip expires "
+                    f"on {chunk.optional_until}",
+                    "",
+                )
+            return (
+                "",
+                "icarus_engine/source_integrity.py is still absent after "
+                f"{chunk.optional_until}: the gate cannot be skipped any more",
+            )
     if chunk.name == "handoffs":
         if shutil.which("git") is None:
-            return "git is not installed, so cited commits cannot be checked"
+            return "git is not installed, so cited commits cannot be checked", ""
         shallow = _git(root, "rev-parse", "--is-shallow-repository")
         if shallow == "true":
-            return "shallow clone: cited commits are absent, so the claims cannot be checked"
-    return None
+            return "shallow clone: cited commits are absent, so the claims cannot be checked", ""
+    return "", ""
 
 
 def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
@@ -675,6 +702,7 @@ def run_chunk(
     *,
     files: Sequence[str] | None = None,
     echo: bool = True,
+    today: date | None = None,
 ) -> dict[str, Any]:
     """Run one chunk, write its receipt, and return it."""
     state = git_state(root)
@@ -700,15 +728,26 @@ def run_chunk(
         "exit_code": 0,
         "duration_s": 0.0,
         "skip_reason": None,
+        "failure_reason": None,
+        "optional_until": chunk.optional_until,
         "tmp_dir": None,
     }
 
-    skip = _preflight(chunk, root)
-    if skip is not None:
+    skip_reason, failure_reason = _preflight(chunk, root, today)
+    if skip_reason:
         payload.update(
             status="skipped",
             exit_code=0,
-            skip_reason=skip,
+            skip_reason=skip_reason,
+            finished_at=_now(),
+            duration_s=round(time.monotonic() - started_clock, 3),
+        )
+        return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
+    if failure_reason:
+        payload.update(
+            status="failed",
+            exit_code=1,
+            failure_reason=failure_reason,
             finished_at=_now(),
             duration_s=round(time.monotonic() - started_clock, 3),
         )
@@ -785,11 +824,11 @@ def assemble(
 ) -> tuple[int, dict[str, Any]]:
     """Verify every part receipt and fold them into one verdict.
 
-    Missing, unknown, tampered or failed chunks all fail the assembly: a partial run
-    must never look like a verified tree.
+    Missing, unknown, edited-after-writing or failed chunks all fail the assembly: a
+    partial run must never look like a verified tree.
     """
     expected = [chunk.name for chunk in chunks]
-    optional = {chunk.name for chunk in chunks if chunk.optional}
+    optional = {chunk.name for chunk in chunks if chunk.optional_today()}
     parts: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
     for name in expected:
@@ -804,6 +843,9 @@ def assemble(
             continue
         if part.get("chunk") != name:
             problems.append(f"{path.name} says it is chunk {part.get('chunk')!r}, expected {name!r}")
+            continue
+        if part.get("schema") != SCHEMA:
+            problems.append(f"chunk {name!r} receipt has schema {part.get('schema')!r}, expected {SCHEMA!r}")
             continue
         if part.get("digest") != digest_of(part):
             problems.append(f"chunk {name!r} receipt digest does not match its content")
@@ -947,7 +989,11 @@ def check_main_tip(
             return "verified", []
     # An executed failure is never excused by what the commit happened to touch: the
     # suite ran and did not pass, which is exactly the thing worth alarming about.
-    failed_runs = [run for run in completed if run.get("conclusion") != "success"]
+    failed_runs = [
+        run
+        for run in completed
+        if run.get("conclusion") in ("failure", "timed_out", "startup_failure", "action_required")
+    ]
     if failed_runs:
         conclusions = ", ".join(
             f"{run.get('status')}/{run.get('conclusion')}" for run in failed_runs
@@ -1018,15 +1064,8 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
     repository are exempt: a claim about another repository is not a claim about this
     one, and a deliberately archived head is not a live one.
     """
-    if shutil.which("git") is None:
-        return 0, ["skipped: git is not installed"]
-    shallow = _git(root, "rev-parse", "--is-shallow-repository")
-    if shallow == "true":
-        return 0, ["skipped: shallow clone, cited commits are absent from this checkout"]
-
     problems: list[str] = []
-    checked = 0
-    skipped_files = 0
+    targets: list[tuple[str, list[Path]]] = []
     for relative in paths:
         target = root / relative
         if not target.exists():
@@ -1036,6 +1075,22 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
         if target.is_dir() and not files:
             problems.append(f"{relative} contains no markdown files, so its claims were not checked")
             continue
+        targets.append((relative, files))
+    # A path that was not checked is a configuration error even when the repository
+    # cannot answer the commit question, so validate first and only then fall back to
+    # skipping on a missing git or a shallow clone.
+    if problems:
+        return 1, problems
+
+    if shutil.which("git") is None:
+        return 0, ["skipped: git is not installed"]
+    shallow = _git(root, "rev-parse", "--is-shallow-repository")
+    if shallow == "true":
+        return 0, ["skipped: shallow clone, cited commits are absent from this checkout"]
+
+    checked = 0
+    skipped_files = 0
+    for relative, files in targets:
         for path in files:
             if not path.is_file():
                 continue

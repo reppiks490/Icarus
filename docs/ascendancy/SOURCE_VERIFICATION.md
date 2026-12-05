@@ -32,7 +32,8 @@ One JSON file per chunk, plus one assembled file:
 
 - `receipt-<chunk>.json` — commit, ref, dirty flag, Python and platform, budget, the
   exact argv of every command, per-command exit code and duration, the last 60 lines of
-  merged output and a SHA-256 of the full output.
+  merged output and a SHA-256 of the output that was read (all of it unless a deadline
+  killed the command mid-stream, which the receipt records as `timeout`).
 - `verify-receipt.json` — the same commit, one row per chunk, the verdict, and the
   digest of every part receipt. `--assemble` re-computes each digest and refuses
   **missing, unknown, edited or failed** chunks, so a cancelled matrix cannot fold into
@@ -62,6 +63,12 @@ Routing is declared, not discovered:
   test that is already being executed.
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
   each. The audit prints the table, so an exclusion is on the record.
+
+One chunk is time-boxed: `integrity` skips while `icarus_engine/source_integrity.py` is
+absent (it lands with PR #525), and that skip **expires on 2026-12-31**. After that date
+the same absence fails the chunk, because a gate that disappears must not leave the
+required check green. To move the deadline, change `optional_until` on the chunk and say
+why in the commit message.
 
 To add a chunk: add a `Chunk(...)` entry and nothing else. CI picks it up on the next
 push; do not hard-code job names in the workflow.

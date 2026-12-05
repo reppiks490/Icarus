@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
+from datetime import date
 from pathlib import Path
-
-import pytest
 
 from icarus_engine import verify
 
@@ -177,6 +175,17 @@ def test_chunk_stops_after_the_first_failure(tmp_path):
     assert receipt["exit_code"] == 4
 
 
+def test_the_integrity_skip_expires(tmp_path):
+    chunk = verify.CHUNKS_BY_NAME["integrity"]
+    before = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, today=date(2026, 12, 30))
+    assert before["status"] == "skipped"
+    assert "expires on 2026-12-31" in before["skip_reason"]
+    after = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, today=date(2027, 1, 1))
+    assert after["status"] == "failed"
+    assert after["exit_code"] == 1
+    assert "cannot be skipped any more" in after["failure_reason"]
+
+
 def test_receipt_digest_covers_content(tmp_path):
     path = tmp_path / "receipt-probe.json"
     verify.write_receipt(path, _part("probe"))
@@ -251,6 +260,14 @@ def test_assemble_allows_a_declared_optional_skip_only(tmp_path):
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
     assert any("non-optional chunk 'must' skipped" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_refuses_a_part_with_another_schema(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", schema="icarus-verify/0"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any("schema" in problem for problem in assembled["verdict"]["problems"])
 
 
 def test_assemble_refuses_parts_from_different_commits(tmp_path):
