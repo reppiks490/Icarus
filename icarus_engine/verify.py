@@ -899,10 +899,17 @@ def assemble(
             problems.append(f"chunk {name!r} says it passed but exited {part.get('exit_code')}")
         if part.get("status") == "skipped" and not part.get("skip_reason"):
             problems.append(f"chunk {name!r} skipped without a reason")
-        if part.get("status") == "passed" and part.get("files") and not part.get("commands"):
-            problems.append(
-                f"chunk {name!r} claims {len(part['files'])} file(s) but records no command that ran"
-            )
+        if part.get("status") == "passed" and part.get("files"):
+            ran = [
+                command
+                for command in part.get("commands") or []
+                if command.get("status") == "passed" and command.get("exit_code") == 0
+            ]
+            if not ran:
+                problems.append(
+                    f"chunk {name!r} claims {len(part['files'])} file(s) but records no command "
+                    "that ran and passed"
+                )
         if require_commit and part.get("dirty"):
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):

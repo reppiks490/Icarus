@@ -378,6 +378,30 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
         "records no command" in problem for problem in assembled["verdict"]["problems"]
     )
 
+    # A recorded command that never ran is not evidence either.
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part(
+            "a",
+            files=["tests_engine/test_apex_x.py"],
+            commands=[{"status": "skipped", "exit_code": None}],
+        ),
+    )
+    code, _ = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+
+    # One command that ran and passed is enough.
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part(
+            "a",
+            files=["tests_engine/test_apex_x.py"],
+            commands=[{"status": "passed", "exit_code": 0}],
+        ),
+    )
+    code, _ = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 0
+
 
 def test_assemble_refuses_a_part_with_another_schema(tmp_path):
     chunks = _chunks(("a", False),)
