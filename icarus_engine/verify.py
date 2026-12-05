@@ -495,7 +495,12 @@ def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def read_receipt(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        # A list or a scalar would otherwise crash the assembly with an AttributeError
+        # instead of naming the file that is wrong.
+        raise ValueError(f"{path.name} is a {type(payload).__name__}, not a receipt object")
+    return payload
 
 
 # ------------------------------------------------------------------------- shell
@@ -894,6 +899,10 @@ def assemble(
             problems.append(f"chunk {name!r} says it passed but exited {part.get('exit_code')}")
         if part.get("status") == "skipped" and not part.get("skip_reason"):
             problems.append(f"chunk {name!r} skipped without a reason")
+        if part.get("status") == "passed" and part.get("files") and not part.get("commands"):
+            problems.append(
+                f"chunk {name!r} claims {len(part['files'])} file(s) but records no command that ran"
+            )
         if require_commit and part.get("dirty"):
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):

@@ -356,6 +356,29 @@ def test_assemble_labels_a_dirty_local_run(tmp_path):
     assert assembled["verdict"]["passed"] is True
 
 
+def test_assemble_refuses_a_receipt_that_is_not_an_object(tmp_path):
+    chunks = _chunks(("a", False),)
+    (tmp_path / "receipt-a.json").write_text("[1, 2, 3]", encoding="utf-8")
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "not a receipt object" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part("a", files=["tests_engine/test_apex_x.py"], commands=[]),
+    )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "records no command" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+
 def test_assemble_refuses_a_part_with_another_schema(tmp_path):
     chunks = _chunks(("a", False),)
     verify.write_receipt(tmp_path / "receipt-a.json", _part("a", schema="icarus-verify/0"))

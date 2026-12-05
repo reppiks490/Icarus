@@ -45,7 +45,11 @@ One JSON file per chunk, plus one assembled file:
   it. The trust comes from the artifact store and the run that produced it.
 
 The receipt records `git rev-parse HEAD`, not `GITHUB_SHA`: a receipt says what ran, not
-what the event claimed. `github_sha` is carried alongside for cross-checking.
+what the event claimed. `github_sha` is carried alongside for cross-checking. A
+pull-request run checks out GitHub's merge result, so on a PR the receipt's `commit` is
+the synthetic merge SHA whose second parent is the PR head; compare `github_sha` or the
+PR head when you want the branch commit. The `dirty` flag is sampled when a chunk
+starts, so it describes the tree the chunk inherited.
 
 ## Chunks and timeouts
 
