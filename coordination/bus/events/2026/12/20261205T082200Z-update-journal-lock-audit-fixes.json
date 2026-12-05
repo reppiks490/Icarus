@@ -1,0 +1,35 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261205T082200Z-update-journal-lock-audit-fixes",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-05T08:22:00Z",
+  "type": "UPDATE",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Three audit passes after the 2026-12-05 completion record tightened the same work; each fix has a regression and a passing run. Commit a4d15d76 requires authority_guard's context and prefix instead of carrying an unused require_mapping knob and an unreachable default prefix, with the three apex/store sites that leaned on the default naming theirs outright (all detail=False, so their messages did not change), and folds the redundant _lock_for cache into the public journal_lock. Commit 961390a6 validates the lock sidecar before hardening it: it must be a regular file with st_nlink 1 whose dev/ino still matches after the open, and only then is 0o600 applied, so a pre-existing FIFO, device or hard link can no longer redirect the lock onto another file; a hardlink regression runs on Windows, a FIFO regression runs on POSIX. The third pass reproduced a real hole: the lock is keyed by normalized path, so a hard-linked alias of the journal itself took a second lock and two writers could fork the chain (JournalCorrupt at line 4). Journal now refuses, on every append and replay, a journal that is a symlink, not a regular file, or has more than one link, and recovers once the extra link is removed. Verification: compileall clean; all 29 guard calls verified by AST to pass context and prefix; 1118 tests across every apex, ascendancy, intelligence, brain_sync, decision_trace, evidence_lab, evolution, federation_acceptance, learning_fabric, market_universe, subsystem_connections, unified_intelligence, futures_execution, coordination_bus_records and discovery_registry module passed with 3 skips; the futures set including ibkr_paper, catalogue, contract families and fee reconciliation is 179 passed, 3 skipped, 21 subtests. The three platform skips remain the symlinked-journal, symlinked-sidecar and FIFO cases, none runnable on this Windows host. Still deferred: brain.py's reservation, replay taking the write lock, and the unexecuted POSIX lock branch. No provider call, credential use, live arming, deployment, merge or push; execution_authorized remains false.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_futures/journal.py",
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/store.py",
+    "tests_engine/test_futures_execution.py"
+  ],
+  "targets": [],
+  "dependencies": [
+    "constraint:execution_authorized_false",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "commit a4d15d76: guard contract requires context and prefix; 29 calls verified by AST; 1118 passed, 3 skipped across every affected module",
+    "commit 961390a6: sidecar must be a regular single-link file whose dev/ino still matches after the open before 0o600 is applied; hardlink rejection ran and passed on Windows",
+    "the reproduced hardlink-alias hole (JournalCorrupt at line 4 without a shared lock) is closed by refusing a journal with more than one link on every append and replay, with recovery proven after the extra link is removed",
+    "futures set: 179 passed, 3 skipped, 21 subtests passed in 22.55 s; compileall exit 0",
+    "three platform skips are the symlinked-journal, symlinked-sidecar and FIFO regressions, none runnable on this Windows host"
+  ],
+  "next_action": "Owner review of commits a4d15d76, 961390a6 and the final validation commit on freebuff/icarus-data-readiness-audit; run test_futures_execution.py on a POSIX host to exercise the fcntl/O_NOFOLLOW/fchmod branch and the skipped symlink and FIFO regressions."
+}
