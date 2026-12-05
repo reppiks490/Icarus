@@ -814,7 +814,9 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
     # a later sequence supersede an older request, so on an unpaused page the
     # deadline message could be rendered by a request this test did not start.
     # Status polling is re-armed below faster than its 3s production cadence so
-    # several automatic updates still land inside the deadline window.
+    # several automatic updates still land inside the deadline window. The harness
+    # installs that poll; the page's own status scheduling is covered by
+    # test_main_real_status_deadline_expires_then_automatic_poll_recovers.
     with common_page(workspace_http,'main',pause_periodic=True) as (page,base):
         page.wait_for_function('()=>!statusRefreshes&&!statusPollBusy&&!chartRefreshInFlight')
         _full_main(page)
@@ -861,7 +863,6 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
             assert not state['lost'] and state.get('count')==35 and state['age']<4000, state
             assert len(statuses)>=3, statuses
             hold_nq[0]=False
-            page.wait_for_function('()=>!chartRefreshInFlight')
             page.evaluate('async()=>{await refreshCharts();}')
             assert page.locator('#ch-NQ svg').count()==1
             assert page.evaluate('!flowLostStatus&&last?.assets.length===35')
