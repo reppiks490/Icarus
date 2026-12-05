@@ -240,3 +240,19 @@ Python 3.10 restart target, and mobile/npm CI was not run. The handoff Markdown/
 now carry the receipt. The pushed tip at the final audit, `4834e50f`, differs from `f15b8d7f` only in
 documentation/metadata (this log, the two coordination JSON files, and the handoff Markdown), so the
 tested code and test tree is unchanged. `execution_authorized=false`; no merge.
+
+Pacing and deadline determinism (2026-12-05): closed the two non-environmental failures recorded above
+without weakening either assertion. `icarus_engine/feeds/yahoo.py` now enters `urlopen` under the shared
+client's request lock and times the next slot from the previous call's return, a provable lower bound on
+the actual start; the unchanged acceptance test passed 30/30 unloaded and 40/40 under eight CPU hogs,
+against a pre-fix 1/20 failure at a 15ms gap and a 1/19 failure at 16ms for the discarded pre-call-stamp
+revision. A new regression requires two response bodies to be in flight at once, proving the pace lock
+ends when `urlopen` returns. `tests_engine/test_workspace_dashboard_browser.py` now runs with periodic
+work paused (the page's own 8s `refreshCharts()` pass could supersede the held request, so the deadline
+message could be rendered by a request the test did not start), re-arms status polling at 1s, starts the
+held NQ chart directly, and bounds the observed issuance-to-message latency to 15s around the real 10s
+client deadline instead of waiting 14s from a batch: measured 10.06s unloaded and 10.14-10.20s under
+eight hogs, with 4/4 unloaded and 3/3 loaded passes and the original assertions intact. Focused: 11 Yahoo
+tests, 48 adjacent history/market tests, `py_compile` clean, local bus VALID with conflicts CLEAR.
+`execution_authorized=false`; no merge, no push to `main`, no live arming, gate bypass, provider call,
+credential read, or restart. This entry supersedes the earlier unresolved classification of both failures.

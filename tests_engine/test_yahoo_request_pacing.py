@@ -39,3 +39,30 @@ def test_shared_client_paces_concurrent_request_starts(monkeypatch):
     assert len(starts) == 8
     gaps = [later - earlier for earlier, later in zip(starts, starts[1:])]
     assert min(gaps) >= interval * 0.75
+
+
+def test_body_reads_are_not_serialized_by_the_pacing_lock(monkeypatch):
+    """urlopen returns after the response headers; the pacing lock must end there.
+
+    Holding it through the body would serialize every warm-up download behind the
+    slowest response. The gate only opens when two bodies are read at once, so a
+    lock that outlived urlopen would report a broken barrier instead of passing.
+    """
+    client = yahoo.Yahoo(min_interval=0.04)
+    gate = threading.Barrier(2, timeout=5)
+    broken = []
+
+    class _GatedResponse(_Response):
+        def read(self, _limit):
+            try:
+                gate.wait()
+            except threading.BrokenBarrierError:
+                broken.append(True)
+            return json.dumps({"ok": True}).encode()
+
+    monkeypatch.setattr(yahoo.urllib.request, "urlopen", lambda _request, timeout: _GatedResponse())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda n: client._get(f"https://example.test/{n}"), range(2)))
+
+    assert all(result == {"ok": True} for result in results)
+    assert not broken, "response bodies were serialized: the pacing lock outlived urlopen"
