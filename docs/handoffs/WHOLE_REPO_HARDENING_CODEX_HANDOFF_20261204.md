@@ -129,9 +129,12 @@ FastAPI 0.165.x declares `opentelemetry-api>=1.44.0` with no upper bound and
 calls `opentelemetry._logs.get_logger("fastapi", __version__,
 logger_provider, schema_url=...)` positionally. OpenTelemetry 1.46.0 moved the
 implementation to `opentelemetry.logs` and made every parameter after `name`
-keyword-only, so the pair raises on the first instrumented request. The
-`bridge` extra now pins `fastapi>=0.165,<0.166` and
-`opentelemetry-api>=1.44,<1.46`.
+keyword-only, so the pair raises on the first instrumented request; 1.46.1
+restored positional compatibility. The `bridge` extra pins the verified line:
+`fastapi>=0.165,<0.166` on Python 3.11+ (FastAPI 0.165 requires 3.11),
+`fastapi>=0.162.5,<0.163` on Python 3.10, and
+`opentelemetry-api>=1.44,<1.46` on every interpreter. Both FastAPI lines ship
+the same telemetry call, so the OpenTelemetry bound is not conditional.
 
 Reproduction in a clean venv outside the repository:
 
@@ -144,6 +147,22 @@ Reproduction in a clean venv outside the repository:
 `pip install -e ".[dev,bridge]"` from the pinned `pyproject.toml` resolves
 `opentelemetry-api 1.45.3`, and all 39 test IDs that failed in CI pass in that
 clean venv.
+
+Checked with the installed Python 3.10.11 interpreter, the same resolution
+installs `fastapi 0.162.5` with `opentelemetry-api 1.45.3` and serves
+`HTTP 200`. FastAPI 0.162.5 carries the identical positional call, so the
+OpenTelemetry bound must apply there too; 1.46.0 raises the same `TypeError`
+on 3.10, while 1.46.1 serves 200.
+
+### Python 3.10 correction
+
+The first fix commit `943aa08b` made `engine` and `mobile` pass but broke
+`engine-windows-python310-restart-setup`, because FastAPI 0.165 requires Python
+3.11 and that job installs the `bridge` extra under 3.10. The conditional
+requirements above keep 3.10 on the last FastAPI line that supports it and were
+verified with a real 3.10 venv, not with pip's `--python-version` flag alone
+(which filters `Requires-Python` but does not evaluate PEP 508 markers against
+the target).
 
 ### Mobile
 

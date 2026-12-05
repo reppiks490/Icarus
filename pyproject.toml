@@ -21,7 +21,11 @@ bridge = [
   # arguments; OpenTelemetry 1.46.0 made those parameters keyword-only, so the
   # pair raises TypeError on the first instrumented request. Hold the API below
   # 1.46 until FastAPI's telemetry call accepts the keyword-only signature.
-  "fastapi>=0.165,<0.166",
+  # FastAPI 0.165 requires Python 3.11, so the Python 3.10 restart-setup job
+  # keeps the last line that supports 3.10. Both lines ship the same native
+  # telemetry, so the OpenTelemetry bound applies on every interpreter.
+  "fastapi>=0.165,<0.166; python_version >= '3.11'",
+  "fastapi>=0.162.5,<0.163; python_version < '3.11'",
   "opentelemetry-api>=1.44,<1.46",
   "uvicorn",
   "httpx",
