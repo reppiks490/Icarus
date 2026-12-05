@@ -27,9 +27,13 @@ coordination records, and what is deliberately deferred.
 | `56e381ef` | Record the journal-lock audit refinements on the coordination bus | 2 files, +37/−1 |
 | `5fdc9d06` | Write the 2026-12-05 Codex stopping point and hand off the branch | 3 files, +321/−2 |
 | `2d0c02e2` | Tighten the stopping point's evidence and handoff references | 1 file, +14/−8 |
+| `e28fe142` | Correct the stopping point's record counts and evidence wording | 2 files, +23/−14 |
 
-From base `76cbd4fe` through `2d0c02e2` the branch is **30 files,
-+927/−161**; the six work commits alone are 28 files, +601/−160. It contains:
+Documentation-only commits after this table, if any, are further corrections to
+this document and the summary; `git log 76cbd4fe..HEAD` and `git diff --stat
+76cbd4fe..HEAD` are the exact current state. From base `76cbd4fe` through
+`e28fe142` the branch is **30 files, +936/−161**; the six work commits alone are
+28 files, +601/−160. It contains:
 the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
 sites, the new regressions in `tests_engine/test_futures_execution.py`, the 19
@@ -113,9 +117,10 @@ PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
 
 4,740 collected, exit 1. **This run exercised the working tree whose code became
 `1201c33c`**; the later commits (`a4d15d76`, `961390a6`, `13f074f9`) changed the
-guard signature, three `apex/store` call sites and the journal's file-type and
-alias checks, and are covered by the focused runs below rather than by a second
-two-hour whole-repository run. The single failure is §4.
+guard signature and three `apex/store` call sites, folded the lock cache into
+`journal_lock`, hardened `JournalLock.__exit__`, and added the journal's
+file-type and alias checks; the focused runs below cover them, rather than a
+second two-hour whole-repository run. The single failure is §4.
 
 For comparison, the previous whole-repository run on the pre-slice tree was
 `4578 passed, 158 skipped, 0 failed` in 2,538 s (0:42). This run took 1:55
@@ -218,7 +223,7 @@ by `tests_engine/test_coordination_bus_records.py`:
   — HANDOFF pointing at this document;
 - `coordination/bus/INDEX.json` lists all three, and the session summary
   records the same evidence. Canonical publication still needs owner
-authorization.
+  authorization.
 
 ## 6. Deferred, and why
 
