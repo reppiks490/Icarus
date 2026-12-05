@@ -71,14 +71,27 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
         "schema_version": "icarus.mffu-bridge-status/1",
         "provider": "My Funded Futures", "platform": "NinjaTrader Desktop",
         "profile": {"program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL"},
-        "connection_status": "DISCONNECTED_OR_STALE", "account_identity_verified_by_firm": False,
+        "connection_status": "CONNECTED_SIMULATED", "account_identity_verified_by_firm": False,
+        "account": {"account_type": "Simulation", "connection_mode": "Simulation", "execution_count": 0, "currency": "USD", "cash": 50000,
+            "net_liquidation": 50125, "unrealized_pnl": 125, "realized_pnl": 90,
+            "gross_realized_pnl": 95, "buying_power": 48000,
+            "initial_margin": 500, "maintenance_margin": 350, "intraday_margin": 450,
+            "excess_initial_margin": 47500, "positions": [], "open_orders": []},
+        "account_usage_verification": {"status": "PARTIAL_READBACK_ONLY", "fresh_snapshot": True,
+            "open_position_count": 0, "working_order_count": 0, "current_session_execution_count": 0,
+            "execution_history_scope": "CURRENT_NINJATRADER_SESSION_ONLY", "simulation_connection_mode_verified": True,
+            "reported_metrics": ["cash", "net_liquidation", "buying_power"],
+            "full_account_usage_verified": False,
+            "missing_for_full_verification": ["daily_realized_pnl", "high_water_equity"]},
         "execution_authorized": False, "armed": False, "blockers": ["ORDER_ROUTE_NOT_QUALIFIED"],
         "public_rule_preview": {"limits": {
             "program": "Builder", "stage": "Evaluation", "size_usd": 50000, "variant": "Default MLL",
-            "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": 1000,
-            "daily_loss_behavior": "SOFT_PAUSE", "max_minis": 4, "max_micros": 40,
+            "max_loss_usd": 2000, "drawdown_type": "EOD_TRAILING", "daily_loss_usd": None,
+            "daily_loss_behavior": "CONFLICTED", "daily_loss_rule_status": "CONFLICTED",
+            "rule_conflicts": [{"rule": "daily_loss_limit", "status": "CONFLICTED"}],
+            "max_minis": 4, "max_micros": 40,
             "max_combined_mini_equivalent": 4, "tier1_news_allowed": True,
-            "all_news_flatten_minutes_before_after": 2, "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
+            "all_news_flatten_minutes_before_after": 2, "publicly_tradeable_instruments": ["MNQ", "MES"], "restricted_instruments": ["HG", "NG", "PL", "QG", "SI"],
             "micro_metal_total_cap": 5, "session_start": "18:00", "session_end": "16:10",
             "session_timezone": "America/New_York",
             "conduct_rules": {"high_frequency_trading_allowed": False,
@@ -117,13 +130,14 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "not an mffu or ninjatrader login" in owner_token_label
             addon_href = page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href")
             installer_href = page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href")
-            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in addon_href
+            assert "/54f7921143fb56406c5a66a985856941ffa0e2f7/integration/mffu-ninjatrader/" in addon_href
             assert addon_href.endswith("/IcarusMffuBridge.cs")
-            assert "/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/" in installer_href
+            assert "/54f7921143fb56406c5a66a985856941ffa0e2f7/integration/mffu-ninjatrader/" in installer_href
             assert installer_href.endswith("/Install-IcarusMffuBridge.ps1")
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
             page.locator('[name="size"]').select_option("50000")
+            page.locator('[name="variant"]').select_option("0")
             page.locator('[name="owner_token"]').fill("api-owner")
             pair_button = page.get_by_role("button", name="Create one-time NinjaTrader pairing code")
             assert pair_button.is_enabled(), f"Pair button disabled; stage={page.locator('[name=stage]').input_value()}, size={page.locator('[name=size]').input_value()}"
@@ -147,7 +161,17 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             status = page.locator('[aria-label="MFFU connection and rule status"]').inner_text()
             assert "DISARMED" in status
             assert "4 minis / 40 micros" in status
-            assert "Restricted products: HG, NG, PL, QG, SI" in status
+            assert "Currently restricted products: HG, NG, PL, QG, SI" in status
+            assert "conflicting official MFFU sources" in status
+            assert "Account usage readback: 0 open positions and 0 working orders; 0 current-session executions" in status
+            assert "Simulation verified" in status
+            assert "execution history: current NinjaTrader session only" in status
+            assert "broker fills are not reconciled to the ICARUS strategy ledger" in status
+            assert "NinjaTrader account telemetry (read-only)" in status
+            assert "USD 50,000.00" in status
+            assert "NinjaTrader-reported realized P&L: USD 90.00" in status
+            assert "MFFU daily-P&L and session reset alignment are unverified" in status
+            assert "Full account usage verification: NOT VERIFIED" in status
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()

@@ -11,7 +11,11 @@ def test_builder_50k_alternate_mll_preview_keeps_soft_dll_and_contract_caps():
     assert result["new_intents_blocked"] is True
     assert result["execution_authorized"] is False
     assert result["limits"]["max_loss_usd"] == 1500
-    assert result["limits"]["daily_loss_usd"] == 1000
+    assert result["limits"]["daily_loss_usd"] is None
+    assert result["limits"]["daily_loss_behavior"] == "CONFLICTED"
+    assert result["limits"]["daily_loss_rule_status"] == "CONFLICTED"
+    assert result["blockers"].count("MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT") == 1
+    assert result["limits"]["rule_conflicts"][0]["claims"][0]["value_usd"] == 1000
     assert result["limits"]["max_minis"] == 4
     assert result["limits"]["profit_target_usd"] == 3000
 
@@ -20,9 +24,33 @@ def test_current_builder_public_limits_include_100k_and_150k_evaluation_rules():
     for size, mll, dll, max_mini in ((100000, 3000, 1750, 6), (150000, 4500, 2500, 9)):
         result = resolve_mffu_program(profile(size=size))
         assert result["limits"]["max_loss_usd"] == mll
-        assert result["limits"]["daily_loss_usd"] == dll
+        assert result["limits"]["daily_loss_usd"] is None
+        assert result["limits"]["daily_loss_behavior"] == "CONFLICTED"
+        assert result["limits"]["daily_loss_rule_status"] == "CONFLICTED"
+        assert result["limits"]["rule_conflicts"][0]["claims"][0]["value_usd"] == dll
         assert result["limits"]["max_minis"] == max_mini
         assert result["limits"]["minimum_trading_days"] == 1
+
+
+def test_builder_daily_loss_conflict_is_reported_and_blocks_preflight():
+    result = resolve_mffu_program(profile())
+    conflict = result["limits"]["rule_conflicts"][0]
+    assert conflict["rule"] == "daily_loss_limit"
+    assert conflict["status"] == "CONFLICTED"
+    assert conflict["claims"][0]["behavior"] == "SOFT_PAUSE"
+    assert conflict["claims"][1]["behavior"] == "NONE"
+    assert result["limits"]["daily_loss_usd"] is None
+    assert "MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT" in result["blockers"]
+
+    intent = evaluate_mffu_intent(
+        profile(),
+        {"received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+         "available_margin": 50000, "positions": [], "open_orders": []},
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+    assert "MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT" in intent["blockers"]
+    assert intent["execution_authorized"] is False
 
 
 def test_rapid_eod_requires_exact_checkout_variant():
@@ -64,6 +92,8 @@ def test_current_public_news_and_conduct_rules_are_exposed():
     assert limits["conduct_rules"]["high_frequency_trading_allowed"] is False
     assert limits["conduct_rules"]["simulated_fill_exploitation_allowed"] is False
     assert limits["conduct_rules"]["hedging_allowed"] is False
+    assert limits["conduct_rules"]["copy_trading_other_traders_allowed"] is False
+    assert limits["conduct_rules"]["cross_account_collaboration_allowed"] is False
     assert limits["conduct_rules"]["shared_device_allowed"] is False
     assert "SI" in limits["restricted_instruments"]
     assert limits["micro_metal_total_cap"] == 5
@@ -127,3 +157,124 @@ def test_numeric_prefix_and_micro_underlying_aliases_are_normalized():
     assert "MFFU_HEDGING_PROHIBITED" in result["blockers"]
     currency = evaluate_mffu_intent(profile(), {"received_at": 1000}, {"symbol": "6A 03-27", "side": "buy", "quantity": 1}, now=1001)
     assert "SUPPORTED_FUTURES_INSTRUMENT_REQUIRED" not in currency["blockers"]
+
+def test_rapid_eod_default_and_dll_variants_have_distinct_daily_loss_previews():
+    default = resolve_mffu_program(profile(
+        "Rapid EOD", "Evaluation", 25000, "Default: no Daily Loss Limit"
+    ))
+    assert default["limits"]["daily_loss_usd"] is None
+    assert default["limits"]["daily_loss_behavior"] == "NONE"
+
+    for stage in ("Evaluation", "Sim Funded"):
+        for size, expected_dll in ((25000, 500), (50000, 1000)):
+            result = resolve_mffu_program(profile(
+                "Rapid EOD", stage, size, "Daily Loss Limit add-on: exact agreement required"
+            ))
+            assert result["limits"]["daily_loss_usd"] == expected_dll
+            assert result["limits"]["daily_loss_behavior"] == "SOFT_PAUSE"
+            assert result["execution_authorized"] is False
+            assert any("18337038-rapid-eod-with-dll-a-detailed-look" in url for url in result["limits"]["source_urls"])
+
+
+def test_rapid_eod_unknown_variant_fails_closed():
+    result = resolve_mffu_program(profile("Rapid EOD", "Evaluation", 50000, "Unknown add-on"))
+    assert result["limits"] is None
+    assert "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+
+
+
+def test_current_mffu_instrument_catalog_is_explicit_and_restrictions_are_removed():
+    result = resolve_mffu_program(profile())
+    limits = result["limits"]
+    listed = {
+        "6A", "6B", "6C", "NQ", "RTY", "ES", "6E", "6J", "HE", "LE",
+        "M6A", "MBT", "MNQ", "M2K", "MES", "M6E", "MET", "6N", "NKD", "6S",
+        "HG", "GC", "MGC", "PL", "SI", "SIL",
+        "ZC", "YM", "MYM", "ZS", "ZM", "ZL", "ZW",
+        "CL", "QM", "HO", "MCL", "NG", "RB", "QG",
+    }
+    restricted = {"SI", "HG", "PL", "NG", "QG"}
+    assert set(limits["listed_instruments"]) == listed
+    assert set(limits["restricted_instruments"]) == restricted
+    assert set(limits["publicly_tradeable_instruments"]) == listed - restricted
+    assert limits["instrument_list_review_date"] == "2026-12-04"
+
+
+def test_preflight_fails_closed_for_unlisted_instrument_roots():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000, "positions": [], "open_orders": [],
+    }
+    incoming = evaluate_mffu_intent(
+        profile(), account, {"symbol": "ZB 03-27", "side": "buy", "quantity": 1}, now=1001
+    )
+    assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" in incoming["blockers"]
+    assert incoming["execution_authorized"] is False
+
+    held = evaluate_mffu_intent(
+        profile(),
+        {**account, "positions": [{"instrument": "ZB 03-27", "quantity": 1, "market_position": "Long"}]},
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+    assert "MFFU_ACCOUNT_EXPOSURE_HAS_UNLISTED_INSTRUMENT" in held["blockers"]
+
+
+def test_preflight_recognizes_listed_contract_and_blocks_every_current_restriction():
+    account = {
+        "received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000, "positions": [], "open_orders": [],
+    }
+    allowed = evaluate_mffu_intent(
+        profile(), account, {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1}, now=1001
+    )
+    assert "MFFU_INSTRUMENT_NOT_ON_CURRENT_FIRM_LIST" not in allowed["blockers"]
+
+    for root in ("SI", "HG", "PL", "NG", "QG"):
+        result = evaluate_mffu_intent(
+            profile(), account, {"symbol": f"{root} 03-27", "side": "buy", "quantity": 1}, now=1001
+        )
+        assert "MFFU_TEMPORARY_INSTRUMENT_RESTRICTION" in result["blockers"]
+
+
+
+def test_preflight_enforces_the_published_mffu_session_window_and_dst():
+    from datetime import datetime, timezone
+
+    account = {
+        "received_at": 0, "daily_realized_pnl": 0, "high_water_equity": 50000,
+        "available_margin": 50000, "positions": [], "open_orders": [],
+    }
+
+    def check(utc_text):
+        timestamp = datetime.fromisoformat(utc_text).replace(tzinfo=timezone.utc).timestamp()
+        return evaluate_mffu_intent(
+            profile(), {**account, "received_at": timestamp},
+            {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+            now=timestamp,
+        )
+
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-06T22:59:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-12-06T23:00:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-05T17:00:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-12-04T21:09:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" in check("2026-12-04T21:10:00").get("blockers", [])
+    assert "MFFU_GENERAL_TRADING_WINDOW_CLOSED" not in check("2026-07-05T22:00:00").get("blockers", [])
+
+
+def test_preflight_blocks_until_mffu_news_window_and_flatten_controls_exist():
+    account = {
+        "received_at": 1000,
+        "daily_realized_pnl": 0,
+        "high_water_equity": 50000,
+        "available_margin": 50000,
+    }
+    result = evaluate_mffu_intent(
+        profile(), account,
+        {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1},
+        now=1001,
+    )
+
+    assert "MFFU_NEWS_WINDOW_AND_REQUIRED_FLATTEN_RULES_NOT_ENFORCED" in result["blockers"]
+    assert result["new_intent_allowed"] is False
+    assert result["execution_authorized"] is False

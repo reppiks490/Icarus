@@ -11,7 +11,7 @@ if ($uri.Scheme -ne 'http' -or $uri.Host -notin @('127.0.0.1', 'localhost') -or
     $uri.Port -lt 1 -or $uri.Port -gt 65535 -or $uri.AbsolutePath -ne '/' -or
     -not [string]::IsNullOrEmpty($uri.Query) -or -not [string]::IsNullOrEmpty($uri.Fragment) -or
     $ServerUrl -notmatch '^http://(127\.0\.0\.1|localhost):[0-9]{1,5}/?$') {
-    throw 'ServerUrl must be an HTTP loopback URL with an explicit port, such as http://127.0.0.1:8765.'
+    throw 'ServerUrl must be an HTTP loopback URL with an explicit port, the default port is http://127.0.0.1:8791.'
 }
 if ($PairingCode.Length -lt 20 -or $PairingCode.Length -gt 100 -or $PairingCode -match '[\r\n=]') {
     throw 'PairingCode has an invalid format.'
@@ -33,5 +33,5 @@ $config = @(
     "account_name=$AccountName"
 ) -join "`r`n"
 [System.IO.File]::WriteAllText($configPath, $config + "`r`n", [System.Text.UTF8Encoding]::new($false))
-Write-Output "Installed read-only ICARUS MFFU AddOn source and local pairing settings at $customDirectory"
-Write-Output 'Next: compile the AddOn in NinjaTrader Desktop. This does not enable order routing or broker arming.'
+Write-Output "Installed ICARUS MFFU Simulation-only AddOn source and local pairing settings at $customDirectory"
+Write-Output 'Next: compile the AddOn in NinjaTrader Desktop. Order dispatch remains compile-time disabled and broker arming remains off.'

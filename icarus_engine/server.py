@@ -53,6 +53,7 @@ import ipaddress
 import math
 import os
 import re
+import sqlite3
 import sys
 import time
 import threading
@@ -298,9 +299,31 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         account_connections = None
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
-        mffu_bridge = MffuBridge()
-    except (ImportError, OSError, ValueError):
+        mffu_bridge = MffuBridge(
+            journal_path=os.path.join(port.base_dir or os.getcwd(), "audit", "mffu_bridge.sqlite3")
+        )
+    except sqlite3.Error as exc:
         mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge disabled: SQLite receipt journal unavailable ({type(exc).__name__})")
+        except Exception:
+            pass
+    except (ImportError, OSError, ValueError) as exc:
+        mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge unavailable during initialization ({type(exc).__name__})")
+        except Exception:
+            pass
+    if mffu_bridge is not None:
+        try:
+            observer_status = port.set_strategy_intent_sink(mffu_bridge.observe_intent)
+            mffu_bridge.mark_strategy_intent_observer_attached(observer_status.get("status") == "ATTACHED")
+        except Exception as exc:
+            mffu_bridge.mark_strategy_intent_observer_attached(False)
+            try:
+                port.journal.log("WARN", f"MFFU strategy proposal observer unavailable ({type(exc).__name__}); order route remains blocked")
+            except Exception:
+                pass
 
     workspace_ids = frozenset(("cc1", "cc2", "cc3", "cc4"))
 
@@ -2437,7 +2460,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(200, {"ok": True, "event_id": event["event_id"], "execution_authorized": False})
                 except (ValueError, TypeError) as ex:
                     return self._json(400, {"detail": str(ex)})
-            if p.path in {"/api/mffu-bridge/pair", "/api/mffu-bridge/snapshot"}:
+            if p.path in {"/api/mffu-bridge/pair", "/api/mffu-bridge/snapshot", "/api/mffu-bridge/event"}:
                 try:
                     if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback:
                         self._drain_body()
@@ -2455,7 +2478,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                         result = mffu_bridge.exchange(bridge_body.get("pairing_code"))
                     else:
                         token = self.headers.get("Authorization", "").removeprefix("Bearer ")
-                        result = mffu_bridge.ingest(token, bridge_body)
+                        if p.path.endswith("/snapshot"):
+                            result = mffu_bridge.ingest(token, bridge_body)
+                        else:
+                            result = mffu_bridge.ingest_event(token, bridge_body)
                     return self._json(200, result)
                 except PermissionError:
                     return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
@@ -3600,6 +3626,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     class ResearchHTTPServer(ThreadingHTTPServer):
         def _close_background_services(self):
             closers = (
+                *((mffu_bridge.close,) if mffu_bridge is not None else ()),
                 access_registry.close,
                 workspace_power.close,
                 workspace_panels.close,
@@ -3664,6 +3691,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     srv.workspace_jobs = workspace_jobs
     srv.workspace_power = workspace_power
     srv.account_connections = account_connections
+    srv.mffu_bridge = mffu_bridge
     srv.research = research
     srv.loop_intelligence_sync = loop_intelligence_sync
     srv.brain_remote_sync = brain_remote_sync

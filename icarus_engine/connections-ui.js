@@ -73,7 +73,7 @@
     el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/6ae433e696d3a594ff091bd188c6b442dec033aa/integration/mffu-ninjatrader/';
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/54f7921143fb56406c5a66a985856941ffa0e2f7/integration/mffu-ninjatrader/';
   for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
@@ -260,19 +260,31 @@
   });
   mffuPair.addEventListener('click',async()=>{
     if(busy)return;
+    const host=globalThis.location?.hostname?.toLowerCase();
+    if(globalThis.location?.protocol!=='http:'||!['localhost','127.0.0.1'].includes(host)) {
+      mffuPairCode.textContent='Open the MFFU-enabled ICARUS connections panel on the account owner’s local HTTP loopback server; hosted, HTTPS, or non-loopback dashboards cannot pair with the NinjaTrader AddOn.';
+      return;
+    }
     const selected=firms.find(x=>x.id===firm.value), p=selected?.account_types?.[Number(program.value)];
     if(!selected||selected.id!=='myfundedfutures') {mffuPairCode.textContent='Select My Funded Futures in the prop firm selector first.';return;}
     if(!mffuOwner.checked) {mffuPairCode.textContent='The account owner must attest before pairing.';return;}
     if(!p||p.integration_route!=='NINJATRADER_DESKTOP_SIMULATION') {mffuPairCode.textContent='This MFFU program has no verified NinjaTrader route. Signature accounts require Hyperprop.';return;}
     if(!mffuAccountName.value.trim()) {mffuPairCode.textContent='Enter the exact account name displayed in NinjaTrader before pairing.';return;}
     if(!stage.value||!fields.size.value) {mffuPairCode.textContent='Select the exact MFFU program, stage, and account size first.';return;}
+    const selectedVariant=p?.variants?.length
+      ? (fields.variant.value?p.variants[Number(fields.variant.value)]:null)
+      : 'Default / no add-on';
+    if(p?.variants?.length&&!selectedVariant) {
+      mffuPairCode.textContent='Choose the exact MFFU risk/add-on variant from the account agreement before pairing.';
+      return;
+    }
     if(!fields.owner_token.value) {mffuPairCode.textContent='Enter the ICARUS owner token to create the local pair.';return;}
     busy=true;mffuPair.disabled=true;
     try {
       const result=await request('/admin/mffu-bridge/pair',{method:'POST',headers:auth(),body:JSON.stringify({
         connection_id:'mffu_'+(globalThis.crypto?.randomUUID?.()||('pair_'+Date.now())),
         program:p.name,stage:stage.value,size_usd:Number(fields.size.value),
-        variant:fields.variant.value?p.variants?.[Number(fields.variant.value)]||'selected variant':'Default / no add-on',
+        variant:selectedVariant,
         account_name:mffuAccountName.value.trim(),owner_attested:true
       })});
       clearMffuPairExpiry();
@@ -313,20 +325,66 @@
       if(limits) {
         rows.push('Public limits preview only; inactive and not an account qualification.');
         rows.push('Plan: '+limits.program+' · '+limits.stage+' · USD '+Number(limits.size_usd).toLocaleString('en-US')+(limits.variant?' · '+limits.variant:''));
-        rows.push('Maximum loss: $'+limits.max_loss_usd+' ('+limits.drawdown_type+'). Daily loss: '+(limits.daily_loss_usd==null||limits.daily_loss_usd===0?'none published':('$'+limits.daily_loss_usd+' '+limits.daily_loss_behavior))+'.');
+        const dailyLossText=limits.daily_loss_rule_status==='CONFLICTED'
+          ? 'conflicting official MFFU sources; threshold not verified'
+          : limits.daily_loss_usd==null||limits.daily_loss_usd===0
+            ? 'none published'
+            : '$'+limits.daily_loss_usd+' '+limits.daily_loss_behavior;
+        rows.push('Maximum loss: $'+limits.max_loss_usd+' ('+limits.drawdown_type+'). Daily loss: '+dailyLossText+'.');
+        for(const conflict of (limits.rule_conflicts||[])) {
+          if(conflict.status==='CONFLICTED') rows.push('Rule conflict: '+conflict.rule+' · conflicting official MFFU sources; exact agreement or firm clarification is required.');
+        }
         rows.push('Position caps: '+limits.max_minis+' minis / '+limits.max_micros+' micros; combined '+limits.max_combined_mini_equivalent+' mini-equivalent; MBT counts as a mini.');
         rows.push('Tier 1 news: '+(limits.tier1_news_allowed?'allowed for this stage':'prohibited for this stage')+'; all news requires flat positions and orders 2 minutes before and after.');
-        rows.push('Restricted products: '+limits.restricted_instruments.join(', ')+'. Micro metals total cap: '+limits.micro_metal_total_cap+'.');
+        rows.push('News enforcement: no live MFFU release calendar or auto-flatten route is active; proposal preflight blocks until these controls are verified.');
+        rows.push('Published futures list (public preview): '+limits.publicly_tradeable_instruments.join(', ')+'.');
+        rows.push('Currently restricted products: '+limits.restricted_instruments.join(', ')+'. Micro metals total cap: '+limits.micro_metal_total_cap+'.');
         rows.push('General trading window: '+limits.session_start+'–'+limits.session_end+' '+limits.session_timezone+'.');
-        rows.push('Conduct: no high-frequency trading, simulated-fill exploitation, same-price order manipulation, hedging, copying another trader, or shared devices.');
+        rows.push('Conduct: MFFU policy pages differ on copy trading; owner-only activity and no shared devices are explicit. Confirm any friend/account-copy arrangement with MFFU; collaborative identical/opposite strategies across unconnected accounts are listed as prohibited.');
         rows.push('Profit target: '+(limits.profit_target_usd==null?'not applicable to this stage':'$'+limits.profit_target_usd)+'; consistency: '+(limits.consistency_percent==null?'none published':limits.consistency_percent+'%')+'; minimum days: '+(limits.minimum_trading_days==null?'not specified':limits.minimum_trading_days)+'.');
       } else rows.push('No exact public plan preview; selected account remains blocked.');
+      const usage=bridge.account_usage_verification;
+      if(usage?.status==='PARTIAL_READBACK_ONLY') {
+        const executionCount=usage.current_session_execution_count==null?'unreported':usage.current_session_execution_count;
+        const executionScope=usage.execution_history_scope==='CURRENT_NINJATRADER_SESSION_ONLY'?'current NinjaTrader session only':'unavailable';
+        rows.push('Account usage readback: '+usage.open_position_count+' open positions and '+usage.working_order_count+' working orders; '+executionCount+' current-session executions. Telemetry is partial and read-only; broker fills are not reconciled to the ICARUS strategy ledger.');
+        rows.push('NinjaTrader connection mode: '+(usage.simulation_connection_mode_verified?'Simulation verified':'not verified')+'; execution history: '+executionScope+'.');
+        const account=bridge.account||{};
+        const money=value=>value==null?'unreported':(account.currency||'USD')+' '+Number(value).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+        rows.push('NinjaTrader account telemetry (read-only): cash '+money(account.cash)+'; net liquidation '+money(account.net_liquidation)+'; unrealized P&L '+money(account.unrealized_pnl)+'.');
+        rows.push('NinjaTrader-reported realized P&L: '+money(account.realized_pnl)+' (gross '+money(account.gross_realized_pnl)+'); MFFU daily-P&L and session reset alignment are unverified.');
+        rows.push('Margin telemetry (read-only): buying power '+money(account.buying_power)+'; initial '+money(account.initial_margin)+'; maintenance '+money(account.maintenance_margin)+'; intraday '+money(account.intraday_margin)+'; excess initial '+money(account.excess_initial_margin)+'. These are not MFFU-qualified available margin or per-contract margin.');
+        rows.push('Full account usage verification: NOT VERIFIED. Missing: '+usage.missing_for_full_verification.join(', ')+'.');
+      } else {
+        rows.push('Account usage verification: unavailable; no fresh NinjaTrader Simulation snapshot is connected.');
+      }
       rows.push('Orders are blocked. Identity is not firm-verified; margin, exact agreement, asset eligibility and full account rules are not qualified.');
       const ruleList=el('ul');
       for(const row of rows) ruleList.append(el('li',row));
       mffuStatus.replaceChildren(el('strong',bridge.connection_status+' · '+(bridge.armed?'ARMED':'DISARMED')),ruleList);
       if(bridge.blockers?.length) {
         mffuStatus.append(el('p','Blocking gates: '+bridge.blockers.join(' · ')));
+      }
+      const proposal=bridge.last_strategy_intent;
+      if(proposal) {
+        mffuStatus.append(el('strong','Last strategy proposal · orders remain blocked'));
+        const proposalBlockers=Array.isArray(proposal.preflight_blockers)?proposal.preflight_blockers:[];
+        if(proposalBlockers.length) {
+          const proposalList=el('ul');
+          for(const reason of proposalBlockers) proposalList.append(el('li',reason));
+          mffuStatus.append(proposalList);
+        }
+      }
+      const lifecycle=bridge.last_account_lifecycle_event;
+      if(lifecycle) {
+        const size=lifecycle.kind==='EXECUTION_UPDATE'
+          ? String(lifecycle.execution_operation)+' · qty '+String(lifecycle.execution_quantity)
+          : String(lifecycle.filled)+'/'+String(lifecycle.quantity)+' filled';
+        const reference=lifecycle.execution_id||lifecycle.order_id||lifecycle.event_id;
+        const details=[lifecycle.kind,lifecycle.instrument,reference,lifecycle.order_state,size,
+          lifecycle.price==null?'':'@ '+lifecycle.price,lifecycle.observed_at_utc].filter(Boolean);
+        mffuStatus.append(el('strong','Latest NinjaTrader order/execution readback · not reconciled'));
+        mffuStatus.append(el('p',details.join(' · ')));
       }
       status.textContent='Fresh account status loaded; '+(bridge.execution_authorized?'execution gate qualified':'MFFU orders remain blocked pending complete rule and execution verification')+'.';
     } catch(e){status.textContent=e.message;}

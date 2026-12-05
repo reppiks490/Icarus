@@ -3,13 +3,22 @@
 The bridge carries local account telemetry only. Pairing and account snapshots
 are ephemeral; restart disconnects and requires a new pair. MFFU credentials are
 entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
+Durable event receipts store only account-scoped IDs and payload hashes for
+deduplication. Normalized broker facts are also appended to the account-scoped
+journal, but they are not treated as complete history or reconciled fills. A
+retry after receipt commit is acknowledged only after normalized fact storage
+also succeeds; it does not rebuild the in-memory projection. After restart, a
+verified lifecycle baseline is still required.
 """
 from __future__ import annotations
 
-from .mffu_policy import resolve_mffu_program
+from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
+from .mffu_command_journal import MffuCommandJournal
 from collections import deque
 import hashlib
 import hmac
+import json
+from datetime import datetime, timezone
 import math
 import secrets
 import threading
@@ -20,16 +29,31 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None):
+    def __init__(self, *, clock=None, journal_path=None):
         self.clock = time.time if clock is None else clock
+        self._journal = MffuCommandJournal(journal_path) if journal_path is not None else None
         self._lock = threading.RLock()
         self._pairing = {}
         self._tokens = {}
         self._profile = None
         self._snapshot = None
         self._commands = deque(maxlen=64)
+        self._observed_intents = deque(maxlen=64)
+        self._seen_intent_ids = set()
+        self._account_events = deque(maxlen=256)
+        self._seen_account_event_ids = set()
+        self._account_event_fingerprints = {}
+        self._lifecycle_orders = {}
+        self._lifecycle_executions = {}
+        self._lifecycle_projection_issues = set()
+        self._lifecycle_last_event_time = None
+        self._strategy_intent_observer_attached = False
         self._armed = False
         self._arm_receipt = None
+
+    @staticmethod
+    def _account_session(profile):
+        return json.dumps([profile["connection_id"], profile["account_name"]], separators=(",", ":"))
 
     @staticmethod
     def _label(value, maximum=128):
@@ -80,9 +104,153 @@ class MffuBridge:
             self._profile = entry[1]
             self._snapshot = None
             self._commands.clear()
+            self._clear_observed_intents()
+            self._clear_account_lifecycle("PAIRING_CHANGED")
             self._armed = False
             self._arm_receipt = None
         return {"bridge_token": token, "expires_in_seconds": 86400}
+
+    def mark_strategy_intent_observer_attached(self, attached):
+        if type(attached) is not bool:
+            raise ValueError("observer status must be boolean")
+        with self._lock:
+            self._strategy_intent_observer_attached = attached
+
+    def observe_intent(self, intent):
+        """Record a bounded strategy proposal for visibility; never create a broker command."""
+        required = {"schema_version", "intent_id", "sequence", "source", "asset", "bar_index",
+                    "bar_ts", "method", "args", "execution_authorized"}
+        try:
+            if not isinstance(intent, dict) or set(intent) != required:
+                return {"accepted": False, "reason": "INVALID_INTENT_SCHEMA", "execution_authorized": False}
+            if intent["schema_version"] != "icarus.strategy-order-intent/1" or intent["execution_authorized"] is not False:
+                return {"accepted": False, "reason": "UNAUTHORIZED_OR_UNKNOWN_INTENT_SCHEMA", "execution_authorized": False}
+            intent_id = self._label(intent["intent_id"], 256)
+            source = self._label(intent["source"], 32)
+            asset = self._label(intent["asset"], 64).upper()
+            method = self._label(intent["method"], 32)
+            if source not in {"PulseStrategy", "ICARUS_ADMIN"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_SOURCE", "execution_authorized": False}
+            if method not in {"entry", "exit", "close", "cancel", "cancel_pending_entries"}:
+                return {"accepted": False, "reason": "UNSUPPORTED_INTENT_METHOD", "execution_authorized": False}
+            if type(intent["sequence"]) is not int or intent["sequence"] < 1:
+                return {"accepted": False, "reason": "INVALID_INTENT_SEQUENCE", "execution_authorized": False}
+            if type(intent["bar_index"]) is not int or intent["bar_index"] < -1:
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_INDEX", "execution_authorized": False}
+            bar_ts = intent["bar_ts"]
+            if bar_ts is not None and (type(bar_ts) is not int or bar_ts <= 0):
+                return {"accepted": False, "reason": "INVALID_INTENT_BAR_TIME", "execution_authorized": False}
+            args = intent["args"]
+            if not isinstance(args, dict) or len(args) > 32 or any(not isinstance(key, str) or len(key) > 64 for key in args):
+                return {"accepted": False, "reason": "INVALID_INTENT_ARGUMENTS", "execution_authorized": False}
+            encoded = json.dumps(args, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            if len(encoded) > 8192:
+                return {"accepted": False, "reason": "INTENT_ARGUMENTS_TOO_LARGE", "execution_authorized": False}
+        except (TypeError, ValueError, OverflowError):
+            return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
+        with self._lock:
+            snap = self._snapshot
+            fresh = bool(snap and snap["connected"] and self.clock() - snap["received_at"] <= 5)
+            if self._profile is None or not fresh:
+                return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
+            if intent_id in self._seen_intent_ids:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            if len(self._observed_intents) == self._observed_intents.maxlen:
+                expired = self._observed_intents.popleft()
+                self._seen_intent_ids.discard(expired["intent_id"])
+            if method == "entry":
+                direction = intent["args"].get("direction")
+                side = "long" if type(direction) is int and direction == 1 else (
+                    "short" if type(direction) is int and direction == -1 else None
+                )
+                assessment = evaluate_mffu_intent(
+                    self._profile,
+                    {
+                        "received_at": snap["received_at"],
+                        "positions": snap["positions"],
+                        "open_orders": snap["open_orders"],
+                    },
+                    {
+                        "symbol": asset,
+                        "side": side,
+                        "quantity": intent["args"].get("qty"),
+                    },
+                    now=self.clock(),
+                )
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": assessment["blockers"],
+                    "projected_exposure": assessment["projected_exposure"],
+                }
+            else:
+                preflight = {
+                    "status": "BLOCKED",
+                    "blockers": ["NINJATRADER_ORDER_ROUTE_NOT_IMPLEMENTED"],
+                    "projected_exposure": None,
+                }
+            normalized = {
+                "intent_id": intent_id, "sequence": intent["sequence"], "source": source,
+                "asset": asset, "bar_index": intent["bar_index"], "bar_ts": bar_ts,
+                "method": method, "args": json.loads(encoded), "received_at": self.clock(),
+                "status": "OBSERVED_ONLY_BLOCKED", "preflight": preflight,
+                "execution_authorized": False,
+            }
+            if self._journal is not None:
+                account_session = self._account_session(self._profile)
+                direction = intent["args"].get("direction")
+                side = "long" if type(direction) is int and direction == 1 else (
+                    "short" if type(direction) is int and direction == -1 else None
+                )
+                quantity = intent["args"].get("qty")
+                if type(quantity) is not int or quantity < 1:
+                    quantity = None
+                try:
+                    proposal = self._journal.record_proposal(
+                        account_session, intent_id,
+                        sequence=intent["sequence"], bar_index=intent["bar_index"],
+                        bar_ts=bar_ts, source=source, asset=asset, method=method,
+                        side=side, quantity=quantity,
+                    )
+                    receipt = self._journal.record_observation(
+                        account_session, "strategy_intent", intent_id, intent,
+                    )
+                except Exception:
+                    self._lifecycle_projection_issues.add("DURABLE_PROPOSAL_JOURNAL_FAILURE")
+                    return {"accepted": False, "reason": "DURABLE_PROPOSAL_JOURNAL_FAILURE",
+                            "execution_authorized": False}
+                if receipt == "CONFLICT" or proposal["status"] == "CONFLICT":
+                    return {"accepted": False, "duplicate": False,
+                            "reason": "INTENT_ID_CONFLICT", "execution_authorized": False}
+                if receipt == "DUPLICATE" and proposal["status"] == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True,
+                            "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            self._observed_intents.append(normalized)
+            self._seen_intent_ids.add(intent_id)
+            return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
+                    "execution_authorized": False, "orders_blocked": True}
+
+    def _clear_observed_intents(self):
+        self._observed_intents.clear()
+        self._seen_intent_ids.clear()
+
+    def _clear_account_lifecycle(self, reason):
+        self._account_events.clear()
+        self._seen_account_event_ids.clear()
+        self._account_event_fingerprints.clear()
+        self._lifecycle_orders.clear()
+        self._lifecycle_executions.clear()
+        self._lifecycle_projection_issues.clear()
+        self._lifecycle_projection_issues.add(reason)
+        self._lifecycle_last_event_time = None
+
+    def _invalidate_account_session(self, reason):
+        self._tokens.clear()
+        self._snapshot = None
+        self._clear_observed_intents()
+        self._clear_account_lifecycle(reason)
+        self._commands.clear()
+        self._armed = False
+        self._arm_receipt = None
 
     def _session(self, token):
         if not isinstance(token, str):
@@ -96,8 +264,9 @@ class MffuBridge:
 
     def ingest(self, token, snapshot):
         if not isinstance(snapshot, dict) or set(snapshot) != {
-            "schema_version", "platform", "connection_name", "connected", "account_name",
+            "schema_version", "platform", "connection_name", "connection_mode", "connected", "account_name",
             "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
+            "realized_pnl", "gross_realized_pnl", "execution_count",
             "buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
             "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
             "positions", "open_orders",
@@ -107,24 +276,33 @@ class MffuBridge:
             profile = self._session(token)
             if profile is None or profile != self._profile:
                 raise PermissionError("invalid, superseded, or expired bridge session")
+            if snapshot["account_type"] != "Simulation":
+                self._invalidate_account_session("NON_SIMULATION_MODE")
+                raise ValueError("only a connected MFFU Simulation platform session is accepted")
             if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
                     or snapshot["platform"] != "NinjaTrader"
                     or type(snapshot["connected"]) is not bool
-                    or snapshot["account_type"] != "Simulation"):
+                    or snapshot["account_type"] != "Simulation"
+                    or snapshot["connection_mode"] != "Simulation"):
                 raise ValueError("only a connected MFFU Simulation platform session is accepted")
             connection_name = self._label(snapshot["connection_name"], 128)
             account_name = self._label(snapshot["account_name"], 128)
             if connection_name.casefold() != "my ninjatrader":
+                self._invalidate_account_session("CONNECTION_SELECTION_CHANGED")
                 raise ValueError("select the MFFU My NinjaTrader connection in NinjaTrader Desktop")
             if account_name != profile["account_name"]:
+                self._invalidate_account_session("ACCOUNT_SELECTION_CHANGED")
                 raise ValueError("NinjaTrader account name does not match the account selected for this ICARUS pairing")
             if snapshot["currency"] not in {"USD", None}:
                 raise ValueError("unsupported account currency")
             margin_fields=("buying_power", "initial_margin", "maintenance_margin", "intraday_margin",
                 "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin")
-            for field in ("cash", "net_liquidation", "unrealized_pnl", *margin_fields):
+            for field in ("cash", "net_liquidation", "unrealized_pnl", "realized_pnl", "gross_realized_pnl", *margin_fields):
                 if snapshot[field] is not None:
                     self._num(snapshot[field])
+            execution_count = snapshot["execution_count"]
+            if type(execution_count) is not int or not 0 <= execution_count <= 100000:
+                raise ValueError("invalid current-session execution count")
             positions, orders = snapshot["positions"], snapshot["open_orders"]
             if not isinstance(positions, list) or len(positions) > 200 or not isinstance(orders, list) or len(orders) > 500:
                 raise ValueError("account snapshot exceeds bounds")
@@ -146,20 +324,233 @@ class MffuBridge:
                     raise ValueError("fractional futures order quantity")
                 clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
                     "state": self._label(row["state"], 32), "quantity": int(quantity)})
+            prior = self._snapshot
+            if prior and (not prior.get("connected") or self.clock() - prior["received_at"] > 5):
+                self._clear_observed_intents()
+                self._clear_account_lifecycle("SNAPSHOT_GAP_RESET")
+                self._armed = False
+                self._arm_receipt = None
+                self._commands.clear()
             self._snapshot = {
                 "connected": snapshot["connected"], "connection_name": connection_name,
-                "account_name": account_name, "account_type": "Simulation", "currency": snapshot["currency"],
+                "connection_mode": snapshot["connection_mode"], "account_name": account_name,
+                "account_type": "Simulation", "currency": snapshot["currency"], "execution_count": execution_count,
                 "cash": snapshot["cash"], "net_liquidation": snapshot["net_liquidation"],
                 "unrealized_pnl": snapshot["unrealized_pnl"],
+                "realized_pnl": snapshot["realized_pnl"],
+                "gross_realized_pnl": snapshot["gross_realized_pnl"],
                 **{field:snapshot[field] for field in margin_fields}, "positions": clean_positions,
                 "open_orders": clean_orders, "received_at": self.clock(),
                 "identity_source": "OWNER_ATTESTED_MFFU_CONNECTION_NAME",
             }
             if not snapshot["connected"]:
+                self._clear_observed_intents()
+                self._clear_account_lifecycle("DISCONNECTED_RESET")
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
             return self.status()
+
+    def ingest_event(self, token, event):
+        """Project the bounded event window for readback; never authorize trades."""
+        required = {
+            "schema_version", "event_id", "kind", "account_name", "instrument",
+            "order_id", "execution_id", "observed_at_utc", "order_state", "action",
+            "order_type", "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
+            "limit_price", "stop_price",
+        }
+        if not isinstance(event, dict) or set(event) != required:
+            raise ValueError("invalid NinjaTrader lifecycle event schema")
+        with self._lock:
+            profile = self._session(token)
+            if profile is None or profile != self._profile:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            snap = self._snapshot
+            if not snap or not snap.get("connected") or self.clock() - snap["received_at"] > 5:
+                raise PermissionError("fresh NinjaTrader Simulation snapshot required")
+            if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
+                raise ValueError("unsupported NinjaTrader lifecycle event schema")
+            kind = self._label(event["kind"], 32)
+            if kind not in {"ORDER_UPDATE", "EXECUTION_UPDATE"}:
+                raise ValueError("unsupported NinjaTrader lifecycle event kind")
+            event_id = self._label(event["event_id"], 128)
+            account_name = self._label(event["account_name"], 128)
+            if account_name != profile["account_name"]:
+                raise ValueError("NinjaTrader lifecycle event account does not match the paired account")
+            instrument = self._label(event["instrument"], 128)
+            event_time = self._label(event["observed_at_utc"], 64)
+            try:
+                parsed_time = datetime.fromisoformat(event_time.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("invalid lifecycle event time") from exc
+            if parsed_time.tzinfo is None or parsed_time.utcoffset() != timezone.utc.utcoffset(parsed_time):
+                raise ValueError("lifecycle event time must be UTC")
+            order_id = None if event["order_id"] is None else self._label(event["order_id"], 128)
+            execution_id = None if event["execution_id"] is None else self._label(event["execution_id"], 128)
+            execution_quantity = event["execution_quantity"]
+            execution_operation = event["execution_operation"]
+            if kind == "EXECUTION_UPDATE":
+                if (not execution_id or type(execution_operation) is not str
+                        or execution_operation not in {"Add", "Update", "Correction", "Remove"}
+                        or type(execution_quantity) is not int or execution_quantity < 0):
+                    raise ValueError("execution update requires an id, known operation and nonnegative quantity")
+                if execution_operation != "Remove" and (execution_quantity <= 0 or event["price"] is None):
+                    raise ValueError("added or updated execution requires a positive quantity and fill price")
+                if (event["quantity"] is None) != (event["filled"] is None):
+                    raise ValueError("execution order quantity and filled amount must both be present or absent")
+            elif execution_quantity is not None or execution_operation is not None:
+                raise ValueError("order update cannot include execution fields")
+            order_state = None if event["order_state"] is None else self._label(event["order_state"], 32)
+            action = None if event["action"] is None else self._label(event["action"], 32)
+            order_type = None if event["order_type"] is None else self._label(event["order_type"], 32)
+            quantity, filled = event["quantity"], event["filled"]
+            if quantity is not None and (type(quantity) is not int or quantity <= 0):
+                raise ValueError("invalid lifecycle event order quantity")
+            if filled is not None and (type(filled) is not int or filled < 0):
+                raise ValueError("invalid lifecycle event filled amount")
+            if kind == "ORDER_UPDATE" and (quantity is None or filled is None):
+                raise ValueError("order update requires order quantity and filled amount")
+            if quantity is not None and filled is not None and filled > quantity:
+                raise ValueError("filled amount exceeds order quantity")
+            clean = {
+                "event_id": event_id, "kind": kind, "account_name": account_name,
+                "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
+                "observed_at_utc": event_time, "order_state": order_state,
+                "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
+                "execution_quantity": execution_quantity, "execution_operation": execution_operation,
+                "price": None if event["price"] is None else self._num(event["price"]),
+                "average_fill_price": None if event["average_fill_price"] is None else self._num(event["average_fill_price"]),
+                "limit_price": None if event["limit_price"] is None else self._num(event["limit_price"]),
+                "stop_price": None if event["stop_price"] is None else self._num(event["stop_price"]),
+                "received_at": self.clock(),
+            }
+            fingerprint = json.dumps(
+                {key: value for key, value in clean.items() if key != "received_at"},
+                sort_keys=True, separators=(",", ":"), allow_nan=False,
+            )
+            if self._journal is not None:
+                receipt_payload = {key: value for key, value in clean.items() if key != "received_at"}
+                fact_type = "EXECUTION" if kind == "EXECUTION_UPDATE" else "ORDER_OUTCOME"
+                durable_projection = None
+                try:
+                    receipt = self._journal.record_observation(
+                        self._account_session(profile), "account_event", event_id, receipt_payload,
+                    )
+                    if receipt == "CONFLICT":
+                        self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
+                        return {"accepted": False, "duplicate": False,
+                                "reason": "DUPLICATE_EVENT_ID_CONFLICT",
+                                "execution_authorized": False, "ledger_reconciled": False}
+                    fact = self._journal.record_broker_fact(
+                        self._account_session(profile), event_id,
+                        fact_type=fact_type, instrument=instrument, order_id=order_id,
+                        execution_id=execution_id if fact_type == "EXECUTION" else None,
+                        operation=execution_operation if fact_type == "EXECUTION" else None,
+                        order_state=order_state, action=action, order_type=order_type,
+                        quantity=quantity, filled=filled,
+                        execution_quantity=execution_quantity if fact_type == "EXECUTION" else None,
+                        price=clean["price"], average_fill_price=clean["average_fill_price"],
+                        limit_price=clean["limit_price"], stop_price=clean["stop_price"],
+                        observed_at_utc=event_time,
+                    )
+                    if fact_type == "EXECUTION":
+                        durable_projection = self._journal.execution_projection(
+                            self._account_session(profile), execution_id,
+                        )
+                except Exception:
+                    self._lifecycle_projection_issues.add("DURABLE_BROKER_EVENT_JOURNAL_FAILURE")
+                    return {"accepted": False, "reason": "DURABLE_BROKER_EVENT_JOURNAL_FAILURE",
+                            "execution_authorized": False, "ledger_reconciled": False}
+                if fact["status"] == "CONFLICT" and fact["projection_status"] != "CONFLICT":
+                    self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
+                    return {"accepted": False, "duplicate": False,
+                            "reason": "DUPLICATE_EVENT_ID_CONFLICT",
+                            "execution_authorized": False, "ledger_reconciled": False}
+                if receipt == "DUPLICATE" and fact["status"] == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True,
+                            "reason": "DUPLICATE_ACCOUNT_EVENT",
+                            "execution_authorized": False, "ledger_reconciled": False}
+            if event_id in self._seen_account_event_ids:
+                if self._account_event_fingerprints.get(event_id) != fingerprint:
+                    self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+            if len(self._account_events) == self._account_events.maxlen:
+                expired = self._account_events.popleft()
+                self._seen_account_event_ids.discard(expired["event_id"])
+                self._account_event_fingerprints.pop(expired["event_id"], None)
+                self._lifecycle_projection_issues.add("EVENT_WINDOW_OVERFLOW")
+            self._account_events.append(clean)
+            self._seen_account_event_ids.add(event_id)
+            self._account_event_fingerprints[event_id] = fingerprint
+            if self._journal is not None and fact["projection_status"] == "CONFLICT":
+                self._lifecycle_projection_issues.add("DURABLE_EXECUTION_PROJECTION_CONFLICT")
+            else:
+                self._apply_lifecycle_projection(clean, parsed_time)
+            if self._journal is None:
+                return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
+            return {"accepted": True, "status": "READBACK_WINDOW_ONLY",
+                    "durable_fact_status": fact["status"],
+                    "durable_execution_projection": ({
+                        "latest_event_id": durable_projection["latest_event_id"],
+                        "active": durable_projection["active"],
+                        "correlation_status": durable_projection["correlation_status"],
+                    } if durable_projection is not None else None),
+                    "execution_authorized": False, "ledger_reconciled": False}
+
+    def _apply_lifecycle_projection(self, event, parsed_time):
+        """Maintain a bounded latest-state projection without claiming complete history."""
+        if self._lifecycle_last_event_time and parsed_time < self._lifecycle_last_event_time:
+            self._lifecycle_projection_issues.add("EVENT_TIME_REGRESSION")
+            return
+        self._lifecycle_last_event_time = parsed_time
+        if event["kind"] == "ORDER_UPDATE":
+            order_id = event["order_id"]
+            if order_id is None:
+                self._lifecycle_projection_issues.add("ORDER_ID_MISSING")
+                return
+            prior = self._lifecycle_orders.get(order_id)
+            if prior and parsed_time < prior["_observed_time"]:
+                self._lifecycle_projection_issues.add("ORDER_UPDATE_OUT_OF_ORDER")
+                return
+            if prior and prior["instrument"] != event["instrument"]:
+                self._lifecycle_projection_issues.add("ORDER_ID_CONFLICT")
+                return
+            if prior is None and len(self._lifecycle_orders) >= 512:
+                self._lifecycle_projection_issues.add("ORDER_PROJECTION_OVERFLOW")
+                return
+            row = {key: value for key, value in event.items() if key != "received_at"}
+            row["_observed_time"] = parsed_time
+            self._lifecycle_orders[order_id] = row
+            return
+
+        execution_id = event["execution_id"]
+        operation = event["execution_operation"]
+        prior = self._lifecycle_executions.get(execution_id)
+        if prior and any(prior.get(key) != event.get(key) for key in ("account_name", "instrument", "order_id")):
+            self._lifecycle_projection_issues.add("EXECUTION_ID_CONFLICT")
+            return
+        if operation == "Add":
+            if prior is not None:
+                comparable = ("account_name", "instrument", "order_id", "action", "execution_quantity", "price")
+                if any(prior.get(key) != event.get(key) for key in comparable):
+                    self._lifecycle_projection_issues.add("EXECUTION_ADD_CONFLICT")
+                return
+            if len(self._lifecycle_executions) >= 1024:
+                self._lifecycle_projection_issues.add("EXECUTION_PROJECTION_OVERFLOW")
+                return
+        elif prior is None:
+            self._lifecycle_projection_issues.add("EXECUTION_UPDATE_WITHOUT_BASELINE")
+            return
+        elif parsed_time < prior["_observed_time"]:
+            self._lifecycle_projection_issues.add("EXECUTION_UPDATE_OUT_OF_ORDER")
+            return
+
+        if operation == "Remove":
+            self._lifecycle_executions.pop(execution_id, None)
+            return
+        row = {key: value for key, value in event.items() if key != "received_at"}
+        row["_observed_time"] = parsed_time
+        self._lifecycle_executions[execution_id] = row
 
     def status(self):
         with self._lock:
@@ -168,9 +559,59 @@ class MffuBridge:
             age = None if not snap else max(0.0, self.clock() - snap["received_at"])
             fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
             if not fresh:
+                self._clear_observed_intents()
+                if self._account_events or self._lifecycle_orders or self._lifecycle_executions:
+                    self._clear_account_lifecycle("STALE_SNAPSHOT_RESET")
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
+            usage = {
+                "status": "PARTIAL_READBACK_ONLY" if fresh else "UNAVAILABLE",
+                "fresh_snapshot": fresh,
+                "open_position_count": len(snap.get("positions", [])) if fresh else None,
+                "working_order_count": len(snap.get("open_orders", [])) if fresh else None,
+                "current_session_execution_count": snap.get("execution_count") if fresh else None,
+                "execution_history_scope": "CURRENT_NINJATRADER_SESSION_ONLY" if fresh else "UNAVAILABLE",
+                "simulation_connection_mode_verified": bool(fresh and snap.get("connection_mode") == "Simulation"),
+                "reported_metrics": [
+                    field for field in (
+                        "cash", "net_liquidation", "unrealized_pnl", "realized_pnl",
+                        "gross_realized_pnl", "buying_power",
+                        "initial_margin", "maintenance_margin", "intraday_margin",
+                        "excess_initial_margin", "excess_maintenance_margin", "excess_intraday_margin",
+                    ) if fresh and snap.get(field) is not None
+                ],
+                "missing_for_full_verification": [
+                    "daily_realized_pnl_and_mffu_session_reset_alignment",
+                    "high_water_equity_and_current_mll_floor",
+                    "firm_qualified_available_margin",
+                    "per_contract_margin_and_product_eligibility",
+                    "broker_orders_and_executions_reconciled_to_icarus_ledger",
+                    "exact_account_rules_and_portfolio_wide_usage",
+                    "complete_execution_history_and_reconciliation_to_icarus_strategy_ledger",
+                ],
+                "full_account_usage_verified": False,
+                "execution_authorized": False,
+            }
+            projection_issues = sorted(self._lifecycle_projection_issues)
+            lifecycle_projection = {
+                "status": "INCOMPLETE",
+                "source": "INBOUND_NINJATRADER_EVENTS_ONLY",
+                "observed_event_count": len(self._account_events) if fresh else 0,
+                "orders": [
+                    {key: value for key, value in row.items() if key != "_observed_time"}
+                    for row in self._lifecycle_orders.values()
+                ] if fresh else [],
+                "executions": [
+                    {key: value for key, value in row.items() if key != "_observed_time"}
+                    for row in self._lifecycle_executions.values()
+                ] if fresh else [],
+                "issues": projection_issues if fresh else sorted(set(projection_issues) | {"NO_FRESH_SIMULATION_SNAPSHOT"}),
+                "history_complete": False,
+                "reconciled_to_icarus_strategy_ledger": False,
+                "blockers": ["VERIFIED_LIFECYCLE_BASELINE_REQUIRED", "NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
+                "execution_authorized": False,
+            }
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -178,35 +619,74 @@ class MffuBridge:
                 "profile": profile,
                 "connection_status": "CONNECTED_SIMULATED" if fresh else "DISCONNECTED_OR_STALE",
                 "account": snap if fresh else None,
+                "account_usage_verification": usage,
                 "account_identity_verified_by_firm": False,
                 "owner_attestation_required": True,
                 "policy_status": "UNVERIFIED",
                 "public_rule_preview": resolve_mffu_program(profile),
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
+                "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
+                "strategy_intent_count": len(self._observed_intents) if fresh else 0,
+                "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
+                "durable_readback_receipts_enabled": self._journal is not None,
+                "durable_strategy_intent_receipt_count": (
+                    self._journal.observation_count(self._account_session(profile), "strategy_intent")
+                    if self._journal is not None and profile else 0
+                ),
+                "durable_account_event_receipt_count": (
+                    self._journal.observation_count(self._account_session(profile), "account_event")
+                    if self._journal is not None and profile else 0
+                ),
+                "durable_event_receipts_are_complete_history": False,
+                "durable_event_receipts_are_an_event_ledger": False,
+                "event_retry_after_receipt_commit_may_skip_projection_recovery": True,
+                "verified_lifecycle_baseline_required": True,
+                "account_lifecycle_events_are_readback_only": True,
+                "account_lifecycle_projection": lifecycle_projection,
+                "last_account_lifecycle_event": ({
+                    key: self._account_events[-1][key] for key in (
+                        "event_id", "kind", "instrument", "order_id", "execution_id",
+                        "observed_at_utc", "order_state", "action", "order_type",
+                        "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
+                    )
+                } if fresh and self._account_events else None),
+                "last_strategy_intent": ({
+                    **{key: self._observed_intents[-1][key] for key in ("intent_id", "source", "asset", "method", "received_at", "status")},
+                    "preflight_status": self._observed_intents[-1]["preflight"]["status"],
+                    "preflight_blockers": list(self._observed_intents[-1]["preflight"]["blockers"]),
+                    "projected_exposure": self._observed_intents[-1]["preflight"]["projected_exposure"],
+                } if fresh and self._observed_intents else None),
+                "strategy_intents_are_proposals_only": True,
                 "per_contract_margin_verified": False,
                 "asset_eligibility_filter_active": False,
                 "execution_authorized": False,
                 "armed": False,
                 "new_intents_blocked": True,
                 "freshness_seconds": age,
-                "order_route": "NOT_IMPLEMENTED",
-                "blockers": ["MFFU_ACCOUNT_RULE_PROFILE_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "ORDER_ROUTE_NOT_QUALIFIED", "PER_CONTRACT_MARGIN_AND_ASSET_ELIGIBILITY_UNVERIFIED"],
+                "order_route": "SIMULATION_EXECUTOR_PRESENT_POLICY_BLOCKED",
+                "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"],
             }
 
     def commands(self, token):
         with self._lock:
             if self._session(token) is None:
                 raise PermissionError("invalid or expired bridge session")
-            # No order can be returned until an exact MFFU account profile and
-            # the broker route are source-verified and qualified.
-            return {"commands": [], "execution_authorized": False}
+            # The AddOn has Simulation-only command handlers, but this session
+            # cannot issue commands until every account-specific gate is proven.
+            return {"commands": [], "execution_authorized": False, "orders_blocked": True,
+                    "supported_operations": ["submit", "cancel", "change", "flatten"],
+                    "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"]}
 
     def close(self):
         with self._lock:
             self._pairing.clear()
             self._tokens.clear()
             self._commands.clear()
+            self._clear_observed_intents()
+            self._clear_account_lifecycle("BRIDGE_CLOSED")
             self._snapshot = None
             self._profile = None
             self._armed = False
             self._arm_receipt = None
+            if self._journal is not None:
+                self._journal.close()

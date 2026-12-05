@@ -1897,6 +1897,7 @@ class Portfolio:
             else:
                 journal.log("INFO", "Databento history key is not configured; CME warm-up uses Yahoo's available history")
         self.runners: Dict[str, AssetRunner] = {}
+        self._strategy_intent_sink: Optional[Callable[[Dict[str, Any]], None]] = None
         self.order: List[str] = []
         self.started = time.time()
         self.equity_epoch = self.started
@@ -1915,6 +1916,22 @@ class Portfolio:
         self._a200_pulse_research = None
 
     # ── assets ──
+    def set_strategy_intent_sink(self, sink: Optional[Callable[[Dict[str, Any]], None]]) -> Dict[str, Any]:
+        """Attach a non-authorizing strategy proposal observer to current and future runners."""
+        if sink is not None and not callable(sink):
+            raise TypeError("strategy intent sink must be callable or None")
+        with self._lock:
+            self._strategy_intent_sink = sink
+            runners = list(self.runners.values())
+            for runner in runners:
+                runner.set_strategy_intent_sink(sink)
+        return {
+            "status": "ATTACHED" if sink is not None else "DETACHED",
+            "runner_count": len(runners),
+            "execution_authorized": False,
+            "orders_blocked": True,
+        }
+
     def _ref_price(self, now: Optional[int] = None) -> float:
         if self.pts_ref_price > 0:
             return self.pts_ref_price
@@ -1950,6 +1967,10 @@ class Portfolio:
                            base_spec=base_spec, shadow_real_fills=self.shadow_real_fills)
         runner = AssetRunner(cfg, self.journal, self.feeds)
         runner.latency_telemetry = self.latency_telemetry
+        with self._lock:
+            sink = self._strategy_intent_sink
+        if sink is not None:
+            runner.set_strategy_intent_sink(sink)
         return runner
 
     def add_asset(self, spec: AssetSpec, start: bool = True) -> AssetRunner:
@@ -1968,6 +1989,10 @@ class Portfolio:
         with self._lock:
             if spec.symbol in self.runners:
                 raise ValueError(f"{spec.symbol} already running")
+            # Re-read under the insertion lock to close a race with a concurrent
+            # observer attach/detach after make_runner() returned.
+            if self._strategy_intent_sink is not None:
+                r.set_strategy_intent_sink(self._strategy_intent_sink)
             self.runners[spec.symbol] = r
             self.order.append(spec.symbol)
         try:

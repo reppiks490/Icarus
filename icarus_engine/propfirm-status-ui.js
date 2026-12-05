@@ -48,9 +48,11 @@
         : '';
       const limits = bridge?.public_rule_preview?.limits;
       const preview = connected && limits
-        ? ' · inactive rule preview: ' + limits.max_minis + ' minis / ' + limits.max_micros +
+        ? ' · inactive rule preview (display-only): ' + limits.max_minis + ' minis / ' + limits.max_micros +
           ' micros; max loss $' + limits.max_loss_usd +
-          (limits.daily_loss_usd == null ? '' : '; daily loss $' + limits.daily_loss_usd) +
+          (limits.daily_loss_usd == null
+            ? '; no daily loss limit published'
+            : '; daily loss $' + limits.daily_loss_usd + ' ' + limits.daily_loss_behavior) +
           '; Tier 1 news ' + (limits.tier1_news_allowed ? 'allowed by plan preview' : 'blocked by plan preview')
         : '';
       const other = Array.isArray(accounts?.dashboard_status)
