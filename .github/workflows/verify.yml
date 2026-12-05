@@ -63,7 +63,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: verify-receipt-${{ matrix.name }}
+          name: verify-part-${{ matrix.name }}
           path: receipts/
           if-no-files-found: error
           retention-days: 30
@@ -90,7 +90,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          pattern: verify-receipt-*
+          pattern: verify-part-*
           path: receipts
           merge-multiple: true
       - name: Assemble the receipt

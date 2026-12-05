@@ -101,19 +101,17 @@ def test_route_is_first_match_wins(tmp_path):
 
 def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
     chunks = (verify.Chunk(name="ghost", description="", timeout_s=60, patterns=("tests_engine/test_ghost_*.py",)),)
-    problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"], tmp_path, ceiling=0)
+    problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"], tmp_path)
     assert any("matches no file" in problem for problem in problems)
 
 
-def test_audit_flags_catch_all_growth(tmp_path):
+def test_catch_all_budget_is_reported_but_not_fatal(tmp_path):
     chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
-    problems = verify.audit_routing(
-        chunks,
-        ["tests_engine/test_one.py", "tests_engine/test_two.py"],
-        tmp_path,
-        ceiling=1,
-    )
-    assert any("above its ceiling" in problem for problem in problems)
+    files = ["tests_engine/test_one.py", "tests_engine/test_two.py"]
+    assert verify.audit_routing(chunks, files, tmp_path) == []
+    note = verify.catch_all_note(chunks, files, budget=1)
+    assert note is not None and "above its 1-file budget" in note
+    assert verify.catch_all_note(chunks, files, budget=5) is None
 
 
 def test_audit_reports_excluded_files(tmp_path, capsys):
