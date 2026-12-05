@@ -1,7 +1,7 @@
 # ICARUS cross-process journal lock + authority guard — Codex stopping point (2026-12-05)
 
 Status: **complete for review, unmerged.** Six code/coordination commits, plus
-this document and its one follow-up correction, are on
+this document and its follow-up precision fixes, are on
 `freebuff/icarus-data-readiness-audit` and pushed to `origin`; confirm landing
 with `git log origin/freebuff/icarus-data-readiness-audit`. Base `76cbd4fe`. No
 pull request was opened and nothing was merged.
@@ -25,10 +25,12 @@ coordination records, and what is deliberately deferred.
 | `961390a6` | Reject a non-regular or hard-linked lock sidecar before hardening it | 2 files, +56/−11 |
 | `13f074f9` | Refuse a symlinked or hard-linked journal so every writer shares one lock | 2 files, +55 |
 | `56e381ef` | Record the journal-lock audit refinements on the coordination bus | 2 files, +37/−1 |
-| this document | Codex stopping point, plus its handoff record | see `git show` |
+| `5fdc9d06` | Write the 2026-12-05 Codex stopping point and hand off the branch | 3 files, +321/−2 |
+| `2d0c02e2` | Tighten the stopping point's evidence and handoff references | 1 file, +14/−8 |
 
-Against base `76cbd4fe` the slice is **28 files, +601/−160** before this
-document: the new machinery in `icarus_futures/journal.py` and
+From base `76cbd4fe` through `2d0c02e2` the branch is **30 files,
++927/−161**; the six work commits alone are 28 files, +601/−160. It contains:
+the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
 sites, the new regressions in `tests_engine/test_futures_execution.py`, the 19
 other modules whose duplicated authority wrappers were replaced, and the three
@@ -59,8 +61,9 @@ OS-level lock for **every append and every replay**:
   longer redirect the lock or have another file's mode changed.
 
 The lock is keyed by normalized path, so a hard-linked **alias of the journal
-itself** would get a second lock. The third audit reproduced exactly that
-(`JournalCorrupt: hash chain broken at line 4` with two aliased writers).
+itself** would get a second lock. Review reproduced that before the guard
+existed (`JournalCorrupt: hash chain broken at line 4` with two aliased
+writers); `test_journal_refuses_a_hardlinked_journal_file` now pins the refusal.
 `Journal.append`/`replay` now refuse a journal that is a symlink, is not a
 regular file, or has more than one link, and recover once the extra link is
 removed. Fail closed is deliberate: an execution journal with a second name is
@@ -129,8 +132,8 @@ run were live). That is a load effect, not a code timing change.
 | `test_coordination_bus_records` | 6 passed |
 
 The 1,118-test run followed the guard-contract trim (`a4d15d76`); the two
-journal rows were re-run after the final journal commits (`961390a6`,
-`13f074f9`), so together they cover the final tree. `compileall` over
+journal rows were run on the final journal code, committed as `961390a6` and
+`13f074f9`, so together they cover the final tree. `compileall` over
 `icarus_engine`, `icarus_futures`, `tests_engine` exits 0 on the final tree, and
 a static AST check confirms all 29 `authority_guard` calls pass `context` and
 `prefix`.
@@ -143,8 +146,10 @@ append completed in **0.015 s**. The new regressions in
 - `test_concurrent_process_appends_keep_one_chain` — 3 spawned processes × 15
   appends end as exactly one valid chain with nothing lost or duplicated;
 - `test_append_blocks_while_another_process_holds_the_journal_lock` — a holder
-  process plus an appender thread; the append does not complete while the
-  foreign lock is held (non-timing assertion), then does;
+  process plus an appender thread; the append does not finish within a bounded
+  0.25 s wait while the foreign lock is held, then finishes once it is released.
+  A bounded negative check, not a timing-free one; the 1.047 s probe above is
+  what shows the margin is wide;
 - `test_journal_lock_times_out_while_another_process_holds_it` — with the
   deadline patched to 50 ms, acquisition raises `TimeoutError` and the journal
   still works afterwards;
@@ -211,8 +216,9 @@ by `tests_engine/test_coordination_bus_records.py`:
   the focused evidence;
 - `coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json`
   — HANDOFF pointing at this document;
-- `coordination/bus/INDEX.json` lists both, and the session summary carries the
-  same evidence. Canonical publication still needs owner authorization.
+- `coordination/bus/INDEX.json` lists all three, and the session summary
+  records the same evidence. Canonical publication still needs owner
+authorization.
 
 ## 6. Deferred, and why
 
