@@ -1,0 +1,42 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261205T083000Z-handoff-codex-stopping-point",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-05T08:30:00Z",
+  "type": "HANDOFF",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Handoff for the next worker: docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md is the single entry point for the cross-process execution-journal lock and the authority-guard consolidation, pushed unmerged on freebuff/icarus-data-readiness-audit on top of base 76cbd4fe. It carries the six commits, the whole-repository evidence (4,740 collected, 4,580 passed, 159 skipped, 1 failed, 113 subtests, 6,900.59 s on the tree that became 1201c33c), the focused evidence on the final tree (1,118 passed and 3 skipped across every affected module; 179 passed, 3 skipped and 21 subtests in the futures set; 52 passed and 3 skipped in the journal and decision-trace suites; compileall and a 29-call AST check clean), the lock's measured effect (1.047 s blocked versus 0.015 s with the OS lock disabled), and the single red test with its isolation proof (test_common_unrelated_config_completion_does_not_discard_or_rebase_draft, 409 versus 200 from a load-induced revision race, green 3 of 3 alone at 41.59 s, 34.17 s and 20.69 s, file untouched by this change). It also names what is deferred and why: brain.py's two remaining wrappers and its richer sidecar lock under the codebuff-20261204-fabric-realization reservation, replay taking the exclusive write lock, the unexecuted POSIX branch and the absent CI run, and the untouched browser test. No pull request, no merge, no live arming, no provider call, no credential use and no deployment; execution_authorized and production_decision_authorized remain false. LOCAL_MIRROR_ONLY because canonical publication to reppiks490/icarus-owner-actions is not authorized from this workspace.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md",
+    "icarus_futures/journal.py",
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/store.py",
+    "tests_engine/test_futures_execution.py"
+  ],
+  "targets": [
+    {
+      "repo": "reppiks490/Icarus",
+      "path": "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md"
+    }
+  ],
+  "dependencies": [
+    "lead:codex-20261025-icarus-completion",
+    "constraint:execution_authorized_false",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md committed and pushed on freebuff/icarus-data-readiness-audit, unmerged, base 76cbd4fe",
+    "whole-repository suite on the tree that became 1201c33c: 4,740 collected, 4,580 passed, 159 skipped, 1 failed, 113 subtests passed, 6,900.59 s",
+    "the one failure is an untouched Playwright test with a load-induced revision race; it is green 3 of 3 alone in 41.59 s, 34.17 s and 20.69 s",
+    "final tree: 1,118 passed and 3 skipped across every affected module; 179 passed, 3 skipped and 21 subtests in the futures set; compileall clean",
+    "lock effect measured: 1.047 s blocked while another process held the sidecar versus 0.015 s with the OS lock disabled"
+  ],
+  "next_action": "Codex takes over from the stopping point: clear the brain.py reservation and finish its two wrappers and lock, run the POSIX branch in CI, and decide the replay-lock question. No merge or canonical-bus publication without owner authorization."
+}

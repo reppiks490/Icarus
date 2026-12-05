@@ -32,7 +32,8 @@
     "coordination/bus/events/2026/12/20261204T082500Z-update-authority-journal-hardening.json",
     "coordination/bus/events/2026/12/20261204T183957Z-complete-authority-journal-hardening.json",
     "coordination/bus/events/2026/12/20261205T075630Z-complete-cross-process-journal-lock.json",
-    "coordination/bus/events/2026/12/20261205T082200Z-update-journal-lock-audit-fixes.json"
+    "coordination/bus/events/2026/12/20261205T082200Z-update-journal-lock-audit-fixes.json",
+    "coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",
@@ -47,7 +48,8 @@
     "docs/audits/OMNIVISION_STAGE1_GATEWAY_20261203.md",
     "docs/audits/evidence/OMNIVISION_STAGE1_GATEWAY_20261203_verification.txt",
     "docs/handoffs/ICARUS_OMNIVISION_STAGE1_GATEWAY_CODEX_HANDOFF_20261203.md",
-    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch"
+    "docs/handoffs/icarus-omnivision-stage1-gateway-20261203.patch",
+    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md"
   ],
   "handoff_digest": "coordination/bus/HANDOFF.md"
 }
