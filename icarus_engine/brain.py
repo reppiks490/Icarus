@@ -328,6 +328,7 @@ def _stored_event(raw: Any) -> dict[str, Any]:
         raw,
         context="stored brain event",
         prefix="stored brain event cannot authorize production or execution",
+        detail=False,
     )
     semantic = _event_semantic(raw)
     event_id = _text(raw.get("id"), "id", 64, required=True)
@@ -402,7 +403,10 @@ def _process_journal_lock(path: Path):
     # refuses before it touches history. The append path re-checks both files
     # again before every read, write and fsync.
     with journal_lock(str(path)) as lock:
-        lock_path = Path(lock.lock_path)
+        # Check the caller's sidecar path, not the lock's normalized one: a
+        # parent swapped for a symlink after the directory pre-check must fail
+        # the real-directory rule here instead of being resolved away.
+        lock_path = path.with_name(path.name + ".lock")
         descriptor = lock.fileno()
         _check_journal_file(lock_path, descriptor)
         yield lock_path, descriptor

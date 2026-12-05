@@ -85,7 +85,7 @@ authority_guard(payload, *, context, prefix, detail=True, error=ValueError)
 and **29 call sites across 20 modules** now use it instead of repeating the
 same `try: validate_authority_invariants(...) except ValueError as ex: raise
 X(f"{prefix}: {ex}") from ex` frame. Messages, error classes and `from ex`
-chaining are preserved byte-for-byte, including the six `detail=False` sites
+chaining are preserved byte-for-byte, including the seven `detail=False` sites
 whose message is exactly the prefix and the two `error=` sites that raise
 `RuntimeError` and `CollaborationIntegrityError`. `context` and `prefix` are
 required keyword arguments, so no ingress inherits a default.
@@ -147,7 +147,7 @@ run were live). That is a load effect, not a code timing change.
 | Every module touching the guard or the journal: `test_apex_*`, `test_ascendancy_*`, `test_intelligence_*`, `test_brain_sync`, `test_decision_trace`, `test_evidence_lab_sync`, `test_evolution_sync`, `test_federation_acceptance`, `test_learning_fabric`, `test_market_universe`, `test_subsystem_connections{,_api}`, `test_unified_intelligence`, `test_futures_execution`, `test_coordination_bus_records`, `test_discovery_registry*` | **1,118 passed, 3 skipped** in 315.44 s |
 | `test_futures_execution`, `test_decision_trace`, `test_ibkr_paper_venue`, `test_futures`, `test_futures_catalog`, `test_futures_contract_families`, `test_futures_fee_reconciliation` | **179 passed, 3 skipped, 21 subtests passed** in 22.55 s |
 | `test_futures_execution` + `test_decision_trace` | 52 passed, 3 skipped in 13.53 s |
-| `test_brain` minus the four-spawn timing case | **79 passed, 8 skipped** in 88.98 s |
+| `test_brain` minus the four-spawn timing case | **80 passed, 8 skipped** in 16.63 s |
 | `test_futures_execution` on the final journal code | **41 passed, 3 skipped** in 42.33 s |
 | `test_coordination_bus_records` | 6 passed |
 

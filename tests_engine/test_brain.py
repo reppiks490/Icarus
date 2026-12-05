@@ -1015,6 +1015,26 @@ def test_brain_event_rejects_nested_authority():
         })
 
 
+def test_authority_rejections_keep_their_established_framing():
+    with pytest.raises(ValueError) as framed:
+        brain._event_semantic({
+            "kind": "agent",
+            "subject": "nested authority",
+            "summary": "must fail closed",
+            "status": "observed",
+            "details": {"nested": {"execution_authorized": True}},
+        })
+    assert str(framed.value) == (
+        "brain event cannot authorize execution or production: "
+        "execution and production authority are forbidden in brain event: "
+        "payload.details.nested.execution_authorized must be false"
+    )
+
+    with pytest.raises(ValueError) as stored:
+        brain._stored_event({**_clock_event("2026-10-08T12:00:00Z"), "production_decision_authorized": True})
+    assert str(stored.value) == "stored brain event cannot authorize production or execution"
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX modes do not establish Windows ACLs")
 def test_process_lock_sidecar_is_private_at_creation_under_permissive_umask(tmp_path):
     previous = os.umask(0)
