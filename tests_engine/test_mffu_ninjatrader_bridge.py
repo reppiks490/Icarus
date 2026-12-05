@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
@@ -255,6 +257,185 @@ def test_strategy_proposal_receipt_deduplicates_after_bridge_restart(tmp_path):
     recovered.close()
 
 
+def test_minimized_strategy_proposal_survives_restart_without_raw_arguments(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    intent = strategy_intent(args={
+        "id": "Long", "direction": 1, "qty": 2, "private_sentinel": "NO_RAW_ARGS_STORAGE",
+    })
+
+    assert bridge.observe_intent(intent)["accepted"] is True
+    session = bridge._account_session(bridge._profile)
+    proposals = bridge._journal.proposals(session)
+    assert len(proposals) == 1
+    assert proposals[0]["proposal_id"] == intent["intent_id"]
+    assert proposals[0]["side"] == "long"
+    assert proposals[0]["quantity"] == 2
+    assert "args" not in proposals[0]
+    bridge.close()
+
+    with sqlite3.connect(path) as db:
+        stored = db.execute("SELECT * FROM mffu_proposals").fetchone()
+        assert "NO_RAW_ARGS_STORAGE" not in repr(stored)
+    assert b"NO_RAW_ARGS_STORAGE" not in path.read_bytes()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    session = recovered._account_session(dict(config()))
+    recovered_proposals = recovered._journal.proposals(session)
+    assert recovered_proposals == proposals
+    recovered.close()
+
+
+def test_normalized_broker_facts_persist_add_update_correction_remove(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    base = account_event("EXECUTION_UPDATE", event_id="exec-add", quantity=2, filled=1, order_state="PartFilled")
+    updates = [
+        base,
+        {**base, "event_id": "exec-update", "execution_operation": "Update", "execution_quantity": 2,
+         "quantity": 2, "price": 20001.0, "filled": 2, "order_state": "Filled"},
+        {**base, "event_id": "exec-correction", "execution_operation": "Correction", "price": 19999.5},
+        {**base, "event_id": "exec-remove", "execution_operation": "Remove", "execution_quantity": 0,
+         "quantity": None, "filled": None, "price": None, "average_fill_price": None},
+        {**base, "event_id": "exec-add-after-remove", "execution_operation": "Add"},
+    ]
+
+    responses = [bridge.ingest_event(token, event) for event in updates]
+    assert all(response["accepted"] for response in responses)
+    assert responses[-1]["durable_fact_status"] == "CONFLICT"
+    session = bridge._account_session(bridge._profile)
+    facts = bridge._journal.broker_facts(session)
+    assert [item["fact"]["operation"] for item in facts] == ["Add", "Update", "Correction", "Remove", "Add"]
+    assert [item["fact"]["execution_quantity"] for item in facts] == [1, 2, 1, 0, 1]
+    assert facts[0]["fact"]["quantity"] == 2
+    assert facts[0]["fact"]["filled"] == 1
+    projection = bridge._journal.execution_projection(session, "execution-1")
+    assert projection["active"] is False
+    assert projection["latest_event_id"] == "exec-remove"
+    assert projection["fact"]["execution_quantity"] == 0
+    assert projection["ledger_reconciled"] is False
+    assert responses[3]["durable_execution_projection"]["active"] is False
+    assert responses[-1]["durable_execution_projection"]["latest_event_id"] == "exec-remove"
+    assert bridge.status()["account_lifecycle_projection"]["executions"] == []
+    assert all(response["execution_authorized"] is False for response in responses)
+    bridge.close()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    session = recovered._account_session(recovered._profile)
+    recovered_facts = recovered._journal.broker_facts(session)
+    recovered_projection = recovered._journal.execution_projection(session, "execution-1")
+    assert [item["event_id"] for item in recovered_facts] == [event["event_id"] for event in updates]
+    assert recovered_projection["active"] is False
+    assert recovered_facts[0]["fact"]["execution_quantity"] == 1
+    assert recovered_facts[0]["fact"]["quantity"] == 2
+    assert recovered_facts[0]["fact"]["filled"] == 1
+    assert recovered_projection["fact"]["execution_quantity"] == 0
+    assert recovered.status()["account_lifecycle_projection"]["history_complete"] is False
+    recovered.close()
+
+
+def test_unmatched_broker_update_is_durable_but_not_reconciled(tmp_path):
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "mffu.sqlite3")
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    update = account_event("EXECUTION_UPDATE", event_id="orphan-update", execution_operation="Update")
+
+    result = bridge.ingest_event(token, update)
+    session = bridge._account_session(bridge._profile)
+    projection = bridge._journal.execution_projection(session, "execution-1")
+    assert result["accepted"] is True
+    assert result["ledger_reconciled"] is False
+    assert result["durable_execution_projection"]["active"] is None
+    assert projection["active"] is None
+    assert projection["correlation_status"] == "UNMATCHED"
+    assert projection["ledger_reconciled"] is False
+    bridge.close()
+
+
+def test_journal_write_failure_rejects_event_then_same_event_retries_to_durable_record(tmp_path):
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "mffu.sqlite3")
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    event = account_event("EXECUTION_UPDATE", event_id="retry-after-journal-failure")
+    journal = bridge._journal
+    record_fact = journal.record_broker_fact
+    failures = [1]
+
+    def fail_once(*args, **kwargs):
+        if failures:
+            failures.pop()
+            raise OverflowError("capacity reached")
+        return record_fact(*args, **kwargs)
+
+    journal.record_broker_fact = fail_once
+    rejected = bridge.ingest_event(token, event)
+    assert rejected["accepted"] is False
+    assert rejected["execution_authorized"] is False
+    assert bridge.status()["account_lifecycle_event_count"] == 0
+
+    accepted = bridge.ingest_event(token, event)
+    assert accepted["accepted"] is True
+    assert accepted["ledger_reconciled"] is False
+    assert len(journal.broker_facts(bridge._account_session(bridge._profile))) == 1
+    assert bridge.status()["account_lifecycle_projection"]["history_complete"] is False
+    bridge.close()
+
+
+def test_conflicting_hash_receipt_is_rejected_before_normalized_fact_mutation(tmp_path):
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "mffu.sqlite3")
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    event = account_event("EXECUTION_UPDATE", event_id="partial-write-conflict")
+    session = bridge._account_session(bridge._profile)
+    bridge._journal.record_observation(session, "account_event", event["event_id"], {"prior": "other payload"})
+
+    result = bridge.ingest_event(token, event)
+
+    assert result["accepted"] is False
+    assert result["reason"] == "DUPLICATE_EVENT_ID_CONFLICT"
+    assert bridge._journal.broker_facts(session) == []
+    with pytest.raises(KeyError):
+        bridge._journal.execution_projection(session, "execution-1")
+    assert bridge.status()["account_lifecycle_event_count"] == 0
+    bridge.close()
+
+
+def test_proposal_write_failure_stays_unaccepted_and_retry_completes_hash_receipt(tmp_path):
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "mffu.sqlite3")
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    journal = bridge._journal
+    record_observation = journal.record_observation
+    failures = [1]
+
+    def fail_once(*args, **kwargs):
+        if failures and args[1] == "strategy_intent":
+            failures.pop()
+            raise OverflowError("capacity reached")
+        return record_observation(*args, **kwargs)
+
+    journal.record_observation = fail_once
+    rejected = bridge.observe_intent(strategy_intent())
+    assert rejected["accepted"] is False
+    assert rejected["reason"] == "DURABLE_PROPOSAL_JOURNAL_FAILURE"
+    session = bridge._account_session(bridge._profile)
+    assert len(journal.proposals(session)) == 1
+    assert bridge.commands(token)["commands"] == []
+
+    retried = bridge.observe_intent(strategy_intent())
+    assert retried["accepted"] is True
+    assert len(journal.proposals(session)) == 1
+    assert journal.observation_count(session, "strategy_intent") == 1
+    assert bridge.commands(token)["execution_authorized"] is False
+    bridge.close()
+
+
 def test_fresh_simulation_and_observed_events_never_authorize_or_emit_commands():
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
@@ -283,10 +464,19 @@ def test_lifecycle_event_receipts_deduplicate_after_restart_without_claiming_his
     result = recovered.ingest_event(token, event)
     status = recovered.status()
     projection = status["account_lifecycle_projection"]
+    session = recovered._account_session(recovered._profile)
+    facts = recovered._journal.broker_facts(session)
     assert result["accepted"] is False
     assert result["duplicate"] is True
     assert status["durable_account_event_receipt_count"] == 1
     assert status["durable_event_receipts_are_complete_history"] is False
+    assert len(facts) == 1
+    assert facts[0]["fact_type"] == "ORDER_OUTCOME"
+    assert facts[0]["fact"]["event_id"] == event["event_id"]
+    assert "execution_quantity" not in facts[0]["fact"]
+    assert facts[0]["fact"]["action"] == "Buy"
+    assert facts[0]["fact"]["order_type"] == "Market"
+    assert facts[0]["fact"]["average_fill_price"] == 0.0
     assert status["account_lifecycle_event_count"] == 0
     assert projection["history_complete"] is False
     assert projection["reconciled_to_icarus_strategy_ledger"] is False

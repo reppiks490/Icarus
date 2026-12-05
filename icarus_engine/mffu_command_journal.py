@@ -419,8 +419,13 @@ class MffuCommandJournal:
                            instrument: str, order_id: str | None = None,
                            command_id: str | None = None, name_tag: str | None = None,
                            execution_id: str | None = None, operation: str | None = None,
-                           order_state: str | None = None, quantity: int | None = None,
-                           filled: int | None = None, price: int | float | None = None,
+                           order_state: str | None = None, action: str | None = None,
+                           order_type: str | None = None, quantity: int | None = None,
+                           filled: int | None = None, execution_quantity: int | None = None,
+                           price: int | float | None = None,
+                           average_fill_price: int | float | None = None,
+                           limit_price: int | float | None = None,
+                           stop_price: int | float | None = None,
                            observed_at_utc: str | None = None) -> dict:
         """Append one normalized broker fact and update execution projection atomically.
 
@@ -438,6 +443,8 @@ class MffuCommandJournal:
         name_tag = self._optional_label(name_tag, "order name tag")
         execution_id = self._optional_label(execution_id, "execution id")
         order_state = self._optional_label(order_state, "order state", 64)
+        action = self._optional_label(action, "order action", 64)
+        order_type = self._optional_label(order_type, "order type", 64)
         if quantity is not None and (type(quantity) is not int or quantity < 1):
             raise ValueError("quantity must be a positive integer or None")
         if filled is not None and (type(filled) is not int or filled < 0):
@@ -445,6 +452,9 @@ class MffuCommandJournal:
         if quantity is not None and filled is not None and filled > quantity:
             raise ValueError("filled cannot exceed quantity")
         price = self._finite_number(price, "price")
+        average_fill_price = self._finite_number(average_fill_price, "average_fill_price")
+        limit_price = self._finite_number(limit_price, "limit_price")
+        stop_price = self._finite_number(stop_price, "stop_price")
         if observed_at_utc is not None:
             observed_at_utc = self._label(observed_at_utc, "observation time", 64)
             try:
@@ -456,15 +466,24 @@ class MffuCommandJournal:
         if fact_type == "EXECUTION":
             if not execution_id or operation not in {"Add", "Update", "Remove", "Correction"}:
                 raise ValueError("execution facts require execution_id and a known operation")
-        elif execution_id is not None or operation is not None:
+            if type(execution_quantity) is not int or execution_quantity < 0:
+                raise ValueError("execution facts require a nonnegative integer execution_quantity")
+            if operation != "Remove" and execution_quantity == 0:
+                raise ValueError("zero execution_quantity is allowed only for Remove")
+        elif execution_id is not None or operation is not None or execution_quantity is not None:
             raise ValueError("order outcome facts cannot carry execution fields")
         fact = {
             "fact_type": fact_type, "event_id": event_id, "instrument": instrument,
             "order_id": order_id, "command_id": command_id, "name_tag": name_tag,
             "execution_id": execution_id, "operation": operation, "order_state": order_state,
-            "quantity": quantity, "filled": filled, "price": price,
-            "observed_at_utc": observed_at_utc,
+            "action": action, "order_type": order_type,
+            "quantity": quantity, "filled": filled,
+            "average_fill_price": average_fill_price, "limit_price": limit_price,
+            "stop_price": stop_price, "observed_at_utc": observed_at_utc,
         }
+        if fact_type == "EXECUTION":
+            fact["execution_quantity"] = execution_quantity
+        fact["price"] = price
         fact_json = self._json(fact)
         if len(fact_json.encode("utf-8")) > 4096:
             raise ValueError("normalized broker fact exceeds size limit")

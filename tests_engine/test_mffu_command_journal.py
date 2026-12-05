@@ -143,8 +143,11 @@ def fact(event_id, **changes):
         "execution_id": "NT-exec-1",
         "operation": "Add",
         "order_state": "Filled",
+        "action": "Buy",
+        "order_type": "Market",
         "quantity": 1,
         "filled": 1,
+        "execution_quantity": 1,
         "price": 20000.25,
         "observed_at_utc": "2026-12-04T12:00:00Z",
     }
@@ -215,6 +218,27 @@ def test_execution_corrections_append_history_and_update_account_scoped_projecti
     journal.close()
 
 
+def test_execution_quantity_delta_survives_restart_for_add_update_correction_and_remove(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    record_fact(journal, "account-a", "add-delta", quantity=10, filled=2, execution_quantity=2)
+    journal.close()
+
+    journal = MffuCommandJournal(path)
+    record_fact(journal, "account-a", "update-delta", operation="Update", quantity=10,
+                filled=3, execution_quantity=1, observed_at_utc="2026-12-04T12:00:01Z")
+    record_fact(journal, "account-a", "correction-delta", operation="Correction", quantity=10,
+                filled=3, execution_quantity=1, observed_at_utc="2026-12-04T12:00:02Z")
+    record_fact(journal, "account-a", "remove-delta", operation="Remove", quantity=10,
+                filled=3, execution_quantity=0, observed_at_utc="2026-12-04T12:00:03Z")
+    persisted = [row["fact"]["execution_quantity"] for row in journal.broker_facts("account-a")]
+    assert persisted == [2, 1, 1, 0]
+    projection = journal.execution_projection("account-a", "NT-exec-1")
+    assert projection["fact"]["execution_quantity"] == 0
+    assert projection["active"] is False
+    journal.close()
+
+
 def test_broker_facts_preserve_command_and_name_tag_correlation_without_reconciliation(tmp_path):
     journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
     journal.record_proposal("account-a", "proposal-7", **proposal())
@@ -222,7 +246,7 @@ def test_broker_facts_preserve_command_and_name_tag_correlation_without_reconcil
     by_command = record_fact(
         journal, "account-a", "command-event", fact_type="ORDER_OUTCOME",
         instrument="MNQ 03-27", command_id="cmd-a", order_id="NT-order-1", order_state="Accepted",
-        execution_id=None, operation=None,
+        execution_id=None, operation=None, execution_quantity=None,
     )
     assert by_name["correlation_status"] == "MATCHED_TO_PROPOSAL"
     assert by_command["correlation_status"] == "MATCHED_TO_PROPOSAL"
@@ -254,10 +278,86 @@ def test_unmatched_outcomes_and_execution_updates_are_retained(tmp_path):
     journal.close()
 
 
+def test_order_outcome_persists_action_type_and_all_price_fields_without_execution_quantity(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    result = journal.record_broker_fact(
+        "account-a", "limit-outcome", fact_type="ORDER_OUTCOME", instrument="MNQ 03-27",
+        order_id="order-7", order_state="Working", action="Buy", order_type="Limit",
+        quantity=3, filled=1, price=20001.0, average_fill_price=20000.5,
+        limit_price=20001.0, stop_price=19998.0, observed_at_utc="2026-12-04T12:00:00Z",
+    )
+    assert result["status"] == "NEW"
+    stored = journal.broker_facts("account-a")[0]["fact"]
+    assert stored["action"] == "Buy"
+    assert stored["order_type"] == "Limit"
+    assert stored["average_fill_price"] == 20000.5
+    assert stored["limit_price"] == 20001.0
+    assert stored["stop_price"] == 19998.0
+    assert "execution_quantity" not in stored
+    journal.close()
+
+
+def test_execution_quantity_validation_is_operation_specific(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    with pytest.raises(ValueError, match="execution_quantity"):
+        record_fact(journal, "account-a", "missing-delta", execution_quantity=None)
+    with pytest.raises(ValueError, match="execution_quantity"):
+        record_fact(journal, "account-a", "negative-delta", execution_quantity=-1)
+    with pytest.raises(ValueError, match="zero execution_quantity"):
+        record_fact(journal, "account-a", "zero-add", execution_quantity=0)
+    with pytest.raises(ValueError, match="execution fields"):
+        journal.record_broker_fact("account-a", "outcome-delta", fact_type="ORDER_OUTCOME",
+                                   instrument="MNQ 03-27", execution_quantity=1)
+    journal.close()
+
+
+def test_pre_expansion_fact_replay_conflicts_without_rewriting_and_new_event_is_accepted(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    account_key = journal._account_key("account-a")
+    legacy = {
+        "fact_type": "EXECUTION", "event_id": "legacy-add", "instrument": "MNQ 03-27",
+        "order_id": "NT-order-1", "command_id": None, "name_tag": None,
+        "execution_id": "NT-exec-1", "operation": "Add", "order_state": "Filled",
+        "quantity": 1, "filled": 1, "price": 20000.25,
+        "observed_at_utc": "2026-12-04T12:00:00Z",
+    }
+    legacy_json = journal._json(legacy)
+    with journal._lock:
+        journal._db.execute(
+            "INSERT INTO mffu_broker_facts(account_session,event_id,fact_type,fact_json,correlation_status,projection_status) "
+            "VALUES (?,?,?,?,?,?)",
+            (account_key, "legacy-add", "EXECUTION", legacy_json, "UNMATCHED", "PROJECTED"),
+        )
+        journal._db.execute(
+            "INSERT INTO mffu_execution_projection(account_session,execution_id,latest_event_id,active,correlation_status,fact_json) "
+            "VALUES (?,?,?,?,?,?)",
+            (account_key, "NT-exec-1", "legacy-add", 1, "UNMATCHED", legacy_json),
+        )
+
+    replay = record_fact(journal, "account-a", "legacy-add")
+    assert replay["status"] == "CONFLICT"
+    assert replay["projection_status"] == "PROJECTED"
+    assert journal.execution_projection("account-a", "NT-exec-1")["latest_event_id"] == "legacy-add"
+    with journal._lock:
+        stored = journal._db.execute(
+            "SELECT fact_json FROM mffu_broker_facts WHERE account_session=? AND event_id=?",
+            (account_key, "legacy-add"),
+        ).fetchone()[0]
+    assert stored == legacy_json
+
+    new_event = record_fact(journal, "account-a", "new-update", operation="Update",
+                            observed_at_utc="2026-12-04T12:00:01Z")
+    assert new_event["status"] == "NEW"
+    assert journal.execution_projection("account-a", "NT-exec-1")["latest_event_id"] == "new-update"
+    assert journal.broker_facts("account-a")[-1]["fact"]["execution_quantity"] == 1
+    journal.close()
+
+
 def test_remove_is_retained_and_marks_known_execution_inactive(tmp_path):
     journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
     record_fact(journal, "account-a", "add-1")
-    removed = record_fact(journal, "account-a", "remove-1", operation="Remove")
+    removed = record_fact(journal, "account-a", "remove-1", operation="Remove", execution_quantity=0)
     assert removed["status"] == "NEW"
     projection = journal.execution_projection("account-a", "NT-exec-1")
     assert projection["active"] is False
@@ -283,7 +383,7 @@ def test_duplicate_add_fact_is_retained_as_conflict_without_overwriting_projecti
 def test_add_after_remove_is_retained_as_conflict_without_resurrection(tmp_path):
     journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
     record_fact(journal, "account-a", "add-1")
-    record_fact(journal, "account-a", "remove-1", operation="Remove")
+    record_fact(journal, "account-a", "remove-1", operation="Remove", execution_quantity=0)
     before = journal.execution_projection("account-a", "NT-exec-1")
     after_remove_add = record_fact(journal, "account-a", "add-after-remove", operation="Add",
                                    observed_at_utc="2026-12-04T12:00:02Z")

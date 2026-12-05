@@ -4,10 +4,11 @@ The bridge carries local account telemetry only. Pairing and account snapshots
 are ephemeral; restart disconnects and requires a new pair. MFFU credentials are
 entered in NinjaTrader as documented by MFFU and are never captured by ICARUS.
 Durable event receipts store only account-scoped IDs and payload hashes for
-deduplication; they are not an event ledger. A retry after receipt commit may be
-acknowledged without rebuilding the in-memory projection. After restart, a
-verified lifecycle baseline is still required; history and fill reconciliation
-remain incomplete.
+deduplication. Normalized broker facts are also appended to the account-scoped
+journal, but they are not treated as complete history or reconciled fills. A
+retry after receipt commit is acknowledged only after normalized fact storage
+also succeeds; it does not rebuild the in-memory projection. After restart, a
+verified lifecycle baseline is still required.
 """
 from __future__ import annotations
 
@@ -195,13 +196,34 @@ class MffuBridge:
                 "execution_authorized": False,
             }
             if self._journal is not None:
-                receipt = self._journal.record_observation(
-                    self._account_session(self._profile), "strategy_intent", intent_id, intent,
+                account_session = self._account_session(self._profile)
+                direction = intent["args"].get("direction")
+                side = "long" if type(direction) is int and direction == 1 else (
+                    "short" if type(direction) is int and direction == -1 else None
                 )
-                if receipt != "NEW":
-                    return {"accepted": False, "duplicate": receipt == "DUPLICATE",
-                            "reason": "DUPLICATE_INTENT_ID" if receipt == "DUPLICATE" else "INTENT_ID_CONFLICT",
+                quantity = intent["args"].get("qty")
+                if type(quantity) is not int or quantity < 1:
+                    quantity = None
+                try:
+                    proposal = self._journal.record_proposal(
+                        account_session, intent_id,
+                        sequence=intent["sequence"], bar_index=intent["bar_index"],
+                        bar_ts=bar_ts, source=source, asset=asset, method=method,
+                        side=side, quantity=quantity,
+                    )
+                    receipt = self._journal.record_observation(
+                        account_session, "strategy_intent", intent_id, intent,
+                    )
+                except Exception:
+                    self._lifecycle_projection_issues.add("DURABLE_PROPOSAL_JOURNAL_FAILURE")
+                    return {"accepted": False, "reason": "DURABLE_PROPOSAL_JOURNAL_FAILURE",
                             "execution_authorized": False}
+                if receipt == "CONFLICT" or proposal["status"] == "CONFLICT":
+                    return {"accepted": False, "duplicate": False,
+                            "reason": "INTENT_ID_CONFLICT", "execution_authorized": False}
+                if receipt == "DUPLICATE" and proposal["status"] == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True,
+                            "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
             self._observed_intents.append(normalized)
             self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
@@ -369,7 +391,7 @@ class MffuBridge:
             execution_operation = event["execution_operation"]
             if kind == "EXECUTION_UPDATE":
                 if (not execution_id or type(execution_operation) is not str
-                        or execution_operation not in {"Add", "Update", "Remove"}
+                        or execution_operation not in {"Add", "Update", "Correction", "Remove"}
                         or type(execution_quantity) is not int or execution_quantity < 0):
                     raise ValueError("execution update requires an id, known operation and nonnegative quantity")
                 if execution_operation != "Remove" and (execution_quantity <= 0 or event["price"] is None):
@@ -408,15 +430,46 @@ class MffuBridge:
             )
             if self._journal is not None:
                 receipt_payload = {key: value for key, value in clean.items() if key != "received_at"}
-                receipt = self._journal.record_observation(
-                    self._account_session(profile), "account_event", event_id, receipt_payload,
-                )
-                if receipt != "NEW":
+                fact_type = "EXECUTION" if kind == "EXECUTION_UPDATE" else "ORDER_OUTCOME"
+                durable_projection = None
+                try:
+                    receipt = self._journal.record_observation(
+                        self._account_session(profile), "account_event", event_id, receipt_payload,
+                    )
                     if receipt == "CONFLICT":
                         self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
-                    return {"accepted": False, "duplicate": receipt == "DUPLICATE",
-                            "reason": "DUPLICATE_ACCOUNT_EVENT" if receipt == "DUPLICATE" else "DUPLICATE_EVENT_ID_CONFLICT",
-                            "execution_authorized": False}
+                        return {"accepted": False, "duplicate": False,
+                                "reason": "DUPLICATE_EVENT_ID_CONFLICT",
+                                "execution_authorized": False, "ledger_reconciled": False}
+                    fact = self._journal.record_broker_fact(
+                        self._account_session(profile), event_id,
+                        fact_type=fact_type, instrument=instrument, order_id=order_id,
+                        execution_id=execution_id if fact_type == "EXECUTION" else None,
+                        operation=execution_operation if fact_type == "EXECUTION" else None,
+                        order_state=order_state, action=action, order_type=order_type,
+                        quantity=quantity, filled=filled,
+                        execution_quantity=execution_quantity if fact_type == "EXECUTION" else None,
+                        price=clean["price"], average_fill_price=clean["average_fill_price"],
+                        limit_price=clean["limit_price"], stop_price=clean["stop_price"],
+                        observed_at_utc=event_time,
+                    )
+                    if fact_type == "EXECUTION":
+                        durable_projection = self._journal.execution_projection(
+                            self._account_session(profile), execution_id,
+                        )
+                except Exception:
+                    self._lifecycle_projection_issues.add("DURABLE_BROKER_EVENT_JOURNAL_FAILURE")
+                    return {"accepted": False, "reason": "DURABLE_BROKER_EVENT_JOURNAL_FAILURE",
+                            "execution_authorized": False, "ledger_reconciled": False}
+                if fact["status"] == "CONFLICT" and fact["projection_status"] != "CONFLICT":
+                    self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
+                    return {"accepted": False, "duplicate": False,
+                            "reason": "DUPLICATE_EVENT_ID_CONFLICT",
+                            "execution_authorized": False, "ledger_reconciled": False}
+                if receipt == "DUPLICATE" and fact["status"] == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True,
+                            "reason": "DUPLICATE_ACCOUNT_EVENT",
+                            "execution_authorized": False, "ledger_reconciled": False}
             if event_id in self._seen_account_event_ids:
                 if self._account_event_fingerprints.get(event_id) != fingerprint:
                     self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
@@ -429,8 +482,20 @@ class MffuBridge:
             self._account_events.append(clean)
             self._seen_account_event_ids.add(event_id)
             self._account_event_fingerprints[event_id] = fingerprint
-            self._apply_lifecycle_projection(clean, parsed_time)
-            return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
+            if self._journal is not None and fact["projection_status"] == "CONFLICT":
+                self._lifecycle_projection_issues.add("DURABLE_EXECUTION_PROJECTION_CONFLICT")
+            else:
+                self._apply_lifecycle_projection(clean, parsed_time)
+            if self._journal is None:
+                return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
+            return {"accepted": True, "status": "READBACK_WINDOW_ONLY",
+                    "durable_fact_status": fact["status"],
+                    "durable_execution_projection": ({
+                        "latest_event_id": durable_projection["latest_event_id"],
+                        "active": durable_projection["active"],
+                        "correlation_status": durable_projection["correlation_status"],
+                    } if durable_projection is not None else None),
+                    "execution_authorized": False, "ledger_reconciled": False}
 
     def _apply_lifecycle_projection(self, event, parsed_time):
         """Maintain a bounded latest-state projection without claiming complete history."""
