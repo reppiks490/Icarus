@@ -154,26 +154,27 @@ class JournalLock:
                 self._thread.release()
             raise
 
-    def __exit__(self, *_exc: object) -> None:
+    def __exit__(self, exc_type: object, _exc: object, _tb: object) -> bool:
         self._depth -= 1
         if self._depth:
             self._thread.release()
-            return
+            return False
         fd, self._fd = self._fd, None
+        failure: BaseException | None = None
         try:
             if fd is not None:
                 try:
                     _release_os_lock(fd)
                 finally:
                     os.close(fd)
+        except BaseException as error:
+            failure = error
         finally:
             self._thread.release()
-
-
-def _lock_for(path: str) -> JournalLock:
-    key = os.path.normcase(os.path.realpath(os.path.abspath(path)))
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(key, JournalLock(key))
+        # A release failure must not replace the exception the body raised.
+        if failure is not None and exc_type is None:
+            raise failure
+        return False
 
 
 def journal_lock(path: str) -> JournalLock:
@@ -184,7 +185,9 @@ def journal_lock(path: str) -> JournalLock:
     rather than trusting a bare file handle. The parent directory must already
     exist; ``Journal`` creates it.
     """
-    return _lock_for(path)
+    key = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, JournalLock(key))
 
 
 class Journal:

@@ -74,11 +74,10 @@ def validate_authority_invariants(
 def authority_guard(
     payload: Any,
     *,
-    context: str = "APEX research state",
-    prefix: str | None = None,
+    context: str,
+    prefix: str,
     detail: bool = True,
     error: type[Exception] = ValueError,
-    require_mapping: bool = True,
 ) -> None:
     """Validate ``payload`` and re-raise a violation as the ingress's own error.
 
@@ -87,14 +86,13 @@ def authority_guard(
     error type or canonical reason code, and that re-framing was copied around
     every ingress. Keep the one rule and the one frame here.
 
-    ``prefix`` replaces the generic framing. With ``detail`` the original
-    violation paths are appended, so the rejection stays diagnosable; without
-    it the message is exactly ``prefix``, which is how a canonical reason code
-    avoids echoing payload structure.
+    ``prefix`` supplies that framing. With ``detail`` the original violation
+    paths are appended, so the rejection stays diagnosable; without it the
+    message is exactly ``prefix``, which is how a canonical reason code avoids
+    echoing payload structure. Both arguments are required so every ingress
+    names its own context and rejection instead of inheriting a default.
     """
     try:
-        validate_authority_invariants(payload, context=context, require_mapping=require_mapping)
+        validate_authority_invariants(payload, context=context)
     except ValueError as ex:
-        if prefix is None:
-            raise error(str(ex)) from ex
         raise error(f"{prefix}: {ex}" if detail else prefix) from ex

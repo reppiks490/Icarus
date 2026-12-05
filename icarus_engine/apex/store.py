@@ -209,7 +209,7 @@ class ApexStore:
             raise ValueError("stored evidence semantic_json is invalid") from ex
         if not isinstance(semantic, dict):
             raise ValueError("stored evidence semantic_json must be an object")
-        authority_guard(semantic, prefix="stored evidence cannot authorize execution or production", detail=False)
+        authority_guard(semantic, context="stored evidence", prefix="stored evidence cannot authorize execution or production", detail=False)
         if evidence_id(semantic) != row["evidence_id"]:
             raise ValueError("stored evidence identity mismatch")
         out = dict(semantic)
@@ -361,7 +361,7 @@ class ApexStore:
         semantic = dict(body)
         semantic.pop(id_field, None)
         semantic.pop("recorded_at", None)
-        authority_guard(semantic, prefix="research state cannot authorize execution or production", detail=False)
+        authority_guard(semantic, context="research state", prefix="research state cannot authorize execution or production", detail=False)
         asset = semantic.get("asset")
         if not isinstance(asset, str) or not asset.strip():
             raise ValueError("research state asset is required")
@@ -436,7 +436,7 @@ class ApexStore:
 
     @staticmethod
     def _validate_research_authority(body: Mapping[str, Any]) -> None:
-        authority_guard(body, prefix="research authority escalation is forbidden", detail=False)
+        authority_guard(body, context="research authority", prefix="research authority escalation is forbidden", detail=False)
 
     def record_causal_edge(self, edge: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(edge, Mapping):
