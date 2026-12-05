@@ -13,7 +13,9 @@
     "docs/handoffs/ICARUS_WHOLE_REPO_AUDIT_CODEX_HANDOFF_20261202.md",
     "compileall passed for every changed first-party module and test",
     "focused regressions cover bridge secret redaction, body limits, constant-time auth, forwarded-IP trust, JSON text auth, SQL column whitelist, Evidence Lab status/read cap, Brain/Evolution read caps, CSV bound, plant mtime guard, placeholder detection and dashboard escaping",
-    "reserved files pyproject.toml, .github/workflows/test.yml, LICENSE.md and README.md were not modified"
+    "reserved files pyproject.toml, .github/workflows/test.yml, LICENSE.md and README.md were not modified",
+    "cross-process execution-journal lock and the shared authority_guard landed as commit 1201c33c: whole-repository suite 4,580 passed, 159 skipped, 1 failed, 113 subtests passed, exit 1 in 6,900.59 s",
+    "the only failure (test_common_unrelated_config_completion_does_not_discard_or_rebase_draft, a config-PUT revision conflict under full-run load) is green 3 of 3 in isolation and its file is untouched by the change"
   ],
   "residual_blockers": [
     "nine provider lanes BLOCKED_MISSING_CREDENTIAL (external)",
@@ -22,9 +24,11 @@
     "preferred-owner provider lanes live in reppiks490/Icarus-engine",
     "canonical coordination bus is not writable from this workspace; records are a validated local mirror",
     "optional Playwright dashboard suite not executed because this machine has no Chromium binary",
-    "bare plain-text TradingView alert() messages have no secret field and are private in /status/public; use source-IP allowlisting when exposed"
+    "bare plain-text TradingView alert() messages have no secret field and are private in /status/public; use source-IP allowlisting when exposed",
+    "one Playwright dashboard test races the page's own autosave when the whole suite runs under heavy load; it is not green-in-full-suite reliable on this machine",
+    "icarus_engine/brain.py still holds two authority wrappers and its own sidecar lock, deferred while session codebuff-20261204-fabric-realization reserves that file"
   ],
-  "verified_at_utc": "2026-12-03T01:33:13Z",
+  "verified_at_utc": "2026-12-05T07:56:30Z",
   "audited_code_commit": "ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
   "documentation_package_commit": "a3742b29426aab23644b41f7b935c69f611ab555",
   "execution_authorized": false

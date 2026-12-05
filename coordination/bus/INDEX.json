@@ -30,7 +30,8 @@
     "coordination/bus/events/2026/12/20261203T032000Z-update-omnivision-gateway.json",
     "coordination/bus/events/2026/12/20261204T072813Z-claim-authority-journal-hardening.json",
     "coordination/bus/events/2026/12/20261204T082500Z-update-authority-journal-hardening.json",
-    "coordination/bus/events/2026/12/20261204T183957Z-complete-authority-journal-hardening.json"
+    "coordination/bus/events/2026/12/20261204T183957Z-complete-authority-journal-hardening.json",
+    "coordination/bus/events/2026/12/20261205T075630Z-complete-cross-process-journal-lock.json"
   ],
   "documents": [
     "docs/audits/DATA_PROVIDER_READINESS_20261201.md",

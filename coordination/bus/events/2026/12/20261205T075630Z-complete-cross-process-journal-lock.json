@@ -1,0 +1,60 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261205T075630Z-complete-cross-process-journal-lock",
+  "session_id": "freebuff-20261201-data-worker-1",
+  "at_utc": "2026-12-05T07:56:30Z",
+  "type": "COMPLETE",
+  "phase": "authority-ingress-and-journal-hardening",
+  "summary": "Closed the cross-process gap named as the next engineering step by the 2026-12-04 completion record. The execution journal now serializes appends across processes with an OS-level lock on a persistent sidecar <journal>.lock (fcntl.flock on POSIX, msvcrt.locking on Windows), taken by every append and by replay; the per-path RLock stays as the in-process half, and acquisition is depth-counted so append can replay while holding it. A contended lock backs off from 0.5 ms to 10 ms against a 30 s deadline, then fails closed with TimeoutError instead of writing anyway; the sidecar is opened with O_NOFOLLOW (symlinks rejected, ELOOP mapped to ValueError) and hardened to 0o600 where fchmod is available. The duplicated authority re-framing try/except was consolidated into authority_guard(payload, *, context, prefix, detail, error, require_mapping) in icarus_engine/authority.py and applied at 29 call sites across 20 modules, preserving each site's message text, error class and from ex chaining byte-identically; the call sites that return predicates or set degraded state were deliberately left alone because they do not re-raise. Committed as 1201c33c on freebuff/icarus-data-readiness-audit (24 files, +395/-156). Whole-repository suite: 4,580 passed, 159 skipped, 1 failed, 113 subtests passed, exit 1 in 6,900 s; the single failure is the pre-existing Playwright dashboard test test_common_unrelated_config_completion_does_not_discard_or_rebase_draft, where the page's own autosave advanced the config revision before the test's expected_revision=0 PUT under full-run load (HTTP 409 vs 200). That test is green 3 of 3 in isolation and neither it, the dashboard nor the server is touched by this change. Three audits ran on the change; the third found nothing blocking after the earlier findings (symlink/fchmod hazard, interrupt cleanup in __enter__, public lock type name, deterministic blocking regression, timeout regression) were fixed and rechecked. No provider call, credential use, live broker arming, deployment, merge or push occurred; execution_authorized and production_decision_authorized remain false. LOCAL_MIRROR_ONLY because canonical publication to reppiks490/icarus-owner-actions is not authorized from this workspace.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_futures/journal.py",
+    "icarus_engine/authority.py",
+    "icarus_engine/apex/adapters.py",
+    "icarus_engine/apex/contracts.py",
+    "icarus_engine/apex/store.py",
+    "icarus_engine/apex/worlds.py",
+    "icarus_engine/ascendancy/archive.py",
+    "icarus_engine/ascendancy/autopilot.py",
+    "icarus_engine/ascendancy/unknowns.py",
+    "icarus_engine/ascendancy/work_orders.py",
+    "icarus_engine/brain_sync.py",
+    "icarus_engine/discovery_registry/receipts.py",
+    "icarus_engine/evidence_lab_sync.py",
+    "icarus_engine/evolution_sync.py",
+    "icarus_engine/federation_acceptance.py",
+    "icarus_engine/intelligence_collaboration.py",
+    "icarus_engine/intelligence_coordination.py",
+    "icarus_engine/intelligence_delivery.py",
+    "icarus_engine/intelligence_fabric.py",
+    "icarus_engine/learning_fabric.py",
+    "icarus_engine/market_universe.py",
+    "icarus_engine/subsystem_connections.py",
+    "icarus_engine/unified_intelligence.py",
+    "tests_engine/test_futures_execution.py"
+  ],
+  "targets": [],
+  "dependencies": [
+    "constraint:execution_authorized_false",
+    "constraint:no-live-broker-arming"
+  ],
+  "cooperates_with": [
+    "session:codebuff-20261204-fabric-realization"
+  ],
+  "coordination_mode": "independent",
+  "evidence": [
+    "whole-repository suite on the committed tree: 4,580 passed, 159 skipped, 1 failed, 113 subtests passed, exit 1 in 6,900.59 s",
+    "the one failure is tests_engine/test_workspace_dashboard_browser.py::test_common_unrelated_config_completion_does_not_discard_or_rebase_draft: its expected_revision=0 config PUT returned 409 because the page's own autosave had already advanced the revision under full-run load",
+    "that browser test is green 3 of 3 in isolation on the quiet machine (41.59 s, 34.17 s, 20.69 s); the dashboard, the server and that test file are unmodified by this change",
+    "focused journal and decision-trace suites on the changed tree: 50 passed, 1 skipped in 27.17 s",
+    "compileall exit 0 over icarus_engine, icarus_futures and tests_engine",
+    "the lock has teeth: an append waited 1.047 s while another process held the sidecar versus 0.015 s with the OS lock disabled",
+    "regressions: 3 processes x 15 appends end in exactly one valid chain with nothing lost or duplicated; a second-process holder makes the appender block; a timed-out acquisition leaves the journal usable afterwards; a symlinked sidecar is rejected (skips on this Windows host, which has no symlink privilege)",
+    "29 authority call sites now share authority_guard with identical messages, error classes and exception chaining; the third audit found nothing blocking",
+    "commit 1201c33c on freebuff/icarus-data-readiness-audit, 24 files, +395/-156; not pushed",
+    "no provider call, credential use, live arming, deployment, merge or canonical-bus write"
+  ],
+  "next_action": "Owner review on the branch. Deferred, non-blocking: decouple read-only replay from the exclusive write lock, merge _lock_for with journal_lock, and unify this lock plus brain.py's two remaining wrappers once the codebuff-20261204-fabric-realization reservation on icarus_engine/brain.py clears."
+}
