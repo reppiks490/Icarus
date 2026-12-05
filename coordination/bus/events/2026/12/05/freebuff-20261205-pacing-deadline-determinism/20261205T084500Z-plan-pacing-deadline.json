@@ -1,0 +1,30 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261205T084500Z-plan-pacing-deadline",
+  "session_id": "freebuff-20261205-pacing-deadline-determinism",
+  "at_utc": "2026-12-05T08:45:00Z",
+  "prepared_at_utc": "2026-12-05T08:45:00Z",
+  "type": "PLAN",
+  "phase": "diagnosis-and-fix",
+  "summary": "Diagnosed both open failures from the 2026-12-04 full-suite receipt. Yahoo: request slots are reserved under a lock but urlopen is entered after the lock is released, so a preempted thread can be overtaken and actual starts land 0-15ms apart against a 30ms threshold (reproduced 1/20 isolated runs). Dashboard: the test starts a 14s wait immediately after a 35-chart batch and the held NQ request's 10s client deadline may begin seconds later, so the wait can expire before the deadline fires (full-run failure is exactly that wait timeout). Plan: hold the pacing lock across urlopen (through response headers, body reads still concurrent), and anchor the browser test to the actual held-request start with a deadline-derived wait while keeping every assertion. The prior terminal lane freebuff-20261203-exhaustive-evolution declared directory-wide icarus_engine/ and tests_engine/ lifetime targets on 2026-12-03; that lane is terminal and stale, so this PLAN lists the exact files as paths rather than re-reserving overlapping targets, and discloses the historical lifetime overlap instead of hiding it. No authority change.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/yahoo.py",
+    "tests_engine/test_workspace_dashboard_browser.py"
+  ],
+  "targets": [],
+  "dependencies": [],
+  "evidence": [
+    "tests_engine/test_yahoo_request_pacing.py asserts min consecutive urlopen-entry gap >= 30ms for 8 threads at min_interval=0.04; it failed 1/20 isolated runs here with a 15ms gap, and the full-suite receipt recorded 15ms/0.0ms gaps and 4/10 isolated failures.",
+    "icarus_engine/feeds/yahoo.py sets _last and releases _request_lock before calling urlopen, so a preempted thread can enter urlopen after a later-reserved thread; actual-start ordering is not the reservation ordering.",
+    "The full-suite traceback for test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers shows page.wait_for_function at test_workspace_dashboard_browser.py:835 timing out at 14000ms; the held NQ chart uses the client's real 10000ms deadline, and the wait starts as soon as refreshCharts() is invoked, before NQ is necessarily requested.",
+    "The test passed 3/3 unloaded (52-70s), 3/3 with four CPU hogs, and 2/2 with eight CPU hogs; the failure is a scheduling boundary, not a deterministic product defect.",
+    "The only overlap is historical: freebuff-20261203-exhaustive-evolution's terminal 2026-12-03 records declared the icarus_engine/ and tests_engine/ directories as lifetime targets; it is stale and made no live reservation. This PLAN therefore lists the exact files as paths, not targets, and records the overlap explicitly."
+  ],
+  "next_action": "Implement both fixes, add/adjust focused regressions without weakening assertions, run repetition and load checks, then publish a COMPLETE summary with fresh evidence.",
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "execution_authorized": false
+}

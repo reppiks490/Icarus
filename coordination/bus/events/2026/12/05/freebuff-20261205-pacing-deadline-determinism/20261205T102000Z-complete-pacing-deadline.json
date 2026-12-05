@@ -1,0 +1,36 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261205T102000Z-complete-pacing-deadline",
+  "session_id": "freebuff-20261205-pacing-deadline-determinism",
+  "at_utc": "2026-12-05T10:20:00Z",
+  "prepared_at_utc": "2026-12-05T10:20:00Z",
+  "type": "COMPLETE",
+  "phase": "pacing-and-deadline-determinism-terminal",
+  "summary": "Both open failures from the 2026-12-04 full-suite receipt are fixed without weakening any assertion. Yahoo: urlopen is now entered under the shared client's request lock and the next slot is timed from the previous call's return, so actual starts cannot be overtaken or compressed by a preempted thread; 30/30 unloaded and 40/40 under eight CPU hogs passed the unchanged 30ms-threshold acceptance test, against a pre-fix baseline of 1/20 isolated failures at 15ms and 1/19 at 16ms for the earlier pre-call-stamp revision. Dashboard: the browser test now starts the held NQ chart directly and anchors its observation window to the actual request, then allows 30s (polling=100) for the client's real 10s deadline; 3/3 unloaded and 3/3 under eight hogs passed with the original asset-count, status-freshness and status-poll assertions untouched, and recovery still goes through refreshCharts(). execution_authorized=false; paper/shadow only; no merge, no push to main, no live arming, gate bypass, provider call, credential read, or restart. Canonical bus is not writable from this workspace, so this is a LOCAL_MIRROR_ONLY record.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "icarus_engine/feeds/yahoo.py",
+    "tests_engine/test_workspace_dashboard_browser.py"
+  ],
+  "targets": [],
+  "dependencies": [],
+  "evidence": [
+    "icarus_engine/feeds/yahoo.py: _open_request() bypasses pacing when min_interval <= 0, otherwise holds _request_lock, sleeps the remaining interval, calls urlopen inside the lock, and stamps _last in a finally block at the call's return. Because the return is a provable lower bound on the actual start, a thread delayed before entering urlopen cannot shorten the following gap; urlopen returns after response headers, so body reads remain concurrent.",
+    "Pre-fix baseline reproduced offline: tests_engine/test_yahoo_request_pacing.py failed 1/20 isolated runs with assert 0.01500000013038516 >= (0.04 * 0.75).",
+    "The first revision (lock held through urlopen, slot stamped before the call) still failed 1/19 under eight hogs with a 16ms gap, which is why the slot is now stamped at return; that revision was replaced, not kept.",
+    "Post-fix Yahoo acceptance: 30/30 consecutive unloaded runs passed, then 40/40 consecutive runs passed with eight python 'while True: pass' hogs on an 8-CPU host (a tool-timeout-interrupted earlier attempt contributed a further 20/20 loaded passes). The test asserts min consecutive urlopen-entry gap >= interval * 0.75 (30ms at min_interval=0.04) and was not modified.",
+    "tests_engine/test_workspace_dashboard_browser.py: test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers now records the exact moment the route handler observes the held NQ request, calls loadChart('NQ',80,document.querySelector('#ch-NQ'),{height:170}) directly so the 10s client deadline starts deterministically, waits up to 15s for that issuance, then waits up to 30s with polling=100 for 'Request deadline exceeded'. Recovery still calls refreshCharts(). Assertions not blocked, count==35, age<4000, len(statuses)>=3 are unchanged.",
+    "Post-fix dashboard: 3/3 unloaded (68s, 62s, 38s) and 3/3 under eight CPU hogs passed. The full-suite failure at f15b8d7f was exactly the old 14000ms page.wait_for_function timeout at test_workspace_dashboard_browser.py:835, which began when refreshCharts() was invoked rather than when NQ was requested.",
+    "Focused suites at the final code: tests_engine/test_yahoo_bars.py + tests_engine/test_yahoo_request_pacing.py = 10 passed; tests_engine/test_history_source_consistency.py + tests_engine/test_market_universe.py = 48 passed; python -m py_compile passed for both changed files.",
+    "No source reference to the removed _reserve_request_slot helper remains (only stale .pyc caches); no other test or module monkeypatched it.",
+    "CPU hogs were stopped by exact captured PID plus a command-line-matched python.exe sweep; verified 0 remaining and the verification script exited 0.",
+    "Acknowledge the same disclosure as the PLAN: the prior terminal lane freebuff-20261203-exhaustive-evolution declared directory-wide icarus_engine/ and tests_engine/ lifetime targets on 2026-12-03. This lane therefore lists exact files as paths rather than targets, and the local bus reports conflicts CLEAR with lifetime_status CLEAR.",
+    "execution_authorized=false and paper/shadow mode were not changed; no broker arming, gate bypass, provider call, credential read, live restart, merge, or push to main was performed."
+  ],
+  "next_action": "Owner/lead may merge the feature branch when ready. Remaining full-suite failure from receipt f15b8d7f is the Windows symlink WinError 1314 test, which is environment-specific and out of scope for this lane; the full suite was not rerun here (focused suites only). Publish these records to the canonical bus when it becomes writable.",
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "execution_authorized": false
+}

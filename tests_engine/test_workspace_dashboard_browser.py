@@ -819,9 +819,11 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
         def status(route):
             statuses.append(True)
             route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
+        nq_started=[]
         def chart_response(route):
             symbol=route.request.url.split('/api/chart/',1)[1].split('?',1)[0]
             if symbol=='NQ' and hold_nq[0]:
+                nq_started.append(time.monotonic())
                 return  # The real client deadline must expire this chart only.
             route.fulfill(status=200,content_type='application/json',body=json.dumps({**chart,'symbol':symbol}))
         page.route(base+'/status/public',status)
@@ -829,10 +831,21 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
         page.evaluate("""()=>{
           window.flowLostStatus=false;
           window.flowMonitor=setInterval(()=>{if(!last)flowLostStatus=true;},100);
-          void refreshCharts();
+          // Start the held chart directly: the client deadline begins when this
+          // request is sent, and the 35-chart batch scheduler can delay that start
+          // by seconds under host load. Recovery below still uses refreshCharts().
+          void loadChart('NQ',80,document.querySelector('#ch-NQ'),{height:170});
         }""")
         try:
-            page.wait_for_function("()=>document.querySelector('#ch-NQ')?.textContent.includes('Request deadline exceeded')",timeout=14000)
+            # Anchor the observation window to the actual request, not to the batch
+            # that issues it; otherwise a queued start consumes the deadline budget.
+            issued=time.monotonic()+15000
+            while not nq_started:
+                assert time.monotonic()<issued, 'the held NQ chart request was never issued'
+                page.wait_for_timeout(20)
+            # The client deadline is 10s. Allow ample scheduler/event-loop delay
+            # under host load without changing the deadline or the assertion.
+            page.wait_for_function("()=>document.querySelector('#ch-NQ')?.textContent.includes('Request deadline exceeded')",timeout=30000,polling=100)
             state=page.evaluate('()=>({lost:flowLostStatus,count:last?.assets.length,age:Date.now()-lastStatusAt})')
             assert not state['lost'] and state.get('count')==35 and state['age']<4000, state
             assert len(statuses)>=3, statuses

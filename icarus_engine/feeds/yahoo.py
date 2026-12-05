@@ -56,30 +56,45 @@ class Yahoo:
     def __init__(self, min_interval: float = 0.35):
         self._last = 0.0
         self.min_interval = min_interval
-        # All asset runners share one Yahoo client. Reserve request start slots
-        # atomically so parallel warm-ups cannot all observe the same `_last`
-        # value and burst past Yahoo's anonymous rate limits.
+        # All asset runners share one Yahoo client. Serialize request starts
+        # under one lock so parallel warm-ups cannot burst past Yahoo's
+        # anonymous rate limits; the lock covers the urlopen call itself
+        # (through response headers) and the next slot is timed from the
+        # previous call's return, so a preempted thread cannot be overtaken or
+        # shorten the following gap.
         self._request_lock = threading.Lock()
         self._meta: Dict[str, dict] = {}
         self._meta_at: Dict[str, float] = {}
         self.requests = 0
 
-    def _reserve_request_slot(self) -> None:
+    def _open_request(self, request: urllib.request.Request, timeout: float):
+        """Enter urlopen no closer than min_interval after the prior start.
+
+        The lock must cover the call, not just the timestamp reservation: a
+        thread preempted between reserving a slot and entering urlopen can be
+        overtaken by a later-reserved thread, which produces actual starts
+        closer together than min_interval. The next slot is timed from this
+        call's return, not from a pre-call timestamp: the return is a provable
+        lower bound on the actual start, so a thread delayed before entering
+        urlopen cannot shorten the following gap. urlopen returns after the
+        response headers, so callers still read response bodies concurrently.
+        """
+        if self.min_interval <= 0:
+            return urllib.request.urlopen(request, timeout=timeout)
         with self._request_lock:
-            now = time.monotonic()
-            wait = self.min_interval - (now - self._last)
+            wait = self.min_interval - (time.monotonic() - self._last)
             if wait > 0:
                 time.sleep(wait)
-            # Reserve before releasing the lock. Network I/O remains concurrent,
-            # but each request starts no closer than min_interval to the prior.
-            self._last = time.monotonic()
+            try:
+                return urllib.request.urlopen(request, timeout=timeout)
+            finally:
+                self._last = time.monotonic()
 
     def _get(self, url: str, timeout: float = 15.0, retries: int = 3):
         last = None
         for k in range(retries):
-            self._reserve_request_slot()
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                with self._open_request(urllib.request.Request(url, headers=UA), timeout) as r:
                     self.requests += 1
                     if not r.geturl().startswith("https://"):
                         raise RuntimeError(f"Yahoo redirected to a non-https URL: {r.geturl()}")
