@@ -29,12 +29,12 @@ coordination records, and what is deliberately deferred.
 | `2d0c02e2` | Tighten the stopping point's evidence and handoff references | 1 file, +14/−8 |
 | `e28fe142` | Correct the stopping point's record counts and evidence wording | 2 files, +23/−14 |
 
-Documentation-only commits after this table, if any, are further corrections to
-this document and the summary; `git log 76cbd4fe..HEAD` and `git diff --stat
-76cbd4fe..HEAD` are the exact current state. From base `76cbd4fe` through
-`e28fe142` the branch is **30 files, +936/−161**; the six work commits alone are
-28 files, +601/−160. It contains:
-the new machinery in `icarus_futures/journal.py` and
+The table lists every commit through `e28fe142`. Commits after it are
+corrections to this document or the coordination records only;
+`git log 76cbd4fe..HEAD` and `git diff --stat 76cbd4fe..HEAD` are the exact
+current state. From base `76cbd4fe` through `e28fe142` the branch is **30
+files, +936/−161**; the six work commits alone are 28 files, +601/−160. It
+contains the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
 sites, the new regressions in `tests_engine/test_futures_execution.py`, the 19
 other modules whose duplicated authority wrappers were replaced, and the three
@@ -270,7 +270,7 @@ by `tests_engine/test_coordination_bus_records.py`:
 
 ```bash
 git switch freebuff/icarus-data-readiness-audit
-git log origin/freebuff/icarus-data-readiness-audit --oneline -8
+git log 76cbd4fe..HEAD --oneline          # every commit in this slice
 
 # whole repository (≈2 h on a loaded machine, ≈42 min quiet)
 PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
