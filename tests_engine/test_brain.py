@@ -11,6 +11,7 @@ import pytest
 
 from icarus_engine import brain
 from icarus_engine.brain import AGENTS, SUBSYSTEMS, brain_snapshot, candidate_gate, record_brain_event
+from icarus_futures import journal as futures_journal
 
 
 def _candidate(**overrides):
@@ -644,6 +645,16 @@ def _stop_brain_processes(processes, output, release=None):
     output.join_thread()
 
 
+def _hold_shared_journal_lock(path, output, release):
+    from icarus_futures.journal import journal_lock
+
+    with journal_lock(path):
+        output.put({"kind": "held"})
+        if not release.poll(15):
+            raise TimeoutError("parent did not release the shared journal lock")
+        release.recv()
+
+
 @pytest.mark.parametrize("phase", ["scan", "fsync"])
 def test_process_duplicate_waits_for_full_scan_append_and_fsync(tmp_path, phase):
     context = multiprocessing.get_context("spawn")
@@ -805,7 +816,7 @@ def test_process_lock_rejects_journal_and_lock_aliases_before_writes(tmp_path, c
         if os.name == "nt" and getattr(error, "winerror", None) == 1314:
             pytest.skip("Windows runner does not permit symlinks")
         raise
-    with pytest.raises(ValueError, match="symlink|hard links"):
+    with pytest.raises(ValueError, match="symlink|hard link"):
         brain.record_brain_event(audit.parent, _clock_body())
     assert outside.read_bytes() == b"must remain unchanged\n"
     assert outside.stat().st_mode == original_mode
@@ -827,7 +838,7 @@ def test_process_lock_rejects_openable_nonregular_file_without_writing(tmp_path,
     audit = tmp_path / "audit"
     audit.mkdir()
     os.mkfifo(audit / component)
-    with pytest.raises(ValueError, match="regular files"):
+    with pytest.raises(ValueError, match="regular file"):
         brain.record_brain_event(tmp_path, _clock_body())
 
 
@@ -863,7 +874,7 @@ def test_process_lock_contention_timeout_does_not_write_history(tmp_path, monkey
     try:
         process.start()
         assert output.get(timeout=15)["kind"] == "gated"
-        monkeypatch.setattr(brain, "_PROCESS_LOCK_TIMEOUT_SECONDS", 0.1, raising=False)
+        monkeypatch.setattr(futures_journal, "_LOCK_TIMEOUT_SECONDS", 0.1)
         with pytest.raises(TimeoutError, match="busy"):
             brain.record_brain_event(tmp_path, _clock_body(subject="waiting writer"))
         assert path.read_bytes() == original
@@ -871,6 +882,33 @@ def test_process_lock_contention_timeout_does_not_write_history(tmp_path, monkey
         _stop_brain_processes((process,), output, release)
         waiting.close()
         release.close()
+
+
+def test_brain_writer_blocks_on_an_external_futures_journal_lock(tmp_path, monkeypatch):
+    path = _clock_journal(tmp_path, [_clock_event("2026-10-08T12:00:00Z", subject="prior history")])
+    original = path.read_bytes()
+    context = multiprocessing.get_context("spawn")
+    output = context.Queue()
+    waiting, release = context.Pipe(duplex=False)
+    holder = context.Process(target=_hold_shared_journal_lock, args=(str(path), output, waiting))
+    try:
+        holder.start()
+        # A spawn costs 7-11 s on this host before it can import and lock.
+        assert output.get(timeout=30)["kind"] == "held"
+        monkeypatch.setattr(futures_journal, "_LOCK_TIMEOUT_SECONDS", 0.1)
+        with pytest.raises(TimeoutError, match="busy"):
+            brain.record_brain_event(tmp_path, _clock_body(subject="blocked by the shared lock"))
+        assert path.read_bytes() == original
+        release.send(None)
+        holder.join(15)
+        assert holder.exitcode == 0
+    finally:
+        _stop_brain_processes((holder,), output, release)
+        waiting.close()
+        release.close()
+
+    result = brain.record_brain_event(tmp_path, _clock_body(subject="after the shared lock released"))
+    assert result["idempotent"] is False
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows does not permit replacing these open file handles")
@@ -985,3 +1023,19 @@ def test_process_lock_sidecar_is_private_at_creation_under_permissive_umask(tmp_
     finally:
         os.umask(previous)
     assert (tmp_path / "audit" / "brain_events.jsonl.lock").stat().st_mode & 0o077 == 0
+
+
+def test_brain_recording_takes_the_shared_futures_journal_lock(tmp_path, monkeypatch):
+    path = _clock_journal(tmp_path, [_clock_event("2026-10-08T12:00:00Z", subject="prior history")])
+    calls = []
+    real_lock = brain.journal_lock
+
+    def tracking_lock(value):
+        calls.append(Path(value))
+        return real_lock(value)
+
+    monkeypatch.setattr(brain, "journal_lock", tracking_lock)
+    result = brain.record_brain_event(tmp_path, _clock_body(subject="shared lock"))
+
+    assert result["idempotent"] is False
+    assert calls == [path]

@@ -216,6 +216,17 @@ class JournalLock:
             raise failure
         return False
 
+    def fileno(self) -> int:
+        """Return the descriptor the OS lock is held on while acquired.
+
+        A caller that re-verifies its sidecar needs the exact inode the lock is
+        held on, not a fresh descriptor that could point at a replacement. The
+        descriptor stays owned by this lock: closing it would release the lock.
+        """
+        if self._fd is None:
+            raise RuntimeError("journal lock is not held")
+        return self._fd
+
 
 def journal_lock(path: str) -> JournalLock:
     """Return the re-entrant, cross-process lock for the journal at ``path``.

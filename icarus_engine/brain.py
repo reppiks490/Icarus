@@ -14,20 +14,20 @@ import os
 import errno
 import stat
 import threading
-import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from icarus_futures.journal import journal_lock
+
+from .authority import authority_guard
 from .champion_challenger import select_shadow_champion
 from .evidence_graph import build_evidence_graph
-from .authority import validate_authority_invariants
 
 SCHEMA_VERSION = "icarus-adaptive-brain-v1"
 _EVENT_SCHEMA = "icarus-brain-event-v1"
 _EVENT_LOCK = threading.Lock()
-_PROCESS_LOCK_TIMEOUT_SECONDS = 30.0
 
 AGENTS = (
     {
@@ -235,10 +235,11 @@ def _journal_path(base_dir: str | os.PathLike[str]) -> Path:
 def _event_semantic(body: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(body, Mapping):
         raise ValueError("brain event must be an object")
-    try:
-        validate_authority_invariants(body, context="brain event")
-    except ValueError as ex:
-        raise ValueError(f"brain event cannot authorize execution or production: {ex}") from ex
+    authority_guard(
+        body,
+        context="brain event",
+        prefix="brain event cannot authorize execution or production",
+    )
 
     kind = _text(body.get("kind"), "kind", 32, required=True).lower()
     status = _text(body.get("status", "observed"), "status", 32, required=True).lower()
@@ -323,10 +324,11 @@ def _event_id(semantic: Mapping[str, Any]) -> str:
 def _stored_event(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValueError("stored brain event must be an object")
-    try:
-        validate_authority_invariants(raw, context="stored brain event")
-    except ValueError as ex:
-        raise ValueError("stored brain event cannot authorize production or execution") from ex
+    authority_guard(
+        raw,
+        context="stored brain event",
+        prefix="stored brain event cannot authorize production or execution",
+    )
     semantic = _event_semantic(raw)
     event_id = _text(raw.get("id"), "id", 64, required=True)
     if event_id != _event_id(semantic):
@@ -392,47 +394,18 @@ def _open_journal_file(path: Path, mode: str):
 
 @contextmanager
 def _process_journal_lock(path: Path):
-    # Keep this sidecar permanently: unlinking it would let different processes
-    # lock different inodes for the same journal. Locks are for cooperative local
-    # writers; they do not establish crash-atomic appends or synchronized reads.
-    lock_path = path.with_name(path.name + ".lock")
-    with _open_journal_file(lock_path, "a+b") as lock:
+    # The futures journal lock owns the same permanent ``<journal>.lock`` sidecar
+    # this module used, and brings the in-process re-entrant lock, the
+    # cross-process OS lock and the bounded wait. Keep this module's stricter
+    # contract: re-verify the descriptor the lock is actually held on after
+    # acquisition, so a waiter that queued on an inode replaced in the meantime
+    # refuses before it touches history. The append path re-checks both files
+    # again before every read, write and fsync.
+    with journal_lock(str(path)) as lock:
+        lock_path = Path(lock.lock_path)
         descriptor = lock.fileno()
-        if os.name == "posix":
-            os.fchmod(descriptor, 0o600)
-        # Both primitives can lock an empty file (Windows byte ranges may
-        # extend beyond EOF), so no unlocked initialization write is needed.
-        if os.name == "nt":
-            import msvcrt
-        else:
-            import fcntl
-        deadline = time.monotonic() + _PROCESS_LOCK_TIMEOUT_SECONDS
-        while True:
-            try:
-                lock.seek(0)
-                if os.name == "nt":
-                    msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
-                else:
-                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError as error:
-                contention = error.errno == errno.EACCES if os.name == "nt" else error.errno in {
-                    errno.EAGAIN, errno.EWOULDBLOCK,
-                }
-                if not contention:
-                    raise
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("brain journal is busy") from error
-                time.sleep(min(0.025, max(0.0, deadline - time.monotonic())))
-        try:
-            _check_journal_file(lock_path, descriptor)
-            yield lock_path, descriptor
-        finally:
-            lock.seek(0)
-            if os.name == "nt":
-                msvcrt.locking(descriptor, msvcrt.LK_UNLCK, 1)
-            else:
-                fcntl.flock(descriptor, fcntl.LOCK_UN)
+        _check_journal_file(lock_path, descriptor)
+        yield lock_path, descriptor
 
 
 def record_brain_event(base_dir: str | os.PathLike[str], body: Mapping[str, Any]) -> dict[str, Any]:
