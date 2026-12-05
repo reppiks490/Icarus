@@ -36,7 +36,8 @@ The table lists every code commit through `08e14e46`. Commits after it are
 corrections to this document or the coordination records only;
 `git log 76cbd4fe..HEAD` and `git diff --stat 76cbd4fe..HEAD` are the exact
 current state. From base `76cbd4fe` through `08e14e46` the branch is **33
-files, +1,158/−216**, including the coordination records and this document. It
+files, +1,158/−216**, including the coordination records and this document;
+later record-only commits add documentation lines. It
 contains the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
 sites, the new regressions in `tests_engine/test_futures_execution.py` and
