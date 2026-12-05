@@ -1,7 +1,7 @@
 {
   "schema_version": "icarus-coordination-summary-v2",
   "session_id": "freebuff-20261201-data-worker-1",
-  "completed_at_utc": "2026-12-02T05:50:11Z",
+  "completed_at_utc": "2026-12-05T10:18:00Z",
   "result": "complete",
   "branch": "freebuff/icarus-data-readiness-audit",
   "publication_channel": "LOCAL_MIRROR_ONLY",
@@ -18,7 +18,10 @@
     "the only failure (test_common_unrelated_config_completion_does_not_discard_or_rebase_draft, a config-PUT revision conflict under full-run load) is green 3 of 3 in isolation and its file is untouched by the change",
     "commit a4d15d76 requires authority_guard's context and prefix and folds the lock cache into journal_lock: 1,118 passed, 3 skipped across every affected module",
     "commits 961390a6 and 13f074f9 validate the lock sidecar as a regular single-link file and refuse a symlinked or hard-linked journal, closing the hardlink-alias hole: 179 passed, 3 skipped, 21 subtests in the futures set, with both hardlink regressions running on Windows",
-    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md and the HANDOFF record were pushed unmerged on freebuff/icarus-data-readiness-audit; no pull request or merge"
+    "docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261205.md and the HANDOFF record were pushed unmerged on freebuff/icarus-data-readiness-audit; no pull request or merge",
+    "commit eea7dad7 closes the last two authority_guard wrappers in brain.py and replaces its private sidecar lock with icarus_futures.journal.journal_lock: 31/31 guard calls pass context and prefix; test_brain 79 passed and 8 skipped with the four-spawn timing case deselected, test_futures_execution 41 passed and 3 skipped",
+    "the codebuff-20261204-fabric-realization reservation was stale by its own canonical record: last event 2026-12-04T06:36:20Z against a 240-minute window, ACTIVE.md already reclaimable with no reserved targets, and collisions.json empty; PR #523 does not touch the guard or lock",
+    "JournalLock.fileno() lets brain.py re-verify the held sidecar descriptor after acquisition and before every read, write and fsync, so the regular-file, symlink, single-link, dev/ino and 0o600 checks are preserved"
   ],
   "residual_blockers": [
     "nine provider lanes BLOCKED_MISSING_CREDENTIAL (external)",
@@ -29,9 +32,9 @@
     "optional Playwright dashboard suite not executed because this machine has no Chromium binary",
     "bare plain-text TradingView alert() messages have no secret field and are private in /status/public; use source-IP allowlisting when exposed",
     "one Playwright dashboard test races the page's own autosave when the whole suite runs under heavy load; it is not green-in-full-suite reliable on this machine",
-    "icarus_engine/brain.py still holds two authority wrappers and its own sidecar lock, deferred while session codebuff-20261204-fabric-realization reserves that file"
+    "test_spawned_distinct_events_preserve_all_rows_and_history is timing-sensitive on this host: four concurrent spawns exceed the test's own 15 s parent-start wait, and the unmodified base 644cf1fa fails it identically"
   ],
-  "verified_at_utc": "2026-12-05T08:35:00Z",
+  "verified_at_utc": "2026-12-05T10:18:00Z",
   "audited_code_commit": "ea4a79d2cf32b4bc6c550420b73ef9cd300f6682",
   "documentation_package_commit": "a3742b29426aab23644b41f7b935c69f611ab555",
   "execution_authorized": false

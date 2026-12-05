@@ -1,7 +1,7 @@
 # ICARUS cross-process journal lock + authority guard — Codex stopping point (2026-12-05)
 
-Status: **complete for review, unmerged.** Six code/coordination commits, plus
-this document and its follow-up precision fixes, are on
+Status: **complete for review, unmerged.** The code and coordination commits
+below, plus this document and its follow-up precision fixes, are on
 `freebuff/icarus-data-readiness-audit` and pushed to `origin`; confirm landing
 with `git log origin/freebuff/icarus-data-readiness-audit`. Base `76cbd4fe`. No
 pull request was opened and nothing was merged.
@@ -28,17 +28,18 @@ coordination records, and what is deliberately deferred.
 | `5fdc9d06` | Write the 2026-12-05 Codex stopping point and hand off the branch | 3 files, +321/−2 |
 | `2d0c02e2` | Tighten the stopping point's evidence and handoff references | 1 file, +14/−8 |
 | `e28fe142` | Correct the stopping point's record counts and evidence wording | 2 files, +23/−14 |
+| `eea7dad7` | Use the shared journal lock in Brain and close its last guard wrappers | 3 files, +92/−54 |
 
-The table lists every commit through `e28fe142`. Commits after it are
+The table lists every code commit through `eea7dad7`. Commits after it are
 corrections to this document or the coordination records only;
 `git log 76cbd4fe..HEAD` and `git diff --stat 76cbd4fe..HEAD` are the exact
-current state. From base `76cbd4fe` through `e28fe142` the branch is **30
-files, +936/−161**; the six work commits alone are 28 files, +601/−160. It
+current state. From base `76cbd4fe` through `eea7dad7` the branch is **32
+files, +1,033/−215**, including the coordination records and this document. It
 contains the new machinery in `icarus_futures/journal.py` and
 `icarus_engine/authority.py`, the revised `icarus_engine/apex/store.py` call
-sites, the new regressions in `tests_engine/test_futures_execution.py`, the 19
-other modules whose duplicated authority wrappers were replaced, and the three
-coordination records.
+sites, the new regressions in `tests_engine/test_futures_execution.py` and
+`tests_engine/test_brain.py`, the 21 modules whose duplicated authority
+wrappers were replaced, and the four coordination records.
 
 ## 2. What changed
 
@@ -96,11 +97,23 @@ Modules converted (`apex/contracts` only re-exports the helper): `apex/{adapters
 `learning_fabric`, `market_universe`, `subsystem_connections`,
 `unified_intelligence`.
 
-**29 of 31.** The two remaining re-framing wrappers are in
-`icarus_engine/brain.py` (`_event_semantic`, `_stored_event`); that file is
-reserved by session `codebuff-20261204-fabric-realization` and its own sidecar
-lock is not a drop-in for `JournalLock` (it yields a descriptor that
-`_check_journal_file` re-verifies three times). See §6.
+**31 of 31.** Brain's `_event_semantic` and `_stored_event` joined in
+`eea7dad7`, after the `codebuff-20261204-fabric-realization` reservation was
+shown stale by its own canonical record. See §2.3 and §5.
+
+### 2.3 Brain takes the shared journal lock
+
+`icarus_engine/brain.py` no longer owns a sidecar lock. `_process_journal_lock`
+now delegates to `icarus_futures.journal.journal_lock`, so the on-disk sidecar
+is still the same permanent `brain_events.jsonl.lock` with the same
+`fcntl`/`msvcrt` primitives, but the implementation is shared. `JournalLock`
+gained `fileno()` so Brain can keep its stricter end of the contract: after
+acquisition it re-verifies the descriptor the lock is actually held on, and
+`record_brain_event` re-checks that descriptor and the journal beside every
+read, write and fsync. The regular-file, no-symlink, `st_nlink == 1`, dev/ino
+and `0o600` rules now come from the shared lock before Brain's checks run, so
+no check was dropped. The four-spawn timing case in `test_brain.py` is a
+pre-existing host-latency flake, isolated in §3.4.
 
 ## 3. Test evidence
 
@@ -134,14 +147,17 @@ run were live). That is a load effect, not a code timing change.
 | Every module touching the guard or the journal: `test_apex_*`, `test_ascendancy_*`, `test_intelligence_*`, `test_brain_sync`, `test_decision_trace`, `test_evidence_lab_sync`, `test_evolution_sync`, `test_federation_acceptance`, `test_learning_fabric`, `test_market_universe`, `test_subsystem_connections{,_api}`, `test_unified_intelligence`, `test_futures_execution`, `test_coordination_bus_records`, `test_discovery_registry*` | **1,118 passed, 3 skipped** in 315.44 s |
 | `test_futures_execution`, `test_decision_trace`, `test_ibkr_paper_venue`, `test_futures`, `test_futures_catalog`, `test_futures_contract_families`, `test_futures_fee_reconciliation` | **179 passed, 3 skipped, 21 subtests passed** in 22.55 s |
 | `test_futures_execution` + `test_decision_trace` | 52 passed, 3 skipped in 13.53 s |
+| `test_brain` minus the four-spawn timing case | **79 passed, 8 skipped** in 88.98 s |
+| `test_futures_execution` on the final journal code | **41 passed, 3 skipped** in 42.33 s |
 | `test_coordination_bus_records` | 6 passed |
 
 The 1,118-test run followed the guard-contract trim (`a4d15d76`); the two
 journal rows were run on the final journal code, committed as `961390a6` and
 `13f074f9`, so together they cover the final tree. `compileall` over
 `icarus_engine`, `icarus_futures`, `tests_engine` exits 0 on the final tree, and
-a static AST check confirms all 29 `authority_guard` calls pass `context` and
-`prefix`.
+a static AST check confirms all 31 `authority_guard` calls pass `context` and
+`prefix`. The `test_brain` and final `test_futures_execution` rows were run
+after `eea7dad7`, on the tree this document describes.
 
 The lock provably has teeth, measured on this host: with another process holding
 the sidecar an append waited **1.047 s**; with the OS lock disabled the same
@@ -174,6 +190,17 @@ append completed in **0.015 s**. The new regressions in
 - **The POSIX branch is unexecuted.** `flock`, `O_NOFOLLOW`/`ELOOP`, `fchmod`
   and the symlink/FIFO regressions cannot run on this Windows host.
 - No provider, network, broker or deployment path was exercised.
+
+### 3.4 Pre-existing four-spawn flake
+
+`test_spawned_distinct_events_preserve_all_rows_and_history` starts four
+processes at once, and each child waits only 15 s for the parent's start event.
+On this host a bare spawn costs 7–11 s, so the four-way case exceeds that wait
+under load. It is not caused by this slice: the unmodified base `644cf1fa` fails
+the same assertion in a detached worktree (`1 failed in 36.83 s`,
+`parent did not start journal writer`). The test and its 15 s wait were left
+untouched, exactly like the browser race in §4; the rest of `test_brain` is
+green.
 
 ## 4. The browser failure and its isolation proof
 
@@ -221,48 +248,44 @@ by `tests_engine/test_coordination_bus_records.py`:
   the focused evidence;
 - `coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json`
   — HANDOFF pointing at this document;
-- `coordination/bus/INDEX.json` lists all three, and the session summary
+- `coordination/bus/events/2026/12/20261205T101800Z-complete-brain-guard-and-lock.json`
+  — COMPLETE for the stale-reservation check and the Brain conversion;
+- `coordination/bus/INDEX.json` lists all four, and the session summary
   records the same evidence. Canonical publication still needs owner
   authorization.
 
 ## 6. Deferred, and why
 
-1. **`icarus_engine/brain.py` — two wrappers and its own sidecar lock.**
-   The file is reserved by `codebuff-20261204-fabric-realization`, and no record
-   on the local mirror shows that reservation cleared. Its
-   `_process_journal_lock` is also not a drop-in: it yields a descriptor that
-   `_check_journal_file` re-verifies (regular file, `st_nlink == 1`, dev/ino)
-   after the open, so replacing it with `JournalLock` today would weaken those
-   checks. Doing it properly needs a coordination note plus a verify hook, not a
-   blind swap.
-2. **`replay()` takes the exclusive write lock.** Startup-only today, but a
+1. **`replay()` takes the exclusive write lock.** Startup-only today, but a
    reader can block a writer for the 30 s deadline. A shared/POSIX read lock or
    a bounded retry would decouple them; the torn-tail path already tolerates a
    concurrent reader.
-3. **POSIX lock branch and the platform-skipped regressions.** Needs a Linux
+2. **POSIX lock branch and the platform-skipped regressions.** Needs a Linux
    (or macOS) run, ideally CI.
-4. **The browser test race in §4.** Left untouched: it is an unrelated
+3. **The browser test race in §4.** Left untouched: it is an unrelated
    acceptance test and changing it here would either mask a real regression or
    expand the slice.
+4. **The four-spawn wait in §3.4.** Left untouched for the same reason: the
+   unmodified base fails it identically, and changing its wait would be an
+   unrelated test-harness change.
 5. **Test-line redundancy.** The chain regression restates some invariants
    `replay()` already verifies; trimming is cosmetic and was not worth the churn.
-6. **`journal_lock` is public surface used by `Journal` and the tests.** Kept
-   public so maintenance tooling can serialize against a live journal; the
+6. **`journal_lock` is public surface used by `Journal`, `Brain` and the tests.**
+   Kept public so maintenance tooling can serialize against a live journal; the
    docstring no longer advertises callers that do not exist.
 
 ## 7. Next steps for Codex (ordered)
 
-1. Clear or honour the `brain.py` reservation, then convert `_event_semantic`
-   and `_stored_event` to `authority_guard` and replace `_process_journal_lock`
-   with a `JournalLock` that keeps brain's descriptor/verify checks. That closes
-   the last two wrappers and the one duplicated lock implementation.
-2. Run `tests_engine/test_futures_execution.py` on a POSIX host (or CI) so the
-   `flock`/`O_NOFOLLOW`/`fchmod` half and the symlink/FIFO regressions stop
-   being unverified.
-3. Decide whether `replay()` should share the lock instead of taking it
+1. Run `tests_engine/test_futures_execution.py` and `tests_engine/test_brain.py`
+   on a POSIX host (or CI) so the `flock`/`O_NOFOLLOW`/`fchmod` half, the
+   symlink/FIFO cases and the replaced-sidecar waiter regression stop being
+   unverified.
+2. Decide whether `replay()` should share the lock instead of taking it
    exclusively.
-4. Investigate the dashboard revision race separately — it is a real timing
+3. Investigate the dashboard revision race separately — it is a real timing
    assumption in an acceptance test even though it does not touch this slice.
+4. Give the four-spawn brain test a longer parent-start window, or start its
+   children serially, if it keeps flaking on a loaded host.
 5. Publish the coordination records to the canonical bus when the owner
    authorizes it; keep this mirror as evidence of what was sent.
 
@@ -280,6 +303,11 @@ PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
 PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
   .venv/Scripts/python.exe -m pytest tests_engine/test_futures_execution.py \
     tests_engine/test_decision_trace.py -o addopts='' -q
+
+# brain guard + shared lock, ≈90 s (one four-spawn case is host-latency flaky)
+PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
+  .venv/Scripts/python.exe -m pytest tests_engine/test_brain.py \
+    -k "not spawned_distinct" -o addopts='' -q
 
 # the same browser test alone (≈20–42 s)
 PYTHONTZPATH="$(pwd)/.venv/Lib/site-packages/tzdata/zoneinfo" \
