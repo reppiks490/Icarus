@@ -1,0 +1,1107 @@
+"""``icarus verify`` - verify this checkout in chunks and leave a receipt.
+
+Why this exists
+---------------
+The engine suite runs as one job with no deadline (``.github/workflows/test.yml``).
+A single hanging test therefore hides every later result, and the job that finally
+fails cannot say which part of the tree broke.  This runner cuts verification into
+named chunks, gives every chunk its own deadline, and writes one receipt that records
+exactly what ran, on which commit, for how long, and with which verdict.
+
+Design rules
+------------
+- Standard library only, no network, and no imports of the code under test: the
+  runner has to work in a bare checkout and must not be able to mask a failure it
+  is supposed to report.
+- One verdict owner per receipt.  Every chunk receipt carries its own digest; the
+  assembled receipt re-verifies those digests and refuses missing or unknown chunks,
+  so a partial CI run can never assemble into "verified".
+- Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
+  ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
+  wins), a pattern that matches nothing fails the plan, and the catch-all chunk
+  carries a ceiling so new tests are routed deliberately instead of silently piling
+  into one bucket.
+
+Commands
+--------
+    python -m icarus_engine.verify                  # every chunk, sequentially
+    python -m icarus_engine.verify --chunk apex     # one chunk, one receipt
+    python -m icarus_engine.verify --list-chunks    # the plan, as JSON
+    python -m icarus_engine.verify --coverage-audit # routing must be exact
+    python -m icarus_engine.verify --verify-docs    # SHAs cited by handoffs exist
+    python -m icarus_engine.verify --assemble receipts --out verify-receipt.json
+    python -m icarus_engine.verify --main-tip --branch-sha S --runs-json runs.json
+
+Exit codes: 0 verified, 1 verification failed, 2 the plan or configuration is wrong.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import platform
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Iterable, Sequence
+
+SCHEMA = "icarus-verify/1"
+DEFAULT_RECEIPT_DIR = ".verify"
+DEFAULT_OUT = "verify-receipt.json"
+TAIL_LINES = 60
+PYTHON = "{python}"
+TMP = "{tmp}"
+
+# The last chunk keeps every test file no other chunk claims.  New tests that fall
+# through to it are not a failure, but the ceiling makes the drift visible: raise it
+# with a comment (or add a pattern) when a test is routed here on purpose.
+CATCH_ALL_CEILING = 71
+CATCH_ALL = "core"
+
+PENDING_STATES = frozenset({"queued", "in_progress", "requested", "waiting", "pending"})
+
+
+@dataclass(frozen=True)
+class Command:
+    """One argv to run inside a chunk."""
+
+    label: str
+    argv: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """One independently timed and independently receipted unit of verification."""
+
+    name: str
+    description: str
+    timeout_s: int
+    patterns: tuple[str, ...] = ()
+    commands: tuple[Command, ...] = ()
+    needs_install: bool = False
+    fetch_depth: int = 1
+    optional: bool = False
+    kind: str = "commands"
+
+    def test_commands(self, files: Sequence[str]) -> tuple[Command, ...]:
+        if self.kind != "pytest":
+            return self.commands
+        return (Command("pytest", (PYTHON, "-m", "pytest", *files)),)
+
+
+CHUNKS: tuple[Chunk, ...] = (
+    Chunk(
+        name="integrity",
+        description="source integrity gate (13 error rules, ratcheted warnings)",
+        timeout_s=600,
+        optional=True,
+        commands=(
+            Command(
+                "source-integrity",
+                (PYTHON, "-m", "icarus_engine.source_integrity", "--check"),
+            ),
+        ),
+    ),
+    Chunk(
+        name="handoffs",
+        description="commit SHAs cited by agent handoffs exist in this repository",
+        timeout_s=300,
+        fetch_depth=0,
+        optional=True,
+        commands=(Command("verify-docs", (PYTHON, "-m", "icarus_engine.verify", "--verify-docs")),),
+    ),
+    Chunk(
+        name="contracts",
+        description="plant setup, control surfaces, doctor and mobile gateway entry points",
+        timeout_s=900,
+        needs_install=True,
+        commands=(
+            Command("plant-setup", (PYTHON, "-m", "icarus_plant", "--root", TMP, "setup")),
+            Command("control-help", ("icarus-control", "--help")),
+            Command("mobile-gateway-help", ("icarus-mobile-gateway", "--help")),
+            Command("doctor-json", (PYTHON, "-m", "icarus_engine.cli", "doctor", "--json")),
+        ),
+    ),
+    Chunk(
+        name="apex",
+        description="APEX perception and theory kernel",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_apex_*.py",),
+    ),
+    Chunk(
+        name="ascendancy",
+        description="ASCENDANCY foundry, genome, evaluator and governor",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_ascendancy_*.py",),
+    ),
+    Chunk(
+        name="omnivision",
+        description="OMNIVISION admissibility and stage contracts",
+        timeout_s=1200,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_omnivision_*.py",),
+    ),
+    Chunk(
+        name="intelligence",
+        description="intelligence fabric, delivery, gateway and command plane",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_intelligence_*.py",),
+    ),
+    Chunk(
+        name="workspace",
+        description="workspace API, panels, jobs, charts and paper workspaces",
+        timeout_s=2400,
+        needs_install=True,
+        kind="pytest",
+        patterns=(
+            "tests_engine/test_workspace_*.py",
+            "tests_engine/test_paper_workspace*.py",
+        ),
+    ),
+    Chunk(
+        name="discovery",
+        description="discovery registry contracts, importers and receipts",
+        timeout_s=900,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_discovery_registry_*.py",),
+    ),
+    Chunk(
+        name="futures",
+        description="futures catalog, contract families, execution and fees",
+        timeout_s=1200,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_futures*.py",),
+    ),
+    Chunk(
+        name="world",
+        description="world state, assets and cinema",
+        timeout_s=900,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_world_*.py",),
+    ),
+    Chunk(
+        name="research",
+        description="research gate, attempts and brain sync",
+        timeout_s=900,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_research*.py",),
+    ),
+    Chunk(
+        name="omnigenesis",
+        description="OMNIGENESIS constellation, campaign and observatory",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_omnigenesis_*.py",),
+    ),
+    Chunk(
+        name="external",
+        description="external framework adapters and research rehearsals",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_external_*.py",),
+    ),
+    Chunk(
+        name="engine",
+        description="brain, corpus, providers, feeds, sources and backtests",
+        timeout_s=2400,
+        needs_install=True,
+        kind="pytest",
+        patterns=(
+            "tests_engine/test_brain*.py",
+            "tests_engine/test_corpus*.py",
+            "tests_engine/test_provider*.py",
+            "tests_engine/test_data*.py",
+            "tests_engine/test_market*.py",
+            "tests_engine/test_source_*.py",
+            "tests_engine/test_native_*.py",
+            "tests_engine/test_temporal_integrity.py",
+            "tests_engine/test_evidence*.py",
+            "tests_engine/test_federation*.py",
+            "tests_engine/test_live_*.py",
+            "tests_engine/test_historical_trade_admission.py",
+            "tests_engine/test_history_source_consistency.py",
+            "tests_engine/test_bar*.py",
+            "tests_engine/test_backtest*.py",
+            "tests_engine/test_integrity.py",
+            "tests_engine/test_unified_intelligence.py",
+            "tests_engine/test_system_index.py",
+            "tests_engine/test_cross_repo_federation.py",
+            "tests/test_provider_corpus_intake.py",
+        ),
+    ),
+    Chunk(
+        name="runtime",
+        description="plant, doctor, execution controls, restarts, mobile and performance",
+        timeout_s=2400,
+        needs_install=True,
+        kind="pytest",
+        patterns=(
+            "tests_engine/test_plant.py",
+            "tests_engine/test_doctor.py",
+            "tests_engine/test_execution*.py",
+            "tests_engine/test_access_control.py",
+            "tests_engine/test_portfolio_risk.py",
+            "tests_engine/test_restart*.py",
+            "tests_engine/test_runtime_*.py",
+            "tests_engine/test_status_public.py",
+            "tests_engine/test_mobile_*.py",
+            "tests_engine/test_phone_*.py",
+            "tests_engine/test_control_plane.py",
+            "tests_engine/test_orchestration.py",
+            "tests_engine/test_engine.py",
+            "tests_engine/test_engine_control.py",
+            "tests_engine/test_agent.py",
+            "tests_engine/test_metrics*.py",
+            "tests_engine/test_latency*.py",
+            "tests_engine/test_learning_fabric.py",
+            "tests_engine/test_model_log.py",
+            "tests_engine/test_deep_learning_challenger.py",
+            "tests_engine/test_champion_challenger.py",
+            "tests_engine/test_candidate_qualification.py",
+            "tests_engine/test_operator_qualification.py",
+            "tests_engine/test_qualification_*.py",
+            "tests_engine/test_performance_*.py",
+            "tests_engine/test_slots_*.py",
+            "tests_engine/test_xgb_slot1.py",
+            "tests_engine/test_yahoo_*.py",
+            "tests_engine/test_schwab_guard.py",
+            "tests_engine/test_ibkr_paper_venue.py",
+            "tests_engine/test_trainers.py",
+            "tests_engine/test_as_is_launcher.py",
+            "tests_engine/test_windows_background.py",
+            "tests_engine/test_start*.py",
+            "tests_engine/test_shadow_*.py",
+            "tests_engine/test_intuition_omega.py",
+        ),
+    ),
+    Chunk(
+        name=CATCH_ALL,
+        description="everything no other chunk claims (ceiling makes new tests visible)",
+        timeout_s=2400,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_*.py",),
+    ),
+)
+
+CHUNKS_BY_NAME = {chunk.name: chunk for chunk in CHUNKS}
+
+# Do not delete: asserted by the routing audit and quoted in the failure message.
+TEST_ROOTS = ("tests_engine", "tests")
+
+# Test modules this plan deliberately does not run, each with the owner that does.
+# They are listed, not silently skipped: ``--coverage-audit`` prints this table, so an
+# exclusion is a decision on the record rather than a file that quietly stopped being
+# tested.  Everything else under the test roots must be claimed by a chunk.
+EXCLUDED_TEST_FILES: dict[str, str] = {
+    "tests/test_catalog_registry_ingest.py": "catalog-registry-refresh.yml",
+    "tests/test_github_native_provider_credentials.py": "provider-exhaustive-collection.yml",
+    "tests/test_provider_exhaustive_collection.py": "provider-exhaustive-collection.yml",
+    "tests/test_provider_archive.py": "no CI owner; run by hand",
+    "tests/test_shadow_broker.py": "no CI owner; run by hand",
+}
+
+
+# --------------------------------------------------------------------------- plan
+
+
+def discover_test_files(root: Path) -> list[str]:
+    """Every test module the plan must route, as POSIX paths relative to ``root``."""
+    found: list[str] = []
+    for base in TEST_ROOTS:
+        directory = root / base
+        if not directory.is_dir():
+            continue
+        found.extend(
+            path.relative_to(root).as_posix()
+            for path in sorted(directory.glob("test_*.py"))
+            if path.relative_to(root).as_posix() not in EXCLUDED_TEST_FILES
+        )
+    return found
+
+
+def route(chunks: Sequence[Chunk], files: Iterable[str]) -> dict[str, list[str]]:
+    """Assign each file to the first chunk whose patterns match it."""
+    routed: dict[str, list[str]] = {chunk.name: [] for chunk in chunks}
+    for name in sorted(files):
+        for chunk in chunks:
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in chunk.patterns):
+                routed[chunk.name].append(name)
+                break
+    return routed
+
+
+def audit_routing(
+    chunks: Sequence[Chunk],
+    files: Iterable[str],
+    root: Path,
+    ceiling: int = CATCH_ALL_CEILING,
+) -> list[str]:
+    """Return every reason the declared routing does not match the tree.
+
+    Fails on a pattern that matches nothing (a typo silently shrinking a chunk) and
+    on a catch-all that grew past its ceiling (a new test routed by accident).
+    """
+    files = sorted(files)
+    problems: list[str] = []
+    for chunk in chunks:
+        for pattern in chunk.patterns:
+            if not any(fnmatch.fnmatchcase(name, pattern) for name in files):
+                problems.append(f"pattern {pattern!r} in chunk {chunk.name!r} matches no file")
+    routed = route(chunks, files)
+    unclaimed = [name for name in files if not any(name in names for names in routed.values())]
+    for name in unclaimed:
+        problems.append(f"{name} is not claimed by any chunk")
+    catch_all = routed.get(CATCH_ALL, [])
+    if ceiling and len(catch_all) > ceiling:
+        problems.append(
+            f"chunk {CATCH_ALL!r} holds {len(catch_all)} files, above its ceiling of {ceiling}: "
+            "route the new test with a pattern, or raise CATCH_ALL_CEILING with a comment"
+        )
+    return problems
+
+
+def matrix(chunks: Sequence[Chunk], root: Path) -> dict[str, list[dict[str, Any]]]:
+    """The GitHub Actions matrix: one entry per chunk, with its own deadlines."""
+    files = discover_test_files(root)
+    routed = route(chunks, files)
+    include = []
+    for chunk in chunks:
+        include.append(
+            {
+                "name": chunk.name,
+                "description": chunk.description,
+                "timeout_minutes": max(1, chunk.timeout_s // 60),
+                # The job deadline is deliberately larger than the step deadline so a
+                # timed-out chunk still uploads its receipt before the job is cancelled.
+                "job_timeout_minutes": max(2, chunk.timeout_s // 60 + 6),
+                "needs_install": chunk.needs_install,
+                "fetch_depth": chunk.fetch_depth,
+                "file_count": len(routed.get(chunk.name, [])),
+            }
+        )
+    return {"include": include}
+
+
+# ---------------------------------------------------------------------- receipts
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def digest_of(payload: dict[str, Any]) -> str:
+    """sha256 over the canonical payload, excluding the digest itself."""
+    body = {key: value for key, value in payload.items() if key != "digest"}
+    blob = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "sha256:" + hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def receipt_path(directory: Path, chunk: str) -> Path:
+    return directory / f"receipt-{chunk}.json"
+
+
+def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
+    payload = dict(payload)
+    payload["digest"] = digest_of(payload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return payload
+
+
+def read_receipt(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------------- shell
+
+
+def _git(root: Path, *args: str) -> str | None:
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip()
+
+
+def git_state(root: Path) -> dict[str, Any]:
+    """What was actually verified: the checked-out commit, never the event payload."""
+    commit = _git(root, "rev-parse", "HEAD")
+    ref = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+    status = _git(root, "status", "--porcelain")
+    return {
+        "commit": commit,
+        "ref": None if ref in (None, "HEAD") else ref,
+        "dirty": bool(status),
+        "github_sha": os.environ.get("GITHUB_SHA") or None,
+    }
+
+
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Best effort: kill the command and anything it started."""
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+            capture_output=True,
+            check=False,
+        )
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        return
+    try:
+        os.killpg(os.getpgid(proc.pid), 9)
+    except (OSError, ProcessLookupError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+@dataclass
+class ExecResult:
+    exit_code: int | None
+    timed_out: bool
+    duration_s: float
+    output_tail: str
+    output_sha256: str
+    output_lines: int
+
+
+def execute(argv: Sequence[str], cwd: Path, timeout_s: float, echo: bool = True) -> ExecResult:
+    """Run one command, streaming its output, with a hard deadline.
+
+    ``exit_code`` is None when the deadline fired.  Output is merged into one stream so
+    the receipt's tail preserves the order the command produced it in.
+    """
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    env.setdefault("PYTHONUNBUFFERED", "1")
+    creationflags = 0
+    if os.name == "nt":
+        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    started = time.monotonic()
+    try:
+        proc = subprocess.Popen(
+            list(argv),
+            cwd=str(cwd),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            start_new_session=(os.name != "nt"),
+            creationflags=creationflags,
+        )
+    except OSError as exc:
+        return ExecResult(None, False, 0.0, f"could not start {argv[0]!r}: {exc}", "", 0)
+
+    lines: queue.Queue[str | None] = queue.Queue()
+
+    def pump() -> None:
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                lines.put(line)
+        finally:
+            lines.put(None)
+
+    threading.Thread(target=pump, daemon=True).start()
+    deadline = started + max(0.1, timeout_s)
+    tail: list[str] = []
+    hasher = hashlib.sha256()
+    count = 0
+    timed_out = False
+    finished = False
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            timed_out = True
+            break
+        try:
+            item = lines.get(timeout=min(remaining, 0.5))
+        except queue.Empty:
+            continue
+        if item is None:
+            finished = True
+            break
+        hasher.update(item.encode("utf-8", "replace"))
+        count += 1
+        tail.append(item.rstrip("\r\n"))
+        del tail[:-TAIL_LINES]
+        if echo:
+            sys.stdout.write(item)
+            sys.stdout.flush()
+
+    if timed_out:
+        _kill_tree(proc)
+        drain_deadline = time.monotonic() + 2.0
+        while time.monotonic() < drain_deadline:
+            try:
+                item = lines.get(timeout=0.1)
+            except queue.Empty:
+                break
+            if item is None:
+                break
+            hasher.update(item.encode("utf-8", "replace"))
+            count += 1
+            tail.append(item.rstrip("\r\n"))
+            del tail[:-TAIL_LINES]
+            if echo:
+                sys.stdout.write(item)
+                sys.stdout.flush()
+
+    try:
+        exit_code = proc.wait(timeout=10 if finished else 1)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        exit_code = None
+    if exit_code is None:
+        timed_out = True
+    duration = round(time.monotonic() - started, 3)
+    return ExecResult(
+        exit_code=exit_code,
+        timed_out=timed_out,
+        duration_s=duration,
+        output_tail="\n".join(tail),
+        output_sha256="sha256:" + hasher.hexdigest(),
+        output_lines=count,
+    )
+
+
+# ---------------------------------------------------------------------- chunking
+
+
+def _preflight(chunk: Chunk, root: Path) -> str | None:
+    """Return a skip reason, or None when the chunk can run."""
+    if chunk.name == "integrity" and not (root / "icarus_engine" / "source_integrity.py").is_file():
+        return (
+            "icarus_engine/source_integrity.py is not in this commit "
+            "(it lands with PR #525); the chunk runs as soon as it is merged"
+        )
+    if chunk.name == "handoffs":
+        if shutil.which("git") is None:
+            return "git is not installed, so cited commits cannot be checked"
+        shallow = _git(root, "rev-parse", "--is-shallow-repository")
+        if shallow == "true":
+            return "shallow clone: cited commits are absent, so the claims cannot be checked"
+    return None
+
+
+def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
+    return tuple(tmp_dir if part == TMP else sys.executable if part == PYTHON else part for part in argv)
+
+
+def run_chunk(
+    chunk: Chunk,
+    root: Path,
+    receipt_dir: Path,
+    *,
+    files: Sequence[str] | None = None,
+    echo: bool = True,
+) -> dict[str, Any]:
+    """Run one chunk, write its receipt, and return it."""
+    state = git_state(root)
+    started = _now()
+    started_clock = time.monotonic()
+    routed = files if files is not None else route(CHUNKS, discover_test_files(root)).get(chunk.name, [])
+    payload: dict[str, Any] = {
+        "schema": SCHEMA,
+        "chunk": chunk.name,
+        "description": chunk.description,
+        "optional": chunk.optional,
+        "commit": state["commit"],
+        "ref": state["ref"],
+        "dirty": state["dirty"],
+        "github_sha": state["github_sha"],
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "started_at": started,
+        "budget_s": chunk.timeout_s,
+        "files": list(routed),
+        "commands": [],
+        "status": "passed",
+        "exit_code": 0,
+        "duration_s": 0.0,
+        "skip_reason": None,
+        "tmp_dir": None,
+    }
+
+    skip = _preflight(chunk, root)
+    if skip is not None:
+        payload.update(
+            status="skipped",
+            exit_code=0,
+            skip_reason=skip,
+            finished_at=_now(),
+            duration_s=round(time.monotonic() - started_clock, 3),
+        )
+        return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
+
+    tmp_dir = tempfile.mkdtemp(prefix="icarus-verify-")
+    payload["tmp_dir"] = tmp_dir
+    deadline = started_clock + chunk.timeout_s
+    failed = False
+    timed_out = False
+    exit_code = 0
+    try:
+        for command in chunk.test_commands(list(routed)):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                payload["commands"].append(
+                    {
+                        "label": command.label,
+                        "argv": list(_substitute(command.argv, tmp_dir)),
+                        "status": "skipped",
+                        "exit_code": None,
+                        "duration_s": 0.0,
+                        "note": "chunk budget exhausted before this command started",
+                    }
+                )
+                failed = True
+                continue
+            argv = _substitute(command.argv, tmp_dir)
+            result = execute(argv, root, remaining, echo=echo)
+            status = "passed"
+            if result.timed_out:
+                status, timed_out, failed, exit_code = "timeout", True, True, None
+            elif result.exit_code != 0:
+                status, failed, exit_code = "failed", True, result.exit_code
+            payload["commands"].append(
+                {
+                    "label": command.label,
+                    "argv": list(argv),
+                    "status": status,
+                    "exit_code": result.exit_code,
+                    "duration_s": result.duration_s,
+                    "output_lines": result.output_lines,
+                    "output_sha256": result.output_sha256,
+                    "output_tail": result.output_tail,
+                }
+            )
+            if result.timed_out or result.exit_code != 0:
+                # Order matters: report the first failing command, not the last one.
+                break
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    if timed_out:
+        payload["status"] = "timeout"
+    elif failed:
+        payload["status"] = "failed"
+    payload["exit_code"] = exit_code
+    payload["finished_at"] = _now()
+    payload["duration_s"] = round(time.monotonic() - started_clock, 3)
+    receipt = write_receipt(receipt_path(receipt_dir, chunk.name), payload)
+    return receipt
+
+
+# ---------------------------------------------------------------------- assembly
+
+
+def assemble(
+    receipt_dir: Path,
+    out_path: Path | None = None,
+    *,
+    chunks: Sequence[Chunk] = CHUNKS,
+    summary_path: Path | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Verify every part receipt and fold them into one verdict.
+
+    Missing, unknown, tampered or failed chunks all fail the assembly: a partial run
+    must never look like a verified tree.
+    """
+    expected = [chunk.name for chunk in chunks]
+    optional = {chunk.name for chunk in chunks if chunk.optional}
+    parts: dict[str, dict[str, Any]] = {}
+    problems: list[str] = []
+    for name in expected:
+        path = receipt_path(receipt_dir, name)
+        if not path.is_file():
+            problems.append(f"chunk {name!r} produced no receipt")
+            continue
+        try:
+            part = read_receipt(path)
+        except (OSError, ValueError) as exc:
+            problems.append(f"chunk {name!r} receipt is unreadable: {exc}")
+            continue
+        if part.get("chunk") != name:
+            problems.append(f"{path.name} says it is chunk {part.get('chunk')!r}, expected {name!r}")
+            continue
+        if part.get("digest") != digest_of(part):
+            problems.append(f"chunk {name!r} receipt digest does not match its content")
+            continue
+        parts[name] = part
+
+    unknown = sorted(
+        path.stem[len("receipt-"):]
+        for path in receipt_dir.glob("receipt-*.json")
+        if path.stem[len("receipt-"):] not in expected
+    )
+    for name in unknown:
+        problems.append(f"receipt for unknown chunk {name!r} is present")
+
+    failed = [
+        name
+        for name, part in parts.items()
+        if part.get("status") not in ("passed", "skipped")
+    ]
+    skipped = [name for name, part in parts.items() if part.get("status") == "skipped"]
+    unexpected_skips = [name for name in skipped if name not in optional]
+    for name in failed:
+        problems.append(f"chunk {name!r} ended {parts[name].get('status')}")
+    for name in unexpected_skips:
+        problems.append(f"non-optional chunk {name!r} skipped")
+
+    verdict_passed = not problems
+    assembled: dict[str, Any] = {
+        "schema": SCHEMA,
+        "generated_at": _now(),
+        "commit": next((part.get("commit") for part in parts.values() if part.get("commit")), None),
+        "ref": next((part.get("ref") for part in parts.values() if part.get("ref")), None),
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "chunks": [
+            {
+                "chunk": name,
+                "status": parts[name].get("status"),
+                "exit_code": parts[name].get("exit_code"),
+                "duration_s": parts[name].get("duration_s"),
+                "budget_s": parts[name].get("budget_s"),
+                "files": len(parts[name].get("files") or []),
+                "digest": parts[name].get("digest"),
+            }
+            for name in expected
+            if name in parts
+        ],
+        "verdict": {
+            "passed": verdict_passed,
+            "failed_chunks": failed,
+            "skipped_chunks": skipped,
+            "problems": problems,
+        },
+    }
+    assembled["digest"] = digest_of(assembled)
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(assembled, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if summary_path is not None:
+        write_summary(summary_path, assembled)
+    return (0 if verdict_passed else 1), assembled
+
+
+def write_summary(path: Path, assembled: dict[str, Any]) -> None:
+    """GitHub step summary: the one page a reviewer reads before merging."""
+    verdict = assembled["verdict"]
+    lines = [
+        f"## icarus verify: {'verified' if verdict['passed'] else 'NOT verified'}",
+        "",
+        f"Commit `{assembled.get('commit') or 'unknown'}` · Python {assembled.get('python')} · "
+        f"{len(assembled['chunks'])} chunks",
+        "",
+        "| chunk | status | exit | duration | files |",
+        "|---|---|---|---|---|",
+    ]
+    for row in assembled["chunks"]:
+        duration = row.get("duration_s") or 0
+        lines.append(
+            f"| {row['chunk']} | {row['status']} | {row.get('exit_code')} | "
+            f"{duration:.1f}s | {row.get('files')} |"
+        )
+    if verdict["problems"]:
+        lines.extend(["", "### Problems", ""])
+        lines.extend(f"- {problem}" for problem in verdict["problems"])
+    if verdict["skipped_chunks"]:
+        lines.extend(["", "### Skipped", ""])
+        lines.extend(f"- {name}" for name in verdict["skipped_chunks"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
+# -------------------------------------------------------------------- main tip
+
+
+def check_main_tip(branch_sha: str, runs: Any) -> tuple[str, list[str]]:
+    """Decide whether the current main tip carries a successful verify run.
+
+    ``runs`` is the workflow-runs API payload (or its ``workflow_runs`` list).  A run
+    that is still queued or running is not an alarm: the tip is being verified right
+    now.  Anything else without a successful completed run on that exact commit is.
+    """
+    if isinstance(runs, dict):
+        runs = runs.get("workflow_runs", [])
+    if not isinstance(runs, list):
+        return "failed", ["the workflow-runs payload is not a list"]
+    branch_sha = (branch_sha or "").strip().lower()
+    if not branch_sha:
+        return "failed", ["no branch tip SHA was provided"]
+    candidates = [run for run in runs if str(run.get("head_sha", "")).lower() == branch_sha]
+    if not candidates:
+        newest = ""
+        if runs:
+            newest = f"; the newest recorded run is on {str(runs[0].get('head_sha'))[:8]}"
+        return "missing", [f"main tip {branch_sha[:8]} has no verify run at all{newest}"]
+    completed = [run for run in candidates if run.get("status") == "completed"]
+    for run in completed:
+        if run.get("conclusion") == "success":
+            return "verified", []
+    if not completed and any(run.get("status") in PENDING_STATES for run in candidates):
+        return "pending", []
+    conclusions = ", ".join(
+        f"{run.get('status')}/{run.get('conclusion')}" for run in (completed or candidates)
+    )
+    return "failed", [f"main tip {branch_sha[:8]} has no successful verify run ({conclusions})"]
+
+
+# ---------------------------------------------------------------- handoff claims
+
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_FULL_SHA = re.compile(r"\b([0-9a-f]{40})\b")
+_SHORT_SHA = re.compile(r"\b([0-9a-f]{8,39})\b")
+_OTHER_REPO = re.compile(r"\breppiks490/([A-Za-z0-9._-]+)\b")
+_FILE_MARKER = re.compile(r"<!--\s*verify-docs:\s*historical\s*-->")
+_LINE_MARKERS = ("historical", "superseded", "pre-rebase", "pre_rebase", "rolled back")
+
+
+def _claimed_shas(line: str) -> list[str]:
+    """Commit-SHA-shaped tokens a line claims: backticked shorts, any full SHA."""
+    claims = []
+    for span in _CODE_SPAN.findall(line):
+        claims.extend(_SHORT_SHA.findall(span.lower()))
+    claims.extend(_FULL_SHA.findall(line.lower()))
+    seen: list[str] = []
+    for sha in claims:
+        if sha not in seen:
+            seen.append(sha)
+    return seen
+
+
+def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[int, list[str]]:
+    """Check that commits cited by handoffs exist in this repository.
+
+    Scope is deliberately narrow: only SHAs in code spans (short) or full 40-character
+    SHAs anywhere are claims, so prose numbers and table cells are not mistaken for
+    commits.  A file marked ``<!-- verify-docs: historical -->``, a line that says
+    historical/superseded/pre-rebase, and a line naming another ``reppiks490``
+    repository are exempt: a claim about another repository is not a claim about this
+    one, and a deliberately archived head is not a live one.
+    """
+    if shutil.which("git") is None:
+        return 0, ["skipped: git is not installed"]
+    shallow = _git(root, "rev-parse", "--is-shallow-repository")
+    if shallow == "true":
+        return 0, ["skipped: shallow clone, cited commits are absent from this checkout"]
+
+    problems: list[str] = []
+    checked = 0
+    skipped_files = 0
+    for relative in paths:
+        directory = root / relative
+        files = sorted(directory.glob("*.md")) if directory.is_dir() else [directory]
+        for path in files:
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            label = path.relative_to(root).as_posix()
+            if _FILE_MARKER.search(text):
+                skipped_files += 1
+                if echo:
+                    print(f"{label}: historical, not checked")
+                continue
+            exempt_lines = 0
+            for number, line in enumerate(text.splitlines(), 1):
+                lowered = line.lower()
+                if any(marker in lowered for marker in _LINE_MARKERS):
+                    exempt_lines += 1
+                    continue
+                other = [repo for repo in _OTHER_REPO.findall(line) if repo != "Icarus"]
+                if other:
+                    exempt_lines += 1
+                    continue
+                for sha in _claimed_shas(line):
+                    checked += 1
+                    if _git(root, "cat-file", "-e", sha) is None:
+                        problems.append(
+                            f"{label}:{number} cites {sha}, which is not an object in this repository"
+                        )
+            if echo:
+                suffix = f", {exempt_lines} historical line(s)" if exempt_lines else ""
+                print(f"{label}: checked{suffix}")
+    if echo:
+        print(f"{checked} commit claim(s) checked in {len(paths)} path(s)")
+        if skipped_files:
+            print(f"{skipped_files} file(s) marked historical")
+    return (0 if not problems else 1), problems
+
+
+# ------------------------------------------------------------------------ entry
+
+
+def _print_plan(chunks: Sequence[Chunk], root: Path) -> None:
+    routed = route(chunks, discover_test_files(root))
+    for chunk in chunks:
+        files = routed.get(chunk.name, [])
+        print(
+            f"{chunk.name:12s} {chunk.timeout_s // 60:3d}min {len(files):3d} file(s)  "
+            f"{chunk.description}"
+        )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="icarus verify",
+        description="Verify this checkout in chunks with per-chunk deadlines and a receipt.",
+    )
+    parser.add_argument("--root", default=".", help="repository root (default: the current directory)")
+    parser.add_argument("--chunk", action="append", default=[], help="run only this chunk (repeatable)")
+    parser.add_argument("--receipt-dir", default=DEFAULT_RECEIPT_DIR, help="where part receipts are written")
+    parser.add_argument("--list-chunks", action="store_true", help="print the plan as JSON and exit")
+    parser.add_argument("--github-matrix", action="store_true", help="print the Actions matrix line and exit")
+    parser.add_argument("--coverage-audit", action="store_true", help="fail if test routing is not exact")
+    parser.add_argument("--verify-docs", action="store_true", help="check commit SHAs cited by handoffs")
+    parser.add_argument("--docs-path", action="append", default=[], help="docs directory or file to check")
+    parser.add_argument("--assemble", default=None, metavar="DIR", help="fold DIR's part receipts into one verdict")
+    parser.add_argument("--out", default=DEFAULT_OUT, help="assembled receipt path")
+    parser.add_argument("--summary", default=None, help="append a Markdown summary here (GitHub step summary)")
+    parser.add_argument("--main-tip", action="store_true", help="require a successful verify run on a tip")
+    parser.add_argument("--branch-sha", default=None, help="tip SHA for --main-tip")
+    parser.add_argument("--runs-json", default=None, help="workflow-runs API payload for --main-tip")
+    parser.add_argument("--quiet", action="store_true", help="do not echo command output")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    root = Path(args.root).resolve()
+    if not (root / "icarus_engine").is_dir():
+        print(f"not an Icarus checkout: {root}", file=sys.stderr)
+        return 2
+
+    if args.main_tip:
+        if not args.branch_sha:
+            print("--main-tip needs --branch-sha", file=sys.stderr)
+            return 2
+        if not args.runs_json:
+            print("--main-tip needs --runs-json", file=sys.stderr)
+            return 2
+        try:
+            runs = json.loads(Path(args.runs_json).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"could not read {args.runs_json}: {exc}", file=sys.stderr)
+            return 2
+        state, problems = check_main_tip(args.branch_sha, runs)
+        if state == "verified":
+            print(f"main tip {args.branch_sha[:8]} is verified by a successful verify run")
+            return 0
+        if state == "pending":
+            print(f"main tip {args.branch_sha[:8]} has a verify run in progress; not an alarm")
+            return 0
+        for problem in problems:
+            print(f"main tip: {problem}", file=sys.stderr)
+        print(
+            "Push a commit that runs verify.yml on main, or dispatch it with --ref main.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if args.coverage_audit:
+        problems = audit_routing(CHUNKS, discover_test_files(root), root)
+        for problem in problems:
+            print(f"routing: {problem}", file=sys.stderr)
+        if problems:
+            return 2
+        print(f"routing: {len(discover_test_files(root))} test files, every one claimed exactly once")
+        for name, owner in sorted(EXCLUDED_TEST_FILES.items()):
+            print(f"routing: excluded {name} ({owner})")
+        return 0
+
+    if args.list_chunks:
+        print(json.dumps(matrix(CHUNKS, root), indent=2, sort_keys=True))
+        return 0
+
+    if args.github_matrix:
+        print("chunks=" + json.dumps(matrix(CHUNKS, root), separators=(",", ":")))
+        return 0
+
+    if args.verify_docs:
+        paths = args.docs_path or ["docs/agent-handoffs"]
+        code, problems = verify_docs(root, paths, echo=not args.quiet)
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return code
+
+    if args.assemble:
+        out = Path(args.out)
+        summary = Path(args.summary) if args.summary else None
+        code, assembled = assemble(Path(args.assemble), out, summary_path=summary)
+        verdict = assembled["verdict"]
+        print(
+            f"verify: {'verified' if verdict['passed'] else 'NOT verified'} "
+            f"({len(assembled['chunks'])} chunk(s), {len(verdict['problems'])} problem(s))"
+        )
+        for problem in verdict["problems"]:
+            print(f"  {problem}", file=sys.stderr)
+        return code
+
+    names = args.chunk or [chunk.name for chunk in CHUNKS]
+    unknown = [name for name in names if name not in CHUNKS_BY_NAME]
+    if unknown:
+        print(f"unknown chunk(s): {', '.join(unknown)}", file=sys.stderr)
+        print(f"known: {', '.join(CHUNKS_BY_NAME)}", file=sys.stderr)
+        return 2
+
+    receipt_dir = Path(args.receipt_dir)
+    failed: list[str] = []
+    for name in names:
+        chunk = CHUNKS_BY_NAME[name]
+        print(f"== {chunk.name}: {chunk.description} (budget {chunk.timeout_s // 60}m)")
+        receipt = run_chunk(chunk, root, receipt_dir, echo=not args.quiet)
+        status = receipt["status"]
+        detail = receipt.get("skip_reason") or f"{receipt['duration_s']:.1f}s"
+        print(f"== {chunk.name}: {status} - {detail}")
+        if status not in ("passed", "skipped"):
+            failed.append(chunk.name)
+
+    if len(names) == len(CHUNKS) and not args.chunk:
+        # A local full run gets the same folded verdict CI consumes.
+        code, assembled = assemble(receipt_dir, Path(args.out))
+        print(f"== receipt: {args.out} ({'verified' if assembled['verdict']['passed'] else 'NOT verified'})")
+        return code
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -350,7 +350,18 @@ def cmd_parity(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    """Forward to icarus_engine.verify: `icarus-engine verify` and `icarus-verify` share one parser."""
+    from . import verify
+    return verify.main(list(args.arguments))
+
 def main(argv: Optional[list] = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "verify":
+        # argparse's REMAINDER does not reliably capture a leading option-like token,
+        # so forward before the CLI parser sees it. The subparser exists for --help.
+        from . import verify
+        return verify.main(raw[1:])
     p = argparse.ArgumentParser(prog="icarus-engine", description=f"{brand.NAME} - paper-trading engine for {brand.STRATEGY}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
@@ -418,6 +429,9 @@ def main(argv: Optional[list] = None) -> int:
     g.add_argument("--replace", action="store_true", help="overwrite history file instead of merging by timestamp")
     g.set_defaults(fn=cmd_ingest_bars)
 
+    v = sub.add_parser("verify", help="chunked verification with per-chunk deadlines and a receipt")
+    v.add_argument("arguments", nargs=argparse.REMAINDER, help="forwarded to icarus_engine.verify")
+    v.set_defaults(fn=cmd_verify)
     d = sub.add_parser("doctor", help="offline health checks (no network, no broker)")  # Grok (xAI) — 2026-09-20
     d.add_argument("--json", action="store_true")
     d.set_defaults(fn=cmd_doctor)

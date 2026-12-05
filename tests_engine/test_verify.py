@@ -1,0 +1,385 @@
+"""Tests for ``icarus_engine.verify`` - the chunked verification runner and its receipts."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from icarus_engine import verify
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _run_git(path: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(path), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    return done.stdout.strip()
+
+
+def _git_repo(path: Path) -> str:
+    _run_git(path, "init", "-q")
+    _run_git(path, "config", "user.email", "verify@example.invalid")
+    _run_git(path, "config", "user.name", "verify tests")
+    (path / "tracked.txt").write_text("tracked\n", encoding="utf-8")
+    _run_git(path, "add", "tracked.txt")
+    _run_git(path, "commit", "-q", "-m", "base")
+    return _run_git(path, "rev-parse", "HEAD")
+
+
+def _part(name: str, status: str = "passed", **extra: object) -> dict:
+    payload = {
+        "schema": verify.SCHEMA,
+        "chunk": name,
+        "status": status,
+        "exit_code": 0,
+        "commit": "a" * 40,
+        "ref": "main",
+        "duration_s": 1.5,
+        "budget_s": 60,
+        "files": [],
+    }
+    payload.update(extra)
+    return payload
+
+
+def _chunks(*specs: tuple[str, bool]) -> tuple[verify.Chunk, ...]:
+    return tuple(
+        verify.Chunk(name=name, description=name, timeout_s=60, optional=optional, kind="commands")
+        for name, optional in specs
+    )
+
+
+# --------------------------------------------------------------------------- plan
+
+
+def test_plan_covers_every_test_file():
+    files = verify.discover_test_files(ROOT)
+    assert files, "the plan must route a non-empty test tree"
+    assert verify.audit_routing(verify.CHUNKS, files, ROOT) == []
+
+
+def test_chunks_have_unique_names_and_deadlines():
+    names = [chunk.name for chunk in verify.CHUNKS]
+    assert len(names) == len(set(names))
+    for chunk in verify.CHUNKS:
+        assert chunk.timeout_s >= 60, chunk.name
+        if chunk.kind == "pytest":
+            assert chunk.patterns, f"{chunk.name} claims no test files"
+        else:
+            assert chunk.commands, f"{chunk.name} runs no command"
+
+
+def test_matrix_matches_the_plan():
+    matrix = verify.matrix(verify.CHUNKS, ROOT)
+    entries = matrix["include"]
+    assert [entry["name"] for entry in entries] == [chunk.name for chunk in verify.CHUNKS]
+    for entry in entries:
+        assert isinstance(entry["timeout_minutes"], int) and entry["timeout_minutes"] >= 1
+        assert entry["job_timeout_minutes"] > entry["timeout_minutes"]
+        assert entry["fetch_depth"] in (0, 1)
+    assert sum(entry["file_count"] for entry in entries) == len(verify.discover_test_files(ROOT))
+
+
+def test_route_is_first_match_wins(tmp_path):
+    chunks = (
+        verify.Chunk(name="first", description="", timeout_s=60, patterns=("tests_engine/test_a*.py",)),
+        verify.Chunk(name="rest", description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),
+    )
+    routed = verify.route(chunks, ["tests_engine/test_alpha.py", "tests_engine/test_beta.py"])
+    assert routed == {"first": ["tests_engine/test_alpha.py"], "rest": ["tests_engine/test_beta.py"]}
+
+
+def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
+    chunks = (verify.Chunk(name="ghost", description="", timeout_s=60, patterns=("tests_engine/test_ghost_*.py",)),)
+    problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"], tmp_path, ceiling=0)
+    assert any("matches no file" in problem for problem in problems)
+
+
+def test_audit_flags_catch_all_growth(tmp_path):
+    chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
+    problems = verify.audit_routing(
+        chunks,
+        ["tests_engine/test_one.py", "tests_engine/test_two.py"],
+        tmp_path,
+        ceiling=1,
+    )
+    assert any("above its ceiling" in problem for problem in problems)
+
+
+def test_audit_reports_excluded_files(tmp_path, capsys):
+    code = verify.main(["--coverage-audit", "--root", str(ROOT)])
+    output = capsys.readouterr().out
+    assert code == 0
+    for name in verify.EXCLUDED_TEST_FILES:
+        assert f"excluded {name}" in output
+
+
+# ------------------------------------------------------------------------ chunks
+
+
+def test_chunk_budget_is_enforced_and_recorded(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-timeout",
+        description="sleep past its budget",
+        timeout_s=1,
+        kind="commands",
+        commands=(verify.Command("sleep", (verify.PYTHON, "-c", "import time; time.sleep(30)")),),
+    )
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    assert receipt["status"] == "timeout"
+    assert receipt["exit_code"] is None
+    assert receipt["duration_s"] < 25
+    assert (tmp_path / "receipt-probe-timeout.json").is_file()
+
+
+def test_chunk_failure_keeps_the_exit_code_and_output_tail(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-fail",
+        description="fail loudly",
+        timeout_s=60,
+        kind="commands",
+        commands=(
+            verify.Command(
+                "boom",
+                (verify.PYTHON, "-c", "import sys; print('boom-marker'); sys.exit(3)"),
+            ),
+        ),
+    )
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 3
+    assert "boom-marker" in receipt["commands"][0]["output_tail"]
+    assert receipt["commands"][0]["status"] == "failed"
+
+
+def test_chunk_stops_after_the_first_failure(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-stop",
+        description="do not run the rest",
+        timeout_s=60,
+        kind="commands",
+        commands=(
+            verify.Command("first", (verify.PYTHON, "-c", "raise SystemExit(4)")),
+            verify.Command("second", (verify.PYTHON, "-c", "print('should-not-run')")),
+        ),
+    )
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    assert [command["label"] for command in receipt["commands"]] == ["first"]
+    assert receipt["exit_code"] == 4
+
+
+def test_receipt_digest_covers_content(tmp_path):
+    path = tmp_path / "receipt-probe.json"
+    verify.write_receipt(path, _part("probe"))
+    stored = verify.read_receipt(path)
+    assert stored["digest"] == verify.digest_of(stored)
+    stored["status"] = "skipped"
+    assert verify.digest_of(stored) != stored["digest"]
+
+
+def test_git_state_records_the_checked_out_commit():
+    state = verify.git_state(ROOT)
+    assert state["commit"] and len(state["commit"]) == 40
+
+
+# ---------------------------------------------------------------------- assembly
+
+
+def test_assemble_passes_when_every_chunk_passed(tmp_path):
+    chunks = _chunks(("a", False), ("b", False))
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+    verify.write_receipt(tmp_path / "receipt-b.json", _part("b"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 0
+    assert assembled["verdict"] == {
+        "passed": True,
+        "failed_chunks": [],
+        "skipped_chunks": [],
+        "problems": [],
+    }
+    assert assembled["digest"] == verify.digest_of(assembled)
+
+
+def test_assemble_refuses_a_missing_chunk(tmp_path):
+    chunks = _chunks(("a", False), ("b", False))
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert assembled["verdict"]["passed"] is False
+    assert any("'b' produced no receipt" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_refuses_a_tampered_part(tmp_path):
+    chunks = _chunks(("a", False),)
+    path = tmp_path / "receipt-a.json"
+    verify.write_receipt(path, _part("a"))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["status"] = "skipped"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any("digest does not match" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_refuses_an_unknown_receipt(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+    verify.write_receipt(tmp_path / "receipt-intruder.json", _part("intruder"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any("unknown chunk 'intruder'" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_allows_a_declared_optional_skip_only(tmp_path):
+    chunks = _chunks(("gate", True), ("must", False))
+    verify.write_receipt(tmp_path / "receipt-gate.json", _part("gate", "skipped"))
+    verify.write_receipt(tmp_path / "receipt-must.json", _part("must"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 0
+    assert assembled["verdict"]["skipped_chunks"] == ["gate"]
+
+    verify.write_receipt(tmp_path / "receipt-must.json", _part("must", "skipped"))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any("non-optional chunk 'must' skipped" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_assemble_writes_a_receipt_and_a_summary(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+    out = tmp_path / "verify-receipt.json"
+    summary = tmp_path / "summary.md"
+    code, _ = verify.assemble(tmp_path, out, chunks=chunks, summary_path=summary)
+    assert code == 0
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert written["digest"] == verify.digest_of(written)
+    assert "| a | passed |" in summary.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------- main tip
+
+
+def _run(sha: str, status: str, conclusion: str | None) -> dict:
+    return {"head_sha": sha, "status": status, "conclusion": conclusion}
+
+
+def test_main_tip_is_verified_by_a_successful_run():
+    state, problems = verify.check_main_tip("A" * 40, [_run("a" * 40, "completed", "success")])
+    assert (state, problems) == ("verified", [])
+
+
+def test_main_tip_does_not_alarm_while_a_run_is_pending():
+    state, problems = verify.check_main_tip("a" * 40, [_run("a" * 40, "in_progress", None)])
+    assert (state, problems) == ("pending", [])
+
+
+def test_main_tip_is_missing_when_no_run_touches_it():
+    state, problems = verify.check_main_tip("a" * 40, [_run("b" * 40, "completed", "success")])
+    assert state == "missing"
+    assert "has no verify run at all" in problems[0]
+
+
+def test_main_tip_is_failed_when_the_run_failed():
+    state, problems = verify.check_main_tip("a" * 40, [_run("a" * 40, "completed", "failure")])
+    assert state == "failed"
+    assert "no successful verify run" in problems[0]
+
+
+def test_main_tip_reads_the_api_wrapper_and_requires_a_sha():
+    payload = {"workflow_runs": [_run("a" * 40, "completed", "success")]}
+    assert verify.check_main_tip("a" * 40, payload)[0] == "verified"
+    assert verify.check_main_tip("", payload)[0] == "failed"
+
+
+# ------------------------------------------------------------------ handoff docs
+
+
+def test_verify_docs_flags_an_unknown_commit_and_accepts_a_real_one(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    sha = _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "handoff.md").write_text(
+        f"# handoff\n\nverified head `{sha[:8]}` and also `deadbeef`\n", encoding="utf-8"
+    )
+    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    assert code == 1
+    assert len(problems) == 1
+    assert "deadbeef" in problems[0]
+    assert sha[:8] not in problems[0]
+
+
+def test_verify_docs_honours_historical_markers(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    sha = _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "headline.md").write_text(f"historical head `deadbeef`\n", encoding="utf-8")
+    (docs / "archived.md").write_text(
+        "<!-- verify-docs: historical -->\n\nold head `deadbeef`\n", encoding="utf-8"
+    )
+    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    assert (code, problems) == (0, [])
+
+
+def test_verify_docs_skips_other_repositories_and_prose_numbers(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "claims.md").write_text(
+        "peer repo reppiks490/Icarus-engine at `deadbeef`\n"
+        "a receipt counter of 10495915 is not a commit\n",
+        encoding="utf-8",
+    )
+    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    assert (code, problems) == (0, [])
+
+
+def test_verify_docs_checks_full_shas_in_prose(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "claims.md").write_text(f"see {'c' * 40} for details\n", encoding="utf-8")
+    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    assert code == 1
+    assert "c" * 40 in problems[0]
+
+
+# ------------------------------------------------------------------------ entry
+
+
+def test_github_matrix_output_is_one_assignable_line(capsys):
+    code = verify.main(["--github-matrix", "--root", str(ROOT)])
+    assert code == 0
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("chunks=")
+    payload = json.loads(line[len("chunks="):])
+    assert payload["include"]
+
+
+def test_unknown_chunk_is_a_usage_error(capsys):
+    code = verify.main(["--chunk", "not-a-chunk", "--root", str(ROOT)])
+    assert code == 2
+    assert "unknown chunk" in capsys.readouterr().err
+
+
+def test_a_non_checkout_is_a_usage_error(tmp_path, capsys):
+    code = verify.main(["--root", str(tmp_path)])
+    assert code == 2
+    assert "not an Icarus checkout" in capsys.readouterr().err

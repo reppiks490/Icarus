@@ -1,0 +1,103 @@
+# Source verification: `icarus verify`
+
+`icarus verify` answers one question with evidence: **is this commit verified, and what
+exactly was verified?** It runs named chunks of work with their own deadlines and writes
+a receipt that names the commit, the commands, the durations and the verdict.
+
+It is the replacement for "one 42-minute job that either goes green or hangs". A hang
+now costs one chunk, and the failing chunk is the first line of the report.
+
+## Commands
+
+Run from the repository root:
+
+```bash
+python -m icarus_engine.verify                    # every chunk, sequentially, then assemble
+python -m icarus_engine.verify --chunk apex       # one chunk, one receipt
+python -m icarus_engine.verify --list-chunks      # the plan as JSON (what CI will run)
+python -m icarus_engine.verify --coverage-audit   # routing must be exact
+python -m icarus_engine.verify --verify-docs      # commit SHAs cited by handoffs exist
+python -m icarus_engine.verify --assemble receipts --out verify-receipt.json
+python -m icarus_engine.verify --main-tip --branch-sha "$(git rev-parse HEAD)" --runs-json runs.json
+```
+
+`icarus-verify` is the console-script alias; `icarus-engine verify ...` forwards to the
+same parser.
+
+Exit codes: `0` verified, `1` verification failed, `2` the plan or configuration is wrong.
+
+## What a receipt contains
+
+One JSON file per chunk, plus one assembled file:
+
+- `receipt-<chunk>.json` — commit, ref, dirty flag, Python and platform, budget, the
+  exact argv of every command, per-command exit code and duration, the last 60 lines of
+  merged output and a SHA-256 of the full output.
+- `verify-receipt.json` — the same commit, one row per chunk, the verdict, and the
+  digest of every part receipt. `--assemble` re-computes each digest and refuses
+  **missing, unknown, tampered or failed** chunks, so a cancelled matrix cannot fold
+  into "verified".
+
+The receipt records `git rev-parse HEAD`, not `GITHUB_SHA`: a receipt says what ran, not
+what the event claimed. `github_sha` is carried alongside for cross-checking.
+
+## Chunks and timeouts
+
+`CHUNKS` in `icarus_engine/verify.py` is the single plan. CI reads it with
+`--list-chunks`, one matrix entry per chunk, and applies each chunk's `timeout_minutes`
+to its step. The job deadline is deliberately larger, so a timed-out chunk still uploads
+its receipt before the job is cancelled.
+
+Routing is declared, not discovered:
+
+- Every `tests_engine/test_*.py` and `tests/test_*.py` module belongs to exactly one
+  chunk; the **first matching pattern** wins.
+- A pattern that matches no file fails `--coverage-audit`. A typo cannot silently shrink
+  a chunk.
+- The catch-all chunk (`core`) carries `CATCH_ALL_CEILING`. A new test that falls
+  through to it fails the audit, so it is either routed with a pattern or the ceiling is
+  raised deliberately, with a comment.
+- `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
+  each. The audit prints the table, so an exclusion is on the record.
+
+To add a chunk: add a `Chunk(...)` entry and nothing else. CI picks it up on the next
+push; do not hard-code job names in the workflow.
+
+## The main-tip verifier
+
+`.github/workflows/verify-main-tip.yml` answers the question the push workflow cannot:
+**did the commit that is now on main ever pass verification?** It runs after every
+`verify` completion on `main`, on a daily schedule, and on demand. It reads
+`commits/main` and the recent `verify.yml` runs and then:
+
+- **verified** — a completed `success` run exists on exactly the tip SHA;
+- **pending** — a run on the tip is queued or in progress, which is not an alarm;
+- **missing** — no run touches the tip (`[skip ci]`, bot commit, cancelled run) — fails;
+- **failed** — runs exist but none succeeded — fails.
+
+The rule lives in `check_main_tip()` and is unit-tested against fixtures, so the alarm
+does not depend on parsing `gh` output in YAML.
+
+## Branch protection
+
+`main` requires the single aggregate check `verify-receipt`. It is one check on purpose:
+the chunks are evidence, the aggregate is the verdict. If a chunk fails, the aggregate
+fails, and the receipt names the chunk.
+
+Required-check state is repository administration, not code. To inspect or change it:
+
+```bash
+gh api repos/reppiks490/Icarus/branches/main/protection
+```
+
+`enforce_admins` is left `false` so the owner can always land an urgent repair; that is a
+deliberate single-owner exception, not a gap. Required reviews are not enabled because a
+solo owner cannot approve their own pull request.
+
+## What it does not do
+
+- No Windows chunk. The Windows matrix (including its restart path) stays in `test.yml`;
+  adding the missing `timeout-minutes` there belongs to the PR that owns that file.
+- No network, no provider calls, no live broker authority, no execution authorization.
+- It does not prove the tests are *right*; it proves which ones ran, on which commit, and
+  whether they passed.

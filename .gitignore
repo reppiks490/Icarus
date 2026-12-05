@@ -53,3 +53,7 @@ secrets/
 
 # Licensed Databento market-data corpus; raw rows stay local.
 corpus/databento/
+
+# icarus verify receipts (local runs)
+.verify/
+.verify-probe/

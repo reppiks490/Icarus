@@ -1,0 +1,45 @@
+# Alarms when main's tip has no successful verify run.
+# The runner itself is chunked on pushes; this catches the case the plan cannot see:
+# a commit that never ran verification at all (a [skip ci] or bot commit landing last).
+name: verify-main-tip
+
+on:
+  workflow_run:
+    workflows: ["verify"]
+    types: [completed]
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: verify-main-tip
+  cancel-in-progress: false
+
+jobs:
+  main-tip:
+    name: main-tip
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch the tip and the recent verify runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${{ github.repository }}/commits/main" --jq .sha > main-tip.txt
+          gh api "repos/${{ github.repository }}/actions/workflows/verify.yml/runs?branch=main&per_page=20" > verify-runs.json
+          echo "main tip: $(cat main-tip.txt)"
+      - name: Compare the tip against its verification
+        run: |
+          python -m icarus_engine.verify --main-tip \
+            --branch-sha "$(cat main-tip.txt)" \
+            --runs-json verify-runs.json
