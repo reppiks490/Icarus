@@ -118,6 +118,7 @@ def test_audit_reports_excluded_files(tmp_path, capsys):
     code = verify.main(["--coverage-audit", "--root", str(ROOT)])
     output = capsys.readouterr().out
     assert code == 0
+    assert "claimed exactly once" in output
     for name in verify.EXCLUDED_TEST_FILES:
         assert f"excluded {name}" in output
 
@@ -291,6 +292,31 @@ def test_main_tip_is_failed_when_the_run_failed():
     state, problems = verify.check_main_tip("a" * 40, [_run("a" * 40, "completed", "failure")])
     assert state == "failed"
     assert "no successful verify run" in problems[0]
+
+
+def test_data_only_tips_are_exempt_but_code_tips_are_not():
+    runs = [_run("b" * 40, "completed", "success")]
+    data_only = [
+        "research/packets/one.json",
+        "data/provider/x.json",
+        "docs/README.md",
+        "automation_intelligence/federation/icarus_engine_acceptance.json",
+    ]
+    state, note = verify.check_main_tip("a" * 40, runs, data_only)
+    assert state == "exempt"
+    assert "data or documentation" in note[0]
+    assert verify.check_main_tip("a" * 40, runs, ["icarus_engine/verify.py"])[0] == "missing"
+    # A pinned data file inside a code package is not exempt.
+    assert verify.check_main_tip("a" * 40, runs, ["icarus_engine/provider-corpus.json"])[0] == "missing"
+    # A code file inside a documentation prefix is not exempt either.
+    assert verify.check_main_tip("a" * 40, runs, ["docs/conf.py"])[0] == "missing"
+    assert verify.check_main_tip("a" * 40, runs, None)[0] == "missing"
+
+
+def test_a_truncated_change_list_fails_closed():
+    truncated = ["data/x.json"] * verify.COMMIT_FILE_LIMIT
+    assert verify.tip_exemption(truncated) is None
+    assert verify.tip_exemption([]) is None
 
 
 def test_main_tip_reads_the_api_wrapper_and_requires_a_sha():

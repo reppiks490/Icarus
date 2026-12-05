@@ -36,10 +36,13 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/${{ github.repository }}/commits/main" --jq .sha > main-tip.txt
-          gh api "repos/${{ github.repository }}/actions/workflows/verify.yml/runs?branch=main&per_page=20" > verify-runs.json
+          gh api "repos/${{ github.repository }}/commits/$(cat main-tip.txt)" > main-tip-commit.json
+          gh api "repos/${{ github.repository }}/actions/workflows/verify.yml/runs?branch=main&per_page=20" > verify-runs.json \
+            || echo '{"workflow_runs": []}' > verify-runs.json
           echo "main tip: $(cat main-tip.txt)"
       - name: Compare the tip against its verification
         run: |
           python -m icarus_engine.verify --main-tip \
             --branch-sha "$(cat main-tip.txt)" \
-            --runs-json verify-runs.json
+            --runs-json verify-runs.json \
+            --commit-json main-tip-commit.json

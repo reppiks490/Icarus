@@ -68,6 +68,41 @@ CATCH_ALL = "core"
 
 PENDING_STATES = frozenset({"queued", "in_progress", "requested", "waiting", "pending"})
 
+# A tip whose diff is entirely data or documentation does not need the code suite run
+# against it, and this repository receives such bot commits every few minutes.  The
+# exemption is path-based and fails closed in both directions: a file outside the data
+# prefixes needs verification even if it looks like data, a code file inside them needs
+# verification even if it looks like documentation, and a truncated file list needs
+# verification because the API stopped telling us what changed.
+DATA_TIP_PREFIXES = (
+    "data/",
+    "research/",
+    "corpus/",
+    "docs/",
+    "artifacts/",
+    "automation_intelligence/",
+)
+CODE_SUFFIXES = (
+    ".py",
+    ".pyi",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".cfg",
+    ".ini",
+    ".sh",
+    ".ps1",
+    ".html",
+    ".css",
+)
+COMMIT_FILE_LIMIT = 300
+
 
 @dataclass(frozen=True)
 class Command:
@@ -865,12 +900,35 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
 # -------------------------------------------------------------------- main tip
 
 
-def check_main_tip(branch_sha: str, runs: Any) -> tuple[str, list[str]]:
+def tip_exemption(changed_paths: Sequence[str] | None) -> str | None:
+    """Say why a tip needs no verification, or None when it does.
+
+    Fails closed: no file list, an empty list or a truncated list all mean "verify it".
+    """
+    if not changed_paths:
+        return None
+    if len(changed_paths) >= COMMIT_FILE_LIMIT:
+        return None
+    for path in changed_paths:
+        lowered = path.lower()
+        if not lowered.startswith(DATA_TIP_PREFIXES):
+            return None
+        if lowered.endswith(CODE_SUFFIXES):
+            return None
+    return f"all {len(changed_paths)} changed file(s) are bot data or documentation, not code"
+
+
+def check_main_tip(
+    branch_sha: str,
+    runs: Any,
+    changed_paths: Sequence[str] | None = None,
+) -> tuple[str, list[str]]:
     """Decide whether the current main tip carries a successful verify run.
 
     ``runs`` is the workflow-runs API payload (or its ``workflow_runs`` list).  A run
     that is still queued or running is not an alarm: the tip is being verified right
-    now.  Anything else without a successful completed run on that exact commit is.
+    now.  A data-only tip is exempt, so a bot packet commit does not page anyone.  A
+    code tip without a successful completed run on exactly that commit is an alarm.
     """
     if isinstance(runs, dict):
         runs = runs.get("workflow_runs", [])
@@ -880,17 +938,20 @@ def check_main_tip(branch_sha: str, runs: Any) -> tuple[str, list[str]]:
     if not branch_sha:
         return "failed", ["no branch tip SHA was provided"]
     candidates = [run for run in runs if str(run.get("head_sha", "")).lower() == branch_sha]
-    if not candidates:
-        newest = ""
-        if runs:
-            newest = f"; the newest recorded run is on {str(runs[0].get('head_sha'))[:8]}"
-        return "missing", [f"main tip {branch_sha[:8]} has no verify run at all{newest}"]
     completed = [run for run in candidates if run.get("status") == "completed"]
     for run in completed:
         if run.get("conclusion") == "success":
             return "verified", []
     if not completed and any(run.get("status") in PENDING_STATES for run in candidates):
         return "pending", []
+    exemption = tip_exemption(changed_paths)
+    if exemption is not None:
+        return "exempt", [exemption]
+    if not candidates:
+        newest = ""
+        if runs:
+            newest = f"; the newest recorded run is on {str(runs[0].get('head_sha'))[:8]}"
+        return "missing", [f"main tip {branch_sha[:8]} has no verify run at all{newest}"]
     conclusions = ", ".join(
         f"{run.get('status')}/{run.get('conclusion')}" for run in (completed or candidates)
     )
@@ -1010,6 +1071,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--main-tip", action="store_true", help="require a successful verify run on a tip")
     parser.add_argument("--branch-sha", default=None, help="tip SHA for --main-tip")
     parser.add_argument("--runs-json", default=None, help="workflow-runs API payload for --main-tip")
+    parser.add_argument("--commit-json", default=None, help="commit API payload for --main-tip (changed files)")
     parser.add_argument("--quiet", action="store_true", help="do not echo command output")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -1030,9 +1092,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (OSError, ValueError) as exc:
             print(f"could not read {args.runs_json}: {exc}", file=sys.stderr)
             return 2
-        state, problems = check_main_tip(args.branch_sha, runs)
+        changed = None
+        if args.commit_json:
+            try:
+                commit = json.loads(Path(args.commit_json).read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                print(f"could not read {args.commit_json}: {exc}", file=sys.stderr)
+                return 2
+            files = commit.get("files")
+            changed = [str(item.get("filename", "")) for item in files] if isinstance(files, list) else None
+        state, problems = check_main_tip(args.branch_sha, runs, changed)
         if state == "verified":
             print(f"main tip {args.branch_sha[:8]} is verified by a successful verify run")
+            return 0
+        if state == "exempt":
+            print(f"main tip {args.branch_sha[:8]} needs no code verification: {problems[0]}")
             return 0
         if state == "pending":
             print(f"main tip {args.branch_sha[:8]} has a verify run in progress; not an alarm")

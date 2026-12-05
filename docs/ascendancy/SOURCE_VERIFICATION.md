@@ -73,11 +73,21 @@ push; do not hard-code job names in the workflow.
 
 - **verified** — a completed `success` run exists on exactly the tip SHA;
 - **pending** — a run on the tip is queued or in progress, which is not an alarm;
-- **missing** — no run touches the tip (`[skip ci]`, bot commit, cancelled run) — fails;
+- **exempt** — every file the tip changed is under `data/`, `research/`, `corpus/`,
+  `docs/`, `artifacts/` or `automation_intelligence/` **and** none of them is a code
+  file by suffix; the file count is printed;
+- **missing** — no run touches a code tip (`[skip ci]`, cancelled run) — fails;
 - **failed** — runs exist but none succeeded — fails.
 
+The exemption exists because this repository receives data and federation packet
+commits every few minutes; an alarm that is always red is not an alarm. It fails
+closed: no file list, an empty list, a list the API truncated at its 300-file limit, a
+file outside those prefixes, or a `.py`/`.js`/`.yml` file inside them all still require
+a successful run.
+
 The rule lives in `check_main_tip()` and is unit-tested against fixtures, so the alarm
-does not depend on parsing `gh` output in YAML.
+does not depend on parsing `gh` output in YAML. The workflow fetches the tip commit's
+changed files and passes them with `--commit-json`.
 
 ## Branch protection
 
