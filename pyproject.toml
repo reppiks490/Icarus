@@ -16,7 +16,18 @@ authors = [
 dependencies = ["tzdata", "openpyxl>=3.1,<4"]
 
 [project.optional-dependencies]
-bridge = ["fastapi", "uvicorn", "httpx", "mcp>=2,<3", "python-dotenv>=1,<2"]
+bridge = [
+  # FastAPI 0.165.x calls opentelemetry._logs.get_logger() with positional
+  # arguments; OpenTelemetry 1.46.0 made those parameters keyword-only, so the
+  # pair raises TypeError on the first instrumented request. Hold the API below
+  # 1.46 until FastAPI's telemetry call accepts the keyword-only signature.
+  "fastapi>=0.165,<0.166",
+  "opentelemetry-api>=1.44,<1.46",
+  "uvicorn",
+  "httpx",
+  "mcp>=2,<3",
+  "python-dotenv>=1,<2",
+]
 dev = ["pytest"]
 ml = ["xgboost>=2.0"]
 deep = ["torch>=2.4,<3"]
