@@ -66,3 +66,24 @@ def test_body_reads_are_not_serialized_by_the_pacing_lock(monkeypatch):
 
     assert all(result == {"ok": True} for result in results)
     assert not broken, "response bodies were serialized: the pacing lock outlived urlopen"
+
+
+def test_zero_interval_bypasses_pacing_and_the_lock(monkeypatch):
+    """min_interval <= 0 means no pacing: two starts must be able to overlap."""
+    client = yahoo.Yahoo(min_interval=0)
+    gate = threading.Barrier(2, timeout=5)
+    broken = []
+
+    def fake_urlopen(_request, timeout):
+        try:
+            gate.wait()
+        except threading.BrokenBarrierError:
+            broken.append(True)
+        return _Response()
+
+    monkeypatch.setattr(yahoo.urllib.request, "urlopen", fake_urlopen)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda n: client._get(f"https://example.test/{n}"), range(2)))
+
+    assert all(result == {"ok": True} for result in results)
+    assert not broken, "min_interval<=0 must not serialize request starts"

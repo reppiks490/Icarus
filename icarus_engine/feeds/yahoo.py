@@ -19,6 +19,7 @@ through the same `candles/recent_ex/ticker` interface.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import time
@@ -78,10 +79,15 @@ class Yahoo:
         lower bound on the actual start, so a thread delayed before entering
         urlopen cannot shorten the following gap. urlopen returns after the
         response headers, so callers still read response bodies concurrently.
+
+        The lock spans urlopen, so a provider that stalls until the socket
+        timeout serializes warm-ups for up to `timeout` each; that cost is the
+        documented price of a provable start order and is accepted here.
         """
-        if self.min_interval <= 0:
-            return urllib.request.urlopen(request, timeout=timeout)
-        with self._request_lock:
+        # One call site for both modes: a bypassed client still records the return
+        # time, which is harmless and keeps a later min_interval change anchored.
+        guard = self._request_lock if self.min_interval > 0 else contextlib.nullcontext()
+        with guard:
             wait = self.min_interval - (time.monotonic() - self._last)
             if wait > 0:
                 time.sleep(wait)

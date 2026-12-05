@@ -256,3 +256,9 @@ eight hogs, with 4/4 unloaded and 3/3 loaded passes and the original assertions 
 tests, 48 adjacent history/market tests, `py_compile` clean, local bus VALID with conflicts CLEAR.
 `execution_authorized=false`; no merge, no push to `main`, no live arming, gate bypass, provider call,
 credential read, or restart. This entry supersedes the earlier unresolved classification of both failures.
+
+Addendum (2026-12-05T10:47Z): the final revision unifies the paced and bypassed `urlopen` paths behind
+one nullcontext-guarded call site, documents the stall cost of holding the pacing lock, and adds a
+zero-interval bypass regression; the pacing file then passed 20/20 unloaded and 20/20 under eight CPU
+hogs (12 Yahoo tests total). The COMPLETE record and summary were corrected to the shipped design, file
+list, counts and timestamps.
