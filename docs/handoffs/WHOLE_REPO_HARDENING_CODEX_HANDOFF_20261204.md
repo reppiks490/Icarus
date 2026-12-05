@@ -172,16 +172,19 @@ major CI uses), moved the project to `expo 57.0.34`,
 `expo install --check`, `tsc --noEmit` and both `expo export` targets pass
 locally. The lock also carries the transitive Expo/CLI refresh those SDK
 patches require, including major bumps in `glob`, `path-scurry` and
-`regjsparser`; every changed package is a dependency of an `@expo/*` package,
-and the root dependency set matches `package.json`.
+`regjsparser`; every changed package is either a root dependency in
+`package.json` or reachable from the Expo SDK graph (`expo`/`expo-*` plus
+`babel-preset-expo`), and the root dependency set matches `package.json`.
 
 ### Result
 
 Run `47499894658` (run_number 8187) at `ec7633a0` finished `success`, and all
 four jobs passed: `engine`, `engine-windows`,
 `engine-windows-python310-restart-setup` and `mobile`. The intermediate run
-`47497953646` at `943aa08b` passed `engine` and `mobile` and failed only the
-3.10 restart-setup step, which the conditional FastAPI line fixed.
+`47497953646` at `943aa08b` passed `engine` and `mobile`, failed the 3.10
+restart-setup step, and cancelled `engine-windows`; the conditional FastAPI
+line fixed the 3.10 failure. A second full matrix, run `47507936718`
+(run_number 8195), finished `success` with all four jobs on `ef7c22ed`.
 
 Residual risk: the 3.10 job exercises the restart/setup path but never issues
 an instrumented request, so the `fastapi 0.162.5` runtime pair is covered by
