@@ -27,8 +27,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      # Fails on a pattern that matches nothing and on a catch-all that outgrew its
-      # ceiling, so a new test cannot silently stop being verified.
+      # Fails on a pattern that matches nothing and on a test file no chunk claims, so
+      # a test cannot silently stop being verified. Catch-all growth is reported, not
+      # fatal: a file that lands there still runs.
       - name: Audit the test routing
         run: python -m icarus_engine.verify --coverage-audit
       - name: Build the chunk matrix

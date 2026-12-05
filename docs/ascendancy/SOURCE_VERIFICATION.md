@@ -4,8 +4,8 @@
 exactly was verified?** It runs named chunks of work with their own deadlines and writes
 a receipt that names the commit, the commands, the durations and the verdict.
 
-It is the replacement for "one 42-minute job that either goes green or hangs". A hang
-now costs one chunk, and the failing chunk is the first line of the report.
+It replaces "one job that either goes green or hangs". A hang now costs one chunk, and
+the report names the chunk that failed.
 
 ## Commands
 
@@ -35,8 +35,10 @@ One JSON file per chunk, plus one assembled file:
   merged output and a SHA-256 of the full output.
 - `verify-receipt.json` — the same commit, one row per chunk, the verdict, and the
   digest of every part receipt. `--assemble` re-computes each digest and refuses
-  **missing, unknown, tampered or failed** chunks, so a cancelled matrix cannot fold
-  into "verified".
+  **missing, unknown, edited or failed** chunks, so a cancelled matrix cannot fold into
+  "verified". The digest proves a part was not changed after it was written; it is a
+  consistency check, not a signature, and anyone who can write the file can recompute
+  it. The trust comes from the artifact store and the run that produced it.
 
 The receipt records `git rev-parse HEAD`, not `GITHUB_SHA`: a receipt says what ran, not
 what the event claimed. `github_sha` is carried alongside for cross-checking.
@@ -104,6 +106,19 @@ gh api repos/reppiks490/Icarus/branches/main/protection
 `enforce_admins` is left `false` so the owner can always land an urgent repair; that is a
 deliberate single-owner exception, not a gap. Required reviews are not enabled because a
 solo owner cannot approve their own pull request.
+
+### Rollout order
+
+Merge the pull request that introduces `verify.yml` **before** other open pull requests.
+A PR whose head does not contain the workflow cannot run its check, so a required check
+that predates it can only be satisfied by the admin bypass. Once `verify.yml` is on
+`main`, a push to an older PR (or a rebase onto `main`) gives it the check; the GitHub
+UI shows the bypass button until then.
+
+Until `test.yml` is narrowed, a pull request runs the engine suite twice: once there and
+once in the verify chunks. That duplication is the price of switching gates without a
+window where nothing verifies. Narrowing `test.yml` is a separate change; this runner
+does not edit it.
 
 ## What it does not do
 

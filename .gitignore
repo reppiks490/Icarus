@@ -56,4 +56,3 @@ corpus/databento/
 
 # icarus verify receipts (local runs)
 .verify/
-.verify-probe/

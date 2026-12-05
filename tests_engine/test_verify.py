@@ -65,7 +65,7 @@ def _chunks(*specs: tuple[str, bool]) -> tuple[verify.Chunk, ...]:
 def test_plan_covers_every_test_file():
     files = verify.discover_test_files(ROOT)
     assert files, "the plan must route a non-empty test tree"
-    assert verify.audit_routing(verify.CHUNKS, files, ROOT) == []
+    assert verify.audit_routing(verify.CHUNKS, files) == []
 
 
 def test_chunks_have_unique_names_and_deadlines():
@@ -101,14 +101,14 @@ def test_route_is_first_match_wins(tmp_path):
 
 def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
     chunks = (verify.Chunk(name="ghost", description="", timeout_s=60, patterns=("tests_engine/test_ghost_*.py",)),)
-    problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"], tmp_path)
+    problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"])
     assert any("matches no file" in problem for problem in problems)
 
 
 def test_catch_all_budget_is_reported_but_not_fatal(tmp_path):
     chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
     files = ["tests_engine/test_one.py", "tests_engine/test_two.py"]
-    assert verify.audit_routing(chunks, files, tmp_path) == []
+    assert verify.audit_routing(chunks, files) == []
     note = verify.catch_all_note(chunks, files, budget=1)
     assert note is not None and "above its 1-file budget" in note
     assert verify.catch_all_note(chunks, files, budget=5) is None
@@ -253,6 +253,15 @@ def test_assemble_allows_a_declared_optional_skip_only(tmp_path):
     assert any("non-optional chunk 'must' skipped" in problem for problem in assembled["verdict"]["problems"])
 
 
+def test_assemble_refuses_parts_from_different_commits(tmp_path):
+    chunks = _chunks(("a", False), ("b", False))
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+    verify.write_receipt(tmp_path / "receipt-b.json", _part("b", commit="b" * 40))
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any("disagree on the commit" in problem for problem in assembled["verdict"]["problems"])
+
+
 def test_assemble_writes_a_receipt_and_a_summary(tmp_path):
     chunks = _chunks(("a", False),)
     verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
@@ -291,7 +300,7 @@ def test_main_tip_is_missing_when_no_run_touches_it():
 def test_main_tip_is_failed_when_the_run_failed():
     state, problems = verify.check_main_tip("a" * 40, [_run("a" * 40, "completed", "failure")])
     assert state == "failed"
-    assert "no successful verify run" in problems[0]
+    assert "did not succeed" in problems[0]
 
 
 def test_data_only_tips_are_exempt_but_code_tips_are_not():
@@ -311,6 +320,14 @@ def test_data_only_tips_are_exempt_but_code_tips_are_not():
     # A code file inside a documentation prefix is not exempt either.
     assert verify.check_main_tip("a" * 40, runs, ["docs/conf.py"])[0] == "missing"
     assert verify.check_main_tip("a" * 40, runs, None)[0] == "missing"
+
+
+def test_an_executed_failure_is_never_excused_by_a_data_tip():
+    data_only = ["research/packets/one.json"]
+    failed = [_run("a" * 40, "completed", "failure")]
+    state, problems = verify.check_main_tip("a" * 40, failed, data_only)
+    assert state == "failed"
+    assert "did not succeed" in problems[0]
 
 
 def test_a_truncated_change_list_fails_closed():
@@ -371,6 +388,29 @@ def test_verify_docs_skips_other_repositories_and_prose_numbers(tmp_path):
     )
     code, problems = verify.verify_docs(repo, ["docs"], echo=False)
     assert (code, problems) == (0, [])
+
+
+def test_backticked_branch_names_are_not_commit_claims():
+    # The #525 handoff names its branch in a code span; the date is not a commit.
+    assert verify._claimed_shas("Branch: `codebuff/source-integrity-20261204`") == []
+    assert verify._claimed_shas("session `codebuff-20261204-source-integrity`") == []
+    assert verify._claimed_shas("head `6ae69e7e`") == ["6ae69e7e"]
+    assert verify._claimed_shas("also `deadbeef`") == ["deadbeef"]
+
+
+def test_verify_docs_refuses_a_path_it_did_not_check(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git_repo(repo)
+    (repo / "docs").mkdir()
+    code, problems = verify.verify_docs(repo, ["docs/missing"], echo=False)
+    assert code == 1
+    assert any("does not exist" in problem for problem in problems)
+    empty = repo / "empty"
+    empty.mkdir()
+    code, problems = verify.verify_docs(repo, ["empty"], echo=False)
+    assert code == 1
+    assert any("no markdown files" in problem for problem in problems)
 
 
 def test_verify_docs_checks_full_shas_in_prose(tmp_path):

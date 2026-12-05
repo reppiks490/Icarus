@@ -55,7 +55,7 @@ from typing import Any, Iterable, Sequence
 
 SCHEMA = "icarus-verify/1"
 DEFAULT_RECEIPT_DIR = ".verify"
-DEFAULT_OUT = "verify-receipt.json"
+DEFAULT_OUT_NAME = "verify-receipt.json"
 TAIL_LINES = 60
 PYTHON = "{python}"
 TMP = "{tmp}"
@@ -390,7 +390,6 @@ def route(chunks: Sequence[Chunk], files: Iterable[str]) -> dict[str, list[str]]
 def audit_routing(
     chunks: Sequence[Chunk],
     files: Iterable[str],
-    root: Path,
 ) -> list[str]:
     """Return every reason the declared routing does not match the tree.
 
@@ -819,6 +818,10 @@ def assemble(
     for name in unknown:
         problems.append(f"receipt for unknown chunk {name!r} is present")
 
+    commits = {part.get("commit") for part in parts.values() if part.get("commit")}
+    if len(commits) > 1:
+        problems.append(f"part receipts disagree on the commit: {', '.join(sorted(commits))}")
+
     failed = [
         name
         for name, part in parts.items()
@@ -942,6 +945,14 @@ def check_main_tip(
     for run in completed:
         if run.get("conclusion") == "success":
             return "verified", []
+    # An executed failure is never excused by what the commit happened to touch: the
+    # suite ran and did not pass, which is exactly the thing worth alarming about.
+    failed_runs = [run for run in completed if run.get("conclusion") != "success"]
+    if failed_runs:
+        conclusions = ", ".join(
+            f"{run.get('status')}/{run.get('conclusion')}" for run in failed_runs
+        )
+        return "failed", [f"main tip {branch_sha[:8]} ran and did not succeed ({conclusions})"]
     if not completed and any(run.get("status") in PENDING_STATES for run in candidates):
         return "pending", []
     exemption = tip_exemption(changed_paths)
@@ -958,14 +969,29 @@ def check_main_tip(
     return "failed", [f"main tip {branch_sha[:8]} has no successful verify run ({conclusions})"]
 
 
+def _assemble_out(receipt_dir: Path, out: str | None) -> Path:
+    """Resolve the assembled receipt path; keep the default next to the part receipts."""
+    return Path(out) if out else receipt_dir / DEFAULT_OUT_NAME
+
+
 # ---------------------------------------------------------------- handoff claims
 
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_HEX_TOKEN = re.compile(r"[0-9a-f]{8,40}")
 _FULL_SHA = re.compile(r"\b([0-9a-f]{40})\b")
 _SHORT_SHA = re.compile(r"\b([0-9a-f]{8,39})\b")
 _OTHER_REPO = re.compile(r"\breppiks490/([A-Za-z0-9._-]+)\b")
 _FILE_MARKER = re.compile(r"<!--\s*verify-docs:\s*historical\s*-->")
 _LINE_MARKERS = ("historical", "superseded", "pre-rebase", "pre_rebase", "rolled back")
+
+
+def _looks_like_commit(token: str) -> bool:
+    """A commit SHA contains a hex letter; a date, counter or numeric id does not.
+
+    Without this, ``codebuff/source-integrity-20261204`` inside a code span reads as a
+    commit claim and the handoff chunk fails on text that never claimed a commit.
+    """
+    return bool(_HEX_TOKEN.fullmatch(token)) and any(char in "abcdef" for char in token)
 
 
 def _claimed_shas(line: str) -> list[str]:
@@ -974,6 +1000,7 @@ def _claimed_shas(line: str) -> list[str]:
     for span in _CODE_SPAN.findall(line):
         claims.extend(_SHORT_SHA.findall(span.lower()))
     claims.extend(_FULL_SHA.findall(line.lower()))
+    claims = [sha for sha in claims if _looks_like_commit(sha)]
     seen: list[str] = []
     for sha in claims:
         if sha not in seen:
@@ -1001,8 +1028,14 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
     checked = 0
     skipped_files = 0
     for relative in paths:
-        directory = root / relative
-        files = sorted(directory.glob("*.md")) if directory.is_dir() else [directory]
+        target = root / relative
+        if not target.exists():
+            problems.append(f"{relative} does not exist, so its claims were not checked")
+            continue
+        files = sorted(target.glob("*.md")) if target.is_dir() else [target]
+        if target.is_dir() and not files:
+            problems.append(f"{relative} contains no markdown files, so its claims were not checked")
+            continue
         for path in files:
             if not path.is_file():
                 continue
@@ -1042,16 +1075,6 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
 # ------------------------------------------------------------------------ entry
 
 
-def _print_plan(chunks: Sequence[Chunk], root: Path) -> None:
-    routed = route(chunks, discover_test_files(root))
-    for chunk in chunks:
-        files = routed.get(chunk.name, [])
-        print(
-            f"{chunk.name:12s} {chunk.timeout_s // 60:3d}min {len(files):3d} file(s)  "
-            f"{chunk.description}"
-        )
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="icarus verify",
@@ -1066,7 +1089,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--verify-docs", action="store_true", help="check commit SHAs cited by handoffs")
     parser.add_argument("--docs-path", action="append", default=[], help="docs directory or file to check")
     parser.add_argument("--assemble", default=None, metavar="DIR", help="fold DIR's part receipts into one verdict")
-    parser.add_argument("--out", default=DEFAULT_OUT, help="assembled receipt path")
+    parser.add_argument("--out", default=None, help="assembled receipt path (default: inside --receipt-dir)")
     parser.add_argument("--summary", default=None, help="append a Markdown summary here (GitHub step summary)")
     parser.add_argument("--main-tip", action="store_true", help="require a successful verify run on a tip")
     parser.add_argument("--branch-sha", default=None, help="tip SHA for --main-tip")
@@ -1120,7 +1143,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     if args.coverage_audit:
-        problems = audit_routing(CHUNKS, discover_test_files(root), root)
+        problems = audit_routing(CHUNKS, discover_test_files(root))
         for problem in problems:
             print(f"routing: {problem}", file=sys.stderr)
         if problems:
@@ -1150,7 +1173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return code
 
     if args.assemble:
-        out = Path(args.out)
+        out = _assemble_out(Path(args.assemble), args.out)
         summary = Path(args.summary) if args.summary else None
         code, assembled = assemble(Path(args.assemble), out, summary_path=summary)
         verdict = assembled["verdict"]
@@ -1183,8 +1206,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if len(names) == len(CHUNKS) and not args.chunk:
         # A local full run gets the same folded verdict CI consumes.
-        code, assembled = assemble(receipt_dir, Path(args.out))
-        print(f"== receipt: {args.out} ({'verified' if assembled['verdict']['passed'] else 'NOT verified'})")
+        out = _assemble_out(receipt_dir, args.out)
+        code, assembled = assemble(receipt_dir, out)
+        print(f"== receipt: {out} ({'verified' if assembled['verdict']['passed'] else 'NOT verified'})")
         return code
     return 1 if failed else 0
 
