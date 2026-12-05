@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
-from .authority import validate_authority_invariants
+from .authority import authority_guard
 
 
 RECEIPT_SCHEMA = "icarus-live-bilateral-federation-receipt-v1"
@@ -78,10 +78,7 @@ def validate_receipt(receipt: Mapping[str, Any]) -> None:
     )
     # A receipt is file/CLI ingress: the top-level flags above are necessary but
     # not sufficient, because a nested object can carry the same grant.
-    try:
-        validate_authority_invariants(receipt, context="federation acceptance receipt")
-    except ValueError as ex:
-        raise ValueError(f"federation receipt attempts authority escalation: {ex}") from ex
+    authority_guard(receipt, context="federation acceptance receipt", prefix="federation receipt attempts authority escalation")
 
 
 def build_acceptance(receipt: Mapping[str, Any]) -> dict[str, Any]:

@@ -10,6 +10,9 @@ Ordering at an ingress with domain-specific rejections: run those structural
 checks *first* and let this rule be the backstop. A pipeline that asserts a
 canonical reason code (``AUTHORITY_EXPANSION``, ``KIND_CONFUSION``, ...) must
 not have that code shadowed by the generic message produced here.
+
+An ingress that must raise its own error type or reason code calls
+``authority_guard`` instead of repeating the same ``try``/``except`` frame.
 """
 from __future__ import annotations
 
@@ -66,3 +69,32 @@ def validate_authority_invariants(
             f"execution and production authority are forbidden in {context}: "
             + "; ".join(violations)
         )
+
+
+def authority_guard(
+    payload: Any,
+    *,
+    context: str = "APEX research state",
+    prefix: str | None = None,
+    detail: bool = True,
+    error: type[Exception] = ValueError,
+    require_mapping: bool = True,
+) -> None:
+    """Validate ``payload`` and re-raise a violation as the ingress's own error.
+
+    ``validate_authority_invariants`` speaks one generic message. A stored
+    record, a collaboration event and a research state each need their own
+    error type or canonical reason code, and that re-framing was copied around
+    every ingress. Keep the one rule and the one frame here.
+
+    ``prefix`` replaces the generic framing. With ``detail`` the original
+    violation paths are appended, so the rejection stays diagnosable; without
+    it the message is exactly ``prefix``, which is how a canonical reason code
+    avoids echoing payload structure.
+    """
+    try:
+        validate_authority_invariants(payload, context=context, require_mapping=require_mapping)
+    except ValueError as ex:
+        if prefix is None:
+            raise error(str(ex)) from ex
+        raise error(f"{prefix}: {ex}" if detail else prefix) from ex

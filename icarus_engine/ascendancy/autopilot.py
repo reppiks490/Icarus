@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
 
-from icarus_engine.authority import validate_authority_invariants
+from icarus_engine.authority import authority_guard
 
 SCHEMA_VERSION = "icarus-ascendancy-autopilot-v1"
 CYCLE_SCHEMA_VERSION = "icarus-ascendancy-autopilot-cycle-v1"
@@ -55,10 +55,7 @@ def _authority_false(value: Mapping[str, Any], label: str) -> None:
         raise ValueError(f"{label} cannot mint qualification")
     if value.get("can_mint_evaluator_receipts") is True:
         raise ValueError(f"{label} cannot mint evaluator receipts")
-    try:
-        validate_authority_invariants(value, context=label)
-    except ValueError as ex:
-        raise ValueError(f"{label} authority escalation: {ex}") from ex
+    authority_guard(value, context=label, prefix=f"{label} authority escalation")
 
 
 class GovernorAutopilot:

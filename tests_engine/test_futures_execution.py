@@ -1,12 +1,16 @@
 # CL (Claude, Anthropic) — 2026-10-04 — tests for icarus_futures: contracts, order state machine, journal, recovery, chaos
 from datetime import date, datetime, timezone
 import math
+import multiprocessing
+import os
+import threading
 
 import pytest
 
 from icarus_futures import contracts
+from icarus_futures import journal as journal_module
 from icarus_futures.engine import ExecutionEngine
-from icarus_futures.journal import Journal, JournalCorrupt
+from icarus_futures.journal import Journal, JournalCorrupt, journal_lock
 from icarus_futures.orders import Intent, OrderBook, S
 from icarus_futures.risk import PortfolioState, RiskConfig, RiskGovernor
 from icarus_futures.venue import SimVenue
@@ -468,6 +472,129 @@ def test_journal_torn_tail_tolerated_but_mid_file_corruption_fails_closed(tmp_pa
     p.write_text("\n".join(lines))
     with pytest.raises(JournalCorrupt):
         Journal(str(p))
+
+
+# ---------------- cross-process append lock ----------------
+def _append_in_process(path, count, start):
+    if not start.wait(60):
+        raise RuntimeError("journal append barrier timed out")
+    journal = Journal(path)
+    for index in range(count):
+        journal.append("order", {"pid": os.getpid(), "index": index})
+
+
+def _hold_journal_lock(path, ready, release):
+    with journal_lock(path):
+        ready.set()
+        release.wait(120)
+
+
+def test_concurrent_process_appends_keep_one_chain(tmp_path):
+    path = str(tmp_path / "j.jsonl")
+    Journal(path)                                    # create the journal file and directory
+    workers, per_worker = 3, 15
+    context = multiprocessing.get_context("spawn")
+    start = context.Event()
+    processes = [context.Process(target=_append_in_process, args=(path, per_worker, start))
+                 for _ in range(workers)]
+    try:
+        for process in processes:
+            process.start()
+        start.set()
+        for process in processes:
+            process.join(120)
+            assert process.exitcode == 0
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join(10)
+
+    records = Journal(path).replay()                 # replay recomputes every hash
+    assert len(records) == workers * per_worker
+    assert [record["prev"] for record in records[1:]] == [record["hash"] for record in records[:-1]]
+    written = {(record["payload"]["pid"], record["payload"]["index"]) for record in records}
+    assert len(written) == workers * per_worker      # nothing lost or duplicated
+    assert len({pid for pid, _index in written}) == workers
+    assert {index for _pid, index in written} == set(range(per_worker))
+    # End-state invariant only: the signature recheck self-heals most races, so
+    # the exclusion itself is proven by the blocking test below.
+    assert (tmp_path / "j.jsonl.lock").exists()
+
+
+def test_append_blocks_while_another_process_holds_the_journal_lock(tmp_path):
+    path = str(tmp_path / "j.jsonl")
+    journal = Journal(path)
+    journal.append("seed", {"x": 1})
+    context = multiprocessing.get_context("spawn")
+    ready, release, finished = context.Event(), context.Event(), threading.Event()
+
+    def append_when_unblocked():
+        journal.append("after", {"x": 2})
+        finished.set()
+
+    holder = context.Process(target=_hold_journal_lock, args=(path, ready, release))
+    appender = threading.Thread(target=append_when_unblocked, daemon=True)
+    try:
+        holder.start()
+        assert ready.wait(60)
+        appender.start()
+        # A working OS lock cannot be taken while another process holds it, so
+        # this append cannot finish. Without one it appends within milliseconds.
+        assert not finished.wait(0.25), "append completed under another process's lock"
+        release.set()
+        appender.join(60)
+        assert finished.is_set()
+    finally:
+        release.set()
+        if appender.ident is not None:
+            appender.join(60)
+        holder.join(60)
+        if holder.is_alive():
+            holder.terminate()
+            holder.join(10)
+    assert holder.exitcode == 0
+    assert (tmp_path / "j.jsonl.lock").exists()
+    assert [record["kind"] for record in journal.replay()] == ["seed", "after"]
+
+
+def test_journal_lock_rejects_a_symlinked_sidecar(tmp_path):
+    path = str(tmp_path / "j.jsonl")
+    Journal(path).append("a", {"x": 1})
+    (tmp_path / "j.jsonl.lock").unlink()
+    try:
+        os.symlink(tmp_path / "outside.lock", tmp_path / "j.jsonl.lock")
+    except (OSError, NotImplementedError):
+        pytest.skip("this host cannot create symlinks")
+    with pytest.raises(ValueError, match="symlink"):
+        Journal(path)
+
+
+def test_journal_lock_times_out_while_another_process_holds_it(tmp_path, monkeypatch):
+    path = str(tmp_path / "j.jsonl")
+    Journal(path)
+    context = multiprocessing.get_context("spawn")
+    ready, release = context.Event(), context.Event()
+    holder = context.Process(target=_hold_journal_lock, args=(path, ready, release))
+    try:
+        holder.start()
+        assert ready.wait(60)
+        monkeypatch.setattr(journal_module, "_LOCK_TIMEOUT_SECONDS", 0.05)
+        with pytest.raises(TimeoutError):
+            with journal_lock(path):
+                pass
+    finally:
+        release.set()
+        holder.join(60)
+        if holder.is_alive():
+            holder.terminate()
+            holder.join(10)
+    assert holder.exitcode == 0
+    # A timed-out acquisition must not wedge the lock: the same instance still
+    # works once the other process lets go.
+    restarted = Journal(path)
+    restarted.append("after", {"x": 1})
+    assert [record["kind"] for record in restarted.replay()] == ["after"]
 
 
 # ---------------- mode identity ----------------

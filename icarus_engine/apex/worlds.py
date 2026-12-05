@@ -7,7 +7,7 @@ import math
 from copy import deepcopy
 from typing import Any, Mapping, Sequence
 
-from .contracts import authority_flags, validate_authority_invariants
+from .contracts import authority_flags, authority_guard
 
 
 def _finite_nonneg(v: Any, field: str) -> float:
@@ -31,10 +31,7 @@ class WorldPopulation:
         staged=[]; total=0.0
         for raw in worlds:
             if not isinstance(raw,Mapping): raise ValueError("world must be an object")
-            try:
-                validate_authority_invariants(raw, context="world")
-            except ValueError as ex:
-                raise ValueError(f"world cannot authorize: {ex}") from ex
+            authority_guard(raw, context="world", prefix="world cannot authorize")
             wid=str(raw.get("world_id") or "").strip()
             if not wid: raise ValueError("world_id required")
             weight=_finite_nonneg(raw.get("weight",0.0),"weight"); total+=weight
@@ -69,16 +66,10 @@ class WorldPopulation:
         if total<=0: raise ValueError("branches require positive weight_share")
         prepared=[]
         for i,(b,share) in enumerate(zip(branches,shares)):
-            try:
-                validate_authority_invariants(b, context="world branch")
-            except ValueError as ex:
-                raise ValueError(f"world branch cannot authorize: {ex}") from ex
+            authority_guard(b, context="world branch", prefix="world branch cannot authorize")
             state=deepcopy(dict(b.get("state") or parent["state"])); assumptions=deepcopy(list(parent["assumptions"]))+deepcopy(list(b.get("assumptions") or []))
             semantic={"state":state,"assumptions":assumptions,"parent":world_id,"ordinal":i}
-            try:
-                validate_authority_invariants(semantic, context="world branch")
-            except ValueError as ex:
-                raise ValueError(f"world branch cannot authorize: {ex}") from ex
+            authority_guard(semantic, context="world branch", prefix="world branch cannot authorize")
             prepared.append((share,state,assumptions,semantic))
         del self._worlds[world_id]
         ids=[]

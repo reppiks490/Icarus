@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Sequence
 
-from icarus_engine.authority import validate_authority_invariants
+from icarus_engine.authority import authority_guard
 from icarus_engine.intelligence_fabric import IntelligenceEvent, IntelligenceFabric
 from icarus_engine.intelligence_time import instant
 
@@ -447,10 +447,8 @@ def _validate_envelope(
     _integrity(event.get("production_decision_authorized") is False, "production decision authority violation")
     # ``payload`` is caller-supplied and is persisted and replayed, so the flat
     # checks above cannot be the last word on authority.
-    try:
-        validate_authority_invariants(event, context="collaboration event")
-    except ValueError as exc:
-        raise CollaborationIntegrityError(f"collaboration event attempts authority escalation: {exc}") from exc
+    authority_guard(event, context="collaboration event", prefix="collaboration event attempts authority escalation",
+                    error=CollaborationIntegrityError)
     _integrity(event.get("channel") == COLLABORATION_CHANNEL, "foreign event in collaboration thread")
     payload = event.get("payload")
     _integrity(isinstance(payload, Mapping), "collaboration payload must be a mapping")

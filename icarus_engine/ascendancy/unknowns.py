@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence, Iterator
 
-from ..authority import validate_authority_invariants
+from ..authority import authority_guard
 
 SCHEMA_VERSION = "icarus-ascendancy-unknown-event-v1"
 LAB_SCHEMA_VERSION = "icarus-ascendancy-unknown-lab-v1"
@@ -433,10 +433,8 @@ class UnknownUnknownLab:
             raise RuntimeError("unknown-event cause integrity failure")
         if item.get("execution_authorized") is not False or item.get("production_decision_authorized") is not False:
             raise RuntimeError("unknown-event authority integrity failure")
-        try:
-            validate_authority_invariants(item, context="unknown event")
-        except ValueError as ex:
-            raise RuntimeError("unknown-event authority integrity failure") from ex
+        authority_guard(item, context="unknown event", prefix="unknown-event authority integrity failure",
+                        detail=False, error=RuntimeError)
         return item
 
     def snapshot(self, *, min_independent_episodes: int = 3) -> dict[str, Any]:

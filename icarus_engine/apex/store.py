@@ -9,7 +9,7 @@ import sqlite3
 import threading
 from typing import Any, Mapping
 
-from .contracts import authority_flags, evidence_id, normalize_evidence, parse_utc, validate_authority_invariants
+from .contracts import authority_flags, authority_guard, evidence_id, normalize_evidence, parse_utc, validate_authority_invariants
 
 
 def _quote_ident(name: str) -> str:
@@ -209,10 +209,7 @@ class ApexStore:
             raise ValueError("stored evidence semantic_json is invalid") from ex
         if not isinstance(semantic, dict):
             raise ValueError("stored evidence semantic_json must be an object")
-        try:
-            validate_authority_invariants(semantic)
-        except ValueError as exc:
-            raise ValueError("stored evidence cannot authorize execution or production") from exc
+        authority_guard(semantic, prefix="stored evidence cannot authorize execution or production", detail=False)
         if evidence_id(semantic) != row["evidence_id"]:
             raise ValueError("stored evidence identity mismatch")
         out = dict(semantic)
@@ -364,10 +361,7 @@ class ApexStore:
         semantic = dict(body)
         semantic.pop(id_field, None)
         semantic.pop("recorded_at", None)
-        try:
-            validate_authority_invariants(semantic)
-        except ValueError as exc:
-            raise ValueError("research state cannot authorize execution or production") from exc
+        authority_guard(semantic, prefix="research state cannot authorize execution or production", detail=False)
         asset = semantic.get("asset")
         if not isinstance(asset, str) or not asset.strip():
             raise ValueError("research state asset is required")
@@ -442,10 +436,7 @@ class ApexStore:
 
     @staticmethod
     def _validate_research_authority(body: Mapping[str, Any]) -> None:
-        try:
-            validate_authority_invariants(body)
-        except ValueError as exc:
-            raise ValueError("research authority escalation is forbidden") from exc
+        authority_guard(body, prefix="research authority escalation is forbidden", detail=False)
 
     def record_causal_edge(self, edge: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(edge, Mapping):

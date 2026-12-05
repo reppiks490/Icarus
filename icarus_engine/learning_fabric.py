@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
-from .authority import validate_authority_invariants
+from .authority import authority_guard
 from .champion_challenger import wilson_interval
 from .code_provenance import local_code_provenance
 from .trainers.calibrate import isotonic_fit, isotonic_apply
@@ -3782,12 +3782,9 @@ class LearningFabric:
                     raise ValueError("Psi raw scenario contract must remain explicitly uncalibrated")
                 if contract.get("execution_authorized") is not False or contract.get("production_decision_authorized") is not False:
                     raise ValueError("Psi calibration contract cannot grant execution or production authority")
-                try:
-                    validate_authority_invariants(contract, context="Psi calibration contract")
-                except ValueError as ex:
-                    raise ValueError(
-                        "Psi calibration contract cannot grant execution or production authority"
-                    ) from ex
+                authority_guard(contract, context="Psi calibration contract",
+                                prefix="Psi calibration contract cannot grant execution or production authority",
+                                detail=False)
 
                 emitted_at = _iso(_parse_time(contract.get("emitted_at"), "emitted_at"))
                 horizon = contract.get("horizon_seconds")

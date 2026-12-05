@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 from typing import Any, Mapping
 
-from .authority import validate_authority_invariants
+from .authority import authority_guard
 
 SCHEMA = "icarus.market-universe.catalog.v1"
 EXPECTED_INSTRUMENT_COUNT = 200
@@ -58,10 +58,7 @@ def source_probe_counts(results: list[Mapping[str, Any]]) -> dict[str, int]:
 
 
 def validate_catalog(catalog: Mapping[str, Any]) -> dict[str, Any]:
-    try:
-        validate_authority_invariants(catalog, context="market universe catalog")
-    except ValueError as ex:
-        raise ValueError(f"catalog authority must remain false: {ex}") from ex
+    authority_guard(catalog, context="market universe catalog", prefix="catalog authority must remain false")
     if catalog.get("schema_version") != SCHEMA:
         raise ValueError("unsupported market universe catalog schema")
     instruments = catalog.get("instruments")

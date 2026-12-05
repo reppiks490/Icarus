@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from ..authority import validate_authority_invariants
+from ..authority import authority_guard
 
 
 _CATALOGS = (
@@ -41,10 +41,7 @@ def _catalog_row(root: Path, catalog_id: str, upstream_repo: str) -> dict[str, o
         payload = json.loads(resolved.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
             raise ValueError("INVALID_RECEIPT")
-        try:
-            validate_authority_invariants(payload, context="discovery import receipt")
-        except ValueError as ex:
-            raise ValueError("INVALID_RECEIPT") from ex
+        authority_guard(payload, context="discovery import receipt", prefix="INVALID_RECEIPT", detail=False)
         summary = payload.get("import_summary")
         if not isinstance(summary, dict):
             raise ValueError("INVALID_RECEIPT")

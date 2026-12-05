@@ -12,7 +12,7 @@ import json
 import math
 from typing import Any, Mapping
 
-from ..authority import authority_flags, validate_authority_invariants
+from ..authority import authority_flags, authority_guard, validate_authority_invariants
 
 EVIDENCE_KINDS = frozenset({"observed", "derived", "reconstructed", "inferred", "unavailable"})
 _SCHEMA_VERSION = "icarus-apex-evidence-v1"

@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
 
-from icarus_engine.authority import validate_authority_invariants
+from icarus_engine.authority import authority_guard
 
 from .evaluator import EvaluatorCascade, _normalize_receipt
 
@@ -83,10 +83,7 @@ def _authority_false(value: Mapping[str, Any], label: str) -> None:
         raise ValueError(f"{label} trading authority escalation is forbidden")
     if value.get("qualified_shadow") is True:
         raise ValueError(f"{label} qualification authority escalation is forbidden")
-    try:
-        validate_authority_invariants(value, context=label)
-    except ValueError as ex:
-        raise ValueError(f"{label} authority escalation: {ex}") from ex
+    authority_guard(value, context=label, prefix=f"{label} authority escalation")
 
 
 def _route(action: Mapping[str, Any]) -> tuple[str, str, str | None]:

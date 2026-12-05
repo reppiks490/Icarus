@@ -2,41 +2,203 @@
 """Every intent, venue event and decision is appended as one JSON line carrying the
 SHA-256 of the previous line, then flushed and fsynced. On restart the journal is
 replayed: a torn final line (process died mid-write) is reported and ignored; a broken
-chain anywhere else is corruption and replay refuses (fail closed)."""
+chain anywhere else is corruption and replay refuses (fail closed).
+
+Appends are serialized *across processes* by an OS-level lock on a persistent
+sidecar ``<journal>.lock`` file (``fcntl.flock`` on POSIX, ``msvcrt.locking`` on
+Windows). The in-process ``RLock`` alone cannot stop two engines from reading
+the same tail and writing competing successors, which forks the chain. The
+sidecar is never unlinked: another process would then lock a different inode for
+the same journal. The lock is cooperative, so every writer must come through
+this module. ``replay`` takes the same lock, so it never observes a
+half-written line; a contended replay fails closed after the lock timeout
+rather than returning a torn chain.
+"""
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
 import threading
+import time
 
 GENESIS = "0" * 64
-_LOCKS: dict[str, threading.RLock] = {}
+_LOCK_SUFFIX = ".lock"
+_LOCK_TIMEOUT_SECONDS = 30.0
+_POLL_START_SECONDS = 0.0005
+_POLL_MAX_SECONDS = 0.01
+_LOCKS: dict[str, "JournalLock"] = {}
 _LOCKS_GUARD = threading.Lock()
+
+if os.name == "nt":  # pragma: no cover - one platform per run
+    import msvcrt as _msvcrt
+
+    _fcntl = None
+else:  # pragma: no cover - one platform per run
+    import fcntl as _fcntl
+
+    _msvcrt = None
 
 
 class JournalCorrupt(RuntimeError):
     pass
 
 
-def _lock_for(path: str) -> threading.RLock:
-    key = os.path.abspath(path)
+def _try_os_lock(fd: int) -> None:
+    """Take the exclusive OS lock on ``fd`` without waiting."""
+    os.lseek(fd, 0, os.SEEK_SET)
+    if _msvcrt is not None:
+        _msvcrt.locking(fd, _msvcrt.LK_NBLCK, 1)
+    else:
+        _fcntl.flock(fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+
+
+def _release_os_lock(fd: int) -> None:
+    os.lseek(fd, 0, os.SEEK_SET)
+    if _msvcrt is not None:
+        _msvcrt.locking(fd, _msvcrt.LK_UNLCK, 1)
+    else:
+        _fcntl.flock(fd, _fcntl.LOCK_UN)
+
+
+def _is_contention(error: OSError) -> bool:
+    if _msvcrt is not None:
+        return error.errno == errno.EACCES
+    return error.errno in {errno.EAGAIN, errno.EWOULDBLOCK}
+
+
+def _open_locked_file(path: str) -> int:
+    """Open (creating if needed) and exclusively lock the sidecar lock file.
+
+    The sidecar is ours to create, so it must never be a symlink: following one
+    would hand us a descriptor on somebody else's file and the 0o600 hardening
+    below would then chmod that file. ``O_NOFOLLOW`` closes the race; the
+    explicit check covers Windows, which has no such flag.
+    """
+    if os.path.islink(path):
+        raise ValueError(f"execution journal lock path must not be a symlink: {path}")
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise ValueError(f"execution journal lock path must not be a symlink: {path}") from error
+        raise
+    try:
+        if _msvcrt is None:
+            os.fchmod(fd, 0o600)
+        deadline = time.monotonic() + _LOCK_TIMEOUT_SECONDS
+        delay = _POLL_START_SECONDS
+        while True:
+            try:
+                _try_os_lock(fd)
+                return fd
+            except OSError as error:
+                if not _is_contention(error):
+                    raise
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"execution journal is busy: {path}") from error
+                # Back off from sub-millisecond so a released lock is noticed
+                # immediately, but a long wait does not spin the CPU.
+                time.sleep(min(delay, remaining))
+                delay = min(delay * 2, _POLL_MAX_SECONDS)
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+class JournalLock:
+    """One re-entrant lock per journal path, held by threads and by other processes.
+
+    The thread lock orders writers inside this process; the OS lock orders
+    writers in every other process. Both are required: the thread lock alone
+    lets two processes read the same predecessor hash and append competing
+    successors, which forks the chain. Acquisition is counted so ``append`` can
+    call ``replay`` while already holding the lock.
+    """
+
+    def __init__(self, path: str) -> None:
+        self.path = os.path.normcase(os.path.realpath(os.path.abspath(path)))
+        self.lock_path = self.path + _LOCK_SUFFIX
+        self._thread = threading.RLock()
+        self._fd: int | None = None
+        self._depth = 0
+
+    def __enter__(self) -> "JournalLock":
+        self._thread.acquire()
+        if self._depth:
+            self._depth += 1
+            return self
+        # Claim the depth before the blocking open so an interrupt during the
+        # wait unwinds the descriptor and the count together. Counting after
+        # the assignment instead would strand a locked descriptor at depth 0
+        # and wedge every later acquisition in this process. The residual
+        # window (a signal between the OS call returning and the attribute
+        # store, where the descriptor number is not yet ours to close) is
+        # inherent to a pure-Python lock.
+        self._depth = 1
+        try:
+            self._fd = _open_locked_file(self.lock_path)
+            return self
+        except BaseException:
+            self._depth = 0
+            fd, self._fd = self._fd, None
+            try:
+                if fd is not None:
+                    try:
+                        _release_os_lock(fd)
+                    finally:
+                        os.close(fd)
+            finally:
+                self._thread.release()
+            raise
+
+    def __exit__(self, *_exc: object) -> None:
+        self._depth -= 1
+        if self._depth:
+            self._thread.release()
+            return
+        fd, self._fd = self._fd, None
+        try:
+            if fd is not None:
+                try:
+                    _release_os_lock(fd)
+                finally:
+                    os.close(fd)
+        finally:
+            self._thread.release()
+
+
+def _lock_for(path: str) -> JournalLock:
+    key = os.path.normcase(os.path.realpath(os.path.abspath(path)))
     with _LOCKS_GUARD:
-        return _LOCKS.setdefault(key, threading.RLock())
+        return _LOCKS.setdefault(key, JournalLock(key))
+
+
+def journal_lock(path: str) -> JournalLock:
+    """Hold the execution journal's append lock across threads and processes.
+
+    ``Journal`` takes it for every replay and append; a caller that needs the
+    file to stand still (a snapshot, an offline repair) takes the same lock
+    rather than trusting a bare file handle. The parent directory must already
+    exist; ``Journal`` creates it.
+    """
+    return _lock_for(path)
 
 
 class Journal:
     def __init__(self, path: str):
         self.path = path
-        self._lock = _lock_for(path)
         self.last_hash = GENESIS
         self.torn_tail = False
         self._tail_signature: tuple[int, int] | None = None
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        self._lock = journal_lock(path)
         # Keep initialization, tail discovery and signature capture atomic with
-        # respect to other Journal instances in this process. Otherwise one
-        # instance can append between replay and the signature read, leaving
-        # this instance with a stale predecessor hash.
+        # respect to other Journal instances, in this process and in any other.
+        # Otherwise one writer can append between replay and the signature read,
+        # leaving this instance with a stale predecessor hash.
         with self._lock:
             if os.path.exists(path):
                 for rec in self.replay():
@@ -46,8 +208,9 @@ class Journal:
     def append(self, kind: str, payload: dict) -> dict:
         with self._lock:
             # Synchronize from disk under one shared path lock. A second
-            # Journal instance, or a retry after a crash, must extend the
-            # actual tail rather than a stale in-memory hash.
+            # Journal instance, in this process or another, or a retry after a
+            # crash, must extend the actual tail rather than a stale in-memory
+            # hash.
             signature = self._signature()
             if not self.torn_tail and signature is not None and signature == self._tail_signature:
                 last_hash = self.last_hash

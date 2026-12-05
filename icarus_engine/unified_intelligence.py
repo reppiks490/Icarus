@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-from .authority import validate_authority_invariants
+from .authority import authority_guard
 
 SCHEMA_VERSION = "icarus-unified-intelligence-v1"
 
@@ -202,10 +202,7 @@ class UnifiedIntelligenceSpine:
         # ``details`` is copied verbatim from the caller, so a research claim
         # could otherwise carry a nested execution grant while the receipt it
         # gets back still reports execution_authorized=False.
-        try:
-            validate_authority_invariants(normalized, context="unified intelligence claim")
-        except ValueError as ex:
-            raise ValueError(f"unified intelligence claim attempts authority escalation: {ex}") from ex
+        authority_guard(normalized, context="unified intelligence claim", prefix="unified intelligence claim attempts authority escalation")
 
         cid = _claim_id(normalized)
         idempotent = cid in self._claims

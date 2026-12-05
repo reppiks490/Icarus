@@ -22,7 +22,7 @@ from urllib.request import Request, urlopen
 
 from .brain import SUBSYSTEMS as BRAIN_SUBSYSTEMS, record_brain_event
 from .system_audit import append_system_event
-from .authority import validate_authority_invariants
+from .authority import authority_guard, validate_authority_invariants
 
 REMOTE_REPOSITORY = "reppiks490/Icarus"
 REMOTE_REF = "main"
@@ -267,10 +267,7 @@ def _normalize_event(payload: Mapping[str, Any], *, remote_path: str, blob_sha: 
         raise ValueError("execution_authorized must be false")
     if payload.get("production_decision_authorized") is not False:
         raise ValueError("production_decision_authorized must be false")
-    try:
-        validate_authority_invariants(payload, context="MCP interface event")
-    except ValueError as ex:
-        raise ValueError(f"MCP interface event authority escalation: {ex}") from ex
+    authority_guard(payload, context="MCP interface event", prefix="MCP interface event authority escalation")
 
     event_id = _text(payload.get("event_id"), 180, "event_id")
     category = _text(payload.get("category"), 32, "category").upper()

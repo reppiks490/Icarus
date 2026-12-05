@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
-from icarus_engine.authority import validate_authority_invariants
+from icarus_engine.authority import authority_guard
 
 from .intelligence_collaboration import (
     IntelligenceCollaboration,
@@ -321,10 +321,7 @@ class IncidentRoomService:
                 raise ValueError("incident correlation binding mismatch")
             if payload.get("execution_authorized") is not False or payload.get("production_decision_authorized") is not False:
                 raise ValueError("incident authority invariant violated")
-            try:
-                validate_authority_invariants(payload, context="incident payload")
-            except ValueError as ex:
-                raise ValueError(f"incident authority invariant violated: {ex}") from ex
+            authority_guard(payload, context="incident payload", prefix="incident authority invariant violated")
             event_body = event.get("body")
             if not isinstance(event_body, str) or payload.get("body_sha256") != hashlib.sha256(event_body.encode("utf-8")).hexdigest():
                 raise ValueError("incident body binding mismatch")

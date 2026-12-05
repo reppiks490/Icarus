@@ -17,7 +17,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Callable, Mapping
 from urllib.request import Request, urlopen
 
-from .authority import validate_authority_invariants
+from .authority import authority_guard, validate_authority_invariants
 from .brain import record_brain_event
 
 REMOTE_REPOSITORY = "reppiks490/icarus-csv-evidence-lab"
@@ -139,10 +139,7 @@ def _normalize_snapshot(documents: Mapping[str, Mapping[str, Any]], blobs: Mappi
     for name, payload in documents.items():
         if payload.get("execution_authorized") is not False:
             raise ValueError(f"{name} does not explicitly preserve execution_authorized=false")
-        try:
-            validate_authority_invariants(payload, context=f"evidence-lab document {name}")
-        except ValueError as ex:
-            raise ValueError(f"{name} authority escalation: {ex}") from ex
+        authority_guard(payload, context=f"evidence-lab document {name}", prefix=f"{name} authority escalation")
 
     if contract.get("schema_version") != "icarus-csv-evidence-federation-v1":
         raise ValueError("unsupported CSV Evidence Lab federation contract")

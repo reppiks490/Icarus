@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence, Iterator
 
-from ..authority import validate_authority_invariants
+from ..authority import authority_guard
 from .genome import normalize_genome
 
 SCHEMA_VERSION = "icarus-ascendancy-genome-archive-v1"
@@ -265,10 +265,7 @@ class GenomeArchive:
         if not isinstance(compiled, Mapping):
             raise ValueError("compiled genome receipt must be an object")
         body = dict(compiled)
-        try:
-            validate_authority_invariants(body, context="compiled genome receipt")
-        except ValueError as ex:
-            raise ValueError(f"compiled genome receipt authority escalation: {ex}") from ex
+        authority_guard(body, context="compiled genome receipt", prefix="compiled genome receipt authority escalation")
         gid = _text(body.get("genome_id"), "genome_id", 64).lower()
         row = self._genome_row(gid)
         runtime_hash = _text(body.get("runtime_hash"), "runtime_hash", 64).lower()
