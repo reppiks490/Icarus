@@ -237,4 +237,6 @@ fixture (`WinError 1314`), and an unresolved Yahoo pacing failure (4/10 isolated
 teardown is a test-isolation outlier. None of the failure files changed between `bc667676` and `HEAD`.
 Environment: Python 3.11.9 (CI primary), pytest 9.2.0, Node 26.13.0, `TZ=UTC`, Chromium; not the
 Python 3.10 restart target, and mobile/npm CI was not run. The handoff Markdown/JSON and local summary
-now carry the receipt. `execution_authorized=false`; no merge.
+now carry the receipt. The pushed tip at the final audit, `4834e50f`, differs from `f15b8d7f` only in
+documentation/metadata (this log, the two coordination JSON files, and the handoff Markdown), so the
+tested code and test tree is unchanged. `execution_authorized=false`; no merge.

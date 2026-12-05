@@ -9,6 +9,7 @@
   "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
   "head_role": "Historical code-evidence head at generation. The full-suite receipt is at verification.full_suite.revision (f15b8d7f); the current documentation tip is the commit publishing this manifest. Resolve with git rev-parse HEAD.",
   "head_note": "Evidence head at generation. Documentation commits 6cf086d9, 3aa49548, and ecfa3377 are recorded separately; the correction commit publishing this manifest is later. The full-suite receipt at documentation head f15b8d7f is in verification.full_suite. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
+  "tip_note": "As of the final audit, HEAD == origin/freebuff/icarus-integration-cross-agent-handoff == 4834e50f9372d1b78ecc4fc3b31bfb97e6bfcfc9. Every commit after the full-suite receipt head f15b8d7f changes only HANDOFF_LOG.md, coordination/CODEX_HANDOFF_20261204.json, coordination/bus/summaries/freebuff-20261204-whole-system-certification.json, and docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md; the code and test tree tested by the receipt is unchanged at the tip.",
   "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
   "parent": "bc667676fdd61b38185125a7873456b0df04df05",
   "integration_start": "6f2607ea4f31caa95b4cf8fead2727ccf2b5bd61",
@@ -200,6 +201,17 @@
     },
     "full_suite": {
       "revision": "f15b8d7fd692b0fafd8612a78520e567abf1cb4e (full-suite receipt head; then-pushed documentation head; correction publishing this manifest is later); certified code head 7e1dae47; code-push evidence head 5782ec4c",
+      "receipt_head": "f15b8d7fd692b0fafd8612a78520e567abf1cb4e",
+      "tip_equivalence": {
+        "tip_at_final_audit": "4834e50f9372d1b78ecc4fc3b31bfb97e6bfcfc9",
+        "code_and_test_tree_identical": true,
+        "docs_only_delta_files": [
+          "HANDOFF_LOG.md",
+          "coordination/CODEX_HANDOFF_20261204.json",
+          "coordination/bus/summaries/freebuff-20261204-whole-system-certification.json",
+          "docs/agent-handoffs/CODEBUFF_TO_CODEX_20261204.md"
+        ]
+      },
       "command": "TZ=UTC python -m pytest tests_engine tests -q -o addopts=\"\" -p no:cacheprovider -rEf --durations=20 --continue-on-collection-errors",
       "environment": "Python 3.11.9, pytest 9.2.0, Node v26.13.0, TZ=UTC, Chromium available; CI-primary 3.11, not the Python 3.10 restart target; mobile/npm CI not run",
       "status": "run end-to-end, not green",
@@ -305,6 +317,7 @@
   ],
   "stopping_point": {
     "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+    "tip_at_final_audit": "4834e50f9372d1b78ecc4fc3b31bfb97e6bfcfc9",
     "documentation_tip_at_generation": "ecfa3377f0508a47ba0ebdb071e78048921e09bd",
     "pushed_range_at_generation": "e5ef4b9f..ecfa3377",
     "resolve": "The actual branch tip is the commit publishing this manifest; use git rev-parse HEAD.",

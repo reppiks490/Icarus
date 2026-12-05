@@ -231,6 +231,12 @@ failed**, exit 1. The environment was Python 3.11.9 / pytest 9.2.0 / Node 26.13.
 Chromium available. This is the CI-primary 3.11 environment, not the Python 3.10 restart target, and
 the mobile/npm CI job was not run.
 
+**The receipt covers the pushed tip.** As of the final audit, HEAD and the remote ref both resolved to
+`4834e50f`; every commit after `f15b8d7f` changes only `HANDOFF_LOG.md`, the two coordination JSON
+records, and this file. No code or test file changed, so the tested tree at the pushed tip is
+identical to the receipt head and the result above applies to it. A consumer that needs the exact
+tested revision should use `f15b8d7f`; the tip is `git rev-parse HEAD`.
+
 The three failures, classified separately:
 
 1. **Intermittent browser deadline test.**
@@ -324,8 +330,10 @@ Audit reports are review evidence, not a substitute for your own verification.
 
 **Stopping point:** the commit publishing this file on
 `freebuff/icarus-integration-cross-agent-handoff` (the full-suite receipt was taken at `f15b8d7f`;
-certified code head `7e1dae47`; code-push evidence head `5782ec4c`). The worktree is clean, the branch
-is pushed, and it is unmerged. The full suite was run at `f15b8d7f` and is **not green**: 4,559 passed /
+certified code head `7e1dae47`; code-push evidence head `5782ec4c`). As of the final audit the pushed
+tip was `4834e50f`, and every commit after the receipt head touches only documentation/metadata, so
+the tested code and test tree is unchanged. The worktree is clean, the branch is pushed, and it is
+unmerged. The full suite was run at `f15b8d7f` and is **not green**: 4,559 passed /
 170 skipped / 113 subtests / 3 failed in 7,420.20s (exit 1). This lane is stopped and waiting for a
 new owner/Codex request.
 
