@@ -1,9 +1,10 @@
 # ICARUS cross-process journal lock + authority guard — Codex stopping point (2026-12-05)
 
-Status: **complete for review, unmerged.** Six code/coordination commits plus this
-document are on `freebuff/icarus-data-readiness-audit` and pushed to `origin`;
-confirm landing with `git log origin/freebuff/icarus-data-readiness-audit`.
-Base `76cbd4fe`. No pull request was opened and nothing was merged.
+Status: **complete for review, unmerged.** Six code/coordination commits, plus
+this document and its one follow-up correction, are on
+`freebuff/icarus-data-readiness-audit` and pushed to `origin`; confirm landing
+with `git log origin/freebuff/icarus-data-readiness-audit`. Base `76cbd4fe`. No
+pull request was opened and nothing was merged.
 
 Constraints honoured for the whole slice: paper-only execution, no live broker
 arming, no provider call, no credential access, no deployment, no merge.
@@ -118,7 +119,7 @@ For comparison, the previous whole-repository run on the pre-slice tree was
 because the machine was heavily loaded (the desktop browser and a Playwright
 run were live). That is a load effect, not a code timing change.
 
-### 3.2 Focused evidence on the final tree
+### 3.2 Focused evidence
 
 | Run | Result |
 | --- | --- |
@@ -127,9 +128,12 @@ run were live). That is a load effect, not a code timing change.
 | `test_futures_execution` + `test_decision_trace` | 52 passed, 3 skipped in 13.53 s |
 | `test_coordination_bus_records` | 6 passed |
 
-`compileall` over `icarus_engine`, `icarus_futures`, `tests_engine` exits 0 on the
-final tree. A static AST check confirms all 29 `authority_guard` calls pass
-`context` and `prefix`.
+The 1,118-test run followed the guard-contract trim (`a4d15d76`); the two
+journal rows were re-run after the final journal commits (`961390a6`,
+`13f074f9`), so together they cover the final tree. `compileall` over
+`icarus_engine`, `icarus_futures`, `tests_engine` exits 0 on the final tree, and
+a static AST check confirms all 29 `authority_guard` calls pass `context` and
+`prefix`.
 
 The lock provably has teeth, measured on this host: with another process holding
 the sidecar an append waited **1.047 s**; with the OS lock disabled the same
@@ -205,6 +209,8 @@ by `tests_engine/test_coordination_bus_records.py`:
 - `coordination/bus/events/2026/12/20261205T082200Z-update-journal-lock-audit-fixes.json`
   — UPDATE for the three audit-driven refinements, the hardlink-alias hole and
   the focused evidence;
+- `coordination/bus/events/2026/12/20261205T083000Z-handoff-codex-stopping-point.json`
+  — HANDOFF pointing at this document;
 - `coordination/bus/INDEX.json` lists both, and the session summary carries the
   same evidence. Canonical publication still needs owner authorization.
 
