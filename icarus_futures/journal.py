@@ -127,6 +127,27 @@ def _normalize(path: str) -> str:
     return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
+def _check_journal_file(path: str) -> None:
+    """Refuse a journal that is not one regular file with one name.
+
+    The lock is keyed by normalized path, so a hard-linked alias of the same
+    inode gets a second lock and two writers can fork the chain; a symlink can
+    be swapped under a live writer. Both are refused here, checked on every
+    append and replay rather than only at construction so a link created later
+    cannot slip past. A missing file is fine: the next append creates it.
+    """
+    try:
+        current = os.lstat(path)
+    except FileNotFoundError:
+        return
+    if stat.S_ISLNK(current.st_mode):
+        raise ValueError(f"execution journal must not be a symlink: {path}")
+    if not stat.S_ISREG(current.st_mode):
+        raise ValueError(f"execution journal must be a regular file: {path}")
+    if current.st_nlink != 1:
+        raise ValueError(f"execution journal must not have hard links: {path}")
+
+
 class JournalLock:
     """One re-entrant lock per journal path, held by threads and by other processes.
 
@@ -229,6 +250,7 @@ class Journal:
 
     def append(self, kind: str, payload: dict) -> dict:
         with self._lock:
+            _check_journal_file(self.path)
             # Synchronize from disk under one shared path lock. A second
             # Journal instance, in this process or another, or a retry after a
             # crash, must extend the actual tail rather than a stale in-memory
@@ -309,6 +331,7 @@ class Journal:
 
     def replay(self):
         with self._lock:
+            _check_journal_file(self.path)
             out, prev = [], GENESIS
             self.torn_tail = False
             with open(self.path, encoding="utf-8") as f:

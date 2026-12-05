@@ -587,6 +587,38 @@ def test_journal_lock_rejects_a_hardlinked_sidecar(tmp_path):
     assert (before.st_mode, before.st_size) == (after.st_mode, after.st_size)
 
 
+def test_journal_refuses_a_hardlinked_journal_file(tmp_path):
+    original = os.path.join(str(tmp_path), "a.jsonl")
+    alias = os.path.join(str(tmp_path), "b.jsonl")
+    journal = Journal(original)
+    journal.append("seed", {"x": 1})
+    try:
+        os.link(original, alias)
+    except (OSError, NotImplementedError, AttributeError):
+        pytest.skip("this filesystem cannot create hard links")
+    # A second instance on the alias would take a different path lock and fork
+    # the chain, so both entry points fail closed until the extra link is gone.
+    with pytest.raises(ValueError, match="hard links"):
+        Journal(alias)
+    with pytest.raises(ValueError, match="hard links"):
+        journal.append("blocked", {"x": 9})
+    os.unlink(alias)
+    journal.append("next", {"x": 2})
+    assert [record["kind"] for record in journal.replay()] == ["seed", "next"]
+
+
+def test_journal_refuses_a_symlinked_journal_file(tmp_path):
+    original = os.path.join(str(tmp_path), "a.jsonl")
+    link = os.path.join(str(tmp_path), "link.jsonl")
+    Journal(original).append("seed", {"x": 1})
+    try:
+        os.symlink(original, link)
+    except (OSError, NotImplementedError):
+        pytest.skip("this host cannot create symlinks")
+    with pytest.raises(ValueError, match="symlink"):
+        Journal(link)
+
+
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no FIFOs on this platform")
 def test_journal_lock_rejects_a_fifo_sidecar(tmp_path):
     path = os.path.join(str(tmp_path), "j.jsonl")
