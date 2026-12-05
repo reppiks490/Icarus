@@ -227,6 +227,16 @@ class JournalLock:
             raise RuntimeError("journal lock is not held")
         return self._fd
 
+    def sidecar_path(self, journal_path: str | os.PathLike[str] | None = None) -> str:
+        """Return the sidecar path beside ``journal_path`` (default: this lock).
+
+        The suffix and naming belong to this module: a caller that must check
+        its own path before the lock normalizes it can ask for that exact path
+        instead of restating the convention.
+        """
+        base = self.path if journal_path is None else os.path.abspath(os.fspath(journal_path))
+        return base + _LOCK_SUFFIX
+
 
 def journal_lock(path: str) -> JournalLock:
     """Return the re-entrant, cross-process lock for the journal at ``path``.

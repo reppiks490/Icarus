@@ -402,11 +402,16 @@ def _process_journal_lock(path: Path):
     # acquisition, so a waiter that queued on an inode replaced in the meantime
     # refuses before it touches history. The append path re-checks both files
     # again before every read, write and fsync.
+    if path.is_symlink():
+        # Refuse before the lock normalizes the path, so a symlinked journal
+        # cannot make the shared lock create a sidecar beside its target.
+        raise ValueError("brain journal paths must not be symlinks")
     with journal_lock(str(path)) as lock:
         # Check the caller's sidecar path, not the lock's normalized one: a
         # parent swapped for a symlink after the directory pre-check must fail
-        # the real-directory rule here instead of being resolved away.
-        lock_path = path.with_name(path.name + ".lock")
+        # the real-directory rule here instead of being resolved away. Ask the
+        # lock for the sidecar name so the suffix has one owner.
+        lock_path = Path(lock.sidecar_path(path))
         descriptor = lock.fileno()
         _check_journal_file(lock_path, descriptor)
         yield lock_path, descriptor

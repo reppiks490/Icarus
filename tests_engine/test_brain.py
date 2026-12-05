@@ -820,6 +820,7 @@ def test_process_lock_rejects_journal_and_lock_aliases_before_writes(tmp_path, c
         brain.record_brain_event(audit.parent, _clock_body())
     assert outside.read_bytes() == b"must remain unchanged\n"
     assert outside.stat().st_mode == original_mode
+    assert not (outside.parent / (outside.name + ".lock")).exists()
 
 
 @pytest.mark.parametrize("component", ["brain_events.jsonl", "brain_events.jsonl.lock"])
