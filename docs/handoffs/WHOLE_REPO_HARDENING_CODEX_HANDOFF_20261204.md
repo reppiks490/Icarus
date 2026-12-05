@@ -170,14 +170,31 @@ the target).
 major CI uses), moved the project to `expo 57.0.34`,
 `expo-constants 57.0.25` and `expo-notifications 57.0.26`. `npm ci`,
 `expo install --check`, `tsc --noEmit` and both `expo export` targets pass
-locally. The lock also carries the transitive Expo/Babel patch bumps those SDK
-patches require.
+locally. The lock also carries the transitive Expo/CLI refresh those SDK
+patches require, including major bumps in `glob`, `path-scurry` and
+`regjsparser`; every changed package is a dependency of an `@expo/*` package,
+and the root dependency set matches `package.json`.
+
+### Result
+
+Run `47499894658` (run_number 8187) at `ec7633a0` finished `success`, and all
+four jobs passed: `engine`, `engine-windows`,
+`engine-windows-python310-restart-setup` and `mobile`. The intermediate run
+`47497953646` at `943aa08b` passed `engine` and `mobile` and failed only the
+3.10 restart-setup step, which the conditional FastAPI line fixed.
+
+Residual risk: the 3.10 job exercises the restart/setup path but never issues
+an instrumented request, so the `fastapi 0.162.5` runtime pair is covered by
+the local 3.10.11 venv rather than by CI. Closing that needs a change to
+`.github/workflows/test.yml`, which this pass deliberately left untouched.
 
 ## Limits and stopping point
 
 - CI at `bf04f876` failed on the dependency drift described above. The
-  exact-head `tests` run on the fix commit is the cross-version authority; the
-  local Windows Python 3.11.9 suite remains the broader local evidence.
+  exact-head `tests` matrix at `ec7633a0` is green (run `47499894658`); the
+  local Windows Python 3.11.9 suite remains the broader local evidence. The
+  3.10 job never issues an instrumented request, so its FastAPI/OpenTelemetry
+  runtime pair is verified locally only.
 - The worktree had no canonical coordination-bus remote access; the local bus
   was updated and validated only.
 - The federation's sibling repositories are not present in this worktree.
@@ -194,8 +211,8 @@ canonical bus remote.
 
 ## Next steps for Codex
 
-1. Run the repository's exact-head CI and treat it as the cross-version/ML
-   authority.
+1. Re-run the `tests` matrix on any later head; `ec7633a0` is green (run
+   `47499894658`) and is the cross-version/ML authority.
 2. Review the committed diff, especially `icarus_engine/bounded_http.py`,
    `tests_engine/test_code_hygiene.py`, the test timing headroom, and the
    research-only evolution fabric.
