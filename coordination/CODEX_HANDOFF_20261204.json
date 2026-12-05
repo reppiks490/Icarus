@@ -7,6 +7,7 @@
   ],
   "branch": "freebuff/icarus-integration-cross-agent-handoff",
   "head": "5782ec4c46d97691fee7b306952322b39e7e78bc",
+  "head_role": "Historical code-evidence head at generation. The full-suite receipt is at verification.full_suite.revision (f15b8d7f); the current documentation tip is the commit publishing this manifest. Resolve with git rev-parse HEAD.",
   "head_note": "Evidence head at generation. Documentation commits 6cf086d9, 3aa49548, and ecfa3377 are recorded separately; the correction commit publishing this manifest is later. The full-suite receipt at documentation head f15b8d7f is in verification.full_suite. Resolve the actual branch tip with git rev-parse HEAD; documentation-only commits after this snapshot are not self-listed.",
   "code_head": "7e1dae47fc425fac336a828dc365fec829b14960",
   "parent": "bc667676fdd61b38185125a7873456b0df04df05",
@@ -208,8 +209,8 @@
       "failures": [
         {
           "test": "tests_engine/test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers",
-          "classification": "intermittent/load-sensitive, not a deterministic regression",
-          "detail": "Full-run 14s Playwright wait for the chart deadline message timed out; passed 4/4 isolated runs here (32.57s, 33.39s, 27.45s, 31.34s), and an independent rerun observed 1 failure in 5 additional isolated runs."
+          "classification": "intermittent/timing-sensitive; cause unresolved",
+          "detail": "Full-run 14s Playwright wait for the chart deadline message timed out; passed 4/4 isolated runs here (32.57s, 33.39s, 27.45s, 31.34s); an independent rerun observed 1 failure in 5 additional isolated runs; a later independent audit passed it in 83.24s."
         },
         {
           "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
@@ -218,8 +219,8 @@
         },
         {
           "test": "tests_engine/test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts",
-          "classification": "pre-existing timing race, not environment-only",
-          "detail": "15ms minimum observed start gap against a 30ms threshold; 4/10 isolated failures, with an independent run seeing 0.0ms. The client reserves slots under a lock, but the test timestamps urlopen calls after the lock is released; actual-start versus reservation contract remains unresolved. Neither file was changed by this session."
+          "classification": "unresolved pacing failure, not environment-only",
+          "detail": "15ms minimum observed start gap against a 30ms threshold; 4/10 isolated failures, with an independent run seeing 0.0ms; a later independent audit passed it 5/5, so the failure is intermittent. The client reserves slots under a lock, but the test timestamps urlopen calls after the lock is released; actual-start versus reservation contract remains unresolved. Neither file was changed by this session."
         }
       ],
       "test_isolation_outlier": "One tests_engine/test_workspace_api.py teardown took 2227s (~30% of wall time); test-isolation defect, not a product assertion failure, but it can load the host and destabilize later browser tests.",
@@ -235,27 +236,23 @@
   "known_failures": [
     {
       "test": "tests_engine/test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers",
-      "status": "intermittent, not reproduced in this lane's isolated runs",
-      "cause": "full-run 14s wait timed out; 4/4 isolated passes here; independent rerun observed 1 failure in 5 additional isolated runs",
-      "session_diff": "none"
+      "status": "intermittent/timing-sensitive; cause unresolved",
+      "details": "verification.full_suite.failures[0]"
     },
     {
       "test": "tests_engine/test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open",
       "status": "environment-blocked, deterministic",
-      "cause": "Windows directory symlink creation fails without privilege (WinError 1314)",
-      "session_diff": "none"
+      "details": "verification.full_suite.failures[1]"
     },
     {
       "test": "tests_engine/test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts",
-      "status": "pre-existing timing race, unresolved",
-      "cause": "15ms minimum observed start gap against a 30ms threshold; 4/10 isolated failures, independent run saw 0.0ms; client reserves under lock but test timestamps urlopen after release, so actual-start versus reservation contract is unresolved",
-      "session_diff": "none"
+      "status": "unresolved pacing failure, not environment-only",
+      "details": "verification.full_suite.failures[2]"
     },
     {
       "test": "tests_engine/test_workspace_api.py teardown",
       "status": "test-isolation outlier, not a product assertion failure",
-      "cause": "one teardown took 2227s (~30% of suite wall time) and can load later browser tests",
-      "session_diff": "none"
+      "details": "verification.full_suite.test_isolation_outlier"
     }
   ],
   "blockers": [
@@ -263,8 +260,8 @@
     "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
     "The full suite is not green: at f15b8d7f it produced 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s, exit 1.",
     "The full suite ran on Python 3.11.9 (CI primary), not the Python 3.10 restart target, and did not include the mobile/npm CI job.",
-    "The dashboard browser deadline test is intermittent: full-run timeout, 4/4 isolated passes here, independent 1/5 failures. It needs deterministic diagnosis, not a wider timeout.",
-    "The Yahoo pacing test is a pre-existing unresolved timing race: 4/10 isolated failures, 15ms/0.0ms minimum gaps; decide actual-start versus reservation contract before changing the assertion.",
+    "The dashboard browser deadline test is intermittent/timing-sensitive with an unresolved cause: full-run timeout, 4/4 isolated passes here, independent 1/5 failures, later audit pass in 83.24s. It needs deterministic diagnosis, not a wider timeout.",
+    "The Yahoo pacing test is an unresolved pacing failure, not environment-only: 4/10 isolated failures, 15ms/0.0ms minimum gaps, later audit 5/5 passes; decide actual-start versus reservation contract before changing the assertion.",
     "One tests_engine/test_workspace_api.py teardown took 2227s; investigate the test-isolation defect separately.",
     "The Windows symlink fixture cannot run on this host without privilege (WinError 1314).",
     "The retry regression's second attempt uses a test-only 30s window; it proves attempt identity/admission, not immunity of the public 5s ceiling.",

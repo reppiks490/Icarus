@@ -72,9 +72,8 @@ without re-reading the canonical repository and the Engine evidence. Absence is 
 
 The branch is **not fully green**. The full suite was run end-to-end at `f15b8d7f` without
 `--maxfail`: **4,559 passed / 170 skipped / 113 subtests passed / 3 failed** in 7,420.20s (exit 1).
-None of the three failures traces to this session's changes: one is a Windows symlink-privilege
-fixture, one is an intermittent dashboard browser deadline test, and one is a pre-existing Yahoo
-pacing test race. §6 records the receipt and §7 the limits.
+None of the three failures traces to this session's changes. §6 is the canonical receipt and failure
+record; §7 states the limits.
 
 ---
 
@@ -238,17 +237,19 @@ The three failures, classified separately:
    `test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers`
    timed out on its 14s wait for the chart deadline message during the full run. It then passed 4/4
    isolated runs here (32.57s, 33.39s, 27.45s, 31.34s); an independent rerun observed 1 failure in 5
-   additional isolated runs. This is intermittent/load-sensitive, not a deterministic regression.
+   additional isolated runs. This is intermittent/timing-sensitive; the cause is unresolved. A later
+   independent audit passed it in 83.24s.
 2. **Environment-only symlink fixture.**
    `test_workspace_research_panels.py::test_research_rejects_linked_private_state_before_native_open`
    raises `OSError: [WinError 1314]` while creating its directory symlink. It fails deterministically
    on this Windows host without symlink privilege; it is not a product assertion failure.
-3. **Pre-existing Yahoo pacing race.**
+3. **Unresolved Yahoo pacing failure (not environment-only).**
    `test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts` observed a 15ms
    minimum gap against a 30ms threshold and failed 4/10 isolated runs (an independent run saw 0.0ms).
-   The client reserves slots under a lock, but the test timestamps `urlopen` calls after that lock is
-   released; the actual-start versus reservation contract remains unresolved. Neither the client nor
-   the test was changed by this session.
+   A later independent audit passed it 5/5, so the failure is intermittent. The client reserves slots
+   under a lock, but the test timestamps `urlopen` calls after that lock is released; the actual-start
+   versus reservation contract remains unresolved. Neither the client nor the test was changed by this
+   session.
 
 The earlier committed record at `0c452653` (**4461 passed / 157 skipped / 2 failed / 113 subtests**
 in 4107.92s) remains historical, not evidence for this head. The old no-maxfail attempt killed at 93%
@@ -266,14 +267,15 @@ remains historical; its 48 unsummarized FAILED/ERROR lines are still not counted
    endpoint; none of the three failures exercises those hunks, and the failure files have no diff
    from `bc667676` to `HEAD`.
 2. **Dashboard browser deadline test is intermittent.** The full run timed out waiting 14s for the
-   chart deadline message. It passed 4/4 isolated runs here (27.45–33.39s), but an independent rerun
-   observed 1 failure in 5 additional isolated runs. Treat it as timing-sensitive until made
-   deterministic or diagnosed with captured page state.
-3. **Yahoo pacing test is a pre-existing timing race, not environment-only.** It failed 4/10 isolated
-   runs, with a 15ms minimum observed gap against the 30ms threshold (an independent run saw 0.0ms).
-   The client reserves slots under a lock, but the test timestamps `urlopen` calls after the lock is
-   released, so the actual-start versus reservation contract is unresolved. Neither file was changed
-   by this session; do not weaken the assertion without deciding that contract.
+   chart deadline message. It passed 4/4 isolated runs here (27.45–33.39s) and a later independent
+   audit passed it in 83.24s, but another independent rerun observed 1 failure in 5 additional isolated
+   runs. The cause is unresolved; treat it as timing-sensitive until diagnosed with captured page state.
+3. **Yahoo pacing test is an unresolved pacing failure, not environment-only.** It failed 4/10
+   isolated runs, with a 15ms minimum observed gap against the 30ms threshold (an independent run saw
+   0.0ms), then passed 5/5 in a later independent audit. The client reserves slots under a lock, but
+   the test timestamps `urlopen` calls after the lock is released, so the actual-start versus
+   reservation contract is unresolved. Neither file was changed by this session; do not weaken the
+   assertion without deciding that contract.
 4. **Windows symlink fixture is environment-blocked.** `tests_engine/test_workspace_research_panels.py`
    cannot create its directory symlink on this host without privilege (`WinError 1314`). It fails
    deterministically before the product assertion; it is an explicit environment limitation, not a
@@ -312,7 +314,7 @@ three-pass audit. The material corrections were:
    push boundary.
 5. **Post-run record.** The full suite was then run at `f15b8d7f`; three tests failed, none in a path
    changed by this session. This addendum replaces the stale “not run” claim and separates the
-   environment limit from the intermittent browser and pre-existing Yahoo timing failures.
+   environment limit from the intermittent browser and unresolved Yahoo timing failures.
 
 Audit reports are review evidence, not a substitute for your own verification.
 
@@ -335,8 +337,8 @@ Codex's useful sequence:
    documented suite separately in that environment; do not count a focused pass as a full-suite pass.
 3. Exercise the symlink fixture on a host with symlink privilege, or keep it explicitly unverified.
 4. Resolve the Yahoo pacing contract (actual request starts versus reservation order) and make the
-   dashboard deadline test deterministic. Both failures are pre-existing and outside this session's
-   diff; do not weaken the assertions to force green.
+   dashboard deadline test deterministic. Both failures are outside this session's diff and remain
+   unresolved; do not weaken the assertions to force green.
 5. Read the local mirror and revalidate:
    `python -m icarus_control.integration_audit validate --mirror coordination/bus` and
    `report --mirror coordination/bus`. Relay the COMPLETE/HANDOFF records only if the canonical bus

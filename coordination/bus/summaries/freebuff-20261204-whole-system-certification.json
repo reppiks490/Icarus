@@ -15,14 +15,14 @@
     "Tail: 293 passed / 1 skipped / 2 failed in 1188.52s; one pre-fix sampler window and one WinError 1314 symlink fixture.",
     "Load caveat recorded: one 177s native run produced 16/18 at the 5s worker ceiling; retry pair 2 passed in 9.66s and the file then passed 18/18.",
     "Full suite at f15b8d7f (then-pushed documentation head): 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s (2:03:40), exit 1, no --maxfail, Python 3.11.9 / TZ=UTC / Chromium; not the Python 3.10 restart target, and the mobile/npm CI job was not run.",
-    "Three failures, none caused by this session's changes: the dashboard browser deadline test timed out in the full run and passed 4/4 isolated runs here (an independent rerun saw 1/5 failures); the Windows symlink fixture fails with WinError 1314 and is environment-only; the Yahoo pacing test failed 4/10 isolated runs with 15ms/0.0ms minimum gaps, a pre-existing race in untouched code.",
+    "Three failures, none caused by this session's changes: the dashboard browser deadline test timed out in the full run, passed 4/4 isolated runs here (an independent rerun saw 1/5 failures), and a later audit passed it in 83.24s; the Windows symlink fixture fails with WinError 1314 and is environment-only; the Yahoo pacing test failed 4/10 isolated runs with 15ms/0.0ms minimum gaps, then passed 5/5 in a later audit, so it remains an unresolved pacing failure in untouched code.",
     "One tests_engine/test_workspace_api.py teardown took 2227s (~30% of suite wall time); recorded as a test-isolation outlier, not a product assertion failure.",
     "execution_authorized=false; no merge, broker arming, gate bypass, provider call, credential read, restart, or live authority change."
   ],
   "residual_blockers": [
     "Canonical reppiks490/icarus-owner-actions bus is not writable from this workspace; records are LOCAL_MIRROR_ONLY.",
     "The local mirror report lists DATA, SCIENCE, and RELIABILITY as ABSENT; absence is not completion.",
-    "The full suite is not green: at f15b8d7f it produced 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s, exit 1; the failures are an intermittent browser deadline test, the environment-only Windows symlink fixture, and a pre-existing Yahoo pacing race.",
+    "The full suite is not green: at f15b8d7f it produced 4559 passed / 170 skipped / 113 subtests / 3 failed in 7420.20s, exit 1; the failures are an intermittent/timing-sensitive browser deadline test, the environment-only Windows symlink fixture, and an unresolved Yahoo pacing failure.",
     "The run used Python 3.11.9 (CI primary), not the Python 3.10 restart target, and did not include the mobile/npm CI job.",
     "The browser deadline test needs deterministic diagnosis; the Yahoo actual-start versus reservation contract is unresolved; one 2227s workspace teardown is a test-isolation defect.",
     "tests_engine/test_workspace_research_panels.py cannot create its directory symlink on this Windows host without privilege (WinError 1314); it remains unverified.",

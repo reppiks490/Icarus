@@ -134,7 +134,7 @@ trainer/audit tests pass. The maxfail-limited full suite at `49a9e34f` reported 
 5 failed, 113 subtests** before stopping; later tests were unexecuted. The stale Yahoo fixture was fixed
 afterward and passes, while two Python 3.10 timezone failures and two order-dependent power-browser
 failures remain. The local integration `report` exits 0 after matching same-owner cooperation updates
-(32 events, lifetime CLEAR); `validate` alone is not the gate. The full suite was not rerun at the final head at that time (superseded by the 2026-12-04 full-suite verification entry below). Canonical coordination
+(32 events, lifetime CLEAR); `validate` alone is not the gate. Historical (superseded): the full suite was not rerun at the final head at that time; see the 2026-12-04 full-suite verification entry below. Canonical coordination
 and Engine repositories were unreachable, so records are `LOCAL_MIRROR_ONLY`. No push, merge, live arming,
 credential read, provider call, or runtime restart. `execution_authorized=false`.
 
@@ -230,9 +230,10 @@ Full-suite verification (2026-12-04): at the then-pushed documentation head `f15
 end-to-end without `--maxfail`:
 `TZ=UTC python -m pytest tests_engine tests -q -o addopts="" -p no:cacheprovider -rEf --durations=20 --continue-on-collection-errors`.
 Result: **4,559 passed / 170 skipped / 113 subtests passed / 3 failed** in 7,420.20s (2:03:40), exit 1.
-Failures: an intermittent dashboard browser deadline timeout (4/4 isolated passes here; independent
-1/5 failures), the environment-only Windows symlink fixture (`WinError 1314`), and a pre-existing
-Yahoo pacing race (4/10 isolated failures, 15ms/0.0ms minimum gaps). A 2,227s `test_workspace_api.py`
+Failures: an intermittent/timing-sensitive dashboard browser deadline timeout (4/4 isolated passes
+here; independent 1/5 failures; later audit pass in 83.24s), the environment-only Windows symlink
+fixture (`WinError 1314`), and an unresolved Yahoo pacing failure (4/10 isolated failures,
+15ms/0.0ms minimum gaps; later audit 5/5 passes). A 2,227s `test_workspace_api.py`
 teardown is a test-isolation outlier. None of the failure files changed between `bc667676` and `HEAD`.
 Environment: Python 3.11.9 (CI primary), pytest 9.2.0, Node 26.13.0, `TZ=UTC`, Chromium; not the
 Python 3.10 restart target, and mobile/npm CI was not run. The handoff Markdown/JSON and local summary
