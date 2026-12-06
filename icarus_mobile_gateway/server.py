@@ -224,6 +224,15 @@ def make_server(
                 push.record_failure(exc)
                 continue
             push.record_result(result)
+            retired = [str(token) for token in (result.get("retire") or []) if str(token)]
+            if retired:
+                # A permanent Expo rejection is a dead registration, not a
+                # delivery to retry. Clear it and drop it from this alert batch.
+                devices.retire_push_tokens(retired)
+                retired_set = set(retired)
+                tokens = [token for token in tokens if token not in retired_set]
+                if not tokens:
+                    break
 
     cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
     context = GatewayContext(

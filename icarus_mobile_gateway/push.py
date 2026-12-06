@@ -13,12 +13,26 @@ from typing import Any
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 _TOKEN = re.compile(r"^(?:Expo|Exponent)PushToken\[[A-Za-z0-9_-]{8,256}\]$")
 
+# Expo's push-ticket contract has exactly one token-permanent error:
+# DeviceNotRegistered. Receipt-level codes (MessageTooBig, MessageRateExceeded,
+# MismatchSenderId, InvalidCredentials) describe payload, rate, or project
+# credential problems, not proof that this stored token is dead.
+_PERMANENT_TICKET_ERRORS = frozenset({"devicenotregistered"})
+
 
 def validate_push_token(token: str) -> str:
     value = str(token or "").strip()
     if not _TOKEN.fullmatch(value):
         raise ValueError("invalid Expo push token")
     return value
+
+
+def _ticket_error_code(row: Any) -> str:
+    """Expo ``details.error`` for one ticket, preserving its case."""
+    if not isinstance(row, dict):
+        return ""
+    details = row.get("details") if isinstance(row.get("details"), dict) else {}
+    return str(details.get("error") or "").strip()
 
 
 def _ticket_errors(decoded: Any) -> list[str]:
@@ -34,8 +48,7 @@ def _ticket_errors(decoded: Any) -> list[str]:
     for row in rows:
         if not isinstance(row, dict) or str(row.get("status") or "").lower() != "error":
             continue
-        details = row.get("details") if isinstance(row.get("details"), dict) else {}
-        code = str(details.get("error") or "").strip()
+        code = _ticket_error_code(row)
         message = str(row.get("message") or "").strip()
         detail = code or message or "ticket error"
         if code and message and message != code:
@@ -177,6 +190,7 @@ class ExpoPushClient:
                 clean.append(value)
         if not clean:
             return {"ok": True, "sent": 0}
+        targets = clean[:100]
         messages = [{
             "to": token,
             "title": str(title)[:100],
@@ -184,7 +198,7 @@ class ExpoPushClient:
             "data": data or {},
             "sound": "default",
             "channelId": "system",
-        } for token in clean[:100]]
+        } for token in targets]
         raw = json.dumps(messages, separators=(",", ":"), allow_nan=False).encode("utf-8")
         headers = {
             "Accept": "application/json",
@@ -208,6 +222,18 @@ class ExpoPushClient:
                         if isinstance(ticket, dict) and str(ticket.get("status") or "").lower() == "ok"
                     )
                     failed = max(0, len(tickets) - sent)
+                    # Expo returns one ticket per message, in order. Only map
+                    # tokens back when that alignment is certain; a short or
+                    # malformed ticket list must not retire an innocent token.
+                    retire: list[str] = []
+                    if len(tickets) == len(targets):
+                        retire = [
+                            token
+                            for token, ticket in zip(targets, tickets)
+                            if isinstance(ticket, dict)
+                            and str(ticket.get("status") or "").lower() == "error"
+                            and _ticket_error_code(ticket).lower() in _PERMANENT_TICKET_ERRORS
+                        ]
                     if failed:
                         issues = _ticket_errors(decoded)
                         summary = "; ".join(issues) if issues else "ticket rejected"
@@ -215,10 +241,11 @@ class ExpoPushClient:
                             "ok": False,
                             "sent": sent,
                             "failed": failed,
+                            "retire": retire,
                             "error": ("Expo ticket rejected: " + summary)[:500],
                             "response": decoded,
                         }
-                    return {"ok": True, "sent": sent, "failed": 0, "response": decoded}
+                    return {"ok": True, "sent": sent, "failed": 0, "retire": retire, "response": decoded}
                 return {"ok": True, "sent": len(messages), "response": decoded}
         except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError) as ex:
             return {"ok": False, "sent": 0, "error": f"{type(ex).__name__}: {ex}"[:500]}

@@ -551,6 +551,36 @@ def test_rejected_expo_ticket_is_counted_and_surfaced_in_push_stats(monkeypatch)
     assert snapshot["last_error_at"] is not None
 
 
+def test_expo_permanent_ticket_retires_only_the_dead_token(monkeypatch):
+    from icarus_mobile_gateway import push as push_module
+
+    live = "ExpoPushToken[liveLIVE_123456]"
+    dead = "ExpoPushToken[deadDEAD_123456]"
+    rate = "ExpoPushToken[rateRATE_123456]"
+    unknown = "ExpoPushToken[unknownUNK_12345]"
+    payload = {
+        "data": [
+            {"status": "ok", "id": "ticket-live"},
+            {"status": "error", "message": "not registered", "details": {"error": "DeviceNotRegistered"}},
+            {"status": "error", "message": "too fast", "details": {"error": "MessageRateExceeded"}},
+            {"status": "error", "message": "mystery", "details": {"error": "SomethingNew"}},
+        ]
+    }
+    monkeypatch.setattr(
+        push_module.urllib.request,
+        "urlopen",
+        lambda _request, timeout: _expo_response(payload),
+    )
+
+    result = ExpoPushClient("").send([live, dead, rate, unknown], title="test", body="body")
+
+    assert result["retire"] == [dead]
+    assert result["sent"] == 1
+    assert result["failed"] == 3
+    assert rate not in result["retire"]
+    assert unknown not in result["retire"]
+
+
 def test_snapshot_cache_keeps_sampling_after_a_failing_sink():
     class ChangingUpstream:
         def __init__(self):
@@ -657,6 +687,129 @@ def test_gateway_counts_push_failures_and_keeps_alerting(tmp_path, monkeypatch):
         assert health["notifications"]["sent"] == 3
         assert "RuntimeError: expo down" in health["notifications"]["last_error"]
         assert health["notifications"]["callback_failures"] == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_store_retires_only_permanently_dead_push_tokens(tmp_path):
+    path = tmp_path / "devices.json"
+    store = DeviceStore(path)
+    dead_id, _ = store.pair("dead")
+    live_id, _ = store.pair("live")
+    dead = "ExpoPushToken[deadDEAD_123456]"
+    live = "ExpoPushToken[liveLIVE_123456]"
+    store.set_push(dead_id, dead, "ios", ["system"])
+    store.set_push(live_id, live, "android", ["system"])
+
+    assert store.retire_push_tokens([dead]) == [dead_id]
+    assert store.push_targets("system") == [live]
+    assert store.push_status(dead_id) == {"enabled": False, "topics": []}
+    assert store.push_status(live_id)["enabled"] is True
+
+    reloaded = DeviceStore(path)
+    assert reloaded.push_targets("system") == [live]
+    assert reloaded.retire_push_tokens(["ExpoPushToken[unknownUNK_12345]"]) == []
+
+
+def test_gateway_retires_device_not_registered_tokens(tmp_path, monkeypatch):
+    from icarus_mobile_gateway import push as push_module
+    from icarus_mobile_gateway.store import DeviceStore
+
+    dead = "ExpoPushToken[deadDEAD_123456]"
+    live = "ExpoPushToken[liveLIVE_123456]"
+    sends: list[list[str]] = []
+    real_urlopen = push_module.urllib.request.urlopen
+
+    def fake_urlopen(request, timeout):
+        if request.full_url != push_module.EXPO_PUSH_URL:
+            return real_urlopen(request, timeout=timeout)
+        recipients = [str(message["to"]) for message in json.loads(request.data.decode("utf-8"))]
+        sends.append(recipients)
+        tickets = [
+            (
+                {"status": "error", "message": "not registered", "details": {"error": "DeviceNotRegistered"}}
+                if recipient == dead
+                else {"status": "ok", "id": "ticket"}
+            )
+            for recipient in recipients
+        ]
+        return _expo_response({"data": tickets})
+
+    monkeypatch.setattr(push_module.urllib.request, "urlopen", fake_urlopen)
+
+    class PhaseUpstream(FakeUpstream):
+        def __init__(self):
+            self.phase = 0
+
+        def snapshot(self):
+            self.phase += 1
+            if self.phase == 1:
+                status = {"assets": [], "paused": False, "all_warm": True}
+            else:
+                status = {"assets": [], "paused": True, "all_warm": False}
+            return {
+                "cursor": f"cursor-{self.phase}",
+                "generated_at": time.time(),
+                "status": status,
+                "audit": {"status": "green"},
+            }
+
+    server = make_server(
+        "127.0.0.1",
+        0,
+        data_dir=tmp_path,
+        pairing_secret="correct-horse-battery-staple",
+        upstream=PhaseUpstream(),
+        start_background=False,
+        snapshot_interval=0.02,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        sessions = {}
+        for name, token in (("dead", dead), ("live", live)):
+            code, pair = _request(
+                base + "/v1/pair",
+                "POST",
+                {"device_name": name, "pairing_secret": "correct-horse-battery-staple"},
+            )
+            assert code == 201
+            sessions[name] = pair["session_token"]
+            code, registered = _request(
+                base + "/v1/notifications/register",
+                "POST",
+                {"expo_push_token": token, "platform": "ios", "topics": ["system"]},
+                token=pair["session_token"],
+            )
+            assert code == 200 and registered["enabled"] is True
+
+        server.gateway_context.cache.start()  # type: ignore[attr-defined]
+        health = {}
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            _, health = _request(base + "/healthz")
+            if health["notifications"]["attempts"] >= 2:
+                break
+            time.sleep(0.02)
+
+        assert health["notifications"]["attempts"] == 2
+        assert health["notifications"]["sent"] == 2
+        assert health["notifications"]["failed"] == 1
+        assert "DeviceNotRegistered" in health["notifications"]["last_error"]
+        assert dead not in json.dumps(health)
+        assert set(sends[0]) == {dead, live}
+        assert sends[1] == [live]
+
+        code, dead_status = _request(base + "/v1/notifications", token=sessions["dead"])
+        assert code == 200 and dead_status == {"enabled": False, "topics": []}
+        code, live_status = _request(base + "/v1/notifications", token=sessions["live"])
+        assert code == 200 and live_status["enabled"] is True
+
+        persisted = DeviceStore(tmp_path / "mobile_gateway" / "devices.json")
+        assert persisted.push_targets("system") == [live]
     finally:
         server.shutdown()
         server.server_close()

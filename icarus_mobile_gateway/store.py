@@ -9,7 +9,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 
 def _hash_refresh(token: str) -> str:
@@ -144,6 +144,31 @@ class DeviceStore:
             row.pop("push", None)
             self._write(state)
             return existed
+
+    def retire_push_tokens(self, tokens: Iterable[str]) -> list[str]:
+        """Drop push registrations Expo has declared permanently dead.
+
+        Returns the affected device ids; token values are never logged here.
+        """
+        wanted = {str(token).strip() for token in tokens if str(token).strip()}
+        if not wanted:
+            return []
+        with self._lock:
+            state = self._read()
+            removed: list[str] = []
+            for device_id, row in state["devices"].items():
+                if not isinstance(row, dict):
+                    continue
+                push = row.get("push")
+                if not isinstance(push, dict):
+                    continue
+                if str(push.get("token") or "").strip() not in wanted:
+                    continue
+                row.pop("push", None)
+                removed.append(device_id)
+            if removed:
+                self._write(state)
+            return removed
 
     def push_status(self, device_id: str) -> dict[str, Any]:
         with self._lock:
