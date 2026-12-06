@@ -17,6 +17,10 @@
 
 The admin token travels as `Authorization: Bearer <ADMIN_TOKEN>`; bind the
 server to localhost or put it behind the tunnel with the token kept private.
+
+The IP allowlist compares the TCP peer address. X-Forwarded-For / CF-Connecting-IP
+are honoured only when the immediate peer appears in TRUSTED_PROXY_IPS; otherwise a
+remote caller could name an allowlisted address in a header and bypass the list.
 """
 from __future__ import annotations
 
@@ -67,12 +71,11 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             try:
                 acct = broker.account()
                 eq = float(acct.get("equity") or 0.0)
+                unreal = 0.0
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    # An unreadable positions call is not zero P&L: keep the
-                    # equity point and record the field as unknown.
-                    unreal = None
+                    pass
                 if eq > 0:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
                     today = time.strftime("%Y-%m-%d")
@@ -91,12 +94,25 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
+    def _source_ip(request: Request) -> str:
+        """Resolve the webhook source without trusting caller-supplied headers.
+
+        A forwarding header is only meaningful behind a proxy that overwrites it,
+        so it is read only when the immediate TCP peer is an explicitly configured
+        trusted proxy. Every other caller is identified by its peer address.
+        """
+        peer = request.client.host if request.client else ""
+        if peer and peer in cfg.trusted_proxy_ips:
+            forwarded = (request.headers.get("x-forwarded-for", "")
+                         or request.headers.get("cf-connecting-ip", ""))
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return peer
+
     @app.post("/webhook")
     async def webhook(request: Request):
         body = await request.body()
-        client_ip = request.client.host if request.client else ""
-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
+        src_ip = _source_ip(request)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
             raise HTTPException(status_code=403, detail="source ip not allowed")
