@@ -46,6 +46,7 @@
     const auth = b.authority || {}, learn = b.learning || {}, truth = b.truth_contract || {}, sync = b.remote_sync || {}, agentContract = sync.truth_contract || {}, inc = b.incubator || {}, researchSync = b.research_sync || {}, evidenceLab = b.evidence_lab_sync || {}, proof = b.performance_proof || {}, latency = b.latency_telemetry || {}, graph = b.evidence_graph || {}, reliability = b.source_reliability || {}, qualification = b.qualification_receipts || {};
     const agents = ((b.architecture || {}).agents || []);
     const subs = ((b.architecture || {}).subsystems || []);
+    const realization = ((b.architecture || {}).realization_contract || {});
     const lanes = ((b.architecture || {}).latency_tiers || []);
     const candidates = b.candidates || [];
     const routes = b.regime_routes || [];
@@ -86,7 +87,7 @@
 
     const agentHtml = agents.map(a => `<div class="brain-agent ${statusClass(a.status)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${h(a.title)}</b><span class="chip">${h(a.status)}</span></div><div class="small muted" style="margin-top:5px">${h(a.job)}</div><div class="small" style="margin-top:7px"><b>Owns:</b> ${(a.owns||[]).map(x=>h(x)).join(' · ')}</div><div class="small muted" style="margin-top:5px">${h(a.detail||'')}</div></div>`).join('');
 
-    const subHtml = subs.map(s => `<div class="brain-sub ${statusClass(s.status)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${h(s.title)}</b><span class="chip">${h(s.status)}</span></div><div class="small muted" style="margin-top:5px">${h(s.job)}</div><div class="small" style="margin-top:6px">owner <b>${h(s.owner)}</b></div></div>`).join('');
+    const subHtml = subs.map(s => `<div class="brain-sub ${statusClass(s.status)}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${h(s.title)}</b><span><span class="chip">${h(s.status)}</span> <span class="chip" title="${h(s.realization_reason || '')}">${h(s.realization || 'UNVERIFIED')}</span></span></div><div class="small muted" style="margin-top:5px">${h(s.job)}</div><div class="small" style="margin-top:6px">owner <b>${h(s.owner)}</b> · ${s.realization === 'REGISTRY_ONLY' ? 'declaration only · no local module' : s.realization_test_evidence ? 'local module · test evidence' : 'local module · no test evidence'}</div></div>`).join('');
 
     const laneHtml = lanes.map(l => `<div class="brain-lane"><div style="display:flex;justify-content:space-between;gap:8px"><b>${h(l.title)}</b><span class="chip">${h(l.target)}</span></div><div class="small muted" style="margin-top:5px">${h(l.job)}</div><div class="small" style="margin-top:6px">training: <b>${h(String(l.training_allowed))}</b></div></div>`).join('');
 
@@ -168,7 +169,7 @@
         <div class="small muted" style="margin-bottom:7px">Bounded Git-blob-verified context from Icarus-engine. Packet summary, lineage and evidence classification must also be reconstructed from the exact packet-source bytes. HISTORICAL_RESEARCH_EVIDENCE and HISTORICAL_COLLECTION_EVIDENCE remain research-only; candidate evidence=false and Foundry + Evaluator required before any hypothesis can gain admission.</div>
         <div class="scroll" style="max-height:360px"><table><thead><tr><th>Source</th><th>Evidence status</th><th>Live Git blob</th><th>Packet-bound source proof</th><th>Historical run</th><th>Bounded preserved context</th><th>Admission boundary</th></tr></thead><tbody>${historicalContextRows || '<tr><td colspan=7 class="empty">No verified historical Icarus-engine context has been ingested.</td></tr>'}</tbody></table></div>
 
-        <h3 class="small" style="margin:16px 0 8px">Subsystem fabric · ${subs.length} registered</h3>
+        <h3 class="small" style="margin:16px 0 8px">Subsystem fabric · ${subs.length} registered · ${num(realization.referenced || 0)} referenced · ${num(realization.registry_only || 0)} registry-only</h3>
         <div class="brain-grid">${subHtml}</div>
 
         <h3 class="small" style="margin:16px 0 8px">Latency architecture</h3>

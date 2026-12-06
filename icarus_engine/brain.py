@@ -22,6 +22,7 @@ from typing import Any, Mapping
 
 from .champion_challenger import select_shadow_champion
 from .evidence_graph import build_evidence_graph
+from .subsystem_realization import realization_contract, realization_summary
 
 SCHEMA_VERSION = "icarus-adaptive-brain-v1"
 _EVENT_SCHEMA = "icarus-brain-event-v1"
@@ -606,15 +607,20 @@ def _subsystem_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in events:
         if row.get("kind") == "subsystem":
             latest[str(row.get("subject") or "").lower()] = row
+    contract = realization_contract()
     out = []
     for subsystem in SUBSYSTEMS:
         event = latest.get(subsystem["id"]) or latest.get(subsystem["title"].lower())
+        realization = contract.get(subsystem["id"]) or {}
         out.append(
             {
                 **subsystem,
                 "status": str(event.get("status")).upper() if event else "REGISTERED",
                 "detail": str(event.get("summary") or "") if event else "",
                 "recorded_at": str(event.get("recorded_at") or "") if event else "",
+                "realization": str(realization.get("status") or "UNVERIFIED"),
+                "realization_test_evidence": bool(realization.get("test_evidence")),
+                "realization_reason": str(realization.get("reason") or ""),
             }
         )
     return out
@@ -864,6 +870,7 @@ def brain_snapshot(
         "architecture": {
             "agent_count": len(AGENTS),
             "subsystem_count": len(SUBSYSTEMS),
+            "realization_contract": realization_summary(),
             "agents": _agent_rows(events, system_audit),
             "subsystems": _subsystem_rows(events),
             "latency_tiers": list(LATENCY_TIERS),

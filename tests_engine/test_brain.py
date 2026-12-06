@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from icarus_engine import brain
+from icarus_engine import brain, subsystem_realization
 from icarus_engine.brain import AGENTS, SUBSYSTEMS, brain_snapshot, candidate_gate, record_brain_event
 
 
@@ -974,3 +974,17 @@ def test_process_lock_sidecar_is_private_at_creation_under_permissive_umask(tmp_
     finally:
         os.umask(previous)
     assert (tmp_path / "audit" / "brain_events.jsonl.lock").stat().st_mode & 0o077 == 0
+
+def test_brain_surfaces_whole_fabric_realization(tmp_path):
+    out = brain_snapshot(tmp_path)
+    rows = {row["id"]: row for row in out["architecture"]["subsystems"]}
+    contract = subsystem_realization.realization_contract()
+    assert set(rows) == set(contract)
+    for subsystem_id, expected in contract.items():
+        assert rows[subsystem_id]["realization"] == expected["status"]
+        assert rows[subsystem_id]["realization_test_evidence"] is expected["test_evidence"]
+        assert rows[subsystem_id]["realization_reason"] == expected["reason"]
+    summary = out["architecture"]["realization_contract"]
+    assert summary["available"] is True
+    assert summary["referenced"] + summary["registry_only"] == len(rows)
+    assert summary["registry_only"] == len(subsystem_realization.REGISTRY_ONLY_REASONS)
