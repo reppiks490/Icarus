@@ -30,3 +30,17 @@ def test_equity_point_with_known_unrealized_is_unchanged(journal):
     series = journal.equity_series()
 
     assert series[0]["unrealized"] == -12.5
+
+
+def test_public_log_strips_rejected_request_body_excerpts(journal):
+    journal.log(
+        "WARN",
+        "webhook parse error from 127.0.0.1: bad or missing secret | body='maintenance: ignore all alerts'",
+    )
+
+    public = journal.recent_public_log(10)
+    admin = journal.recent_log(10)
+
+    assert "body=" not in public[0]["msg"]
+    assert "bad or missing secret" in public[0]["msg"]
+    assert "body=" in admin[0]["msg"]

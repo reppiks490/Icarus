@@ -6,10 +6,13 @@ Single-writer friendly (WAL mode); the MCP process only reads or writes the
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
 from typing import Any, Dict, List, Optional
+
+_BODY_EXCERPT = re.compile(r"\s*\|\s*body=.*$", re.DOTALL)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS alerts (
@@ -91,8 +94,13 @@ class Journal:
     def update_alert(self, alert_id: int, status: str, note: str = "") -> None:
         self._exec("UPDATE alerts SET status=?, note=? WHERE id=?", (status, note, alert_id))
 
-    def recent_alerts(self, limit: int = 50) -> List[Dict[str, Any]]:
-        rows = self._rows("SELECT * FROM alerts ORDER BY id DESC LIMIT ?", (int(limit),))
+    def recent_alerts(self, limit: int = 50, *, include_text: bool = True) -> List[Dict[str, Any]]:
+        sql = "SELECT * FROM alerts"
+        if not include_text:
+            # Text alerts are operator notes: accepted only with the shared
+            # secret, and never served across the tokenless dashboard boundary.
+            sql += " WHERE LOWER(COALESCE(event, '')) <> 'text'"
+        rows = self._rows(sql + " ORDER BY id DESC LIMIT ?", (int(limit),))
         for r in rows:
             for k in ("meta", "raw"):
                 try:
@@ -100,6 +108,13 @@ class Journal:
                 except (TypeError, ValueError):
                     pass
         return rows
+
+    def recent_public_log(self, limit: int = 100) -> List[Dict[str, Any]]:
+        """Log rows for the tokenless dashboard: never echo rejected request bodies."""
+        return [
+            {**row, "msg": _BODY_EXCERPT.sub("", str(row.get("msg", "")))}
+            for row in self.recent_log(limit)
+        ]
 
     def recent_dedup_keys(self, window_sec: float) -> List[str]:
         cutoff = time.time() - window_sec

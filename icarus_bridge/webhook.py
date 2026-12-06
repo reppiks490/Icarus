@@ -126,7 +126,10 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.get("/status/public")
     def status_public():
-        """Dashboard feed — no secrets, no token (bind to localhost or accept that it's readable)."""
+        """Tokenless dashboard feed: no text alerts and no rejected-body excerpts.
+
+        Bind to localhost or accept that the trading view is readable.
+        """
         st = engine.status()
         acct = st.get("account") or {}
         day = journal.get_state("day_start", {}) or {}
@@ -142,7 +145,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+            "alerts": journal.recent_alerts(25, include_text=False),
+            "orders": journal.recent_orders(25), "log": journal.recent_public_log(40),
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),

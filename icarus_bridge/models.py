@@ -22,6 +22,7 @@ escape quotes inside {{strategy.order.alert_message}}.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import time as _time
@@ -140,6 +141,14 @@ class Alert:
         }
 
 
+def _secret_matches(supplied: object, expected: str) -> bool:
+    """Constant-time comparison over UTF-8 bytes; lone surrogates must not raise."""
+    return hmac.compare_digest(
+        str(supplied or "").encode("utf-8", "surrogatepass"),
+        str(expected or "").encode("utf-8", "surrogatepass"),
+    )
+
+
 def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     """Parse a webhook body. Raises AlertParseError with a human-readable hint."""
     text = body.decode("utf-8", errors="replace") if isinstance(body, (bytes, bytearray)) else str(body)
@@ -166,7 +175,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         if not isinstance(data, dict):
             raise AlertParseError("JSON body must be an object")
     else:
-        # Plain-text alert() message — keep it, but it carries no order info
+        # Plain-text alert() message — carries no order info and no secret field.
         data = {"event": "text", "text": text}
 
     event = str(data.get("event", "")).strip().lower()
@@ -174,11 +183,11 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         # Heuristic: order-fill templates always carry an action or position field
         event = "order_fill" if ("action" in data or "position_size" in data) else "text"
 
-    # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
-    if expected_secret and event != "text":
-        got = str(data.get("secret", ""))
-        if got != expected_secret:
-            raise AlertParseError("bad or missing secret")
+    # Every accepted alert must present the shared secret when one is configured.
+    # Plain-text bodies cannot carry it and are rejected; an authenticated JSON
+    # text alert (``"event": "text"`` plus the secret) still journals normally.
+    if expected_secret and not _secret_matches(data.get("secret", ""), expected_secret):
+        raise AlertParseError("bad or missing secret")
 
     a = Alert(
         event=event,
