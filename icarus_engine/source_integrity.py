@@ -1174,9 +1174,17 @@ class _Visitor(ast.NodeVisitor):
         if self.is_test:
             return
         if isinstance(value, ast.Dict):
-            # ``{"api_key": "..."}`` is the same leak as ``API_KEY = "..."``.
+            # ``{"api_key": "..."}`` is the same leak as ``API_KEY = "..."``, but a
+            # dict key is only a name when it could be an assignment target.  A path,
+            # URL or dotted key is data that merely contains a word like
+            # "credentials" (``{"tests/..._credentials.py": "owner.yml"}``), and it
+            # binds nothing that a reader would mistake for a secret.
             for key, item in zip(value.keys, value.values):
-                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                if (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and key.value.isidentifier()
+                ):
                     self._check_credential_name(node, key.value, item)
             return
         if len(targets) == 1 and isinstance(targets[0], (ast.Tuple, ast.List)):
@@ -1290,6 +1298,7 @@ def _javascript_findings(
                 [node, "--check", str(absolute)],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
                 timeout=30,
                 check=False,
             )
