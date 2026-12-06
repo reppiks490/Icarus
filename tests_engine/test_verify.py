@@ -132,7 +132,7 @@ def test_chunk_budget_is_enforced_and_recorded(tmp_path):
         kind="commands",
         commands=(verify.Command("sleep", (verify.PYTHON, "-c", "import time; time.sleep(30)")),),
     )
-    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path)
     assert receipt["status"] == "timeout"
     assert receipt["exit_code"] is None
     assert receipt["duration_s"] < 25
@@ -152,7 +152,7 @@ def test_chunk_failure_keeps_the_exit_code_and_output_tail(tmp_path):
             ),
         ),
     )
-    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path)
     assert receipt["status"] == "failed"
     assert receipt["exit_code"] == 3
     assert "boom-marker" in receipt["commands"][0]["output_tail"]
@@ -170,7 +170,7 @@ def test_chunk_stops_after_the_first_failure(tmp_path):
             verify.Command("second", (verify.PYTHON, "-c", "print('should-not-run')")),
         ),
     )
-    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path)
     assert [command["label"] for command in receipt["commands"]] == ["first"]
     assert receipt["exit_code"] == 4
 
@@ -512,7 +512,7 @@ def test_verify_docs_flags_an_unknown_commit_and_accepts_a_real_one(tmp_path):
     (docs / "handoff.md").write_text(
         f"# handoff\n\nverified head `{sha[:8]}` and also `deadbeef`\n", encoding="utf-8"
     )
-    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    code, problems = verify.verify_docs(repo, ["docs"])
     assert code == 1
     assert len(problems) == 1
     assert "deadbeef" in problems[0]
@@ -525,11 +525,11 @@ def test_verify_docs_honours_historical_markers(tmp_path):
     sha = _git_repo(repo)
     docs = repo / "docs"
     docs.mkdir()
-    (docs / "headline.md").write_text(f"historical head `deadbeef`\n", encoding="utf-8")
+    (docs / "headline.md").write_text("historical head `deadbeef`\n", encoding="utf-8")
     (docs / "archived.md").write_text(
         "<!-- verify-docs: historical -->\n\nold head `deadbeef`\n", encoding="utf-8"
     )
-    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    code, problems = verify.verify_docs(repo, ["docs"])
     assert (code, problems) == (0, [])
 
 
@@ -544,7 +544,25 @@ def test_verify_docs_skips_other_repositories_and_prose_numbers(tmp_path):
         "a receipt counter of 10495915 is not a commit\n",
         encoding="utf-8",
     )
-    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    code, problems = verify.verify_docs(repo, ["docs"])
+    assert (code, problems) == (0, [])
+
+
+def test_verify_docs_keeps_a_wrapped_claim_with_its_repository(tmp_path):
+    # The #516 handoff names a sibling repository on the bullet's first line and
+    # the commit it merged on a later one; that commit is not in this repository.
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "claims.md").write_text(
+        "- `reppiks490/icarus-owner-actions#112` - checklist steps now use\n"
+        "  `-pc.json`, with the stale-file warning. Merged as\n"
+        "  `1a8d58e648546fde9941c0c6eccd1d725d24f6bc` at 2026-12-04T04:20:26Z.\n",
+        encoding="utf-8",
+    )
+    code, problems = verify.verify_docs(repo, ["docs"])
     assert (code, problems) == (0, [])
 
 
@@ -561,12 +579,12 @@ def test_verify_docs_refuses_a_path_it_did_not_check(tmp_path):
     repo.mkdir()
     _git_repo(repo)
     (repo / "docs").mkdir()
-    code, problems = verify.verify_docs(repo, ["docs/missing"], echo=False)
+    code, problems = verify.verify_docs(repo, ["docs/missing"])
     assert code == 1
     assert any("does not exist" in problem for problem in problems)
     empty = repo / "empty"
     empty.mkdir()
-    code, problems = verify.verify_docs(repo, ["empty"], echo=False)
+    code, problems = verify.verify_docs(repo, ["empty"])
     assert code == 1
     assert any("no markdown files" in problem for problem in problems)
 
@@ -578,7 +596,7 @@ def test_verify_docs_checks_full_shas_in_prose(tmp_path):
     docs = repo / "docs"
     docs.mkdir()
     (docs / "claims.md").write_text(f"see {'c' * 40} for details\n", encoding="utf-8")
-    code, problems = verify.verify_docs(repo, ["docs"], echo=False)
+    code, problems = verify.verify_docs(repo, ["docs"])
     assert code == 1
     assert "c" * 40 in problems[0]
 

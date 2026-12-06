@@ -38,6 +38,7 @@ GATEWAY_POST = (
     "/v1/backtest",
     "/v1/notifications/register",
     "/v1/notifications/unregister",
+    "/v1/observe/pair",
     "/v1/pair",
     "/v1/revoke",
     "/v1/session",
