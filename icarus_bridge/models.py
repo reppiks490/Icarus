@@ -22,6 +22,7 @@ escape quotes inside {{strategy.order.alert_message}}.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import time as _time
@@ -34,6 +35,30 @@ class AlertParseError(ValueError):
 
 
 _PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
+_SECRET_JSON = re.compile(r'("secret"\s*:\s*")[^"]*(")', re.IGNORECASE)
+_SECRET_ASSIGNED = re.compile(r"\b(secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
+
+
+def _scrub_secret(value: Any) -> Any:
+    """Keep a webhook secret out of the journal, including meta/raw copies.
+
+    The top-level `secret` field is already dropped; this also covers a secret
+    smuggled into `meta` (key or `secret=...` text) and any other raw string.
+    """
+    if isinstance(value, dict):
+        out: Dict[str, Any] = {}
+        for key, item in value.items():
+            if str(key).strip().lower() == "secret":
+                out[key] = "[REDACTED]"
+            else:
+                out[key] = _scrub_secret(item)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_scrub_secret(item) for item in value]
+    if isinstance(value, str):
+        value = _SECRET_JSON.sub(r"\1[REDACTED]\2", value)
+        return _SECRET_ASSIGNED.sub(r"\1[REDACTED]", value)
+    return value
 
 
 def _num(v: Any, default: Optional[float] = None) -> Optional[float]:
@@ -177,7 +202,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":
         got = str(data.get("secret", ""))
-        if got != expected_secret:
+        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
             raise AlertParseError("bad or missing secret")
 
     a = Alert(
@@ -193,8 +218,8 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         prev_market_position=str(data.get("prev_market_position", "")).strip().lower(),
         bar_close=_num(data.get("bar_close")),
         time=str(data.get("time", "")).strip(),
-        meta=parse_meta(data.get("meta")),
-        raw={k: v for k, v in data.items() if k != "secret"},
+        meta=_scrub_secret(parse_meta(data.get("meta"))),
+        raw=_scrub_secret({k: v for k, v in data.items() if k != "secret"}),
     )
     # stop_update / other alert() JSON: promote top-level fields into meta
     if event != "order_fill":
