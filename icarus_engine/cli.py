@@ -6,6 +6,7 @@
   icarus-engine import-tv    <TradingView strategy export .xlsx|.csv> --name NQ-20m-mine     -> presets/<name>.json
   icarus-engine ingest-bars  <TradingView chart export .csv> --symbol NQ [--tz America/New_York]   # Grok (xAI) 2026-09-20
   icarus-engine doctor       [--json]                                                             # Grok (xAI) 2026-09-20
+  icarus-engine verify       [--chunk NAME|--list-chunks|--assemble DIR]                          # chunked verification + receipt
   icarus-engine paper-export [--out paper-trades.csv] [--live-only]                               # Grok (xAI) 2026-09-20
   icarus-engine databento-corpus --start YYYY-MM-DD [--end ...] [--minutes 5] [--assets ALL|NQ,ES,...]
   icarus-engine inputs       [--profile nq|crypto] [--preset NAME]                            -> the effective inputs as JSON
@@ -351,7 +352,13 @@ def cmd_parity(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[list] = None) -> int:
-    p = argparse.ArgumentParser(prog="icarus-engine", description=f"{brand.NAME} - paper-trading engine for {brand.STRATEGY}")
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw and raw[0] == "verify":
+        # argparse's REMAINDER does not reliably capture a leading option-like token,
+        # so forward before the CLI parser sees it.
+        from . import verify
+        return verify.main(raw[1:])
+    p = argparse.ArgumentParser(prog="icarus-engine", description=f"{brand.NAME} - paper-trading engine for {brand.STRATEGY}", epilog="verify: chunked verification with a per-chunk deadline and a receipt (icarus-engine verify --help)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(s: argparse.ArgumentParser, multi: bool = True) -> None:
