@@ -55,6 +55,7 @@ def test_observer_static_assets_and_existing_pairing_boundary(tmp_path):
             assert headers["Cache-Control"] == "no-store"
             assert secret.encode() not in body
         assert request(base, "/v1/snapshot")[0] == 401
+        assert request(base, "/v1/events?cursor=starting&wait=1")[0] == 401
         assert request(base, "/observe/unknown")[0] == 401
         code, _, payload = request(base, "/v1/pair", "POST", {"device_name": "Browser test", "pairing_secret": secret})
         assert code == 201
@@ -64,6 +65,7 @@ def test_observer_static_assets_and_existing_pairing_boundary(tmp_path):
         assert request(base, "/v1/pause", "POST", {}, session)[0] == 404
         assert request(base, "/v1/revoke", "POST", {}, session)[0] == 200
         assert request(base, "/v1/snapshot", token=session)[0] == 401
+        assert request(base, "/v1/events?cursor=starting&wait=1", token=session)[0] == 401
     finally:
         srv.shutdown()
         srv.server_close()
@@ -121,3 +123,37 @@ def test_device_scope_defaults_legacy_to_native_and_rejects_invalid(tmp_path):
     state["devices"][observer]["scope"] = "unknown"
     store._write(state)
     assert store.scope(observer) is None
+
+
+def test_session_refresh_is_throttled_by_peer(tmp_path):
+    """A token-minting route reachable without a session is brute-forceable at line speed."""
+    srv = make_server("127.0.0.1", 0, data_dir=tmp_path, pairing_secret="synthetic-secret",
+                      upstream=ObserverUpstream(), start_background=False)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        codes = [
+            request(base, "/v1/session", "POST", {"device_id": "no-such", "refresh_token": "x"})[0]
+            for _ in range(7)
+        ]
+        assert codes[:6] == [401] * 6, codes
+        assert codes[6] == 429, codes
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=3)
+
+
+def test_the_pairing_limiter_forgets_peers_once_their_window_passes():
+    """Rows are keyed by peer address, so an unbounded table grows with every visitor."""
+    import time
+
+    from icarus_mobile_gateway.server import PairRateLimiter
+
+    limiter = PairRateLimiter(attempts=1, window=0.01, max_keys=4)
+    for index in range(50):
+        assert limiter.allow(f"10.0.0.{index}")
+    time.sleep(0.02)
+    assert limiter.allow("10.9.9.9")
+    assert len(limiter._rows) <= 5, len(limiter._rows)
