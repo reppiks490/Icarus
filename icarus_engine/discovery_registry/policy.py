@@ -1,3 +1,4 @@
+"""Classify a discovered source and refuse one whose access needs circumvention."""
 from __future__ import annotations
 
 from datetime import datetime, timezone

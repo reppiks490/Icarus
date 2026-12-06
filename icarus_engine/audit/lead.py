@@ -1,3 +1,4 @@
+"""Strict-lead pairing: each candidate move meets the next execution move after its bar closes."""
 # Claude (Opus 5.5) — 2026-09-27. Strict-lead pairing shared by the candidate audit and the Slot 2 ranker.
 # A candidate move is used once, against the first execution move decided after the candidate bar closed.
 from __future__ import annotations

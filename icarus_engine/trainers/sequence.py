@@ -1,3 +1,4 @@
+"""Causal sequence features: standardise and window rows without reading past the bar."""
 from __future__ import annotations
 
 import math

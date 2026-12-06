@@ -1,7 +1,10 @@
+"""Expo push notifications for gateway alerts, with strict token validation."""
 from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -73,6 +76,48 @@ def system_alerts(previous: dict[str, Any] | None, current: dict[str, Any]) -> l
                 "data": {"kind": "asset_error", "asset": symbol},
             })
     return alerts[:8]
+
+
+class PushDeliveryStats:
+    """Counters for push delivery so a dropped send leaves a record.
+
+    The snapshot sampler must never stop because a notification sink raised, so
+    failures are counted here instead of propagating. ``snapshot()`` is what the
+    gateway publishes from ``/healthz``.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.attempts = 0
+        self.sent = 0
+        self.failed = 0
+        self.last_error: str | None = None
+        self.last_error_at: float | None = None
+
+    def record_success(self, sent: int) -> None:
+        with self._lock:
+            self.attempts += 1
+            self.sent += max(0, int(sent))
+
+    def record_failure(self, error: object) -> None:
+        # Keep the class name for exceptions: a TimeoutError and a rejected
+        # ticket are different operator problems with the same message.
+        detail = f"{type(error).__name__}: {error}" if isinstance(error, BaseException) else str(error)
+        with self._lock:
+            self.attempts += 1
+            self.failed += 1
+            self.last_error = detail[:500]
+            self.last_error_at = time.time()
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "attempts": self.attempts,
+                "sent": self.sent,
+                "failed": self.failed,
+                "last_error": self.last_error,
+                "last_error_at": self.last_error_at,
+            }
 
 
 class ExpoPushClient:

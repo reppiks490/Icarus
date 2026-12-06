@@ -1,3 +1,4 @@
+"""Annotate candidate bars with calendar features and cheap microstructure aggregates."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 from .calendar import event_features, load_events

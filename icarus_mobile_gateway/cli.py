@@ -1,3 +1,4 @@
+"""Command line for the mobile gateway: pair a device, serve, read the audit log."""
 from __future__ import annotations
 
 import argparse

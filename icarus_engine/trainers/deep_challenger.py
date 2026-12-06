@@ -1,3 +1,4 @@
+"""The deep challenger, which must beat every baseline on the holdout to claim anything."""
 from __future__ import annotations
 
 import csv

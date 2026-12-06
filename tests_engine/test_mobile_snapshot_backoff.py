@@ -71,3 +71,12 @@ def test_invalid_snapshot_does_not_kill_worker():
 def test_normal_cadence_is_unchanged():
     stop, _ = run([good("a"), good("b"), good("c")], interval=0.5)
     assert stop.delays == [0.5, 0.5, 0.5]
+
+def test_two_outages_in_one_clock_tick_still_get_distinct_cursors(monkeypatch):
+    # Windows monotonic_ns() is millisecond-granular, so the clock alone cannot
+    # separate two outages; a long-polling client would miss the second one.
+    monkeypatch.setattr("icarus_mobile_gateway.server.time.monotonic_ns", lambda: 123)
+    stop, _ = run([TimeoutError(), good("a"), TimeoutError()])
+    assert stop.payloads[0]["cursor"] != stop.payloads[2]["cursor"]
+    assert stop.payloads[0]["cursor"] == "error-123-1"
+    assert stop.payloads[2]["cursor"] == "error-123-2"

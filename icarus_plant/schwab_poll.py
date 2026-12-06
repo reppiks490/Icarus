@@ -1,3 +1,4 @@
+"""Poll Schwab quotes into the plant's log and CSV, leaving the handoff log untouched."""
 # Grok (xAI) — 2026-09-22. Poll quotes to plant logs + CSV. Does not touch HANDOFF_LOG.
 from __future__ import annotations
 import argparse, csv, json, time

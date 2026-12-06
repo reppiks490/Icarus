@@ -1,3 +1,4 @@
+"""Data gate for trainer CSVs: canonical stamps, OHLC checks, a travelling manifest."""
 # Claude (Opus 5.5) — 2026-09-27. DATA gate for trainer CSVs: canonical timestamps, duplicate and OHLC
 # integrity, and a manifest (raw file hash, canonical row hash, counts) that travels with every artifact.
 # Conflicting duplicates or impossible OHLC block the file; dropped rows are counted, never silent.

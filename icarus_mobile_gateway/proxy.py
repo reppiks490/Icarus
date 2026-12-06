@@ -1,3 +1,4 @@
+"""Upstream HTTP client for the gateway, with redirect and address guards."""
 from __future__ import annotations
 
 import hashlib
