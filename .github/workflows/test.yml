@@ -23,6 +23,9 @@ jobs:
       - run: python -m pytest tests_engine tests/test_provider_corpus_intake.py -q
         env:
           TZ: UTC
+      - run: python -m icarus_engine.federation_index --check
+        env:
+          TZ: UTC
       - run: python -m icarus_plant --root /tmp/icarus-plant-ci setup
       - run: icarus-control --help
       - run: icarus-mobile-gateway --help
