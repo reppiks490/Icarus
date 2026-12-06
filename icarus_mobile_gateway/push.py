@@ -21,6 +21,30 @@ def validate_push_token(token: str) -> str:
     return value
 
 
+def _ticket_errors(decoded: Any) -> list[str]:
+    """Summarize Expo's per-ticket ``status == "error"`` rows.
+
+    Expo answers HTTP 200 even when individual tickets are rejected, so the
+    ``data`` list is the only delivery evidence for those sends.
+    """
+    rows = decoded.get("data") if isinstance(decoded, dict) else None
+    if not isinstance(rows, list):
+        return []
+    errors: list[str] = []
+    for row in rows:
+        if not isinstance(row, dict) or str(row.get("status") or "").lower() != "error":
+            continue
+        details = row.get("details") if isinstance(row.get("details"), dict) else {}
+        code = str(details.get("error") or "").strip()
+        message = str(row.get("message") or "").strip()
+        detail = code or message or "ticket error"
+        if code and message and message != code:
+            detail = f"{code}: {message}"
+        if detail not in errors:
+            errors.append(detail)
+    return errors
+
+
 def system_alerts(previous: dict[str, Any] | None, current: dict[str, Any]) -> list[dict[str, Any]]:
     if not previous:
         return []
@@ -99,15 +123,30 @@ class PushDeliveryStats:
             self.attempts += 1
             self.sent += max(0, int(sent))
 
-    def record_failure(self, error: object) -> None:
+    def record_failure(self, error: object, *, sent: int = 0, failed: int = 1) -> None:
         # Keep the class name for exceptions: a TimeoutError and a rejected
         # ticket are different operator problems with the same message.
+        # ``sent``/``failed`` cover a batch Expo partly accepted: the accepted
+        # tickets still count as delivered, and the batch is one attempt.
         detail = f"{type(error).__name__}: {error}" if isinstance(error, BaseException) else str(error)
         with self._lock:
             self.attempts += 1
-            self.failed += 1
+            self.sent += max(0, int(sent))
+            self.failed += max(1, int(failed))
             self.last_error = detail[:500]
             self.last_error_at = time.time()
+
+    def record_result(self, result: dict[str, Any]) -> None:
+        """Record one send result, including a batch Expo partly rejected."""
+        sent = max(0, int(result.get("sent") or 0))
+        if result.get("ok"):
+            self.record_success(sent)
+            return
+        self.record_failure(
+            result.get("error") or "push send failed",
+            sent=sent,
+            failed=int(result.get("failed") or 1),
+        )
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -159,6 +198,27 @@ class ExpoPushClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 payload = response.read(1024 * 1024)
                 decoded = json.loads(payload.decode("utf-8")) if payload else {}
+                tickets = decoded.get("data") if isinstance(decoded, dict) else None
+                if isinstance(tickets, list):
+                    # Only an explicitly ok ticket is a delivery; a rejected
+                    # ticket must not inflate ``sent`` or leave ``failed`` at 0.
+                    sent = sum(
+                        1
+                        for ticket in tickets
+                        if isinstance(ticket, dict) and str(ticket.get("status") or "").lower() == "ok"
+                    )
+                    failed = max(0, len(tickets) - sent)
+                    if failed:
+                        issues = _ticket_errors(decoded)
+                        summary = "; ".join(issues) if issues else "ticket rejected"
+                        return {
+                            "ok": False,
+                            "sent": sent,
+                            "failed": failed,
+                            "error": ("Expo ticket rejected: " + summary)[:500],
+                            "response": decoded,
+                        }
+                    return {"ok": True, "sent": sent, "failed": 0, "response": decoded}
                 return {"ok": True, "sent": len(messages), "response": decoded}
         except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError) as ex:
             return {"ok": False, "sent": 0, "error": f"{type(ex).__name__}: {ex}"[:500]}

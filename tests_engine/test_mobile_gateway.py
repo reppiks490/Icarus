@@ -10,7 +10,7 @@ import pytest
 from icarus_mobile_gateway.audit import GatewayAuditLog
 from icarus_mobile_gateway.auth import AuthError, SessionSigner
 from icarus_mobile_gateway.proxy import UpstreamClient, UpstreamError
-from icarus_mobile_gateway.push import PushDeliveryStats, system_alerts, validate_push_token
+from icarus_mobile_gateway.push import ExpoPushClient, PushDeliveryStats, system_alerts, validate_push_token
 from icarus_mobile_gateway.server import SnapshotCache, make_server
 from icarus_mobile_gateway.store import DeviceStore
 
@@ -386,6 +386,111 @@ def test_push_delivery_stats_count_failures_without_raising():
     assert snapshot["sent"] == 3
     assert snapshot["failed"] == 1
     assert "network down" in str(snapshot["last_error"])
+    assert snapshot["last_error_at"] is not None
+
+
+def test_push_delivery_stats_record_a_partly_rejected_batch_once():
+    stats = PushDeliveryStats()
+    stats.record_result(
+        {"ok": False, "sent": 2, "failed": 1, "error": "Expo ticket rejected: DeviceNotRegistered"}
+    )
+
+    snapshot = stats.snapshot()
+    assert snapshot["attempts"] == 1
+    assert snapshot["sent"] == 2
+    assert snapshot["failed"] == 1
+    assert "DeviceNotRegistered" in str(snapshot["last_error"])
+
+
+def _expo_response(payload):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_exc):
+            return False
+
+        def read(self, _limit):
+            return json.dumps(payload).encode("utf-8")
+
+    return Response()
+
+
+@pytest.mark.parametrize(
+    ("payload", "ok", "sent", "failed"),
+    [
+        (
+            {"data": [{"status": "ok", "id": "ticket-a"}, {"status": "ok", "id": "ticket-b"}]},
+            True,
+            2,
+            0,
+        ),
+        (
+            {
+                "data": [
+                    {"status": "ok", "id": "ticket-a"},
+                    {
+                        "status": "error",
+                        "message": "DeviceNotRegistered",
+                        "details": {"error": "DeviceNotRegistered"},
+                    },
+                ]
+            },
+            False,
+            1,
+            1,
+        ),
+    ],
+)
+def test_expo_ticket_statuses_decide_delivery_counts(monkeypatch, payload, ok, sent, failed):
+    from icarus_mobile_gateway import push as push_module
+
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append((request, timeout))
+        return _expo_response(payload)
+
+    monkeypatch.setattr(push_module.urllib.request, "urlopen", fake_urlopen)
+    result = ExpoPushClient("").send(
+        ["ExpoPushToken[abcdefgh]", "ExpoPushToken[ijklmnop]"],
+        title="test",
+        body="body",
+    )
+
+    assert len(calls) == 1
+    assert result["ok"] is ok
+    assert result["sent"] == sent
+    assert result["failed"] == failed
+
+
+def test_rejected_expo_ticket_is_counted_and_surfaced_in_push_stats(monkeypatch):
+    from icarus_mobile_gateway import push as push_module
+
+    payload = {
+        "data": [
+            {"status": "error", "message": "DeviceNotRegistered", "details": {"error": "DeviceNotRegistered"}}
+        ]
+    }
+    monkeypatch.setattr(
+        push_module.urllib.request,
+        "urlopen",
+        lambda _request, timeout: _expo_response(payload),
+    )
+    result = ExpoPushClient("").send(["ExpoPushToken[abcdefgh]"], title="test", body="body")
+
+    stats = PushDeliveryStats()
+    stats.record_result(result)
+
+    assert result["ok"] is False
+    assert result["sent"] == 0
+    assert result["failed"] == 1
+    assert "DeviceNotRegistered" in result["error"]
+    snapshot = stats.snapshot()
+    assert snapshot["attempts"] == 1
+    assert snapshot["sent"] == 0
+    assert snapshot["failed"] == 1
+    assert "DeviceNotRegistered" in str(snapshot["last_error"])
     assert snapshot["last_error_at"] is not None
 
 
