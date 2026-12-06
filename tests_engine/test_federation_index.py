@@ -12,6 +12,7 @@ import pytest
 from icarus_engine.federation_index import (
     AUTHORITY_RANK,
     SCHEMA_VERSION,
+    _gateway_server_routes,
     _true_authority_literals,
     _write_stdout,
     build_federation_index,
@@ -38,6 +39,7 @@ GATEWAY_POST = (
     "/v1/backtest",
     "/v1/notifications/register",
     "/v1/notifications/unregister",
+    "/v1/observe/pair",
     "/v1/pair",
     "/v1/revoke",
     "/v1/session",
@@ -299,6 +301,52 @@ def test_missing_sources_fail_closed(tmp_path: Path) -> None:
     assert index["counts"]["surfaces_available"] == 0
     assert _invariant(index, "inventory.sources_available")["ok"] is False
     assert index["gaps"]
+
+
+def test_gateway_membership_comparison_extracts_every_route():
+    source = '''
+def do_POST(self):
+    if parsed.path in {"/v1/pair", "/v1/observe/pair"}:
+        return None
+'''
+    assert {row["path"] for row in _gateway_server_routes(source)} == {
+        "/v1/pair", "/v1/observe/pair"
+    }
+
+
+def test_removed_gateway_scope_guard_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        'if scope is None:',
+        'if scope == "impossible":',
+    )
+    index = build_federation_index(root=root)
+    assert _invariant(index, "gateway.session_enforced")["ok"] is False
+
+
+def test_observer_pair_without_secret_check_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        'if parsed.path in {"/v1/pair", "/v1/observe/pair"}:',
+        'if parsed.path == "/v1/observe/pair":\n'
+        '                return self._json(201, {})\n'
+        '            if parsed.path == "/v1/pair":',
+    )
+    index = build_federation_index(root=root)
+    assert _invariant(index, "gateway.session_enforced")["ok"] is False
+
+
+def test_unexpected_gateway_membership_route_is_drift(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        'if parsed.path == "/v1/revoke":',
+        'if parsed.path in {"/v1/revoke", "/v1/unreviewed"}:',
+    )
+    index = build_federation_index(root=root)
+    assert _invariant(index, "inventory.mobile_gateway_routes")["ok"] is False
 
 
 def test_removed_gateway_route_is_drift(tmp_path: Path) -> None:

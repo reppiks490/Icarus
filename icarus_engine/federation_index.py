@@ -64,6 +64,7 @@ EXPECTED_INVENTORY: dict[str, Any] = {
             "/v1/backtest",
             "/v1/notifications/register",
             "/v1/notifications/unregister",
+            "/v1/observe/pair",
             "/v1/pair",
             "/v1/revoke",
             "/v1/session",
@@ -371,18 +372,7 @@ def _gateway_server_routes(text: str) -> list[dict[str, Any]]:
         if not isinstance(node, ast.FunctionDef) or node.name not in {"do_GET", "do_POST"}:
             continue
         method = "GET" if node.name == "do_GET" else "POST"
-        paths: set[str] = set()
-        for child in ast.walk(node):
-            if not isinstance(child, ast.Compare):
-                continue
-            left = child.left
-            if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-                continue
-            for op, comparator in zip(child.ops, child.comparators):
-                if isinstance(op, ast.Eq):
-                    value = _const_str(comparator)
-                    if value:
-                        paths.add(value)
+        paths = _path_comparison_lines(node)
         routes.extend(
             {
                 "method": method,
@@ -685,20 +675,29 @@ def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
     return min(lines) if lines else None
 
 
+def _comparison_paths(node: ast.AST) -> set[str]:
+    if not isinstance(node, ast.Compare):
+        return set()
+    left = node.left
+    if not (isinstance(left, ast.Attribute) and left.attr == "path"):
+        return set()
+    paths: set[str] = set()
+    for op, comparator in zip(node.ops, node.comparators):
+        if isinstance(op, ast.Eq):
+            path = _const_str(comparator)
+            if path:
+                paths.add(path)
+        elif isinstance(op, ast.In) and isinstance(comparator, (ast.Set, ast.Tuple, ast.List)):
+            paths.update(path for item in comparator.elts if (path := _const_str(item)))
+    return paths
+
+
 def _path_comparison_lines(handler: ast.AST) -> dict[str, int]:
-    """Map each ``<x>.path == "/..."`` to its earliest source line."""
+    """Map equality and literal membership routes to their earliest source lines."""
     lines: dict[str, int] = {}
     for node in ast.walk(handler):
-        if not isinstance(node, ast.Compare):
-            continue
-        left = node.left
-        if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-            continue
-        for op, comparator in zip(node.ops, node.comparators):
-            if isinstance(op, ast.Eq):
-                path = _const_str(comparator)
-                if path:
-                    lines[path] = min(lines.get(path, node.lineno), node.lineno)
+        for path in _comparison_paths(node):
+            lines[path] = min(lines.get(path, node.lineno), node.lineno)
     return lines
 
 
@@ -722,6 +721,43 @@ def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: 
     return False
 
 
+def _scope_rejects_unknown_device(handler: ast.AST) -> bool:
+    """Require the scope lookup's None result to reject the session."""
+    for node in ast.walk(handler):
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            continue
+        target, call = node.targets[0], node.value
+        if not (
+            isinstance(target, ast.Name)
+            and isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and call.func.attr == "scope"
+        ):
+            continue
+        for guard in ast.walk(handler):
+            if not isinstance(guard, ast.If) or guard.lineno <= node.lineno:
+                continue
+            test = guard.test
+            if (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name)
+                and test.left.id == target.id
+                and len(test.ops) == 1
+                and isinstance(test.ops[0], ast.Is)
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value is None
+                and any(
+                    isinstance(statement, ast.Raise)
+                    and isinstance(statement.exc, ast.Call)
+                    and isinstance(statement.exc.func, ast.Name)
+                    and statement.exc.func.id == "AuthError"
+                    for statement in guard.body
+                )
+            ):
+                return True
+    return False
+
+
 def _gateway_auth(text: str) -> dict[str, bool]:
     """Prove every protected gateway route sits behind session validation."""
     tree = _parse(text)
@@ -738,11 +774,26 @@ def _gateway_auth(text: str) -> dict[str, bool]:
     post_routes = _path_comparison_lines(post_handler) if post_handler else {}
 
     get_protected = {path: line for path, line in get_routes.items() if path != "/healthz"}
+    pair_paths = {"/v1/pair", "/v1/observe/pair"}
     post_protected = {
         path: line
         for path, line in post_routes.items()
-        if path not in {"/v1/pair", "/v1/session"}
+        if path not in pair_paths | {"/v1/session"}
     }
+    # Pairing bootstraps sessions, so each pairing route must perform the
+    # secret comparison in its own dispatch branch, not elsewhere in do_POST.
+    checked_pairs: set[str] = set()
+    pair_checks: list[bool] = []
+    if post_handler is not None:
+        for node in ast.walk(post_handler):
+            if isinstance(node, ast.If):
+                paired = _comparison_paths(node.test) & pair_paths
+                if paired:
+                    checked_pairs.update(paired)
+                    pair_checks.append(any(
+                        _call_has_attribute_arg(statement, "compare_digest", "pairing_secret")
+                        for statement in node.body
+                    ))
     return {
         "get_requires_session": bool(session_get)
         and bool(get_protected)
@@ -750,13 +801,11 @@ def _gateway_auth(text: str) -> dict[str, bool]:
         "post_requires_session": bool(session_post)
         and bool(post_protected)
         and all(session_post < line for line in post_protected.values()),
-        "pair_secret_compared": _call_has_attribute_arg(
-            post_handler, "compare_digest", "pairing_secret"
-        ),
+        "pair_secret_compared": checked_pairs == pair_paths and all(pair_checks),
         "session_verifies_signer": bool(
             session_handler is not None
             and _call_min_line(session_handler, {"verify"}) is not None
-            and _call_min_line(session_handler, {"active"}) is not None
+            and _scope_rejects_unknown_device(session_handler)
         ),
     }
 

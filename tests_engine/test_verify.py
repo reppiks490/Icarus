@@ -519,13 +519,28 @@ def test_verify_docs_flags_an_unknown_commit_and_accepts_a_real_one(tmp_path):
     assert sha[:8] not in problems[0]
 
 
+def test_verify_docs_emits_progress_only_via_requested_sink(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    sha = _git_repo(repo)
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "claims.md").write_text(f"verified head {sha}\n", encoding="utf-8")
+    lines = []
+    assert verify.verify_docs(repo, ["docs"], emit=lines.append) == (0, [])
+    assert lines == ["docs/claims.md: checked", "1 commit claim(s) checked in 1 path(s)"]
+    assert capsys.readouterr().out == ""
+    assert verify.verify_docs(repo, ["docs"], echo=False, emit=lines.append) == (0, [])
+    assert len(lines) == 2
+
+
 def test_verify_docs_honours_historical_markers(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     sha = _git_repo(repo)
     docs = repo / "docs"
     docs.mkdir()
-    (docs / "headline.md").write_text(f"historical head `deadbeef`\n", encoding="utf-8")
+    (docs / "headline.md").write_text("historical head `deadbeef`\n", encoding="utf-8")
     (docs / "archived.md").write_text(
         "<!-- verify-docs: historical -->\n\nold head `deadbeef`\n", encoding="utf-8"
     )

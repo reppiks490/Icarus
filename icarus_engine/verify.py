@@ -40,6 +40,7 @@ from datetime import date
 import fnmatch
 import hashlib
 import json
+import logging
 import os
 import platform
 import queue
@@ -52,7 +53,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 SCHEMA = "icarus-verify/1"
 DEFAULT_RECEIPT_DIR = ".verify"
@@ -546,16 +547,16 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         )
         try:
             proc.kill()
-        except OSError:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("process already exited or could not be killed: %s", exc)
         return
     try:
         os.killpg(os.getpgid(proc.pid), 9)
     except (OSError, ProcessLookupError):
         try:
             proc.kill()
-        except OSError:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("process already exited or could not be killed: %s", exc)
 
 
 @dataclass
@@ -1130,7 +1131,10 @@ def _claimed_shas(line: str) -> list[str]:
     return seen
 
 
-def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[int, list[str]]:
+def verify_docs(
+    root: Path, paths: Sequence[str], echo: bool = True, *,
+    emit: Callable[[str], None] | None = None,
+) -> tuple[int, list[str]]:
     """Check that commits cited by handoffs exist in this repository.
 
     Scope is deliberately narrow: only SHAs in code spans (short) or full 40-character
@@ -1139,7 +1143,9 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
     historical/superseded/pre-rebase, and a line naming another ``reppiks490``
     repository are exempt: a claim about another repository is not a claim about this
     one, and a deliberately archived head is not a live one.
+    Progress goes to the supplied sink (the CLI uses stdout) or the library logger.
     """
+    emit = emit if emit is not None else logging.getLogger(__name__).info
     problems: list[str] = []
     targets: list[tuple[str, list[Path]]] = []
     for relative in paths:
@@ -1175,7 +1181,7 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
             if _FILE_MARKER.search(text):
                 skipped_files += 1
                 if echo:
-                    print(f"{label}: historical, not checked")
+                    emit(f"{label}: historical, not checked")
                 continue
             exempt_lines = 0
             for number, line in enumerate(text.splitlines(), 1):
@@ -1195,11 +1201,11 @@ def verify_docs(root: Path, paths: Sequence[str], echo: bool = True) -> tuple[in
                         )
             if echo:
                 suffix = f", {exempt_lines} historical line(s)" if exempt_lines else ""
-                print(f"{label}: checked{suffix}")
+                emit(f"{label}: checked{suffix}")
     if echo:
-        print(f"{checked} commit claim(s) checked in {len(paths)} path(s)")
+        emit(f"{checked} commit claim(s) checked in {len(paths)} path(s)")
         if skipped_files:
-            print(f"{skipped_files} file(s) marked historical")
+            emit(f"{skipped_files} file(s) marked historical")
     return (0 if not problems else 1), problems
 
 
@@ -1298,7 +1304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.verify_docs:
         paths = args.docs_path or ["docs/agent-handoffs"]
-        code, problems = verify_docs(root, paths, echo=not args.quiet)
+        code, problems = verify_docs(root, paths, echo=not args.quiet, emit=print)
         for problem in problems:
             print(problem, file=sys.stderr)
         return code

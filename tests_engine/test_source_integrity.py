@@ -812,6 +812,47 @@ def test_credential_in_a_mapping_is_reported(tmp_path):
     assert findings_for(report, "hardcoded-credential")
 
 
+def test_file_to_workflow_mapping_is_not_a_credential(tmp_path):
+    write(tmp_path, "tests/test_credentials.py", DOCSTRING)
+    write(tmp_path, ".github/workflows/provider-exhaustive-collection.yml", "name: collect\n")
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'ROUTES = {"tests/test_credentials.py": "provider-exhaustive-collection.yml"}\n',
+    )
+    assert findings_for(scan_tree(tmp_path), "hardcoded-credential") == []
+
+
+def test_file_named_mapping_key_with_secret_value_is_reported(tmp_path):
+    write(tmp_path, "tests/credentials.py", DOCSTRING)
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'CONFIG = {"tests/credentials.py": "abcdefghijklmnopqrstuvwxyz012345"}\n',
+    )
+    assert findings_for(scan_tree(tmp_path), "hardcoded-credential")
+
+
+def test_credential_field_with_filename_shaped_value_is_reported(tmp_path):
+    write(tmp_path, ".github/workflows/abcdefghijklmnopqrstuvwxyz012345.yml", "name: collect\n")
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'CONFIG = {"api_key": "abcdefghijklmnopqrstuvwxyz012345.yml"}\n',
+    )
+    assert findings_for(scan_tree(tmp_path), "hardcoded-credential")
+
+
+def test_unresolved_workflow_reference_is_not_a_credential_exemption(tmp_path):
+    write(tmp_path, "tests/test_credentials.py", DOCSTRING)
+    write(
+        tmp_path,
+        "icarus_engine/x.py",
+        DOCSTRING + 'ROUTES = {"tests/test_credentials.py": "provider-exhaustive-collection.yml"}\n',
+    )
+    assert findings_for(scan_tree(tmp_path), "hardcoded-credential")
+
+
 def test_credential_assigned_to_an_attribute_is_reported(tmp_path):
     write(
         tmp_path,

@@ -184,7 +184,8 @@ environmental rather than a judgement on these changes:
 
 - `reppiks490/icarus-owner-actions#112` — checklist steps 4/8/14 now use
   `-pc.json`, with the stale-file warning and 24-hour re-capture rule. Merged as
-  `1a8d58e648546fde9941c0c6eccd1d725d24f6bc` at 2026-12-04T04:20:26Z; this PR (#516)
+  `1a8d58e648546fde9941c0c6eccd1d725d24f6bc` in `reppiks490/icarus-owner-actions`
+  at 2026-12-04T04:20:26Z; this PR (#516)
   itself is not merged.
 - This PR — code, docs and tests above.
 
