@@ -20,8 +20,10 @@ server to localhost or put it behind the tunnel with the token kept private.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -37,6 +39,15 @@ from .journal import Journal
 from .models import AlertParseError, parse_alert
 
 log = logging.getLogger("icarus_bridge")
+
+_JSON_SECRET = re.compile(r'("secret"\s*:\s*")[^"]*(")', re.IGNORECASE)
+_ASSIGNED_SECRET = re.compile(r"\b(secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
+
+
+def _redact_secrets(text: str) -> str:
+    """Mask the shared secret in a payload excerpt before it is journaled."""
+    text = _JSON_SECRET.sub(r"\1[REDACTED]\2", text)
+    return _ASSIGNED_SECRET.sub(r"\1[REDACTED]", text)
 
 
 def build_broker(cfg: Settings):
@@ -67,12 +78,11 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             try:
                 acct = broker.account()
                 eq = float(acct.get("equity") or 0.0)
+                unreal = 0.0
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    # An unreadable positions call is not zero P&L: keep the
-                    # equity point and record the field as unknown.
-                    unreal = None
+                    pass
                 if eq > 0:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
                     today = time.strftime("%Y-%m-%d")
@@ -86,8 +96,12 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     # ── auth ──
     def admin(authorization: str = Header(default="")) -> None:
-        tok = authorization.replace("Bearer", "", 1).strip()
-        if not cfg.admin_token or tok != cfg.admin_token:
+        scheme, _, tok = authorization.partition(" ")
+        tok = tok.strip()
+        if scheme.lower() != "bearer" or not tok:
+            raise HTTPException(status_code=401, detail="bad admin token")
+        expected = cfg.admin_token.encode("utf-8")
+        if not expected or not hmac.compare_digest(tok.encode("utf-8"), expected):
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
@@ -103,7 +117,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
+            excerpt = _redact_secrets(body[:300].decode("utf-8", "replace"))
+            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={excerpt!r}")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)

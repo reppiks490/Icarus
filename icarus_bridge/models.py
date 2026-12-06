@@ -22,6 +22,7 @@ escape quotes inside {{strategy.order.alert_message}}.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import re
 import time as _time
@@ -177,7 +178,7 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
     # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
     if expected_secret and event != "text":
         got = str(data.get("secret", ""))
-        if got != expected_secret:
+        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
             raise AlertParseError("bad or missing secret")
 
     a = Alert(
