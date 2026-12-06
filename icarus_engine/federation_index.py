@@ -64,6 +64,10 @@ EXPECTED_INVENTORY: dict[str, Any] = {
             "/v1/backtest",
             "/v1/notifications/register",
             "/v1/notifications/unregister",
+            # The private browser observer pairs through its own route: same
+            # pairing secret and rate limit, a session scoped to read-only
+            # observation, and no upstream mutation target.
+            "/v1/observe/pair",
             "/v1/pair",
             "/v1/revoke",
             "/v1/session",
@@ -371,18 +375,7 @@ def _gateway_server_routes(text: str) -> list[dict[str, Any]]:
         if not isinstance(node, ast.FunctionDef) or node.name not in {"do_GET", "do_POST"}:
             continue
         method = "GET" if node.name == "do_GET" else "POST"
-        paths: set[str] = set()
-        for child in ast.walk(node):
-            if not isinstance(child, ast.Compare):
-                continue
-            left = child.left
-            if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-                continue
-            for op, comparator in zip(child.ops, child.comparators):
-                if isinstance(op, ast.Eq):
-                    value = _const_str(comparator)
-                    if value:
-                        paths.add(value)
+        paths: set[str] = set(_dispatch_paths(node))
         routes.extend(
             {
                 "method": method,
@@ -685,20 +678,47 @@ def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
     return min(lines) if lines else None
 
 
-def _path_comparison_lines(handler: ast.AST) -> dict[str, int]:
-    """Map each ``<x>.path == "/..."`` to its earliest source line."""
+def _dispatch_paths(handler: ast.AST) -> dict[str, int]:
+    """Map every path a handler dispatches on to the line of its ``if`` test.
+
+    Only an ``if`` test dispatches.  The same comparison inside a conditional
+    expression chooses a value, so reading it as a route invents one
+    (``"observer" if path == "/v1/observe/pair" else "native"``).  Both
+    ``path == "/x"`` and ``path in {"/x", "/y"}`` are dispatch, and so is an
+    ``or`` chain of either; a membership test against a named constant is not
+    followed, because the names it holds are not visible here.
+    """
     lines: dict[str, int] = {}
-    for node in ast.walk(handler):
+
+    def add(path: str, line: int) -> None:
+        lines[path] = min(lines.get(path, line), line)
+
+    def collect(node: ast.AST, line: int) -> None:
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
+            for value in node.values:
+                collect(value, line)
+            return
         if not isinstance(node, ast.Compare):
-            continue
+            return
         left = node.left
         if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-            continue
+            return
         for op, comparator in zip(node.ops, node.comparators):
             if isinstance(op, ast.Eq):
                 path = _const_str(comparator)
                 if path:
-                    lines[path] = min(lines.get(path, node.lineno), node.lineno)
+                    add(path, line)
+            elif isinstance(op, ast.In) and isinstance(
+                comparator, (ast.Set, ast.Tuple, ast.List)
+            ):
+                for element in comparator.elts:
+                    path = _const_str(element)
+                    if path:
+                        add(path, line)
+
+    for node in ast.walk(handler):
+        if isinstance(node, ast.If):
+            collect(node.test, node.lineno)
     return lines
 
 
@@ -734,14 +754,17 @@ def _gateway_auth(text: str) -> dict[str, bool]:
 
     session_get = _call_min_line(get_handler, {"_session_device"}) if get_handler else None
     session_post = _call_min_line(post_handler, {"_session_device"}) if post_handler else None
-    get_routes = _path_comparison_lines(get_handler) if get_handler else {}
-    post_routes = _path_comparison_lines(post_handler) if post_handler else {}
+    get_routes = _dispatch_paths(get_handler) if get_handler else {}
+    post_routes = _dispatch_paths(post_handler) if post_handler else {}
 
     get_protected = {path: line for path, line in get_routes.items() if path != "/healthz"}
+    # Pairing and session routes establish the session the other protected POST
+    # routes require, so they cannot sit behind one themselves.  The observer
+    # pairing route is the same exchange as /v1/pair under its own path.
     post_protected = {
         path: line
         for path, line in post_routes.items()
-        if path not in {"/v1/pair", "/v1/session"}
+        if path not in {"/v1/pair", "/v1/observe/pair", "/v1/session"}
     }
     return {
         "get_requires_session": bool(session_get)
@@ -756,7 +779,10 @@ def _gateway_auth(text: str) -> dict[str, bool]:
         "session_verifies_signer": bool(
             session_handler is not None
             and _call_min_line(session_handler, {"verify"}) is not None
-            and _call_min_line(session_handler, {"active"}) is not None
+            # The device store read that rejects a revoked device: it was
+            # ``active`` and is now a ``scope`` lookup that returns None for a
+            # revoked device or an unknown scope.  Either is the same proof.
+            and _call_min_line(session_handler, {"active", "scope"}) is not None
         ),
     }
 
