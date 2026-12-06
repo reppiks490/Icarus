@@ -65,7 +65,7 @@ def score_pair(exec_bars, cand_bars, events, asset, future, require_xgb=False, x
 def write_audit(report, dest):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(report, indent=2, allow_nan=False))
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     log_action("audit", f"wrote {dest}", json.dumps({
         "status": report.get("status"), "execution": report.get("execution"),
         "candidate": report.get("candidate"), "swap_recommend": report.get("swap_recommend"),

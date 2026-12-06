@@ -179,7 +179,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     os.environ["ICARUS_HOME"] = root
     os.environ["ICARUS_FEED"] = selected_feed
     os.makedirs(os.path.join(root, "run"), exist_ok=True)
-    with open(os.path.join(root, "run", "feed.txt"), "w", encoding="ascii") as fh:
+    with open(os.path.join(root, "run", "feed.txt"), "w", encoding="utf-8") as fh:
         fh.write(selected_feed + "\n")
     for svc in plant.services.values():
         plant.spawn(svc)
@@ -267,7 +267,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"plant {rep['root']}")
     feed_path = os.path.join(root, "run", "feed.txt")
     if os.path.isfile(feed_path):
-        print(f"  feed {open(feed_path, encoding='ascii').read().strip()}")
+        print(f"  feed {open(feed_path, encoding='utf-8').read().strip()}")
     for s in rep["services"]:
         mark = "OK " if s["alive"] and s["health"] else ("?? " if s["alive"] else "xx ")
         print(f"  [{mark}] {s['name']} pid={s['pid']} health={s['health']} {s['health_url']}")

@@ -338,7 +338,7 @@ def emit_quarantined_handoff(
         if destination.exists():
             raise ResearchAdmissionError("candidate handoff already exists")
         evidence_path = scratch / "evidence_record.json"
-        evidence_path.write_text(json.dumps(evidence, sort_keys=True, indent=2) + "\n")
+        evidence_path.write_text(json.dumps(evidence, sort_keys=True, indent=2) + "\n", encoding="utf-8")
         handoff = {
             "schema_version": "1.0.0",
             "handoff_id": identity,
@@ -370,7 +370,7 @@ def emit_quarantined_handoff(
             ],
         }
         (scratch / "handoff.json").write_text(
-            json.dumps(handoff, sort_keys=True, indent=2) + "\n"
+            json.dumps(handoff, sort_keys=True, indent=2) + "\n", encoding="utf-8"
         )
         scratch.rename(destination)
         return handoff
