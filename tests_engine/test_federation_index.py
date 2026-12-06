@@ -314,6 +314,18 @@ def do_POST(self):
     }
 
 
+def test_gateway_dispatch_ignores_ternary_and_preserves_or_routes():
+    source = """
+def do_POST(self):
+    if parsed.path == "/v1/pair" or parsed.path in {"/v1/observe/pair", "/v1/session"}:
+        scope = "observer" if parsed.path == "/not-a-route" else "native"
+        return scope
+"""
+    assert {row["path"] for row in _gateway_server_routes(source)} == {
+        "/v1/pair", "/v1/observe/pair", "/v1/session"
+    }
+
+
 def test_removed_gateway_scope_guard_is_drift(tmp_path: Path) -> None:
     root = _copy_sources(tmp_path)
     _edit(

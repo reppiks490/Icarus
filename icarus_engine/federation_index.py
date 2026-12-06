@@ -64,6 +64,9 @@ EXPECTED_INVENTORY: dict[str, Any] = {
             "/v1/backtest",
             "/v1/notifications/register",
             "/v1/notifications/unregister",
+            # The private browser observer pairs through its own route: same
+            # pairing secret and rate limit, a session scoped to read-only
+            # observation, and no upstream mutation target.
             "/v1/observe/pair",
             "/v1/pair",
             "/v1/revoke",
@@ -372,7 +375,7 @@ def _gateway_server_routes(text: str) -> list[dict[str, Any]]:
         if not isinstance(node, ast.FunctionDef) or node.name not in {"do_GET", "do_POST"}:
             continue
         method = "GET" if node.name == "do_GET" else "POST"
-        paths = _path_comparison_lines(node)
+        paths: set[str] = set(_dispatch_paths(node))
         routes.extend(
             {
                 "method": method,
@@ -675,14 +678,17 @@ def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
     return min(lines) if lines else None
 
 
-def _comparison_paths(node: ast.AST) -> set[str]:
-    if not isinstance(node, ast.Compare):
+def _dispatch_test_paths(test: ast.AST) -> set[str]:
+    """Return literal path comparisons in a dispatch condition."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return {path for value in test.values for path in _dispatch_test_paths(value)}
+    if not isinstance(test, ast.Compare):
         return set()
-    left = node.left
+    left = test.left
     if not (isinstance(left, ast.Attribute) and left.attr == "path"):
         return set()
     paths: set[str] = set()
-    for op, comparator in zip(node.ops, node.comparators):
+    for op, comparator in zip(test.ops, test.comparators):
         if isinstance(op, ast.Eq):
             path = _const_str(comparator)
             if path:
@@ -692,12 +698,17 @@ def _comparison_paths(node: ast.AST) -> set[str]:
     return paths
 
 
-def _path_comparison_lines(handler: ast.AST) -> dict[str, int]:
-    """Map equality and literal membership routes to their earliest source lines."""
+def _dispatch_paths(handler: ast.AST) -> dict[str, int]:
+    """Map literal dispatch paths to the earliest if-test line.
+
+    Comparisons in conditional expressions choose a value, not a route.
+    Equality, literal membership and OR chains are supported.
+    """
     lines: dict[str, int] = {}
     for node in ast.walk(handler):
-        for path in _comparison_paths(node):
-            lines[path] = min(lines.get(path, node.lineno), node.lineno)
+        if isinstance(node, ast.If):
+            for path in _dispatch_test_paths(node.test):
+                lines[path] = min(lines.get(path, node.lineno), node.lineno)
     return lines
 
 
@@ -758,6 +769,7 @@ def _scope_rejects_unknown_device(handler: ast.AST) -> bool:
     return False
 
 
+
 def _gateway_auth(text: str) -> dict[str, bool]:
     """Prove every protected gateway route sits behind session validation."""
     tree = _parse(text)
@@ -770,8 +782,8 @@ def _gateway_auth(text: str) -> dict[str, bool]:
 
     session_get = _call_min_line(get_handler, {"_session_device"}) if get_handler else None
     session_post = _call_min_line(post_handler, {"_session_device"}) if post_handler else None
-    get_routes = _path_comparison_lines(get_handler) if get_handler else {}
-    post_routes = _path_comparison_lines(post_handler) if post_handler else {}
+    get_routes = _dispatch_paths(get_handler) if get_handler else {}
+    post_routes = _dispatch_paths(post_handler) if post_handler else {}
 
     get_protected = {path: line for path, line in get_routes.items() if path != "/healthz"}
     pair_paths = {"/v1/pair", "/v1/observe/pair"}
@@ -787,7 +799,7 @@ def _gateway_auth(text: str) -> dict[str, bool]:
     if post_handler is not None:
         for node in ast.walk(post_handler):
             if isinstance(node, ast.If):
-                paired = _comparison_paths(node.test) & pair_paths
+                paired = _dispatch_test_paths(node.test) & pair_paths
                 if paired:
                     checked_pairs.update(paired)
                     pair_checks.append(any(

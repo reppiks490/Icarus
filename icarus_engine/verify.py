@@ -53,7 +53,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Iterable, Sequence
 
 SCHEMA = "icarus-verify/1"
 DEFAULT_RECEIPT_DIR = ".verify"
@@ -61,6 +61,8 @@ DEFAULT_OUT_NAME = "verify-receipt.json"
 TAIL_LINES = 60
 PYTHON = "{python}"
 TMP = "{tmp}"
+
+LOGGER = logging.getLogger(__name__)
 
 # The last chunk keeps every test file no other chunk claims, so nothing can stop
 # being verified.  The budget is not a gate: it is printed when the bucket outgrows
@@ -548,15 +550,16 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         try:
             proc.kill()
         except OSError as exc:
-            logging.getLogger(__name__).debug("process already exited or could not be killed: %s", exc)
+            LOGGER.debug("process %s already exited: %s", proc.pid, exc)
         return
     try:
         os.killpg(os.getpgid(proc.pid), 9)
-    except (OSError, ProcessLookupError):
+    except (OSError, ProcessLookupError) as exc:
+        LOGGER.debug("process group %s already exited: %s", proc.pid, exc)
         try:
             proc.kill()
         except OSError as exc:
-            logging.getLogger(__name__).debug("process already exited or could not be killed: %s", exc)
+            LOGGER.debug("process %s already exited: %s", proc.pid, exc)
 
 
 @dataclass
@@ -1131,9 +1134,32 @@ def _claimed_shas(line: str) -> list[str]:
     return seen
 
 
+def _claim_blocks(lines: Sequence[str]) -> list[list[tuple[int, str]]]:
+    """Group wrapped lines into the block that carries one markdown claim.
+
+    A blank line, a new bullet, a heading or a table row ends a block.  Markdown
+    prose wraps mid-sentence, so a claim and the repository it names can land on
+    different physical lines; keeping them in one block lets the exemption see
+    the whole statement.
+    """
+    blocks: list[list[tuple[int, str]]] = []
+    block: list[tuple[int, str]] = []
+    for number, line in enumerate(lines, 1):
+        starts_block = not line.strip() or line.lstrip().startswith(
+            ("- ", "* ", "| ", "|", "#", ">")
+        )
+        if starts_block and block:
+            blocks.append(block)
+            block = []
+        if line.strip():
+            block.append((number, line))
+    if block:
+        blocks.append(block)
+    return blocks
+
+
 def verify_docs(
-    root: Path, paths: Sequence[str], echo: bool = True, *,
-    emit: Callable[[str], None] | None = None,
+    root: Path, paths: Sequence[str], notes: list[str] | None = None
 ) -> tuple[int, list[str]]:
     """Check that commits cited by handoffs exist in this repository.
 
@@ -1142,10 +1168,9 @@ def verify_docs(
     commits.  A file marked ``<!-- verify-docs: historical -->``, a line that says
     historical/superseded/pre-rebase, and a line naming another ``reppiks490``
     repository are exempt: a claim about another repository is not a claim about this
-    one, and a deliberately archived head is not a live one.
-    Progress goes to the supplied sink (the CLI uses stdout) or the library logger.
+    one, and a deliberately archived head is not a live one.  Echo lines are appended
+    to ``notes`` when a list is supplied, so stdout stays owned by the entry point.
     """
-    emit = emit if emit is not None else logging.getLogger(__name__).info
     problems: list[str] = []
     targets: list[tuple[str, list[Path]]] = []
     for relative in paths:
@@ -1180,32 +1205,41 @@ def verify_docs(
             label = path.relative_to(root).as_posix()
             if _FILE_MARKER.search(text):
                 skipped_files += 1
-                if echo:
-                    emit(f"{label}: historical, not checked")
+                if notes is not None:
+                    notes.append(f"{label}: historical, not checked")
                 continue
             exempt_lines = 0
-            for number, line in enumerate(text.splitlines(), 1):
-                lowered = line.lower()
-                if any(marker in lowered for marker in _LINE_MARKERS):
-                    exempt_lines += 1
-                    continue
-                other = [repo for repo in _OTHER_REPO.findall(line) if repo != "Icarus"]
-                if other:
-                    exempt_lines += 1
-                    continue
-                for sha in _claimed_shas(line):
-                    checked += 1
-                    if _git(root, "cat-file", "-e", sha) is None:
-                        problems.append(
-                            f"{label}:{number} cites {sha}, which is not an object in this repository"
-                        )
-            if echo:
+            for block in _claim_blocks(text.splitlines()):
+                # A wrapped bullet is one claim: the repository it names can sit on
+                # its first line while the commit it cites wraps to the next, and a
+                # commit in a sibling repository is not a claim about this one.
+                other = [
+                    repo
+                    for _, line in block
+                    for repo in _OTHER_REPO.findall(line)
+                    if repo != "Icarus"
+                ]
+                for number, line in block:
+                    lowered = line.lower()
+                    if any(marker in lowered for marker in _LINE_MARKERS):
+                        exempt_lines += 1
+                        continue
+                    if other:
+                        exempt_lines += 1
+                        continue
+                    for sha in _claimed_shas(line):
+                        checked += 1
+                        if _git(root, "cat-file", "-e", sha) is None:
+                            problems.append(
+                                f"{label}:{number} cites {sha}, which is not an object in this repository"
+                            )
+            if notes is not None:
                 suffix = f", {exempt_lines} historical line(s)" if exempt_lines else ""
-                emit(f"{label}: checked{suffix}")
-    if echo:
-        emit(f"{checked} commit claim(s) checked in {len(paths)} path(s)")
+                notes.append(f"{label}: checked{suffix}")
+    if notes is not None:
+        notes.append(f"{checked} commit claim(s) checked in {len(paths)} path(s)")
         if skipped_files:
-            emit(f"{skipped_files} file(s) marked historical")
+            notes.append(f"{skipped_files} file(s) marked historical")
     return (0 if not problems else 1), problems
 
 
@@ -1304,7 +1338,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.verify_docs:
         paths = args.docs_path or ["docs/agent-handoffs"]
-        code, problems = verify_docs(root, paths, echo=not args.quiet, emit=print)
+        notes: list[str] = []
+        code, problems = verify_docs(root, paths, None if args.quiet else notes)
+        for note in notes:
+            print(note)
         for problem in problems:
             print(problem, file=sys.stderr)
         return code
