@@ -263,6 +263,12 @@ class NativeSubsystemConnections:
                 image.append((info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
             except FileNotFoundError:
                 image.append(None)
+        # EventStore uses SQLite's rollback journal by default. Its database
+        # header carries the change counter and schema cookie, which can change
+        # even when the filesystem coalesces timestamps for equal-size writes.
+        # Read only the fixed header; never rescan the ledger on stable reads.
+        with self.store_path.open("rb") as db:
+            image.append(db.read(100))
         return tuple(image)
 
     def _load_store(self, now):
