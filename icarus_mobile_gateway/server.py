@@ -35,9 +35,17 @@ MOBILE_CAPABILITIES = [
 
 
 class PairRateLimiter:
-    def __init__(self, attempts: int = 6, window: int = 60) -> None:
+    """Per-key sliding window.
+
+    Rows are keyed by the peer address, which is attacker-controlled in the sense that
+    a botnet can present many of them, so the table is swept once it outgrows ``max_keys``.
+    Without the sweep every distinct address left a row behind for the process lifetime.
+    """
+
+    def __init__(self, attempts: int = 6, window: int = 60, max_keys: int = 4096) -> None:
         self.attempts = attempts
         self.window = window
+        self.max_keys = max(1, int(max_keys))
         self._lock = threading.Lock()
         self._rows: dict[str, list[float]] = {}
 
@@ -50,7 +58,15 @@ class PairRateLimiter:
                 return False
             rows.append(now)
             self._rows[key] = rows
+            if len(self._rows) > self.max_keys:
+                self._sweep(now)
             return True
+
+    def _sweep(self, now: float) -> None:
+        """Forget keys whose window has passed; called while holding the lock."""
+        stale = [key for key, rows in self._rows.items() if not any(now - x < self.window for x in rows)]
+        for key in stale:
+            del self._rows[key]
 
 
 class SnapshotCache:
@@ -385,6 +401,14 @@ def make_server(
                     return self._json(400, {"detail": str(ex)})
 
             if parsed.path == "/v1/session":
+                # Reachable without a session and it mints one, so it is a credential
+                # endpoint: throttle it per peer exactly like pairing.  The device-scoped
+                # limiter on /v1/backtest is the right axis there (the action belongs to a
+                # device); here the caller is anonymous, so only the peer is known.
+                peer = str(self.client_address[0])
+                if not self.ctx.limiter.allow(peer):
+                    self.ctx.audit.record("session_refresh", status="rate_limited")
+                    return self._json(429, {"detail": "too many session attempts"})
                 device_id = str(body.get("device_id") or "")
                 refresh = str(body.get("refresh_token") or "")
                 try:
