@@ -1,3 +1,4 @@
+import contextlib
 import json
 import threading
 import time
@@ -248,6 +249,62 @@ def _request(url, method="GET", body=None, token=None):
     except urllib.error.HTTPError as ex:
         payload = ex.read()
         return ex.code, json.loads(payload) if payload else None
+
+
+@contextlib.contextmanager
+def _pair_gateway(tmp_path, pairing_secret):
+    server = make_server(
+        "127.0.0.1",
+        0,
+        data_dir=tmp_path,
+        pairing_secret=pairing_secret,
+        upstream=FakeUpstream(),
+        start_background=False,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("supplied", ["pässwörd", "\ud800", "wrong-secret"])
+def test_pairing_rejects_malformed_secret_with_a_clean_401(tmp_path, supplied):
+    with _pair_gateway(tmp_path, "ascii-secret-16chars") as base:
+        code, body = _request(
+            base + "/v1/pair",
+            "POST",
+            {"device_name": "test", "pairing_secret": supplied},
+        )
+        assert code == 401
+        assert body == {"detail": "invalid pairing secret"}
+        assert supplied not in json.dumps(body)
+
+
+def test_pairing_accepts_and_rejects_a_non_ascii_configured_secret(tmp_path):
+    secret = "påsswörd-" + "x" * 8
+    with _pair_gateway(tmp_path, secret) as base:
+        code, pair = _request(
+            base + "/v1/pair",
+            "POST",
+            {"device_name": "test", "pairing_secret": secret},
+        )
+        assert code == 201
+        assert pair["device_id"]
+
+        wrong = secret[:-1] + "y"
+        code, body = _request(
+            base + "/v1/observe/pair",
+            "POST",
+            {"device_name": "observer", "pairing_secret": wrong},
+        )
+        assert code == 401
+        assert body == {"detail": "invalid pairing secret"}
+        assert secret not in json.dumps(body)
+        assert wrong not in json.dumps(body)
 
 
 def test_gateway_pair_refresh_read_and_revoke(tmp_path):

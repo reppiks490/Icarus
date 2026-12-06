@@ -369,8 +369,8 @@ def test_pairing_secret_in_comment_is_drift(tmp_path: Path) -> None:
     root = _copy_sources(tmp_path)
     _edit(
         root / "icarus_mobile_gateway/server.py",
-        "hmac.compare_digest(supplied, self.ctx.pairing_secret)",
-        "supplied == self.ctx.pairing_secret  # hmac.compare_digest(supplied, self.ctx.pairing_secret)",
+        "hmac.compare_digest(_secret_bytes(supplied), _secret_bytes(self.ctx.pairing_secret))",
+        "supplied == self.ctx.pairing_secret  # hmac.compare_digest(_secret_bytes(supplied), _secret_bytes(self.ctx.pairing_secret))",
     )
     index = build_federation_index(root=root)
     assert index["status"] == "drift"

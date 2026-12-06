@@ -34,6 +34,11 @@ MOBILE_CAPABILITIES = [
 ]
 
 
+def _secret_bytes(value: object) -> bytes:
+    """UTF-8 bytes for a secret comparison that must never raise on user input."""
+    return str(value or "").encode("utf-8", "surrogatepass")
+
+
 class PairRateLimiter:
     """Per-key sliding window.
 
@@ -380,7 +385,7 @@ def make_server(
                     self.ctx.audit.record("pair", status="rate_limited")
                     return self._json(429, {"detail": "too many pairing attempts"})
                 supplied = str(body.get("pairing_secret") or "")
-                if not hmac.compare_digest(supplied, self.ctx.pairing_secret):
+                if not hmac.compare_digest(_secret_bytes(supplied), _secret_bytes(self.ctx.pairing_secret)):
                     self.ctx.audit.record("pair", status="denied")
                     return self._json(401, {"detail": "invalid pairing secret"})
                 try:

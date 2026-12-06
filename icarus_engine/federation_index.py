@@ -723,6 +723,7 @@ def _dispatch_paths(handler: ast.AST) -> dict[str, int]:
 
 
 def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: str) -> bool:
+    """True when ``call_name(...)`` receives ``attribute`` directly or via a wrapper."""
     if func is None:
         return False
     for node in ast.walk(func):
@@ -734,11 +735,12 @@ def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: 
         )
         if name != call_name:
             continue
-        if any(
-            isinstance(argument, ast.Attribute) and argument.attr == attribute
-            for argument in node.args
-        ):
-            return True
+        for argument in node.args:
+            if any(
+                isinstance(child, ast.Attribute) and child.attr == attribute
+                for child in ast.walk(argument)
+            ):
+                return True
     return False
 
 
