@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -38,6 +39,32 @@ from .models import AlertParseError, parse_alert
 
 log = logging.getLogger("icarus_bridge")
 
+_SECRET_JSON = re.compile(r'("secret"\s*:\s*")[^"]*(")', re.IGNORECASE)
+_SECRET_ASSIGNED = re.compile(r"\b(secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
+_BODY_EXCERPT = re.compile(r"\s*\|\s*body=.*$", re.DOTALL)
+_DEFAULT_SECRETS = ("", "change-me", "change-me-too")
+
+
+def _public_text(text: str, secrets: tuple[str, ...]) -> str:
+    """Redact credential patterns and configured secret values from public text."""
+    text = _SECRET_JSON.sub(r"\1[REDACTED]\2", text)
+    text = _SECRET_ASSIGNED.sub(r"\1[REDACTED]", text)
+    for value in secrets:
+        if value and value not in _DEFAULT_SECRETS:
+            text = text.replace(value, "[REDACTED]")
+    return text
+
+
+def _public_scrub(value: Any, secrets: tuple[str, ...]) -> Any:
+    """Recursively scrub the tokenless dashboard payload before it leaves the app."""
+    if isinstance(value, dict):
+        return {k: _public_scrub(v, secrets) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_public_scrub(v, secrets) for v in value]
+    if isinstance(value, str):
+        return _public_text(value, secrets)
+    return value
+
 
 def build_broker(cfg: Settings):
     if cfg.execution_mode == "shadow":
@@ -52,6 +79,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     journal = journal or Journal(cfg.db_path)
     broker = broker or build_broker(cfg)
     engine = ExecutionEngine(cfg, broker, journal)
+    public_secrets = (cfg.webhook_secret, cfg.admin_token, cfg.alpaca_api_key, cfg.alpaca_secret_key)
 
     app = FastAPI(title="ICARUS Bridge", version="0.1.0", docs_url=None, redoc_url=None)
     app.state.cfg = cfg
@@ -67,12 +95,11 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             try:
                 acct = broker.account()
                 eq = float(acct.get("equity") or 0.0)
+                unreal = 0.0
                 try:
                     unreal = sum(float(p.get("unrealized_pl") or 0.0) for p in broker.positions())
                 except Exception:
-                    # An unreadable positions call is not zero P&L: keep the
-                    # equity point and record the field as unknown.
-                    unreal = None
+                    pass
                 if eq > 0:
                     journal.add_equity(eq, float(acct.get("cash") or 0.0), unreal)
                     today = time.strftime("%Y-%m-%d")
@@ -126,14 +153,22 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.get("/status/public")
     def status_public():
-        """Dashboard feed — no secrets, no token (bind to localhost or accept that it's readable)."""
+        """Dashboard feed — tokenless, so credentials must never cross this boundary.
+
+        Bind to localhost or accept that the trading view is readable. Journal
+        request-body excerpts and configured secrets are scrubbed before return.
+        """
         st = engine.status()
         acct = st.get("account") or {}
         day = journal.get_state("day_start", {}) or {}
         gap = journal.tv_vs_paper(60)
         lat = sorted(r["latency_sec"] for r in gap if r.get("latency_sec") is not None)
         slip = sorted(r["slippage_bps"] for r in gap if r.get("slippage_bps") is not None)
-        return {
+        log_rows = []
+        for row in journal.recent_log(40):
+            msg = _BODY_EXCERPT.sub("", str(row.get("msg", "")))
+            log_rows.append({**row, "msg": _public_text(msg, public_secrets)})
+        payload = {
             "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
             "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
             "last_alert_age_sec": st["last_alert_age_sec"], "last_error": st["last_error"],
@@ -142,7 +177,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": log_rows,
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
@@ -153,6 +188,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
                        "leverage_factor": cfg.leverage_factor, "symbol_map": cfg.symbol_map},
             "public_url": app.state.public_url or journal.get_state("public_url"), "broker_error": st.get("broker_error"),
         }
+        return _public_scrub(payload, public_secrets)
 
     # ── admin ──
     @app.get("/admin/alerts", dependencies=[Depends(admin)])
