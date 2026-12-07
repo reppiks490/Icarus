@@ -1,0 +1,16 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261207-pacing-deadline-hardening",
+  "actor": "Buffy (Freebuff)",
+  "model_family": "freebuff",
+  "goal": "Harden the two already-fixed failures so they cannot silently regress: measure the Yahoo start-gap and chart-deadline latency distributions, tighten the bounds from data, add adversarial coverage for a thread delayed between reserving and calling plus scheduling jitter, and prove the new assertions fail on the pre-fix mechanisms. Then re-apply onto current main and push the branch for review. Preserve execution_authorized=false; no merge, push to main, live arming, gate bypass, provider call, credential read, or restart.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/pacing-deadline-hardening-v2-main",
+  "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (not writable from this workspace; local mirror only)",
+  "started_at_utc": "2026-12-07T06:15:00Z",
+  "stale_after_minutes": 240,
+  "capabilities": ["offline-python-tests", "local-chromium-tests", "read-only-local-bus-mirror"],
+  "initial_dependencies": []
+}

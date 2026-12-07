@@ -1,0 +1,29 @@
+{
+  "schema_version": "icarus-coordination-summary-v2",
+  "session_id": "freebuff-20261207-pacing-deadline-hardening",
+  "completed_at_utc": "2026-12-07T10:01:31Z",
+  "result": "complete",
+  "branch": "freebuff/pacing-deadline-hardening-v2-main",
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "goal_result": "Closed the named weakness in both shipped fixes with measured bounds instead of a concession. Yahoo pacing: 1190 measured gaps, minimum 1.0012x min_interval, none below it, so the acceptance floor moved from 0.75x to 0.98x; added a stalled-thread regression and a 30-round jitter regression, both proven to fail on the pre-fix guard. Dashboard: 40 measured latencies (idle 9.998-10.369s, loaded 10.014-10.818s) produced a 9.5s floor and 11.5s ceiling inside the unchanged 15s hard stop; mutations at 12s and 8s fail on the new assertions. Re-applied onto current main (efc30f7e), which still carried the reservation-only Yahoo guard, as 1a0b1d29 (fix) plus 86cf2d41 (hardening tests); pushed as freebuff/pacing-deadline-hardening-v2-main. Pull request not created: this checkout has no GitHub API credentials. execution_authorized=false.",
+  "evidence": [
+    "Yahoo: 1295 gaps total (700 idle, 490 under eight hogs, 105 stall rounds); minimum ratio 1.0012x min_interval, zero below 1.0x. Assertion tightened from interval*0.75 to interval*0.98 in the existing test.",
+    "Yahoo mutation on the re-applied branch (main's reservation-only guard restored): stall regression gap 0.00014953s (0.0030x) and jitter regression gap 0.00680640s (0.68x); both fail, and both pass on the re-applied guard.",
+    "Yahoo repetitions at final code: 20/20 idle, 10/10 loaded, exit-status checked.",
+    "Dashboard: 20 idle (9.998-10.369s) and 20 loaded (10.014-10.818s) latencies; a provisional 10.6s ceiling failed 2/20 loaded runs, so the ceiling is 11.5s (measured max + 0.68s) with a 9.5s floor; the 15s hard stop and 30s wait are unchanged.",
+    "Dashboard mutations on the re-applied branch: timeoutMs 12000 observes 12.085s and fails the ceiling; 8000 observes 8.046s and fails the floor; the default was restored byte-identically.",
+    "Re-applied branch (main efc30f7e + 1a0b1d29 + 86cf2d41): all five pacing tests pass, and the chart-deadline test passes with latency 10.089s.",
+    "Re-application resolution: the four fix commits' code/test hunks applied to main with 3-way context and no conflicts; only a missing `import time` in the dashboard test needed adding. An unrelated workspace-client.js 409-retry change from 7da2f192 was deliberately left out.",
+    "execution_authorized=false and paper/shadow mode unchanged; no merge, push to main, live arming, gate bypass, provider call, credential read, or restart.",
+    "Canonical reppiks490/icarus-owner-actions is not writable from this workspace; records are LOCAL_MIRROR_ONLY beyond the pushed branch."
+  ],
+  "residual_blockers": [
+    "Main (efc30f7e) never carried the Yahoo guard fix; the pushed branch re-applies it. A reviewer must confirm that re-application is the intended way to land it.",
+    "No pull request exists: this checkout has no GitHub API credentials (gh absent, no credential helper, REST returns 401). The owner must open the PR from freebuff/pacing-deadline-hardening-v2-main, or supply a credential path.",
+    "The 11.5s ceiling has 0.68s of margin over the worst measured run on this 2 vCPU / 3 GiB host under 4x CPU oversubscription. A materially slower CI host could exceed it; the printed latency line is there to re-derive the bound from CI logs.",
+    "Yahoo pacing was measured against an in-process fake transport only; no real provider socket was exercised because provider calls are not authorized in this lane.",
+    "The full suite was not run; only the affected files, test_workspace_client.py, and the chart-deadline browser test were executed.",
+    "Nothing was merged and main was not pushed to; the branch head is 86cf2d41029e4c52bb59556a9ca01c599f6b70ec."
+  ],
+  "execution_authorized": false
+}

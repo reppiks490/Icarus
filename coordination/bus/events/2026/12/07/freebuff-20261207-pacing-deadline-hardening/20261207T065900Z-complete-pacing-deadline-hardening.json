@@ -1,0 +1,36 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261207T065900Z-complete-pacing-deadline-hardening",
+  "session_id": "freebuff-20261207-pacing-deadline-hardening",
+  "at_utc": "2026-12-07T06:58:59Z",
+  "prepared_at_utc": "2026-12-07T06:58:59Z",
+  "type": "COMPLETE",
+  "phase": "pacing-and-deadline-hardening-terminal",
+  "summary": "Hardened the two fixes from 4719c849 without changing production code. Yahoo: the shipped guard (lock spans urlopen, next slot timed from the previous return) was measured over 1295 gaps across idle and 4x-CPU-oversubscribed runs; the minimum was 1.0012x min_interval and none fell below it, so the acceptance assertion moved from 0.75x to 0.98x min_interval (a 2% clock-resolution allowance). Two regressions were added and both fail on a mutation back to reservation-only pacing: a stalled-inside-the-guard case (0.000128s gap, 0.0026x interval, 8 threads) and 30 rounds of seeded scheduling jitter (150 gaps, one at 0.68x interval). Dashboard: 40 measured issuance-to-message latencies (20 idle, 20 under eight busy loops on two vCPUs) gave idle 9.998-10.369s, loaded 10.014-10.818s, p95 10.712s; a provisional 10.6s ceiling would have failed 2/20 loaded runs, so the final inner bounds are a 9.5s floor (rejects an early abort) and an 11.5s ceiling (measured max + 0.68s), kept alongside the unchanged 15s hard stop. Mutations prove the bounds bite: a 12s client deadline observes 12.003s and fails the ceiling, an 8s deadline observes 8.036s and fails the floor. Final state: 5/5 idle and 5/5 loaded dashboard runs pass; the pacing file passed 20/20 idle and 10/10 loaded repetitions; test_workspace_client.py plus the pacing file = 41 passed. execution_authorized=false; paper/shadow only; no merge, no push to main, no live arming, gate bypass, provider call, credential read, or restart. Canonical bus is not writable from this workspace, so this is a LOCAL_MIRROR_ONLY record.",
+  "repos": ["reppiks490/Icarus"],
+  "paths": [
+    "tests_engine/test_yahoo_request_pacing.py",
+    "tests_engine/test_workspace_dashboard_browser.py"
+  ],
+  "targets": [],
+  "dependencies": ["4719c849"],
+  "evidence": [
+    "icarus_engine/feeds/yahoo.py at 4719c849: _open_request() holds _request_lock across urlopen and stamps _last in a finally block at the call's return, so a start cannot precede return_n + min_interval and a preempted thread cannot be overtaken.",
+    "Yahoo gap distribution, measured with the shipped client and a fake urlopen: idle 280 gaps at min_interval=30ms (min 1.0023x, p50 1.0035x) and 420 at 10ms (min 1.0036x, p50 1.010x); under eight busy loops on two vCPUs, 210 gaps at 30ms (min 1.0019x, p50 1.067x) and 280 at 10ms (min 1.0028x, p50 1.20x, max 3.12x from sleep overshoot). Zero of 1190 gaps fell below min_interval.",
+    "Stall scenario under load: 15 rounds x 8 threads where the first call sleeps 3x min_interval inside the guarded urlopen; worst minimum gap was 1.0012x min_interval (105 gaps), i.e. the queue waits out the stall instead of being overtaken.",
+    "Mutation proof for Yahoo: replacing _open_request's guarded body with the old reservation-only guard makes the new stall regression fail with a 0.0001283s gap (0.0026x interval) and the 30-round jitter regression fail with a 0.006815s gap (0.68x interval); both pass on the shipped guard. The mutation was reverted from a byte copy and icarus_engine/ has no diff.",
+    "tests_engine/test_yahoo_request_pacing.py: _GAP_FLOOR=0.98 replaces the previous 0.75 multiplier in test_shared_client_paces_concurrent_request_starts (same test, tighter bound, no coverage removed). New tests: test_a_thread_stalled_inside_the_guard_delays_the_queue_instead_of_being_overtaken and test_gap_invariant_survives_thirty_rounds_of_scheduling_jitter (150 gaps, seeded RNG, per-round and aggregate assertions). The body-concurrency and zero-interval bypass regressions are unchanged.",
+    "Yahoo repetitions at the final code, exit-status checked (the project's -q addopt suppresses the summary line): 20/20 idle and 10/10 under eight hogs, 0 failures.",
+    "tests_engine/test_workspace_dashboard_browser.py: the client deadline is options.timeoutMs ?? 10000 in workspace-client.js, and dashboard.html builds the client without an override, so 10s is the production value.",
+    "Dashboard latency distribution across 40 runs (2 vCPU, 3 GiB; 20 idle today plus 20 with eight busy loops): idle 9.998-10.369s, loaded 10.014-10.818s, overall p95 10.712s. Two loaded runs exceeded a provisional 10.6s ceiling, which is why the shipped ceiling is 11.5s rather than 10.6s.",
+    "Dashboard bounds: floor 9.5s = deadline - 0.5s, ceiling 11.5s = measured max (10.818s) + 0.68s; the pre-existing 15s assertion and the 30s wait_for_function timeout are unchanged, and the new assertions are additive.",
+    "Mutation proof for the deadline: setting the client default to 12000 observes 12.003s and fails with 'chart deadline took 12.0s after the request started; the client deadline is 10s'; setting it to 8000 observes 8.036s and fails with 'chart deadline fired 8.0s after the request started, before the 10s client deadline'. Both mutations were reverted and the default is 10000 again.",
+    "Final dashboard repetitions with the shipped constants: 5/5 idle (10.137-10.168s) and 5/5 under the same eight hogs (10.139-10.213s). A diagnostic line prints the observed latency so future bound audits have data in the test log.",
+    "Collateral: tests_engine/test_yahoo_request_pacing.py + tests_engine/test_workspace_client.py = 41 passed at the final code.",
+    "execution_authorized=false and paper/shadow mode were not changed; no broker arming, gate bypass, provider call, credential read, live restart, merge, or push to main was performed."
+  ],
+  "next_action": "Owner may commit and merge the branch after reviewing the two test files. Real network pacing against Yahoo was not exercised (no provider calls were authorized); the invariant is proven for the in-process transport only.",
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "execution_authorized": false
+}
