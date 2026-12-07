@@ -1,0 +1,288 @@
+diff --git a/icarus_engine/verify.py b/icarus_engine/verify.py
+index 869804a..02356d1 100644
+--- a/icarus_engine/verify.py
++++ b/icarus_engine/verify.py
+@@ -54,6 +54,7 @@ import time
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Any, Iterable, Sequence
++import xml.etree.ElementTree as ET
+ 
+ SCHEMA = "icarus-verify/1"
+ DEFAULT_RECEIPT_DIR = ".verify"
+@@ -62,6 +63,10 @@ TAIL_LINES = 60
+ PYTHON = "{python}"
+ TMP = "{tmp}"
+ 
++# pytest writes what it actually ran here; the receipt is built from that file,
++# not from the exit code alone (a file that collects nothing still exits 0).
++JUNIT_NAME = "junit.xml"
++
+ LOGGER = logging.getLogger(__name__)
+ 
+ # The last chunk keeps every test file no other chunk claims, so nothing can stop
+@@ -149,7 +154,12 @@ class Chunk:
+             # A bare ``pytest`` would run the entire suite under this chunk's budget and
+             # book the result as this chunk's verdict.  Nothing routed means nothing ran.
+             return ()
+-        return (Command("pytest", (PYTHON, "-m", "pytest", *files)),)
++        return (
++            Command(
++                "pytest",
++                (PYTHON, "-m", "pytest", f"--junitxml={TMP}/{JUNIT_NAME}", *files),
++            ),
++        )
+ 
+ 
+ CHUNKS: tuple[Chunk, ...] = (
+@@ -394,8 +404,9 @@ def discover_test_files(root: Path) -> list[str]:
+             continue
+         found.extend(
+             path.relative_to(root).as_posix()
+-            for path in sorted(directory.glob("test_*.py"))
+-            if path.relative_to(root).as_posix() not in EXCLUDED_TEST_FILES
++            for path in sorted(directory.rglob("test_*.py"))
++            if "__pycache__" not in path.parts
++            and path.relative_to(root).as_posix() not in EXCLUDED_TEST_FILES
+         )
+     return found
+ 
+@@ -493,12 +504,17 @@ def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
+     payload = dict(payload)
+     payload["digest"] = digest_of(payload)
+     path.parent.mkdir(parents=True, exist_ok=True)
+-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
++    staged = path.with_name(path.name + ".tmp")
++    staged.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
++    os.replace(staged, path)
+     return payload
+ 
+ 
+ def read_receipt(path: Path) -> dict[str, Any]:
+-    payload = json.loads(path.read_text(encoding="utf-8"))
++    try:
++        payload = json.loads(path.read_text(encoding="utf-8"))
++    except json.JSONDecodeError as exc:
++        raise ValueError(f"{path.name} is not a readable receipt: {exc}") from exc
+     if not isinstance(payload, dict):
+         # A list or a scalar would otherwise crash the assembly with an AttributeError
+         # instead of naming the file that is wrong.
+@@ -534,7 +550,7 @@ def git_state(root: Path) -> dict[str, Any]:
+     return {
+         "commit": commit,
+         "ref": None if ref in (None, "HEAD") else ref,
+-        "dirty": bool(status),
++        "dirty": None if status is None else bool(status),
+         "github_sha": os.environ.get("GITHUB_SHA") or None,
+     }
+ 
+@@ -698,7 +714,7 @@ def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str
+             return (
+                 "",
+                 "icarus_engine/source_integrity.py is still absent on "
+-                f"{chunk.optional_until}: the gate cannot be skipped any more",
++                f"{(today or date.today()).isoformat()}: the gate cannot be skipped any more",
+             )
+     if chunk.name == "handoffs":
+         blocker = ""
+@@ -714,14 +730,108 @@ def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str
+                 )
+             return (
+                 "",
+-                f"{blocker} on {chunk.optional_until}: the gate cannot be skipped any more "
+-                "(run `git fetch --unshallow` to restore full history)",
++                f"{blocker} on {(today or date.today()).isoformat()}: the gate cannot be "
++                "skipped any more (run `git fetch --unshallow` to restore full history)",
+             )
+     return "", ""
+ 
+ 
+ def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
+-    return tuple(tmp_dir if part == TMP else sys.executable if part == PYTHON else part for part in argv)
++    return tuple(
++        tmp_dir
++        if part == TMP
++        else sys.executable
++        if part == PYTHON
++        else part.replace(TMP, tmp_dir)
++        for part in argv
++    )
++
++
++def _file_for(classname: str, file_attr: str | None, known: Sequence[str]) -> str:
++    """Map a JUnit testcase back to the file it came from.
++
++    pytest >= 9 omits the ``file`` attribute, so the module part of ``classname`` is
++    matched against the files the chunk claims; a class-scoped case still lands on its
++    module rather than inventing a directory per test class.
++    """
++    if file_attr:
++        return file_attr.replace("\\", "/")
++    dotted = classname or ""
++    for known_file in known:
++        prefix = known_file[:-3].replace("/", ".") if known_file.endswith(".py") else known_file
++        if dotted == prefix or dotted.startswith(prefix + "."):
++            return known_file
++    parts = dotted.split(".")
++    return "/".join(parts[:-1]) + ".py" if len(parts) > 1 else ""
++
++
++def _executed_from_junit(path: Path, known: Sequence[str]) -> dict[str, Any] | None:
++    """Per-file counts of what actually ran, or None when there is no report to read."""
++    try:
++        tree = ET.parse(path)
++    except (OSError, ET.ParseError):
++        return None
++    files: dict[str, dict[str, int]] = {}
++    for case in tree.iter("testcase"):
++        name = _file_for(case.get("classname") or "", case.get("file"), known)
++        if not name:
++            continue
++        row = files.setdefault(name, {"tests": 0, "passed": 0, "skipped": 0, "failed": 0})
++        row["tests"] += 1
++        if case.find("skipped") is not None:
++            row["skipped"] += 1
++        elif case.find("failure") is not None or case.find("error") is not None:
++            row["failed"] += 1
++        else:
++            row["passed"] += 1
++    return {
++        "tests": sum(row["tests"] for row in files.values()),
++        "passed": sum(row["passed"] for row in files.values()),
++        "skipped": sum(row["skipped"] for row in files.values()),
++        "failed": sum(row["failed"] for row in files.values()),
++        "files": files,
++    }
++
++
++def _execution_problem(routed: Sequence[str], payload: dict[str, Any]) -> str | None:
++    """Why a chunk that exited 0 still did not verify the files it claims."""
++    executed = payload.get("executed")
++    if not isinstance(executed, dict):
++        return (
++            "pytest wrote no JUnit report, so which tests actually ran cannot be "
++            "checked; refusing to book this chunk as passed"
++        )
++    missing = sorted(name for name in routed if name not in executed.get("files", {}))
++    if missing:
++        return (
++            "claimed file(s) executed no tests: "
++            + ", ".join(missing)
++            + " (a file that contributes nothing to the run is not verified by it)"
++        )
++    if not executed.get("passed"):
++        return (
++            f"no test executed: {executed.get('tests', 0)} collected, "
++            f"{executed.get('skipped', 0)} skipped, {executed.get('failed', 0)} failed; "
++            "a chunk where every test skips or xfails verified nothing"
++        )
++    return None
++
++def _merge_executed(payload: dict[str, Any], executed: dict[str, Any]) -> None:
++    """Add one command's report to the chunk's, so no command erases another's evidence."""
++    merged = payload.get("executed")
++    if not isinstance(merged, dict):
++        payload["executed"] = executed
++        return
++    files: dict[str, dict[str, int]] = dict(merged.get("files") or {})
++    for name, row in (executed.get("files") or {}).items():
++        if name in files:
++            files[name] = {key: files[name].get(key, 0) + row.get(key, 0) for key in row}
++        else:
++            files[name] = dict(row)
++    payload["executed"] = {
++        key: sum(row.get(key, 0) for row in files.values())
++        for key in ("tests", "passed", "skipped", "failed")
++    } | {"files": files}
+ 
+ 
+ def run_chunk(
+@@ -802,10 +912,15 @@ def run_chunk(
+     timed_out = False
+     exit_code = 0
+     try:
+-        for command in chunk.test_commands(list(routed)):
++        for index, command in enumerate(chunk.test_commands(list(routed))):
+             remaining = deadline - time.monotonic()
+             if remaining <= 0:
+                 timed_out = True
++                exit_code = None
++                if not payload.get("failure_reason"):
++                    payload["failure_reason"] = (
++                        f"chunk budget exhausted before command {command.label!r} started"
++                    )
+                 payload["commands"].append(
+                     {
+                         "label": command.label,
+@@ -818,13 +933,21 @@ def run_chunk(
+                 )
+                 failed = True
+                 continue
+-            argv = _substitute(command.argv, tmp_dir)
++            argv = tuple(
++                part.replace(JUNIT_NAME, f"junit-{index}.xml")
++                for part in _substitute(command.argv, tmp_dir)
++            )
+             result = execute(argv, root, remaining, echo=echo)
+             status = "passed"
+             if result.timed_out:
+                 status, timed_out, failed, exit_code = "timeout", True, True, None
+             elif result.exit_code != 0:
+                 status, failed, exit_code = "failed", True, result.exit_code
++            if chunk.kind == "pytest" and status == "passed" and command.label == "pytest":
++                report = Path(tmp_dir) / f"junit-{index}.xml"
++                executed = _executed_from_junit(report, list(routed))
++                if executed is not None:
++                    _merge_executed(payload, executed)
+             payload["commands"].append(
+                 {
+                     "label": command.label,
+@@ -847,6 +970,12 @@ def run_chunk(
+         payload["status"] = "timeout"
+     elif failed:
+         payload["status"] = "failed"
++    elif chunk.kind == "pytest" and routed:
++        problem = _execution_problem(routed, payload)
++        if problem:
++            payload["status"] = "failed"
++            payload["failure_reason"] = problem
++            exit_code = 1
+     payload["exit_code"] = exit_code
+     payload["finished_at"] = _now()
+     payload["duration_s"] = round(time.monotonic() - started_clock, 3)
+@@ -914,6 +1043,35 @@ def assemble(
+                     f"chunk {name!r} claims {len(part['files'])} file(s) but records no command "
+                     "that ran and passed"
+                 )
++            else:
++                named = {
++                    token
++                    for command in ran
++                    for token in (command.get("argv") or [])
++                }
++                unrecorded = sorted(
++                    name_ for name_ in part["files"] if name_ not in named
++                )
++                if unrecorded:
++                    problems.append(
++                        f"chunk {name!r} claims {len(unrecorded)} file(s) its recorded command "
++                        f"never named: {', '.join(unrecorded[:5])}"
++                    )
++                executed = part.get("executed")
++                if isinstance(executed, dict) and not executed.get("passed"):
++                    problems.append(
++                        f"chunk {name!r} says it passed but records no executed test"
++                    )
++        github_sha = part.get("github_sha")
++        if require_commit and github_sha and part.get("commit") and github_sha != part.get("commit"):
++            problems.append(
++                f"chunk {name!r} verified commit {str(part['commit'])[:12]} but the CI event "
++                f"GITHUB_SHA is {str(github_sha)[:12]}"
++            )
++        if require_commit and "dirty" in part and part.get("dirty") is None:
++            problems.append(
++                f"chunk {name!r} never observed whether its working tree was clean"
++            )
+         if require_commit and part.get("dirty"):
+             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
+         if require_commit and not part.get("commit"):
