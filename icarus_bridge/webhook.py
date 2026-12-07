@@ -77,6 +77,16 @@ def _public_scrub(value: Any, secrets: tuple[str, ...]) -> Any:
     return value
 
 
+def _public_alert_row(row: dict) -> dict:
+    """Exclude arbitrary alert payloads and comments from anonymous responses."""
+    public = {k: v for k, v in row.items() if k not in ("raw", "meta")}
+    if public.get("comment"):
+        public["comment"] = "[REDACTED]"
+    if "raw" in row or "meta" in row:
+        public["private_payload"] = "[REDACTED]"
+    return public
+
+
 def build_broker(cfg: Settings):
     if cfg.execution_mode == "shadow":
         from .brokers.shadow import ShadowBroker
@@ -164,8 +174,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            excerpt = _redact_secrets(body[:300].decode("utf-8", "replace"))
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={excerpt!r}")
+            # A malformed payload cannot be safely redacted. Never persist its bytes.
+            journal.log("WARN", f"webhook parse error from {src_ip}: {ex}")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)
@@ -212,12 +222,12 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": log_rows,
+            "alerts": [_public_alert_row(row) for row in journal.recent_alerts(25)], "orders": journal.recent_orders(25), "log": log_rows,
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
                     "median_slippage_bps": (slip[len(slip) // 2] if slip else None),
-                    "rows": gap[:12]},
+                    "rows": [_public_alert_row(row) for row in gap[:12]]},
             "limits": {"max_position_shares": cfg.max_position_shares, "daily_loss_limit_usd": cfg.daily_loss_limit_usd,
                        "sizing_mode": cfg.sizing_mode, "notional_per_contract_usd": cfg.notional_per_contract_usd,
                        "leverage_factor": cfg.leverage_factor, "symbol_map": cfg.symbol_map},

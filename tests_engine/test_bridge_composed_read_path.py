@@ -98,3 +98,40 @@ def test_spoofed_forwarding_header_is_still_rejected(tmp_path):
         headers={"X-Forwarded-For": ALLOWED},
     )
     assert response.status_code == 403, response.text
+
+def test_rejected_long_payload_is_not_persisted(tmp_path):
+    client, journal = _client(tmp_path)
+    marker = "UNTERMINATED-PRIVATE-EXCERPT"
+    malformed = '{"secret":"' + marker + "x" * 700
+    response = client.post("/webhook", content=malformed)
+    assert response.status_code == 200 and not response.json()["ok"]
+    assert marker not in str(journal.recent_log(50))
+
+
+def test_prefixed_metadata_and_comment_secrets_are_not_disclosed(tmp_path):
+    client, journal = _client(tmp_path)
+    rotated = "ROTATED-SECRET-EXAMPLE"
+    payload = json.loads(_order_fill_body(meta="sys=RATE;webhook_secret=%s;ref=20000" % rotated))
+    payload["comment"] = SECRET + " " + rotated
+    response = client.post("/webhook", json=payload)
+    assert response.status_code == 200 and response.json()["ok"]
+    rows = journal.recent_alerts(10)
+    assert rows
+    assert SECRET not in str(rows) and rotated not in str(rows)
+    public = client.get("/status/public").json()
+    assert public["alerts"]
+    assert all("raw" not in row and "meta" not in row for row in public["alerts"])
+    assert SECRET not in json.dumps(public) and rotated not in json.dumps(public)
+
+
+def test_text_alerts_require_authentication_before_journaling(tmp_path):
+    client, journal = _client(tmp_path)
+    marker = "UNAUTHORIZED-TEXT-MARKER"
+    for payload in (marker, json.dumps({"event": "text", "text": marker, "secret": "wrong"})):
+        response = client.post("/webhook", content=payload)
+        assert response.status_code == 200 and not response.json()["ok"]
+    assert not journal.recent_alerts(10)
+    assert marker not in str(journal.recent_log(50))
+    response = client.post("/webhook", json={"event": "text", "text": "authorized note", "secret": SECRET})
+    assert response.status_code == 200 and response.json()["ok"]
+    assert journal.recent_alerts(10)

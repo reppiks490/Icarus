@@ -35,11 +35,11 @@ class AlertParseError(ValueError):
 
 
 _PLACEHOLDER = re.compile(r"\{\{[^}]+\}\}")
-_SECRET_JSON = re.compile(r'("secret"\s*:\s*")[^"]*(")', re.IGNORECASE)
-_SECRET_ASSIGNED = re.compile(r"\b(secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
+_SECRET_JSON = re.compile(r'("[A-Za-z0-9_]*secret"\s*:\s*")(?:\\.|[^"\\])*(")', re.IGNORECASE)
+_SECRET_ASSIGNED = re.compile(r"\b([A-Za-z0-9_]*secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
 
 
-def _scrub_secret(value: Any) -> Any:
+def _scrub_secret(value: Any, known: tuple[str, ...] = ()) -> Any:
     """Keep a webhook secret out of the journal, including meta/raw copies.
 
     The top-level `secret` field is already dropped; this also covers a secret
@@ -48,16 +48,20 @@ def _scrub_secret(value: Any) -> Any:
     if isinstance(value, dict):
         out: Dict[str, Any] = {}
         for key, item in value.items():
-            if str(key).strip().lower() == "secret":
+            if str(key).strip().lower().endswith("secret"):
                 out[key] = "[REDACTED]"
             else:
-                out[key] = _scrub_secret(item)
+                out[key] = _scrub_secret(item, known)
         return out
     if isinstance(value, (list, tuple)):
-        return [_scrub_secret(item) for item in value]
+        return [_scrub_secret(item, known) for item in value]
     if isinstance(value, str):
         value = _SECRET_JSON.sub(r"\1[REDACTED]\2", value)
-        return _SECRET_ASSIGNED.sub(r"\1[REDACTED]", value)
+        value = _SECRET_ASSIGNED.sub(r"\1[REDACTED]", value)
+        for secret in known:
+            if secret:
+                value = value.replace(secret, "[REDACTED]")
+        return value
     return value
 
 
@@ -199,11 +203,20 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         # Heuristic: order-fill templates always carry an action or position field
         event = "order_fill" if ("action" in data or "position_size" in data) else "text"
 
-    # Only payloads that can move money must carry the secret; plain text is journal-only anyway.
-    if expected_secret and event != "text":
-        got = str(data.get("secret", ""))
-        if not hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8")):
+    # All external alerts, including text, must authenticate before journaling.
+    if expected_secret:
+        got = data.get("secret", "")
+        try:
+            matched = isinstance(got, str) and hmac.compare_digest(got.encode("utf-8"), expected_secret.encode("utf-8"))
+        except UnicodeEncodeError:
+            matched = False
+        if not matched:
             raise AlertParseError("bad or missing secret")
+
+    parsed_meta = parse_meta(data.get("meta"))
+    known = tuple(dict.fromkeys(v for v in (
+        expected_secret, *(v for k, v in parsed_meta.items() if str(k).strip().lower().endswith("secret"))
+    ) if isinstance(v, str) and v))
 
     a = Alert(
         event=event,
@@ -211,21 +224,21 @@ def parse_alert(body: bytes | str, *, expected_secret: str = "") -> Alert:
         action=str(data.get("action", "")).strip().lower(),
         contracts=abs(_num(data.get("contracts"), 0.0) or 0.0),
         order_id=str(data.get("order_id", "")).strip(),
-        comment=str(data.get("comment", "")).strip(),
+        comment=_scrub_secret(str(data.get("comment", "")).strip(), known),
         order_price=_num(data.get("order_price")),
         position_size=_num(data.get("position_size"), 0.0) or 0.0,
         market_position=str(data.get("market_position", "")).strip().lower(),
         prev_market_position=str(data.get("prev_market_position", "")).strip().lower(),
         bar_close=_num(data.get("bar_close")),
         time=str(data.get("time", "")).strip(),
-        meta=_scrub_secret(parse_meta(data.get("meta"))),
-        raw=_scrub_secret({k: v for k, v in data.items() if k != "secret"}),
+        meta=_scrub_secret(parsed_meta, known),
+        raw=_scrub_secret({k: v for k, v in data.items() if k != "secret"}, known),
     )
     # stop_update / other alert() JSON: promote top-level fields into meta
     if event != "order_fill":
         for k in ("sys", "side", "stop", "ref", "tag", "text"):
             if k in data and k not in a.meta:
-                a.meta[k] = data[k]
+                a.meta[k] = _scrub_secret(data[k], known)
         if "stop" in a.meta:
             a.meta["stop"] = _num(a.meta["stop"])
         if "ref" in a.meta:
