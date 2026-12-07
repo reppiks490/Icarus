@@ -1,0 +1,502 @@
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+..........................................................s............. [  7%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+...............................s.................................... [ 18%]
+.....................................s..s..........................FF... [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 26%]
+............................................................sss.sssss... [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+.............sssssssssss................................................ [ 31%]
+........................................................................ [ 32%]
+.....................................s........................................................s.........................s............................sssssssss.ss....s........ [ 35%]
+.....ssss.......................................................................................................................................................................... [ 38%]
+........................................................................ [ 40%]
+............................................................................................................................................................. [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 52%]
+.............................................s.......................... [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+.............................s.......................................... [ 67%]
+........................................................................ [ 69%]
+................s....................................................... [ 70%]
+........................................................................ [ 71%]
+ss.............................................sss...................... [ 73%]
+................................................................................................ [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+.................................................s..........ssssssssssss [ 78%]
+ss..............................................................FF..F.FF [ 80%]
+Fs.....s.s.............................................................. [ 81%]
+........................................................................ [ 82%]
+.....................................s.................................. [ 83%]
+........................................................................ [ 85%]
+.................................................s.....ss.......s....... [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+....................s...sssssssssssssssssssssssssssssssssss.ssssssssssss [ 90%]
+ssssssssssssssssssssssssssssssssssss.ss................................. [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........s.............................................ssssssssssssssss.. [ 95%]
+...................................................................ss... [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+....................                                                     [100%]
+=================================== FAILURES ===================================
+______ test_connections_long_alias_and_controls_fit_narrow_viewport[320] _______
+
+workspace_http = (<icarus_engine.server.serve.<locals>.ResearchHTTPServer object at 0x7ef5271fecc0>, <icarus_engine.runtime.Portfolio object at 0x7ef526ea1c10>, <function workspace_http.<locals>.request at 0x7ef5272eb6a0>)
+width = 320
+
+    @pytest.mark.parametrize("width", [320, 390])
+    def test_connections_long_alias_and_controls_fit_narrow_viewport(workspace_http, width):
+        playwright = pytest.importorskip("playwright.sync_api")
+        server, _, _ = workspace_http
+        alias = "Account_" + "A" * 192
+        server.account_connections.upsert(dict(id="layout_account", alias=alias,
+            platform="manual_inventory", environment="simulated", firm="independent",
+            program="paper", credential_refs={}))
+        base = f"http://127.0.0.1:{server.server_port}"
+        with playwright.sync_playwright() as runtime:
+>           browser = runtime.chromium.launch(headless=True,
+                executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+
+tests_engine/test_connections_layout_browser.py:20: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py:4113: in launch
+    self._sync(
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:387: in finish
+    raise e from None
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:352: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/browser_type.py:176: in launch
+    await self._channel.launch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+awaitable = <Future finished exception=TargetClosedError('Target page, context or browser has been closed\nBrowser logs:\n\n<launc... directories cleanup\n  - [pid=3086] finished temporary directories cleanup\n  - [pid=3086] <gracefully close end>\n')>
+mapper = <function BrowserTypeChannel.launch.<locals>.<lambda> at 0x7ef5259834c0>
+
+    async def _mapped(awaitable: Awaitable[Any], mapper: Callable[[Any], Any]) -> Any:
+        # Python: the result of a channel call, mapped by the generated channel method.
+>       return mapper(await awaitable)
+                      ^^^^^^^^^^^^^^^
+E       playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed
+E       Browser logs:
+E       
+E       <launching> /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-nmko7w --remote-debugging-pipe --no-startup-window
+E       <launched> pid=3086
+E       [pid=3086][err] /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file: No such file or directory
+E       Call log:
+E         - <launching> /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-nmko7w --remote-debugging-pipe --no-startup-window
+E         - <launched> pid=3086
+E         - [pid=3086][err] /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file: No such file or directory
+E         - [pid=3086] <gracefully close start>
+E         - [pid=3086] <kill>
+E         - [pid=3086] <will force kill>
+E         - [pid=3086] exception while trying to kill process: Error: kill ESRCH
+E         - [pid=3086] <process did exit: exitCode=127, signal=null>
+E         - [pid=3086] starting temporary directories cleanup
+E         - [pid=3086] finished temporary directories cleanup
+E         - [pid=3086] <gracefully close end>
+
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:398: TargetClosedError
+______ test_connections_long_alias_and_controls_fit_narrow_viewport[390] _______
+
+workspace_http = (<icarus_engine.server.serve.<locals>.ResearchHTTPServer object at 0x7ef527436e10>, <icarus_engine.runtime.Portfolio object at 0x7ef526eeeff0>, <function workspace_http.<locals>.request at 0x7ef526e62ca0>)
+width = 390
+
+    @pytest.mark.parametrize("width", [320, 390])
+    def test_connections_long_alias_and_controls_fit_narrow_viewport(workspace_http, width):
+        playwright = pytest.importorskip("playwright.sync_api")
+        server, _, _ = workspace_http
+        alias = "Account_" + "A" * 192
+        server.account_connections.upsert(dict(id="layout_account", alias=alias,
+            platform="manual_inventory", environment="simulated", firm="independent",
+            program="paper", credential_refs={}))
+        base = f"http://127.0.0.1:{server.server_port}"
+        with playwright.sync_playwright() as runtime:
+>           browser = runtime.chromium.launch(headless=True,
+                executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+
+tests_engine/test_connections_layout_browser.py:20: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py:4113: in launch
+    self._sync(
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:387: in finish
+    raise e from None
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:352: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/playwright/_impl/browser_type.py:176: in launch
+    await self._channel.launch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+awaitable = <Future finished exception=TargetClosedError('Target page, context or browser has been closed\nBrowser logs:\n\n<launc... directories cleanup\n  - [pid=3109] finished temporary directories cleanup\n  - [pid=3109] <gracefully close end>\n')>
+mapper = <function BrowserTypeChannel.launch.<locals>.<lambda> at 0x7ef526e637e0>
+
+    async def _mapped(awaitable: Awaitable[Any], mapper: Callable[[Any], Any]) -> Any:
+        # Python: the result of a channel call, mapped by the generated channel method.
+>       return mapper(await awaitable)
+                      ^^^^^^^^^^^^^^^
+E       playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed
+E       Browser logs:
+E       
+E       <launching> /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-SclHLP --remote-debugging-pipe --no-startup-window
+E       <launched> pid=3109
+E       [pid=3109][err] /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file: No such file or directory
+E       Call log:
+E         - <launching> /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-SclHLP --remote-debugging-pipe --no-startup-window
+E         - <launched> pid=3109
+E         - [pid=3109][err] /workspace/homes/82038e1f09f5c8ebaeb693b7/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file: No such file or directory
+E         - [pid=3109] <gracefully close start>
+E         - [pid=3109] <kill>
+E         - [pid=3109] <will force kill>
+E         - [pid=3109] exception while trying to kill process: Error: kill ESRCH
+E         - [pid=3109] <process did exit: exitCode=127, signal=null>
+E         - [pid=3109] starting temporary directories cleanup
+E         - [pid=3109] finished temporary directories cleanup
+E         - [pid=3109] <gracefully close end>
+
+.venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:398: TargetClosedError
+___________________ test_wave_refuses_unapproved_and_low_ram ___________________
+
+    def test_wave_refuses_unapproved_and_low_ram():
+        b=bank(); jobs=[spec('Q01-P'),spec('Q01-T')]
+        with pytest.raises(ValueError): run_wave(b,b.head,jobs,allow_execution=False)
+>       out=run_wave(b,b.head,jobs,allow_execution=True,memory=lambda:1_800_000_000)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_agent_lab.py:43: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/agent_lab.py:176: in run_wave
+    plan=schedule([dict(id=a,ram=ESTIMATES[j['kind']],threads=1,deps=[]) for a,j in specs.items()],measure(),2,[])
+                                                                                                   ^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:171: in measure
+    actual=available_ram()
+           ^^^^^^^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+______________________ test_wave_real_parallel_processes _______________________
+
+    def test_wave_real_parallel_processes():
+        b=bank(); jobs=[spec('Q01-P'),spec('Q01-T')]
+        # Inject a controlled telemetry fixture for execution contract, not an OS memory claim.
+>       out=run_wave(b,b.head,jobs,allow_execution=True,memory=lambda:4_000_000_000)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_agent_lab.py:49: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/agent_lab.py:176: in run_wave
+    plan=schedule([dict(id=a,ram=ESTIMATES[j['kind']],threads=1,deps=[]) for a,j in specs.items()],measure(),2,[])
+                                                                                                   ^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:171: in measure
+    actual=available_ram()
+           ^^^^^^^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+_______________ test_memory_measurement_without_optional_psutil ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ef4ed48aa50>
+
+    def test_memory_measurement_without_optional_psutil(monkeypatch):
+        import builtins
+        import sys
+        from icarus_engine.umbra_lab.agent_lab import available_ram
+        if sys.platform not in ('linux','win32'):
+            pytest.skip('native telemetry supported on Linux and Windows only')
+        original=builtins.__import__
+        def no_psutil(name,*args,**kwargs):
+            if name=='psutil': raise ImportError('optional dependency absent')
+            return original(name,*args,**kwargs)
+        monkeypatch.setattr(builtins,'__import__',no_psutil)
+>       assert type(available_ram()) is int and available_ram()>=0
+                    ^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_agent_lab.py:88: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+_____________ test_campaign_moves_through_checkpoints_and_resumes ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-fb82038e1f09f5c8ebaeb693b7/pytest-0/test_campaign_moves_through_ch0')
+
+    def test_campaign_moves_through_checkpoints_and_resumes(tmp_path):
+        b,jobs=curriculum(['Q01-T','Q01-V','Q02-T','Q02-V'])
+        v=Vault(tmp_path/'campaign.db')
+>       first=advance(b,b.head,jobs,v,{},allow_execution=True,max_waves=1)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_campaign.py:18: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/campaign.py:74: in advance
+    available=available_ram()
+              ^^^^^^^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+___________ test_campaign_fails_closed_on_stale_head_or_changed_spec ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-fb82038e1f09f5c8ebaeb693b7/pytest-0/test_campaign_fails_closed_on_0')
+
+    def test_campaign_fails_closed_on_stale_head_or_changed_spec(tmp_path):
+        b,jobs=curriculum(['Q01-T'])
+        v=Vault(tmp_path/'campaign.db')
+>       out=advance(b,b.head,jobs,v,{},allow_execution=True,max_waves=1)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_campaign.py:31: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/campaign.py:74: in advance
+    available=available_ram()
+              ^^^^^^^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+________________ test_campaign_no_progress_returns_without_spin ________________
+
+tmp_path = PosixPath('/tmp/pytest-of-fb82038e1f09f5c8ebaeb693b7/pytest-0/test_campaign_no_progress_retu0')
+
+    def test_campaign_no_progress_returns_without_spin(tmp_path):
+        b,jobs=curriculum(['Q01-T','Q01-V'])
+>       out=advance(b,b.head,jobs,Vault(tmp_path/'campaign.db'),{},allow_execution=True,max_waves=20,memory=lambda:1_800_000_000)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests_engine/test_umbra_campaign.py:39: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+icarus_engine/umbra_lab/campaign.py:74: in advance
+    available=available_ram()
+              ^^^^^^^^^^^^^^^
+icarus_engine/umbra_lab/agent_lab.py:125: in available_ram
+    if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+                                             ^^^^^^^^^^^^^^
+/usr/lib/python3.12/pathlib.py:877: in is_dir
+    return S_ISDIR(self.stat().st_mode)
+                   ^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = PosixPath('/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7')
+follow_symlinks = True
+
+    def stat(self, *, follow_symlinks=True):
+        """
+        Return the result of the stat() system call on this path, like
+        os.stat() does.
+        """
+>       return os.stat(self, follow_symlinks=follow_symlinks)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7'
+
+/usr/lib/python3.12/pathlib.py:842: PermissionError
+============================= slowest 25 durations =============================
+19.65s call     tests_engine/test_intuition_omega.py::test_walkforward_retains_a_frozen_final_fold
+14.79s call     tests/test_provider_corpus_intake.py::test_opt_in_requested_families_warm_exact_full_and_micro_corpora_on_all_four
+6.63s call     tests/test_provider_corpus_intake.py::test_historical_filename_is_used_when_no_canonical_snapshot_exists
+5.95s call     tests/test_provider_corpus_intake.py::test_public_receipt_contains_no_prices_secrets_or_private_paths
+5.83s call     tests/test_provider_corpus_intake.py::test_private_runtime_files_are_private_even_under_permissive_umask
+5.34s setup    tests_engine/test_source_integrity.py::test_real_fabric_has_zero_errors
+5.30s setup    tests_engine/test_workspace_api.py::test_disconnected_request_stream_is_eof_and_server_remains_available[keepalive-BrokenPipeError]
+5.20s call     tests_engine/test_source_integrity_ledger.py::test_no_reviewed_ceiling_sits_above_the_count_it_measures
+4.17s call     tests_engine/test_restart_persistence.py::test_file_workspace_revisions_and_journals_survive_process_restart
+3.96s call     tests_engine/test_source_text_encoding.py::test_production_tree_pins_literal_utf8
+3.58s call     tests_engine/test_brain_historical_context_gate.py::test_historical_context_gate_checks_journal_beyond_snapshot_window[1001]
+3.20s call     tests_engine/test_brain_sync.py::test_remote_sync_rejects_packet_historical_evidence_projection_not_supported_by_source
+2.74s teardown tests_engine/test_ascendancy_server.py::test_invention_api_generates_blueprints_and_feeds_foundry_research_only
+2.27s call     tests_engine/test_futures.py::test_backtest_routes_end_to_end
+2.22s setup    tests_engine/test_command_center_routes.py::test_dedicated_page_and_profile_filter[cc1]
+2.18s call     tests_engine/test_federation_acceptance.py::test_same_peer_packet_is_idempotent_even_if_validator_head_advances
+2.00s call     tests_engine/test_databento.py::test_daily_refresh_preserves_exact_core_and_depth_schema_sets
+2.00s call     tests_engine/test_databento.py::test_terminal_databento_close_prevents_any_session_reopen
+1.88s setup    tests_engine/test_workspace_api.py::test_request_disconnect_guard_does_not_hide_application_transport_errors[ConnectionResetError]
+1.86s setup    tests_engine/test_workspace_api.py::test_persisted_performance_has_five_distinct_journal_sources[cc1-10]
+1.60s teardown tests_engine/test_workspace_chart_routes.py::test_workspace_chart_query_bounds_match_main_chart[n=9000&offset=60000-5000-50000]
+1.53s call     tests_engine/test_mobile_browser_observer.py::test_observer_scope_is_server_enforced_after_refresh
+1.52s call     tests_engine/test_brain.py::test_spawned_distinct_events_preserve_all_rows_and_history
+1.51s teardown tests_engine/test_workspace_api.py::test_workspace_mutations_require_owner_and_viewer_can_read[config-body0]
+1.50s teardown tests_engine/test_phone_access_proxy.py::test_rejects_missing_or_empty_bearer_on_data_and_command_routes[Basic abc-/status/public]
+=========================== short test summary info ============================
+SKIPPED [1] tests_engine/test_as_is_launcher.py:97: opt-in real packaging interpreter; no package downloads in unit suite
+SKIPPED [1] tests_engine/test_bridge_background.py:55: requires actual Windows console API
+SKIPPED [1] tests_engine/test_command_center_routes.py:271: optional Node/Chromium presentation environment unavailable
+SKIPPED [1] tests_engine/test_command_center_routes.py:408: optional browser presentation environment unavailable
+SKIPPED [1] tests_engine/test_deep_learning_challenger.py:136: could not import 'torch': No module named 'torch'
+SKIPPED [2] tests_engine/test_deep_learning_challenger.py:221: could not import 'torch': No module named 'torch'
+SKIPPED [5] tests_engine/test_deep_learning_challenger.py:292: could not import 'torch': No module named 'torch'
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:32: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:62: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:43: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:54: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:74: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_catalog_real.py:80: requires pinned real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_gauges_real.py:57: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_gauges_real.py:24: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_gauges_real.py:51: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_gauges_real.py:45: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_engine_evidence_gauges_real.py:36: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_external_capability_context.py:173: authentic cross-repository checkouts not configured
+SKIPPED [1] tests_engine/test_external_hft_simulator_smoke.py:61: Pinned HFTBacktest optional
+SKIPPED [1] tests_engine/test_external_hft_temporal_parity.py:52: Pinned HFTBacktest optional in ordinary tests
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:121: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:64: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:139: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:81: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:105: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:99: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:128: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:74: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_causal_audit.py:115: actual pinned NautilusTrader wheel required for native parity
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:197: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:187: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:223: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:215: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:208: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:234: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_external_nautilus_quote_bridge.py:241: native NautilusTrader 1.221.0 not installed
+SKIPPED [1] tests_engine/test_native_subsystem_sources.py:158: set ICARUS_NATIVE_PYTHON310 to exercise the actual Python 3.10 runtime
+SKIPPED [1] tests_engine/test_plant.py:353: PowerShell launcher executes on Windows CI
+SKIPPED [1] tests_engine/test_provider_corpus.py:182: Native Windows handle contract
+SKIPPED [2] tests_engine/test_restart_defaults.py:303: set ICARUS_NATIVE_PYTHON310 for actual Python3.10 command rehearsal
+SKIPPED [116] tests_engine/test_workspace_dashboard_browser.py:59: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [1] tests_engine/test_subsystem_connections.py:373: set ICARUS_NATIVE_PYTHON310 to exercise the actual Python 3.10 adapter
+SKIPPED [1] tests_engine/test_umbra_distillation_learning.py:31: optional deep dependency not installed
+SKIPPED [1] tests_engine/test_umbra_distillation_learning.py:48: optional deep dependency not installed
+SKIPPED [1] tests_engine/test_umbra_distillation_learning.py:43: optional deep dependency not installed
+SKIPPED [1] tests_engine/test_windows_background.py:72: requires real Windows console API
+SKIPPED [1] tests_engine/test_workspace_api.py:743: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [1] tests_engine/test_workspace_api.py:795: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [1] tests_engine/test_workspace_api.py:825: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [1] tests_engine/test_workspace_api.py:912: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [2] tests_engine/test_world_immersion.py:110: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+SKIPPED [1] tests_engine/test_workspace_engine_evidence_real.py:38: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_workspace_engine_evidence_real.py:67: requires exact real Icarus-engine checkout
+SKIPPED [1] tests_engine/test_workspace_performance_browser.py:16: optional Playwright/Chromium unavailable; required in workspace-performance workflow
+SKIPPED [1] tests_engine/test_world_immersion.py:181: optional Chromium unavailable: BrowserType.launch: Target page, context or browser has been closed
+8 failed, 5332 passed, 178 skipped, 190 subtests passed in 824.65s (0:13:44)
