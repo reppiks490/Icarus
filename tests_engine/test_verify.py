@@ -396,7 +396,13 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
         _part(
             "a",
             files=["tests_engine/test_apex_x.py"],
-            commands=[{"status": "passed", "exit_code": 0}],
+            commands=[
+                {
+                    "status": "passed",
+                    "exit_code": 0,
+                    "argv": ["python", "-m", "pytest", "tests_engine/test_apex_x.py"],
+                }
+            ],
         ),
     )
     code, _ = verify.assemble(tmp_path, None, chunks=chunks)
