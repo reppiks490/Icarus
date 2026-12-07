@@ -23,10 +23,18 @@
     header.append(status, refresh);
   }
 
-  let busy = false;
+  let busy = false, expiryTimer = null;
+  function clearExpiry() {
+    if (expiryTimer !== null) clearTimeout(expiryTimer);
+    expiryTimer = null;
+  }
+  function renderOthers(other) {
+    status.textContent = other.length ? other.join(' | ') : 'Firm · no fresh account connection';
+  }
   async function update() {
     if (busy) return;
     const token = localStorage.getItem('icarus-engine-token') || '';
+    clearExpiry();
     if (!token) {
       status.textContent = 'Firm · token required';
       return;
@@ -34,6 +42,7 @@
     busy = true;
     refresh.disabled = true;
     status.textContent = 'Firm · checking';
+    const started = performance.now();
     try {
       const headers = {Authorization: 'Bearer ' + token};
       const [accountResponse, bridgeResponse] = await Promise.all([
@@ -42,7 +51,15 @@
       ]);
       const accounts = accountResponse.ok ? await accountResponse.json() : null;
       const bridge = bridgeResponse.ok ? await bridgeResponse.json() : null;
-      const connected = bridge?.connection_status === 'CONNECTED_SIMULATED'
+      if ((localStorage.getItem('icarus-engine-token') || '') !== token) {
+        status.textContent = 'Firm · token changed; refresh required';
+        return;
+      }
+      const age = bridge?.freshness_seconds;
+      const remaining = Number.isFinite(age) && age >= 0 && age <= 5
+        ? 5000 - age * 1000 - (performance.now() - started) : 0;
+      const connected = bridge?.connection_status === 'CONNECTED_SIMULATED' && remaining > 0
+        && bridge.execution_authorized === false && bridge.armed === false
         ? 'My Funded Futures · ' + (bridge.profile?.program || 'plan unverified') +
           ' · NinjaTrader Simulation connected · owner-attested · firm identity unverified · orders blocked'
         : '';
@@ -50,7 +67,9 @@
       const preview = connected && limits
         ? ' · inactive rule preview (display-only): ' + limits.max_minis + ' minis / ' + limits.max_micros +
           ' micros; max loss $' + limits.max_loss_usd +
-          (limits.daily_loss_usd == null
+          (limits.daily_loss_rule_status === 'CONFLICTED'
+            ? '; conflicting official MFFU sources; daily loss threshold unverified'
+            : limits.daily_loss_usd == null
             ? '; no daily loss limit published'
             : '; daily loss $' + limits.daily_loss_usd + ' ' + limits.daily_loss_behavior) +
           '; Tier 1 news ' + (limits.tier1_news_allowed ? 'allowed by plan preview' : 'blocked by plan preview')
@@ -60,8 +79,17 @@
             row.firm + ' · ' + row.program + ' · ' + row.status +
             ' · read-only · firm affiliation unverified · orders disarmed')
         : [];
-      if (connected) other.push(connected + preview);
-      status.textContent = other.length ? other.join(' | ') : 'Firm · no fresh account connection';
+      renderOthers(connected ? [...other, connected + preview] : other);
+      if (connected) {
+        expiryTimer = setTimeout(() => {
+          expiryTimer = null;
+          if ((localStorage.getItem('icarus-engine-token') || '') !== token) {
+            status.textContent = 'Firm · token changed; refresh required';
+            return;
+          }
+          renderOthers(other);
+        }, remaining);
+      }
     } catch {
       status.textContent = 'Firm · connection status unavailable';
     } finally {
