@@ -117,3 +117,18 @@ The four byte-pinned DIVINE files are exempt from warnings only — errors still
 contract test keeps the exemption equal to `source_manifest.json`. Full handoff:
 `docs/agent-handoffs/2026-12-04-source-integrity-handoff.md`.
 `execution_authorized=false`.
+
+## 2026-12-07 — Buffy (Freebuff): authoritative full-suite receipt at efc30f7e
+Branch `freebuff/fullsuite-receipt-20261207` (unmerged; receipt records only). Full suite, no `--maxfail`:
+`8 failed, 5332 passed, 178 skipped, 190 subtests passed in 824.65s (0:13:44)`, exit 1, 5,518 collected
+with no collection errors. All 8 failures are environment-only on this Linux sandbox and reproduce
+deterministically: two `test_connections_layout_browser.py` viewport tests cannot launch Chromium
+(`libglib-2.0.so.0` missing; no root) and six umbra tests hit `PermissionError` on the root-only
+`/sys/fs/cgroup/freebuff/<chat>` directory via `available_ram()`. Zero product regressions observed. The
+single Yahoo pacing test at this head **passed** (focused `-rA` names it); the dashboard chart-deadline test
+**skipped** for missing Chromium and is not observed. The previous receipt at `4719c849` is not an ancestor of
+this head (merge base `368ca57f`; 533 commits here not there, 64 there not here; 587 files changed), and its
+Yahoo/chart determinism fixes are branch-only, so this run measured the pre-fix versions. Log:
+`docs/agent-handoffs/2026-12-07-fullsuite.log.txt`, SHA-256
+`a4e3c31ffb2431f86e64b6f841ac72f1119950c1f4e92cb623399555114cc8ae`. Full record:
+`docs/agent-handoffs/2026-12-07-full-suite-receipt.md`. `execution_authorized=false`.

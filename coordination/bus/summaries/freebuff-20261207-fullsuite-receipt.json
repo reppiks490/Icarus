@@ -1,0 +1,27 @@
+{
+  "schema_version": "icarus-coordination-summary-v2",
+  "session_id": "freebuff-20261207-fullsuite-receipt",
+  "completed_at_utc": "2026-12-07T06:43:00Z",
+  "result": "complete",
+  "branch": "freebuff/fullsuite-receipt-20261207",
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "goal_result": "Produced an authoritative full-suite receipt at head efc30f7e (origin/main at run start) and reconciled every non-pass. The suite ran to completion in 824.65s with 8 failed, 5332 passed, 178 skipped and 190 subtests passed (5,518 collected, no collection errors, exit 1). All eight failures are environment-only on this Linux sandbox: two browser-layout tests cannot launch Chromium because libglib-2.0.so.0 and other system libraries are absent (no root), and six umbra tests hit PermissionError reading the root-only cgroup directory inside available_ram(). All eight reproduce deterministically in focused re-runs. No product regression was observed. The single Yahoo pacing test at this head passed (proven by a focused -rA run); the dashboard chart-deadline test skipped for missing Chromium and is explicitly not observed. The prior receipt at 4719c849 is not an ancestor of this head and its Yahoo/chart fixes are branch-only. execution_authorized=false throughout.",
+  "evidence": [
+    "Receipt line: TZ=UTC .venv/bin/python -m pytest tests_engine tests -q -o addopts=\"\" -p no:cacheprovider -rEf -rs --durations=25 --continue-on-collection-errors => 8 failed, 5332 passed, 178 skipped, 190 subtests passed in 824.65s (0:13:44); exit 1; 5518 collected in 14.88s.",
+    "Log .receipt/fullsuite-20261207.log (42,116 bytes / 502 lines) SHA-256 a4e3c31ffb2431f86e64b6f841ac72f1119950c1f4e92cb623399555114cc8ae, committed as docs/agent-handoffs/2026-12-07-fullsuite.log.txt and recorded in docs/agent-handoffs/2026-12-07-full-suite-receipt.md and HANDOFF_LOG.md.",
+    "Environment: Linux 7.0.0-38-generic x86_64, Python 3.12.3, pytest 9.2.0, Node v24.22.1, TZ=UTC, no Chromium (missing libglib-2.0.so.0; no root/apt). 126 browser tests self-skipped, so this receipt does not cover browser behavior.",
+    "Failures: 2 x tests_engine/test_connections_layout_browser.py narrow-viewport tests (TargetClosedError from missing libglib; call phase 0.55s/0.36s) and 6 x umbra tests (PermissionError [Errno 13] on /sys/fs/cgroup/freebuff/<chat> via agent_lab.py:125; call phase 0.01-0.04s). Focused: 2 failed in 4.03s and 6 failed, 5 passed in 0.72s.",
+    "Yahoo pacing test passed: full-run counts conserve with it absent from failures/skips, and focused -rA prints PASSED with 1 passed in 0.44s. Chart-deadline test skipped in both full and focused runs; not observed.",
+    "Skip count 178 vs prior 170 (+8) with 126 browser, 16 Nautilus, 14 real-checkout, 11 deep-dependency, 4 Python-3.10, 3 Windows API, 2 HFTBacktest, 2 packaging. Not comparable across tree/environment; prior receipt logged no skip names.",
+    "Head divergence from 4719c849: not an ancestor; merge base 368ca57f; 533 commits only here, 64 only there; 587 files changed. The Yahoo/chart determinism fixes are branch-only, so this run tests the pre-fix versions.",
+    "execution_authorized=false; paper/shadow only; no merge, push to main, provider call, credential read, live arming, gate bypass, or restart. Work left unmerged on freebuff/fullsuite-receipt-20261207."
+  ],
+  "residual_blockers": [
+    "Chromium cannot launch in this sandbox (missing libglib-2.0.so.0 and other libraries; no root/apt), so 126 browser tests including the dashboard chart-deadline test are not observed by this receipt.",
+    "Six umbra tests fail only because /sys/fs/cgroup/freebuff/<chat> is root-only; available_ram() surfaces PermissionError instead of degrading, which is a portability gap in new code.",
+    "The parallel branch freebuff/icarus-integration-cross-agent-handoff (4719c849) holds the Yahoo pacing and chart-deadline determinism fixes; they are not at this head and are not validated here.",
+    "Canonical reppiks490/icarus-owner-actions is not writable from this workspace; these records are LOCAL_MIRROR_ONLY.",
+    "No push to main and no merge were performed; the receipt branch remains unmerged for the owner/lead."
+  ],
+  "execution_authorized": false
+}

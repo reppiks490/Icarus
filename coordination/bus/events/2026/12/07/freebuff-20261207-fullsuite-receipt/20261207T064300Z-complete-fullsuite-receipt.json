@@ -1,0 +1,41 @@
+{
+  "schema_version": "icarus-coordination-event-v2",
+  "event_id": "20261207T064300Z-complete-fullsuite-receipt",
+  "session_id": "freebuff-20261207-fullsuite-receipt",
+  "at_utc": "2026-12-07T06:43:00Z",
+  "prepared_at_utc": "2026-12-07T06:43:00Z",
+  "type": "COMPLETE",
+  "phase": "full-suite-receipt-terminal",
+  "summary": "Authoritative full suite at head efc30f7e (== origin/main at run start; branch freebuff/fullsuite-receipt-20261207): 8 failed, 5332 passed, 178 skipped, 190 subtests passed in 824.65s, exit 1, 5518 collected with no collection errors. All 8 failures are environment-only on this Linux sandbox and reproduce deterministically: 2 browser-layout tests fail because Chromium cannot start (missing libglib-2.0.so.0; no root) and 6 umbra tests fail with PermissionError reading the root-only /sys/fs/cgroup/freebuff/<chat> directory inside available_ram(). No product regression observed. The single Yahoo pacing test at this head PASSED (focused re-run names it). The dashboard chart-deadline test was SKIPPED for missing Chromium, so this receipt does not observe it. The previous receipt at 4719c849 is not an ancestor of this head (merge base 368ca57f; 533 commits here not there, 64 there not here; 587 files changed), and the Yahoo/chart determinism fixes are branch-only, so this run measures the pre-fix versions. execution_authorized=false; no merge, no push to main, no provider call, no credential read, no live arming; only receipt records added.",
+  "repos": [
+    "reppiks490/Icarus"
+  ],
+  "paths": [
+    "docs/agent-handoffs/2026-12-07-full-suite-receipt.md",
+    "docs/agent-handoffs/2026-12-07-fullsuite.log.txt",
+    "HANDOFF_LOG.md",
+    "coordination/bus/sessions/freebuff-20261207-fullsuite-receipt.json",
+    "coordination/bus/summaries/freebuff-20261207-fullsuite-receipt.json",
+    "coordination/bus/events/2026/12/07/freebuff-20261207-fullsuite-receipt/20261207T064300Z-complete-fullsuite-receipt.json"
+  ],
+  "targets": [],
+  "dependencies": [],
+  "evidence": [
+    "Head efc30f7ee4972295f4323ad326b0e5d5351167f6, equal to origin/main at run start (FETCH_HEAD after authenticated fetch). No source or test file was changed; only receipt records were added on freebuff/fullsuite-receipt-20261207.",
+    "Command: TZ=UTC .venv/bin/python -m pytest tests_engine tests -q -o addopts=\"\" -p no:cacheprovider -rEf -rs --durations=25 --continue-on-collection-errors. Result: 8 failed, 5332 passed, 178 skipped, 190 subtests passed in 824.65s (0:13:44); exit 1; 5518 collected in 14.88s with no collection errors. Counts conserve: 5332+178+8=5518.",
+    "Log .receipt/fullsuite-20261207.log (42,116 bytes, 502 lines), SHA-256 a4e3c31ffb2431f86e64b6f841ac72f1119950c1f4e92cb623399555114cc8ae, committed as docs/agent-handoffs/2026-12-07-fullsuite.log.txt.",
+    "Environment: Linux 7.0.0-38-generic x86_64, Python 3.12.3, pytest 9.2.0, Node v24.22.1, TZ=UTC, extras dev,ml,bridge,databento plus cryptography, pytest-subtests and playwright. Chromium cannot launch: the headless shell exits 127 with 'error while loading shared libraries: libglib-2.0.so.0'; no root and no apt, so the dependency set cannot be installed.",
+    "Failure 1-2: tests_engine/test_connections_layout_browser.py::test_connections_long_alias_and_controls_fit_narrow_viewport[320] and [390], call phase, 0.55s and 0.36s in focused re-run, playwright._impl._errors.TargetClosedError caused by the missing libglib-2.0.so.0; this file has no Chromium skip guard. Environment-only.",
+    "Failure 3-8: tests_engine/test_umbra_agent_lab.py::test_wave_refuses_unapproved_and_low_ram, test_wave_real_parallel_processes, test_memory_measurement_without_optional_psutil and tests_engine/test_umbra_campaign.py::test_campaign_moves_through_checkpoints_and_resumes, test_campaign_fails_closed_on_stale_head_or_changed_spec, test_campaign_no_progress_returns_without_spin; call phase, 0.01-0.04s; PermissionError [Errno 13] '/sys/fs/cgroup/freebuff/82038e1f09f5c8ebaeb693b7' from icarus_engine/umbra_lab/agent_lab.py:125 (group.is_dir()) via available_ram() at agent_lab.py:171, reached from run_wave even when a memory callable is injected. The directory is drwx------ root:root. Environment-only; portability gap flagged because the umbra lab files are new relative to 4719c849 (302 added lines).",
+    "Focused confirmation: .receipt/focused-browser.log '2 failed in 4.03s'; .receipt/focused-umbra.log '6 failed, 5 passed in 0.72s'. All 8 reproduce deterministically; none is flaky-but-unproven.",
+    "Yahoo pacing: tests_engine/test_yahoo_request_pacing.py::test_shared_client_paces_concurrent_request_starts is the only test in the file at this head. It is absent from the failed set and from the -rs skip list in the full run, and the totals conserve to 5518, so its full-run outcome is passed; a focused -rA re-run (.receipt/focused-yahoo.log) prints PASSED and '1 passed in 0.44s'. The three determinism regressions from the parallel branch are not present here.",
+    "Dashboard chart deadline: tests_engine/test_workspace_dashboard_browser.py::test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers is covered by 'SKIPPED [116] tests_engine/test_workspace_dashboard_browser.py:59: optional Chromium unavailable' in the full run; a focused run (.receipt/focused-chart.log) reproduces the skip: '1 skipped in 1.74s'. Not observed; pass/fail unknown.",
+    "Skip reconciliation: 178 skipped vs 170 in the previous receipt (+8). Reasons: 126 optional Chromium/browser, 16 NautilusTrader, 14 real Icarus-engine checkout, 11 torch/other deep dependency, 4 Python 3.10 opt-in, 3 Windows console API, 2 HFTBacktest, 2 opt-in packaging/Windows CI. The previous receipt recorded no skip names or reasons, so the non-browser delta cannot be attributed; the tree and environment both differ.",
+    "Head divergence: 4719c849ba58555120d38b7848f9ea18e37faf29 (branch freebuff/icarus-integration-cross-agent-handoff) is not an ancestor; merge base 368ca57fb364e3ec1796136c24c78aaf9b0457a3; 533 commits in HEAD not in 4719c849, 64 commits in 4719c849 not in HEAD; git diff --stat 4719c849..HEAD is 587 files changed, 71,996 insertions, 16,998 deletions. The Yahoo pacing and chart-deadline determinism commits are branch-only, so this run measures their pre-fix versions.",
+    "execution_authorized=false and paper/shadow mode unchanged; no broker arming, gate bypass, provider call, credential read, live restart, merge, or push to main performed. No CPU hogs or test processes remain."
+  ],
+  "next_action": "Owner/lead may use this receipt as the current-head baseline. To cover the 126 browser tests (including the dashboard chart-deadline test) run the same suite on a host with working Chromium; to clear the six umbra failures provide a readable cgroup memory interface or accept a /proc/meminfo fallback. Re-run after merging the parallel Yahoo/chart determinism branch, because those fixes are not at this head. Publish these records to the canonical bus when it becomes writable.",
+  "coordination_mode": "independent",
+  "cooperates_with": [],
+  "execution_authorized": false
+}

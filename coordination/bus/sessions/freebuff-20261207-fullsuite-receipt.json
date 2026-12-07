@@ -1,0 +1,16 @@
+{
+  "schema_version": "icarus-coordination-session-v2",
+  "session_id": "freebuff-20261207-fullsuite-receipt",
+  "actor": "Buffy (Freebuff)",
+  "model_family": "freebuff",
+  "goal": "Produce an authoritative full-suite receipt at the current Icarus head, reconcile every non-pass, capture skip reasons, and state with evidence whether the Yahoo pacing test and the dashboard chart-deadline test passed. Record the log path and SHA-256 durably. Preserve execution_authorized=false; no merge, no push to main, no provider call, no credential read, no live arming, no code change beyond receipt records.",
+  "home_repo": "reppiks490/Icarus",
+  "branch": "freebuff/fullsuite-receipt-20261207",
+  "pr": null,
+  "publication_channel": "LOCAL_MIRROR_ONLY",
+  "canonical_bus": "reppiks490/icarus-owner-actions (not writable from this workspace; local mirror only)",
+  "started_at_utc": "2026-12-07T06:18:00Z",
+  "stale_after_minutes": 240,
+  "capabilities": ["offline-python-tests", "read-only-local-bus-mirror"],
+  "initial_dependencies": []
+}
