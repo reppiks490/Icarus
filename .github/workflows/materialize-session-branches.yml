@@ -18,29 +18,29 @@ jobs:
           set -uo pipefail
           git config user.name 'buffy'
           git config user.email 'buffy@users.noreply.github.com'
+          stash="${RUNNER_TEMP:-/tmp}/patches"
+          mkdir -p "$stash"
+          cp agent-transfer/*.patch "$stash"/
           say() { echo "$1" | tr '\n' ' ' | cut -c1-900 | sed 's/^/::error title=transfer::/'; }
           publish() {
-            branch="$1"; patch="$2"; message="$3"
+            branch="$1"; patch="$stash/$2"; message="$3"
+            if [ ! -f "$patch" ]; then echo "$2 not present yet"; return 0; fi
             if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
               echo "$branch already exists; leaving it alone"
               return 0
             fi
             if ! out=$(git checkout -B "$branch" "$BASE" 2>&1); then say "checkout $branch: $out"; return 1; fi
             if ! out=$(git apply --check "$patch" 2>&1); then
-              say "apply-check $patch at $(git rev-parse HEAD): $out"
+              say "apply-check $2 at $(git rev-parse HEAD): $out"
               return 1
             fi
-            if ! out=$(git apply "$patch" 2>&1); then say "apply $patch: $out"; return 1; fi
+            if ! out=$(git apply "$patch" 2>&1); then say "apply $2: $out"; return 1; fi
             git add -A
             if ! out=$(git commit -m "$message" 2>&1); then say "commit $branch: $out"; return 1; fi
             if ! out=$(git push origin "$branch" 2>&1); then say "push $branch: $out"; return 1; fi
           }
           rc=0
-          if [ -f agent-transfer/workspace-http-timeout.patch ]; then
-            publish test/workspace-http-timeout agent-transfer/workspace-http-timeout.patch 'test(workspace): allow 30s for a slow-but-correct panel read' || rc=1
-          fi
-          if [ -f agent-transfer/verify-all.patch ]; then
-            publish fix/verify-runner-receipts agent-transfer/verify-all.patch 'fix(verify): report only what the runner observed (#550-#554, #568-#572)' || rc=1
-          fi
+          publish test/workspace-http-timeout workspace-http-timeout.patch 'test(workspace): allow 30s for a slow-but-correct panel read' || rc=1
+          publish fix/verify-runner-receipts verify-all.patch 'fix(verify): report only what the runner observed (#550-#554, #568-#572)' || rc=1
           if [ "$rc" -eq 0 ]; then echo "::notice title=transfer::branches published"; fi
           exit $rc
