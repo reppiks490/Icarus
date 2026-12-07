@@ -1,3 +1,4 @@
+"""Normalise source names and URLs so one source is recognised across catalog documents."""
 from __future__ import annotations
 
 from dataclasses import dataclass

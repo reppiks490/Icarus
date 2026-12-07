@@ -1,0 +1,116 @@
+# Chunked verification. One chunk per job so a hang costs one deadline, not the run.
+# The aggregate `verify-receipt` job is the only verdict; branch protection requires it.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  # On main a cancelled run would leave an intermediate commit that never finished
+  # verification, which the tip alarm cannot see; queue pushes instead of dropping them.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.matrix.outputs.chunks }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Fails on a pattern that matches nothing and on a test file no chunk claims, so
+      # a test cannot silently stop being verified. Catch-all growth is reported, not
+      # fatal: a file that lands there still runs.
+      - name: Audit the test routing
+        run: python -m icarus_engine.verify --coverage-audit
+      - name: Build the chunk matrix
+        id: matrix
+        run: python -m icarus_engine.verify --github-matrix >> "$GITHUB_OUTPUT"
+
+  chunk:
+    name: chunk / ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-latest
+    # Larger than the step deadline: a timed-out chunk still uploads its receipt.
+    timeout-minutes: ${{ matrix.job_timeout_minutes }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ matrix.fetch_depth }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        if: matrix.needs_install
+        run: pip install -e ".[dev,ml,bridge,databento]" "cryptography>=44,<47"
+      - name: Run the ${{ matrix.name }} chunk
+        id: run
+        continue-on-error: true
+        timeout-minutes: ${{ matrix.timeout_minutes }}
+        run: python -m icarus_engine.verify --chunk "${{ matrix.name }}" --receipt-dir receipts
+      - name: Upload the chunk receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-part-${{ matrix.name }}
+          path: receipts/
+          if-no-files-found: error
+          # A rerun of a failed job must be able to replace its own receipt, which is
+          # what makes `gh run rerun --failed` a working recovery path.
+          overwrite: true
+          retention-days: 30
+      - name: Propagate the chunk verdict
+        if: steps.run.outcome != 'success'
+        run: |
+          echo "::error::chunk ${{ matrix.name }} did not pass; read its step log and receipt artifact."
+          exit 1
+
+  # One verdict owner. It refuses missing, unknown, edited or failed chunks, so a
+  # cancelled or partially-run matrix can never assemble into "verified".
+  verify-receipt:
+    name: verify-receipt
+    needs: [plan, chunk]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Collect the chunk receipts
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: verify-part-*
+          path: receipts
+          merge-multiple: true
+      - name: Assemble the receipt
+        run: >-
+          python -m icarus_engine.verify
+          --assemble receipts
+          --out verify-receipt.json
+          --summary "$GITHUB_STEP_SUMMARY"
+      - name: Upload the assembled receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-receipt-json
+          path: verify-receipt.json
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 90

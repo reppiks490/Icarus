@@ -1,3 +1,4 @@
+"""Run the pre-registered study end to end for one family and write its report."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import hashlib, json
@@ -174,7 +175,7 @@ def train_rank_file(path, chart_type: str, schema: str = "ohlc", asset: str = ""
 def write_report(report, dest: Path):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(report, indent=2, allow_nan=False))
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     log_action("trainer", f"wrote {dest}", json.dumps({k: report.get(k) for k in
                 ("status", "asset", "family", "holdout_acc", "slot")}, default=str))
     return dest

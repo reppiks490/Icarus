@@ -1,3 +1,4 @@
+"""HTTP server fronting the engine for the mobile app: pairing, limits, caching."""
 from __future__ import annotations
 
 import hmac
@@ -13,8 +14,9 @@ from urllib.parse import parse_qs, urlparse
 
 from .audit import GatewayAuditLog
 from .auth import AuthError, SessionSigner, load_or_create_key
+from .browser_observer import ASSETS as OBSERVER_ASSETS, CSP as OBSERVER_CSP
 from .proxy import UpstreamClient, UpstreamError
-from .push import ExpoPushClient, system_alerts, validate_push_token
+from .push import ExpoPushClient, PushDeliveryStats, system_alerts, validate_push_token
 from .store import DeviceStore
 
 
@@ -33,9 +35,17 @@ MOBILE_CAPABILITIES = [
 
 
 class PairRateLimiter:
-    def __init__(self, attempts: int = 6, window: int = 60) -> None:
+    """Per-key sliding window.
+
+    Rows are keyed by the peer address, which is attacker-controlled in the sense that
+    a botnet can present many of them, so the table is swept once it outgrows ``max_keys``.
+    Without the sweep every distinct address left a row behind for the process lifetime.
+    """
+
+    def __init__(self, attempts: int = 6, window: int = 60, max_keys: int = 4096) -> None:
         self.attempts = attempts
         self.window = window
+        self.max_keys = max(1, int(max_keys))
         self._lock = threading.Lock()
         self._rows: dict[str, list[float]] = {}
 
@@ -48,7 +58,15 @@ class PairRateLimiter:
                 return False
             rows.append(now)
             self._rows[key] = rows
+            if len(self._rows) > self.max_keys:
+                self._sweep(now)
             return True
+
+    def _sweep(self, now: float) -> None:
+        """Forget keys whose window has passed; called while holding the lock."""
+        stale = [key for key, rows in self._rows.items() if not any(now - x < self.window for x in rows)]
+        for key in stale:
+            del self._rows[key]
 
 
 class SnapshotCache:
@@ -60,6 +78,8 @@ class SnapshotCache:
         self._cond = threading.Condition()
         self._payload: dict[str, Any] | None = None
         self._thread: threading.Thread | None = None
+        self.callback_failures = 0
+        self.last_callback_error: str | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -75,15 +95,30 @@ class SnapshotCache:
             self._thread.join(timeout=3)
 
     def _run(self) -> None:
+        failures = 0
+        error_payload = None
+        outages = 0
         while not self._stop.is_set():
             try:
                 payload = self.upstream.snapshot()
-            except Exception as ex:
-                payload = {
-                    "cursor": "error-" + str(int(time.time())),
-                    "generated_at": time.time(),
-                    "error": f"{type(ex).__name__}: {ex}"[:500],
-                }
+                if not isinstance(payload, dict) or not isinstance(payload.get("cursor"), str) or not payload["cursor"]:
+                    raise ValueError("invalid snapshot")
+                failures = 0
+                error_payload = None
+            except Exception:
+                failures = min(failures + 1, 8)
+                if error_payload is None:
+                    # The clock alone is not unique: on Windows monotonic_ns()
+                    # is millisecond-granular, so two outages in one tick would
+                    # share a cursor and a long-polling client would miss the
+                    # second. The outage ordinal makes every new outage distinct.
+                    outages += 1
+                    error_payload = {
+                        "cursor": f"error-{time.monotonic_ns()}-{outages}",
+                        "generated_at": time.time(),
+                        "error": "engine snapshot unavailable",
+                    }
+                payload = error_payload
             prior_payload = None
             changed = False
             with self._cond:
@@ -96,9 +131,14 @@ class SnapshotCache:
             if changed and prior_payload is not None and self.on_change:
                 try:
                     self.on_change(prior_payload, payload)
-                except Exception:
-                    pass
-            self._stop.wait(self.interval)
+                except Exception as exc:
+                    # A notification sink must never stop snapshot sampling.
+                    # Keep the failure for the health payload instead of
+                    # dropping it; the sampler retries on the next tick.
+                    with self._cond:
+                        self.callback_failures += 1
+                        self.last_callback_error = f"{type(exc).__name__}: {exc}"[:500]
+            self._stop.wait(min(60.0, self.interval * (2 ** failures)))
 
     def current(self) -> dict[str, Any]:
         with self._cond:
@@ -134,6 +174,7 @@ class GatewayContext:
     limiter: PairRateLimiter
     actions: PairRateLimiter
     audit: GatewayAuditLog
+    push: PushDeliveryStats
 
 
 def make_server(
@@ -158,18 +199,29 @@ def make_server(
     signer = SessionSigner(load_or_create_key(gateway_dir / "session.key"), ttl=session_ttl)
     upstream_client = upstream or UpstreamClient(engine_url, admin_token=admin_token)
     push_client = ExpoPushClient(access_token=os.environ.get("EXPO_ACCESS_TOKEN", ""))
+    push = PushDeliveryStats()
 
     def _snapshot_notifications(previous, current):
         tokens = devices.push_targets("system")
         if not tokens:
             return
         for alert in system_alerts(previous, current):
-            push_client.send(
-                tokens,
-                title=alert["title"],
-                body=alert["body"],
-                data=alert.get("data") or {},
-            )
+            try:
+                result = push_client.send(
+                    tokens,
+                    title=alert["title"],
+                    body=alert["body"],
+                    data=alert.get("data") or {},
+                )
+            except Exception as exc:
+                # One failed alert must not abort the rest, and must not
+                # disappear: /healthz publishes the counters.
+                push.record_failure(exc)
+                continue
+            if result.get("ok"):
+                push.record_success(int(result.get("sent") or 0))
+            else:
+                push.record_failure(result.get("error") or "push send failed")
 
     cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
     context = GatewayContext(
@@ -181,6 +233,7 @@ def make_server(
         limiter=PairRateLimiter(),
         actions=PairRateLimiter(attempts=8, window=60),
         audit=audit,
+        push=push,
     )
 
     class H(BaseHTTPRequestHandler):
@@ -249,13 +302,21 @@ def make_server(
                 raise AuthError("session required")
             payload = self.ctx.signer.verify(token)
             device_id = str(payload["sub"])
-            if not self.ctx.devices.active(device_id):
-                raise AuthError("device revoked")
+            scope = self.ctx.devices.scope(device_id)
+            if scope is None:
+                raise AuthError("device revoked or invalid scope")
+            if scope == "observer":
+                route = (self.command, urlparse(self.path).path)
+                if route not in {("GET", "/v1/snapshot"), ("GET", "/v1/events"), ("POST", "/v1/revoke")}:
+                    raise PermissionError("observer session is restricted to cached telemetry")
             return device_id
 
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            if parsed.path in OBSERVER_ASSETS:
+                mime, body = OBSERVER_ASSETS[parsed.path]
+                return self._send(200, body, mime, {"Content-Security-Policy": OBSERVER_CSP, "X-Robots-Tag": "noindex, nofollow"})
             if parsed.path == "/healthz":
                 upstream_ok = False
                 try:
@@ -270,12 +331,19 @@ def make_server(
                     "capabilities": MOBILE_CAPABILITIES,
                     "execution_mutations": False,
                     "upstream_ok": upstream_ok,
+                    "notifications": {
+                        **self.ctx.push.snapshot(),
+                        "callback_failures": self.ctx.cache.callback_failures,
+                        "last_callback_error": self.ctx.cache.last_callback_error,
+                    },
                 })
 
             try:
                 self._session_device()
             except AuthError as ex:
                 return self._json(401, {"detail": str(ex)})
+            except PermissionError as ex:
+                return self._json(403, {"detail": str(ex)})
 
             if parsed.path == "/v1/snapshot":
                 return self._json(200, self.ctx.cache.current())
@@ -309,7 +377,7 @@ def make_server(
             except ValueError as ex:
                 return self._json(400, {"detail": str(ex)})
 
-            if parsed.path == "/v1/pair":
+            if parsed.path in {"/v1/pair", "/v1/observe/pair"}:
                 peer = str(self.client_address[0])
                 if not self.ctx.limiter.allow(peer):
                     self.ctx.audit.record("pair", status="rate_limited")
@@ -319,7 +387,8 @@ def make_server(
                     self.ctx.audit.record("pair", status="denied")
                     return self._json(401, {"detail": "invalid pairing secret"})
                 try:
-                    device_id, refresh = self.ctx.devices.pair(str(body.get("device_name") or "ICARUS Mobile"))
+                    scope = "observer" if parsed.path == "/v1/observe/pair" else "native"
+                    device_id, refresh = self.ctx.devices.pair(str(body.get("device_name") or "ICARUS Mobile"), scope=scope)
                     session, exp = self.ctx.signer.issue(device_id)
                     self.ctx.audit.record("pair", device_id=device_id)
                     return self._json(201, {
@@ -332,6 +401,14 @@ def make_server(
                     return self._json(400, {"detail": str(ex)})
 
             if parsed.path == "/v1/session":
+                # Reachable without a session and it mints one, so it is a credential
+                # endpoint: throttle it per peer exactly like pairing.  The device-scoped
+                # limiter on /v1/backtest is the right axis there (the action belongs to a
+                # device); here the caller is anonymous, so only the peer is known.
+                peer = str(self.client_address[0])
+                if not self.ctx.limiter.allow(peer):
+                    self.ctx.audit.record("session_refresh", status="rate_limited")
+                    return self._json(429, {"detail": "too many session attempts"})
                 device_id = str(body.get("device_id") or "")
                 refresh = str(body.get("refresh_token") or "")
                 try:
@@ -352,6 +429,8 @@ def make_server(
                 device_id = self._session_device()
             except AuthError as ex:
                 return self._json(401, {"detail": str(ex)})
+            except PermissionError as ex:
+                return self._json(403, {"detail": str(ex)})
 
             if parsed.path == "/v1/revoke":
                 self.ctx.devices.revoke(device_id)

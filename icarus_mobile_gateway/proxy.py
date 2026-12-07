@@ -1,3 +1,4 @@
+"""Upstream HTTP client for the gateway, with redirect and address guards."""
 from __future__ import annotations
 
 import hashlib
@@ -37,7 +38,7 @@ class UpstreamError(RuntimeError):
 
 class UpstreamClient:
     STATIC_ROUTES: dict[str, tuple[str, bool]] = {
-        "/v1/status": ("/status/public", False),
+        "/v1/status": ("/status/public", True),
         "/v1/briefing": ("/api/briefing", False),
         "/v1/system/audit": ("/api/system/audit", False),
         "/v1/brain": ("/api/brain", True),
@@ -174,7 +175,14 @@ class UpstreamClient:
                     if not _SYMBOL.fullmatch(asset):
                         raise UpstreamError(400, "invalid asset")
                     forwarded["asset"] = asset
-            return self._get(upstream, auth, forwarded)
+            result = self._get(upstream, auth, forwarded)
+            if path == "/v1/status":
+                if not isinstance(result, dict):
+                    raise UpstreamError(502, "ICARUS status must be a JSON object")
+                # The engine credential is local-only. Never project its owner
+                # write permission onto a device-scoped observation session.
+                return {**result, "permissions": {"can_write": False}}
+            return result
 
         for prefix, upstream_prefix, key, default, lo, hi in (
             ("/v1/chart/", "/api/chart/", "n", 180, 20, 800),
@@ -221,7 +229,7 @@ class UpstreamClient:
 
     def snapshot(self) -> dict[str, Any]:
         payload = {
-            "status": self._get("/status/public", False),
+            "status": self.mobile_get("/v1/status", {}),
             "audit": self._get("/api/system/audit", False),
             "briefing": self._get("/api/briefing", False),
         }

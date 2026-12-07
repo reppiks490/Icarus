@@ -1,3 +1,4 @@
+"""The product name in one place: render tokens and CLI text, keep static files in step."""
 # Claude (Opus 5.5) — 2026-09-27. The product name, in one place. Dashboards carry a token the servers fill in,
 # CLI help reads NAME, and the static text in STATIC_FILES is kept in step by check() (a test runs it).
 # Rename everything with one command:   py -3 -m icarus_engine.brand "NEW NAME"

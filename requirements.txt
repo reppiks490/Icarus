@@ -1,0 +1,5 @@
+# Vercel Python runtime dependency for the read-only edge entrypoint (app.py).
+# The local engine has its own optional extras; keep this surface small.
+fastapi==0.165.0
+# fastapi's telemetry calls opentelemetry's get_logger() positionally; 1.46.0 rejects that.
+opentelemetry-api>=1.44,<1.46

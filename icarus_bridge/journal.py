@@ -97,7 +97,7 @@ class Journal:
             for k in ("meta", "raw"):
                 try:
                     r[k] = json.loads(r[k]) if r[k] else {}
-                except Exception:
+                except (TypeError, ValueError):
                     pass
         return rows
 
@@ -109,7 +109,7 @@ class Journal:
             try:
                 d = json.loads(r["raw"])
                 keys.append(str(d.get("_dedup_key", "")))
-            except Exception:
+            except (TypeError, ValueError):
                 pass
         return keys
 

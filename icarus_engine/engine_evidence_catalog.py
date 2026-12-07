@@ -77,7 +77,7 @@ def _peer_head(root: Path) -> str:
         proc = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
             check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, timeout=10,
+            text=True, encoding="utf-8", errors="replace", timeout=10,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise EvidenceCatalogError("peer root must be a readable git checkout") from exc

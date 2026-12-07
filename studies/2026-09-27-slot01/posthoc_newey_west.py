@@ -1,3 +1,4 @@
+"""Post-hoc Newey-West re-test of the saved models; outside the pre-registered protocol."""
 # Claude (Opus 5.5) — 2026-09-27. POST-HOC, added after the review of the run. Not part of the pre-registered
 # protocol. It replays the 23 saved models on the exact rows the study scored and re-tests XGB vs the logistic
 # with Newey-West errors, because neighbouring rows share features and the pre-registered test assumed
@@ -61,7 +62,9 @@ def main():
     for i, o in enumerate(out):
         o["bh_newey_west_q10"] = i in keep
         o["qualifies_newey_west"] = o["bh_newey_west_q10"] and o["gate"] == "PASS"
-    (HERE / "posthoc_newey_west.json").write_text(json.dumps(out, indent=2, allow_nan=False))
+    (HERE / "posthoc_newey_west.json").write_text(
+        json.dumps(out, indent=2, allow_nan=False), encoding="utf-8"
+    )
     for o in out:
         print(f"{o['symbol']:<3} {o['family']:<14} replay={o['replay_matches_run']} p_pre={o['p_preregistered']:.4f} "
               f"p_nw={o['p_newey_west']:.4f} p_nw_null={o['p_newey_west_vs_null']:.4f} gate={o['gate']} "

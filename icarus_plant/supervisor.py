@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Mapping, Optional
 
 from icarus_engine.process_identity import identity
 
@@ -55,15 +55,20 @@ class Service:
     next_ok: float = 0.0
 
 
+def degraded_operations(failures: Mapping[str, Mapping[str, object]]) -> List[str]:
+    """Operations whose last recorded attempt failed, in stable order."""
+    return sorted(name for name, row in failures.items() if not row.get("ok"))
+
+
 def _write_pid(path: str, pid: int) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="ascii") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(str(pid))
 
 
 def _read_pid(path: str) -> Optional[int]:
     try:
-        return int(open(path, encoding="ascii").read().strip())
+        return int(open(path, encoding="utf-8").read().strip())
     except (OSError, ValueError):
         return None
 
@@ -107,6 +112,33 @@ class Plant:
         ensure(self.root)
         self.services: Dict[str, Service] = {}
         self._stop = False
+        #: Last failure per maintenance operation, published by ``status()``.
+        self.failures: Dict[str, Dict[str, object]] = {}
+
+    def record_failure(self, operation: str, error: BaseException) -> None:
+        """Remember a maintenance failure so ``status()`` can publish it.
+
+        The count keeps climbing while the operation keeps failing and stops
+        when it recovers, so a flapping ingest stays visible after it starts
+        working again. Nothing is cleared: a transient error that vanished
+        without a trace is exactly what made this loop a blind spot.
+        """
+        now = time.time()
+        row = self.failures.get(operation)
+        if row is None:
+            row = {"count": 0, "last_ok_at": None}
+            self.failures[operation] = row
+        row["count"] = int(row["count"]) + 1
+        row["error"] = f"{type(error).__name__}: {error}"[:500]
+        row["at"] = now
+        row["ok"] = False
+
+    def record_success(self, operation: str) -> None:
+        """Mark a previously failing operation as recovered, keeping its record."""
+        row = self.failures.get(operation)
+        if row is not None:
+            row["ok"] = True
+            row["last_ok_at"] = time.time()
 
     def add(self, svc: Service) -> None:
         self.services[svc.name] = svc
@@ -193,7 +225,16 @@ class Plant:
                 "restarts": svc.restarts,
                 "last_exit": svc.last_exit,
             })
-        return {"root": self.root, "repo": self.repo, "ok": all(i["alive"] and i["health"] for i in items if i["health_url"]), "services": items}
+        failures = {name: dict(row) for name, row in self.failures.items()}
+        degraded = degraded_operations(failures)
+        return {
+            "root": self.root,
+            "repo": self.repo,
+            "ok": all(i["alive"] and i["health"] for i in items if i["health_url"]) and not degraded,
+            "degraded": degraded,
+            "failures": failures,
+            "services": items,
+        }
 
     def loop(self, *, poll: float = 5.0, drop: bool = True, downloads: bool = True) -> None:
         _write_pid(os.path.join(self.root, "run", "plant.pid"), os.getpid())
@@ -210,18 +251,26 @@ class Plant:
                 if drop:
                     try:
                         ingest_drop(self.root)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        self.record_failure("ingest_drop", exc)
+                    else:
+                        self.record_success("ingest_drop")
                     if downloads:
                         try:
                             ingest_downloads(self.root)
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            self.record_failure("ingest_downloads", exc)
+                        else:
+                            self.record_success("ingest_downloads")
                 self.reap_and_restart()
                 try:
                     write_status(self.root, self.status())
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # The payload could not be published, so this record waits
+                    # in memory and appears in the next status write that works.
+                    self.record_failure("write_status", exc)
+                else:
+                    self.record_success("write_status")
                 time.sleep(poll)
         except KeyboardInterrupt:
             pass
@@ -276,6 +325,54 @@ def default_bridge_service(root: str, repo: str, *, port: int = 8787) -> Service
         env=env,
         pidfile=os.path.join(root, "run", "bridge.pid"),
     )
+
+
+def persisted_failures(root: str) -> Dict[str, Dict[str, object]]:
+    """Read the maintenance failures the supervisor last published.
+
+    ``Plant.status()`` on a fresh process cannot know what the loop observed, so
+    ``plant status`` merges this record with its live service rows instead of
+    reporting an empty one.
+    """
+    path = os.path.join(root, "run", "status.json")
+    if not os.path.isfile(path):
+        # No loop has published anything yet: that is not a failure.
+        return {}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return _unreadable_record(exc)
+    if not isinstance(payload, dict):
+        return _unreadable_record(ValueError("status record is not an object"))
+    failures = payload.get("failures")
+    if failures is None:
+        # A payload from before failure tracking existed: nothing recorded.
+        return {}
+    if not isinstance(failures, dict):
+        return _unreadable_record(ValueError("failures is not an object"))
+    return {
+        str(name): dict(row)
+        for name, row in failures.items()
+        if isinstance(row, dict)
+    }
+
+
+def _unreadable_record(exc: BaseException) -> Dict[str, Dict[str, object]]:
+    """Report a status record that exists but cannot be read as a failure.
+
+    Returning an empty record would make a truncated status.json look exactly
+    like a healthy plant, which is the silent swallow this function exists to
+    undo.
+    """
+    return {
+        "status_record": {
+            "ok": False,
+            "count": 1,
+            "error": f"{type(exc).__name__}: {exc}"[:500],
+            "at": time.time(),
+        }
+    }
 
 
 def write_status(root: str, payload: Dict[str, object]) -> None:

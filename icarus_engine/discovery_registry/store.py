@@ -1,3 +1,4 @@
+"""SQLite persistence for catalog snapshots, candidates and their history."""
 from __future__ import annotations
 
 from dataclasses import replace

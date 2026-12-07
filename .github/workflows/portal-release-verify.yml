@@ -1,0 +1,21 @@
+name: Portal release verification
+on:
+  pull_request:
+    paths:
+      - 'portal/**'
+      - 'tools/portal_release_verify.mjs'
+      - 'tests_engine/test_portal_release_verify.mjs'
+      - '.github/workflows/portal-release-verify.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-static-artifact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests_engine/test_portal_release_verify.mjs
+      - run: node tools/portal_release_verify.mjs portal

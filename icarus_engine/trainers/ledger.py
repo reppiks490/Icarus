@@ -1,3 +1,4 @@
+"""Holdout ledger: an interval one study scored cannot pose as untouched for another."""
 # Claude (Opus 5.5) — 2026-09-27. Holdout-consumption ledger. A terminal interval one study has scored cannot
 # be presented as untouched evidence for a different study. Any doubt fails closed.
 from __future__ import annotations

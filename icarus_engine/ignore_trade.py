@@ -1,3 +1,4 @@
+"""Symbols that must never be traded, matched across the vendor spellings in the data."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 from icarus_engine.spec import IGNORED

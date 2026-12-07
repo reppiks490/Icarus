@@ -1,3 +1,4 @@
+"""Digests, the execution lock, atomic writes and strict JSON shared by the trainers."""
 # Claude (Opus 5.5) — 2026-09-27. Plumbing shared by the slot trainers and their validators: digests, the
 # execution lock, atomic writes and strict JSON reading.
 from __future__ import annotations
@@ -27,7 +28,10 @@ def lock(report):
 
 def write_json_atomic(path: Path, obj):
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(obj, indent=2, allow_nan=False))
+    tmp.write_text(
+        json.dumps(obj, indent=2, allow_nan=False),
+        encoding="utf-8",
+    )
     os.replace(tmp, path)
 
 def _no_constants(name):

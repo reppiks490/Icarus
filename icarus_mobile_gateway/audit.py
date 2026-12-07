@@ -1,3 +1,4 @@
+"""Append-only, size-rotated audit log for gateway requests, with a readable tail."""
 from __future__ import annotations
 
 import json

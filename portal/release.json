@@ -1,0 +1,10 @@
+{
+  "surface": "icarus-static-portal",
+  "schema_version": 1,
+  "release": "2026-12-04.1",
+  "transport": "private-device-gateway",
+  "engine_health": "not_observed",
+  "execution_authorized": false,
+  "production_decision_authorized": false,
+  "cloud_relay_enabled": false
+}

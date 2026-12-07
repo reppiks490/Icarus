@@ -1,3 +1,4 @@
+"""The pre-registered Slot 0/1 study: selection under --plan, one run under --run."""
 # Claude (Opus 5.5) — 2026-09-27. Pre-registered Slot 0/1 study; the protocol is PREREGISTRATION.md.
 #   py -3 studies/2026-09-27-slot01/run_study.py --plan    # selection only, trains nothing
 #   py -3 studies/2026-09-27-slot01/run_study.py --run     # the single run; refuses if results exist
@@ -129,7 +130,7 @@ def run():
     out = {"study": "2026-09-27-slot01", "repo_revision": xgb_slot.revision(), "q": Q,
            "n_selected": len(chosen), "n_fitted": len(fitted), "excluded": excluded, "studies": studies,
            "execution_authorized": False}
-    results_path.write_text(json.dumps(out, indent=2, allow_nan=False))
+    results_path.write_text(json.dumps(out, indent=2, allow_nan=False), encoding="utf-8")
     print(f"wrote {results_path}")
 
 if __name__ == "__main__":

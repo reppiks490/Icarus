@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import argparse
 from functools import partial
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 import json
 import os
+import socket
 from pathlib import Path
 import subprocess
 import sys
@@ -72,22 +73,47 @@ def expand(fetch, profiles):
     return result
 
 
+def _port_is_proven_free(port):
+    """Only a successful exclusive bind proves the runtime port is unowned.
+
+    Windows may time out on a recently closed loopback socket even though no
+    listener exists, so a failed or unanswered HTTP probe is not evidence that
+    the port is free. An unresponsive listener fails the bind instead and
+    stops the restart before a second engine can be started. The PID/bind
+    checks in restart_defaults.ensure_stopped are deliberately not reused:
+    a separately running mobile gateway must not block an engine restart.
+    """
+    connection = None
+    try:
+        connection = HTTPConnection('127.0.0.1', port, timeout=2)
+        connection.request('GET', '/healthz')
+        connection.getresponse().read(1024)
+    except OSError:
+        pass
+    except HTTPException:
+        return False
+    else:
+        return False
+    finally:
+        if connection is not None:
+            connection.close()
+    with socket.socket() as binder:
+        if os.name != 'nt':
+            binder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            binder.bind(('127.0.0.1', port))
+        except OSError:
+            return False
+    return True
+
+
 def restart(args):
     root = str(Path(args.root).expanduser().resolve())
     command = [sys.executable, '-m', 'icarus_plant']
     subprocess.run([*command, 'stop', '--root', root], check=True)
     # Do not claim an unowned process which happens to answer on this port.
-    try:
-        connection = HTTPConnection('127.0.0.1', args.port, timeout=2)
-        connection.request('GET', '/healthz')
-        response = connection.getresponse()
-        response.read(1024)
-    except OSError:
-        pass
-    else:
+    if not _port_is_proven_free(args.port):
         raise RuntimeError('Port is still occupied. Stop its owning engine window before restarting.')
-    finally:
-        connection.close()
     environment = dict(os.environ, ICARUS_HOME=root, ICARUS_FEED='file')
     child = subprocess.Popen([*command, 'start', '--root', root, '--offline', '--feed', 'file',
                               '--assets', ','.join(dashboard_assets()), '--engine-port', str(args.port),

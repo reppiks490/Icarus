@@ -4872,6 +4872,10 @@ class LearningFabric:
                 try:
                     self.run_cycle()
                 except Exception:
+                    # run_cycle records every attempt and failure in the durable
+                    # service-health row before returning, so this guard only
+                    # covers a failure of that accounting itself. The loop must
+                    # stay alive so the next cycle can recover.
                     pass
             if self._stop.wait(self._config["cycle_seconds"]):
                 break

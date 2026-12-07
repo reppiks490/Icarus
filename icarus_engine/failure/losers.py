@@ -1,3 +1,4 @@
+"""Extract losing trades from a journal, tolerating the column spellings exports use."""
 # Grok (xAI) — 2026-09-22. Whole file.
 from __future__ import annotations
 import csv, json, sqlite3
@@ -86,5 +87,5 @@ def losers_from_journal(db_path, events=None):
 def write_losers(report, dest):
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(report, indent=2, allow_nan=False))
+    dest.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     return dest

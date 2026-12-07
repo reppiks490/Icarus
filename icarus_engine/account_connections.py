@@ -348,7 +348,7 @@ class ConnectionManager:
     def snapshot(self):
         with self.lock:
             self._load()
-            rules = json.loads(Path(__file__).with_name("propfirm-rules.json").read_text())
+            rules = json.loads(Path(__file__).with_name("propfirm-rules.json").read_text(encoding="utf-8"))
             return {"schema_version": "icarus.account-connections/1", "read_only": True,
                     "execution_authorized": False,
                     "connections": [self._public(self._records[key]) for key in sorted(self._records)],

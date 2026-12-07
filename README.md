@@ -22,6 +22,10 @@ Paper trading engine, local Plant supervisor and selected-workspace dashboards. 
 
 The previous README and operator instructions are preserved in [the historical archive](docs/recovery/archive/2026-10-23/INDEX.md). Their startup commands are superseded by the current guide. Existing technical specifications and source evidence retain their original scope.
 
+## Hosted access portal
+
+[ICARUS access portal](https://icarus-access-portal.onrender.com) is a provider-neutral static release on Render. Automatic deployments are disabled. The stateful engine stays private; see [hosting and release policy](docs/HOSTING.md) and [mobile access](docs/PHONE_ACCESS.md). Vercel is retired.
+
 ## License and ownership
 
 Copyright (c) 2026 reppiks490. **Proprietary — all rights reserved.**

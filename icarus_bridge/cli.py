@@ -69,7 +69,8 @@ def start_tunnel(kind: str, port: int, on_url) -> Optional[subprocess.Popen]:
             print("  [!] cloudflared not found - winget install Cloudflare.cloudflared, or use --tunnel ngrok")
             return None
         proc = subprocess.Popen([exe, "tunnel", "--url", f"http://localhost:{port}", "--no-autoupdate"],
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **background_kwargs())
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace", **background_kwargs())
         def reader():
             assert proc.stdout is not None
             for line in proc.stdout:
