@@ -99,12 +99,13 @@ class PushDeliveryStats:
             self.attempts += 1
             self.sent += max(0, int(sent))
 
-    def record_failure(self, error: object) -> None:
+    def record_failure(self, error: object, *, sent: int = 0) -> None:
         # Keep the class name for exceptions: a TimeoutError and a rejected
         # ticket are different operator problems with the same message.
         detail = f"{type(error).__name__}: {error}" if isinstance(error, BaseException) else str(error)
         with self._lock:
             self.attempts += 1
+            self.sent += max(0, int(sent))
             self.failed += 1
             self.last_error = detail[:500]
             self.last_error_at = time.time()
@@ -159,6 +160,25 @@ class ExpoPushClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as response:
                 payload = response.read(1024 * 1024)
                 decoded = json.loads(payload.decode("utf-8")) if payload else {}
-                return {"ok": True, "sent": len(messages), "response": decoded}
-        except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError) as ex:
+                tickets = decoded.get("data") if isinstance(decoded, dict) else None
+                if not isinstance(tickets, list) or len(tickets) != len(messages):
+                    return {"ok": False, "sent": 0, "error": "Expo ticket count mismatch"}
+                accepted = sum(isinstance(ticket, dict) and ticket.get("status") == "ok"
+                               for ticket in tickets)
+                if accepted == len(messages):
+                    return {"ok": True, "sent": accepted, "response": decoded}
+                known_errors = {"DeviceNotRegistered", "MessageTooBig", "MessageRateExceeded",
+                                "MismatchSenderId", "InvalidCredentials"}
+                codes = set()
+                for ticket in tickets:
+                    if isinstance(ticket, dict) and ticket.get("status") == "ok":
+                        continue
+                    details = ticket.get("details") if isinstance(ticket, dict) else None
+                    code = details.get("error") if isinstance(details, dict) else None
+                    codes.add(code if isinstance(code, str) and code in known_errors else "unknown")
+                return {"ok": False, "sent": accepted, "error": (
+                    f"Expo tickets rejected or unconfirmed: {len(messages) - accepted}; "
+                    + ", ".join(sorted(codes))
+                )}
+        except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, UnicodeDecodeError) as ex:
             return {"ok": False, "sent": 0, "error": f"{type(ex).__name__}: {ex}"[:500]}
