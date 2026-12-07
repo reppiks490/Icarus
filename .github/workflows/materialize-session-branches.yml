@@ -15,23 +15,34 @@ jobs:
         env:
           BASE: efc30f7ee4972295f4323ad326b0e5d5351167f6
         run: |
-          set -euo pipefail
+          set -uo pipefail
           git config user.name 'buffy'
           git config user.email 'buffy@users.noreply.github.com'
+          echo "git: $(git --version)"
+          sha1sum agent-transfer/*.patch || true
           publish() {
             branch="$1"; patch="$2"; message="$3"
             if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
               echo "$branch already exists; leaving it alone"
               return 0
             fi
-            git checkout -B "$branch" "$BASE"
-            git apply --index "$patch"
-            git commit -m "$message"
-            git push origin "$branch"
+            git checkout -B "$branch" "$BASE" || { echo "CHECKOUT FAILED $branch"; return 1; }
+            echo "at $(git rev-parse HEAD) for $branch"
+            if ! git apply --check --verbose "$patch"; then
+              echo "PATCH CHECK FAILED for $patch"
+              git apply --stat "$patch" || true
+              return 1
+            fi
+            git apply --verbose "$patch" || { echo "APPLY FAILED $patch"; return 1; }
+            git add -A || return 1
+            git commit -m "$message" || { echo "COMMIT FAILED $branch"; return 1; }
+            git push origin "$branch" || { echo "PUSH FAILED $branch"; return 1; }
           }
+          rc=0
           if [ -f agent-transfer/workspace-http-timeout.patch ]; then
-            publish test/workspace-http-timeout agent-transfer/workspace-http-timeout.patch 'test(workspace): allow 30s for a slow-but-correct panel read'
+            publish test/workspace-http-timeout agent-transfer/workspace-http-timeout.patch 'test(workspace): allow 30s for a slow-but-correct panel read' || rc=1
           fi
           if [ -f agent-transfer/verify-all.patch ]; then
-            publish fix/verify-runner-receipts agent-transfer/verify-all.patch 'fix(verify): report only what the runner observed (#550-#554, #568-#572)'
+            publish fix/verify-runner-receipts agent-transfer/verify-all.patch 'fix(verify): report only what the runner observed (#550-#554, #568-#572)' || rc=1
           fi
+          exit $rc
