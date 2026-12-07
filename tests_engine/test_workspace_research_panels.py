@@ -91,6 +91,25 @@ def test_research_cached_provider_reads_never_start_workers_or_acquisition(works
     assert '"observed_outcomes": 0' in json.dumps(request("/api/command-centers/cc1/panels/parallax")[1])
 
 
+def _symlink(path, target, *, directory=False):
+    """Create a real symlink, or say plainly that this host cannot.
+
+    Windows without SeCreateSymbolicLinkPrivilege (the default for unelevated accounts and
+    hosts without Developer Mode) refuses with WinError 1314. The rejection branch itself is
+    still covered on such a host by the privilege-free test below, so this skip costs the
+    real-link construction only, never the guard's verification.
+    """
+    try:
+        path.symlink_to(target, target_is_directory=directory)
+    except OSError as error:
+        # OSError has no winerror member outside Windows, so this needs no os.name test
+        # and the no-privilege host can be exercised anywhere.
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("host cannot create symlinks (WinError 1314); the rejection branch is "
+                        "covered by test_research_symlink_guard_rejects_without_symlink_privilege")
+        raise
+
+
 def test_research_rejects_linked_private_state_before_native_open(tmp_path):
     from types import SimpleNamespace
     from icarus_engine.workspace_api import WorkspaceAPIError
@@ -99,10 +118,35 @@ def test_research_rejects_linked_private_state_before_native_open(tmp_path):
     outside.mkdir()
     private = tmp_path / "cc1"
     private.mkdir()
-    (private / "research").symlink_to(outside, target_is_directory=True)
+    _symlink(private / "research", outside, directory=True)
     with pytest.raises(WorkspaceAPIError, match="symlink"):
         WorkspaceResearchEngines(SimpleNamespace(root=private, port=object()))
     assert list(outside.iterdir()) == []
+
+
+def test_research_symlink_guard_rejects_without_symlink_privilege(tmp_path, monkeypatch):
+    """The same rejection, driven without needing the symlink privilege at all.
+
+    Windows hosts that cannot create a link would otherwise never exercise private_root()'s
+    descendant branch. Presenting a real empty directory as linked calls the identical code
+    path, so the 409 rejection and the "nothing was opened" invariant stay verified there.
+    """
+    from pathlib import Path
+    from types import SimpleNamespace
+    from icarus_engine.workspace_api import WorkspaceAPIError
+    from icarus_engine.workspace_research_engines import WorkspaceResearchEngines
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    private = tmp_path / "cc1"
+    linked = private / "research"
+    linked.mkdir(parents=True)
+    real_is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == linked or real_is_symlink(self))
+    with pytest.raises(WorkspaceAPIError, match="symlink") as raised:
+        WorkspaceResearchEngines(SimpleNamespace(root=private, port=object()))
+    assert raised.value.status == 409
+    assert list(outside.iterdir()) == []
+    assert list(linked.iterdir()) == []
 
 
 def test_apex_siblings_use_explicit_selected_asset(tmp_path):

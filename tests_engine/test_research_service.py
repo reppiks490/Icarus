@@ -5,6 +5,9 @@ import hashlib
 import hmac
 from http.client import HTTPConnection
 import json
+import logging
+import os
+from pathlib import Path
 import threading
 import time
 
@@ -53,7 +56,11 @@ def wait_job(ws, job_id):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         job = ws.job(job_id)
-        if job["status"] != "running":
+        # "finished" is stamped by work()'s finally block, after its last save. Waiting for it
+        # means the worker thread has actually left, so a persistence failure is reported
+        # against the test that started the worker instead of leaking into whichever test runs
+        # next as a PytestUnhandledThreadExceptionWarning.
+        if job["status"] != "running" and "finished" in job:
             return job
         time.sleep(.01)
     pytest.fail("research job did not finish")
@@ -65,6 +72,7 @@ def test_real_frozen_study_does_not_change_live_runner(portfolio):
     before = (r.inputs_base.to_dict(), r.em, len(r.em.fills), r.paused)
     job = wait_job(ws, ws.start(body())["job"])
     assert job["status"] == "no_candidate" and job["result"]["holdout"] is None
+    assert "save_error" not in job
     assert (r.inputs_base.to_dict(), r.em, len(r.em.fills), r.paused) == before
     assert not list(ws.root.parent.glob("inputs*.json"))
     assert ResearchWorkspace(portfolio).job(job["id"]) == job
@@ -88,6 +96,110 @@ def test_one_job_cancel_and_interrupted_disk_recovery(portfolio, monkeypatch):
     finally:
         release.set()
     assert wait_job(ws, job_id)["status"] == "cancelled"
+
+
+def _sharing_conflict(winerror, source=None):
+    """A PermissionError shaped the way Windows reports an open destination.
+
+    POSIX builds of OSError have no winerror member at all -- a real failed rename() carries
+    none -- so it is attached explicitly to reach the Windows-only branch from any host.
+    """
+    error = PermissionError(13, "Access is denied", None if source is None else str(source))
+    error.winerror = winerror
+    return error
+
+
+def test_study_save_retries_windows_delete_sharing_conflicts(portfolio, monkeypatch):
+    """A reader holding the study file open must not lose the save on Windows.
+
+    MoveFileExW(REPLACE_EXISTING) reports ERROR_ACCESS_DENIED/SHARING_VIOLATION while a handle
+    to the destination lacks FILE_SHARE_DELETE, and ResearchWorkspace.job() reading the same
+    record is enough. POSIX rename(2) never fails that way, so the conflict is injected here.
+    """
+    ws = ResearchWorkspace(portfolio)
+    real = os.replace
+    denials = [_sharing_conflict(5), _sharing_conflict(32)]
+    attempts = []
+
+    def replace(source, destination, **kwargs):
+        attempts.append(str(destination))
+        if denials:
+            raise denials.pop(0)
+        return real(source, destination, **kwargs)
+
+    monkeypatch.setattr(os, "replace", replace)
+    ws._save({"id": "c" * 16, "status": "complete", "finished": 1.0})
+
+    assert not denials and len(attempts) == 3
+    path = ws.root / "studies" / ("c" * 16 + ".json")
+    assert json.loads(path.read_text(encoding="utf-8"))["status"] == "complete"
+    assert not path.with_suffix(".tmp").exists()
+
+
+def test_study_save_does_not_retry_non_windows_errors(portfolio, monkeypatch):
+    """POSIX rename(2) cannot hit a delete-sharing conflict, so it must not be retried."""
+    ws = ResearchWorkspace(portfolio)
+    attempts = []
+
+    def replace(source, destination, **kwargs):
+        attempts.append(str(destination))          # a real POSIX OSError, no winerror member
+        raise PermissionError(13, "Permission denied", str(source))
+
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(PermissionError):
+        ws._save({"id": "d" * 16, "status": "complete"})
+
+    assert len(attempts) == 1
+    assert not (ws.root / "studies" / ("d" * 16 + ".json")).exists()
+
+
+def test_study_worker_reports_an_unpersistable_terminal_state(portfolio, monkeypatch, caplog):
+    """A save that still fails after every retry must be recorded, not swallowed."""
+    entered, release = threading.Event(), threading.Event()
+
+    def search(*args, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        return {"status": "complete"}
+
+    monkeypatch.setattr(research_service, "run_search", search)
+    real = os.replace
+    blocked = {"left": True}
+
+    def replace(source, destination, **kwargs):
+        # Only work()'s closing save carries the finished stamp; everything else succeeds,
+        # so this is exactly the reported finally-block failure, retried to exhaustion.
+        if blocked["left"] and b'"finished"' in Path(source).read_bytes():
+            raise _sharing_conflict(5, source)
+        return real(source, destination, **kwargs)
+
+    monkeypatch.setattr(os, "replace", replace)
+    escaped = []
+    monkeypatch.setattr(threading, "excepthook", lambda args: escaped.append(args.exc_value))
+    caplog.set_level(logging.ERROR)
+    ws = ResearchWorkspace(portfolio)
+    try:
+        job_id = ws.start(body())["job"]
+        assert entered.wait(5)
+    finally:
+        release.set()
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and "save_error" not in ws.job(job_id):
+        time.sleep(.01)
+    worker = next((t for t in threading.enumerate() if t.name == f"research-{job_id}"), None)
+    if worker is not None:
+        worker.join(10)
+        assert not worker.is_alive()
+
+    job = ws.job(job_id)
+    assert job["status"] == "complete" and "finished" in job
+    assert "PermissionError" in job["save_error"]
+    assert ws._active is None
+    assert escaped == [], "the worker thread swallowed a persistence failure"
+    assert any("could not persist" in record.getMessage() for record in caplog.records)
+    # The result itself reached disk in the earlier save; only the finished stamp is behind.
+    saved = json.loads((ws.root / "studies" / (job_id + ".json")).read_text(encoding="utf-8"))
+    assert saved["status"] == "complete" and "finished" not in saved
 
 
 def test_bad_study_does_not_start_or_write(portfolio):

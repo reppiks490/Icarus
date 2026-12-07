@@ -6,6 +6,7 @@ HTTP event ingest cannot approve, and a study cannot mutate the live portfolio.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -20,6 +21,31 @@ from .backtest import freeze_replay_port, run_backtest
 from .research import Policy, Windows, digest, run_search
 from .code_provenance import local_code_provenance
 from .runtime import validate_values
+
+_LOG = logging.getLogger(__name__)
+
+# MoveFileExW(REPLACE_EXISTING) reports ERROR_ACCESS_DENIED (5), ERROR_SHARING_VIOLATION (32)
+# or ERROR_LOCK_VIOLATION (33) while any handle to the destination lacks FILE_SHARE_DELETE --
+# a concurrent job() read, a virus scanner or the search indexer is enough. POSIX rename(2)
+# never fails that way and CPython attaches no winerror there, so on POSIX this is exactly
+# one os.replace call with no retry and no added delay.
+_REPLACE_CONFLICTS = frozenset((5, 32, 33))
+_REPLACE_ATTEMPTS = 7
+_REPLACE_DELAY = 0.01
+
+
+def _atomic_replace(source, destination):
+    """os.replace, retried only for the Windows delete-sharing conflicts."""
+    delay = _REPLACE_DELAY
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            return os.replace(source, destination)
+        except OSError as error:
+            if getattr(error, "winerror", None) not in _REPLACE_CONFLICTS or attempt == _REPLACE_ATTEMPTS - 1:
+                raise
+        time.sleep(delay)
+        delay = min(delay * 2, 0.16)
+
 
 DEFAULT_SOURCES = {
     "cftc": ["publicreporting.cftc.gov", "www.cftc.gov"],
@@ -232,7 +258,20 @@ class ResearchWorkspace:
         path = directory / (job["id"] + ".json")
         temp = path.with_suffix(".tmp")
         temp.write_text(json.dumps(job, sort_keys=True, indent=2, allow_nan=False), encoding="utf-8")
-        os.replace(temp, path)
+        _atomic_replace(temp, path)
+
+    def _persist(self, job):
+        """Save, but record instead of raising: a worker thread has nowhere to report to.
+
+        Letting the error escape produced only a PytestUnhandledThreadExceptionWarning (or a
+        silent death in production) while the in-memory job looked healthy and the persisted
+        record stayed one save behind. save_error plus the log line make it observable.
+        """
+        try:
+            self._save(job)
+        except Exception as ex:
+            job["save_error"] = f"{type(ex).__name__}: {ex}"
+            _LOG.error("study %s could not persist its state: %s", job["id"], ex, exc_info=True)
 
     def events(self, asset):
         if asset not in self.port.runners:
@@ -511,12 +550,12 @@ class ResearchWorkspace:
             except Exception as ex:
                 with self._lock:
                     job["status"], job["error"] = "error", f"{type(ex).__name__}: {ex}"
-                    self._save(job)
+                    self._persist(job)
             finally:
                 with self._lock:
                     job["finished"] = time.time()
                     try:
-                        self._save(job)
+                        self._persist(job)
                     finally:
                         self._active = None
         threading.Thread(target=work, daemon=True, name=f"research-{job_id}").start()
