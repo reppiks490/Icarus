@@ -81,3 +81,24 @@ def test_admin_token_scheme_is_case_insensitive_and_strict(tmp_path):
     assert wrong_scheme.status_code == 401
     wrong_token = client.get("/status", headers={"Authorization": "Bearer nope"})
     assert wrong_token.status_code == 401
+
+
+def test_default_credentials_are_refused_before_execution(tmp_path):
+    from unittest.mock import patch
+    cfg = Settings()
+    cfg.db_path = str(tmp_path / "default-credentials.db")
+    cfg.execution_mode = "shadow"
+    journal = Journal(cfg.db_path)
+    app = create_app(cfg, broker=ShadowBroker(market_open=True), journal=journal)
+    client = TestClient(app)
+    with patch.object(app.state.engine, "handle_alert") as handle:
+        assert client.get("/status", headers={"Authorization": "Bearer change-me-too"}).status_code == 401
+        for secret in ("change-me", "change-me-too", "", "   "):
+            cfg.webhook_secret = secret
+            response = client.post("/webhook", content=_order_fill_body(secret))
+            assert response.status_code in (401, 503), response.text
+        handle.assert_not_called()
+    for token in ("change-me", "change-me-too", "", "   "):
+        cfg.admin_token = token
+        assert client.get("/status", headers={"Authorization": "Bearer " + (token.strip() or "not-configured")}).status_code == 401
+    assert client.get("/healthz").status_code == 200

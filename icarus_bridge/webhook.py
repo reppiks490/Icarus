@@ -129,6 +129,8 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
         tok = tok.strip()
         if scheme.lower() != "bearer" or not tok:
             raise HTTPException(status_code=401, detail="bad admin token")
+        if not cfg.admin_token.strip() or cfg.admin_token.strip() in _DEFAULT_SECRETS:
+            raise HTTPException(status_code=401, detail="bad admin token")
         expected = cfg.admin_token.encode("utf-8")
         if not expected or not hmac.compare_digest(tok.encode("utf-8"), expected):
             raise HTTPException(status_code=401, detail="bad admin token")
@@ -151,6 +153,9 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.post("/webhook")
     async def webhook(request: Request):
+        if not cfg.webhook_secret.strip() or cfg.webhook_secret.strip() in _DEFAULT_SECRETS:
+            # Never parse or dispatch an alert when the deployment has no private credential.
+            raise HTTPException(status_code=503, detail="webhook authentication is not configured")
         body = await request.body()
         src_ip = _source_ip(request)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
