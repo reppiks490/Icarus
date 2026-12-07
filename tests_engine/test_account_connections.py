@@ -144,6 +144,13 @@ def test_projectx_login_and_explicit_account_readback_never_submit_orders(tmp_pa
     public = json.dumps(manager.snapshot())
     assert all(value not in public for value in ("API_PRIVATE", "USER_PRIVATE", "PRIVATE_SESSION", "PRIVATE_ACCOUNT_NAME", "DO_NOT_PICK_FIRST"))
     assert all(b"PRIVATE_SESSION" not in p.read_bytes() for p in manager.root.rglob("*") if p.is_file())
+    dashboard = manager.dashboard_status()
+    assert dashboard["verified_connections"] == [{
+        "firm": "Topstep", "program": "unverified-program", "environment": "evaluation",
+        "status": "CONNECTED_READ_ONLY", "policy_status": "UNVERIFIED",
+        "new_intents_blocked": True, "execution_authorized": False,
+    }]
+    assert all(value not in json.dumps(dashboard) for value in ("123.45", "PRIVATE_ACCOUNT_NAME", "PRIVATE_SESSION", "API_PRIVATE"))
 
 
 @pytest.mark.parametrize("code,status", [(9, "SUBSCRIPTION_REQUIRED"), (7, "AGREEMENTS_REQUIRED"), (3, "AUTHENTICATION_FAILED"), (10, "API_ACCESS_DISABLED")])
@@ -343,12 +350,21 @@ def test_ui_uses_ephemeral_bearer_for_authenticated_gets():
     assert "request('/api/account-connections', {headers: auth()})" in text
 
 
-def test_plaintext_owner_credentials_require_secure_key_and_never_persist(tmp_path):
+def test_owner_credentials_use_protected_local_key_and_never_persist_plaintext(tmp_path):
+    import os
     m = ConnectionManager(tmp_path, env={})
     body = dict(record(), credential_refs={}, credentials={"api_key": "OWNER_PRIVATE", "secret_key": "OWNER_SECRET"})
-    with pytest.raises(ValueError): m.upsert(body)
-    assert not list(tmp_path.rglob("*.enc"))
+    if os.name == "nt":
+        pytest.importorskip("cryptography")
+        assert m.snapshot()["credential_entry"]["encrypted_local_store_available"] is True
+        m.upsert(body)
+        assert list(tmp_path.rglob("*.enc"))
+        assert any(p.name == "credential-key.dpapi" for p in tmp_path.rglob("*") if p.is_file())
+    else:
+        with pytest.raises(ValueError): m.upsert(body)
+        assert not list(tmp_path.rglob("*.enc"))
     assert "OWNER_PRIVATE" not in json.dumps(m.snapshot())
+    assert all(b"OWNER_PRIVATE" not in p.read_bytes() for p in tmp_path.rglob("*") if p.is_file())
 
 
 def test_encrypted_owner_credentials_roundtrip_without_plaintext_files(tmp_path):
@@ -519,7 +535,7 @@ def test_eight_prop_firms_have_free_local_inventory_all_documented_types_and_no_
         assert manager.connect(record['id'])['status'] == 'INVENTORY_ONLY'
         assert record['readback'] is None and record['new_intents_blocked'] is True
     assert all(row['readback'] is None for row in ConnectionManager(tmp_path, env={}).snapshot()['connections'])
-    assert next(p for p in snapshot['platforms'] if p['id'] == 'projectx_topstep')['configuration_phase'] == 'LATER'
+    assert next(p for p in snapshot['platforms'] if p['id'] == 'projectx_topstep')['configuration_phase'] == 'READ_ONLY_ACCOUNT_VERIFICATION_AVAILABLE'
 
 
 def test_projectx_rejected_cached_session_is_evicted_before_retry(tmp_path):
