@@ -19,7 +19,7 @@ Design rules
 - Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
   ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
   wins), a pattern that matches nothing fails the plan, and the catch-all chunk
-  reports when it outgrows its budget so routing decisions stay visible.
+  fails when it outgrows its budget so routing decisions stay enforced.
 
 Commands
 --------
@@ -70,8 +70,7 @@ JUNIT_NAME = "junit.xml"
 LOGGER = logging.getLogger(__name__)
 
 # The last chunk keeps every test file no other chunk claims, so nothing can stop
-# being verified.  The budget is not a gate: it is printed when the bucket outgrows
-# it, because a bucket that keeps growing means routing decisions stopped happening.
+# being verified. The coverage audit fails when the bucket exceeds this budget.
 CATCH_ALL_BUDGET = 71
 CATCH_ALL = "core"
 
@@ -313,6 +312,7 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_bar*.py",
             "tests_engine/test_backtest*.py",
             "tests_engine/test_integrity.py",
+            "tests_engine/test_verify*.py",
             "tests_engine/test_unified_intelligence.py",
             "tests_engine/test_system_index.py",
             "tests_engine/test_cross_repo_federation.py",
@@ -335,6 +335,8 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_runtime_*.py",
             "tests_engine/test_status_public.py",
             "tests_engine/test_mobile_*.py",
+            "tests_engine/test_bridge*.py",
+            "tests_engine/test_alert_template.py",
             "tests_engine/test_phone_*.py",
             "tests_engine/test_control_plane.py",
             "tests_engine/test_orchestration.py",
@@ -1480,7 +1482,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         files = discover_test_files(root)
         note = catch_all_note(CHUNKS, files)
         if note:
-            print(f"routing: {note}")
+            print(f"routing: {note}", file=sys.stderr)
+            return 2
         print(f"routing: {len(files)} test files, every one claimed exactly once")
         for name, owner in sorted(EXCLUDED_TEST_FILES.items()):
             print(f"routing: excluded {name} ({owner})")

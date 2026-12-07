@@ -629,3 +629,18 @@ def test_a_non_checkout_is_a_usage_error(tmp_path, capsys):
     code = verify.main(["--root", str(tmp_path)])
     assert code == 2
     assert "not an Icarus checkout" in capsys.readouterr().err
+
+def test_coverage_audit_rejects_catch_all_overflow(tmp_path, monkeypatch, capsys):
+    chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
+    monkeypatch.setattr(verify, "CHUNKS", chunks)
+    (tmp_path / "icarus_engine").mkdir()
+    directory = tmp_path / "tests_engine"
+    directory.mkdir()
+    for index in range(verify.CATCH_ALL_BUDGET + 1):
+        (directory / f"test_{index}.py").touch()
+    assert verify.main(["--coverage-audit", "--root", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    assert "above its" in captured.err
+    assert "claimed exactly once" not in captured.out
+    (directory / "test_0.py").unlink()
+    assert verify.main(["--coverage-audit", "--root", str(tmp_path)]) == 0
