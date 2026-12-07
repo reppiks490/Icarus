@@ -197,36 +197,53 @@
     previousTime=t;
   }
   const motionAllowed=()=>root.dataset.motion==='live'&&root.dataset.experience==='cinematic'&&!!root.dataset.world&&!document.hidden;
-  function clearPanel() {
-    cancelAnimationFrame(panelFrame);panelFrame=0;panelPointer=null;
+  const panelSelector='.card,.asset,.group,.tile,.px-box,.psi-box,.pan-field,.brain-agent,.brain-sub,.brain-lane,.evo-sub';
+  function clearLitPanel() {
     if(litPanel){litPanel.classList.remove('world-lit');for(const prop of ['--panel-x','--panel-y','--panel-tilt-x','--panel-tilt-y','--panel-dx','--panel-dy','--panel-depth-x','--panel-depth-y'])litPanel.style.removeProperty(prop);litPanel=null;}
+  }
+  function clearPanel() {
+    cancelAnimationFrame(panelFrame);panelFrame=0;panelPointer=null;clearLitPanel();
+  }
+  function queuePanelFrame(view) {
+    if(panelFrame||!panelPointer)return;
+    panelFrame=requestAnimationFrame(()=>{
+      panelFrame=0;
+      if(!panelPointer||!motionAllowed()||root.dataset.introActive==='true'){clearPanel();return;}
+      // Resolve the current physical target after dashboard DOM replacement.
+      const panel=document.elementFromPoint(panelPointer.x,panelPointer.y)?.closest?.(panelSelector);
+      if(!panel||!view.contains(panel)){clearPanel();return;}
+      if(litPanel!==panel){clearLitPanel();litPanel=panel;panel.classList.add('world-lit');}
+      const r=litPanel.getBoundingClientRect();
+      const px=Math.max(0,Math.min(100,(panelPointer.x-r.left)/Math.max(1,r.width)*100));
+      const py=Math.max(0,Math.min(100,(panelPointer.y-r.top)/Math.max(1,r.height)*100));
+      const nx=(px-50)/50,ny=(py-50)/50;
+      litPanel.style.setProperty('--panel-x',px.toFixed(1)+'%');
+      litPanel.style.setProperty('--panel-y',py.toFixed(1)+'%');
+      litPanel.style.setProperty('--panel-tilt-x',((-ny)*.6).toFixed(3)+'deg');
+      litPanel.style.setProperty('--panel-tilt-y',(nx*.75).toFixed(3)+'deg');
+      litPanel.style.setProperty('--panel-dx',(nx*3.8).toFixed(2)+'px');
+      litPanel.style.setProperty('--panel-dy',(ny*2.9).toFixed(2)+'px');
+      litPanel.style.setProperty('--panel-depth-x',(nx*7.2).toFixed(2)+'px');
+      litPanel.style.setProperty('--panel-depth-y',(ny*5.4).toFixed(2)+'px');
+    });
   }
   function init(element) {
     if(sceneElement)return;sceneElement=element;
     const view=document.getElementById('view');
     view?.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch'||!motionAllowed()||root.dataset.introActive==='true')return;
-      const panel=event.target.closest?.('.card,.asset,.group,.tile,.px-box,.psi-box,.pan-field,.brain-agent,.brain-sub,.brain-lane,.evo-sub');
+      const panel=event.target.closest?.(panelSelector);
       if(!panel||!view.contains(panel)){clearPanel();return;}
-      if(litPanel!==panel){clearPanel();litPanel=panel;panel.classList.add('world-lit');}
       panelPointer={x:event.clientX,y:event.clientY};
-      if(!panelFrame)panelFrame=requestAnimationFrame(()=>{
-        panelFrame=0;if(!litPanel?.isConnected||!panelPointer||!motionAllowed()){clearPanel();return;}
-        const r=litPanel.getBoundingClientRect();
-        const px=Math.max(0,Math.min(100,(panelPointer.x-r.left)/Math.max(1,r.width)*100));
-        const py=Math.max(0,Math.min(100,(panelPointer.y-r.top)/Math.max(1,r.height)*100));
-        const nx=(px-50)/50,ny=(py-50)/50;
-        litPanel.style.setProperty('--panel-x',px.toFixed(1)+'%');
-        litPanel.style.setProperty('--panel-y',py.toFixed(1)+'%');
-        litPanel.style.setProperty('--panel-tilt-x',((-ny)*.6).toFixed(3)+'deg');
-        litPanel.style.setProperty('--panel-tilt-y',(nx*.75).toFixed(3)+'deg');
-        litPanel.style.setProperty('--panel-dx',(nx*3.8).toFixed(2)+'px');
-        litPanel.style.setProperty('--panel-dy',(ny*2.9).toFixed(2)+'px');
-        litPanel.style.setProperty('--panel-depth-x',(nx*7.2).toFixed(2)+'px');
-        litPanel.style.setProperty('--panel-depth-y',(ny*5.4).toFixed(2)+'px');
-      });
+      queuePanelFrame(view);
     },{passive:true});
     view?.addEventListener('pointerleave',clearPanel,{passive:true});
+    // Child-list mutations only: lighting style changes cannot feed this observer.
+    if(view&&typeof MutationObserver!=='undefined'){
+      new MutationObserver(()=>{
+        if(panelPointer&&litPanel&&!litPanel.isConnected)queuePanelFrame(view);
+      }).observe(view,{childList:true,subtree:true});
+    }
   }
   function transitionWorld(element,from) {
     for(const animation of worldTransitions)animation.cancel();worldTransitions.clear();

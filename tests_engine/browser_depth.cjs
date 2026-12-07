@@ -152,13 +152,25 @@ if(process.env.ICARUS_READOUT_LAYOUT_ONLY==='1'){
 }
 // Dashboard polling may replace a live panel, so drive the real pointer onto a
 // keyed panel and read its current replacement after the event settles.
-const panelTarget=await page.evaluate(()=>{
- const el=[...document.querySelectorAll('#view > .card')].find(node=>{const r=node.getBoundingClientRect();return r.width>40&&r.height>28;});
- if(!el)return null;const r=el.getBoundingClientRect();return {key:el.dataset.worldPanelKey,x:r.left+r.width*.38,y:r.top+Math.min(36,r.height*.28)};
-});
-assert.ok(panelTarget);
-await page.mouse.move(4,4);
-await page.mouse.move(panelTarget.x,panelTarget.y);
+// A previous readout fixture can leave the page scrolled. Establish a
+// physically hit-testable current card before checking the optical variables.
+let panelTarget=null;
+for(let attempt=0;attempt<5;attempt++){
+ const point=await page.evaluate(()=>{
+  const el=[...document.querySelectorAll('#view > .card')].find(node=>{const r=node.getBoundingClientRect();return r.width>40&&r.height>28;});
+  if(!el)return null;
+  const heading=el.querySelector('h2')||el;
+  heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  const r=heading.getBoundingClientRect();
+  return {key:el.dataset.worldPanelKey,x:r.left+r.width*.38,y:r.top+r.height*.5};
+ });
+ if(!point)continue;
+ await page.mouse.move(4,4);
+ await page.mouse.move(point.x,point.y);
+ const physical=await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.closest('#view > .card')?.dataset.worldPanelKey===p.key,point);
+ if(physical){panelTarget=point;break;}
+}
+assert.ok(panelTarget,'Optics fixture needs a physical pointer on a current card');
 const panelOpticsHandle=await page.waitForFunction(key=>{
  const el=[...document.querySelectorAll('#view > .card')].find(node=>node.dataset.worldPanelKey===key);if(!el)return null;
  const field=document.querySelector('.world-inspection-field');
@@ -227,41 +239,53 @@ await page.waitForFunction(point=>{
 // Dashboard polling can replace/reflow panels after the initial topology
 // setup. Reacquire current panel geometry immediately before the churn event
 // so this test measures pointer reconciliation, not stale coordinates.
-const churnPointer=await page.evaluate(()=>{
- // The candidate panel may be below the viewport after a prior card update.
- // Select the current DOM node first, then bring it into view before judging
- // visibility; filtering by its pre-scroll rectangle can incorrectly find none.
- const panel=document.querySelector('#view > .card[data-world-topology-node]');
- if(!panel)return null;
- const heading=panel.querySelector('h2')||panel;
- heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
- const r=heading.getBoundingClientRect();
- return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight
-  ?{x:r.left+r.width*.38,y:r.top+r.height*.5,key:panel.dataset.worldPanelKey}:null;
-});
-assert.ok(churnPointer,'A visible topology panel must be available for the DOM-churn fixture');
-await page.mouse.move(4,4);
-await page.mouse.move(churnPointer.x,churnPointer.y);
-await page.waitForFunction(point=>{
- const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
- return !!panel&&document.querySelectorAll('.world-topology path.active').length>0;
-},churnPointer);
-const churnReconciliation=await page.evaluate(async point=>{
- const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
- if(!panel)return {physicalPanel:false,active:false};
- panel.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:null}));
- // The handler reconciles on the next animation frame. A second frame lets
- // unrelated dashboard polling run and can invalidate the sampled coordinates.
- await new Promise(resolve=>requestAnimationFrame(resolve));
- return {physicalPanel:!!document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]'),active:document.querySelectorAll('.world-topology path.active').length>0};
-},churnPointer);
-assert.equal(churnReconciliation.physicalPanel,true,'DOM-churn fixture must keep the real pointer over a topology panel');
-assert.equal(churnReconciliation.active,true,'DOM-churn pointerout must reconcile to the physical pointer target');
+// A poll can move the actual card between mouse movement, pointerout, and
+// the next animation frame. Distinguish loss of that physical precondition
+// from a broken reconciliation: only retry when the pointer is no longer
+// physically over a panel, never when a present panel loses its resonance.
+async function moveToCurrentTopology(){
+ for(let attempt=0;attempt<5;attempt++){
+  const point=await page.evaluate(()=>{
+   const panel=document.querySelector('#view > .card[data-world-topology-node]');
+   if(!panel)return null;
+   const heading=panel.querySelector('h2')||panel;
+   heading.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+   const r=heading.getBoundingClientRect();
+   return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight
+    ?{x:r.left+r.width*.38,y:r.top+r.height*.5}:null;
+  });
+  if(!point)continue;
+  await page.mouse.move(4,4);
+  await page.mouse.move(point.x,point.y);
+  const settled=await page.waitForFunction(p=>{
+   const panel=document.elementFromPoint(p.x,p.y)?.closest('[data-world-topology-node]');
+   if(!panel)return 'moved';
+   return document.querySelectorAll('.world-topology path.active').length>0?'active':false;
+  },point,{timeout:3000});
+  if(await settled.jsonValue()==='active')return point;
+ }
+ throw new Error('No stable physical topology target after five attempts');
+}
+let reconciledPhysicalPanel=false;
+for(let attempt=0;attempt<5;attempt++){
+ const churnPointer=await moveToCurrentTopology();
+ const result=await page.evaluate(async point=>{
+  const panel=document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]');
+  if(!panel)return {dispatched:false,physicalPanel:false,active:false};
+  panel.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse',relatedTarget:null}));
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  return {dispatched:true,physicalPanel:!!document.elementFromPoint(point.x,point.y)?.closest('[data-world-topology-node]'),active:document.querySelectorAll('.world-topology path.active').length>0};
+ },churnPointer);
+ if(!result.dispatched)continue;
+ // In either case, the active state must agree with the real hit test.
+ assert.equal(result.active,result.physicalPanel,'DOM-churn pointerout must reconcile to the physical pointer target');
+ if(result.physicalPanel){reconciledPhysicalPanel=true;break;}
+}
+assert.equal(reconciledPhysicalPanel,true,'DOM-churn fixture must exercise a real pointer remaining over a topology panel');
 // Conversely, actually leaving every panel must clear the previous resonance.
 await page.mouse.move(4,4);
 await page.waitForFunction(()=>document.querySelectorAll('.world-topology path.active').length===0);
-await page.mouse.move(churnPointer.x,churnPointer.y);
-await page.waitForFunction(()=>document.querySelectorAll('.world-topology path.active').length>0);
+await moveToCurrentTopology();
 // A layout/DOM refresh may rebuild decorative SVG geometry, but must not erase
 // the pointer/focus resonance attached to the instrument the user is inspecting.
 const topologyResonance=await page.evaluate(()=>{
@@ -421,9 +445,14 @@ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerW
 await page.screenshot({path:`${output}/depth-mobile.png`,fullPage:true});
 await page.setViewportSize({width:1280,height:900});
 await page.emulateMedia({forcedColors:'active'});
-await page.waitForTimeout(80);
-assert.equal(await page.locator('.world-view-ambient').evaluate(el=>getComputedStyle(el).display),'none');
-assert.equal(await page.locator('.world-topology').evaluate(el=>getComputedStyle(el).display),'none');
+// Polling can replace either decorative node after a locator resolves it.
+// Test the real, connected elements and active media query in one browser task.
+await page.waitForFunction(()=>{
+ const ambient=document.querySelector('.world-view-ambient');
+ const topology=document.querySelector('.world-topology');
+ return matchMedia('(forced-colors: active)').matches&&ambient?.isConnected&&topology?.isConnected
+  &&getComputedStyle(ambient).display==='none'&&getComputedStyle(topology).display==='none';
+},null,{timeout:3000});
 await page.emulateMedia({forcedColors:'none'});
 await page.locator('.experience-settings summary').click();
 await page.evaluate(()=>document.querySelector('#experienceReplay')?.click());await page.keyboard.press('Escape');assert.equal(await page.locator('#view').evaluate(e=>e.inert),false);

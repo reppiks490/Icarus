@@ -895,3 +895,46 @@ def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridg
             assert "My Funded Futures" not in page.locator("#propfirmStatus").inner_text()
         else:
             assert "My Funded Futures" not in visible
+
+
+def test_cinema_rebinds_physical_pointer_after_dom_replacement():
+    from pathlib import Path
+    import os
+    import shutil
+    playwright = pytest.importorskip("playwright.sync_api")
+    source = Path(__file__).resolve().parents[1] / "icarus_engine" / "world-cinema.js"
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 800, "height": 600})
+            page.set_content("""<html data-motion="live" data-experience="cinematic" data-world="divine">
+                <body style="margin:0"><main id="view" style="width:400px;height:300px">
+                <section id="card" class="card" style="width:300px;height:200px">Card</section>
+                </main></body></html>""")
+            page.add_script_tag(path=str(source))
+            page.evaluate("window.IcarusWorldCinema.init(document.body)")
+            page.mouse.move(100, 100)
+            page.wait_for_function("document.querySelector('#card').style.getPropertyValue('--panel-x') !== ''")
+            result = page.evaluate("""async()=>{
+                const old=document.querySelector('#card');
+                // Simulate a real refresh between the pointer event and its queued frame.
+                old.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:101,clientY:101}));
+                const replacement=old.cloneNode(false);replacement.className='card';
+                replacement.style.cssText='width:300px;height:200px';replacement.textContent='Replacement';
+                old.replaceWith(replacement);
+                await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                return {physical:document.elementFromPoint(101,101)===replacement,
+                  lit:replacement.classList.contains('world-lit'),
+                  x:replacement.style.getPropertyValue('--panel-x'),
+                  oldLit:old.classList.contains('world-lit')};
+            }""")
+            assert result["physical"] and result["lit"] and result["x"] and not result["oldLit"], result
+            # A later refresh without new mouse motion must also retain the physical target.
+            page.evaluate("""()=>{const old=document.querySelector('#card');const next=old.cloneNode(false);
+                next.className='card';next.style.cssText='width:300px;height:200px';old.replaceWith(next)}""")
+            page.wait_for_function("document.querySelector('#card').classList.contains('world-lit') && document.querySelector('#card').style.getPropertyValue('--panel-x') !== ''", timeout=2000)
+            page.mouse.move(600,400)
+            page.wait_for_function("!document.querySelector('#card').classList.contains('world-lit')", timeout=2000)
+        finally:
+            browser.close()
