@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from contextlib import contextmanager
 from urllib.parse import urlparse
@@ -791,6 +792,20 @@ def test_selected_chart_reads_remain_serial_for_exclusive_workspace_reader(works
         assert not page.icarus_errors
 
 
+# workspace-client.js: `const timeout=options.timeoutMs??10000`. dashboard.html builds
+# the page client without an override, so the production deadline is the 10s default.
+_CLIENT_DEADLINE_SECONDS = 10.0
+# Measured issuance-to-message latency across 40 runs of this harness (2 vCPU,
+# 3 GiB; 20 runs idle and 20 more with eight busy loops oversubscribing both
+# cores): idle 9.998-10.369s, loaded 10.014-10.818s, p95 10.712s. The floor
+# rejects an early abort that would hide a shortened deadline. The ceiling is
+# measured_max + 0.68s, so it absorbs renderer scheduling and the 100ms polling
+# granularity while still failing a deadline raised by 2s (12.0s would observe
+# ~12.0s here) instead of letting the previous 15s-only bound pass it.
+_DEADLINE_LATENCY_FLOOR = _CLIENT_DEADLINE_SECONDS - 0.5
+_DEADLINE_LATENCY_LIMIT = 11.5
+
+
 def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(workspace_http):
     # Periodic work stays paused so the chart this test holds is the only NQ chart
     # in flight: the page also runs refreshCharts() every 8s, and loadChart() makes
@@ -837,10 +852,20 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
                 page.wait_for_timeout(20)
             started=nq_started[0]
             page.wait_for_function("()=>document.querySelector('#ch-NQ')?.textContent.includes('Request deadline exceeded')",timeout=30000,polling=100)
-            # The client deadline is 10s. Bound the latency actually observed after
-            # the request started (5s of slack for renderer scheduling under load) so
-            # a regression that delays deadline handling cannot pass on a generous wait.
+            # The shipped client deadline is 10s (workspace-client.js: options.timeoutMs
+            # ?? 10000; dashboard.html does not override it). Bound the latency actually
+            # observed after the request started, on both sides: the floor rejects an
+            # early abort that would hide a shortened deadline, and the tight ceiling
+            # catches a 1-3s regression that the generous wait_for_function timeout and
+            # the 15s hard stop below would still pass.
             elapsed=time.monotonic()-started
+            print('chart-deadline latency %.3fs' % elapsed)
+            assert elapsed>=_DEADLINE_LATENCY_FLOOR, (
+                'chart deadline fired %.1fs after the request started, before the %.0fs client deadline'
+                % (elapsed,_CLIENT_DEADLINE_SECONDS))
+            assert elapsed<=_DEADLINE_LATENCY_LIMIT, (
+                'chart deadline took %.1fs after the request started; the client deadline is %.0fs'
+                % (elapsed,_CLIENT_DEADLINE_SECONDS))
             assert elapsed<=15, 'chart deadline took %.1fs after the request started' % elapsed
             state=page.evaluate('()=>({lost:flowLostStatus,count:last?.assets.length,age:Date.now()-lastStatusAt})')
             assert not state['lost'] and state.get('count')==35 and state['age']<4000, state
