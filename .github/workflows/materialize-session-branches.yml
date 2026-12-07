@@ -43,8 +43,28 @@ jobs:
             if ! out=$(git commit -m "$message" 2>&1); then say "commit $branch: $out"; return 1; fi
             if ! out=$(git push origin "$branch" 2>&1); then say "push $branch: $out"; return 1; fi
           }
+          repair() {
+            branch="$1"; marker="$2"; message="$3"; shift 3
+            for name in "$@"; do
+              if [ ! -f "$stash/$name" ]; then echo "$name not present yet"; return 0; fi
+            done
+            if ! out=$(git fetch -q origin "$branch" 2>&1); then say "fetch $branch: $out"; return 1; fi
+            if git log -1 --format=%s "origin/$branch" | grep -q "$marker"; then
+              echo "$branch already carries: $marker"
+              return 0
+            fi
+            if ! out=$(git checkout -B "$branch" "origin/$branch" 2>&1); then say "checkout $branch: $out"; return 1; fi
+            for name in "$@"; do
+              if ! out=$(git apply --check "$stash/$name" 2>&1); then say "repair-check $name: $out"; return 1; fi
+              if ! out=$(git apply "$stash/$name" 2>&1); then say "repair-apply $name: $out"; return 1; fi
+            done
+            git add -A
+            if ! out=$(git commit -m "$message" 2>&1); then say "repair-commit $branch: $out"; return 1; fi
+            if ! out=$(git push origin "$branch" 2>&1); then say "repair-push $branch: $out"; return 1; fi
+          }
           rc=0
           publish test/workspace-http-timeout 'test(workspace): allow 30s for a slow-but-correct panel read' workspace-http-timeout.patch || rc=1
           publish fix/verify-runner-receipts 'fix(verify): report only what the runner observed (#550-#554, #568-#572)' verify-all-part1.patch verify-all-part2.patch || rc=1
+          repair fix/umbra-ram-telemetry 'degradation is recorded' 'fix(umbra): record the cgroup degradation instead of swallowing it' umbra-silent-except-fix.patch || rc=1
           if [ "$rc" -eq 0 ]; then echo "::notice title=transfer::branches published"; fi
           exit $rc
