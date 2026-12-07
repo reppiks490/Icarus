@@ -1,0 +1,37 @@
+name: materialize-session-branches
+on:
+  push:
+    branches: [agent/session-transfer]
+permissions:
+  contents: write
+jobs:
+  materialize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply recorded patches and publish branches
+        env:
+          BASE: efc30f7ee4972295f4323ad326b0e5d5351167f6
+        run: |
+          set -euo pipefail
+          git config user.name 'buffy'
+          git config user.email 'buffy@users.noreply.github.com'
+          publish() {
+            branch="$1"; patch="$2"; message="$3"
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+              echo "$branch already exists; leaving it alone"
+              return 0
+            fi
+            git checkout -B "$branch" "$BASE"
+            git apply --index "$patch"
+            git commit -m "$message"
+            git push origin "$branch"
+          }
+          if [ -f agent-transfer/workspace-http-timeout.patch ]; then
+            publish test/workspace-http-timeout agent-transfer/workspace-http-timeout.patch 'test(workspace): allow 30s for a slow-but-correct panel read'
+          fi
+          if [ -f agent-transfer/verify-all.patch ]; then
+            publish fix/verify-runner-receipts agent-transfer/verify-all.patch 'fix(verify): report only what the runner observed (#550-#554, #568-#572)'
+          fi

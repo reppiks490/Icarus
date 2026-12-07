@@ -1,0 +1,17 @@
+diff --git a/tests_engine/test_workspace_api.py b/tests_engine/test_workspace_api.py
+index 4dd6381..eccda1c 100644
+--- a/tests_engine/test_workspace_api.py
++++ b/tests_engine/test_workspace_api.py
+@@ -137,7 +137,11 @@ def workspace_http(tmp_path, monkeypatch):
+     thread.start()
+ 
+     def request(path, *, body=None, token="api-owner", raw=False, extra_headers=None):
+-        connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
++        # 5s was a headless assumption, not a requirement: a single panel read opens and
++        # closes ~61 private-ledger connections and takes ~2.1s with nothing else running,
++        # so any CI load turned a correct 200 into socket TimeoutError. Waiting longer
++        # asserts the same thing; it does not relax what the response must contain.
++        connection = HTTPConnection("127.0.0.1", server.server_port, timeout=30)
+         headers = {"Content-Type": "application/json"}
+         if token:
+             headers["Authorization"] = "Bearer " + token
