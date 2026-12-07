@@ -88,7 +88,8 @@ def test_memory_measurement_without_optional_psutil(monkeypatch):
     assert type(available_ram()) is int and available_ram()>=0
 
 
-def test_memory_measurement_degrades_when_cgroup_stat_is_denied(monkeypatch):
+def test_memory_measurement_degrades_when_cgroup_stat_is_denied(monkeypatch, caplog):
+    import logging
     import sys
     from pathlib import Path
     from icarus_engine.umbra_lab.agent_lab import available_ram
@@ -109,5 +110,8 @@ def test_memory_measurement_degrades_when_cgroup_stat_is_denied(monkeypatch):
     monkeypatch.setattr(Path,'is_file',fake_is_file)
     monkeypatch.setattr(Path,'read_text',fake_read_text)
     monkeypatch.setattr(Path,'is_dir',denying_is_dir)
+    caplog.set_level(logging.DEBUG, logger='icarus_engine.umbra_lab.agent_lab')
     assert available_ram()==4000000*1024
     assert denied==[scope], 'fallback not exercised: the cgroup stat never raised'
+    assert any('cgroup memory cap unreadable' in record.getMessage() for record in caplog.records), \
+        'the degradation must be recorded, not silently swallowed'
