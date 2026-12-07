@@ -635,6 +635,74 @@ def test_a_command_chunk_with_claimed_files_assembles(tmp_path):
     assert code == 0
 
 
+def test_real_multi_chunk_plan_closes_skip_and_command_file_cases(tmp_path):
+    root = tmp_path / "root"
+    package = root / "tests_engine"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "test_skipped.py").write_text(
+        "import pytest\n\n"
+        "@pytest.mark.skip(reason='deliberate all-skip')\n"
+        "def test_never_runs():\n"
+        "    assert False\n",
+        encoding="utf-8",
+    )
+    (package / "test_passing.py").write_text(
+        "def test_passes():\n    assert True\n", encoding="utf-8"
+    )
+
+    skip_chunk = verify.Chunk(name="skip-only", description="", timeout_s=60, kind="pytest")
+    pass_chunk = verify.Chunk(name="pass-only", description="", timeout_s=60, kind="pytest")
+    command_chunk = verify.Chunk(
+        name="command-with-files",
+        description="",
+        timeout_s=60,
+        kind="commands",
+        commands=(verify.Command("probe", (verify.PYTHON, "-c", "print('command-ok')")),),
+    )
+    receipts = tmp_path / "receipts"
+    skip_receipt = verify.run_chunk(
+        skip_chunk, root, receipts, echo=False, files=["tests_engine/test_skipped.py"]
+    )
+    pass_receipt = verify.run_chunk(
+        pass_chunk, root, receipts, echo=False, files=["tests_engine/test_passing.py"]
+    )
+    command_receipt = verify.run_chunk(
+        command_chunk, root, receipts, echo=False, files=["tests_engine/test_passing.py"]
+    )
+
+    assert skip_receipt["status"] == "failed"
+    assert "did not execute a passing test" in skip_receipt["failure_reason"]
+    assert pass_receipt["status"] == "passed"
+    assert command_receipt["status"] == "passed"
+    assert command_receipt["executed"] is None
+
+    code, assembled = verify.assemble(
+        receipts,
+        None,
+        chunks=(skip_chunk, pass_chunk, command_chunk),
+        require_commit=False,
+    )
+    assert code == 1
+    problems = assembled["verdict"]["problems"]
+    assert any("chunk 'skip-only' ended failed" in problem for problem in problems)
+    assert not any("command-with-files" in problem for problem in problems)
+
+    # The command chunk with files assembles cleanly when no sibling chunk fails.
+    clean_receipts = tmp_path / "clean-receipts"
+    verify.run_chunk(
+        pass_chunk, root, clean_receipts, echo=False, files=["tests_engine/test_passing.py"]
+    )
+    verify.run_chunk(
+        command_chunk, root, clean_receipts, echo=False, files=["tests_engine/test_passing.py"]
+    )
+    code, assembled = verify.assemble(
+        clean_receipts, None, chunks=(pass_chunk, command_chunk), require_commit=False
+    )
+    assert code == 0
+    assert assembled["verdict"]["problems"] == []
+
+
 def test_assemble_refuses_a_pytest_pass_without_execution_evidence(tmp_path):
     chunks = _chunks(("a", False, "pytest"),)
     verify.write_receipt(
