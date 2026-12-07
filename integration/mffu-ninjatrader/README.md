@@ -32,6 +32,8 @@ The default ICARUS port is 8791. If you start the server with a custom `--port`,
 - The AddOn subscribes to `OrderUpdate` and `ExecutionUpdate` on the configured account and forwards events through an in-memory FIFO capped at 512 records. Execution callbacks preserve NinjaTrader's Add, Update, Correction, or Remove operation. The server stores minimized proposal records and normalized order/execution facts durably in an account-session-scoped journal, in addition to hash-only payload receipts. The server's display window keeps at most 256 readback records. The UTC timestamp is AddOn observation time, not broker/exchange time. Network errors retry with the same event ID; overflow or an account-selection change stops the AddOn. After restart, normalized journal facts remain readable, but ICARUS does not establish that they form complete broker history or a reconciled strategy ledger.
 - The AddOn source compiles against locally installed NinjaTrader 8.1.9.2 assemblies, but it has not been loaded or exercised inside NinjaTrader on the account owner's device. Compiler success is not platform-load or account-Simulation evidence. The server keeps command issuance blocked because account-specific MFFU rules, the required news-release flatten window, current per-contract margin/capacity, and reconciliation of broker executions to the ICARUS strategy ledger are unverified.
 - The journal durably records proposal and normalized broker facts, but there is no qualified command producer or authoritative link from NinjaTrader command/name tags to the ICARUS strategy-intent ledger. The current AddOn's 256-command-ID cache is memory-only, and NinjaTrader documents `OrderId` as broker-issued and changeable; neither provides restart-safe order-to-intent reconciliation. No command producer exists in this branch.
+- The AddOn subscribes to `OrderUpdate` and `ExecutionUpdate` on the configured account and forwards events through an in-memory FIFO capped at 512 records. Execution callbacks preserve NinjaTrader's Add, Update, or Remove operation. The server displays at most 256 current readback records and commits bounded private SQLite receipts before acknowledgment. UTC timestamps are AddOn observation time, not exchange time. Network errors retry with the same event ID; overflow or account-selection change stops the AddOn. Durable receipts prevent duplicate acknowledgment after restart; the AddOn queue, connection freshness and current observation window are not restored. The incomplete window is never treated as complete fill reconciliation.
+- Both durable stores are readback-only; no qualified order route or authoritative strategy reconciliation is established.
 - The exact MFFU account agreement, account stage, selected add-ons and current rules must be checked against the connected account.
 - Account identity is owner-attested; ICARUS does not receive firm-side proof of identity.
 - Per-contract margin and asset eligibility are not verified from the account snapshot.
@@ -45,3 +47,39 @@ MFFU requires the account owner alone to trade the account and prohibits using a
 Sources: [MFFU account-owner and shared-device rule](https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account), [automated trading and conduct rules](https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices), [news trading policy](https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy).
 
 Do not infer that telemetry connectivity means trading is authorized. New MFFU intents and broker arming remain blocked until those items are qualified.
+
+
+## SDK and account-owner qualification evidence (read-only)
+
+Before any account connection, obtain NinjaTrader Desktop through the official
+provider on the account owner's authorized Windows device. The actual editor
+compiles the whole NinjaScript library; generic C# parsing and mocked assemblies
+are not qualification. Official reference: https://static.ninjatrader.com/support/helpGuides/nt8/compiling.htm .
+Use a separate authorized Simulation environment and preserve existing installed
+NinjaScripts. No live account is needed for compilation.
+
+From the extracted, exact reviewed source checkout, compare its AddOn hash to
+the installed copy without reading credentials or changing files:
+
+```powershell
+$hash = (Get-FileHash -LiteralPath '.\IcarusMffuBridge.cs' -Algorithm SHA256).Hash
+.\Test-IcarusMffuPrerequisites.ps1 -ExpectedSourceSha256 $hash
+```
+
+Run from this integration directory. The JSON contains candidate assembly
+presence, file/managed versions, hashes, and the installed source hash match.
+It excludes local absolute paths, account names, credentials, and pairing
+codes. Matching metadata is not cryptographic provider provenance and cannot
+establish successful compilation. Exit 2 identifies missing/invalid candidates
+or mismatched expected source. The script always reports compilation,
+owner Simulation and execution authority as unverified.
+
+Record the exact Git commit, NinjaTrader version, preflight JSON and actual
+editor compile outcome (redact account/device identity and any secrets).
+Only after a genuine compile succeeds should the account owner perform a
+separate Simulation readback check: verify fresh identity/position/order
+observations, disconnect and stale clearing, re-pair, restart, callback
+replay, receipt integrity, and unchanged empty commands. Use permitted
+owner-controlled simulation activity, not a live-funded account. Do not
+upload private receipts or account data to GitHub. Account agreement, margin,
+news and product eligibility evidence remain independently required.

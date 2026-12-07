@@ -794,19 +794,23 @@ def test_non_simulation_mode_immediately_invalidates_snapshot_and_bridge_session
         bridge.commands(token)
 
 
-def test_execution_event_requires_execution_id_price_and_positive_quantity():
+@pytest.mark.parametrize("invalid", [
+    {"execution_id": None},
+    {"price": None},
+    {"execution_quantity": None},
+    {"execution_quantity": 0},
+    {"execution_operation": "Unknown"},
+])
+def test_execution_event_requires_execution_id_price_and_positive_quantity(invalid):
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
     with pytest.raises(ValueError):
-        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_id=None))
-    with pytest.raises(ValueError):
-        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", price=None))
-    with pytest.raises(ValueError):
-        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=None))
-    with pytest.raises(ValueError):
-        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_quantity=0))
-    with pytest.raises(ValueError):
-        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", execution_operation="Unknown"))
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE", **invalid))
+    assert bridge.status()["account"] is None
+    with pytest.raises(PermissionError):
+        bridge.ingest_event(token, account_event("EXECUTION_UPDATE"))
+    bridge.ingest(token, snapshot())
+    assert bridge.ingest_event(token, account_event("EXECUTION_UPDATE"))["accepted"]
 
 
 def test_stale_lifecycle_events_are_cleared_by_status_and_before_recovery_heartbeat():
@@ -855,3 +859,47 @@ def test_execution_removal_is_recorded_as_an_operation_not_as_a_new_fill():
     assert latest["execution_operation"] == "Remove"
     assert latest["execution_quantity"] == 0
     assert latest["price"] is None
+
+
+
+def test_composed_journals_restart_and_fail_closed(tmp_path, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackStorageError
+    path = tmp_path / "normalized.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    event = account_event(event_id="composed-retry")
+    original = bridge._journal.record_broker_fact
+    def fail(*args, **kwargs):
+        raise sqlite3.OperationalError("fixture second-store failure")
+    monkeypatch.setattr(bridge._journal, "record_broker_fact", fail)
+    with pytest.raises(ReadbackStorageError):
+        bridge.ingest_event(token, event)
+    assert bridge.status()["account"] is None
+    assert bridge.commands(token)["commands"] == []
+    with sqlite3.connect(tmp_path / "mffu-lifecycle-readback.sqlite3") as db:
+        assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 1
+    monkeypatch.setattr(bridge._journal, "record_broker_fact", original)
+    bridge.ingest(token, snapshot())
+    retry = bridge.ingest_event(token, event)
+    assert retry["duplicate"] is True
+    assert retry["execution_authorized"] is False
+    assert bridge.status()["account_lifecycle_event_count"] == 0
+    bridge.close()
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    assert recovered.ingest_event(token, event)["duplicate"] is True
+    assert recovered.commands(token)["execution_authorized"] is False
+    assert recovered.status()["durable_lifecycle_receipts_configured"] is True
+    recovered.close()
+
+
+def test_non_simulation_connection_mode_revokes_session_even_if_account_label_is_simulation():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    with pytest.raises(ValueError, match="Simulation platform session"):
+        bridge.ingest(token, snapshot(connection_mode="Live"))
+    assert bridge.status()["account"] is None
+    with pytest.raises(PermissionError):
+        bridge.commands(token)

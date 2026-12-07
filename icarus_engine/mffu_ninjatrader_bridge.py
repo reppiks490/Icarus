@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 from .mffu_command_journal import MffuCommandJournal
+from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
+from .mffu_readback_reconciliation import compare_readback
 from collections import deque
 import hashlib
 import hmac
@@ -29,7 +31,8 @@ import uuid
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None, journal_path=None):
+    def __init__(self, *, clock=None, journal_path=None, readback_root=None):
+        self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
         self.clock = time.time if clock is None else clock
         self._journal = MffuCommandJournal(journal_path) if journal_path is not None else None
         self._lock = threading.RLock()
@@ -93,7 +96,7 @@ class MffuBridge:
         now = self.clock()
         with self._lock:
             entry = self._pairing.pop(digest, None)
-            if entry is None or entry[0] < now:
+            if entry is None or entry[0] <= now:
                 raise ValueError("invalid or expired pairing code")
             # One active MFFU account/session per local ICARUS instance. A new
             # pairing invalidates old tokens so two AddOns cannot race the snapshot.
@@ -150,7 +153,7 @@ class MffuBridge:
             return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
         with self._lock:
             snap = self._snapshot
-            fresh = bool(snap and snap["connected"] and self.clock() - snap["received_at"] <= 5)
+            fresh = self._fresh(snap)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
             if intent_id in self._seen_intent_ids:
@@ -257,12 +260,29 @@ class MffuBridge:
             return None
         digest = hashlib.sha256(token.encode()).hexdigest()
         row = self._tokens.get(digest)
-        if row is None or row[0] < self.clock():
+        if row is None or row[0] <= self.clock():
             self._tokens.pop(digest, None)
             return None
         return row[1]
 
+    def _fresh(self, snap):
+        now = self.clock()
+        return bool(snap and snap["connected"] and 0 <= now - snap["received_at"] <= 5
+                    and any(expiry > now and profile == self._profile
+                            for expiry, profile in self._tokens.values()))
+
     def ingest(self, token, snapshot):
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_authenticated(token, snapshot)
+            except (ValueError, TypeError, OverflowError):
+                self._snapshot = None
+                self.status()
+                raise
+
+    def _ingest_authenticated(self, token, snapshot):
         if not isinstance(snapshot, dict) or set(snapshot) != {
             "schema_version", "platform", "connection_name", "connection_mode", "connected", "account_name",
             "account_type", "currency", "cash", "net_liquidation", "unrealized_pnl",
@@ -276,7 +296,7 @@ class MffuBridge:
             profile = self._session(token)
             if profile is None or profile != self._profile:
                 raise PermissionError("invalid, superseded, or expired bridge session")
-            if snapshot["account_type"] != "Simulation":
+            if snapshot["account_type"] != "Simulation" or snapshot["connection_mode"] != "Simulation":
                 self._invalidate_account_session("NON_SIMULATION_MODE")
                 raise ValueError("only a connected MFFU Simulation platform session is accepted")
             if (snapshot["schema_version"] != "icarus.mffu-ninjatrader/1"
@@ -325,7 +345,7 @@ class MffuBridge:
                 clean_orders.append({"instrument": self._label(row["instrument"]), "name": self._label(row["name"]),
                     "state": self._label(row["state"], 32), "quantity": int(quantity)})
             prior = self._snapshot
-            if prior and (not prior.get("connected") or self.clock() - prior["received_at"] > 5):
+            if (prior and not self._fresh(prior)) or (prior is None and "STALE_SNAPSHOT_RESET" in self._lifecycle_projection_issues):
                 self._clear_observed_intents()
                 self._clear_account_lifecycle("SNAPSHOT_GAP_RESET")
                 self._armed = False
@@ -351,8 +371,27 @@ class MffuBridge:
                 self._commands.clear()
             return self.status()
 
+    def invalidate_authenticated_observation(self, token):
+        """Clear a malformed authenticated callback without affecting other sessions."""
+        with self._lock:
+            if self._session(token) is None:
+                return False
+            self._snapshot = None
+            self.status()
+            return True
+
     def ingest_event(self, token, event):
-        """Project the bounded event window for readback; never authorize trades."""
+        """Accept NinjaTrader lifecycle readback only; never authorize trades."""
+        with self._lock:
+            if self._session(token) is None:
+                raise PermissionError("invalid, superseded, or expired bridge session")
+            try:
+                return self._ingest_event_authenticated(token, event)
+            except (ValueError, TypeError, OverflowError, ReadbackStorageError):
+                self.invalidate_authenticated_observation(token)
+                raise
+
+    def _ingest_event_authenticated(self, token, event):
         required = {
             "schema_version", "event_id", "kind", "account_name", "instrument",
             "order_id", "execution_id", "observed_at_utc", "order_state", "action",
@@ -366,7 +405,7 @@ class MffuBridge:
             if profile is None or profile != self._profile:
                 raise PermissionError("invalid, superseded, or expired bridge session")
             snap = self._snapshot
-            if not snap or not snap.get("connected") or self.clock() - snap["received_at"] > 5:
+            if not self._fresh(snap):
                 raise PermissionError("fresh NinjaTrader Simulation snapshot required")
             if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
                 raise ValueError("unsupported NinjaTrader lifecycle event schema")
@@ -428,6 +467,11 @@ class MffuBridge:
                 {key: value for key, value in clean.items() if key != "received_at"},
                 sort_keys=True, separators=(",", ":"), allow_nan=False,
             )
+            readback_duplicate = False
+            if self._readback_journal is not None:
+                receipt_status = self._readback_journal.record(
+                    account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
+                readback_duplicate = receipt_status == "DUPLICATE"
             if self._journal is not None:
                 receipt_payload = {key: value for key, value in clean.items() if key != "received_at"}
                 fact_type = "EXECUTION" if kind == "EXECUTION_UPDATE" else "ORDER_OUTCOME"
@@ -459,6 +503,8 @@ class MffuBridge:
                         )
                 except Exception:
                     self._lifecycle_projection_issues.add("DURABLE_BROKER_EVENT_JOURNAL_FAILURE")
+                    if self._readback_journal is not None:
+                        raise ReadbackStorageError("normalized fact journal unavailable")
                     return {"accepted": False, "reason": "DURABLE_BROKER_EVENT_JOURNAL_FAILURE",
                             "execution_authorized": False, "ledger_reconciled": False}
                 if fact["status"] == "CONFLICT" and fact["projection_status"] != "CONFLICT":
@@ -470,6 +516,8 @@ class MffuBridge:
                     return {"accepted": False, "duplicate": True,
                             "reason": "DUPLICATE_ACCOUNT_EVENT",
                             "execution_authorized": False, "ledger_reconciled": False}
+            if readback_duplicate:
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
             if event_id in self._seen_account_event_ids:
                 if self._account_event_fingerprints.get(event_id) != fingerprint:
                     self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
@@ -557,8 +605,9 @@ class MffuBridge:
             profile = dict(self._profile) if self._profile else None
             snap = dict(self._snapshot) if self._snapshot else None
             age = None if not snap else max(0.0, self.clock() - snap["received_at"])
-            fresh = bool(snap and snap["connected"] and age is not None and age <= 5)
+            fresh = self._fresh(snap)
             if not fresh:
+                self._snapshot = None
                 self._clear_observed_intents()
                 if self._account_events or self._lifecycle_orders or self._lifecycle_executions:
                     self._clear_account_lifecycle("STALE_SNAPSHOT_RESET")
@@ -643,6 +692,8 @@ class MffuBridge:
                 "verified_lifecycle_baseline_required": True,
                 "account_lifecycle_events_are_readback_only": True,
                 "account_lifecycle_projection": lifecycle_projection,
+                "readback_comparison": compare_readback(self._account_events) if fresh else None,
+                "durable_lifecycle_receipts_configured": self._readback_journal is not None,
                 "last_account_lifecycle_event": ({
                     key: self._account_events[-1][key] for key in (
                         "event_id", "kind", "instrument", "order_id", "execution_id",
