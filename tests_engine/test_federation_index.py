@@ -369,8 +369,8 @@ def test_pairing_secret_in_comment_is_drift(tmp_path: Path) -> None:
     root = _copy_sources(tmp_path)
     _edit(
         root / "icarus_mobile_gateway/server.py",
-        "hmac.compare_digest(supplied, self.ctx.pairing_secret)",
-        "supplied == self.ctx.pairing_secret  # hmac.compare_digest(supplied, self.ctx.pairing_secret)",
+        "hmac.compare_digest(supplied.encode(\"utf-8\"), self.ctx.pairing_secret.encode(\"utf-8\"))",
+        "supplied == self.ctx.pairing_secret  # hmac.compare_digest(supplied.encode(\"utf-8\"), self.ctx.pairing_secret.encode(\"utf-8\"))",
     )
     index = build_federation_index(root=root)
     assert index["status"] == "drift"
@@ -502,3 +502,12 @@ def test_cli_output_writes_utf8_markdown(tmp_path: Path) -> None:
     text = target.read_text(encoding="utf-8")
     assert text.startswith("# ICARUS Federation Index")
     assert "Integrity SHA-256" in text
+
+def test_utf8_pairing_comparison_rejects_wrong_operand(tmp_path: Path) -> None:
+    root = _copy_sources(tmp_path)
+    _edit(
+        root / "icarus_mobile_gateway/server.py",
+        'hmac.compare_digest(supplied.encode("utf-8"), self.ctx.pairing_secret.encode("utf-8"))',
+        'hmac.compare_digest(supplied.encode("utf-8"), supplied.encode("utf-8"))',
+    )
+    assert _invariant(build_federation_index(root=root), "gateway.session_enforced")["ok"] is False
