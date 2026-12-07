@@ -601,6 +601,92 @@ def test_verify_docs_checks_full_shas_in_prose(tmp_path):
     assert "c" * 40 in problems[0]
 
 
+# --------------------------------------------------------------- workflow contract
+
+WORKFLOWS = ROOT / ".github" / "workflows"
+REQUIRED_CHECK = "verify-receipt"
+
+
+def _jobs(path: Path) -> dict[str, list[str]]:
+    """Split a workflow file into job name -> its lines, without a YAML dependency.
+
+    Only the ``jobs:`` block is read, and a job key is exactly two spaces indented
+    in the workflows Actions runs, so the indentation that selects a job here
+    selects the same job there.  Lines are stripped: the assertions are about what
+    a job says, not how it is wrapped.
+    """
+    jobs: dict[str, list[str]] = {}
+    current: str | None = None
+    in_jobs = False
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if not in_jobs:
+            in_jobs = raw.startswith("jobs:")
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            break
+        if indent == 2:
+            current = line.split(":", 1)[0]
+            jobs[current] = []
+        elif current is not None:
+            jobs[current].append(line)
+    return jobs
+
+
+def test_branch_protections_required_check_has_exactly_one_producer():
+    """``main`` requires ``verify-receipt``; a rename here breaks every merge.
+
+    A required check whose producer is renamed or removed does not fail loudly: it
+    simply stops appearing, and every pull request waits on a check that cannot run.
+    """
+    producers: list[tuple[str, str]] = []
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for job, lines in _jobs(path).items():
+            name = next(
+                (line.split(":", 1)[1].strip() for line in lines if line.startswith("name:")),
+                job,
+            )
+            if name == REQUIRED_CHECK:
+                producers.append((path.name, job))
+    assert producers == [("verify.yml", REQUIRED_CHECK)], (
+        f"branch protection requires a check named {REQUIRED_CHECK!r}; exactly one job "
+        f"must publish that name, got {producers}"
+    )
+
+
+def test_the_verify_workflow_plans_chunks_and_assembles_their_receipts():
+    path = WORKFLOWS / "verify.yml"
+    text = path.read_text(encoding="utf-8")
+    jobs = _jobs(path)
+
+    # A required check is only worth requiring where it runs: on every pull
+    # request, and on pushes to main, which is what the main-tip alarm reads.
+    triggers = text.split("\njobs:", 1)[0]
+    assert "pull_request:" in triggers
+    assert "branches: [main]" in triggers
+
+    plan = " ".join(jobs["plan"])
+    assert "--github-matrix" in plan
+    assert "outputs:" in plan and "chunks:" in plan
+
+    chunk = " ".join(jobs["chunk"])
+    assert "${{ fromJSON(needs.plan.outputs.chunks) }}" in chunk
+    assert "name: verify-part-${{ matrix.name }}" in chunk
+    assert "path: receipts/" in chunk
+
+    aggregate = " ".join(jobs[REQUIRED_CHECK])
+    assert "needs: [plan, chunk]" in aggregate
+    assert "if: always()" in aggregate, "a cancelled matrix must still produce a verdict"
+    assert "pattern: verify-part-*" in aggregate
+    assert "merge-multiple: true" in aggregate
+    assert "--assemble receipts" in aggregate
+    assert "--out verify-receipt.json" in aggregate
+    assert "name: verify-receipt-json" in aggregate
+
+
 # ------------------------------------------------------------------------ entry
 
 
