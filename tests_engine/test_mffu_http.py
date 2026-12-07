@@ -180,16 +180,17 @@ server.serve_forever()
             sock.shutdown(socket.SHUT_WR)
         deadline=time.monotonic()+5
         committed=False
+        last_poll_error=None
         while time.monotonic()<deadline:
             try:
                 if db.is_file():
                     with closing(sqlite3.connect(db,timeout=.1)) as conn:
                         committed=conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]==1
                 if committed:break
-            except sqlite3.Error:
-                pass
+            except sqlite3.Error as exc:
+                last_poll_error=type(exc).__name__
             time.sleep(.025)
-        assert committed,"receipt not committed after response was abandoned"
+        assert committed,f"receipt not committed after response was abandoned; last polling error={last_poll_error}"
         blocked(request,old)
     with process(2) as (_,request):
         assert request(STATUS)[1]["account"] is None

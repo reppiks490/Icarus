@@ -19,6 +19,7 @@ import importlib.util
 import dataclasses
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -758,8 +759,8 @@ class AssetRunner:
                 self.strat.paused = True
             try:
                 self.journal.log("ERROR", self.runtime_error)
-            except Exception:
-                pass
+            except Exception as log_exc:
+                logging.getLogger(__name__).debug("Runtime pause journal unavailable (%s)", type(log_exc).__name__)
 
     def _asset_ref_price(self, fallback: float) -> float:
         """The asset's last completed daily close (the same instant as the NQ reference) - reproducible run to run."""

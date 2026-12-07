@@ -50,6 +50,7 @@ from __future__ import annotations
 import json
 import copy
 import ipaddress
+import logging
 import math
 import os
 import re
@@ -308,14 +309,14 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         mffu_bridge = None
         try:
             port.journal.log("WARN", f"MFFU bridge disabled: SQLite receipt journal unavailable ({type(exc).__name__})")
-        except Exception:
-            pass
+        except Exception as log_exc:
+            logging.getLogger(__name__).debug("MFFU journal initialization diagnostic unavailable (%s)", type(log_exc).__name__)
     except (ImportError, OSError, ValueError) as exc:
         mffu_bridge = None
         try:
             port.journal.log("WARN", f"MFFU bridge unavailable during initialization ({type(exc).__name__})")
-        except Exception:
-            pass
+        except Exception as log_exc:
+            logging.getLogger(__name__).debug("MFFU bridge diagnostic unavailable (%s)", type(log_exc).__name__)
     if mffu_bridge is not None:
         try:
             observer_status = port.set_strategy_intent_sink(mffu_bridge.observe_intent)
@@ -324,8 +325,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
             mffu_bridge.mark_strategy_intent_observer_attached(False)
             try:
                 port.journal.log("WARN", f"MFFU strategy proposal observer unavailable ({type(exc).__name__}); order route remains blocked")
-            except Exception:
-                pass
+            except Exception as log_exc:
+                logging.getLogger(__name__).debug("MFFU observer diagnostic unavailable (%s)", type(log_exc).__name__)
 
     workspace_ids = frozenset(("cc1", "cc2", "cc3", "cc4"))
 
