@@ -805,7 +805,7 @@ def run_chunk(
         for command in chunk.test_commands(list(routed)):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                timed_out = True
+                timed_out, exit_code = True, None
                 payload["commands"].append(
                     {
                         "label": command.label,
