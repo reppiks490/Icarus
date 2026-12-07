@@ -16,10 +16,6 @@ from pathlib import Path
 from typing import Any, Sequence
 import xml.etree.ElementTree as ET
 
-#: pytest writes its report here; the chunk recipe passes this name under {tmp}.
-JUNIT_NAME = "junit.xml"
-
-
 def file_for(classname: str, file_attr: str | None, known: Sequence[str]) -> str:
     """Map a JUnit testcase back to the file it came from.
 
@@ -91,13 +87,20 @@ def merge_executed(reports: Sequence[dict[str, Any] | None]) -> dict[str, Any] |
 
 
 def execution_problem(routed: Sequence[str], executed: dict[str, Any] | None) -> str | None:
-    """Why a chunk that exited 0 still did not verify the files it claims."""
+    """Why a chunk that exited 0 still did not verify every file it claims."""
     if not isinstance(executed, dict):
         return (
-            "pytest wrote no JUnit report, so which tests actually ran cannot be "
-            "checked; refusing to book this chunk as passed"
+            "pytest wrote no readable JUnit report, so which tests actually ran cannot "
+            "be checked; refusing to book this chunk as passed"
         )
+    if not routed:
+        return "the chunk claims no test file, so there was nothing to verify"
     counts = executed.get("files") or {}
+    if not isinstance(counts, dict):
+        return "the JUnit report has no per-file counts; refusing to book a pass"
+    failed = int(executed.get("failed") or 0)
+    if failed:
+        return f"the JUnit report records {failed} failed test(s); a failing run cannot pass"
     missing = sorted(name for name in routed if name not in counts)
     if missing:
         return (
@@ -105,21 +108,24 @@ def execution_problem(routed: Sequence[str], executed: dict[str, Any] | None) ->
             + ", ".join(missing)
             + " (a file that contributes nothing to the run is not verified by it)"
         )
-    if not executed.get("passed"):
+    unproven = []
+    for name in routed:
+        row = counts.get(name)
+        if not isinstance(row, dict) or int(row.get("passed") or 0) <= 0:
+            unproven.append(name)
+    if unproven:
+        details = []
+        for name in unproven:
+            row = counts.get(name) if isinstance(counts.get(name), dict) else {}
+            details.append(
+                f"{name} ({int(row.get('tests') or 0)} collected, "
+                f"{int(row.get('passed') or 0)} passed, "
+                f"{int(row.get('skipped') or 0)} skipped, "
+                f"{int(row.get('failed') or 0)} failed)"
+            )
         return (
-            f"no test executed: {executed.get('tests', 0)} collected, "
-            f"{executed.get('skipped', 0)} skipped, {executed.get('failed', 0)} failed; "
-            "a chunk where every test skips or xfails verified nothing"
+            "claimed file(s) did not execute a passing test: "
+            + "; ".join(details)
+            + "; a file whose tests all skip or xfail is not verified by the run"
         )
     return None
-
-
-def unrecorded_files(files: Sequence[str], commands: Sequence[dict[str, Any]]) -> list[str]:
-    """Claimed files that no recorded argv names.
-
-    A command with no ``argv`` names nothing and therefore backs nothing, which is
-    the point: a receipt must be able to show the command that covered each file it
-    claims, not merely a status field.
-    """
-    named = {token for command in commands for token in (command.get("argv") or [])}
-    return sorted(name for name in files if name not in named)

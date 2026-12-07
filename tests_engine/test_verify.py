@@ -46,7 +46,6 @@ def _part(name: str, status: str = "passed", **extra: object) -> dict:
         "commit": "a" * 40,
         "ref": "main",
         "dirty": False,
-        "dirty_observed": True,
         "duration_s": 1.5,
         "budget_s": 60,
         "files": [],
@@ -55,25 +54,19 @@ def _part(name: str, status: str = "passed", **extra: object) -> dict:
         ],
     }
     payload.update(extra)
-    files = payload.get("files") or []
-    if payload.get("status") == "passed" and files and "executed" not in extra:
-        payload["executed"] = {
-            "tests": len(files),
-            "passed": len(files),
-            "skipped": 0,
-            "failed": 0,
-            "files": {
-                name: {"tests": 1, "passed": 1, "skipped": 0, "failed": 0}
-                for name in files
-            },
-        }
     return payload
 
 
-def _chunks(*specs: tuple[str, bool]) -> tuple[verify.Chunk, ...]:
+def _chunks(*specs: tuple[str, bool] | tuple[str, bool, str]) -> tuple[verify.Chunk, ...]:
     return tuple(
-        verify.Chunk(name=name, description=name, timeout_s=60, optional=optional, kind="commands")
-        for name, optional in specs
+        verify.Chunk(
+            name=spec[0],
+            description=spec[0],
+            timeout_s=60,
+            optional=spec[1],
+            kind=spec[2] if len(spec) == 3 else "commands",
+        )
+        for spec in specs
     )
 
 
@@ -299,7 +292,7 @@ def test_a_pytest_chunk_without_a_junit_report_fails(tmp_path, monkeypatch):
     )
     assert receipt["status"] == "failed"
     assert receipt["exit_code"] == 1
-    assert "no JUnit report" in receipt["failure_reason"]
+    assert "no readable JUnit report" in receipt["failure_reason"]
 
 
 def test_a_pytest_chunk_where_every_test_skips_fails(tmp_path, monkeypatch):
@@ -325,7 +318,7 @@ def test_a_pytest_chunk_where_every_test_skips_fails(tmp_path, monkeypatch):
     )
     assert receipt["status"] == "failed"
     assert receipt["exit_code"] == 1
-    assert "no test executed" in receipt["failure_reason"]
+    assert "did not execute a passing test" in receipt["failure_reason"]
 
 
 def test_pytest_commands_keep_separate_junit_reports(tmp_path, monkeypatch):
@@ -394,6 +387,17 @@ def test_read_receipt_names_a_truncated_file(tmp_path):
     )
 
 
+def test_read_receipt_names_invalid_utf8(tmp_path):
+    chunks = _chunks(("probe", False),)
+    (tmp_path / "receipt-probe.json").write_bytes(b"\xff\xfe")
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "receipt-probe.json is not valid JSON" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
+
+
 def test_git_state_records_the_checked_out_commit():
     state = verify.git_state(ROOT)
     assert state["commit"] and len(state["commit"]) == 40
@@ -413,7 +417,6 @@ def test_git_state_reports_unknown_when_status_fails(monkeypatch):
     state = verify.git_state(ROOT)
     assert state["commit"] == "a" * 40
     assert state["dirty"] is None
-    assert state["dirty_observed"] is False
 
 
 # ---------------------------------------------------------------------- assembly
@@ -564,7 +567,8 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
     assert any(
-        "records no command" in problem for problem in assembled["verdict"]["problems"]
+        "no command ran and exited 0" in problem
+        for problem in assembled["verdict"]["problems"]
     )
 
     # A recorded command that never ran is not evidence either.
@@ -591,10 +595,10 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
     assert any(
-        "produced output" in problem for problem in assembled["verdict"]["problems"]
+        "without output" in problem for problem in assembled["verdict"]["problems"]
     )
 
-    # One command that ran, passed and produced output is enough.
+    # A command chunk with claimed files needs a command, not JUnit evidence.
     verify.write_receipt(
         tmp_path / "receipt-a.json",
         _part(
@@ -607,8 +611,32 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
     assert code == 0
 
 
+def test_a_command_chunk_with_claimed_files_assembles(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-command-files",
+        description="",
+        timeout_s=60,
+        kind="commands",
+        commands=(verify.Command("probe", (verify.PYTHON, "-c", "print('ok')")),),
+    )
+    receipts = tmp_path / "receipts"
+    receipt = verify.run_chunk(
+        chunk,
+        ROOT,
+        receipts,
+        echo=False,
+        files=["tests_engine/test_verify.py"],
+    )
+    assert receipt["status"] == "passed"
+    assert receipt["files"] == ["tests_engine/test_verify.py"]
+    code, _ = verify.assemble(
+        receipts, None, chunks=(chunk,), require_commit=False
+    )
+    assert code == 0
+
+
 def test_assemble_refuses_a_pytest_pass_without_execution_evidence(tmp_path):
-    chunks = _chunks(("a", False),)
+    chunks = _chunks(("a", False, "pytest"),)
     verify.write_receipt(
         tmp_path / "receipt-a.json",
         _part(
@@ -621,17 +649,56 @@ def test_assemble_refuses_a_pytest_pass_without_execution_evidence(tmp_path):
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
     assert any(
-        "no JUnit report" in problem for problem in assembled["verdict"]["problems"]
+        "no readable JUnit report" in problem for problem in assembled["verdict"]["problems"]
     )
 
 
-def test_assemble_refuses_unobserved_cleanliness(tmp_path):
+def test_assemble_refuses_a_pytest_chunk_without_files(tmp_path):
+    chunks = _chunks(("a", False, "pytest"),)
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part(
+            "a",
+            files=[],
+            commands=[{"status": "passed", "exit_code": 0, "output_lines": 5}],
+        ),
+    )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "pytest chunk but claims no test files" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_refuses_a_passed_receipt_with_a_failed_command(tmp_path):
     chunks = _chunks(("a", False),)
     verify.write_receipt(
         tmp_path / "receipt-a.json",
-        _part("a", dirty=None, dirty_observed=False),
+        _part(
+            "a",
+            commands=[
+                {"label": "ok", "status": "passed", "exit_code": 0, "output_lines": 1},
+                {"label": "bad", "status": "failed", "exit_code": 1, "output_lines": 1},
+            ],
+        ),
     )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "did not run and pass" in problem and "bad" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_labels_unobserved_cleanliness_and_refuses_it_in_ci(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(tmp_path / "receipt-a.json", _part("a", dirty=None))
     code, assembled = verify.assemble(tmp_path, None, chunks=chunks, require_commit=False)
+    assert code == 0
+    assert assembled["dirty"] is None
+    assert assembled["unknown_dirty_chunks"] == ["a"]
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks, require_commit=True)
     assert code == 1
     assert any(
         "could not observe working-tree cleanliness" in problem

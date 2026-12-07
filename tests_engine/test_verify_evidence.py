@@ -25,7 +25,7 @@ CLASS_SCOPED = """<?xml version="1.0" encoding="utf-8"?><testsuites>
 
 
 def _write(tmp_path: Path, text: str) -> Path:
-    path = tmp_path / evidence.JUNIT_NAME
+    path = tmp_path / "junit.xml"
     path.write_text(text, encoding="utf-8")
     return path
 
@@ -118,8 +118,42 @@ def test_a_chunk_where_every_test_skips_is_a_problem():
     }
     problem = evidence.execution_problem(["tests_engine/test_skips.py"], executed)
     assert problem is not None
-    assert "no test executed" in problem
+    assert "did not execute a passing test" in problem
     assert "2 skipped" in problem
+
+
+def test_a_skipped_file_is_a_problem_even_when_a_sibling_passed():
+    executed = {
+        "tests": 2,
+        "passed": 1,
+        "skipped": 1,
+        "failed": 0,
+        "files": {
+            "tests_engine/test_runs.py": {"tests": 1, "passed": 1, "skipped": 0, "failed": 0},
+            "tests_engine/test_skips.py": {"tests": 1, "passed": 0, "skipped": 1, "failed": 0},
+        },
+    }
+    problem = evidence.execution_problem(
+        ["tests_engine/test_runs.py", "tests_engine/test_skips.py"], executed
+    )
+    assert problem is not None
+    assert "tests_engine/test_skips.py" in problem
+    assert "0 passed" in problem
+
+
+def test_a_report_with_a_failed_test_is_a_problem():
+    executed = {
+        "tests": 2,
+        "passed": 1,
+        "skipped": 0,
+        "failed": 1,
+        "files": {
+            "tests_engine/test_runs.py": {"tests": 2, "passed": 1, "skipped": 0, "failed": 1}
+        },
+    }
+    problem = evidence.execution_problem(["tests_engine/test_runs.py"], executed)
+    assert problem is not None
+    assert "1 failed" in problem
 
 
 def test_a_chunk_that_really_ran_has_no_problem():
@@ -136,13 +170,3 @@ def test_a_chunk_that_really_ran_has_no_problem():
 def test_a_missing_report_refuses_to_book_a_pass():
     problem = evidence.execution_problem(["tests_engine/test_runs.py"], None)
     assert problem is not None and "JUnit report" in problem
-
-
-def test_a_command_must_name_every_claimed_file():
-    files = ["tests_engine/test_a.py", "tests_engine/test_b.py"]
-    partial = [{"argv": ["python", "-m", "pytest", "tests_engine/test_a.py"]}]
-    assert evidence.unrecorded_files(files, partial) == ["tests_engine/test_b.py"]
-    complete = [{"argv": ["python", "-m", "pytest", *files]}]
-    assert evidence.unrecorded_files(files, complete) == []
-    # A command with no argv names nothing, so it backs nothing.
-    assert evidence.unrecorded_files(files, [{"status": "passed"}]) == sorted(files)

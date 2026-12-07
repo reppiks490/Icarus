@@ -503,19 +503,18 @@ def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(body)
-            handle.flush()
-            os.fsync(handle.fileno())
+        # os.replace is atomic on the same filesystem, which is the guarantee a
+        # killed runner needs: the old receipt or the new one, never a partial file.
         os.replace(temp_path, path)
     finally:
-        if temp_path.exists():
-            temp_path.unlink()
+        temp_path.unlink(missing_ok=True)
     return payload
 
 
 def read_receipt(path: Path) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"{path.name} is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):
         # A list or a scalar would otherwise crash the assembly with an AttributeError
@@ -553,7 +552,6 @@ def git_state(root: Path) -> dict[str, Any]:
         "commit": commit,
         "ref": None if ref in (None, "HEAD") else ref,
         "dirty": None if status is None else bool(status),
-        "dirty_observed": status is not None,
         "github_sha": os.environ.get("GITHUB_SHA") or None,
     }
 
@@ -744,17 +742,19 @@ def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
 
 
 def _command_evidence_problem(commands: Sequence[dict[str, Any]]) -> str | None:
-    """Why a command chunk that exited 0 still produced no evidence."""
-    ran = [
-        command
+    """Why a chunk that exited 0 still produced no command evidence."""
+    bad = [
+        str(command.get("label") or "?")
         for command in commands
-        if command.get("status") == "passed" and command.get("exit_code") == 0
+        if command.get("status") != "passed" or command.get("exit_code") != 0
     ]
-    if not ran:
+    if bad:
+        return "command(s) did not run and pass: " + ", ".join(bad)
+    if not commands:
         return "no command ran and exited 0, so nothing was verified"
     silent = [
         str(command.get("label") or "?")
-        for command in ran
+        for command in commands
         if int(command.get("output_lines") or 0) <= 0
     ]
     if silent:
@@ -788,7 +788,6 @@ def run_chunk(
         "commit": state["commit"],
         "ref": state["ref"],
         "dirty": state["dirty"],
-        "dirty_observed": state["dirty_observed"],
         "github_sha": state["github_sha"],
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -959,6 +958,7 @@ def assemble(
     if require_commit is None:
         require_commit = os.environ.get("GITHUB_ACTIONS") == "true"
     expected = [chunk.name for chunk in chunks]
+    kinds = {chunk.name: chunk.kind for chunk in chunks}
     optional = {chunk.name for chunk in chunks if chunk.optional_today(today)}
     parts: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
@@ -986,31 +986,17 @@ def assemble(
         if part.get("status") == "skipped" and not part.get("skip_reason"):
             problems.append(f"chunk {name!r} skipped without a reason")
         if part.get("status") == "passed":
-            passed_commands = [
-                command
-                for command in part.get("commands") or []
-                if command.get("status") == "passed" and command.get("exit_code") == 0
-            ]
-            if not passed_commands:
-                problems.append(
-                    f"chunk {name!r} claims a pass but records no command "
-                    "that ran and exited 0"
-                )
-            else:
-                silent = [
-                    str(command.get("label") or "?")
-                    for command in passed_commands
-                    if int(command.get("output_lines") or 0) <= 0
-                ]
-                if silent:
-                    problems.append(
-                        f"chunk {name!r} records command(s) that exited 0 but produced output of zero lines: "
-                        + ", ".join(silent)
-                    )
-            if part.get("files"):
-                problem = evidence.execution_problem(part["files"], part.get("executed"))
-                if problem:
-                    problems.append(f"chunk {name!r} claims {len(part['files'])} file(s): {problem}")
+            command_problem = _command_evidence_problem(part.get("commands") or [])
+            if command_problem:
+                problems.append(f"chunk {name!r}: {command_problem}")
+            if kinds.get(name) == "pytest":
+                files = part.get("files") or []
+                if not files:
+                    problems.append(f"chunk {name!r} is a pytest chunk but claims no test files")
+                else:
+                    problem = evidence.execution_problem(files, part.get("executed"))
+                    if problem:
+                        problems.append(f"chunk {name!r} claims {len(files)} file(s): {problem}")
         if require_commit and part.get("dirty"):
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):
@@ -1040,11 +1026,12 @@ def assemble(
         for name, part in parts.items()
         if part.get("status") == "passed" and part.get("dirty") is None
     )
-    for name in unknown_dirty:
-        problems.append(
-            f"chunk {name!r} could not observe working-tree cleanliness, "
-            "so it cannot attest a clean checkout"
-        )
+    if require_commit:
+        for name in unknown_dirty:
+            problems.append(
+                f"chunk {name!r} could not observe working-tree cleanliness, "
+                "so it cannot attest a clean checkout"
+            )
 
     failed = [
         name
