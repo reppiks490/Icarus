@@ -792,7 +792,15 @@ def test_selected_chart_reads_remain_serial_for_exclusive_workspace_reader(works
 
 
 def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(workspace_http):
-    with common_page(workspace_http,'main') as (page,base):
+    # Periodic work stays paused so the chart this test holds is the only NQ chart
+    # in flight: the page also runs refreshCharts() every 8s, and loadChart() makes
+    # a later sequence supersede an older request, so on an unpaused page the
+    # deadline message could be rendered by a request this test did not start.
+    # Status polling is re-armed below faster than its 3s production cadence so
+    # several automatic updates still land inside the deadline window. The harness
+    # installs that poll; the page's own status scheduling is covered by
+    # test_main_real_status_deadline_expires_then_automatic_poll_recovers.
+    with common_page(workspace_http,'main',pause_periodic=True) as (page,base):
         page.wait_for_function('()=>!statusRefreshes&&!statusPollBusy&&!chartRefreshInFlight')
         _full_main(page)
         data=page.evaluate('last')
@@ -802,9 +810,11 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
         def status(route):
             statuses.append(True)
             route.fulfill(status=200,content_type='application/json',body=json.dumps(data))
+        nq_started=[]
         def chart_response(route):
             symbol=route.request.url.split('/api/chart/',1)[1].split('?',1)[0]
             if symbol=='NQ' and hold_nq[0]:
+                nq_started.append(time.monotonic())
                 return  # The real client deadline must expire this chart only.
             route.fulfill(status=200,content_type='application/json',body=json.dumps({**chart,'symbol':symbol}))
         page.route(base+'/status/public',status)
@@ -812,21 +822,36 @@ def test_main_automatic_status_survives_a_chart_deadline_and_chart_recovers(work
         page.evaluate("""()=>{
           window.flowLostStatus=false;
           window.flowMonitor=setInterval(()=>{if(!last)flowLostStatus=true;},100);
-          void refreshCharts();
+          window.statusMonitor=setInterval(pollStatus,1000);
+          // Start the held chart directly: the client deadline begins when this
+          // request is sent, and the 35-chart batch scheduler can delay that start
+          // by seconds under host load. Recovery below still uses refreshCharts().
+          void loadChart('NQ',80,document.querySelector('#ch-NQ'),{height:170});
         }""")
         try:
-            page.wait_for_function("()=>document.querySelector('#ch-NQ')?.textContent.includes('Request deadline exceeded')",timeout=14000)
+            # Anchor the observation window to the actual request, not to the batch
+            # that issues it; otherwise a queued start consumes the deadline budget.
+            issued=time.monotonic()+15000
+            while not nq_started:
+                assert time.monotonic()<issued, 'the held NQ chart request was never issued'
+                page.wait_for_timeout(20)
+            started=nq_started[0]
+            page.wait_for_function("()=>document.querySelector('#ch-NQ')?.textContent.includes('Request deadline exceeded')",timeout=30000,polling=100)
+            # The client deadline is 10s. Bound the latency actually observed after
+            # the request started (5s of slack for renderer scheduling under load) so
+            # a regression that delays deadline handling cannot pass on a generous wait.
+            elapsed=time.monotonic()-started
+            assert elapsed<=15, 'chart deadline took %.1fs after the request started' % elapsed
             state=page.evaluate('()=>({lost:flowLostStatus,count:last?.assets.length,age:Date.now()-lastStatusAt})')
             assert not state['lost'] and state.get('count')==35 and state['age']<4000, state
             assert len(statuses)>=3, statuses
             hold_nq[0]=False
-            page.wait_for_function('()=>!chartRefreshInFlight')
             page.evaluate('async()=>{await refreshCharts();}')
             assert page.locator('#ch-NQ svg').count()==1
             assert page.evaluate('!flowLostStatus&&last?.assets.length===35')
             assert not page.icarus_errors
         finally:
-            page.evaluate('clearInterval(flowMonitor)')
+            page.evaluate('()=>{clearInterval(flowMonitor);clearInterval(statusMonitor);}')
 
 
 # Collected by the existing required hosted Chromium step.
