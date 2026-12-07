@@ -86,3 +86,28 @@ def test_memory_measurement_without_optional_psutil(monkeypatch):
         return original(name,*args,**kwargs)
     monkeypatch.setattr(builtins,'__import__',no_psutil)
     assert type(available_ram()) is int and available_ram()>=0
+
+
+def test_memory_measurement_degrades_when_cgroup_stat_is_denied(monkeypatch):
+    import sys
+    from pathlib import Path
+    from icarus_engine.umbra_lab.agent_lab import available_ram
+    if sys.platform!='linux': pytest.skip('cgroup fallback is Linux-only')
+    root='/sys/fs/cgroup'; scope=root+'/fb-denied-scope'
+    is_file, is_dir, read_text=Path.is_file, Path.is_dir, Path.read_text
+    denied=[]
+    def fake_is_file(self):
+        return True if str(self)==root+'/cgroup.controllers' else is_file(self)
+    def fake_read_text(self, encoding=None, errors=None):
+        if str(self)=='/proc/meminfo': return 'MemTotal: 8000000 kB\nMemAvailable: 4000000 kB\n'
+        if str(self)=='/proc/self/cgroup': return '0::/fb-denied-scope\n'
+        return read_text(self, encoding=encoding, errors=errors)
+    def denying_is_dir(self):
+        if str(self)==scope:
+            denied.append(str(self)); raise PermissionError(13,'Permission denied',str(self))
+        return is_dir(self)
+    monkeypatch.setattr(Path,'is_file',fake_is_file)
+    monkeypatch.setattr(Path,'read_text',fake_read_text)
+    monkeypatch.setattr(Path,'is_dir',denying_is_dir)
+    assert available_ram()==4000000*1024
+    assert denied==[scope], 'fallback not exercised: the cgroup stat never raised'

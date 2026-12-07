@@ -118,18 +118,29 @@ def available_ram():
     if len(fields)!=1 or len(fields[0])!=3 or fields[0][2]!='kB': raise ValueError('invalid memory telemetry')
     n=int(fields[0][1])*1024
     root=Path('/sys/fs/cgroup').resolve()
-    if (root/'cgroup.controllers').is_file():
+    try:
+        has_controllers=(root/'cgroup.controllers').is_file()
+    except OSError:
+        has_controllers=False
+    if has_controllers:
         groups=[line[3:] for line in Path('/proc/self/cgroup').read_text(encoding='utf-8').splitlines() if line.startswith('0::')]
         if len(groups)!=1: raise ValueError('invalid unified cgroup identity')
-        group=(root/groups[0].lstrip('/')).resolve()
-        if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
-        while True:
-            cap=group/'memory.max'; used=group/'memory.current'
-            if cap.is_file():
-                limit=cap.read_text(encoding='utf-8').strip()
-                if limit!='max': n=min(n,max(0,int(limit)-int(used.read_text(encoding='utf-8').strip())))
-            if group==root: break
-            group=group.parent
+        try:
+            group=(root/groups[0].lstrip('/')).resolve()
+            if not group.is_relative_to(root) or not group.is_dir(): raise ValueError('unresolved cgroup')
+            while True:
+                cap=group/'memory.max'; used=group/'memory.current'
+                if cap.is_file():
+                    limit=cap.read_text(encoding='utf-8').strip()
+                    if limit!='max': n=min(n,max(0,int(limit)-int(used.read_text(encoding='utf-8').strip())))
+                if group==root: break
+                group=group.parent
+        except OSError:
+            # Sandboxes routinely make /sys/fs/cgroup/<scope> unreadable (PermissionError
+            # on stat is normal inside a container), and the cgroup cap is only an
+            # optimisation on top of MemAvailable.  Telemetry degrades to the
+            # /proc/meminfo figure instead of taking the wave scheduler down with it.
+            pass
     if type(n) is not int or n<0: raise ValueError('invalid physical memory')
     return n
 
