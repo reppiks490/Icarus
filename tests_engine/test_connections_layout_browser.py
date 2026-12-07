@@ -131,10 +131,13 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "not an mffu or ninjatrader login" in owner_token_label
             addon_href = page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href")
             installer_href = page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href")
-            assert "/54f7921143fb56406c5a66a985856941ffa0e2f7/integration/mffu-ninjatrader/" in addon_href
+            assert "/0d54d4a5cc2f223b5c565a48131e28ac28b96a86/integration/mffu-ninjatrader/" in addon_href
             assert addon_href.endswith("/IcarusMffuBridge.cs")
-            assert "/54f7921143fb56406c5a66a985856941ffa0e2f7/integration/mffu-ninjatrader/" in installer_href
+            assert "/0d54d4a5cc2f223b5c565a48131e28ac28b96a86/integration/mffu-ninjatrader/" in installer_href
             assert installer_href.endswith("/Install-IcarusMffuBridge.ps1")
+            guide_href = page.get_by_role("link", name="View complete owner setup instructions").get_attribute("href")
+            assert "/0d54d4a5cc2f223b5c565a48131e28ac28b96a86/integration/mffu-ninjatrader/" in guide_href
+            assert guide_href.endswith("/README.md")
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
             page.locator('[name="size"]').select_option("50000")
