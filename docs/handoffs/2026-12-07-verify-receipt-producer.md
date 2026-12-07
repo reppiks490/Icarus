@@ -64,25 +64,31 @@ python -m pytest tests_engine/test_verify.py tests_engine/test_verify_evidence.p
 ```
 
 The workflow file itself was read line by line and its contract asserted by the
-new tests. `--list-chunks`, `--coverage-audit` and `--github-matrix` are the exact
-commands the `plan` job runs, and they exit 0 here.
+new tests. `--coverage-audit` and `--github-matrix` are the exact commands the
+`plan` job runs, and they exit 0 here.
+
+The new producer test was also falsified once, so it is not vacuous: renaming the
+aggregate job's `name:` to `verify-receipt-renamed` makes it fail with
+`assert [] == [('verify.yml', 'verify-receipt')]`, and restoring the file makes it
+pass again. A rename can therefore no longer retire the required check silently.
 
 ### What the local run cannot prove, and one local red
 
-`python -m icarus_engine.verify --chunk handoffs` exits 1 in this cloud clone:
+In a clone holding only `main`'s history, `python -m icarus_engine.verify --chunk
+handoffs` exits 1:
 
 ```text
 docs/agent-handoffs/2026-12-04-restart-safety-hardening.md:145 cites 5eed0659..., which is not an object in this repository
 == handoffs: failed - 0.3s
 ```
 
-That is a clone artifact, not a main-branch failure: this checkout only contained
-`main`'s history, while the doc legitimately cites PR #485's draft head, which is
-the tip of the live branch `codex/icarus-cloud-readiness-20261026`. CI checks out
-with `fetch-depth: 0`, which fetches `+refs/heads/*` and tags, so every head's
-commits are present and the chunk can resolve them. All the other cited commits
-in `docs/agent-handoffs/` resolve as soon as the two `codebuff/*` branches are
-fetched, which is what the CI checkout does.
+That is a clone artifact, not a main-branch failure. The doc cites PR #485's
+draft head, which is the tip of the live branch
+`codex/icarus-cloud-readiness-20261026`. After fetching that branch here,
+`python -m icarus_engine.verify --verify-docs` exits 0 with "11 commit claim(s)
+checked in 1 path(s)", and the same holds for the two `codebuff/*` branches cited
+by the other handoff. CI checks out with `fetch-depth: 0`, which fetches
+`+refs/heads/*` and tags, so a CI checkout contains the same refs.
 
 Consequence for the owner, not fixed here because those handoffs belong to other
 workstreams: **a handoff that cites a commit reachable only from a branch keeps
@@ -126,6 +132,6 @@ aggregate.
 - The state of branch protection. It is repository administration, not code; it
   was not read (no credentials) and not modified. The check name is asserted
   against `verify.yml`, not against the live protection object.
-- That the `handoffs` chunk passes in CI. It fails locally only for the unfetched
-  reference described above; that the CI checkout fetches that reference is an
-  inference from `fetch-depth: 0`, not an observation.
+- That the `handoffs` chunk passes in CI. With the cited branch fetched it passes
+  locally, but that the CI checkout fetches every head is an inference from
+  `fetch-depth: 0`, not an observation of a run.
