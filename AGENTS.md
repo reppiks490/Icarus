@@ -35,6 +35,6 @@ All AI units must consume relevant cross-repository specialist, provider, macro,
 
 ## Execution boundary
 
-**Live broker arming is disabled** by current owner direction. Research, replay, paper/shadow execution, adapters, validation, and UI may be built and tested, but do not arm live broker execution, bypass execution gates, or reinterpret paper connectivity as live authorization.
+**Conditional owner authorization:** broker arming may be enabled per prop firm only after that firm is fully integrated, accessible on a device owned by the account owner, account identity and fresh connectivity are verified, the exact program/stage/size/variant agreement and complete current rules are source-qualified, product and per-contract margin eligibility are enforced, and the actual order/cancel/position-reconciliation route passes end-to-end simulation and fail-closed tests. Keep each firm disarmed until every gate passes; the current MFFU NinjaTrader bridge is readback-only and does not pass the order-route or policy gates. Arm only the explicitly selected owner account after those gates; do not infer authority from credentials, a paper connection, a UI toggle, or another firm's qualification.
 
 A slow CI job is not a reason to go silent. Record the `WAITING` state in the central bus and continue useful non-conflicting work where possible.

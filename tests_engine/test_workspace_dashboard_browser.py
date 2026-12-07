@@ -840,3 +840,49 @@ from tests_engine.test_subsystem_connections_browser import (  # noqa: E402,F401
 from tests_engine.test_subsystem_connections_api import (  # noqa: E402,F401
     test_native_subsystems_page_renders_actual_cached_native_receipts,
 )
+
+
+@pytest.mark.parametrize("bridge_status,expected", [
+    ("CONNECTED_SIMULATED", "My Funded Futures"),
+    ("DISCONNECTED_OR_STALE", "Firm · no fresh account connection"),
+])
+def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridge(workspace_http, bridge_status, expected):
+    with common_page(workspace_http, "main", pause_periodic=True) as (page, base):
+        account_data = {
+            "schema_version": "icarus.account-connections/1",
+            "dashboard_status": [],
+        }
+        bridge_data = {
+            "schema_version": "icarus.mffu-bridge-status/1",
+            "provider": "My Funded Futures",
+            "platform": "NinjaTrader Desktop",
+            "profile": {"program": "Rapid EOD 50K", "stage": "Evaluation", "size_usd": 50000},
+            "connection_status": bridge_status,
+            "account_identity_verified_by_firm": False,
+            "execution_authorized": False,
+            "armed": False,
+            "public_rule_preview": {
+                "limits": {
+                    "max_minis": 3, "max_micros": 30, "max_loss_usd": 2000,
+                    "daily_loss_usd": None, "tier1_news_allowed": True,
+                },
+            },
+        }
+        page.route(base + "/api/account-connections", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(account_data)))
+        page.route(base + "/api/mffu-bridge", lambda route: route.fulfill(
+            status=200, content_type="application/json", body=json.dumps(bridge_data)))
+        page.locator("#propfirmStatusRefresh").click()
+
+        page.wait_for_function(
+            "(expected)=>document.querySelector('#propfirmStatus').textContent.includes(expected)",
+            arg=expected,
+        )
+        visible = page.locator("#propfirmStatus").inner_text()
+        if bridge_status == "CONNECTED_SIMULATED":
+            assert "My Funded Futures" in visible
+            assert "inactive rule preview" in visible
+            assert "firm identity unverified" in visible
+            assert "orders blocked" in visible
+        else:
+            assert "My Funded Futures" not in visible

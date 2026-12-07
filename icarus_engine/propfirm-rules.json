@@ -454,13 +454,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -479,13 +485,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -507,13 +519,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -535,13 +553,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -561,23 +585,29 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
     {
       "id": "myfundedfutures-5",
       "firm": "My Funded Futures",
-      "program": "Studio #001",
+      "program": "Signature 10K",
       "status": "UNVERIFIED",
       "sources": [
-        "https://help.myfundedfutures.com/en/articles/17589665-studio-plans-a-comprehensive-guide"
+        "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide"
       ],
       "faq_coverage_complete": false,
       "unknown_clauses": [
@@ -585,24 +615,34 @@
         "Complete drawdown/high-water/fees, daily loss, contract/micro weights, sessions/news, consistency, payout and conduct policy"
       ],
       "unsupported_clauses": [
+        "Hyperprop account and order route not implemented",
         "All order operations",
-        "Verified free remote account readback"
+        "Verified account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced.",
+        "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
+        "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
     {
       "id": "myfundedfutures-6",
       "firm": "My Funded Futures",
-      "program": "Studio #002",
+      "program": "Signature 20K",
       "status": "UNVERIFIED",
       "sources": [
-        "https://help.myfundedfutures.com/en/articles/17589665-studio-plans-a-comprehensive-guide"
+        "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide"
       ],
       "faq_coverage_complete": false,
       "unknown_clauses": [
@@ -610,24 +650,34 @@
         "Complete drawdown/high-water/fees, daily loss, contract/micro weights, sessions/news, consistency, payout and conduct policy"
       ],
       "unsupported_clauses": [
+        "Hyperprop account and order route not implemented",
         "All order operations",
-        "Verified free remote account readback"
+        "Verified account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced.",
+        "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
+        "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
     {
       "id": "myfundedfutures-7",
       "firm": "My Funded Futures",
-      "program": "Studio #003",
+      "program": "Signature 5K",
       "status": "UNVERIFIED",
       "sources": [
-        "https://help.myfundedfutures.com/en/articles/17589665-studio-plans-a-comprehensive-guide"
+        "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide"
       ],
       "faq_coverage_complete": false,
       "unknown_clauses": [
@@ -635,14 +685,24 @@
         "Complete drawdown/high-water/fees, daily loss, contract/micro weights, sessions/news, consistency, payout and conduct policy"
       ],
       "unsupported_clauses": [
+        "Hyperprop account and order route not implemented",
         "All order operations",
-        "Verified free remote account readback"
+        "Verified account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced.",
+        "Former Studio #001/#002/#003 plans are now named Signature 10K/20K/5K, respectively.",
+        "Signature plans use Hyperprop only; this NinjaTrader Desktop connector does not support their platform route.",
+        "All Signature plan risk values remain blocked from execution pending account-specific agreement and end-to-end verification."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Current Signature plans use Hyperprop only. The NinjaTrader connector cannot connect this plan. No execution is authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -663,13 +723,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -688,13 +754,19 @@
       ],
       "unsupported_clauses": [
         "All order operations",
-        "Verified free remote account readback"
+        "Verified free remote account readback",
+        "ICARUS order submission and order lifecycle are not implemented or end-to-end tested",
+        "Account-specific firm identity, dated agreement, margin and permitted-instrument readback are not verified"
       ],
       "confirmed_source_clauses": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
-      "explanation": "Free local account inventory only. Studio #003 effective October14,2026; allocation availability is limited. Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records.",
+      "explanation": "Public source-based parameters are displayed for reference only; the exact dated agreement and account terms remain unverified. No orders are authorized.",
       "new_intents_blocked": true,
       "execution_authorized": false
     },
@@ -1845,7 +1917,7 @@
       "id": "myfundedfutures",
       "name": "My Funded Futures",
       "local_integration_cost_usd": 0,
-      "integration_scope": "LOCAL_ACCOUNT_INVENTORY_ONLY",
+      "integration_scope": "NINJATRADER_DESKTOP_READBACK_NOT_QUALIFIED",
       "free_account_or_api_verified": false,
       "external_account_fees": "Firm evaluation, activation, data and API fees may apply; no purchase or enrollment performed",
       "connection_verified": false,
@@ -1869,7 +1941,8 @@
           ],
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
-          "new_intents_blocked": true
+          "new_intents_blocked": true,
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         },
         {
           "name": "Pro 50K One Day",
@@ -1886,7 +1959,8 @@
           ],
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
-          "new_intents_blocked": true
+          "new_intents_blocked": true,
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         },
         {
           "name": "Builder",
@@ -1911,9 +1985,10 @@
           "execution_authorized": false,
           "new_intents_blocked": true,
           "variants": [
-            "Default risk rules",
-            "50K add-on requires exact agreement"
-          ]
+            "Default MLL",
+            "Alternate MLL add-on: exact agreement required"
+          ],
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         },
         {
           "name": "Rapid",
@@ -1936,7 +2011,8 @@
           ],
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
-          "new_intents_blocked": true
+          "new_intents_blocked": true,
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         },
         {
           "name": "Rapid EOD",
@@ -1955,10 +2031,15 @@
           ],
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
-          "new_intents_blocked": true
+          "new_intents_blocked": true,
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION",
+          "variants": [
+            "Default: no Daily Loss Limit",
+            "Daily Loss Limit add-on: exact agreement required"
+          ]
         },
         {
-          "name": "Studio #001",
+          "name": "Signature 10K",
           "stages": [
             "Evaluation",
             "Sim Funded",
@@ -1968,19 +2049,18 @@
             10000
           ],
           "source_refs": [
-            "official-53e8752f111362d7"
+            "official-18543937"
           ],
-          "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
+          "rule_status": "UNVERIFIED_PLATFORM_UNSUPPORTED",
           "execution_authorized": false,
           "new_intents_blocked": true,
           "platform_restrictions": [
-            "Hyperprop only",
-            "Micros only during Evaluation and Sim Funded",
-            "Static maximum loss limit"
-          ]
+            "Hyperprop only; NinjaTrader Desktop bridge unavailable for this plan"
+          ],
+          "integration_route": "HYPERPROP_UNSUPPORTED"
         },
         {
-          "name": "Studio #002",
+          "name": "Signature 20K",
           "stages": [
             "Evaluation",
             "Sim Funded",
@@ -1990,19 +2070,18 @@
             20000
           ],
           "source_refs": [
-            "official-53e8752f111362d7"
+            "official-18543937"
           ],
-          "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
+          "rule_status": "UNVERIFIED_PLATFORM_UNSUPPORTED",
           "execution_authorized": false,
           "new_intents_blocked": true,
           "platform_restrictions": [
-            "Hyperprop only",
-            "Micros only during Evaluation and Sim Funded",
-            "Static maximum loss limit"
-          ]
+            "Hyperprop only; NinjaTrader Desktop bridge unavailable for this plan"
+          ],
+          "integration_route": "HYPERPROP_UNSUPPORTED"
         },
         {
-          "name": "Studio #003",
+          "name": "Signature 5K",
           "stages": [
             "Evaluation",
             "Sim Funded",
@@ -2012,16 +2091,15 @@
             5000
           ],
           "source_refs": [
-            "official-53e8752f111362d7"
+            "official-18543937"
           ],
-          "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
+          "rule_status": "UNVERIFIED_PLATFORM_UNSUPPORTED",
           "execution_authorized": false,
           "new_intents_blocked": true,
           "platform_restrictions": [
-            "Hyperprop only",
-            "Micros only during Evaluation and Sim Funded",
-            "Static maximum loss limit"
-          ]
+            "Hyperprop only; NinjaTrader Desktop bridge unavailable for this plan"
+          ],
+          "integration_route": "HYPERPROP_UNSUPPORTED"
         },
         {
           "name": "Flex (legacy)",
@@ -2042,7 +2120,8 @@
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
           "new_intents_blocked": true,
-          "availability": "LEGACY"
+          "availability": "LEGACY",
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         },
         {
           "name": "Builder25K no DLL (legacy)",
@@ -2060,13 +2139,18 @@
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
           "new_intents_blocked": true,
-          "availability": "LEGACY"
+          "availability": "LEGACY",
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
         }
       ],
       "automation_status": "NOT_VERIFIED",
       "confirmed_restrictions": [
-        "Studio #003 effective October14,2026; allocation availability is limited.",
-        "Legacy Flex25K/50K and legacy Builder25K no-DLL must retain their own dated rules; they are separate configurable legacy records."
+        "Account owner alone must trade and must use their own, unshared device.",
+        "Owner-configured automation is permitted only when it is not high-frequency and does not exploit simulated fills, slippage, tight brackets, illiquid periods or order placement to manipulate fills.",
+        "Copy-trading another trader and simultaneous long/short exposure in the same underlying are prohibited.",
+        "Tier 1 news rules vary by exact plan and stage; where restricted, no positions or orders may remain open from two minutes before through two minutes after the release.",
+        "As listed on the current instrument page, SI, HG, PL, NG and QG are temporarily restricted; MBT counts as a mini; micro metal contract caps depend on account size.",
+        "MFFU's listed general trading window is 6:00 PM to 4:10 PM Eastern; exact product sessions and the required close-out time must be enforced."
       ],
       "source_review": [
         {
@@ -2180,6 +2264,69 @@
           "final_url": "https://help.myfundedfutures.com/en/articles/15072271-flex-plan-50-000-a-comprehensive-guide",
           "retrieved_at_utc": "2026-10-18T15:15:36.734998+00:00",
           "html_sha256": "9871a64368b41d4195bc27480abcb8a7bd1984a525cd40259e2dd3e9e6433d64"
+        },
+        {
+          "id": "official-18543937",
+          "url": "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide",
+          "final_url": "https://help.myfundedfutures.com/en/articles/18543937-signature-plans-a-comprehensive-guide",
+          "retrieved_at_utc": "2026-12-03T16:00:00+00:00",
+          "coverage": "Current official Signature plans page read; account-specific agreements and Hyperprop order route not verified"
+        },
+        {
+          "id": "official-owner-only-device",
+          "url": "https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8230018-can-someone-else-trade-my-account",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Account owner must be sole trader; shared devices prohibited."
+        },
+        {
+          "id": "official-automated-conduct",
+          "url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Automation, HFT, simulated-fill, copy-trading and hedging policy read."
+        },
+        {
+          "id": "official-news-window",
+          "url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "retrieved_at_utc": "2026-12-03T18:01:15+00:00",
+          "coverage": "Two-minute news window and Tier 1 stage restrictions read."
+        },
+        {
+          "id": "official-current-ninjatrader-login",
+          "url": "https://help.myfundedfutures.com/en/articles/10082979-ninjatrader-login-instructions",
+          "final_url": "https://help.myfundedfutures.com/en/articles/10082979-ninjatrader-login-instructions",
+          "retrieved_at_utc": "2026-12-03",
+          "coverage": "MFFU credentials are entered in NinjaTrader Desktop; My NinjaTrader connection uses Simulation account type."
+        },
+        {
+          "id": "official-current-instrument-list",
+          "url": "https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list",
+          "final_url": "https://help.myfundedfutures.com/en/articles/9735811-futures-instrument-list",
+          "retrieved_at_utc": "2026-12-03",
+          "coverage": "Temporary product restrictions, market hours, MBT weighting and micro-metal limits reviewed."
+        },
+        {
+          "id": "official-current-cross-instrument",
+          "url": "https://help.myfundedfutures.com/en/articles/10244682-cross-instrument-policy",
+          "final_url": "https://help.myfundedfutures.com/en/articles/10244682-cross-instrument-policy",
+          "retrieved_at_utc": "2026-12-03",
+          "coverage": "Cross-instrument contract-equivalence and single-instrument order restrictions reviewed."
+        },
+        {
+          "id": "official-current-news-policy",
+          "url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8230009-news-trading-policy",
+          "retrieved_at_utc": "2026-12-03",
+          "coverage": "Tier 1 two-minute window and restricted funded plan stages reviewed."
+        },
+        {
+          "id": "official-current-conduct-policy",
+          "url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "final_url": "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
+          "retrieved_at_utc": "2026-12-03",
+          "coverage": "Automation, order management, simulated-fill, illiquid market, device, copy-trading and hedging rules reviewed."
         }
       ],
       "faq_coverage_complete": false,
@@ -2497,7 +2644,7 @@
         {
           "name": "Level Up v1",
           "stages": [
-            "Simulated Ladder Levels 1\u201310"
+            "Simulated Ladder Levels 1–10"
           ],
           "documented_sizes_usd": [
             50000
@@ -2517,7 +2664,7 @@
         {
           "name": "Level Up v2",
           "stages": [
-            "Simulated Ladder Levels 1\u201310"
+            "Simulated Ladder Levels 1–10"
           ],
           "documented_sizes_usd": [],
           "source_refs": [
