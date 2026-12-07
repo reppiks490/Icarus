@@ -45,6 +45,34 @@ def test_it_counts_what_ran_per_file(tmp_path):
     }
 
 
+def test_merging_reports_keeps_each_commands_files():
+    first = {
+        "tests": 1,
+        "passed": 1,
+        "skipped": 0,
+        "failed": 0,
+        "files": {
+            "tests_engine/test_a.py": {"tests": 1, "passed": 1, "skipped": 0, "failed": 0}
+        },
+    }
+    second = {
+        "tests": 2,
+        "passed": 1,
+        "skipped": 1,
+        "failed": 0,
+        "files": {
+            "tests_engine/test_b.py": {"tests": 2, "passed": 1, "skipped": 1, "failed": 0}
+        },
+    }
+    merged = evidence.merge_executed([first, None, second])
+    assert merged is not None
+    assert merged["tests"] == 3
+    assert merged["passed"] == 2
+    assert merged["skipped"] == 1
+    assert set(merged["files"]) == {"tests_engine/test_a.py", "tests_engine/test_b.py"}
+    assert evidence.merge_executed([None, None]) is None
+
+
 def test_a_class_scoped_case_lands_on_its_module(tmp_path):
     known = ["tests_engine/test_grouped.py"]
     executed = evidence.executed_from_junit(_write(tmp_path, CLASS_SCOPED), known)

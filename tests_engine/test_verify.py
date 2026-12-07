@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from datetime import date
 from pathlib import Path
+
+import pytest
 
 from icarus_engine import verify
 
@@ -42,11 +45,28 @@ def _part(name: str, status: str = "passed", **extra: object) -> dict:
         "exit_code": 0,
         "commit": "a" * 40,
         "ref": "main",
+        "dirty": False,
+        "dirty_observed": True,
         "duration_s": 1.5,
         "budget_s": 60,
         "files": [],
+        "commands": [
+            {"label": "probe", "status": "passed", "exit_code": 0, "output_lines": 1}
+        ],
     }
     payload.update(extra)
+    files = payload.get("files") or []
+    if payload.get("status") == "passed" and files and "executed" not in extra:
+        payload["executed"] = {
+            "tests": len(files),
+            "passed": len(files),
+            "skipped": 0,
+            "failed": 0,
+            "files": {
+                name: {"tests": 1, "passed": 1, "skipped": 0, "failed": 0}
+                for name in files
+            },
+        }
     return payload
 
 
@@ -206,11 +226,137 @@ def test_a_pytest_chunk_with_no_files_fails_instead_of_running_everything(tmp_pa
     assert "nothing to verify" in receipt["failure_reason"]
 
 
-def test_the_catch_all_chunk_runs_nothing_when_everything_is_claimed(tmp_path):
+def test_the_catch_all_chunk_fails_when_it_claims_nothing(tmp_path):
     chunk = verify.CHUNKS_BY_NAME[verify.CATCH_ALL]
     receipt = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False, files=[])
-    assert receipt["status"] == "passed"
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 1
     assert receipt["commands"] == []
+    assert "nothing to verify" in receipt["failure_reason"]
+
+
+def test_a_command_chunk_with_no_commands_fails(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-empty", description="", timeout_s=60, kind="commands", commands=()
+    )
+    receipt = verify.run_chunk(chunk, tmp_path, tmp_path / "r", echo=False)
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 1
+    assert "configured no command" in receipt["failure_reason"]
+
+
+def test_a_command_that_exits_zero_without_output_fails(tmp_path):
+    chunk = verify.Chunk(
+        name="probe-silent",
+        description="",
+        timeout_s=60,
+        kind="commands",
+        commands=(verify.Command("silent", (verify.PYTHON, "-c", "pass")),),
+    )
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 1
+    assert "without output" in receipt["failure_reason"]
+
+
+def test_a_budget_exhausted_chunk_is_not_a_zero_exit(tmp_path, monkeypatch):
+    chunk = verify.Chunk(
+        name="probe-budget",
+        description="",
+        timeout_s=0.1,
+        kind="commands",
+        commands=(
+            verify.Command("first", (verify.PYTHON, "-c", "pass")),
+            verify.Command("second", (verify.PYTHON, "-c", "print('second')")),
+        ),
+    )
+
+    def slow_execute(argv, cwd, timeout_s, echo=True):
+        time.sleep(0.2)
+        return verify.ExecResult(0, False, 0.2, "first output", "sha", 1)
+
+    monkeypatch.setattr(verify, "execute", slow_execute)
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False)
+    assert receipt["status"] == "timeout"
+    assert receipt["exit_code"] is None
+    assert [command["label"] for command in receipt["commands"]] == ["first", "second"]
+    assert receipt["commands"][1]["status"] == "skipped"
+
+
+def test_a_pytest_chunk_without_a_junit_report_fails(tmp_path, monkeypatch):
+    chunk = verify.Chunk(name="probe-pytest", description="", timeout_s=60, kind="pytest")
+
+    def passing_execute(argv, cwd, timeout_s, echo=True):
+        return verify.ExecResult(0, False, 0.01, "1 passed", "sha", 1)
+
+    monkeypatch.setattr(verify, "execute", passing_execute)
+    receipt = verify.run_chunk(
+        chunk,
+        ROOT,
+        tmp_path,
+        echo=False,
+        files=["tests_engine/test_verify.py"],
+    )
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 1
+    assert "no JUnit report" in receipt["failure_reason"]
+
+
+def test_a_pytest_chunk_where_every_test_skips_fails(tmp_path, monkeypatch):
+    chunk = verify.Chunk(name="probe-skips", description="", timeout_s=60, kind="pytest")
+
+    def skipping_execute(argv, cwd, timeout_s, echo=True):
+        report = next(arg.split("=", 1)[1] for arg in argv if arg.startswith("--junitxml="))
+        Path(report).write_text(
+            '<testsuites><testsuite tests="1">'
+            '<testcase classname="tests_engine.test_verify" name="test_x">'
+            "<skipped /></testcase></testsuite></testsuites>",
+            encoding="utf-8",
+        )
+        return verify.ExecResult(0, False, 0.01, "1 skipped", "sha", 1)
+
+    monkeypatch.setattr(verify, "execute", skipping_execute)
+    receipt = verify.run_chunk(
+        chunk,
+        ROOT,
+        tmp_path,
+        echo=False,
+        files=["tests_engine/test_verify.py"],
+    )
+    assert receipt["status"] == "failed"
+    assert receipt["exit_code"] == 1
+    assert "no test executed" in receipt["failure_reason"]
+
+
+def test_pytest_commands_keep_separate_junit_reports(tmp_path, monkeypatch):
+    class TwoCommands(verify.Chunk):
+        def test_commands(self, files):
+            return (
+                verify.Command("pytest-a", (verify.PYTHON, "-m", "pytest", files[0])),
+                verify.Command("pytest-b", (verify.PYTHON, "-m", "pytest", files[1])),
+            )
+
+    chunk = TwoCommands(name="probe-multi", description="", timeout_s=60, kind="pytest")
+    files = ["tests_engine/test_a.py", "tests_engine/test_b.py"]
+
+    def per_command_execute(argv, cwd, timeout_s, echo=True):
+        report = next((arg.split("=", 1)[1] for arg in argv if arg.startswith("--junitxml=")), None)
+        target = next((arg for arg in argv if arg.startswith("tests_engine/test_")), "")
+        if report:
+            module = target[:-3].replace("/", ".")
+            Path(report).write_text(
+                '<testsuites><testsuite tests="1">'
+                f'<testcase classname="{module}" name="test_ok" />'
+                "</testsuite></testsuites>",
+                encoding="utf-8",
+            )
+        return verify.ExecResult(0, False, 0.01, "1 passed", "sha", 1)
+
+    monkeypatch.setattr(verify, "execute", per_command_execute)
+    receipt = verify.run_chunk(chunk, ROOT, tmp_path, echo=False, files=files)
+    assert receipt["status"] == "passed"
+    assert set(receipt["executed"]["files"]) == set(files)
+    assert receipt["executed"]["passed"] == 2
 
 
 def test_receipt_digest_covers_content(tmp_path):
@@ -222,9 +368,52 @@ def test_receipt_digest_covers_content(tmp_path):
     assert verify.digest_of(stored) != stored["digest"]
 
 
+def test_write_receipt_keeps_the_previous_receipt_when_replace_fails(tmp_path, monkeypatch):
+    path = tmp_path / "receipt-probe.json"
+    verify.write_receipt(path, _part("probe"))
+    before = path.read_text(encoding="utf-8")
+
+    def fail_replace(src, dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(verify.os, "replace", fail_replace)
+    with pytest.raises(OSError):
+        verify.write_receipt(path, _part("probe", status="failed"))
+    assert path.read_text(encoding="utf-8") == before
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_read_receipt_names_a_truncated_file(tmp_path):
+    chunks = _chunks(("probe", False),)
+    (tmp_path / "receipt-probe.json").write_text('{"chunk": "probe"', encoding="utf-8")
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "receipt-probe.json is not valid JSON" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
+
+
 def test_git_state_records_the_checked_out_commit():
     state = verify.git_state(ROOT)
     assert state["commit"] and len(state["commit"]) == 40
+
+
+def test_git_state_reports_unknown_when_status_fails(monkeypatch):
+    def fake_git(root, *args):
+        if args[:2] == ("status", "--porcelain"):
+            return None
+        if args[:2] == ("rev-parse", "HEAD"):
+            return "a" * 40
+        if args[:2] == ("rev-parse", "--abbrev-ref"):
+            return "main"
+        return None
+
+    monkeypatch.setattr(verify, "_git", fake_git)
+    state = verify.git_state(ROOT)
+    assert state["commit"] == "a" * 40
+    assert state["dirty"] is None
+    assert state["dirty_observed"] is False
 
 
 # ---------------------------------------------------------------------- assembly
@@ -390,17 +579,64 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
     code, _ = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 1
 
-    # One command that ran and passed is enough.
+    # A command that exited 0 but printed nothing is not evidence.
     verify.write_receipt(
         tmp_path / "receipt-a.json",
         _part(
             "a",
             files=["tests_engine/test_apex_x.py"],
-            commands=[{"status": "passed", "exit_code": 0}],
+            commands=[{"status": "passed", "exit_code": 0, "output_lines": 0}],
+        ),
+    )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "produced output" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+    # One command that ran, passed and produced output is enough.
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part(
+            "a",
+            files=["tests_engine/test_apex_x.py"],
+            commands=[{"status": "passed", "exit_code": 0, "output_lines": 5}],
         ),
     )
     code, _ = verify.assemble(tmp_path, None, chunks=chunks)
     assert code == 0
+
+
+def test_assemble_refuses_a_pytest_pass_without_execution_evidence(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part(
+            "a",
+            files=["tests_engine/test_apex_x.py"],
+            commands=[{"status": "passed", "exit_code": 0, "output_lines": 5}],
+            executed=None,
+        ),
+    )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+    assert code == 1
+    assert any(
+        "no JUnit report" in problem for problem in assembled["verdict"]["problems"]
+    )
+
+
+def test_assemble_refuses_unobserved_cleanliness(tmp_path):
+    chunks = _chunks(("a", False),)
+    verify.write_receipt(
+        tmp_path / "receipt-a.json",
+        _part("a", dirty=None, dirty_observed=False),
+    )
+    code, assembled = verify.assemble(tmp_path, None, chunks=chunks, require_commit=False)
+    assert code == 1
+    assert any(
+        "could not observe working-tree cleanliness" in problem
+        for problem in assembled["verdict"]["problems"]
+    )
 
 
 def test_assemble_refuses_a_part_with_another_schema(tmp_path):

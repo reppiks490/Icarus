@@ -7,8 +7,8 @@ pytest already records what it did in its JUnit report, so the receipt is built
 from that report instead of from the exit status.
 
 This module is deliberately dependency-free and imports nothing from the runner:
-the gate must not be able to mask a failure it exists to report.  Nothing imports
-it yet; ``verify.py`` wires it in one small change at a time.
+the gate must not be able to mask a failure it exists to report.  ``verify.py``
+imports it to require execution evidence before booking a pytest chunk as passed.
 """
 from __future__ import annotations
 
@@ -59,6 +59,28 @@ def executed_from_junit(path: Path, known: Sequence[str]) -> dict[str, Any] | No
             row["failed"] += 1
         else:
             row["passed"] += 1
+    return {
+        "tests": sum(row["tests"] for row in files.values()),
+        "passed": sum(row["passed"] for row in files.values()),
+        "skipped": sum(row["skipped"] for row in files.values()),
+        "failed": sum(row["failed"] for row in files.values()),
+        "files": files,
+    }
+
+
+def merge_executed(reports: Sequence[dict[str, Any] | None]) -> dict[str, Any] | None:
+    """Merge per-command JUnit counts; a later report never replaces an earlier one."""
+    valid = [report for report in reports if isinstance(report, dict)]
+    if not valid:
+        return None
+    files: dict[str, dict[str, int]] = {}
+    for report in valid:
+        for name, row in (report.get("files") or {}).items():
+            if not isinstance(row, dict):
+                continue
+            target = files.setdefault(name, {"tests": 0, "passed": 0, "skipped": 0, "failed": 0})
+            for key in target:
+                target[key] += int(row.get(key) or 0)
     return {
         "tests": sum(row["tests"] for row in files.values()),
         "passed": sum(row["passed"] for row in files.values()),

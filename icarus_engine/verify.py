@@ -55,6 +55,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from . import verify_evidence as evidence
+
 SCHEMA = "icarus-verify/1"
 DEFAULT_RECEIPT_DIR = ".verify"
 DEFAULT_OUT_NAME = "verify-receipt.json"
@@ -492,13 +494,29 @@ def receipt_path(directory: Path, chunk: str) -> Path:
 def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
     payload = dict(payload)
     payload["digest"] = digest_of(payload)
+    body = json.dumps(payload, indent=2, sort_keys=True) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # Replace in one step: a killed runner must leave either the old receipt or the
+    # new one, never a truncated file that the next assembly has to guess about.
+    fd, temp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
     return payload
 
 
 def read_receipt(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name} is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):
         # A list or a scalar would otherwise crash the assembly with an AttributeError
         # instead of naming the file that is wrong.
@@ -527,14 +545,15 @@ def _git(root: Path, *args: str) -> str | None:
 
 
 def git_state(root: Path) -> dict[str, Any]:
-    """What was actually verified: the checked-out commit, never the event payload."""
+    """What was actually verified; cleanliness is None when git could not answer."""
     commit = _git(root, "rev-parse", "HEAD")
     ref = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
     status = _git(root, "status", "--porcelain")
     return {
         "commit": commit,
         "ref": None if ref in (None, "HEAD") else ref,
-        "dirty": bool(status),
+        "dirty": None if status is None else bool(status),
+        "dirty_observed": status is not None,
         "github_sha": os.environ.get("GITHUB_SHA") or None,
     }
 
@@ -724,6 +743,29 @@ def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
     return tuple(tmp_dir if part == TMP else sys.executable if part == PYTHON else part for part in argv)
 
 
+def _command_evidence_problem(commands: Sequence[dict[str, Any]]) -> str | None:
+    """Why a command chunk that exited 0 still produced no evidence."""
+    ran = [
+        command
+        for command in commands
+        if command.get("status") == "passed" and command.get("exit_code") == 0
+    ]
+    if not ran:
+        return "no command ran and exited 0, so nothing was verified"
+    silent = [
+        str(command.get("label") or "?")
+        for command in ran
+        if int(command.get("output_lines") or 0) <= 0
+    ]
+    if silent:
+        return (
+            "command(s) exited 0 without output: "
+            + ", ".join(silent)
+            + "; a silent exit code is not evidence"
+        )
+    return None
+
+
 def run_chunk(
     chunk: Chunk,
     root: Path,
@@ -746,6 +788,7 @@ def run_chunk(
         "commit": state["commit"],
         "ref": state["ref"],
         "dirty": state["dirty"],
+        "dirty_observed": state["dirty_observed"],
         "github_sha": state["github_sha"],
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -753,6 +796,7 @@ def run_chunk(
         "budget_s": chunk.timeout_s,
         "files": list(routed),
         "commands": [],
+        "executed": None,
         "status": "passed",
         "exit_code": 0,
         "duration_s": 0.0,
@@ -782,7 +826,7 @@ def run_chunk(
         )
         return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
 
-    if chunk.kind == "pytest" and not routed and chunk.name != CATCH_ALL:
+    if chunk.kind == "pytest" and not routed:
         payload.update(
             status="failed",
             exit_code=1,
@@ -795,17 +839,33 @@ def run_chunk(
         )
         return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
 
+    commands = chunk.test_commands(list(routed))
+    if not commands:
+        payload.update(
+            status="failed",
+            exit_code=1,
+            failure_reason=(
+                "chunk configured no command, so nothing was verified; "
+                "a chunk without a check cannot pass"
+            ),
+            finished_at=_now(),
+            duration_s=round(time.monotonic() - started_clock, 3),
+        )
+        return write_receipt(receipt_path(receipt_dir, chunk.name), payload)
+
     tmp_dir = tempfile.mkdtemp(prefix="icarus-verify-")
     payload["tmp_dir"] = tmp_dir
     deadline = started_clock + chunk.timeout_s
     failed = False
     timed_out = False
     exit_code = 0
+    executed_reports: list[dict[str, Any] | None] = []
     try:
-        for command in chunk.test_commands(list(routed)):
+        for index, command in enumerate(commands):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 timed_out = True
+                exit_code = None
                 payload["commands"].append(
                     {
                         "label": command.label,
@@ -818,8 +878,16 @@ def run_chunk(
                 )
                 failed = True
                 continue
-            argv = _substitute(command.argv, tmp_dir)
+            argv = list(_substitute(command.argv, tmp_dir))
+            report_path: Path | None = None
+            if chunk.kind == "pytest":
+                # One report per command: a second pytest command must never
+                # overwrite the first command's evidence.
+                report_path = Path(tmp_dir) / f"junit-{index}.xml"
+                argv.append(f"--junitxml={report_path}")
             result = execute(argv, root, remaining, echo=echo)
+            if report_path is not None:
+                executed_reports.append(evidence.executed_from_junit(report_path, routed))
             status = "passed"
             if result.timed_out:
                 status, timed_out, failed, exit_code = "timeout", True, True, None
@@ -842,6 +910,20 @@ def run_chunk(
                 break
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    executed = evidence.merge_executed(executed_reports) if chunk.kind == "pytest" else None
+    payload["executed"] = executed
+    if not failed and not timed_out:
+        if chunk.kind == "pytest":
+            problem = evidence.execution_problem(routed, executed)
+            if problem is None:
+                problem = _command_evidence_problem(payload["commands"])
+        else:
+            problem = _command_evidence_problem(payload["commands"])
+        if problem:
+            failed = True
+            exit_code = 1
+            payload["failure_reason"] = problem
 
     if timed_out:
         payload["status"] = "timeout"
@@ -903,17 +985,32 @@ def assemble(
             problems.append(f"chunk {name!r} says it passed but exited {part.get('exit_code')}")
         if part.get("status") == "skipped" and not part.get("skip_reason"):
             problems.append(f"chunk {name!r} skipped without a reason")
-        if part.get("status") == "passed" and part.get("files"):
-            ran = [
+        if part.get("status") == "passed":
+            passed_commands = [
                 command
                 for command in part.get("commands") or []
                 if command.get("status") == "passed" and command.get("exit_code") == 0
             ]
-            if not ran:
+            if not passed_commands:
                 problems.append(
-                    f"chunk {name!r} claims {len(part['files'])} file(s) but records no command "
-                    "that ran and passed"
+                    f"chunk {name!r} claims a pass but records no command "
+                    "that ran and exited 0"
                 )
+            else:
+                silent = [
+                    str(command.get("label") or "?")
+                    for command in passed_commands
+                    if int(command.get("output_lines") or 0) <= 0
+                ]
+                if silent:
+                    problems.append(
+                        f"chunk {name!r} records command(s) that exited 0 but produced output of zero lines: "
+                        + ", ".join(silent)
+                    )
+            if part.get("files"):
+                problem = evidence.execution_problem(part["files"], part.get("executed"))
+                if problem:
+                    problems.append(f"chunk {name!r} claims {len(part['files'])} file(s): {problem}")
         if require_commit and part.get("dirty"):
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):
@@ -937,7 +1034,17 @@ def assemble(
             "part receipts disagree on the commit: "
             f"{', '.join(sorted(commits))} and none for {', '.join(missing_commit)}"
         )
-    dirty = sorted(name for name, part in parts.items() if part.get("dirty"))
+    dirty = sorted(name for name, part in parts.items() if part.get("dirty") is True)
+    unknown_dirty = sorted(
+        name
+        for name, part in parts.items()
+        if part.get("status") == "passed" and part.get("dirty") is None
+    )
+    for name in unknown_dirty:
+        problems.append(
+            f"chunk {name!r} could not observe working-tree cleanliness, "
+            "so it cannot attest a clean checkout"
+        )
 
     failed = [
         name
@@ -957,8 +1064,9 @@ def assemble(
         "generated_at": _now(),
         "commit": next((part.get("commit") for part in parts.values() if part.get("commit")), None),
         "ref": next((part.get("ref") for part in parts.values() if part.get("ref")), None),
-        "dirty": bool(dirty),
+        "dirty": True if dirty else (None if unknown_dirty else False),
         "dirty_chunks": dirty,
+        "unknown_dirty_chunks": unknown_dirty,
         "python": platform.python_version(),
         "platform": platform.platform(),
         "chunks": [
@@ -1004,6 +1112,9 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
     ]
     if assembled.get("dirty"):
         lines.insert(4, "Uncommitted working tree: this verdict describes the checkout, not a commit.")
+        lines.insert(5, "")
+    elif assembled.get("dirty") is None and assembled.get("unknown_dirty_chunks"):
+        lines.insert(4, "Working-tree cleanliness was not observed: this verdict does not attest a clean checkout.")
         lines.insert(5, "")
     for row in assembled["chunks"]:
         duration = row.get("duration_s") or 0
