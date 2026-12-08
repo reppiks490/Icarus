@@ -842,11 +842,13 @@ from tests_engine.test_subsystem_connections_api import (  # noqa: E402,F401
 )
 
 
-@pytest.mark.parametrize("bridge_status,expected", [
-    ("CONNECTED_SIMULATED", "My Funded Futures"),
-    ("DISCONNECTED_OR_STALE", "Firm · no fresh account connection"),
+@pytest.mark.parametrize("bridge_status,age,expected", [
+    ("CONNECTED_SIMULATED", 0.1, "My Funded Futures"),
+    ("DISCONNECTED_OR_STALE", None, "Firm · no fresh account connection"),
+    ("CONNECTED_SIMULATED", 5.1, "Firm · no fresh account connection"),
+    ("CONNECTED_SIMULATED", None, "Firm · no fresh account connection"),
 ])
-def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridge(workspace_http, bridge_status, expected):
+def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridge(workspace_http, bridge_status, age, expected):
     with common_page(workspace_http, "main", pause_periodic=True) as (page, base):
         account_data = {
             "schema_version": "icarus.account-connections/1",
@@ -858,13 +860,14 @@ def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridg
             "platform": "NinjaTrader Desktop",
             "profile": {"program": "Rapid EOD 50K", "stage": "Evaluation", "size_usd": 50000},
             "connection_status": bridge_status,
+            "freshness_seconds": age,
             "account_identity_verified_by_firm": False,
             "execution_authorized": False,
             "armed": False,
             "public_rule_preview": {
                 "limits": {
                     "max_minis": 3, "max_micros": 30, "max_loss_usd": 2000,
-                    "daily_loss_usd": None, "tier1_news_allowed": True,
+                    "daily_loss_usd": None, "daily_loss_rule_status": "CONFLICTED", "tier1_news_allowed": True,
                 },
             },
         }
@@ -872,17 +875,66 @@ def test_primary_dashboard_reports_mffu_only_for_fresh_owner_authenticated_bridg
             status=200, content_type="application/json", body=json.dumps(account_data)))
         page.route(base + "/api/mffu-bridge", lambda route: route.fulfill(
             status=200, content_type="application/json", body=json.dumps(bridge_data)))
+        if expected == "My Funded Futures":
+            page.clock.install()
         page.locator("#propfirmStatusRefresh").click()
 
         page.wait_for_function(
             "(expected)=>document.querySelector('#propfirmStatus').textContent.includes(expected)",
-            arg=expected,
+            arg=expected, timeout=8000,
         )
         visible = page.locator("#propfirmStatus").inner_text()
-        if bridge_status == "CONNECTED_SIMULATED":
+        if expected == "My Funded Futures":
             assert "My Funded Futures" in visible
             assert "inactive rule preview" in visible
             assert "firm identity unverified" in visible
             assert "orders blocked" in visible
+            assert "conflicting official MFFU sources" in visible
+            assert "no daily loss limit published" not in visible
+            page.clock.fast_forward(6000)
+            assert "My Funded Futures" not in page.locator("#propfirmStatus").inner_text()
         else:
             assert "My Funded Futures" not in visible
+
+
+def test_cinema_rebinds_physical_pointer_after_dom_replacement():
+    from pathlib import Path
+    import os
+    import shutil
+    playwright = pytest.importorskip("playwright.sync_api")
+    source = Path(__file__).resolve().parents[1] / "icarus_engine" / "world-cinema.js"
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 800, "height": 600})
+            page.set_content("""<html data-motion="live" data-experience="cinematic" data-world="divine">
+                <body style="margin:0"><main id="view" style="width:400px;height:300px">
+                <section id="card" class="card" style="width:300px;height:200px">Card</section>
+                </main></body></html>""")
+            page.add_script_tag(path=str(source))
+            page.evaluate("window.IcarusWorldCinema.init(document.body)")
+            page.mouse.move(100, 100)
+            page.wait_for_function("document.querySelector('#card').style.getPropertyValue('--panel-x') !== ''")
+            result = page.evaluate("""async()=>{
+                const old=document.querySelector('#card');
+                // Simulate a real refresh between the pointer event and its queued frame.
+                old.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',clientX:101,clientY:101}));
+                const replacement=old.cloneNode(false);replacement.className='card';
+                replacement.style.cssText='width:300px;height:200px';replacement.textContent='Replacement';
+                old.replaceWith(replacement);
+                await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+                return {physical:document.elementFromPoint(101,101)===replacement,
+                  lit:replacement.classList.contains('world-lit'),
+                  x:replacement.style.getPropertyValue('--panel-x'),
+                  oldLit:old.classList.contains('world-lit')};
+            }""")
+            assert result["physical"] and result["lit"] and result["x"] and not result["oldLit"], result
+            # A later refresh without new mouse motion must also retain the physical target.
+            page.evaluate("""()=>{const old=document.querySelector('#card');const next=old.cloneNode(false);
+                next.className='card';next.style.cssText='width:300px;height:200px';old.replaceWith(next)}""")
+            page.wait_for_function("document.querySelector('#card').classList.contains('world-lit') && document.querySelector('#card').style.getPropertyValue('--panel-x') !== ''", timeout=2000)
+            page.mouse.move(600,400)
+            page.wait_for_function("!document.querySelector('#card').classList.contains('world-lit')", timeout=2000)
+        finally:
+            browser.close()
