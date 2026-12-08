@@ -38,3 +38,18 @@ other affine-related domains were not counted as independent evidence. This is
 a retrospective fixture with logical clocks, not a prospective experiment,
 native Windows supervision or actual live RIOS activity. The dashboard only
 reads the exact pinned audit; missing/corrupt evidence is separately UNAVAILABLE.
+
+## Scientific transfer laboratory
+
+The new separately pinned receipt adapts causal anchor selection and adverse
+path concepts from historical Phase XXII research, using native APEX evidence
+normalization, content identity and ancestry checks. Source revisions and
+subsystem copies do not inflate root families. Connected overlap components
+are conservative dependency groups, not demonstrated statistical independence.
+Future and locally unavailable evidence is denied at the cutoff, and a
+derived leaf cannot substitute for observed roots. Memoized ancestry traversal
+is bounded on a dense dependency graph. Adverse deviation uses rational
+interval arithmetic and preserves missing sample uncertainty across illustrative
+market, latency and worker-resource domains. All cases remain synthetic; no
+continuous path bounds or real trading claims. Read-only dashboard projection
+retains the original RIOS audit independently. No workers are started.

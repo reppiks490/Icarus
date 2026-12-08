@@ -4,9 +4,9 @@
   let generation = 0, controller;
   const text = (id, value) => { el(id).textContent = String(value ?? 'Unavailable'); };
   function clear() {
-    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id']) text(id,'Unavailable');
+    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id','bb-science-status','bb-science-anchor','bb-science-conflict','bb-science-independence','bb-science-receipt']) text(id,'Unavailable');
     text('bb-grade','No evaluation receipt loaded.');
-    el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren();
+    el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren(); el('bb-science-paths').replaceChildren();
   }
   function row(values) {
     const tr = document.createElement('tr');
@@ -54,6 +54,20 @@
       text('bb-rios-audit',audit.result.verdict+' | '+audit.result.n+' synthetic cases | '+audit.criterion);
       text('bb-rios-audit-id',audit.audit_id);
     }else{text('bb-rios-audit','UNAVAILABLE - no qualified offline audit');}
+    const science=data.science?.receipt;
+    if(data.science?.status==='AVAILABLE' && science?.evidence_grade==='SYNTHETIC_FIXTURE' &&
+        science.execution_authorized===false && science.production_decision_authorized===false &&
+        science.research_active===false && science.independence?.independence_proven===false){
+      text('bb-science-status','AVAILABLE - synthetic fixture; source-qualified contract replay, no live evidence');
+      text('bb-science-anchor',science.anchors.asof.status+' | exact value '+science.anchors.asof.value);
+      text('bb-science-conflict',science.anchors.conflict.status+' | abstained');
+      text('bb-science-independence',science.independence.nominal_claims+' claims / '+science.independence.root_families+' root families / '+science.independence.disjoint_components+' overlap groups');
+      for(const domain of science.path_domains){
+        const r=domain.result;
+        el('bb-science-paths').append(row([domain.domain.replaceAll('_',' '),r.lower??'Unknown',r.upper??'Unknown',r.observed_samples+' / '+r.expected_samples+' samples']));
+      }
+      text('bb-science-receipt',science.receipt_id);
+    }else{text('bb-science-status','UNAVAILABLE - qualified scientific receipt missing');}
     text('bb-receipt',e.receipt_id);text('bb-status','AVAILABLE — packaged release evidence; research inactive');
   }
   async function refresh() {

@@ -1,6 +1,7 @@
 """Native HTTP and browser controls for the read-only Blackbox observatory."""
 import json
 import os
+import re
 import shutil
 import pytest
 from tests_engine.test_workspace_api import workspace_http  # noqa: F401
@@ -49,7 +50,7 @@ def test_browser_blackbox_real_receipt_and_mobile(workspace_http):
             page.route("**/*",lambda route:route.continue_() if route.request.url.startswith(base+"/") else route.abort())
             page.add_init_script("localStorage.setItem('icarus-engine-token','api-owner')")
             page.goto(base+"/blackbox",wait_until="domcontentloaded")
-            page.wait_for_function("document.querySelector('#bb-status').textContent.includes('AVAILABLE')",timeout=8000)
+            pw.expect(page.locator("#bb-status")).to_have_text(re.compile(r"^AVAILABLE\b"),timeout=10000)
             assert "Synthetic fixture" in page.locator("#bb-grade").inner_text()
             assert "167" in page.locator("#bb-rios").inner_text()
             assert "0 / 15" in page.locator("#bb-oracle").inner_text()
@@ -58,11 +59,18 @@ def test_browser_blackbox_real_receipt_and_mobile(workspace_http):
             assert "AMBIGUOUS" in page.locator("#bb-geometry").inner_text()
             assert "REVIEW_REQUIRED" in page.locator("#bb-proposal").inner_text()
             assert "REJECTED" in page.locator("#bb-rios-audit").inner_text()
-            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert "QUALIFIED" in page.locator("#bb-science-anchor").inner_text()
+            assert "CONFLICT" in page.locator("#bb-science-conflict").inner_text()
+            assert "4 claims / 4 root families / 2 overlap groups" in page.locator("#bb-science-independence").inner_text()
+            assert page.locator("#bb-science-paths tr").count()==3
+            assert "Unknown" in page.locator("#bb-science-paths").inner_text()
+            assert page.evaluate("() => document.documentElement.scrollWidth<=innerWidth")
             assert not errors and not writes
-            page.evaluate("localStorage.removeItem('icarus-engine-token')")
+            page.evaluate("() => localStorage.removeItem('icarus-engine-token')")
             page.locator("#bb-refresh").click()
-            page.wait_for_function("document.querySelector('#bb-status').textContent.includes('UNAVAILABLE')")
+            pw.expect(page.locator("#bb-status")).to_have_text(re.compile(r"^UNAVAILABLE\b"),timeout=10000)
             assert not page.locator("#bb-domains tr").count()
+            assert not page.locator("#bb-science-paths tr").count()
+            assert "Unavailable" in page.locator("#bb-science-receipt").inner_text()
         finally:
             browser.close()

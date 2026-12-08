@@ -1,0 +1,102 @@
+{
+  "anchors": {
+    "asof": {
+      "evidence_ids": [
+        "9b4c1308816ad7af6b7c2a619f78b997d6f107c394039baa4d9288ae83a0d2cc"
+      ],
+      "execution_authorized": false,
+      "production_decision_authorized": false,
+      "root_families": 1,
+      "status": "QUALIFIED",
+      "value": "401/4"
+    },
+    "conflict": {
+      "evidence_ids": [
+        "35d07c5f6f2db574e72ca37bee2fb3eb67da047049bfcfedd135b7ef4a17a252",
+        "5c4f0558c8258a1b3431681e7a8d99868fff57dabf8cd520b36ded70a3beb94e",
+        "9b4c1308816ad7af6b7c2a619f78b997d6f107c394039baa4d9288ae83a0d2cc"
+      ],
+      "execution_authorized": false,
+      "production_decision_authorized": false,
+      "root_families": 2,
+      "status": "CONFLICT",
+      "value": null
+    }
+  },
+  "evidence_grade": "SYNTHETIC_FIXTURE",
+  "execution_authorized": false,
+  "independence": {
+    "components": [
+      [
+        "35d07c5f6f2db574e72ca37bee2fb3eb67da047049bfcfedd135b7ef4a17a252",
+        "8ef3043415fb120832acef41a9985b9eb067d32f5bf5a8562699a48a522e9be1",
+        "b3e731f3f839f837393e719ee746d65efa396ed08764f2e6152b664c29059476"
+      ],
+      [
+        "a1376237e5ddc5bf1ef453c1583ee94be49ff7df3df20f720f735441d9e3c8f6"
+      ]
+    ],
+    "disjoint_components": 2,
+    "execution_authorized": false,
+    "independence_proven": false,
+    "meaning": "SOURCE_FAMILY_OVERLAP_ONLY",
+    "nominal_claims": 4,
+    "production_decision_authorized": false,
+    "root_families": 4
+  },
+  "path_domains": [
+    {
+      "domain": "market_deviation",
+      "result": {
+        "continuous_path_bound": false,
+        "coverage": "COMPLETE_SAMPLES",
+        "execution_authorized": false,
+        "expected_samples": 2,
+        "lower": "4",
+        "missing_samples": [],
+        "observed_samples": 2,
+        "production_decision_authorized": false,
+        "upper": "5"
+      }
+    },
+    {
+      "domain": "provider_latency",
+      "result": {
+        "continuous_path_bound": false,
+        "coverage": "MISSING_SAMPLES",
+        "execution_authorized": false,
+        "expected_samples": 2,
+        "lower": "1",
+        "missing_samples": [
+          2
+        ],
+        "observed_samples": 1,
+        "production_decision_authorized": false,
+        "upper": null
+      }
+    },
+    {
+      "domain": "worker_resource",
+      "result": {
+        "continuous_path_bound": false,
+        "coverage": "COMPLETE_SAMPLES",
+        "execution_authorized": false,
+        "expected_samples": 1,
+        "lower": "5/4",
+        "missing_samples": [],
+        "observed_samples": 1,
+        "production_decision_authorized": false,
+        "upper": "5/2"
+      }
+    }
+  ],
+  "production_decision_authorized": false,
+  "receipt_id": "c684c4f808b8338a8560472511dbc756d50374746f94d98f45f80092d9a95181",
+  "research_active": false,
+  "schema": "icarus-blackbox-science-v1",
+  "source_pins": {
+    "apex_contracts": "5a50d43ed2ec4445776ba66b9498f48feb998b93",
+    "engine_manifest": "1ce5c66892020ebd2831dfc78242dee525c6c2bc",
+    "phase22_concepts": "1a8409c982e1da67ca8dcc40ba9db988f3cd7b79"
+  }
+}
