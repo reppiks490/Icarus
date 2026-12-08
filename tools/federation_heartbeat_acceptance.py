@@ -30,7 +30,7 @@ def ancestor(repo, left, right):
 def packet_at(peer, receipt):
     revision = commit(receipt["icarus_engine_commit"])
     ref = f"{revision}:{PACKET}"
-    blob = subprocess.check_output(["git", "-C", str(peer), "rev-parse", ref], text=True).strip()
+    blob = subprocess.check_output(["git", "-C", str(peer), "rev-parse", ref], encoding="utf-8").strip()
     require(blob == receipt["peer_packet_blob_sha"], "peer packet Git blob differs from receipt")
     packet = json.loads(subprocess.check_output(["git", "-C", str(peer), "cat-file", "blob", ref]))
     require(packet["packet_id"] == receipt["peer_packet_id"] and
@@ -61,7 +61,7 @@ def compare_packets(reviewed, live, acceptance):
 def verify(live_path, baseline, peer):
     live = json.loads(live_path.read_bytes())
     validate_receipt(live)
-    current = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    current = subprocess.check_output(["git", "rev-parse", "HEAD"], encoding="utf-8").strip()
     require(live["icarus_commit"] == current, "live receipt belongs to a different validator revision")
     reviewed_raw = (baseline / NATIVE_RECEIPT).read_bytes()
     canonical = baseline / ACCEPTANCE
