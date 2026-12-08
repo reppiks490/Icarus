@@ -17,7 +17,7 @@ on:
     paths:
       - '.github/workflows/federation-acceptance-review.yml'
       - 'tools/federation_acceptance_review.py'
-      - 'tests/test_federation_acceptance_review.py'
+      - 'tests_engine/test_federation_acceptance_review.py'
       - 'icarus_engine/federation_acceptance.py'
       - 'automation_intelligence/federation/icarus_engine_acceptance.json'
       - 'automation_intelligence/federation/icarus_engine_acceptance_source.json'
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -p test_federation_acceptance_review.py
+      - run: python3 -m unittest discover -s tests_engine -p test_federation_acceptance_review.py
 
   review:
     runs-on: ubuntu-latest
