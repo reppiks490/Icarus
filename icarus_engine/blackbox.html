@@ -26,7 +26,7 @@
   <div><dt>Benchmark dates scored</dt><dd id="atlas-bench-count">—</dd></div>
   <div><dt>Original windows scored</dt><dd id="atlas-oracle-count">—</dd></div>
 </dl>
-<nav class="section-nav" aria-label="Research sections"><a href="#transfer">Case explorer</a><a href="#oracle-benchmark">Oracle benchmark</a><a href="#methods">Methods</a><a href="#science">Science</a><a href="#horizon">Horizon</a><a href="#rios">RIOS handoff</a></nav>
+<nav class="section-nav" aria-label="Research sections"><a href="#transfer">Case explorer</a><a href="#oracle-benchmark">Oracle benchmark</a><a href="#methods">Methods</a><a href="#science">Science</a><a href="#horizon">Horizon</a><a href="#applications">Subsystem methods</a><a href="#rios">RIOS handoff</a></nav>
 <section id="transfer" class="sheet"><p class="kicker">Blackbox × Horizon</p><h2>Transfer case explorer</h2>
 <p class="intro">Compare both methods on the same synthetic case. Shared family membership identifies structurally related examples.</p>
 <div class="filters"><label>Domain<select id="atlas-domain" disabled><option>All domains</option></select></label>
@@ -65,12 +65,15 @@
 <p class="muted">Scientific receipt</p><code id="bb-science-receipt"></code></section>
 <section id="horizon" class="sheet"><p class="kicker">Horizon</p><h2>Uncertainty and counterfactuals</h2>
 <p id="bb-horizon-status" class="muted" role="status">Unavailable</p>
-<div class="grid"><div class="panel"><h3>TRANSCEND / partial identification</h3><p id="bb-horizon-paired">Unavailable</p><p class="muted">Exact finite-population advantage bounds retain every missing case. No population-generalization or significance claim.</p></div>
-<div class="panel"><h3>MULTIVERSE / scenario regret</h3><p id="bb-horizon-regret">Unavailable</p><p id="bb-horizon-veto">Unavailable</p><p class="muted">Illustrative worlds only; ties and unknown utilities deny selection.</p></div>
-<div class="panel"><h3>ENTROPY / delayed-outcome calibration</h3><p id="bb-horizon-calibration">Unavailable</p><p id="bb-horizon-coverage">Unavailable</p><p class="muted">Only outcomes available strictly before issuance are used for calibration. No guaranteed coverage under drift.</p></div></div>
+<div class="grid"><div class="panel" id="method-paired"><h3>TRANSCEND / partial identification</h3><p id="bb-horizon-paired">Unavailable</p><p class="muted">Exact finite-population advantage bounds retain every missing case. No population-generalization or significance claim.</p></div>
+<div class="panel" id="method-regret"><h3>MULTIVERSE / scenario regret</h3><p id="bb-horizon-regret">Unavailable</p><p id="bb-horizon-veto">Unavailable</p><p class="muted">Illustrative worlds only; ties and unknown utilities deny selection.</p></div>
+<div class="panel" id="method-calibration"><h3>ENTROPY / delayed-outcome calibration</h3><p id="bb-horizon-calibration">Unavailable</p><p id="bb-horizon-coverage">Unavailable</p><p class="muted">Only outcomes available strictly before issuance are used for calibration. No guaranteed coverage under drift.</p></div></div>
 <details><summary>Forecast-level retrospective replay</summary><div class="scroll" tabindex="0" aria-label="Calibration outcomes"><table><thead><tr><th>Forecast</th><th>Calibration n</th><th>Radius</th><th>Outcome</th></tr></thead><tbody id="bb-horizon-forecasts"></tbody></table></div></details>
 <div class="panel"><h3>NEMESIS / Original transfer evidence audit</h3><p id="bb-horizon-families">Unavailable</p><p id="bb-horizon-advantage">Unavailable</p><p id="bb-horizon-adoption">Unavailable</p><p class="muted">Exact positive-affine equivalence collapses copies of the original synthetic population. Structural families are not proof of independent evidence.</p><details><summary>Structural families</summary><div id="bb-horizon-family-members"></div></details></div>
-<p class="muted">Candidate callable applications (not native subsystem consumers):</p><div id="bb-horizon-applications"></div><code id="bb-horizon-receipt"></code></section>
+<section class="panel" id="applications"><p class="kicker">Horizon / candidate applications</p><div class="section-title"><h3>Subsystem method finder</h3><label>Subsystem<select id="atlas-subsystem" disabled><option>Unavailable</option></select></label></div>
+<p class="muted">The Horizon receipt names candidate uses for each method. Native adoption requires separate evidence.</p><div id="atlas-methods" aria-live="polite">Unavailable</div>
+<details><summary>Complete application register</summary><div id="bb-horizon-applications"></div></details></section>
+<p class="muted">Horizon receipt identity</p><code id="bb-horizon-receipt"></code></section>
 <section id="rios" class="sheet"><p class="kicker">RIOS / offline audit</p><h2>Research handoff</h2><p id="bb-proposal" class="status">Unavailable</p><p id="bb-falsifier" class="muted"></p><h3>Actual R5 offline audit</h3><p id="bb-rios-audit">Unavailable</p><p id="bb-rios-audit-id" class="muted"></p><p>Proposal only, awaiting independent evidence and review. No scheduler or research execution started.</p></section>
 </main><footer><span>ICARUS / Research observatory</span><a href="#atlas">Back to overview</a></footer>
 </body></html>

@@ -23,6 +23,8 @@ window.IcarusBlackboxAtlas = (() => {
   let cases = [];
   let selectedId = null;
   let benchmark = null;
+  let applications = [];
+  const subsystem = byId('atlas-subsystem');
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -35,6 +37,10 @@ window.IcarusBlackboxAtlas = (() => {
     cases = [];
     selectedId = null;
     benchmark = null;
+    applications = [];
+    subsystem.disabled = true;
+    subsystem.replaceChildren(new Option('Unavailable', ''));
+    byId('atlas-methods').textContent = 'Qualified Horizon receipt unavailable.';
     domain.replaceChildren(new Option('All domains', 'all'));
     filter.value = 'all';
     side.value = 'combined';
@@ -245,12 +251,65 @@ window.IcarusBlackboxAtlas = (() => {
     drawPolicies();
   }
 
+  const diagnostics = {
+    paired_bounds: ['Paired outcome bounds', '#method-paired'],
+    minimax_regret: ['Scenario regret', '#method-regret'],
+    prequential: ['Delayed-outcome calibration', '#method-calibration'],
+  };
+  const destinations = {
+    'Blackbox': ['Transfer case explorer', '#transfer'],
+    'APEX': ['APEX on the main dashboard', '/#apex'],
+    'Adaptive Brain': ['Adaptive Brain on the main dashboard', '/#brain'],
+    'DREAMSTATE': ['Parallax / Dreamstate on the main dashboard', '/#parallax'],
+    'PARALLAX': ['Parallax / Dreamstate on the main dashboard', '/#parallax'],
+    'RIOS': ['RIOS research handoff', '#rios'],
+    'Data Federation': ['Shared evidence on the main dashboard', '/#evidence'],
+  };
+
+  function drawMethods() {
+    const list = element('ul', undefined, 'diagnostic-links');
+    for (const {method, subsystems} of applications) {
+      if (!subsystems.includes(subsystem.value)) continue;
+      const diagnostic = diagnostics[method];
+      const item = element('li');
+      if (diagnostic) {
+        const link = element('a', diagnostic[0]);
+        link.href = diagnostic[1];
+        item.append(link);
+      } else {
+        item.textContent = method;
+      }
+      list.append(item);
+    }
+    const area = byId('atlas-methods');
+    area.replaceChildren(list);
+    const destination = destinations[subsystem.value];
+    if (destination) {
+      const link = element('a', destination[0], 'destination');
+      link.href = destination[1];
+      area.append(link);
+    }
+  }
+
+  function loadApplications(horizon) {
+    if (!horizon) return;
+    applications = horizon.applications;
+    const names = [...new Set(applications.flatMap(app => app.subsystems))].sort();
+    subsystem.replaceChildren(...names.map(name => new Option(name, name)));
+    if (names.length) {
+      subsystem.disabled = false;
+      drawMethods();
+    }
+  }
+
   function render(data, qualifiedHorizon) {
     loadCases(data.experiment, qualifiedHorizon);
+    loadApplications(qualifiedHorizon);
     byId('atlas-oracle-count').textContent = data.oracle.windows_scored + ' / ' + data.oracle.windows_frozen;
     renderOracle(data.oracle_benchmark);
   }
 
+  subsystem.addEventListener('change', drawMethods);
   window.addEventListener('hashchange', openCaseFromHash);
   domain.addEventListener('change', () => renderCases());
   filter.addEventListener('change', () => renderCases());

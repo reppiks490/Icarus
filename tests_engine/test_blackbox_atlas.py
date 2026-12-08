@@ -75,6 +75,13 @@ def test_atlas_case_family_oracle_and_session_boundary(workspace_http):
             expect(page.locator("#atlas-balance")).to_contain_text("3 correct · 1 incorrect · 1 abstained")
             expect(page.locator("#atlas-balance")).to_contain_text("2 correct · 2 incorrect · 1 abstained")
 
+            page.select_option("#atlas-subsystem", "Adaptive Brain")
+            expect(page.locator("#atlas-methods li")).to_have_count(2)
+            expect(page.locator("#atlas-methods .destination")).to_have_attribute("href", "/#brain")
+            page.select_option("#atlas-subsystem", "RIOS")
+            expect(page.locator("#atlas-methods li")).to_have_text("Scenario regret")
+            expect(page.locator("#atlas-methods .destination")).to_have_attribute("href", "#rios")
+
             # Join on case identity, even if the rival rows arrive in another order.
             for domain in payload["experiment"]["domains"]:
                 domain["rival"]["results"].reverse()
@@ -114,6 +121,8 @@ def test_atlas_case_family_oracle_and_session_boundary(workspace_http):
             expect(page.locator("#bb-horizon-status")).to_contain_text("UNAVAILABLE")
             expect(page.locator("#atlas-detail")).to_contain_text("Structural family unavailable")
             expect(page.locator("#atlas-family-count")).to_have_text("—")
+            expect(page.locator("#atlas-subsystem")).to_be_disabled()
+            expect(page.locator("#atlas-methods a")).to_have_count(0)
             expect(page.locator("#atlas-side")).to_be_disabled()
             expect(page.locator("#atlas-bars")).to_be_empty()
             expect(page.locator("#atlas-case-count")).to_have_text("12")

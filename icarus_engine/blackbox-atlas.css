@@ -131,3 +131,8 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1r
   .mast-actions { gap: .45rem }
 }
 .case-permalink { font-size: .87rem; text-underline-offset: .2em }
+#applications { margin-top: 1rem; scroll-margin-top: 1rem }
+.diagnostic-links { display: flex; flex-wrap: wrap; list-style: none; padding: 0; gap: .55rem }
+.diagnostic-links a { display: block; border: 1px solid #61525a; padding: .5rem .8rem; border-radius: .45rem; text-decoration: none }
+.diagnostic-links a:hover { border-color: var(--rose) }
+.destination { color: var(--ice) }
