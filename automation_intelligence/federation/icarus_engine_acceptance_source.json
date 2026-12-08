@@ -1,0 +1,7 @@
+{
+  "acceptance_sha256": "fdb680c964284d2b1df4e628b65b6f2147763f5f430cc24225aa70eae0bd1dfd",
+  "attempt": 1,
+  "receipt_sha256": "abc22315a4d4731f6f09273fe7d45afc2cc0118b0e035fdd4f1b0288d5563e6b",
+  "run_id": 48137216987,
+  "validator_commit": "3d11976891670c518bcd609fb97116c455bce0a2"
+}

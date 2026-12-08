@@ -21,6 +21,7 @@ on:
       - 'icarus_engine/federation_acceptance.py'
       - 'automation_intelligence/federation/icarus_engine_acceptance.json'
       - 'automation_intelligence/federation/icarus_engine_acceptance_source.json'
+      - 'automation_intelligence/federation/icarus_engine_acceptance_receipt.json'
 
 permissions:
   contents: read
@@ -84,15 +85,20 @@ jobs:
         run: |
           set -euo pipefail
           dir=automation_intelligence/federation
-          if git -C proposed-merge diff --quiet HEAD^1 HEAD -- "$dir/icarus_engine_acceptance.json" "$dir/icarus_engine_acceptance_source.json"; then
+          if git -C proposed-merge diff --quiet HEAD^1 HEAD -- "$dir/icarus_engine_acceptance.json" "$dir/icarus_engine_acceptance_source.json" "$dir/icarus_engine_acceptance_receipt.json"; then
             echo "No proposed acceptance publication."
             exit 0
           fi
           mkdir "$RUNNER_TEMP/proposed"
-          for file in icarus_engine_acceptance.json icarus_engine_acceptance_source.json; do
+          for file in icarus_engine_acceptance.json icarus_engine_acceptance_source.json icarus_engine_acceptance_receipt.json; do
             path="automation_intelligence/federation/$file"
             mode=$(git -C proposed-merge ls-tree HEAD -- "$path" | cut -d' ' -f1)
             [[ "$mode" == 100644 ]]
             git -C proposed-merge cat-file blob "HEAD:$path" > "$RUNNER_TEMP/proposed/$file"
           done
+          cd "$GITHUB_WORKSPACE"
           python3 -m tools.federation_acceptance_review --verify "$RUNNER_TEMP/proposed"
+          (
+            cd "$RUNNER_TEMP/proposed"
+            jq -r '.receipt_sha256 + "  icarus_engine_acceptance_receipt.json"' icarus_engine_acceptance_source.json | sha256sum --check --strict
+          )

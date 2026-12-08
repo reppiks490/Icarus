@@ -18,6 +18,7 @@ JOB = "Validate live bilateral Adaptive Brain federation"
 RECEIPT = "live-engine-federation-receipt.json"
 ACCEPTANCE = "icarus_engine_acceptance.json"
 SOURCE = "icarus_engine_acceptance_source.json"
+NATIVE_RECEIPT = "icarus_engine_acceptance_receipt.json"
 MAX_MEMBER = 1024 * 1024
 
 
@@ -85,7 +86,7 @@ def review_bundle(run_id, attempt, *, fetch=api, base="HEAD"):
     require(raw == expected.encode(), "uploaded candidate differs from the validated receipt")
     source = {"run_id": run_id, "attempt": attempt, "validator_commit": head,
               "receipt_sha256": sha256(receipt_raw), "acceptance_sha256": sha256(raw)}
-    return {ACCEPTANCE: raw, SOURCE: (json.dumps(source, sort_keys=True, indent=2) + "\n").encode()}
+    return {ACCEPTANCE: raw, NATIVE_RECEIPT: receipt_raw, SOURCE: (json.dumps(source, sort_keys=True, indent=2) + "\n").encode()}
 
 
 def main():
