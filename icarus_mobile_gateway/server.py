@@ -221,7 +221,9 @@ def make_server(
             if result.get("ok"):
                 push.record_success(int(result.get("sent") or 0))
             else:
-                push.record_failure(result.get("error") or "push send failed")
+                push.record_failure(
+                    result.get("error") or "push send failed", sent=int(result.get("sent") or 0),
+                )
 
     cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
     context = GatewayContext(
