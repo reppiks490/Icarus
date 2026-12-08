@@ -306,7 +306,8 @@ def snapshot(path=None, *, audit_path=None):
               "production_decision_authorized": False, "oracle": dict(ORACLE),
               "rios": dict(RIOS), "genome": [], "experiment": None, "geometry": None, "next_proposal": None,
               "authority": "READ_ONLY_RESEARCH_OBSERVABILITY", "rios_audit_status": "UNAVAILABLE", "rios_audit": None,
-              "science": {"status": "UNAVAILABLE", "receipt": None}}
+              "science": {"status": "UNAVAILABLE", "receipt": None},
+              "horizon": {"status": "UNAVAILABLE", "receipt": None}}
     source = Path(path) if path is not None else Path(__file__).with_name("blackbox-release.json")
     try:
         if source.is_symlink() or not source.is_file() or source.stat().st_size > MAX_RECEIPT:
@@ -326,6 +327,10 @@ def snapshot(path=None, *, audit_path=None):
                       experiment=receipt, geometry=receipt["geometry"], next_proposal=next_proposal(receipt))
         from .blackbox_science import science_snapshot
         result["science"] = science_snapshot()
+        from .blackbox_horizon import horizon_snapshot
+        horizon = horizon_snapshot()
+        if horizon["status"] == "AVAILABLE" and horizon["receipt"]["source_transfer"]["parent_receipt_id"] == receipt["receipt_id"]:
+            result["horizon"] = horizon
         audit_source = Path(audit_path) if audit_path is not None else Path(__file__).with_name("blackbox-rios-audit.json")
         audit = _load_rios_audit(audit_source, receipt)
         if audit is not None:

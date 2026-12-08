@@ -59,6 +59,15 @@ def test_browser_blackbox_real_receipt_and_mobile(workspace_http):
             assert "AMBIGUOUS" in page.locator("#bb-geometry").inner_text()
             assert "REVIEW_REQUIRED" in page.locator("#bb-proposal").inner_text()
             assert "REJECTED" in page.locator("#bb-rios-audit").inner_text()
+            assert "AMBIGUOUS" in page.locator("#bb-horizon-paired").inner_text()
+            assert "UNKNOWN_WORLD" in page.locator("#bb-horizon-veto").inner_text()
+            assert "3 scored / 5 issued" in page.locator("#bb-horizon-calibration").inner_text()
+            assert "0 to 1/5" in page.locator("#bb-horizon-coverage").inner_text()
+            assert page.locator("#bb-horizon-forecasts tr").count()==5
+            assert "12 nominal cases / 5 structural families" in page.locator("#bb-horizon-families").inner_text()
+            assert "latent bounds 0 to 2/5" in page.locator("#bb-horizon-advantage").inner_text()
+            assert "RESEARCH_ONLY" in page.locator("#bb-horizon-adoption").inner_text()
+            assert page.locator("#bb-horizon-family-members p").count()==5
             assert "QUALIFIED" in page.locator("#bb-science-anchor").inner_text()
             assert "CONFLICT" in page.locator("#bb-science-conflict").inner_text()
             assert "4 claims / 4 root families / 2 overlap groups" in page.locator("#bb-science-independence").inner_text()

@@ -4,9 +4,9 @@
   let generation = 0, controller;
   const text = (id, value) => { el(id).textContent = String(value ?? 'Unavailable'); };
   function clear() {
-    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id','bb-science-status','bb-science-anchor','bb-science-conflict','bb-science-independence','bb-science-receipt']) text(id,'Unavailable');
+    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id','bb-science-status','bb-science-anchor','bb-science-conflict','bb-science-independence','bb-science-receipt','bb-horizon-status','bb-horizon-paired','bb-horizon-regret','bb-horizon-veto','bb-horizon-calibration','bb-horizon-coverage','bb-horizon-applications','bb-horizon-receipt','bb-horizon-families','bb-horizon-advantage','bb-horizon-adoption','bb-horizon-family-members']) text(id,'Unavailable');
     text('bb-grade','No evaluation receipt loaded.');
-    el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren(); el('bb-science-paths').replaceChildren();
+    el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren(); el('bb-science-paths').replaceChildren(); el('bb-horizon-forecasts').replaceChildren();
   }
   function row(values) {
     const tr = document.createElement('tr');
@@ -68,6 +68,33 @@
       }
       text('bb-science-receipt',science.receipt_id);
     }else{text('bb-science-status','UNAVAILABLE - qualified scientific receipt missing');}
+    const hz=data.horizon?.receipt;
+    if(data.horizon?.status==='AVAILABLE' && hz?.evidence_grade==='SYNTHETIC_FIXTURE' &&
+        hz.research_active===false && hz.execution_authorized===false && hz.production_decision_authorized===false &&
+        hz.paired?.statistical_independence_proven===false && hz.regret?.scenario_exhaustiveness_proven===false &&
+        hz.calibration?.coverage_guaranteed===false && hz.unknown_regret?.selected===null &&
+        hz.source_transfer?.parent_receipt_id===e.receipt_id && hz.source_transfer?.adoption_status==='RESEARCH_ONLY' &&
+        hz.source_transfer?.independence_proven===false && hz.source_transfer?.execution_authorized===false &&
+        hz.application_status==='CANDIDATE_CALLABLES_NOT_NATIVE_CONSUMERS'){
+      const pair=hz.paired, reg=hz.regret, cal=hz.calibration;
+      text('bb-horizon-status','AVAILABLE - synthetic retrospective controls; no live decision authority');
+      text('bb-horizon-paired',pair.status+' | '+pair.lower+' to '+pair.upper+' | '+pair.paired+' / '+pair.population+' complete pairs');
+      text('bb-horizon-regret',reg.status+' | candidate '+(reg.selected??'None')+' | worst regrets '+Object.entries(reg.maximum_regrets).map(([k,v])=>k+': '+v).join(', '));
+      text('bb-horizon-veto',hz.unknown_regret.status+' | no selection');
+      text('bb-horizon-calibration',cal.scored+' scored / '+cal.issued+' issued | '+cal.misses+' misses | '+cal.pending+' pending | '+cal.abstained_issuance+' no interval');
+      text('bb-horizon-coverage','All-issued coverage bounds: '+(cal.issued_coverage_bounds?.lower??'Unknown')+' to '+(cal.issued_coverage_bounds?.upper??'Unknown'));
+      for(const f of cal.forecasts)el('bb-horizon-forecasts').append(row([f.id,f.calibration_count,f.radius??'Abstained',f.outcome_status]));
+      text('bb-horizon-applications',hz.applications.map(x=>x.method+': '+x.subsystems.join(', ')).join(' | '));
+      const tr=hz.source_transfer;
+      text('bb-horizon-families',tr.nominal_cases+' nominal cases / '+tr.families+' structural families');
+      text('bb-horizon-advantage','Operational advantage '+(tr.operational?.lower??'Unknown')+' | latent bounds '+(tr.latent?.lower??'Unknown')+' to '+(tr.latent?.upper??'Unknown'));
+      text('bb-horizon-adoption',tr.adoption_status+' | no independent qualification');
+      el('bb-horizon-family-members').replaceChildren();
+      for(const g of tr.groups){
+        const item=document.createElement('p');item.textContent=g.members.join(', ')+' | '+g.status;el('bb-horizon-family-members').append(item);
+      }
+      text('bb-horizon-receipt',hz.receipt_id);
+    }else{text('bb-horizon-status','UNAVAILABLE - qualified Horizon receipt missing');}
     text('bb-receipt',e.receipt_id);text('bb-status','AVAILABLE — packaged release evidence; research inactive');
   }
   async function refresh() {
