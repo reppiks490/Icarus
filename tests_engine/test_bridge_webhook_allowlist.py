@@ -7,6 +7,9 @@ the TCP peer unless the immediate peer is an explicitly configured trusted proxy
 from __future__ import annotations
 
 import json
+from argparse import Namespace
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -87,3 +90,16 @@ def test_allowlist_still_rejects_a_direct_disallowed_peer(tmp_path):
     client, _ = _client(tmp_path, enforce_ip_allowlist=True, allowed_ips=[ALLOWED])
     response = client.post("/webhook", content=_order_fill_body())
     assert response.status_code == 403, response.text
+
+
+def test_serve_preserves_transport_peer_for_bridge_policy():
+    from icarus_bridge import cli
+
+    cfg = Settings(execution_mode="shadow")
+    app = SimpleNamespace(state=SimpleNamespace(broker=None))
+    with patch.object(Settings, "load", return_value=cfg), \
+         patch("icarus_bridge.webhook.create_app", return_value=app), \
+         patch("uvicorn.run") as run:
+        assert cli.cmd_serve(Namespace(port=None, mode=None, tunnel="none")) == 0
+    run.assert_called_once()
+    assert run.call_args.kwargs["proxy_headers"] is False
