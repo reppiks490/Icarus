@@ -52,6 +52,11 @@ class PairRateLimiter:
     def allow(self, key: str) -> bool:
         now = time.time()
         with self._lock:
+            # Refuse new keys at capacity rather than evict active rate-limit history.
+            if key not in self._rows and len(self._rows) >= self.max_keys:
+                self._sweep(now)
+                if len(self._rows) >= self.max_keys:
+                    return False
             rows = [x for x in self._rows.get(key, []) if now - x < self.window]
             if len(rows) >= self.attempts:
                 self._rows[key] = rows
@@ -385,7 +390,11 @@ def make_server(
                     self.ctx.audit.record("pair", status="rate_limited")
                     return self._json(429, {"detail": "too many pairing attempts"})
                 supplied = str(body.get("pairing_secret") or "")
-                if not hmac.compare_digest(supplied, self.ctx.pairing_secret):
+                try:
+                    matched = hmac.compare_digest(supplied.encode("utf-8"), self.ctx.pairing_secret.encode("utf-8"))
+                except UnicodeEncodeError:
+                    matched = False
+                if not matched:
                     self.ctx.audit.record("pair", status="denied")
                     return self._json(401, {"detail": "invalid pairing secret"})
                 try:
