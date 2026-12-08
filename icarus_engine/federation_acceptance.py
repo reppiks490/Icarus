@@ -41,8 +41,9 @@ def validate_receipt(receipt: Mapping[str, Any]) -> None:
         receipt.get("peer_source_contract_witness_status") == "green",
         "peer source-contract witnesses are not green",
     )
+    witness_count = receipt.get("peer_source_contract_witness_count")
     _require(
-        receipt.get("peer_source_contract_witness_count") == 3,
+        type(witness_count) is int and witness_count == 3,
         "peer source-contract witness count is incomplete",
     )
     _require(
@@ -52,7 +53,8 @@ def validate_receipt(receipt: Mapping[str, Any]) -> None:
     lane_count = receipt.get("peer_lane_count")
     binding_count = receipt.get("peer_lane_contract_binding_verified_count")
     _require(type(lane_count) is int and lane_count >= 1, "peer lane count is invalid")
-    _require(binding_count == lane_count, "not every peer lane is contract-bound")
+    _require(type(binding_count) is int and binding_count == lane_count,
+             "not every peer lane is contract-bound")
     _require(
         type(receipt.get("peer_lane_witness_verified_count")) is int
         and receipt.get("peer_lane_witness_verified_count") >= 1,

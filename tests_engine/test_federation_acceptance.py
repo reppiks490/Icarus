@@ -89,6 +89,10 @@ def test_new_peer_packet_replaces_acceptance(tmp_path):
 @pytest.mark.parametrize(
     ("override", "message"),
     [
+        ({"peer_source_contract_witness_count": 3.0}, "source-contract witness count"),
+        ({"peer_lane_contract_binding_verified_count": 5.0}, "not every peer lane"),
+        ({"peer_lane_count": 1, "peer_lane_contract_binding_verified_count": True},
+         "not every peer lane"),
         ({"peer_packet_fresh": False}, "peer packet is stale"),
         ({"peer_source_contract_witness_status": "degraded"}, "source-contract witnesses"),
         ({"peer_lane_contract_binding_verified_count": 4}, "not every peer lane"),
