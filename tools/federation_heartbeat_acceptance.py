@@ -38,9 +38,49 @@ def packet_at(peer, receipt):
     return packet
 
 
-def compare_packets(reviewed, live, acceptance):
-    previous = {k: v for k, v in reviewed.items() if k not in HEARTBEAT_FIELDS}
-    current = {k: v for k, v in live.items() if k not in HEARTBEAT_FIELDS}
+def without(row, fields):
+    return {k: v for k, v in row.items() if k not in fields}
+
+
+def durable_lane(row):
+    if (row.get("evidence_status") == "DURABILITY_ONLY"
+            and row.get("completion_semantics") == "DURABILITY_RECEIPT_ONLY"
+            and row.get("substantive_research_evidence") is False
+            and row.get("execution_authorized") is False):
+        return without(row, {"run_id", "finalization_commit_sha", "heartbeat_blob_sha", "finalization_blob_sha"})
+    return row
+
+
+def collection_snapshot(row):
+    clocks, summary = row.get("clocks"), row.get("summary")
+    if (row.get("evidence_status") == "HISTORICAL_COLLECTION_EVIDENCE"
+            and row.get("candidate_evidence_eligible") is False
+            and row.get("execution_authorized") is False
+            and isinstance(clocks, dict) and isinstance(summary, dict)
+            and "collected_at" in clocks and "fields_sha256" in summary and "fields_bytes" in summary):
+        return dict(without(row, {"artifact_id", "source_artifact_blob_sha"}),
+                    clocks=without(clocks, {"collected_at"}),
+                    summary=without(summary, {"fields_sha256", "fields_bytes"}))
+    return row
+
+
+def compare_packets(reviewed, live, acceptance, *, projections_verified=False):
+    previous = without(reviewed, HEARTBEAT_FIELDS)
+    current = without(live, HEARTBEAT_FIELDS)
+    refreshed = []
+    for field, projection in (("lanes", durable_lane), ("historical_artifacts", collection_snapshot)):
+        reviewed_rows, live_rows = previous.get(field), current.get(field)
+        if json.dumps(reviewed_rows, sort_keys=True) == json.dumps(live_rows, sort_keys=True):
+            continue
+        if field == "historical_artifacts":
+            require(projections_verified, "live historical collection projections are not fully verified")
+        require(isinstance(reviewed_rows, list) and isinstance(live_rows, list)
+                and len(reviewed_rows) == len(live_rows), f"peer evidence changed and requires review: {field}")
+        require(all(old.keys() == new.keys() for old, new in zip(reviewed_rows, live_rows)),
+                f"peer evidence changed and requires review: {field}")
+        previous[field] = [projection(row) for row in reviewed_rows]
+        current[field] = [projection(row) for row in live_rows]
+        refreshed.append(field)
     # Canonical JSON preserves distinctions such as a boolean changing to an integer.
     changed = sorted(key for key in previous.keys() | current.keys()
                      if key not in previous or key not in current or
@@ -56,6 +96,7 @@ def compare_packets(reviewed, live, acceptance):
         }
         require(ack["status"] == "VERIFIED_PRIOR_PACKET" and all(ack.get(k) == v for k, v in expected.items()),
                 "changed peer acknowledgment does not identify published acceptance")
+    return refreshed
 
 
 def verify(live_path, baseline, peer):
@@ -77,10 +118,19 @@ def verify(live_path, baseline, peer):
     ancestor(peer, reviewed["peer_source_commit"], live["peer_source_commit"])
     for receipt in (reviewed, live):
         ancestor(peer, receipt["peer_source_commit"], receipt["icarus_engine_commit"])
-    compare_packets(packet_at(peer, reviewed), packet_at(peer, live), acceptance)
-    return {"acceptance": "reviewed_packet" if reviewed["peer_packet_id"] == live["peer_packet_id"]
-            else "equivalent_heartbeat", "reviewed_packet": reviewed["peer_packet_id"],
-            "live_packet": live["peer_packet_id"]}
+    packet = packet_at(peer, live)
+    count = live.get("historical_packet_projection_verified_count")
+    refreshed = compare_packets(packet_at(peer, reviewed), packet, acceptance,
+                                projections_verified=(type(count) is int
+                                                      and count == len(packet["historical_artifacts"])))
+    if refreshed:
+        disposition = "verified_evidence_refresh"
+    elif reviewed["peer_packet_id"] == live["peer_packet_id"]:
+        disposition = "reviewed_packet"
+    else:
+        disposition = "equivalent_heartbeat"
+    return {"acceptance": disposition, "refreshed_evidence": refreshed,
+            "reviewed_packet": reviewed["peer_packet_id"], "live_packet": live["peer_packet_id"]}
 
 
 def main():
