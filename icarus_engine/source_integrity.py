@@ -941,7 +941,10 @@ def _iter_terminal_violations(body: Sequence[ast.stmt]) -> Iterator[Tuple[int, s
 class _Visitor(ast.NodeVisitor):
     """Rule checks that only need one node and its immediate neighbourhood."""
 
-    def __init__(self, rel: str, package: str, is_test: bool) -> None:
+    def __init__(
+        self, rel: str, package: str, is_test: bool, root: Path | None = None
+    ) -> None:
+        self.root = root
         self.rel = rel
         self.package = package
         self.is_test = is_test
@@ -1174,18 +1177,11 @@ class _Visitor(ast.NodeVisitor):
         if self.is_test:
             return
         if isinstance(value, ast.Dict):
-            # ``{"api_key": "..."}`` is the same leak as ``API_KEY = "..."``, but a
-            # dict key is only a name when it could be an assignment target.  A path,
-            # URL or dotted key is data that merely contains a word like
-            # "credentials" (``{"tests/..._credentials.py": "owner.yml"}``), and it
-            # binds nothing that a reader would mistake for a secret.
+            # ``{"api_key": "..."}`` is the same leak as ``API_KEY = "..."``.
             for key, item in zip(value.keys, value.values):
-                if (
-                    isinstance(key, ast.Constant)
-                    and isinstance(key.value, str)
-                    and key.value.isidentifier()
-                ):
-                    self._check_credential_name(node, key.value, item)
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    if not self._is_workflow_reference(key.value, item):
+                        self._check_credential_name(node, key.value, item)
             return
         if len(targets) == 1 and isinstance(targets[0], (ast.Tuple, ast.List)):
             # ``api_key, host = "...", "..."`` binds the secret positionally; a
@@ -1200,6 +1196,29 @@ class _Visitor(ast.NodeVisitor):
         for name in _target_names(targets):
             self._check_credential_name(node, name, value)
 
+    def _is_workflow_reference(self, name: str, value: ast.AST) -> bool:
+        # A mapping from an existing Python file to an existing workflow is
+        # file routing metadata, not a credential assignment. Unresolved
+        # references and ordinary credential fields retain the normal check.
+        if self.root is None or not isinstance(value, ast.Constant):
+            return False
+        workflow = value.value
+        if not isinstance(workflow, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", workflow):
+            return False
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+\.py", name) or "/" not in name:
+            return False
+        try:
+            source = (self.root / name).resolve()
+            target = (self.root / ".github/workflows" / workflow).resolve()
+            return (
+                source.is_relative_to(self.root)
+                and target.is_relative_to(self.root / ".github/workflows")
+                and source.is_file()
+                and target.is_file()
+            )
+        except (OSError, RuntimeError):
+            return False
+
     def _check_credential_name(self, node: ast.AST, name: str, value: ast.AST) -> None:
         if _credential_shaped_literal(value) is None:
             return
@@ -1210,7 +1229,9 @@ class _Visitor(ast.NodeVisitor):
         self.add(node, "hardcoded-credential", name)
 
 
-def python_findings(source: str, rel: str, package: str) -> List[Finding]:
+def python_findings(
+    source: str, rel: str, package: str, *, root: Path | None = None
+) -> List[Finding]:
     """Analyse one Python file and return every finding.
 
     A file that cannot be parsed yields exactly one ``syntax-error`` finding; the
@@ -1259,7 +1280,7 @@ def python_findings(source: str, rel: str, package: str) -> List[Finding]:
                     )
                 )
 
-    visitor = _Visitor(rel, package, is_test)
+    visitor = _Visitor(rel, package, is_test, root)
     visitor.visit(tree)
     findings.extend(visitor.findings)
     findings.extend(_check_scope(tree.body, rel, package))
@@ -1373,7 +1394,7 @@ def scan(root: Path | str, check_javascript: bool = True) -> Report:
             javascript_files.append((absolute, rel, language))
 
     for rel, source in python_sources:
-        found = python_findings(source, rel, _package_of(rel))
+        found = python_findings(source, rel, _package_of(rel), root=root)
         if rel in VENDORED_FILES:
             report.findings.extend(f for f in found if f.severity == "error")
             report.vendored.extend(f for f in found if f.severity == "warn")

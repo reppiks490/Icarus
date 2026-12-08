@@ -678,47 +678,37 @@ def _call_min_line(func: ast.AST, names: set[str]) -> Optional[int]:
     return min(lines) if lines else None
 
 
-def _dispatch_paths(handler: ast.AST) -> dict[str, int]:
-    """Map every path a handler dispatches on to the line of its ``if`` test.
+def _dispatch_test_paths(test: ast.AST) -> set[str]:
+    """Return literal path comparisons in a dispatch condition."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return {path for value in test.values for path in _dispatch_test_paths(value)}
+    if not isinstance(test, ast.Compare):
+        return set()
+    left = test.left
+    if not (isinstance(left, ast.Attribute) and left.attr == "path"):
+        return set()
+    paths: set[str] = set()
+    for op, comparator in zip(test.ops, test.comparators):
+        if isinstance(op, ast.Eq):
+            path = _const_str(comparator)
+            if path:
+                paths.add(path)
+        elif isinstance(op, ast.In) and isinstance(comparator, (ast.Set, ast.Tuple, ast.List)):
+            paths.update(path for item in comparator.elts if (path := _const_str(item)))
+    return paths
 
-    Only an ``if`` test dispatches.  The same comparison inside a conditional
-    expression chooses a value, so reading it as a route invents one
-    (``"observer" if path == "/v1/observe/pair" else "native"``).  Both
-    ``path == "/x"`` and ``path in {"/x", "/y"}`` are dispatch, and so is an
-    ``or`` chain of either; a membership test against a named constant is not
-    followed, because the names it holds are not visible here.
+
+def _dispatch_paths(handler: ast.AST) -> dict[str, int]:
+    """Map literal dispatch paths to the earliest if-test line.
+
+    Comparisons in conditional expressions choose a value, not a route.
+    Equality, literal membership and OR chains are supported.
     """
     lines: dict[str, int] = {}
-
-    def add(path: str, line: int) -> None:
-        lines[path] = min(lines.get(path, line), line)
-
-    def collect(node: ast.AST, line: int) -> None:
-        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
-            for value in node.values:
-                collect(value, line)
-            return
-        if not isinstance(node, ast.Compare):
-            return
-        left = node.left
-        if not (isinstance(left, ast.Attribute) and left.attr == "path"):
-            return
-        for op, comparator in zip(node.ops, node.comparators):
-            if isinstance(op, ast.Eq):
-                path = _const_str(comparator)
-                if path:
-                    add(path, line)
-            elif isinstance(op, ast.In) and isinstance(
-                comparator, (ast.Set, ast.Tuple, ast.List)
-            ):
-                for element in comparator.elts:
-                    path = _const_str(element)
-                    if path:
-                        add(path, line)
-
     for node in ast.walk(handler):
         if isinstance(node, ast.If):
-            collect(node.test, node.lineno)
+            for path in _dispatch_test_paths(node.test):
+                lines[path] = min(lines.get(path, node.lineno), node.lineno)
     return lines
 
 
@@ -742,6 +732,44 @@ def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: 
     return False
 
 
+def _scope_rejects_unknown_device(handler: ast.AST) -> bool:
+    """Require the scope lookup's None result to reject the session."""
+    for node in ast.walk(handler):
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            continue
+        target, call = node.targets[0], node.value
+        if not (
+            isinstance(target, ast.Name)
+            and isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and call.func.attr == "scope"
+        ):
+            continue
+        for guard in ast.walk(handler):
+            if not isinstance(guard, ast.If) or guard.lineno <= node.lineno:
+                continue
+            test = guard.test
+            if (
+                isinstance(test, ast.Compare)
+                and isinstance(test.left, ast.Name)
+                and test.left.id == target.id
+                and len(test.ops) == 1
+                and isinstance(test.ops[0], ast.Is)
+                and isinstance(test.comparators[0], ast.Constant)
+                and test.comparators[0].value is None
+                and any(
+                    isinstance(statement, ast.Raise)
+                    and isinstance(statement.exc, ast.Call)
+                    and isinstance(statement.exc.func, ast.Name)
+                    and statement.exc.func.id == "AuthError"
+                    for statement in guard.body
+                )
+            ):
+                return True
+    return False
+
+
+
 def _gateway_auth(text: str) -> dict[str, bool]:
     """Prove every protected gateway route sits behind session validation."""
     tree = _parse(text)
@@ -758,14 +786,26 @@ def _gateway_auth(text: str) -> dict[str, bool]:
     post_routes = _dispatch_paths(post_handler) if post_handler else {}
 
     get_protected = {path: line for path, line in get_routes.items() if path != "/healthz"}
-    # Pairing and session routes establish the session the other protected POST
-    # routes require, so they cannot sit behind one themselves.  The observer
-    # pairing route is the same exchange as /v1/pair under its own path.
+    pair_paths = {"/v1/pair", "/v1/observe/pair"}
     post_protected = {
         path: line
         for path, line in post_routes.items()
-        if path not in {"/v1/pair", "/v1/observe/pair", "/v1/session"}
+        if path not in pair_paths | {"/v1/session"}
     }
+    # Pairing bootstraps sessions, so each pairing route must perform the
+    # secret comparison in its own dispatch branch, not elsewhere in do_POST.
+    checked_pairs: set[str] = set()
+    pair_checks: list[bool] = []
+    if post_handler is not None:
+        for node in ast.walk(post_handler):
+            if isinstance(node, ast.If):
+                paired = _dispatch_test_paths(node.test) & pair_paths
+                if paired:
+                    checked_pairs.update(paired)
+                    pair_checks.append(any(
+                        _call_has_attribute_arg(statement, "compare_digest", "pairing_secret")
+                        for statement in node.body
+                    ))
     return {
         "get_requires_session": bool(session_get)
         and bool(get_protected)
@@ -773,16 +813,11 @@ def _gateway_auth(text: str) -> dict[str, bool]:
         "post_requires_session": bool(session_post)
         and bool(post_protected)
         and all(session_post < line for line in post_protected.values()),
-        "pair_secret_compared": _call_has_attribute_arg(
-            post_handler, "compare_digest", "pairing_secret"
-        ),
+        "pair_secret_compared": checked_pairs == pair_paths and all(pair_checks),
         "session_verifies_signer": bool(
             session_handler is not None
             and _call_min_line(session_handler, {"verify"}) is not None
-            # The device store read that rejects a revoked device: it was
-            # ``active`` and is now a ``scope`` lookup that returns None for a
-            # revoked device or an unknown scope.  Either is the same proof.
-            and _call_min_line(session_handler, {"active", "scope"}) is not None
+            and _scope_rejects_unknown_device(session_handler)
         ),
     }
 

@@ -125,6 +125,29 @@ def test_stable_and_owned_appends_do_not_rescan_history_but_external_changes_do(
     monitor.close()
 
 
+def test_sqlite_commit_is_detected_even_when_file_stat_is_unchanged(tmp_path, monkeypatch):
+    clock = Clock()
+    monitor = service(tmp_path, clock)
+    monitor.tick()
+    path = monitor.store_path
+    original_stat = Path.stat
+    frozen_stat = original_stat(path)
+
+    def coalesced_stat(self, *args, **kwargs):
+        if self == path and kwargs.get("follow_symlinks", True):
+            return frozen_stat
+        return original_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", coalesced_stat)
+    with sqlite3.connect(path) as db:
+        db.execute("DROP TRIGGER events_no_update")
+        db.execute("UPDATE events SET event_hash=? WHERE position=1", ("f" * 64,))
+    monitor.tick()
+    snap = monitor.snapshot()
+    assert snap["state"] == "UNAVAILABLE" and not snap["aion"]["chain_verified"]
+    monitor.close()
+
+
 def test_capture_records_stable_revision_and_rejects_a_mid_capture_scope_change():
     clock = Clock()
     port = portfolio(clock)
