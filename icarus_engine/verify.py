@@ -293,6 +293,7 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_data*.py",
             "tests_engine/test_market*.py",
             "tests_engine/test_source_*.py",
+            "tests_engine/test_verify_main_tip.py",
             "tests_engine/test_native_*.py",
             "tests_engine/test_temporal_integrity.py",
             "tests_engine/test_evidence*.py",
@@ -1025,6 +1026,37 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
 # -------------------------------------------------------------------- main tip
 
 
+def _tip_commit_paths(commit: Any, branch_sha: str) -> list[str] | None:
+    """Read every affected path from the GitHub commit response for this tip."""
+    sha = commit.get("sha") if isinstance(commit, dict) else None
+    if not isinstance(sha, str) or sha.lower() != branch_sha.strip().lower():
+        return None
+    files = commit.get("files")
+    if not isinstance(files, list) or not 0 < len(files) < COMMIT_FILE_LIMIT:
+        return None
+
+    paths = []
+    for entry in files:
+        if not isinstance(entry, dict):
+            return None
+        status = entry.get("status")
+        if status not in ("added", "removed", "modified", "renamed", "copied", "changed", "unchanged"):
+            return None
+        affected = [entry.get("filename")]
+        if status in ("renamed", "copied"):
+            affected.append(entry.get("previous_filename"))
+        for path in affected:
+            if (
+                not isinstance(path, str)
+                or "\\" in path
+                or "\0" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))
+            ):
+                return None
+            paths.append(path)
+    return list(dict.fromkeys(paths))
+
+
 def tip_exemption(changed_paths: Sequence[str] | None) -> str | None:
     """Say why a tip needs no verification, or None when it does.
 
@@ -1040,7 +1072,7 @@ def tip_exemption(changed_paths: Sequence[str] | None) -> str | None:
             return None
         if lowered.endswith(CODE_SUFFIXES):
             return None
-    return f"all {len(changed_paths)} changed file(s) are bot data or documentation, not code"
+    return f"all {len(changed_paths)} affected path(s) are bot data or documentation, not code"
 
 
 def check_main_tip(
@@ -1056,13 +1088,20 @@ def check_main_tip(
     code tip without a successful completed run on exactly that commit is an alarm.
     """
     if isinstance(runs, dict):
-        runs = runs.get("workflow_runs", [])
+        runs = runs.get("workflow_runs")
     if not isinstance(runs, list):
         return "failed", ["the workflow-runs payload is not a list"]
+    for run in runs:
+        head = run.get("head_sha") if isinstance(run, dict) else None
+        if not isinstance(head, str) or not _FULL_SHA.fullmatch(head.lower()):
+            return "failed", ["the workflow-runs payload contains a run without a valid head SHA"]
+        status = run.get("status")
+        if not isinstance(status, str) or (status != "completed" and status not in PENDING_STATES):
+            return "failed", ["the workflow-runs payload contains a run without a valid status"]
     branch_sha = (branch_sha or "").strip().lower()
     if not branch_sha:
         return "failed", ["no branch tip SHA was provided"]
-    candidates = [run for run in runs if str(run.get("head_sha", "")).lower() == branch_sha]
+    candidates = [run for run in runs if run["head_sha"].lower() == branch_sha]
     completed = [run for run in candidates if run.get("status") == "completed"]
     for run in completed:
         if run.get("conclusion") == "success":
@@ -1265,7 +1304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--main-tip", action="store_true", help="require a successful verify run on a tip")
     parser.add_argument("--branch-sha", default=None, help="tip SHA for --main-tip")
     parser.add_argument("--runs-json", default=None, help="workflow-runs API payload for --main-tip")
-    parser.add_argument("--commit-json", default=None, help="commit API payload for --main-tip (changed files)")
+    parser.add_argument("--commit-json", default=None, help="commit API payload for --main-tip (SHA and changed files)")
     parser.add_argument("--quiet", action="store_true", help="do not echo command output")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -1293,8 +1332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except (OSError, ValueError) as exc:
                 print(f"could not read {args.commit_json}: {exc}", file=sys.stderr)
                 return 2
-            files = commit.get("files")
-            changed = [str(item.get("filename", "")) for item in files] if isinstance(files, list) else None
+            changed = _tip_commit_paths(commit, args.branch_sha)
         state, problems = check_main_tip(args.branch_sha, runs, changed)
         if state == "verified":
             print(f"main tip {args.branch_sha[:8]} is verified by a successful verify run")
