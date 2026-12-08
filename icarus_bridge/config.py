@@ -93,6 +93,9 @@ class Settings:
         # TradingView's published webhook source IPs
         "52.89.214.238", "34.212.75.30", "54.218.53.128", "52.32.178.7",
     ])
+    # Only these immediate peers may supply X-Forwarded-For / CF-Connecting-IP.
+    # Empty means forwarding headers are ignored and the TCP peer is authoritative.
+    trusted_proxy_ips: List[str] = field(default_factory=list)
 
     # ── Execution ──
     execution_mode: str = "mirror"          # mirror | bracket | shadow
@@ -129,6 +132,7 @@ class Settings:
             admin_token=e("ADMIN_TOKEN", "change-me-too"),
             enforce_ip_allowlist=_bool(e("ENFORCE_IP_ALLOWLIST"), False),
             allowed_ips=_list(e("ALLOWED_IPS"), cls().allowed_ips),
+            trusted_proxy_ips=_list(e("TRUSTED_PROXY_IPS"), []),
             execution_mode=e("EXECUTION_MODE", "mirror").strip().lower(),
             symbol_map=_symbol_map(e("SYMBOL_MAP")),
             leverage_factor=_float(e("LEVERAGE_FACTOR"), 1.0),
