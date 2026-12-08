@@ -12,7 +12,7 @@ window.IcarusBlackboxAtlas = (() => {
     workspace.textContent = lastWorkspace.toUpperCase() + ' dashboard';
     const brand = document.querySelector('.brand');
     brand.href = workspace.href;
-    brand.setAttribute('aria-label', 'Return to ' + workspace.textContent);
+    brand.setAttribute('aria-label', 'ICARUS · Return to ' + workspace.textContent);
   }
   const domain = byId('atlas-domain');
   const filter = byId('atlas-filter');
