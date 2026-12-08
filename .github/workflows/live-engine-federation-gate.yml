@@ -489,6 +489,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Link the immutable acceptance review
+        shell: bash
+        run: |
+          {
+            echo '### Review the retained federation candidate'
+            echo 'Reproduce this candidate after the run completes. The source attempt remains pinned if the peer publishes another heartbeat.'
+            echo
+            echo '```sh'
+            echo "gh workflow run federation-acceptance-review.yml -R $GITHUB_REPOSITORY --ref main -f source_run=$GITHUB_RUN_ID -f source_attempt=$GITHUB_RUN_ATTEMPT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Require the matching acceptance on protected main
         shell: bash
         run: |
