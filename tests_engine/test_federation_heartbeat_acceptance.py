@@ -57,3 +57,38 @@ def test_numeric_zero_does_not_equal_a_false_execution_flag(baseline):
     changed["lanes"][0]["execution_authorized"] = 0
     with pytest.raises(ValueError, match="lanes"):
         compare_packets(packet, changed, accepted)
+
+
+def test_durability_receipt_advances_under_same_lane_contract(baseline):
+    packet, accepted = baseline
+    packet["lanes"][0].update(evidence_status="DURABILITY_ONLY",
+                              completion_semantics="DURABILITY_RECEIPT_ONLY",
+                              substantive_research_evidence=False, run_id="first")
+    refreshed = copy.deepcopy(packet)
+    refreshed["lanes"][0]["run_id"] = "next"
+    assert compare_packets(packet, refreshed, accepted) == ["lanes"]
+    refreshed["lanes"][0]["name"] = "different"
+    with pytest.raises(ValueError, match="lanes"):
+        compare_packets(packet, refreshed, accepted)
+
+
+def test_collection_snapshot_advances_only_with_verified_projections(baseline):
+    packet, accepted = baseline
+    packet["historical_artifacts"] = [{
+        "lane": "provider_collection", "evidence_status": "HISTORICAL_COLLECTION_EVIDENCE",
+        "candidate_evidence_eligible": False, "execution_authorized": False,
+        "path": "sources/provider.json", "artifact_id": "old",
+        "clocks": {"collected_at": "old", "availability_clock": "event"},
+        "summary": {"fields_sha256": "old", "fields_bytes": 10, "fields_present": ["test"]},
+    }]
+    refreshed = copy.deepcopy(packet)
+    row = refreshed["historical_artifacts"][0]
+    row["clocks"]["collected_at"] = "new"
+    row["summary"]["fields_sha256"] = "new"
+    row["artifact_id"] = "new"
+    with pytest.raises(ValueError, match="not fully verified"):
+        compare_packets(packet, refreshed, accepted)
+    assert compare_packets(packet, refreshed, accepted, projections_verified=True) == ["historical_artifacts"]
+    row["candidate_evidence_eligible"] = True
+    with pytest.raises(ValueError, match="requires review"):
+        compare_packets(packet, refreshed, accepted, projections_verified=True)
