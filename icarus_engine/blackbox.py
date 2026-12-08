@@ -272,13 +272,40 @@ def verify_demo(receipt):
     return isinstance(receipt, dict) and receipt == demo_receipt()
 
 
-def snapshot(path=None):
+def _load_rios_audit(source, experiment):
+    """Project only the exact isolated R5 audit; never invoke the research runtime."""
+    try:
+        if source.is_symlink() or not source.is_file() or source.stat().st_size > MAX_RECEIPT:
+            return None
+        with source.open("rb") as handle:
+            raw = handle.read(MAX_RECEIPT + 1)
+        if len(raw) > MAX_RECEIPT or hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest() != "388869173f456dc7466b7a0c4f656e219e2ed138c04c4b1c956827c8af71ffc6":
+            return None
+        audit = json.loads(raw)
+        if (audit["audit_id"] != identity({k:v for k,v in audit.items() if k != "audit_id"})
+                or audit["parent_receipt_id"] != experiment["receipt_id"]
+                or audit["source_sha256"] != RELEASE_SHA256
+                or audit["rios_commit"] != RIOS["source_commit"]
+                or audit["evidence_grade"] != "SYNTHETIC_RETROSPECTIVE_REPLAY"
+                or audit["state"] != "COMPLETED"
+                or audit["research_active"] is not False
+                or audit["execution_authorized"] is not False
+                or audit["production_decision_authorized"] is not False
+                or audit["result"]["execution_authorized"] is not False
+                or audit["result"]["production_decision_authorized"] is not False):
+            return None
+        return audit
+    except (OSError, ValueError, KeyError, TypeError, UnicodeError):
+        return None
+
+
+def snapshot(path=None, *, audit_path=None):
     """Only read the packaged immutable release receipt; do not run experiments."""
     result = {"status": "UNAVAILABLE", "schema": "icarus-blackbox-observatory-v1",
               "research_active": False, "execution_authorized": False,
               "production_decision_authorized": False, "oracle": dict(ORACLE),
               "rios": dict(RIOS), "genome": [], "experiment": None, "geometry": None, "next_proposal": None,
-              "authority": "READ_ONLY_RESEARCH_OBSERVABILITY"}
+              "authority": "READ_ONLY_RESEARCH_OBSERVABILITY", "rios_audit_status": "UNAVAILABLE", "rios_audit": None}
     source = Path(path) if path is not None else Path(__file__).with_name("blackbox-release.json")
     try:
         if source.is_symlink() or not source.is_file() or source.stat().st_size > MAX_RECEIPT:
@@ -296,6 +323,10 @@ def snapshot(path=None):
         result.update(status="AVAILABLE", genome=[{"id": identity(PRIMITIVE), **PRIMITIVE},
                       {"id": identity(GEOMETRY_PRIMITIVE), **GEOMETRY_PRIMITIVE}],
                       experiment=receipt, geometry=receipt["geometry"], next_proposal=next_proposal(receipt))
+        audit_source = Path(audit_path) if audit_path is not None else Path(__file__).with_name("blackbox-rios-audit.json")
+        audit = _load_rios_audit(audit_source, receipt)
+        if audit is not None:
+            result.update(rios_audit_status="AVAILABLE", rios_audit=audit)
     except (OSError, ValueError, TypeError, KeyError, UnicodeError):
         result["reason"] = "MISSING_OR_INVALID_RELEASE_RECEIPT"
     return result

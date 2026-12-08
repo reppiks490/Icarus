@@ -57,6 +57,7 @@ def test_browser_blackbox_real_receipt_and_mobile(workspace_http):
             assert page.locator("#bb-geometry tr").count() == 3
             assert "AMBIGUOUS" in page.locator("#bb-geometry").inner_text()
             assert "REVIEW_REQUIRED" in page.locator("#bb-proposal").inner_text()
+            assert "REJECTED" in page.locator("#bb-rios-audit").inner_text()
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert not errors and not writes
             page.evaluate("localStorage.removeItem('icarus-engine-token')")

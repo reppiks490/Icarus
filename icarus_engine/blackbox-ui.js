@@ -4,7 +4,7 @@
   let generation = 0, controller;
   const text = (id, value) => { el(id).textContent = String(value ?? 'Unavailable'); };
   function clear() {
-    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier']) text(id,'Unavailable');
+    for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id']) text(id,'Unavailable');
     text('bb-grade','No evaluation receipt loaded.');
     el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren();
   }
@@ -47,6 +47,13 @@
     }
     text('bb-proposal',data.next_proposal.state+' | '+data.next_proposal.target_domain.replaceAll('_',' '));
     text('bb-falsifier',data.next_proposal.falsifier);
+    const audit=data.rios_audit;
+    if(data.rios_audit_status==='AVAILABLE' && audit?.evidence_grade==='SYNTHETIC_RETROSPECTIVE_REPLAY'
+        && audit.parent_receipt_id===e.receipt_id && audit.research_active===false && audit.execution_authorized===false
+        && audit.production_decision_authorized===false && audit.result?.execution_authorized===false){
+      text('bb-rios-audit',audit.result.verdict+' | '+audit.result.n+' synthetic cases | '+audit.criterion);
+      text('bb-rios-audit-id',audit.audit_id);
+    }else{text('bb-rios-audit','UNAVAILABLE - no qualified offline audit');}
     text('bb-receipt',e.receipt_id);text('bb-status','AVAILABLE — packaged release evidence; research inactive');
   }
   async function refresh() {

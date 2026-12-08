@@ -24,3 +24,17 @@ The twelve location-change cases are deliberately constructed, affine-related fi
 
 ## Next integration boundaries
 Recover and independently qualify the existing private Blackbox primitive catalog and negative-result history before importing any additional approved sanitized records. Preserve Oracle's frozen windows and original-method gates. Attach real immutable data receipts, independent holdout populations, and actual RIOS lifecycle adapter separately. Native Windows supervision, source authorization, resource admission, independent review and full hosted acceptance remain mandatory before any research activation. The desktop restart hold and all live execution restrictions remain in force.
+
+## Actual isolated R5 replay
+
+The packaged audit is a real result from the exact R5 source manifest (30 files,
+manifest SHA-256 c03a4f5b4f0b2e87a283ad112919e1ed77debffc943899b2c5d41c3e32be603a).
+Blackbox receipt 703e6d52a6d31404803405d9f3d1e41f220a06f95e91102ef9c59512c68ddf0b
+was reconstructed and matched the published Git blob and release SHA-256.
+An actual R5 supervised store campaign audited only the four synthetic market-regime
+cases against a strict >75% correct criterion; result REJECTED (3/4 correct;
+signed audit statistic 0). Durable readback and repeated replay matched. The
+other affine-related domains were not counted as independent evidence. This is
+a retrospective fixture with logical clocks, not a prospective experiment,
+native Windows supervision or actual live RIOS activity. The dashboard only
+reads the exact pinned audit; missing/corrupt evidence is separately UNAVAILABLE.

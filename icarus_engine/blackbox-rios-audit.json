@@ -1,0 +1,40 @@
+{
+  "audit_id": "9b8cd2405232737293946029089d04f36c36e62c56e11374801c47e2379c629c",
+  "campaign_id": "ef1bc1619fb726263c0784ca549adbece8b18a8d983215f71c7475b5e4104549",
+  "criterion": "strictly greater than 75 percent correct, abstentions count as misses; retrospective synthetic audit",
+  "domain": "market_regime",
+  "evidence_grade": "SYNTHETIC_RETROSPECTIVE_REPLAY",
+  "execution_authorized": false,
+  "generation": 1,
+  "job": "blackbox-audit-703e6d52a6d31404",
+  "lineage_sha256": "0912e0fcd7f45894339f88812b11313f8e8645b1b1533ee0b259673c5db6981f",
+  "parent_receipt_id": "703e6d52a6d31404803405d9f3d1e41f220a06f95e91102ef9c59512c68ddf0b",
+  "production_decision_authorized": false,
+  "research_active": false,
+  "reserved": {
+    "bytes": 8192,
+    "cpu_ms": 4000,
+    "jobs": 1,
+    "rows": 4
+  },
+  "result": {
+    "commitment_hash": "df476fa9a67e6f0e5c85f08fd656974e591d4e978f6fe704f5ecc3e0cf7ef800",
+    "completed_at": 5,
+    "cost_cents": 0,
+    "execution_authorized": false,
+    "grade": "fixture",
+    "id": "blackbox-audit-703e6d52a6d31404",
+    "inputs_hash": "c032167ee65202455f0c7632e1be4a599c81af081b7e5ea32df0c60e44b9e8c6",
+    "n": 4,
+    "production_decision_authorized": false,
+    "rival": "TIED",
+    "total": 0,
+    "verdict": "REJECTED"
+  },
+  "rios_commit": "630ad6f365d4aa3a6787a81ced3367d91338af9d",
+  "rios_manifest_sha256": "c03a4f5b4f0b2e87a283ad112919e1ed77debffc943899b2c5d41c3e32be603a",
+  "schema": "blackbox-rios-offline-audit-v1",
+  "source_commit": "509d286cf4050f20a1766064bddb26375bd2eec2",
+  "source_sha256": "06d627d0fb2cffced5a9b19c8de4aa0630dc0860e2cec2a9032f47ad8957c553",
+  "state": "COMPLETED"
+}

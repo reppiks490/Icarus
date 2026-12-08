@@ -140,3 +140,16 @@ def test_reported_score_precision_is_explicit_and_repeatable():
                 score=row["score"]
                 if score is not None:
                     assert score == round(score,12)
+
+def test_actual_rios_receipt_is_bound_to_the_exact_blackbox_experiment(tmp_path):
+    s=bb.snapshot()
+    audit=s["rios_audit"]
+    assert s["rios_audit_status"]=="AVAILABLE"
+    assert audit["parent_receipt_id"]==s["experiment"]["receipt_id"]
+    assert audit["evidence_grade"]=="SYNTHETIC_RETROSPECTIVE_REPLAY"
+    assert audit["result"]["verdict"]=="REJECTED"
+    assert audit["result"]["n"]==4 and audit["result"]["total"]==0
+    assert audit["research_active"] is False and audit["execution_authorized"] is False
+    path=tmp_path/"tampered.json"
+    path.write_text(json.dumps(audit))
+    assert bb.snapshot(audit_path=path)["rios_audit_status"]=="UNAVAILABLE"
