@@ -258,11 +258,11 @@ CHUNKS: tuple[Chunk, ...] = (
     ),
     Chunk(
         name="research",
-        description="research gate, attempts and brain sync",
+        description="research gate, attempts, brain sync and UMBRA research labs",
         timeout_s=900,
         needs_install=True,
         kind="pytest",
-        patterns=("tests_engine/test_research*.py",),
+        patterns=("tests_engine/test_research*.py", "tests_engine/test_umbra_*.py"),
     ),
     Chunk(
         name="omnigenesis",
@@ -354,6 +354,14 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_shadow_*.py",
             "tests_engine/test_intuition_omega.py",
         ),
+    ),
+    Chunk(
+        name="mffu",
+        description="My Funded Futures integration, policy, journals and reconciliation",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_mffu_*.py",),
     ),
     Chunk(
         name=CATCH_ALL,

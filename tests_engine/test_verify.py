@@ -97,6 +97,15 @@ def test_route_is_first_match_wins(tmp_path):
     assert routed == {"first": ["tests_engine/test_alpha.py"], "rest": ["tests_engine/test_beta.py"]}
 
 
+def test_mffu_and_umbra_suites_have_explicit_owners():
+    files = verify.discover_test_files(ROOT)
+    routed = verify.route(verify.CHUNKS, files)
+    for prefix, owner in (("tests_engine/test_mffu_", "mffu"), ("tests_engine/test_umbra_", "research")):
+        family = {name for name in files if name.startswith(prefix)}
+        assert family
+        assert family.issubset(routed[owner])
+
+
 def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
     chunks = (verify.Chunk(name="ghost", description="", timeout_s=60, patterns=("tests_engine/test_ghost_*.py",)),)
     problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"])

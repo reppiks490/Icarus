@@ -64,10 +64,9 @@ Routing is declared, not discovered:
   chunk; the **first matching pattern** wins.
 - A pattern that matches no file fails `--coverage-audit`. A typo cannot silently shrink
   a chunk.
-- The catch-all chunk (`core`) carries a `CATCH_ALL_BUDGET`. It is not a gate: a
-  test that falls through to it still runs, so `--coverage-audit` prints the budget
-  breach and passes. The number is a routing signal, not a reason to block a merge on a
-  test that is already being executed.
+- The `mffu` chunk owns the My Funded Futures integration, policy, journal and
+  reconciliation tests. UMBRA labs run with the research suite. The remaining
+  fallback tests go to `core`, which has a declared 71-file routing budget.
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
   each. The audit prints the table, so an exclusion is on the record.
 
