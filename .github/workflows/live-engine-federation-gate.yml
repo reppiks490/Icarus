@@ -8,6 +8,9 @@ on:
     paths:
       - "icarus_engine/brain_sync.py"
       - "icarus_engine/federation_acceptance.py"
+      - "tools/federation_heartbeat_acceptance.py"
+      - "tools/federation_acceptance_review.py"
+      - "automation_intelligence/federation/icarus_engine_acceptance*.json"
       - "tests_engine/test_brain_sync.py"
       - "tests_engine/test_federation_acceptance.py"
       # Revalidate the bilateral Icarus/Engine pair when the mobile observer contract changes.
@@ -22,6 +25,9 @@ on:
     paths:
       - "icarus_engine/brain_sync.py"
       - "icarus_engine/federation_acceptance.py"
+      - "tools/federation_heartbeat_acceptance.py"
+      - "tools/federation_acceptance_review.py"
+      - "automation_intelligence/federation/icarus_engine_acceptance*.json"
       - "tests_engine/test_brain_sync.py"
       - "tests_engine/test_federation_acceptance.py"
       # Revalidate the bilateral Icarus/Engine pair when the mobile observer contract changes.
@@ -501,16 +507,32 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Require the matching acceptance on protected main
+      - name: Fetch the Engine packet history
+        uses: actions/checkout@v4
+        with:
+          repository: reppiks490/Icarus-engine
+          ref: main
+          path: peer-engine
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the reviewed baseline against the original receipt
         shell: bash
         run: |
           set -euo pipefail
           canonical=automation_intelligence/federation/icarus_engine_acceptance.json
           python -m icarus_engine.federation_acceptance \
-            --input .federation-receipt/live-engine-federation-receipt.json \
+            --input automation_intelligence/federation/icarus_engine_acceptance_receipt.json \
             --check-published "$canonical"
           accepted_commit="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["accepted_by_icarus_commit"])' "$canonical")"
           if ! git merge-base --is-ancestor "$accepted_commit" HEAD; then
             echo "Published acceptance validator is not an ancestor of evaluated main." >&2
             exit 1
           fi
+
+
+      - name: Require the live packet to preserve the reviewed evidence
+        run: |
+          python -m tools.federation_heartbeat_acceptance \
+            --live .federation-receipt/live-engine-federation-receipt.json \
+            --baseline automation_intelligence/federation --peer peer-engine
