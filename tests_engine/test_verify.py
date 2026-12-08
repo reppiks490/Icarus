@@ -103,13 +103,20 @@ def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
     assert any("matches no file" in problem for problem in problems)
 
 
-def test_catch_all_budget_is_reported_but_not_fatal(tmp_path):
-    chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
-    files = ["tests_engine/test_one.py", "tests_engine/test_two.py"]
-    assert verify.audit_routing(chunks, files) == []
-    note = verify.catch_all_note(chunks, files, budget=1)
-    assert note is not None and "above its 1-file budget" in note
-    assert verify.catch_all_note(chunks, files, budget=5) is None
+def test_coverage_audit_enforces_catch_all_budget_at_cli(tmp_path, monkeypatch, capsys):
+    (tmp_path / "icarus_engine").mkdir()
+    suite = tmp_path / "tests_engine"
+    suite.mkdir()
+    core = verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60,
+                        patterns=("tests_engine/test_*.py",))
+    monkeypatch.setattr(verify, "CHUNKS", (core,))
+    for index in range(verify.CATCH_ALL_BUDGET):
+        (suite / f"test_example_{index}.py").touch()
+    args = ["--coverage-audit", "--root", str(tmp_path)]
+    assert verify.main(args) == 0
+    (suite / "test_overflow.py").touch()
+    assert verify.main(args) == 2
+    assert f"above its {verify.CATCH_ALL_BUDGET}-file budget" in capsys.readouterr().err
 
 
 def test_audit_reports_excluded_files(tmp_path, capsys):

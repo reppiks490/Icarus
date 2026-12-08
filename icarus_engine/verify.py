@@ -19,7 +19,7 @@ Design rules
 - Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
   ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
   wins), a pattern that matches nothing fails the plan, and the catch-all chunk
-  reports when it outgrows its budget so routing decisions stay visible.
+  fails the routing audit when it outgrows its declared budget.
 
 Commands
 --------
@@ -65,8 +65,7 @@ TMP = "{tmp}"
 LOGGER = logging.getLogger(__name__)
 
 # The last chunk keeps every test file no other chunk claims, so nothing can stop
-# being verified.  The budget is not a gate: it is printed when the bucket outgrows
-# it, because a bucket that keeps growing means routing decisions stopped happening.
+# being verified. The routing audit enforces a ceiling on this fallback.
 CATCH_ALL_BUDGET = 71
 CATCH_ALL = "core"
 
@@ -258,11 +257,11 @@ CHUNKS: tuple[Chunk, ...] = (
     ),
     Chunk(
         name="research",
-        description="research gate, attempts and brain sync",
+        description="research gate, attempts, brain sync and UMBRA research labs",
         timeout_s=900,
         needs_install=True,
         kind="pytest",
-        patterns=("tests_engine/test_research*.py",),
+        patterns=("tests_engine/test_research*.py", "tests_engine/test_umbra_*.py"),
     ),
     Chunk(
         name="omnigenesis",
@@ -355,6 +354,14 @@ CHUNKS: tuple[Chunk, ...] = (
         ),
     ),
     Chunk(
+        name="bridges",
+        description="bridge journals, My Funded Futures integration and reconciliation",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_bridge*.py", "tests_engine/test_mffu_*.py"),
+    ),
+    Chunk(
         name=CATCH_ALL,
         description="everything no other chunk claims (ceiling makes new tests visible)",
         timeout_s=2400,
@@ -415,12 +422,7 @@ def audit_routing(
     chunks: Sequence[Chunk],
     files: Iterable[str],
 ) -> list[str]:
-    """Return every reason the declared routing does not match the tree.
-
-    Fails only on real defects: a pattern that matches nothing (a typo silently
-    shrinking a chunk) and a file no chunk claims.  Catch-all growth is reported by
-    ``catch_all_note`` instead of failing, because a file that lands there still runs.
-    """
+    """Check pattern matches, file coverage, and the fallback chunk budget."""
     files = sorted(files)
     problems: list[str] = []
     for chunk in chunks:
@@ -431,22 +433,13 @@ def audit_routing(
     unclaimed = [name for name in files if not any(name in names for names in routed.values())]
     for name in unclaimed:
         problems.append(f"{name} is not claimed by any chunk")
-    return problems
-
-
-def catch_all_note(
-    chunks: Sequence[Chunk],
-    files: Iterable[str],
-    budget: int = CATCH_ALL_BUDGET,
-) -> str | None:
-    """Report the catch-all bucket outgrowing its budget, without failing the plan."""
-    count = len(route(chunks, files).get(CATCH_ALL, []))
-    if budget and count > budget:
-        return (
-            f"chunk {CATCH_ALL!r} holds {count} files, above its {budget}-file budget: "
-            "route the new test with a pattern, or raise CATCH_ALL_BUDGET with a comment"
+    count = len(routed.get(CATCH_ALL, []))
+    if count > CATCH_ALL_BUDGET:
+        problems.append(
+            f"chunk {CATCH_ALL!r} holds {count} files, above its {CATCH_ALL_BUDGET}-file budget: "
+            "route the tests by subsystem or document a deliberate change to CATCH_ALL_BUDGET"
         )
-    return None
+    return problems
 
 
 def matrix(chunks: Sequence[Chunk], root: Path) -> dict[str, list[dict[str, Any]]]:
@@ -1314,15 +1307,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     if args.coverage_audit:
-        problems = audit_routing(CHUNKS, discover_test_files(root))
+        files = discover_test_files(root)
+        problems = audit_routing(CHUNKS, files)
         for problem in problems:
             print(f"routing: {problem}", file=sys.stderr)
         if problems:
             return 2
-        files = discover_test_files(root)
-        note = catch_all_note(CHUNKS, files)
-        if note:
-            print(f"routing: {note}")
         print(f"routing: {len(files)} test files, every one claimed exactly once")
         for name, owner in sorted(EXCLUDED_TEST_FILES.items()):
             print(f"routing: excluded {name} ({owner})")
