@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -152,17 +153,56 @@ def persist_acceptance(receipt: Mapping[str, Any], output: Path) -> bool:
     return True
 
 
+def verify_published_acceptance(
+    receipt: Mapping[str, Any], published: Path
+) -> dict[str, Any]:
+    """Require the same research contract on main, not merely an uploaded candidate."""
+    expected = build_acceptance(receipt)
+    try:
+        existing = json.loads(published.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError("matching canonical acceptance is not published on main") from exc
+    _require(isinstance(existing, dict), "published acceptance must be a JSON object")
+
+    # These fields can legitimately change between observations of the same
+    # immutable packet. The workflow checks the stored commit's ancestry.
+    _require(_is_hex(existing.get("accepted_by_icarus_commit"), 40),
+             "published accepted_by_icarus_commit is invalid")
+    age = existing.get("peer_packet_age_seconds_at_acceptance")
+    _require(type(age) in {int, float} and 0 <= age < math.inf,
+             "published peer_packet_age_seconds_at_acceptance is invalid")
+    _require(existing.get("peer_source_commit_relation") in {"AHEAD", "IDENTICAL"},
+             "published peer_source_commit_relation is invalid")
+    observed = {"accepted_by_icarus_commit", "peer_packet_age_seconds_at_acceptance",
+                "peer_source_commit_relation"}
+    for field in sorted((set(existing) | set(expected)) - observed):
+        if (field not in existing or field not in expected
+                or json.dumps(existing[field], sort_keys=True) != json.dumps(expected[field], sort_keys=True)):
+            raise ValueError(f"published acceptance differs in {field}; review the candidate")
+    return existing
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Validate and persist a research-only Icarus-engine federation acceptance."
     )
     parser.add_argument("--input", required=True)
-    parser.add_argument("--output", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--output")
+    target.add_argument("--check-published", type=Path)
     args = parser.parse_args()
 
     receipt = json.loads(Path(args.input).read_text(encoding="utf-8"))
     if not isinstance(receipt, Mapping):
         raise ValueError("federation receipt must be a JSON object")
+    if args.check_published is not None:
+        try:
+            verify_published_acceptance(receipt, args.check_published)
+        except ValueError as exc:
+            print(f"Canonical federation acceptance remains pending: {exc}")
+            return 1
+        print("Published canonical acceptance matches the verified peer packet and research contract")
+        return 0
     changed = persist_acceptance(receipt, Path(args.output))
     print(
         json.dumps(

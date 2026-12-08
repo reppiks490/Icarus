@@ -104,3 +104,40 @@ def test_new_peer_packet_replaces_acceptance(tmp_path):
 def test_invalid_or_escalated_receipt_fails_closed(override, message):
     with pytest.raises(ValueError, match=message):
         build_acceptance(_receipt(**override))
+
+
+def test_candidate_is_not_mistaken_for_published_acceptance(tmp_path):
+    from icarus_engine import federation_acceptance as gate
+
+    receipt = _receipt()
+    published = tmp_path / "canonical.json"
+    with pytest.raises(ValueError, match="not published"):
+        gate.verify_published_acceptance(receipt, published)
+    original = build_acceptance(_receipt(icarus_commit="f" * 40, peer_packet_age_seconds=10.0))
+    published.write_text(json.dumps(original), encoding="utf-8")
+    assert gate.verify_published_acceptance(receipt, published)["accepted_by_icarus_commit"] == "f" * 40
+    for field, value in [
+        ("peer_packet_blob_sha", "0" * 40),
+        ("execution_authorized", True),
+        ("execution_authorized", 0),
+        ("accepted_by_icarus_commit", "untrusted-ref"),
+        ("peer_packet_age_seconds_at_acceptance", -1),
+    ]:
+        published.write_text(json.dumps({**original, field: value}), encoding="utf-8")
+        with pytest.raises(ValueError, match=field):
+            gate.verify_published_acceptance(receipt, published)
+
+
+def test_federation_publish_stage_never_writes_to_protected_main():
+    from pathlib import Path
+
+    workflow = (Path(__file__).resolve().parents[1] /
+                ".github/workflows/live-engine-federation-gate.yml").read_text(encoding="utf-8")
+    publication = workflow.split("\n  persist-acceptance:", maxsplit=1)[1]
+    assert "contents: write" not in publication
+    assert "git push" not in publication
+    assert "persist-credentials: false" in publication
+    assert "ref: ${{ github.sha }}" in publication
+    assert "federation-acceptance-candidate-" in publication
+    assert publication.index("actions/upload-artifact@v4") < publication.index("--check-published")
+    assert "git merge-base --is-ancestor" in publication
