@@ -4,6 +4,7 @@
   let generation = 0, controller;
   const text = (id, value) => { el(id).textContent = String(value ?? 'Unavailable'); };
   function clear() {
+    window.IcarusBlackboxAtlas.reset();
     for (const id of ['bb-genome','bb-expression','bb-invariants','bb-limitations','bb-rios','bb-oracle','bb-receipt','bb-geometry-name','bb-proposal','bb-falsifier','bb-rios-audit','bb-rios-audit-id','bb-science-status','bb-science-anchor','bb-science-conflict','bb-science-independence','bb-science-receipt','bb-horizon-status','bb-horizon-paired','bb-horizon-regret','bb-horizon-veto','bb-horizon-calibration','bb-horizon-coverage','bb-horizon-applications','bb-horizon-receipt','bb-horizon-families','bb-horizon-advantage','bb-horizon-adoption','bb-horizon-family-members']) text(id,'Unavailable');
     text('bb-grade','No evaluation receipt loaded.');
     el('bb-domains').replaceChildren(); el('bb-cases').replaceChildren(); el('bb-geometry').replaceChildren(); el('bb-science-paths').replaceChildren(); el('bb-horizon-forecasts').replaceChildren();
@@ -69,6 +70,7 @@
       text('bb-science-receipt',science.receipt_id);
     }else{text('bb-science-status','UNAVAILABLE - qualified scientific receipt missing');}
     const hz=data.horizon?.receipt;
+    let qualifiedHorizon = null;
     if(data.horizon?.status==='AVAILABLE' && hz?.evidence_grade==='SYNTHETIC_FIXTURE' &&
         hz.research_active===false && hz.execution_authorized===false && hz.production_decision_authorized===false &&
         hz.paired?.statistical_independence_proven===false && hz.regret?.scenario_exhaustiveness_proven===false &&
@@ -76,6 +78,7 @@
         hz.source_transfer?.parent_receipt_id===e.receipt_id && hz.source_transfer?.adoption_status==='RESEARCH_ONLY' &&
         hz.source_transfer?.independence_proven===false && hz.source_transfer?.execution_authorized===false &&
         hz.application_status==='CANDIDATE_CALLABLES_NOT_NATIVE_CONSUMERS'){
+      qualifiedHorizon = hz;
       const pair=hz.paired, reg=hz.regret, cal=hz.calibration;
       text('bb-horizon-status','AVAILABLE - synthetic retrospective controls; no live decision authority');
       text('bb-horizon-paired',pair.status+' | '+pair.lower+' to '+pair.upper+' | '+pair.paired+' / '+pair.population+' complete pairs');
@@ -95,6 +98,7 @@
       }
       text('bb-horizon-receipt',hz.receipt_id);
     }else{text('bb-horizon-status','UNAVAILABLE - qualified Horizon receipt missing');}
+    window.IcarusBlackboxAtlas.render(data, qualifiedHorizon);
     text('bb-receipt',e.receipt_id);text('bb-status','AVAILABLE — packaged release evidence; research inactive');
   }
   async function refresh() {
@@ -116,6 +120,7 @@
     finally{clearTimeout(timer);}
   }
   el('bb-refresh').addEventListener('click',refresh);
-  window.addEventListener('storage',event=>{if(event.key==='icarus-engine-token')refresh();});
+  window.addEventListener('storage',event=>{if(event.key===null || event.key==='icarus-engine-token')refresh();});
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   refresh();
 })();

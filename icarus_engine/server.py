@@ -232,6 +232,12 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     if type(shared_dashboard) is not bool:
         raise ValueError("shared_dashboard must be a boolean")
     html_path = Path(__file__).parent / "dashboard.html"
+    blackbox_assets = {
+        "/blackbox": ("blackbox.html", "text/html"),
+        "/blackbox-ui.js": ("blackbox-ui.js", "text/javascript"),
+        "/blackbox-atlas.js": ("blackbox-atlas.js", "text/javascript"),
+        "/blackbox-atlas.css": ("blackbox-atlas.css", "text/css"),
+    }
 
     def workspace_bootstrap(workspace_id):
         if workspace_id not in {"main", "cc1", "cc2", "cc3", "cc4"}:
@@ -1663,11 +1669,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 except (ImportError, OSError, ValueError):
                     return self._json(503, {"status": "UNAVAILABLE", "reason": "INVALID_CORPUS_EVIDENCE",
                                             "execution_authorized": False})
-            if p.path in {"/blackbox", "/blackbox-ui.js"}:
+            if p.path in blackbox_assets:
                 if p.query:
                     return self._json(400, {"detail": "research resource accepts no selectors"})
-                asset = "blackbox.html" if p.path == "/blackbox" else "blackbox-ui.js"
-                kind = "text/html" if asset.endswith(".html") else "text/javascript"
+                asset, kind = blackbox_assets[p.path]
                 return self._send(200, (html_path.parent / asset).read_bytes(), kind)
             if p.path == "/api/blackbox-research":
                 if not self._auth():
@@ -1677,7 +1682,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 if p.query:
                     return self._json(400, {"detail": "research receipt accepts no selectors"})
                 from .blackbox import snapshot as blackbox_snapshot
+                from .oracle_benchmark_receipt import oracle_benchmark_snapshot
                 result = blackbox_snapshot()
+                if result["status"] == "AVAILABLE":
+                    result["oracle_benchmark"] = oracle_benchmark_snapshot()
                 return self._json(200 if result["status"] == "AVAILABLE" else 503, result)
             if p.path == "/api/discovery-registry":
                 try:

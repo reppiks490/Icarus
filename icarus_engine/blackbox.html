@@ -1,30 +1,69 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blackbox / RIOS | ICARUS Research Observatory</title>
-<style>
-:root{color-scheme:dark;--bg:#0b0c11;--panel:#151720;--border:#38313f;--ink:#f2eef5;--muted:#bbb1c1;--accent:#e4778e;--good:#9ae0c2}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}a{color:#b7ccff}button{font:inherit;color:var(--ink);background:#322535;border:1px solid #78586e;border-radius:6px;padding:.55rem .85rem;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #b7ccff;outline-offset:3px}
-main,nav{max-width:1240px;margin:auto;padding:20px}nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;border-bottom:1px solid var(--border)}nav a{margin-right:auto}h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:.3rem 0;color:var(--accent)}h2{font-size:1.1rem;margin:0 0 .8rem}p{margin:.5rem 0}small,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px;margin:14px 0}.panel{min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow-wrap:anywhere}.metric{font-size:1.45rem;font-weight:700;color:var(--good)}.status{border-left:3px solid var(--accent);padding:.65rem .9rem;background:#251c28}code{display:block;padding:.75rem;background:#0b0c11;border-radius:6px;overflow-wrap:anywhere;white-space:normal}.scroll{overflow:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:.9rem;text-align:left}th,td{padding:.6rem;border-bottom:1px solid var(--border)}th{color:var(--muted)}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}details{margin-top:.8rem}summary{cursor:pointer;color:var(--accent)}@media(max-width:450px){main,nav{padding:12px}.panel{padding:12px}th,td{padding:.4rem}.scroll table{min-width:480px}}
-</style></head><body>
-<nav><a href="/">ICARUS main dashboard</a><a href="/connections">Connections</a><button id="bb-refresh" type="button">Refresh evidence</button></nav>
-<main>
-<header><p class="muted">ICARUS / SCIENTIFIC INTELLIGENCE</p><h1>BLACKBOX &amp; RIOS</h1><p>Discover. Validate. Transfer. Evolve.</p><p id="bb-status" class="status" role="status" aria-live="polite">Loading release evidence...</p><p class="muted">Read-only observatory. No research worker starts here, no market data is collected, and no orders or production decisions are authorized.</p></header>
-<div class="grid">
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101014">
+<title>Blackbox Atlas · Icarus Research Observatory</title>
+<link rel="stylesheet" href="/blackbox-atlas.css">
+<script src="/blackbox-atlas.js" defer></script><script src="/blackbox-ui.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#atlas">Skip to research</a>
+<header class="mast"><div class="mast-inner">
+  <a class="brand" href="/" aria-label="Icarus main dashboard"><span class="sigil" aria-hidden="true">Ι</span> ICARUS</a>
+  <a class="mast-context" id="atlas-workspace" href="/">Main dashboard</a>
+  <div class="mast-actions"><a href="/connections">Connections</a><button id="bb-refresh" type="button">Refresh evidence</button></div>
+</div></header>
+<main id="atlas">
+<section class="cover" aria-labelledby="atlas-title">
+  <div class="cover-copy"><p class="kicker">Icarus research observatory</p><h1 id="atlas-title">Blackbox <em>Atlas</em></h1>
+  <p class="deck">Trace a result from its original case to its closest rival, its structural family and its research receipt.</p>
+  <div class="cover-status" role="status" aria-live="polite" id="bb-status">Loading release evidence...</div></div>
+</section>
+<dl class="readouts" aria-label="Evidence populations">
+  <div><dt>Constructed cases</dt><dd id="atlas-case-count">—</dd></div>
+  <div><dt>Structural families</dt><dd id="atlas-family-count">—</dd></div>
+  <div><dt>Benchmark dates scored</dt><dd id="atlas-bench-count">—</dd></div>
+  <div><dt>Original windows scored</dt><dd id="atlas-oracle-count">—</dd></div>
+</dl>
+<nav class="section-nav" aria-label="Research sections"><a href="#transfer">Case explorer</a><a href="#oracle-benchmark">Oracle benchmark</a><a href="#methods">Methods</a><a href="#science">Science</a><a href="#horizon">Horizon</a><a href="#rios">RIOS handoff</a></nav>
+<section id="transfer" class="sheet"><p class="kicker">Blackbox × Horizon</p><h2>Transfer case explorer</h2>
+<p class="intro">Compare both methods on the same synthetic case. Shared family membership identifies structurally related examples.</p>
+<div class="filters"><label>Domain<select id="atlas-domain" disabled><option>All domains</option></select></label>
+<label>Show cases<select id="atlas-filter" disabled><option value="all">All outcomes</option><option value="disagree">Methods disagree</option><option value="incorrect">Either incorrect</option><option value="abstained">Either abstained</option></select></label>
+<span id="atlas-matches" role="status">Awaiting receipt</span></div>
+<div class="explorer"><div class="case-list" id="atlas-list" aria-label="Matching cases"></div>
+<section class="case-detail" aria-label="Selected case" id="atlas-detail"><h3>Case detail</h3><p>Select a case to inspect its evidence.</p></section></div>
+</section>
+<section id="outcomes" class="sheet"><p class="kicker">Transfer evidence</p>
+<div class="section-title"><h2>Outcome balance</h2><label>Count each<select id="atlas-weight" disabled><option value="case">Visible case</option><option value="family">Visible structural family</option></select></label></div>
+<p class="intro">Compare candidate and rival outcomes for the current case filters. Each family gets one count per method. Conflicting member outcomes appear as mixed.</p>
+<div id="atlas-balance" class="outcome-chart" aria-live="polite">Awaiting receipt</div></section>
+<section id="oracle-benchmark" class="sheet"><p class="kicker">Oracle / Phase XXII</p><div class="section-title"><h2>Frozen benchmark</h2>
+<label>Error measured on<select id="atlas-side" disabled><option value="combined">High and low</option><option value="high">High only</option><option value="low">Low only</option></select></label></div>
+<p class="intro">Mean absolute error across four fixed policies, in index points. Each policy uses the same registered session dates.</p>
+<p id="atlas-bench-status" role="status">Awaiting receipt</p><div id="atlas-bars" class="policy-chart"></div>
+<details><summary>Scored dates, missing dates and source</summary><div id="atlas-bench-source">Unavailable</div></details>
+<p class="note">These historical session aggregates test the four benchmark policies. The original forecast method has a separate frozen cohort and requires authenticated issuance times.</p></section>
+<section class="sheet" id="methods"><p class="kicker">Source records</p><h2>Methods and provenance</h2><div class="grid">
 <section class="panel"><h2>Mathematical genome</h2><div id="bb-genome">Unavailable</div><code id="bb-expression"></code><p id="bb-invariants" class="muted"></p><p id="bb-limitations"></p></section>
 <section class="panel"><h2>RIOS research operating system</h2><div id="bb-rios">Unavailable</div><p>Historical reported isolated Linux evidence; native runtime integration is not established.</p><a href="https://github.com/reppiks490/icarus-context-ledger/blob/630ad6f365d4aa3a6787a81ced3367d91338af9d/fixtures/rios_r5/README.md" rel="noreferrer">Pinned R5 receipt</a></section>
 <section class="panel"><h2>Oracle / Fade</h2><div id="bb-oracle">Unavailable</div><p>Frozen original-method research; no real windows qualified as scored in this historical handoff.</p><a href="https://github.com/reppiks490/icarus-context-ledger/blob/0feca1e0324caf32b34658b2f07be844932ab06f/dispatch/coordination.md" rel="noreferrer">Pinned research handoff</a></section>
 </div>
-<section class="panel"><h2>Transfer laboratory</h2><p id="bb-grade" class="muted">No evaluation receipt loaded.</p><p>Robust location change versus mean/standard-deviation rival; fixed threshold. Correct, incorrect and abstained cases are retained separately. This demonstration is not independently held out and is not market performance.</p>
+</section>
+<section class="sheet"><p class="kicker">Blackbox / fixed cohort</p><h2>Transfer laboratory</h2><p id="bb-grade" class="muted">No evaluation receipt loaded.</p><p>Robust location change versus mean/standard-deviation rival; fixed threshold. Correct, incorrect and abstained cases are retained separately. This demonstration is not independently held out and is not market performance.</p>
 <div class="scroll" tabindex="0" aria-label="Transfer evaluation results"><table><thead><tr><th>Domain</th><th>Cases</th><th>Candidate C / I / A</th><th>Rival C / I / A</th></tr></thead><tbody id="bb-domains"></tbody></table></div>
 <details><summary>Case-level outcomes and negative results</summary><div id="bb-cases" class="scroll"></div></details>
+
 <section><h2>Geometry &amp; identifiability</h2><p id="bb-geometry-name"></p><p class="muted">A close fit is not a unique law. Competing spacings are retained; ambiguous cases abstain.</p><div class="scroll" tabindex="0" aria-label="Lattice identifiability results"><table><thead><tr><th>Case</th><th>Result</th><th>Admissible spacings</th></tr></thead><tbody id="bb-geometry"></tbody></table></div></section>
-<section><h2>Scientific transfer laboratory</h2><p id="bb-science-status" class="muted" role="status">Unavailable</p>
+<p class="muted">Transfer receipt identity</p><code id="bb-receipt"></code></section>
+<section id="science" class="sheet"><p class="kicker">Causalis × Nemesis</p><h2>Scientific transfer laboratory</h2><p id="bb-science-status" class="muted" role="status">Unavailable</p>
 <div class="grid"><div class="panel"><h3>CAUSALIS / As-of evidence</h3><p id="bb-science-anchor">Unavailable</p><p id="bb-science-conflict">Unavailable</p></div>
 <div class="panel"><h3>NEMESIS / Evidence independence</h3><p id="bb-science-independence">Unavailable</p><p class="muted">Source-family overlap is not proof of statistical independence.</p></div></div>
 <h3>Path uncertainty across domains</h3><p class="muted">Bounds describe declared samples only. A missing sample leaves the upper bound unknown; between-sample risk is not measured.</p>
 <div class="scroll" tabindex="0" aria-label="Scientific path diagnostic results"><table><thead><tr><th>Domain</th><th>Observed lower</th><th>Sample upper</th><th>Coverage</th></tr></thead><tbody id="bb-science-paths"></tbody></table></div>
 <p class="muted">Scientific receipt</p><code id="bb-science-receipt"></code></section>
-<section><h2>HORIZON / uncertainty and counterfactual laboratory</h2>
+<section id="horizon" class="sheet"><p class="kicker">Horizon</p><h2>Uncertainty and counterfactuals</h2>
 <p id="bb-horizon-status" class="muted" role="status">Unavailable</p>
 <div class="grid"><div class="panel"><h3>TRANSCEND / partial identification</h3><p id="bb-horizon-paired">Unavailable</p><p class="muted">Exact finite-population advantage bounds retain every missing case. No population-generalization or significance claim.</p></div>
 <div class="panel"><h3>MULTIVERSE / scenario regret</h3><p id="bb-horizon-regret">Unavailable</p><p id="bb-horizon-veto">Unavailable</p><p class="muted">Illustrative worlds only; ties and unknown utilities deny selection.</p></div>
@@ -32,6 +71,6 @@ main,nav{max-width:1240px;margin:auto;padding:20px}nav{display:flex;flex-wrap:wr
 <details><summary>Forecast-level retrospective replay</summary><div class="scroll" tabindex="0" aria-label="Calibration outcomes"><table><thead><tr><th>Forecast</th><th>Calibration n</th><th>Radius</th><th>Outcome</th></tr></thead><tbody id="bb-horizon-forecasts"></tbody></table></div></details>
 <div class="panel"><h3>NEMESIS / Original transfer evidence audit</h3><p id="bb-horizon-families">Unavailable</p><p id="bb-horizon-advantage">Unavailable</p><p id="bb-horizon-adoption">Unavailable</p><p class="muted">Exact positive-affine equivalence collapses copies of the original synthetic population. Structural families are not proof of independent evidence.</p><details><summary>Structural families</summary><div id="bb-horizon-family-members"></div></details></div>
 <p class="muted">Candidate callable applications (not native subsystem consumers):</p><div id="bb-horizon-applications"></div><code id="bb-horizon-receipt"></code></section>
-<section><h2>RIOS research handoff</h2><p id="bb-proposal" class="status">Unavailable</p><p id="bb-falsifier" class="muted"></p><h3>Actual R5 offline audit</h3><p id="bb-rios-audit">Unavailable</p><p id="bb-rios-audit-id" class="muted"></p><p>Proposal only, awaiting independent evidence and review. No scheduler or research execution started.</p></section>
-<p class="muted">Receipt identity</p><code id="bb-receipt"></code></section>
-</main><script src="/blackbox-ui.js" defer></script></body></html>
+<section id="rios" class="sheet"><p class="kicker">RIOS / offline audit</p><h2>Research handoff</h2><p id="bb-proposal" class="status">Unavailable</p><p id="bb-falsifier" class="muted"></p><h3>Actual R5 offline audit</h3><p id="bb-rios-audit">Unavailable</p><p id="bb-rios-audit-id" class="muted"></p><p>Proposal only, awaiting independent evidence and review. No scheduler or research execution started.</p></section>
+</main><footer><span>ICARUS / Research observatory</span><a href="#atlas">Back to overview</a></footer>
+</body></html>
