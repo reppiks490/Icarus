@@ -1,0 +1,98 @@
+name: Review pinned federation acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Completed main live-engine-federation-gate run ID
+        required: true
+        type: string
+      source_attempt:
+        description: Run attempt that produced the receipt and candidate
+        required: true
+        default: '1'
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/federation-acceptance-review.yml'
+      - 'tools/federation_acceptance_review.py'
+      - 'tests/test_federation_acceptance_review.py'
+      - 'icarus_engine/federation_acceptance.py'
+      - 'automation_intelligence/federation/icarus_engine_acceptance.json'
+      - 'automation_intelligence/federation/icarus_engine_acceptance_source.json'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_federation_acceptance_review.py
+
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the review base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare pinned review files
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.source_run }}
+          ATTEMPT: ${{ inputs.source_attempt }}
+        run: python3 -m tools.federation_acceptance_review --prepare "$RUNNER_TEMP/review" --run-id "$RUN_ID" --attempt "$ATTEMPT"
+
+      - name: Retain review files
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          path: ${{ runner.temp }}/review/
+          name: reviewed-federation-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Read the proposed Git objects
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          path: proposed-merge
+          sparse-checkout: automation_intelligence/federation
+          persist-credentials: false
+
+      - name: Verify proposed files using the base revision
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=automation_intelligence/federation
+          if git -C proposed-merge diff --quiet HEAD^1 HEAD -- "$dir/icarus_engine_acceptance.json" "$dir/icarus_engine_acceptance_source.json"; then
+            echo "No proposed acceptance publication."
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/proposed"
+          for file in icarus_engine_acceptance.json icarus_engine_acceptance_source.json; do
+            path="automation_intelligence/federation/$file"
+            mode=$(git -C proposed-merge ls-tree HEAD -- "$path" | cut -d' ' -f1)
+            [[ "$mode" == 100644 ]]
+            git -C proposed-merge cat-file blob "HEAD:$path" > "$RUNNER_TEMP/proposed/$file"
+          done
+          python3 -m tools.federation_acceptance_review --verify "$RUNNER_TEMP/proposed"
