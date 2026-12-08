@@ -1,0 +1,26 @@
+# BLACKBOX / RIOS research observatory
+
+This is the first additive, read-only ICARUS integration of the expanded discovery laboratory. It is not an active RIOS worker or a validated trading strategy.
+
+## Implemented capabilities
+- Mathematical genome: two content-addressed, bounded primitives, with explicit domain, invariants, limitations and research-only status.
+- FORGE: arithmetic AST compiler, a small allowlist of operations and variables; no eval, arbitrary imports, attribute access, powers or arbitrary code execution.
+- TRANSCEND: fixed-population digest, bounded evaluation, duplicate-ID rejection, both outcome classes, candidate versus simpler rival, false positives/negatives and abstentions retained.
+- NEMESIS: fixed-anchor lattice identifiability. All predeclared candidate spacings are evaluated; multiple compatible spacings produce AMBIGUOUS and no selection. A unique candidate is unique only within the supplied set.
+- RIOS handoff: deterministic review-only next proposal derived from the worst candidate miss/abstention fraction; exact parent receipt identity, falsifier and independent-evidence requirement. Does not call RIOS or start research.
+- ARCHIVE: immutable packaged release receipt; bounded read and pinned digest, with CRLF/LF checkout equivalence. No browser-provided file paths. Historical Oracle and RIOS handoffs are separately labeled; no active state inferred.
+- Owner-authenticated GET /api/blackbox-research; static page /blackbox and script /blackbox-ui.js; direct navigation from Main and common CC dashboards. Explicit POST denial. No execution, production decisions, provider calls, scheduler mutation or account state access.
+
+## Verification
+Run the explicit offline demonstration with:
+    python -m icarus_engine.blackbox
+Compare it with the packaged receipt by:
+    python -c "from icarus_engine.blackbox import snapshot,verify_demo; s=snapshot(); assert s['status']=='AVAILABLE' and verify_demo(s['experiment'])"
+Focused regression:
+    python -m pytest -q tests_engine/test_blackbox.py tests_engine/test_blackbox_http.py
+Browser test requires existing Chromium/Edge and Playwright (ICARUS_BROWSER_BINARY may point to existing binary).
+
+The twelve location-change cases are deliberately constructed, affine-related fixtures across three illustrative domains. They are NOT independent domain evidence, a market backtest, statistically established transfer or new mathematical discovery. The three lattice controls are synthetic. No raw/private historical research artifacts are copied to this repository. The historical public handoff pins and RIOS R5 README are provenance of reported status, not proof of current runtime activity or independent verification.
+
+## Next integration boundaries
+Recover and independently qualify the existing private Blackbox primitive catalog and negative-result history before importing any additional approved sanitized records. Preserve Oracle's frozen windows and original-method gates. Attach real immutable data receipts, independent holdout populations, and actual RIOS lifecycle adapter separately. Native Windows supervision, source authorization, resource admission, independent review and full hosted acceptance remain mandatory before any research activation. The desktop restart hold and all live execution restrictions remain in force.

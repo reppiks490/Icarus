@@ -1663,6 +1663,22 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 except (ImportError, OSError, ValueError):
                     return self._json(503, {"status": "UNAVAILABLE", "reason": "INVALID_CORPUS_EVIDENCE",
                                             "execution_authorized": False})
+            if p.path in {"/blackbox", "/blackbox-ui.js"}:
+                if p.query:
+                    return self._json(400, {"detail": "research resource accepts no selectors"})
+                asset = "blackbox.html" if p.path == "/blackbox" else "blackbox-ui.js"
+                kind = "text/html" if asset.endswith(".html") else "text/javascript"
+                return self._send(200, (html_path.parent / asset).read_bytes(), kind)
+            if p.path == "/api/blackbox-research":
+                if not self._auth():
+                    return self._json(401, {"detail": "authentication required"})
+                if not self._owner():
+                    return self._json(403, {"detail": "research receipt requires owner access"})
+                if p.query:
+                    return self._json(400, {"detail": "research receipt accepts no selectors"})
+                from .blackbox import snapshot as blackbox_snapshot
+                result = blackbox_snapshot()
+                return self._json(200 if result["status"] == "AVAILABLE" else 503, result)
             if p.path == "/api/discovery-registry":
                 try:
                     from .discovery_registry.receipts import snapshot as discovery_snapshot
@@ -2446,6 +2462,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._json(403, {"detail": "bad host"})
             p = urlparse(self.path)
             q = parse_qs(p.query, keep_blank_values=True)
+            if p.path == "/api/blackbox-research":
+                self._drain_body()
+                return self._json(405, {"detail": "read-only research observatory", "execution_authorized": False})
             if p.path == "/research/events":
                 if not self._workspace_context_ok(p.path, "POST"):
                     return
