@@ -39,7 +39,7 @@
 - [x] Step 1: Write tests for hash identity, unlinked default, valid trusted synthetic claim and all Review Focus 1-4 cases. Include bounded parsing, bool clock and no authority.
 - [x] Step 2: Run `python -m pytest -q tests_engine/test_research_evidence_admission.py` and observe ImportError/expected test failure (RED).
 - [x] Step 3: Implement minimal bounded schema parsing, same-context relation, temporal policy and separately provided trusted digest, with explicit nonexecution flags.
-- [x] Step 4: Re-run focused suite (37 passed); full upstream repository suite not mounted and not verified (GREEN for focused test only).
+- [x] Step 4: Re-run focused suite (38 passed; includes Node adapter suite when available); full upstream repository suite not mounted and not verified (GREEN for focused test only).
 - [x] Step 5: Commit tested source and tests to isolated branch.
 
 ### Task 2: Browser presentation adapter
@@ -53,7 +53,7 @@
 
 - [x] Step 1: Write async tests for unlinked, matching trusted backend verdict, stale observation digest, unsupported values and missing crypto; observe missing-module RED.
 - [x] Step 2: Implement local schema/sha of observation and strictly read-only verdict projection; it does not mint or verify an upstream receipt.
-- [x] Step 3: Run `node --test tests_engine/test_evidence_admission_js.cjs` (7 passed), then `node --check icarus_engine/evidence-admission.js` (exit 0).
+- [x] Step 3: Run `node --test tests_engine/test_evidence_admission_js.cjs` (12 passed), then `node --check icarus_engine/evidence-admission.js` (exit 0).
 - [x] Step 4: Commit tested source and tests to isolated branch.
 
 ### Task 3: Agent handoff and publication
@@ -64,5 +64,22 @@
 
 - [x] Step 1: Document contracts, exact current base and PR relationships, threat/trust model, how to run tests, deliberate non-integration, next implementation/test gates and blockers.
 - [x] Step 2: Recheck the collision bus and exact GitHub base, stage only scoped text files and publish code-only branch.
-- [ ] Step 3: Open PR and inspect exact GitHub head/CI, update coordination HANDOFF event with concrete evidence.
+- [x] Step 3: Open draft PR #614, verify published source blob SHA against local test tree, inspect exact GitHub head/CI (still pending), and publish central coordination HANDOFF/WAITING events. No full hosted suite pass claimed.
 - [x] Step 4: Leave branch for review without merge/deployment, provider spend or owner-PC actions.
+
+### Task 4: Session-safe asynchronous evidence projection hardening
+
+**Files:**
+- Modify: `icarus_engine/evidence-admission.js`
+- Modify: `tests_engine/test_evidence_admission_js.cjs`
+
+**Interfaces:**
+- Produces `createEvidenceAdmissionSession(loadVerdict, onChange)` with `select(observation)`, `invalidate()`, `close()` methods.
+
+- [x] Step 1: Write tests for out-of-order completion, explicit context invalidation, error fail-closed, close/logout, and caller mutation during a pending request.
+- [x] Step 2: Remove the controller and run `node --test tests_engine/test_evidence_admission_js.cjs` to prove RED (7 passed / 5 failed).
+- [x] Step 3: Restore and verify the minimal generation-token controller and frozen observation snapshot (12 passed / 0 failed).
+- [x] Step 4: Run `python -m pytest -q tests_engine/test_research_evidence_admission.py` (38 passed); `node --check` and Python compile checks exit 0.
+- [x] Step 5: Publish to draft PR #614; JS source blob and JS test blob confirmed equal to locally tested file identities.
+
+**Remaining integration gates:** full ICARUS hosted suites, independently trusted source receipt producer, native auth route, and coordinated dashboard UI acceptance are NOT complete. Reference [issue #617](https://github.com/reppiks490/Icarus/issues/617).
