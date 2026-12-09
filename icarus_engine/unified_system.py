@@ -20,7 +20,7 @@ JOURNAL_BYTES = 2 * 1024 * 1024
 MAX_GROUPS = 64
 MAX_GROUP_CLAIMS = 64
 REPLAY_FILE = Path(__file__).with_name("unified-replay.json")
-REPLAY_SHA256 = "8dfeb532a08b0ed88e7976141da4a7c47fa4f1b05a76334e61c52ad4d61508e0"
+REPLAY_SHA256 = "617cc7787a524e8badf93020e7d9dc1ea075a16b2bd5243b4bc08933a3d6ef11"
 ATLAS = {"blackbox": "Blackbox", "horizon": "Horizon", "rios": "RIOS",
          "oracle-phase22": "Oracle Phase XXII", "blackbox-science": "Blackbox Science",
          "causal-router": "Causal Research Router"}

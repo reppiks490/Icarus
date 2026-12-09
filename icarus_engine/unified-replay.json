@@ -57,7 +57,7 @@
   },
   "market_validation": false,
   "production_decision_authorized": false,
-  "receipt_id": "14b3e40e6b34d83506ced528bc42cb76a2c46015678a97a416b26ee9872d6cdf",
+  "receipt_id": "5694aa12e1c74e69bef77dde0718fcc4e5f8819b2825b4dbcbf53b0e057f40de",
   "schema": "icarus-unified-replay-v1",
   "sensitivity": [
     {
@@ -1121,5 +1121,139 @@
       "status": "AMBIGUOUS",
       "upper": "1/12"
     }
-  }
+  },
+  "timing_decomposition": [
+    {
+      "abstained": 32,
+      "development": "original",
+      "development_labels": 44,
+      "features_missing": 5,
+      "holdout": "original",
+      "latent": {
+        "execution_authorized": false,
+        "incomplete": 38,
+        "lower": "-5/12",
+        "paired": 10,
+        "population": 48,
+        "population_sha256": "5065abda4b4c695ef6697b4dbf0cdd53e5265fd3c1906ac9ac0182daec23edf1",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "AMBIGUOUS",
+        "upper": "1/2"
+      },
+      "operational": {
+        "execution_authorized": false,
+        "incomplete": 6,
+        "lower": "-5/12",
+        "paired": 42,
+        "population": 48,
+        "population_sha256": "95543c7511dd2dcd5c5c190dfa5968045804e985db3801c3a694f28b46b890a1",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "NEGATIVE_WITHIN_POPULATION",
+        "upper": "-13/48"
+      },
+      "pending": 2,
+      "selected": 11
+    },
+    {
+      "abstained": 36,
+      "development": "original",
+      "development_labels": 44,
+      "features_missing": 0,
+      "holdout": "timely",
+      "latent": {
+        "execution_authorized": false,
+        "incomplete": 37,
+        "lower": "-17/48",
+        "paired": 11,
+        "population": 48,
+        "population_sha256": "2a86fe5c988a3effd3cb86f8c8b12b0cc295a8e42ad956909e42bd3dab879497",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "AMBIGUOUS",
+        "upper": "11/24"
+      },
+      "operational": {
+        "execution_authorized": false,
+        "incomplete": 2,
+        "lower": "-17/48",
+        "paired": 46,
+        "population": 48,
+        "population_sha256": "f60cf492b2ead21d8ad4daecabda39e2bcf018fdaa6bd5dcd9a18fb2b2db4591",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "NEGATIVE_WITHIN_POPULATION",
+        "upper": "-7/24"
+      },
+      "pending": 2,
+      "selected": 12
+    },
+    {
+      "abstained": 43,
+      "development": "timely",
+      "development_labels": 48,
+      "features_missing": 5,
+      "holdout": "original",
+      "latent": {
+        "execution_authorized": false,
+        "incomplete": 48,
+        "lower": "-25/48",
+        "paired": 0,
+        "population": 48,
+        "population_sha256": "598bef8766fe510a4b132187007554957d5830a0dc027c5fc287d95920b9ffa3",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "AMBIGUOUS",
+        "upper": "29/48"
+      },
+      "operational": {
+        "execution_authorized": false,
+        "incomplete": 6,
+        "lower": "-25/48",
+        "paired": 42,
+        "population": 48,
+        "population_sha256": "35f7a5b36f5176754051f3bd5b240ea1865368106dc5e5e29976b30d01e295ef",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "NEGATIVE_WITHIN_POPULATION",
+        "upper": "-19/48"
+      },
+      "pending": 2,
+      "selected": 0
+    },
+    {
+      "abstained": 48,
+      "development": "timely",
+      "development_labels": 48,
+      "features_missing": 0,
+      "holdout": "timely",
+      "latent": {
+        "execution_authorized": false,
+        "incomplete": 48,
+        "lower": "-23/48",
+        "paired": 0,
+        "population": 48,
+        "population_sha256": "d03158cc63ab8cd1ad299fd2e59f732f74fe9f99934f303978f5ad634189739d",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "AMBIGUOUS",
+        "upper": "9/16"
+      },
+      "operational": {
+        "execution_authorized": false,
+        "incomplete": 2,
+        "lower": "-23/48",
+        "paired": 46,
+        "population": 48,
+        "population_sha256": "cdfdd1de328b6d5e063d483587e65e286d63ebe92342238d8414c94a8b744e88",
+        "production_decision_authorized": false,
+        "statistical_independence_proven": false,
+        "status": "NEGATIVE_WITHIN_POPULATION",
+        "upper": "-7/16"
+      },
+      "pending": 2,
+      "selected": 0
+    }
+  ]
 }

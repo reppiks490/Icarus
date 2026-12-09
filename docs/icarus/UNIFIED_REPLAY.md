@@ -37,4 +37,15 @@ The packaged replay now reruns the same 48 opportunities for each of nine config
 | Original delay | 5 | 43 | 11 | 0 |
 | Stress delay | 10 | 38 | 0 | 0 |
 
-At 0.20, timely delivery removes all five feature gaps and the router emits zero selections. Under the original schedule it selects 11. The replay applies each schedule during both development and holdout, so this interaction warrants a two-part follow-up with development-only and holdout-only timing interventions. Keep candidate thresholds fixed before evaluating fresh observations. The negative operational result at the original threshold follows from missed opportunities on this synthetic cohort. Candidate and rival agree on all ten paired selections.
+### Isolate development and holdout timing
+
+Four additional runs at a threshold of 0.20 switch development and holdout timing independently.
+
+| Development arrivals | Holdout arrivals | Development labels | Holdout feature gaps | Selections |
+|---|---|---:|---:|---:|
+| Original | Original | 44 | 5 | 11 |
+| Original | Timely | 44 | 0 | 12 |
+| Timely | Original | 48 | 5 | 0 |
+| Timely | Timely | 48 | 0 | 0 |
+
+On the fixed synthetic cohort, timely holdout arrivals alone remove all five feature gaps and add one selection. Timely development arrivals add four development labels and suppress all selections under either holdout schedule. This isolates a training-set sensitivity that the combined timing intervention would obscure. A fresh cohort can test which added development examples change the scoring margin and whether the effect persists across regimes. Candidate and rival agree on all ten paired selections at the original threshold and schedule. The negative operational range there follows from missed opportunities.

@@ -240,6 +240,22 @@
     return section;
   }
 
+  function timingDecomposition(receipt) {
+    const section = node('section', undefined, 'sensitivity');
+    section.append(node('h3', 'When did timing matter?'),
+      node('p', 'The four cells hold the threshold at 0.20 and switch input delivery during development, holdout, or both.', 'note'));
+    const grid = node('ul', undefined, 'stage-list timing-cells');
+    for (const cell of receipt.timing_decomposition) {
+      const item = node('li', undefined, 'stage');
+      const title = stateText(cell.development) + ' development · ' + stateText(cell.holdout) + ' holdout';
+      item.append(node('h4', title), node('p', cell.selected + ' of ' + cell.operational.population + ' selected'),
+        node('small', cell.development_labels + ' development labels · ' + cell.features_missing + ' holdout feature gaps'));
+      grid.append(item);
+    }
+    section.append(grid);
+    return section;
+  }
+
   function showReplay(wrapper) {
     const target = $('replay');
     const receipt = wrapper?.receipt;
@@ -289,8 +305,8 @@
     const questions = node('details');
     questions.append(node('summary', 'Follow-up experiments'),
       node('p', 'Repeat the same availability intervention on a fresh, frozen cohort. Keep the policy and feedback cutoff fixed while varying the input delay.'),
-      node('p', 'Freeze multiple abstention thresholds before the next holdout. Compare selection coverage and full-population correctness bounds together.'));
-    target.append(stages, sensitivity(receipt), toolbar, board, provenance, questions);
+      node('p', 'Investigate which development examples change when timely input expands the training set. Validate the finding on new windows with thresholds fixed before outcomes arrive.'));
+    target.append(stages, sensitivity(receipt), timingDecomposition(receipt), toolbar, board, provenance, questions);
     timeline(receipt, board);
   }
 

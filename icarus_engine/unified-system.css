@@ -135,3 +135,8 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6
 .sensitivity td { background: #243851 }
 .sensitivity td[data-status="NEGATIVE_WITHIN_POPULATION"] { background: #392c46 }
 .sensitivity td small, .sensitivity th small { display: block; color: #e8dcef; font: .81rem/1.5 var(--mono) }
+.timing-cells { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.timing-cells h4 { margin: 0 0 .3rem; text-transform: capitalize; font-size: .88rem; color: var(--ice) }
+.timing-cells p { font: 500 clamp(1.08rem,2vw,1.55rem)/1.25 Georgia,serif }
+.timing-cells small { display: block; margin-top: .25rem; color: var(--dim) }
+@media(max-width: 34rem) { .timing-cells { grid-template-columns: 1fr } }

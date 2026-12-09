@@ -39,6 +39,13 @@ class UnifiedReplayTests(unittest.TestCase):
         self.assertEqual(cells["timely", "0.00"]["selected"], 48)
         self.assertEqual(cells["stress", "0.00"]["features_missing"], 10)
         self.assertEqual(cells["timely", "0.20"]["selected"], 0)
+        timing = {(row["development"], row["holdout"]): row for row in artifact["timing_decomposition"]}
+        self.assertEqual({key: row["selected"] for key, row in timing.items()},
+                         {("original", "original"): 11, ("original", "timely"): 12,
+                          ("timely", "original"): 0, ("timely", "timely"): 0})
+        self.assertEqual({row["operational"]["population"] for row in timing.values()}, {48})
+        self.assertEqual({row["pending"] for row in timing.values()}, {2})
+
 
 
         for row in artifact["timeline"]:

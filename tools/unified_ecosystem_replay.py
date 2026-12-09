@@ -221,12 +221,13 @@ def _inspect(engine, index, feature, control_feature, bars, source, fold):
             "feedback_delay_seconds": _label_receipt(index) - _issue(index) if label_known else None}
 
 
-def _route(router, source, folds, features, timely_features, bars, *, threshold):
+def _route(router, source, folds, features, timely_features, bars, *, threshold, development_features=None):
     timeline, fold_rows = [], []
     for number, fold in enumerate(folds, 1):
         first, last = int(fold.test_idx[0]), int(fold.test_idx[-1])
         engine = _setup_router(router, source, min_score=threshold)
-        train_size = _train(engine, map(int, fold.train_idx), features, bars, source, _issue(first))
+        training = features if development_features is None else development_features
+        train_size = _train(engine, map(int, fold.train_idx), training, bars, source, _issue(first))
         for index in map(int, fold.test_idx):
             timeline.append(_inspect(engine, index, features[index], timely_features[index],
                                      bars, source, number))
@@ -267,6 +268,19 @@ def _sweep(router, source, folds, schedules, timely_features, bars):
     return cells
 
 
+def _separate_timing(router, source, folds, original, timely, bars):
+    inputs = {"original": original, "timely": timely}
+    cells = []
+    for development, training in inputs.items():
+        for holdout, features in inputs.items():
+            timeline, rows = _route(router, source, folds, features, timely, bars, threshold=.20,
+                                    development_features=training)
+            cells.append({"development": development, "holdout": holdout,
+                          "development_labels": sum(row["development_labels"] for row in rows),
+                          **_measure(timeline)})
+    return cells
+
+
 def run_replay(siblings: Path) -> dict:
     """Execute with temporary fixtures and return a receipt with no local paths."""
     contracts, store_module, splits, router, csv_audit = _load_native_apis(Path(siblings).resolve())
@@ -294,6 +308,7 @@ def run_replay(siblings: Path) -> dict:
         timeline, fold_rows = _route(router, source, folds, features, timely_features, bars, threshold=.20)
         sweep = _sweep(router, source, folds, {"timely": timely_features, "original": features,
                                                "stress": stress_features}, timely_features, bars)
+        timing = _separate_timing(router, source, folds, features, timely_features, bars)
     paired = _pairs(timeline, operational=False)
     operational = _pairs(timeline, operational=True)
     timely_pairs = [[row["id"], row["timely_control_rival_correct"], row["rival_correct"]] for row in timeline]
@@ -325,7 +340,7 @@ def run_replay(siblings: Path) -> dict:
                "market_validation": False, "statistical_independence_proven": False,
                "sources": SOURCE_PINS, "fixture_sha256": source, "aion_head": integrity["head_hash"],
                "cutoff": CUTOFF, "counts": counts, "stages": stages, "timeline": timeline,
-               "folds": fold_rows, "horizon": horizon, "sensitivity": sweep,
+               "folds": fold_rows, "horizon": horizon, "sensitivity": sweep, "timing_decomposition": timing,
                "horizon_operational": paired_bounds(operational, digest(operational)),
                "timely_control": {"aion_head": timely_integrity["head_hash"],
                                   "feature_unavailable": sum(timely_features[index] is None for index in COHORT),
