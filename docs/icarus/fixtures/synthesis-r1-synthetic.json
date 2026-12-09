@@ -1,0 +1,150 @@
+{
+  "admitted_observations": [
+    {
+      "ancestry": [
+        "synthetic:seed-17:probe-x"
+      ],
+      "observed_at": 3,
+      "probe": "x",
+      "raw_count": 10,
+      "received_at": 4,
+      "response": 1,
+      "source_id": "synthetic:fixture-v1",
+      "unit": "synthetic.binary.v1"
+    },
+    {
+      "ancestry": [
+        "synthetic:seed-17:probe-z"
+      ],
+      "observed_at": 4,
+      "probe": "z",
+      "raw_count": 10,
+      "received_at": 5,
+      "response": 1,
+      "source_id": "synthetic:fixture-v1",
+      "unit": "synthetic.binary.v1"
+    }
+  ],
+  "authority": {
+    "deployment_authorized": false,
+    "execution_authorized": false,
+    "production_decision_authorized": false,
+    "provider_collection_authorized": false
+  },
+  "comparators": {
+    "round_robin": {
+      "cost": 2,
+      "probes": [
+        "x",
+        "z"
+      ],
+      "remaining": 1,
+      "status": "IDENTIFIED_WITHIN_REGISTERED_MODELS"
+    },
+    "single_combined": {
+      "cost": 2,
+      "probes": [
+        "xz"
+      ],
+      "remaining": 2,
+      "status": "AMBIGUOUS_WITHIN_REGISTERED_MODELS"
+    }
+  },
+  "frozen": {
+    "catalog_digest": "35466757a48410ee6df929c7de3c391e8718da14a6378224bbf4c1884e2918de",
+    "cost_budget": 2,
+    "cutoff_tick": 10,
+    "max_probes": 2,
+    "model_digest": "09d3e3b255728c9e4502de704d225037e52a47c3a8ebcfafdc7868fd7bf2fc7c",
+    "seed": 17,
+    "source_ref": "85a069f6c45273c8a6c2ce350b23a9129d80eb76"
+  },
+  "grade": "synthetic_fixture_only",
+  "limitations": [
+    "only_registered_noiseless_synthetic_models",
+    "true_world_hidden_from_planner_not_cryptographically_blinded",
+    "no_real_causal_identification_or_trading_evidence",
+    "no_independent_human_or_agent_review_in_this_receipt",
+    "digest_integrity_not_authenticity"
+  ],
+  "negative_counterexample": {
+    "failure_code": "duplicate_ancestry",
+    "records": [
+      {
+        "ancestry": [
+          "synthetic:seed-17:probe-x"
+        ],
+        "authority": "read_only",
+        "observed_at": 3,
+        "probe": "x",
+        "raw_count": 10,
+        "received_at": 4,
+        "source_class": "synthetic",
+        "source_id": "synthetic:fixture-v1",
+        "unit": "synthetic.count.v1",
+        "visibility": "synthetic"
+      },
+      {
+        "ancestry": [
+          "synthetic:seed-17:probe-x"
+        ],
+        "authority": "read_only",
+        "observed_at": 3,
+        "probe": "x",
+        "raw_count": 10,
+        "received_at": 4,
+        "source_class": "synthetic",
+        "source_id": "synthetic:fixture-v1",
+        "unit": "synthetic.count.v1",
+        "visibility": "synthetic"
+      }
+    ],
+    "scope": "deletion_minimal_under_registered_admission_rule"
+  },
+  "posterior": {
+    "candidates": [
+      "W11"
+    ],
+    "model_class_limited": true,
+    "status": "IDENTIFIED_WITHIN_REGISTERED_MODELS"
+  },
+  "receipt_id": "99840b1e68608f32c0a2b91b178586691af9a4e68967489011521e8e185bedb0",
+  "schema_version": "icarus-synthesis-offline-challenge-v1",
+  "selected": {
+    "chains": [
+      {
+        "authority": "synthetic_read_only",
+        "cost": 1,
+        "input_type": "synthetic.control.v1",
+        "operations": [
+          "instrument.x",
+          "adapter.counter_binary"
+        ],
+        "output_type": "synthetic.binary.v1",
+        "probe": "x"
+      },
+      {
+        "authority": "synthetic_read_only",
+        "cost": 1,
+        "input_type": "synthetic.control.v1",
+        "operations": [
+          "instrument.z",
+          "adapter.counter_binary"
+        ],
+        "output_type": "synthetic.binary.v1",
+        "probe": "z"
+      }
+    ],
+    "cost": 2,
+    "distinct_signatures": 4,
+    "information_kind": "noiseless_registered_fixture_entropy",
+    "predicted_information_bits": 2.0,
+    "probes": [
+      "x",
+      "z"
+    ],
+    "registered_world_count": 4,
+    "separates_all_registered_worlds": true
+  },
+  "status": "RESEARCH_FIXTURE_ONLY"
+}
