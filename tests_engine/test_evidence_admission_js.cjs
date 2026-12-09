@@ -107,3 +107,78 @@ test('invalid observation or missing crypto cannot yield linked display', async 
     if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
   }
 });
+
+const { createEvidenceAdmissionSession } = require('../icarus_engine/evidence-admission.js');
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+}
+
+test('session clears prior link immediately and rejects out-of-order older response', async () => {
+  const a = deferred(), b = deferred(), changes = [];
+  let count = 0;
+  const session = createEvidenceAdmissionSession(
+    () => ++count === 1 ? a.promise : b.promise,
+    state => changes.push(state.status)
+  );
+  const firstObservation = observation();
+  const secondObservation = observation({ workspace: 'CC1' });
+  const older = session.select(firstObservation);
+  const newer = session.select(secondObservation);
+  b.resolve(await validVerdict(secondObservation));
+  assert.equal((await newer).status, 'LINKED_RESEARCH_ONLY');
+  a.resolve(await validVerdict(firstObservation));
+  assert.equal((await older).status, 'STALE_REQUEST');
+  assert.deepEqual(changes, ['UNLINKED_OBSERVATION', 'UNLINKED_OBSERVATION', 'LINKED_RESEARCH_ONLY']);
+});
+
+test('session invalidation prevents a late result even with same observation bytes', async () => {
+  const pending = deferred(), changes = [];
+  const session = createEvidenceAdmissionSession(() => pending.promise, state => changes.push(state.status));
+  const result = session.select(observation());
+  session.invalidate();
+  pending.resolve(await validVerdict());
+  assert.equal((await result).status, 'STALE_REQUEST');
+  assert.deepEqual(changes, ['UNLINKED_OBSERVATION', 'UNLINKED_OBSERVATION']);
+});
+
+test('session never calls backend for invalid observations, and rejects backend errors', async () => {
+  let requests = 0;
+  const changes = [];
+  const session = createEvidenceAdmissionSession(async () => { requests++; throw new Error('private backend response'); },
+    state => changes.push(state));
+  assert.equal((await session.select(observation({workspace: 'CC5'}))).status, 'INVALID_OBSERVATION');
+  assert.equal(requests, 0);
+  assert.equal((await session.select(observation())).status, 'UNLINKED_OBSERVATION');
+  assert.equal(requests, 1);
+  assert.equal(changes.some(x => JSON.stringify(x).includes('private backend response')), false);
+});
+
+test('session closing prevents late callback and future requests', async () => {
+  const pending = deferred(), changes = [];
+  let requests = 0;
+  const session = createEvidenceAdmissionSession(() => {requests++; return pending.promise;},
+    state => changes.push(state.status));
+  const beforeClose = session.select(observation());
+  session.close();
+  pending.resolve(await validVerdict());
+  assert.equal((await beforeClose).status, 'STALE_REQUEST');
+  assert.equal((await session.select(observation())).status, 'SESSION_CLOSED');
+  assert.equal(requests, 1);
+  assert.deepEqual(changes, ['UNLINKED_OBSERVATION', 'UNLINKED_OBSERVATION']);
+});
+
+test('session ignores response when original observation object changes during request', async () => {
+  const pending = deferred();
+  const states = [];
+  const session = createEvidenceAdmissionSession(() => pending.promise, value => states.push(value.status));
+  const original = observation();
+  const wait = session.select(original);
+  original.workspace = 'CC1';
+  pending.resolve(await validVerdict(original));
+  const result = await wait;
+  assert.equal(result.status, 'STALE_REQUEST');
+  assert.deepEqual(states, ['UNLINKED_OBSERVATION']);
+});
