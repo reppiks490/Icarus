@@ -15,9 +15,9 @@ Linked means `LINKED_RESEARCH_ONLY`. Both modules always emit `execution_authori
 | File | Purpose |
 | --- | --- |
 | `icarus_engine/research_evidence_admission.py` | Bounded exact schema, SHA-256 canonicalization, decision time/context/TTL checks and independently trusted whole-claim digest comparison. |
-| `icarus_engine/evidence-admission.js` | Standalone browser/Node WebCrypto digest and read-only backend verdict projection; **not injected into existing HTML**. |
+| `icarus_engine/evidence-admission.js` | Standalone browser/Node WebCrypto digest, read-only backend verdict projection, and request-generation controller (`createEvidenceAdmissionSession`) that clears stale asynchronous replies; **not injected into existing HTML**. |
 | `tests_engine/test_research_evidence_admission.py` | Pytest: unlinked, trusted synthetic, tampered, context, time, malformed and cross-runtime hash parity. |
-| `tests_engine/test_evidence_admission_js.cjs` | Node native tests: deterministic hash, UI projection, six stale-context dimensions, incomplete/malformed verdict and missing crypto. |
+| `tests_engine/test_evidence_admission_js.cjs` | Node native tests: deterministic hash, UI projection, six stale-context dimensions, incomplete/malformed verdict, missing crypto, out-of-order requests, invalidation, closed session, errors and changed in-flight observation. |
 | `docs/superpowers/specs/2026-12-09-horizon-evidence-admission-design.md` | Evidence contract and trust boundaries. |
 | `docs/superpowers/plans/2026-12-09-horizon-evidence-admission.md` | TDD implementation plan and independent integration gates. |
 | This document | Source, verification, ownership boundaries and next-agent pickup. |
@@ -28,14 +28,14 @@ Focused commands on the isolated source tree **before publication**:
 
 ```sh
 python -m pytest -q tests_engine/test_research_evidence_admission.py
-# 37 passed
+# 38 passed (includes Node contract exercised through native pytest routing when Node is present)
 node --test tests_engine/test_evidence_admission_js.cjs
-# 7 passed, 0 failed
+# 12 passed, 0 failed
 node --check icarus_engine/evidence-admission.js
 python -m compileall -q icarus_engine
 ```
 
-Test-first RED/GREEN: Python initial missing-module ImportError; then 4 tests exposed use of nonexistent `hashlib.compare_digest`, corrected to `hmac.compare_digest`, followed by 37/37. Node initial missing-module error, then 7/7. The full upstream ICARUS test suite **was not run**: this container does not have the complete repository checkout and cannot reach github.com from its shell. Inspect hosted CI on the exact new PR head before merging.
+Test-first RED/GREEN: Python initial missing-module ImportError; then 4 tests exposed use of nonexistent `hashlib.compare_digest`, corrected to `hmac.compare_digest`, followed by 38/38 (the latest increment runs the Node suite through a Python test when Node is available). Node initially failed with the missing module; removing the request controller yielded 7 passed / 5 failed, and restoring it yielded 12/12 passed. The full upstream ICARUS test suite **was not run**: this container does not have the complete repository checkout and cannot reach github.com from its shell. Inspect hosted CI on the exact new PR head before merging.
 
 ## Integration landscape at inspection
 
@@ -51,7 +51,7 @@ Test-first RED/GREEN: Python initial missing-module ImportError; then 4 tests ex
 2. Scope each relation to `workspace`, `engine_epoch`, `configuration_sha256`, `session_scope_sha256` and `cursor_ms`. `equity_observation_sha256` is authenticated via the whole `observation_sha256`. Never hash or publish a bearer token to identify session scope.
 3. Python use: `evaluate(observation, claim, trusted_claim_sha256=independent_digest, now_ms=backend_clock_ms)`. `UNVERIFIED_CANDIDATE` means no independent digest; `UNLINKED_OBSERVATION` means no claim; mismatches/expiry/unknown fail closed.
 4. JS use: after an owner-authenticated read-only route returns the verdict, call `await IcarusEvidenceAdmission.projectEvidenceAdmission(currentObservation, backendVerdict)`. Render the research relation only on `LINKED_RESEARCH_ONLY`; otherwise explicitly unlinked. The adapter's digest comparison is **presentation consistency, not cryptographic authentication of a remote source**.
-5. Browser async races: on auth/session/config/engine/cursor changes, discard old verdict and re-fetch. The adapter checks exact observation digest but cannot enforce session continuity after Promise resolution.
+5. Browser async races: use `const session = IcarusEvidenceAdmission.createEvidenceAdmissionSession(loadQualifiedOwnerVerdict, paintProjection); await session.select(currentObservation)`. It invalidates earlier generations on newer selections, `session.invalidate()` for auth/session/config/engine/cursor changes, and `session.close()` on unmount/logout; each selection publishes `UNLINKED_OBSERVATION` before loading and compares a frozen snapshot before/after the asynchronous projection. **The actual integration must call invalidate on every relevant external context change; the library cannot auto-observe host state and remains unwired.**
 6. Never promote synthetic fixtures or research-only provenance to a trading signal, strategy decision, statistical proof, broker readiness or execution permission.
 
 ## Independent parallel next-agent work packets
@@ -64,9 +64,16 @@ Test-first RED/GREEN: Python initial missing-module ImportError; then 4 tests ex
 ## Limits and blockers
 
 - No independently verified receipt producer, no demonstrated historical decision-to-equity linkage, no owner-PC readback, no broker enablement.
-- No full upstream Linux/Windows suite verified in this execution environment. CI results for this branch must be checked separately; do not borrow green checks from #609.
+- No full upstream Linux/Windows suite verified in this execution environment. CI results for this branch must be checked separately on its latest exact head; do not borrow green checks from #609. The self-contained local verification added Node tests under the normal pytest test-routed entry point where Node is available.
 - No private screenshot was uploaded to public GitHub. Existing user dashboard screenshots previously encountered an upload review rejection; preserve that decision and do not bypass it.
 
 ## Agent pickup
 
 Read `AGENTS.md` and latest owner-actions coordination before changes; create/resume a unique session and scoped PLAN. Verify this branch head and exact test command output. Inspect currently reserved files. Work only on independent interfaces until cooperative scope is declared. When verification is available, publish the exact SHA, workflow runs, risks and non-deployment state as a HANDOFF (not unearned COMPLETE).
+## Post-publication hardening receipt — 2026-12-09
+
+- Independently exercised a TDD RED case for the five new session-control behaviors: removing the controller left **7 passed / 5 failed**, then the completed implementation passed **12 Node tests / 0 failed**.
+- Exact local command: `python -m pytest -q tests_engine/test_research_evidence_admission.py` → **38 passed**. `node --test tests_engine/test_evidence_admission_js.cjs` → **12 passed**. `node --check icarus_engine/evidence-admission.js` and `python -m compileall -q icarus_engine` exit 0.
+- Verified published Git blob identities for the latest JS implementation (`831685af6e212e8ea1f0c9b3812489fb8ebb47d3`) and JS test (`7081fd42b62166a52ade7f9e70fbbaa1e785bfc9`) against locally tested source. Other branch commits can change; always recheck `HEAD`.
+- [Dependency follow-up #617](https://github.com/reppiks490/Icarus/issues/617) is the explicit interface for future agents to establish independent receipt provenance and an owner-authenticated read route. No such authority is delivered by this library.
+- Source-integrity, full `tests`, and chunked `verify` status must be read fresh on the **newest branch head**. Older green results do not transfer to subsequent code commits. This draft PR remains not deployed and does not enable live execution.
