@@ -23,3 +23,11 @@ All observed assets are sourced from the cached `/v1/snapshot`. The synthetic de
 
 ## Non-overlap / agent takeover procedure
 Read `reppiks490/icarus-owner-actions/coordination/START_HERE.md`, `ACTIVE.md`, `collisions.json`, owner status and applicable directives. Keep this session's EXOSPHERE paths distinct from the active Operational Arsenal, Horizon dashboard, and provider recovery reservations. Publish a `PLAN` / `CLAIM` before changing these paths and a `HANDOFF` / `COMPLETE` with exact tests/CI/PR evidence. Coordinate explicitly before integrating other modules; never silently merge into held main.
+
+## Verified implementation checkpoint (2026-12-09)
+- Initial GitHub implementation commit: `f521260e3bedb769618b813ec346ed25b03bdc5e` on `chatgpt/exosphere-extension-20261209-2144`; draft PR `#618`.
+- An independent source compare confirmed 21 additions, 0 changes to pre-existing files, 1245 added lines at initial commit.
+- Fresh **local** command `npm run verify --prefix exosphere` completed with exit 0: 30 Node tests passed, 0 failed, 0 skipped; package JS syntax checks passed. `python -m compileall -q exosphere/tests` exit 0. Offline Node HTTP fixture tested health/pair/snapshot/rotate/revoke and unauthorized route deny.
+- TDD red/green findings: stalled response body initially escaped request deadline, corrected `GatewayClient._request` to keep deadline active during body read; restored sessions initially failed to recheck read-only gateway health, corrected before using token; an in-flight refresh from a previously revoked device initially overwrote new session credentials, corrected by checking expected session identity, gateway client and revision before storing rotated credentials. The cross-session race regression was first observed failing `obs-1 !== obs-2`, then passed after fix.
+- **Not yet verified**: Python real-server integration against checkout, GitHub Actions exact-head and Chromium end-to-end installation/visual smoke. Local headless Chromium screenshot commands stalled and produced no screenshot, so no browser-visual claim. Owner gateway pairing and native runtime remain out of scope and unobserved. Avoid describing local Node fixture as real deployed gateway compatibility.
+- Operational hold: DO NOT merge or restart on owner's PC; pending review and CI. No credentials or live-trading access used.

@@ -64,3 +64,52 @@ test('restored session must reverify gateway health before disclosing bearer tok
  assert.equal(h.events.includes('/v1/snapshot'),false);
  assert.equal(h.saved.exosphereSession,undefined);
 });
+test('disconnect cannot resurrect credentials from an in-flight refresh response',async()=>{
+  const restored={...SESSION,session_expires_at:NOW/1000+20};
+  const h=harness({restored});
+  let resolveFirst;
+  let refreshCalls=0;
+  const wrapped=async(url,opts)=>{
+    if(new URL(url).pathname==='/v1/session' && ++refreshCalls===1){
+      return new Promise(resolve=>{resolveFirst=resolve;});
+    }
+    return h.fetchImpl(url,opts);
+  };
+  startPopup({doc:h.doc,browser:h.browser,fetchImpl:wrapped,clock:()=>NOW});
+  await until(()=>typeof resolveFirst==='function');
+  h.e('disconnect').click();
+  await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
+  assert.equal(h.saved.exosphereSession,undefined);
+  resolveFirst(json({...SESSION,session_expires_at:NOW/1000+900}));
+  await new Promise(r=>setTimeout(r,15));
+  assert.equal(h.saved.exosphereSession,undefined);
+  assert.equal(h.e('mode-pill').textContent,'DISCONNECTED');
+});
+test('late refresh from revoked observer cannot overwrite newly paired browser device',async()=>{
+  const restored={...SESSION,session_expires_at:NOW/1000+20};
+  const h=harness({restored});
+  let resolveOld;
+  let refreshCalls=0;
+  const newSession={...SESSION,device_id:'obs-2',refresh_token:'r-new',session_token:'t-new'};
+  const wrapped=async(url,opts)=>{
+    const path=new URL(url).pathname;
+    if(path==='/v1/session' && ++refreshCalls===1){
+      return new Promise(resolve=>{resolveOld=resolve;});
+    }
+    if(path==='/v1/observe/pair')return json(newSession,201);
+    return h.fetchImpl(url,opts);
+  };
+  startPopup({doc:h.doc,browser:h.browser,fetchImpl:wrapped,clock:()=>NOW});
+  await until(()=>typeof resolveOld==='function');
+  h.e('disconnect').click();
+  await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
+  h.e('gateway-origin').value='http://127.0.0.1:8792';
+  h.e('pairing-secret').value='long-observation-pairing-secret';
+  h.e('connect').click();
+  await until(()=>h.saved.exosphereSession?.device_id==='obs-2');
+  resolveOld(json({...SESSION,session_expires_at:NOW/1000+900}));
+  await new Promise(r=>setTimeout(r,20));
+  assert.equal(h.saved.exosphereSession.device_id,'obs-2');
+  h.e('disconnect').click();
+  await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
+});

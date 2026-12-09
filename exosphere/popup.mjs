@@ -45,9 +45,14 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
   const save=async session=>{await store.save(session);active=session;};
   const refreshSession=async()=>{
     if(!active || !client)throw new Error('No observation session.');
-    if(active.session_expires_at-clock()/1000 > 60)return active;
-    const s=await client.refresh(active.device_id,active.refresh_token);
-    await save({origin:active.origin,...s});
+    const expected=active, expectedClient=client, expectedRevision=revision;
+    if(expected.session_expires_at-clock()/1000 > 60)return expected;
+    const s=await expectedClient.refresh(expected.device_id,expected.refresh_token);
+    // A revoked or superseded observer must never repopulate the session store.
+    if(revision!==expectedRevision || active!==expected || client!==expectedClient){
+      throw new Error('Observation session changed during refresh.');
+    }
+    await save({origin:expected.origin,...s});
     return active;
   };
   async function poll(){
