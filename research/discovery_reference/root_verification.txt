@@ -1,0 +1,33 @@
+Root verification — December 9, 2026 (America/Chicago)
+
+Runtime: Python 3.12.16
+
+Command: python -m unittest discover -s discovery_deepening/reference_lab -p test_lab.py -q
+Exit code: 0
+----------------------------------------------------------------------
+Ran 37 tests in 0.129s
+
+OK
+
+Command: python discovery_deepening/reference_lab/lab.py --output discovery_deepening/verification_results.json
+Exit code: 0
+Synthetic reference experiment; no production or causal claim.
+budget=3 policy=adaptive known=2/8 unknown_detected=2/3 cost=31 diagnostic_calls=10
+budget=3 policy=fixed_metadata known=1/8 unknown_detected=2/3 cost=21 diagnostic_calls=10
+budget=3 policy=fixed_cheap known=1/8 unknown_detected=2/3 cost=21 diagnostic_calls=10
+budget=5 policy=adaptive known=4/8 unknown_detected=2/3 cost=39 diagnostic_calls=18
+budget=5 policy=fixed_metadata known=2/8 unknown_detected=2/3 cost=51 diagnostic_calls=20
+budget=5 policy=fixed_cheap known=4/8 unknown_detected=2/3 cost=41 diagnostic_calls=20
+budget=9 policy=adaptive known=8/8 unknown_detected=2/3 cost=57 diagnostic_calls=24
+budget=9 policy=fixed_metadata known=8/8 unknown_detected=2/3 cost=89 diagnostic_calls=28
+budget=9 policy=fixed_cheap known=8/8 unknown_detected=2/3 cost=59 diagnostic_calls=26
+repair=L1A1C1 rounds=3 development=16/16 holdout=24/24
+instrument_control=I01 status=passed_evaluated_cases remaining=L0A1C0 instruments=ancestry_v1
+instrument_control=I02 status=unresolved remaining=L0A1C0,L1A0C0 instruments=
+instrument_control=I03 status=unresolved remaining=L0A1C0,L1A0C0 instruments=clock_v1
+instrument_control=I04 status=unresolved remaining=L1A0C0 instruments=clock_v1
+Wrote discovery_deepening/verification_results.json
+
+Independent regenerated results compared byte-for-byte with reference_lab/results.json: identical.
+Independent reviewing agent found no material scientific-logic issues within the declared synthetic scope.
+

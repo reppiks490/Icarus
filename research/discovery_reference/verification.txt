@@ -1,0 +1,67 @@
+Python: 3.12.16 (main, Oct 26 2026, 14:08:45) [Clang 23.1.3 ]
+
+Scope: deterministic synthetic reference lab; no production integration.
+
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m unittest -v test_lab
+test_adaptive_first_selection_and_exact_score (test_lab.ReferenceLabTests.test_adaptive_first_selection_and_exact_score) ... ok
+test_assessment_labels_cannot_influence_planner (test_lab.ReferenceLabTests.test_assessment_labels_cannot_influence_planner) ... ok
+test_audit_cost_is_reserved_before_search (test_lab.ReferenceLabTests.test_audit_cost_is_reserved_before_search) ... ok
+test_budget_three_coverage_uses_same_caps (test_lab.ReferenceLabTests.test_budget_three_coverage_uses_same_caps) ... ok
+test_buggy_consumer_has_a_concrete_counterexample (test_lab.ReferenceLabTests.test_buggy_consumer_has_a_concrete_counterexample) ... ok
+test_clock_source_absent_uses_constructed_ancestry (test_lab.ReferenceLabTests.test_clock_source_absent_uses_constructed_ancestry) ... ok
+test_combined_known_and_unknown_signature_rejected (test_lab.ReferenceLabTests.test_combined_known_and_unknown_signature_rejected) ... ok
+test_consumer_expected_oracle_does_not_call_implementation (test_lab.ReferenceLabTests.test_consumer_expected_oracle_does_not_call_implementation) ... ok
+test_consumer_tables_cover_every_declared_subset (test_lab.ReferenceLabTests.test_consumer_tables_cover_every_declared_subset) ... ok
+test_counterexample_minimality_is_exhaustive_within_scenario (test_lab.ReferenceLabTests.test_counterexample_minimality_is_exhaustive_within_scenario) ... ok
+test_each_removed_fix_reintroduces_a_regression (test_lab.ReferenceLabTests.test_each_removed_fix_reintroduces_a_regression) ... ok
+test_eight_distinct_models (test_lab.ReferenceLabTests.test_eight_distinct_models) ... ok
+test_exact_partition_disagreement (test_lab.ReferenceLabTests.test_exact_partition_disagreement) ... ok
+test_exhaustive_small_budget_caps_and_semantic_labels (test_lab.ReferenceLabTests.test_exhaustive_small_budget_caps_and_semantic_labels) ... ok
+test_explicit_fixture_split_counts (test_lab.ReferenceLabTests.test_explicit_fixture_split_counts) ... ok
+test_frozen_fixture_hashes (test_lab.ReferenceLabTests.test_frozen_fixture_hashes) ... ok
+test_full_budget_compares_two_baselines_without_claiming_unknown_recall (test_lab.ReferenceLabTests.test_full_budget_compares_two_baselines_without_claiming_unknown_recall) ... ok
+test_holdout_cases_are_never_synthesis_constraints (test_lab.ReferenceLabTests.test_holdout_cases_are_never_synthesis_constraints) ... ok
+test_incomplete_clock_payload_never_becomes_observed_zero (test_lab.ReferenceLabTests.test_incomplete_clock_payload_never_becomes_observed_zero) ... ok
+test_independent_audit_rejects_a_provisional_unique_model (test_lab.ReferenceLabTests.test_independent_audit_rejects_a_provisional_unique_model) ... ok
+test_instrument_build_is_one_time (test_lab.ReferenceLabTests.test_instrument_build_is_one_time) ... ok
+test_instrument_construction_is_in_acquisition_cost (test_lab.ReferenceLabTests.test_instrument_construction_is_in_acquisition_cost) ... ok
+test_invalid_budget_and_policy_rejected (test_lab.ReferenceLabTests.test_invalid_budget_and_policy_rejected) ... ok
+test_machine_readable_report_is_deterministic (test_lab.ReferenceLabTests.test_machine_readable_report_is_deterministic) ... ok
+test_measurement_unavailable_until_instrument_constructed (test_lab.ReferenceLabTests.test_measurement_unavailable_until_instrument_constructed) ... ok
+test_missing_both_sources_preserves_ambiguity (test_lab.ReferenceLabTests.test_missing_both_sources_preserves_ambiguity) ... ok
+test_missing_independent_audit_blocks_audit_passed_singleton (test_lab.ReferenceLabTests.test_missing_independent_audit_blocks_audit_passed_singleton) ... ok
+test_missing_source_cannot_be_constructed (test_lab.ReferenceLabTests.test_missing_source_cannot_be_constructed) ... ok
+test_mixed_holdout_models_are_conditionally_separated (test_lab.ReferenceLabTests.test_mixed_holdout_models_are_conditionally_separated) ... ok
+test_observationally_identical_unknown_is_explicit_limit (test_lab.ReferenceLabTests.test_observationally_identical_unknown_is_explicit_limit) ... ok
+test_only_one_bounded_policy_matches_development_tables (test_lab.ReferenceLabTests.test_only_one_bounded_policy_matches_development_tables) ... ok
+test_oracle_and_instruments_do_not_use_model_predictions (test_lab.ReferenceLabTests.test_oracle_and_instruments_do_not_use_model_predictions) ... ok
+test_passive_incident_is_ambiguous (test_lab.ReferenceLabTests.test_passive_incident_is_ambiguous) ... ok
+test_raw_time_fields_require_exact_integers (test_lab.ReferenceLabTests.test_raw_time_fields_require_exact_integers) ... ok
+test_repaired_consumer_passes_development_and_separate_holdouts (test_lab.ReferenceLabTests.test_repaired_consumer_passes_development_and_separate_holdouts) ... ok
+test_three_counterexample_rounds_and_bounded_repair (test_lab.ReferenceLabTests.test_three_counterexample_rounds_and_bounded_repair) ... ok
+test_unallowlisted_instrument_rejected (test_lab.ReferenceLabTests.test_unallowlisted_instrument_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 0.129s
+
+OK
+Exit code: 0
+
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python lab.py
+Synthetic reference experiment; no production or causal claim.
+budget=3 policy=adaptive known=2/8 unknown_detected=2/3 cost=31 diagnostic_calls=10
+budget=3 policy=fixed_metadata known=1/8 unknown_detected=2/3 cost=21 diagnostic_calls=10
+budget=3 policy=fixed_cheap known=1/8 unknown_detected=2/3 cost=21 diagnostic_calls=10
+budget=5 policy=adaptive known=4/8 unknown_detected=2/3 cost=39 diagnostic_calls=18
+budget=5 policy=fixed_metadata known=2/8 unknown_detected=2/3 cost=51 diagnostic_calls=20
+budget=5 policy=fixed_cheap known=4/8 unknown_detected=2/3 cost=41 diagnostic_calls=20
+budget=9 policy=adaptive known=8/8 unknown_detected=2/3 cost=57 diagnostic_calls=24
+budget=9 policy=fixed_metadata known=8/8 unknown_detected=2/3 cost=89 diagnostic_calls=28
+budget=9 policy=fixed_cheap known=8/8 unknown_detected=2/3 cost=59 diagnostic_calls=26
+repair=L1A1C1 rounds=3 development=16/16 holdout=24/24
+instrument_control=I01 status=passed_evaluated_cases remaining=L0A1C0 instruments=ancestry_v1
+instrument_control=I02 status=unresolved remaining=L0A1C0,L1A0C0 instruments=
+instrument_control=I03 status=unresolved remaining=L0A1C0,L1A0C0 instruments=clock_v1
+instrument_control=I04 status=unresolved remaining=L1A0C0 instruments=clock_v1
+Wrote /workspace/scratch/c054298cdb95/discovery_deepening/reference_lab/results.json
+Exit code: 0

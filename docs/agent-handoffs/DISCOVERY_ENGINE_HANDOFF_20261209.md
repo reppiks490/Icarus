@@ -24,7 +24,7 @@ Canonical target: `reppiks490/Icarus`, isolated branch `chatgpt/discovery-engine
 
 ## Fresh verification on recovered artifacts
 
-Used the archived `reference_lab` in a temporary directory, with Python 3.12 in this container:
+Used the archived `reference_lab` in a temporary directory, with Python 3.13.5 in this container (the original archived verification used Python 3.12.16):
 
 ```bash
 cd research/discovery_reference
