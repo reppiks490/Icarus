@@ -177,7 +177,9 @@ class AccessRegistry:
             self._stop.set()
             thread = self._thread
         if thread is not None and thread is not threading.current_thread():
-            thread.join(.2)
+            # The worker can still be committing a batch after the stop signal.
+            # Wait for SQLite to close before draining any remaining activity.
+            thread.join()
         self.flush()
         if self.audit_status()["pending_requests"]:
             logging.getLogger(__name__).warning("Access activity remains unpersisted; inspect audit storage availability")
