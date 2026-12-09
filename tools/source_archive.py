@@ -45,7 +45,7 @@ def source_receipt(repo: Path, commit: str, output: BinaryIO | None = None) -> d
         _git(bare, "init", "--bare", "--quiet", "--template=", "--object-format=" + algorithm, env=env)
         # Git's export-subst permits wall-clock-dependent placeholders such as %cr.
         (bare / "info").mkdir(exist_ok=True)
-        (bare / "info" / "attributes").write_text("* -export-subst\n", encoding="ascii")
+        (bare / "info" / "attributes").write_text("* -export-subst\n", encoding="utf-8")
         env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = json.dumps(objects, ensure_ascii=False)
         if _git(bare, "cat-file", "-t", commit, env=env) != "commit":
             raise ValueError("the requested object must be a commit")
