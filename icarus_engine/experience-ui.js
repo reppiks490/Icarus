@@ -391,3 +391,424 @@
 
   window.IcarusExperience = Object.freeze({init, update, chart});
 })();
+
+/* ICARUS HORIZON OBSERVATORY */
+/* Presentation-only extension: existing status/chart observations, no requests or execution. */
+(() => {
+  'use strict';
+  const previous = window.IcarusExperience;
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const MAX_SAMPLES = 4096;
+  const MAX_FILL_ROWS = 2048;
+  const methods = Object.freeze({
+    bounds: ['TRANSCEND', 'Identification bounds', 'Inspect the range supported by observed and missing cases. Keep assumptions and exact endpoints beside the visual.'],
+    regret: ['MULTIVERSE', 'Scenario regret', 'Compare actions across explicit scenarios. Preserve ties, unknown utilities and abstention.'],
+    calibration: ['ENTROPY', 'Calibration through time', 'Separate forecast issuance from outcome availability. Retrospective results do not become information available earlier.'],
+    families: ['NEMESIS', 'Evidence families', 'Inspect shared structural origins before treating repeated evidence as independent.']
+  });
+
+  function normalizeSeries(rows) {
+    if (!Array.isArray(rows)) return [];
+    const samples = new Map();
+    for (const row of rows) {
+      if (!row || !finite(row.ts) || row.ts < 0 || row.ts > 8.64e12 || !finite(row.equity)) continue;
+      samples.set(row.ts, {ts: row.ts, equity: row.equity});
+    }
+    return Array.from(samples.values()).sort((a, b) => a.ts - b.ts).slice(-MAX_SAMPLES);
+  }
+
+  function delta(from, to) {
+    if (!finite(from) || !finite(to)) return null;
+    const amount = to - from;
+    if (!finite(amount)) return null;
+    const fraction = from > 0 ? amount / from : null;
+    return {amount, fraction: finite(fraction) ? fraction : null};
+  }
+
+  function drawdown(samples) {
+    if (!Array.isArray(samples) || samples.length < 2) return null;
+    let peak = null, result = null;
+    for (const sample of samples) {
+      if (!sample || !finite(sample.equity) || !finite(sample.ts)) continue;
+      if (sample.equity > 0 && (!peak || sample.equity > peak.equity)) peak = sample;
+      if (!peak) continue;
+      const change = delta(peak.equity, sample.equity);
+      if (change && change.fraction !== null && (!result || change.fraction < result.fraction)) {
+        result = {peak: {...peak}, trough: {...sample}, fraction: change.fraction};
+      }
+    }
+    return result;
+  }
+
+  const state = {
+    workspace: null, epoch: null, revision: null, uptime: null, view: '', samples: [],
+    selectedTs: null, followingLatest: true, reference: null, interval: null,
+    pane: 'observation', method: 'bounds', notice: '', element: null, fills: new Map(),
+    initialized: false, resize: null, observer: null, rawSeries: null, fillNotice: ''
+  };
+  const workspaceId = () => {
+    const id = window.IcarusClient?.context?.id;
+    return typeof id === 'string' && /^(main|cc[1-4])$/.test(id) ? id : 'unknown';
+  };
+  const epochId = value => (typeof value === 'string' && value.length && value.length <= 256) || finite(value) ? String(value) : null;
+  const selected = () => state.samples.find(row => row.ts === state.selectedTs) || null;
+  const money = value => finite(value) ? value.toLocaleString(undefined, {style: 'currency', currency: 'USD', maximumFractionDigits: 2}) : 'Unavailable';
+  const percent = value => finite(value) ? (value < 0 ? '−' : value > 0 ? '+' : '') + Math.abs(value * 100).toFixed(2) + '%' : 'Unavailable';
+  const time = (ts, full = false) => {
+    if (!finite(ts)) return 'Time unavailable';
+    const date = new Date(ts * 1000);
+    if (!finite(date.getTime())) return 'Time unavailable';
+    return full ? date.toISOString().replace('T', ' ').replace('.000Z', ' UTC') : date.toISOString().slice(11, 19) + ' UTC';
+  };
+  const el = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (className) node.className = className;
+    return node;
+  };
+  const query = selector => state.element?.querySelector(selector);
+  const put = (selector, value) => { const node = query(selector), text = String(value); if (node && node.textContent !== text) node.textContent = text; };
+  const hostChart = () => document.getElementById(state.view.startsWith('asset:') ? 'dChart' : 'eqChart');
+  const hostAnchor = () => {
+    if (state.view !== 'overview' && !state.view.startsWith('asset:')) return null;
+    const host = hostChart();
+    return host?.closest('.card') || host?.parentElement || null;
+  };
+
+  function getState() {
+    return {workspace: state.workspace, epoch: state.epoch, revision: state.revision,
+      selectedTs: state.selectedTs, sampleCount: state.samples.length,
+      followingLatest: state.followingLatest, reference: state.reference ? {...state.reference} : null,
+      interval: state.interval ? {...state.interval} : null, pane: state.pane, view: state.view,
+      cachedAssets: Array.from(state.fills.keys()), notice: state.notice, fillNotice: state.fillNotice};
+  }
+
+  function reset(reason = '') {
+    state.resize?.disconnect();
+    state.element?.remove();
+    state.element = null;
+    state.workspace = null; state.epoch = null; state.revision = null; state.uptime = null;
+    state.samples = []; state.rawSeries = null; state.selectedTs = null;
+    state.followingLatest = true; state.reference = null; state.interval = null;
+    state.fills.clear(); state.fillNotice = ''; state.notice = reason;
+  }
+
+  function notifySelection() {
+    const sample = selected();
+    if (!sample || typeof window.CustomEvent !== 'function') return;
+    document.dispatchEvent(new CustomEvent('icarus:horizon-selection', {detail: {
+      workspace_id: state.workspace, equity_epoch: state.epoch, config_revision: state.revision,
+      selected_ts: sample.ts, equity: sample.equity, source: 'status.equity_series',
+      reference_ts: state.reference?.ts ?? null, evidence_linkage: 'unlinked'
+    }}));
+  }
+
+  function syncNativeSelection() {
+    if (state.view !== 'overview') return;
+    const native = document.getElementById('eqChart')?._equityView;
+    if (!native || typeof native.select !== 'function' || !Array.isArray(state.rawSeries)) return;
+    // Native internals are optional. Only use an exact, unchanged index mapping.
+    if (native.count !== state.rawSeries.length || state.rawSeries.length !== state.samples.length ||
+        !state.rawSeries.every((row, i) => row?.ts === state.samples[i].ts && row?.equity === state.samples[i].equity)) return;
+    native.select(state.followingLatest ? null : state.samples.findIndex(row => row.ts === state.selectedTs));
+  }
+
+  function selectTimestamp(ts, followLatest = false) {
+    if (!finite(ts) || !state.samples.some(row => row.ts === ts)) return false;
+    state.selectedTs = ts; state.followingLatest = followLatest; state.interval = null; state.notice = '';
+    syncNativeSelection(); render(); notifySelection();
+    return true;
+  }
+
+  function pinReference() {
+    const sample = selected();
+    if (!sample || state.epoch === null || state.workspace === 'unknown') return false;
+    state.reference = Object.freeze({ts: sample.ts, equity: sample.equity,
+      workspace: state.workspace, epoch: state.epoch, revision: state.revision});
+    state.notice = 'Reference pinned. Moving the review cursor keeps this moment fixed.';
+    render(); notifySelection(); return true;
+  }
+
+  function clearReference() {
+    state.reference = null; state.notice = 'Pinned reference cleared.'; render(); notifySelection();
+  }
+
+  function setPane(pane) {
+    if (!['observation', 'fills', 'horizon'].includes(pane)) return false;
+    state.pane = pane; render(); return true;
+  }
+
+  function mount() {
+    const anchor = hostAnchor(), host = document.getElementById('view');
+    const portfolio = document.getElementById('heroCard'), engine = document.getElementById('engineCard');
+    const pairedSummaries = state.view === 'overview' && anchor?.parentElement === host &&
+      portfolio?.parentElement === host && engine?.parentElement === host;
+    for (const card of [portfolio, engine]) card?.classList.toggle('hz-overview-summary', !!pairedSummaries);
+    if (!anchor || !host?.contains(anchor)) return false;
+    if (state.view === 'overview') anchor.classList.add('hz-equity-surface');
+    if (pairedSummaries && portfolio.nextElementSibling !== engine) portfolio.insertAdjacentElement('afterend', engine);
+    if (state.element?.isConnected && state.element.previousElementSibling === anchor) return true;
+    state.resize?.disconnect();
+    state.element?.remove();
+    const section = el('section', null, 'horizon-deck'); section.id = 'horizonDeck';
+    section.setAttribute('aria-labelledby', 'hzTitle');
+    section.innerHTML = `
+      <header class="hz-head">
+        <div class="hz-heading"><div class="hz-eyebrow">ICARUS / HORIZON</div><h2 id="hzTitle">Every move, in context.</h2><p class="hz-subtitle">Trace the observation. Keep the evidence in view.</p></div>
+        <div class="hz-emblem" aria-hidden="true"></div><span class="hz-source" data-hz-source>Recorded paper samples</span>
+      </header>
+      <div class="hz-moment-row">
+        <div class="hz-moment"><span class="hz-kicker">Selected paper equity</span><strong class="hz-equity" data-hz-equity>Unavailable</strong><span class="hz-time" data-hz-time>Waiting for observations</span></div>
+        <div class="hz-change"><span class="hz-kicker">From previous sample</span><strong data-hz-change>Unavailable</strong><span class="hz-note" data-hz-sample-note></span></div>
+      </div>
+      <div class="hz-controls">
+        <button class="hz-button" type="button" data-hz-action="previous" aria-label="Previous observed equity sample">←</button>
+        <div class="hz-range-field"><label for="hzReviewCursor">Review time <output id="hzCursorLabel" for="hzReviewCursor"></output></label><input class="hz-range" id="hzReviewCursor" type="range" min="0" max="0" value="0" step="1" aria-describedby="hzCursorNote"></div>
+        <button class="hz-button" type="button" data-hz-action="next" aria-label="Next observed equity sample">→</button>
+        <button class="hz-button" type="button" data-hz-action="latest">Follow latest</button>
+        <button class="hz-button" type="button" data-hz-action="drawdown">Inspect drawdown</button>
+      </div>
+      <p class="hz-note" id="hzCursorNote" data-hz-cursor-note>Observed samples only; gaps are retained.</p>
+      <div class="hz-body">
+        <section class="hz-inspector" aria-label="Selected observation and research context">
+          <div class="hz-tabs" role="group" aria-label="Inspector view">
+            <button type="button" data-hz-action="pane" data-hz-pane="observation" aria-pressed="true" aria-controls="hzObservationPanel">Observation</button>
+            <button type="button" data-hz-action="pane" data-hz-pane="fills" aria-pressed="false" aria-controls="hzFillsPanel">Recorded fills</button>
+            <button type="button" data-hz-action="pane" data-hz-pane="horizon" aria-pressed="false" aria-controls="hzMethodsPanel">Horizon</button>
+          </div>
+          <div class="hz-panel" id="hzObservationPanel" data-hz-panel="observation">
+            <dl class="hz-facts">
+              <div><dt>Workspace</dt><dd data-hz-workspace>Unavailable</dd></div>
+              <div><dt>Equity epoch</dt><dd data-hz-epoch>Unqualified</dd></div>
+              <div><dt>Sample interval</dt><dd data-hz-gap>Unavailable</dd></div>
+              <div><dt>Largest sampled drawdown</dt><dd data-hz-drawdown>Unavailable</dd></div>
+            </dl>
+            <div class="hz-empty"><strong>No linked decision evidence</strong><p>This status snapshot supplies equity observations. It does not supply the historical decision, signal inputs or a verified research join for this moment.</p></div>
+          </div>
+          <div class="hz-panel" id="hzFillsPanel" data-hz-panel="fills" hidden>
+            <p class="hz-note" data-hz-fill-window></p><ul class="hz-fill-list" data-hz-fills></ul>
+            <p class="hz-empty" data-hz-fill-empty>Open an asset chart to make its recorded fills available for inspection.</p>
+            <p class="hz-note">Time association alone does not establish a decision link or prove when a record became available.</p>
+          </div>
+          <div class="hz-panel" id="hzMethodsPanel" data-hz-panel="horizon" hidden>
+            <div class="hz-method-grid" role="group" aria-label="Explore Horizon methods">
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="bounds" aria-pressed="true"><b>TRANSCEND</b><small>Identification bounds</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="regret" aria-pressed="false"><b>MULTIVERSE</b><small>Scenario regret</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="calibration" aria-pressed="false"><b>ENTROPY</b><small>Calibration through time</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="families" aria-pressed="false"><b>NEMESIS</b><small>Evidence families</small></button>
+            </div>
+            <h3 data-hz-method-title>Identification bounds</h3><p data-hz-method-detail></p>
+            <p class="hz-note">The existing laboratory reads qualified frozen research fixtures. These methods are not linked to this portfolio observation.</p>
+            <a class="hz-button" href="/blackbox#horizon">Open Horizon laboratory ↗</a>
+          </div>
+        </section>
+        <aside class="hz-reference" aria-labelledby="hzReferenceTitle">
+          <span class="hz-kicker">A fixed point of comparison</span><h3 id="hzReferenceTitle">Pin this moment.</h3>
+          <p class="hz-reference-state" data-hz-reference-state>Review other samples while your reference stays here.</p>
+          <strong class="hz-reference-value" data-hz-reference-value>—</strong>
+          <p class="hz-reference-delta" data-hz-reference-delta>Compare two observed equity values.</p>
+          <div class="hz-reference-actions"><button type="button" class="hz-button hz-primary" data-hz-action="pin">Pin selected sample</button><button type="button" class="hz-button" data-hz-action="clear" hidden>Clear reference</button></div>
+          <p class="hz-note" data-hz-reference-note>Observed comparison only. Strategy replay requires its own recorded inputs and configuration.</p>
+          <a href="#chronofold">Explore replay research →</a>
+        </aside>
+      </div>
+      <footer class="hz-footer"><span data-hz-status role="status" aria-live="polite"></span><span>Equity → observation → evidence</span></footer>`;
+    anchor.insertAdjacentElement('afterend', section); state.element = section;
+    return true;
+  }
+
+  function renderFills(sample, index) {
+    const list = query('[data-hz-fills]'); if (!list) return;
+    list.replaceChildren();
+    const from = state.interval?.start ?? state.samples[Math.max(0, index - 1)]?.ts ?? sample?.ts;
+    const to = state.interval?.end ?? sample?.ts;
+    put('[data-hz-fill-window]', sample ? time(from) + ' — ' + time(to) + ' · recorded associations' : 'No selected observation');
+    const rows = [];
+    for (const [symbol, snapshot] of state.fills) {
+      if (snapshot.workspace !== state.workspace || snapshot.epoch !== state.epoch || snapshot.revision !== state.revision) continue;
+      for (const fill of snapshot.rows) if (fill.ts >= from && fill.ts <= to) rows.push({symbol, ...fill});
+    }
+    rows.sort((a, b) => b.ts - a.ts);
+    for (const fill of rows.slice(0, 12)) {
+      const row = el('li'), title = el('strong', fill.symbol + ' · ' + fill.side, 'hz-fill-symbol');
+      const origin = fill.live === true ? 'paper fill' : fill.live === false ? 'warmup fill' : 'origin unqualified';
+      row.append(title, el('span', time(fill.ts) + ' · ' + origin, 'hz-fill-meta'),
+        el('span', (finite(fill.qty) ? String(fill.qty) : 'Unreported quantity') + ' @ ' + money(fill.price), 'hz-fill-meta'));
+      list.append(row);
+    }
+    const empty = query('[data-hz-fill-empty]');
+    if (empty) {
+      empty.hidden = rows.length > 0;
+      empty.textContent = state.fillNotice || (state.fills.size ? 'No cached recorded fills in this selected interval.' : 'Open an asset chart to make its recorded fills available for inspection.');
+    }
+  }
+
+  function render() {
+    if (!state.element?.isConnected) return;
+    const sample = selected(), index = state.samples.findIndex(row => row.ts === state.selectedTs);
+    const change = index > 0 ? delta(state.samples[index - 1].equity, sample.equity) : null;
+    const worst = drawdown(state.samples), reference = state.reference;
+    put('[data-hz-source]', (state.workspace === 'main' ? 'Main' : state.workspace?.toUpperCase() || 'Unknown') + ' · recorded paper samples');
+    put('[data-hz-equity]', money(sample?.equity));
+    put('[data-hz-time]', sample ? time(sample.ts, true) : 'Waiting for equity observations');
+    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : sample && index === 0 ? 'First observed sample' : 'Unavailable');
+    put('[data-hz-sample-note]', sample ? 'Sample ' + (index + 1) + ' of ' + state.samples.length : 'No observed samples');
+    put('[data-hz-workspace]', state.workspace === 'main' ? 'Main paper workspace' : state.workspace?.toUpperCase() || 'Unknown');
+    put('[data-hz-epoch]', state.epoch ?? 'Unqualified — reference unavailable');
+    put('[data-hz-gap]', index > 0 ? (sample.ts - state.samples[index - 1].ts).toLocaleString() + ' seconds since previous sample' : 'No earlier sample in this snapshot');
+    put('[data-hz-drawdown]', worst ? percent(worst.fraction) + (worst.fraction < 0 ? ' · ' + time(worst.peak.ts) + ' → ' + time(worst.trough.ts) : ' · no sampled decline') : 'Unavailable');
+    const slider = query('#hzReviewCursor');
+    if (slider) {
+      slider.max = String(Math.max(0, state.samples.length - 1)); slider.value = String(Math.max(0, index));
+      slider.disabled = state.samples.length < 2;
+      slider.setAttribute('aria-valuetext', sample ? time(sample.ts, true) + ', ' + money(sample.equity) : 'No observations');
+    }
+    put('#hzCursorLabel', sample ? time(sample.ts) : 'Unavailable');
+    put('[data-hz-cursor-note]', state.interval ? 'Inspecting the largest sampled percentage drawdown: ' + time(state.interval.start) + ' — ' + time(state.interval.end) :
+      state.followingLatest ? 'Following the latest observed sample. Gaps are retained.' : 'Review time is pinned. New observations keep this selection.');
+    const actionDisabled = {previous: index <= 0, next: index < 0 || index >= state.samples.length - 1,
+      latest: !sample, drawdown: !worst || worst.fraction >= 0, pin: !sample || state.epoch === null || state.workspace === 'unknown'};
+    for (const [action, disabled] of Object.entries(actionDisabled)) { const button = query('[data-hz-action="' + action + '"]'); if (button) button.disabled = disabled; }
+    for (const button of state.element.querySelectorAll('[data-hz-pane]')) button.setAttribute('aria-pressed', String(button.dataset.hzPane === state.pane));
+    for (const panel of state.element.querySelectorAll('[data-hz-panel]')) panel.hidden = panel.dataset.hzPanel !== state.pane;
+    for (const button of state.element.querySelectorAll('[data-hz-method]')) button.setAttribute('aria-pressed', String(button.dataset.hzMethod === state.method));
+    put('[data-hz-method-title]', methods[state.method][1]); put('[data-hz-method-detail]', methods[state.method][2]);
+    const comparison = sample && reference ? delta(reference.equity, sample.equity) : null;
+    put('[data-hz-reference-state]', reference ? 'Pinned at ' + time(reference.ts, true) : 'Review other samples while your reference stays here.');
+    put('[data-hz-reference-value]', reference ? money(reference.equity) : '—');
+    put('[data-hz-reference-delta]', comparison ? money(comparison.amount) + ' · ' + percent(comparison.fraction) + ' to the review sample' : 'Compare two observed equity values.');
+    put('[data-hz-reference-note]', reference && sample && sample.ts < reference.ts ? 'The review sample precedes the reference. This is an observed difference, not a forward return.' :
+      'Observed comparison only. Strategy replay requires its own recorded inputs and configuration.');
+    const clear = query('[data-hz-action="clear"]'); if (clear) clear.hidden = !reference;
+    const pin = query('[data-hz-action="pin"]'); if (pin) pin.textContent = reference ? 'Replace reference' : 'Pin selected sample';
+    put('[data-hz-status]', state.notice || (state.samples.length ? 'Same workspace. Same equity epoch. Explicit evidence.' : 'No samples supplied by the current status snapshot.'));
+    if (state.pane === 'fills') renderFills(sample, index);
+  }
+
+  function update(data, view) {
+    if (!data || typeof data !== 'object') { reset('Status unavailable.'); return; }
+    const workspace = workspaceId(), epoch = epochId(data.equity_epoch), revision = epochId(data.config_revision);
+    const rollback = finite(state.uptime) && finite(data.uptime_sec) && data.uptime_sec < state.uptime;
+    const changed = state.workspace !== workspace || state.epoch !== epoch || state.revision !== revision || rollback || epoch === null;
+    if (changed) {
+      state.reference = null; state.selectedTs = null; state.followingLatest = true; state.interval = null; state.fills.clear(); state.fillNotice = '';
+      state.notice = state.workspace === null ? '' : 'Workspace or observation identity changed; selection and reference were cleared.';
+    }
+    state.workspace = workspace; state.epoch = epoch; state.revision = revision;
+    state.uptime = finite(data.uptime_sec) ? data.uptime_sec : null;
+    state.view = typeof view === 'string' ? view : '';
+    state.rawSeries = data.equity_series;
+    state.samples = normalizeSeries(data.equity_series);
+    const latest = state.samples[state.samples.length - 1] || null;
+    if (state.followingLatest || !state.samples.some(row => row.ts === state.selectedTs)) {
+      if (!state.followingLatest && state.selectedTs !== null) state.notice = 'The selected sample left the available window; following the latest sample.';
+      state.selectedTs = latest?.ts ?? null; state.followingLatest = true; state.interval = null;
+    }
+    if (state.interval) {
+      const interval = state.interval;
+      const endpointsUnchanged = state.samples.some(row => row.ts === interval.start && row.equity === interval.peakEquity) &&
+        state.samples.some(row => row.ts === interval.end && row.equity === interval.troughEquity);
+      const worst = drawdown(state.samples);
+      if (!endpointsUnchanged || !worst || worst.peak.ts !== interval.start || worst.trough.ts !== interval.end) {
+        state.interval = null;
+        state.notice = endpointsUnchanged ?
+          'The largest sampled percentage drawdown changed; interval cleared. Review selection retained.' :
+          'The inspected drawdown endpoints are no longer present unchanged in this snapshot; interval cleared. Review selection retained.';
+      }
+    }
+    if (state.reference && !state.samples.some(row => row.ts === state.reference.ts && row.equity === state.reference.equity)) {
+      state.reference = null; state.notice = 'The pinned reference is no longer present unchanged in this snapshot; reference cleared.';
+    }
+    if (!state.samples.length) { state.reference = null; state.fills.clear(); }
+    if (mount()) render();
+    else { state.element?.remove(); state.element = null; }
+  }
+
+  function chart(data) {
+    if (!data || typeof data.symbol !== 'string' || state.view !== 'asset:' + data.symbol ||
+        state.workspace !== workspaceId() || state.epoch === null || data.symbol.length > 96) return;
+    // A current UI context cannot qualify an older or unscoped response. The
+    // native Main chart may lack this envelope; its fills remain native-only.
+    if (data.workspace_id !== state.workspace || state.revision === null ||
+        epochId(data.config_revision) !== state.revision ||
+        (Object.hasOwn(data, 'equity_epoch') && epochId(data.equity_epoch) !== state.epoch)) {
+      state.fills.delete(data.symbol);
+      state.fillNotice = 'This chart response has no matching workspace and configuration identity. Fill associations are unavailable here.';
+      if (state.pane === 'fills') render();
+      return;
+    }
+    state.fillNotice = '';
+    const rows = Array.isArray(data.fills) ? data.fills.filter(fill => fill && finite(fill.ts) && fill.ts >= 0 && fill.ts <= 8.64e12)
+      .slice(-MAX_FILL_ROWS).map(fill => ({ts: fill.ts, side: typeof fill.side === 'string' ? fill.side.slice(0, 32) : 'Side unreported',
+        qty: finite(fill.qty) ? fill.qty : null, price: finite(fill.price) ? fill.price : null, live: fill.live === true ? true : fill.live === false ? false : null})) : [];
+    state.fills.set(data.symbol, {workspace: state.workspace, epoch: state.epoch, revision: state.revision, rows});
+    while (state.fills.size > 24) state.fills.delete(state.fills.keys().next().value);
+    if (state.pane === 'fills') render();
+  }
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+    document.addEventListener('click', event => {
+      const button = event.target?.closest?.('[data-hz-action]');
+      if (!button || !state.element?.contains(button) || button.disabled) return;
+      const action = button.dataset.hzAction, index = state.samples.findIndex(row => row.ts === state.selectedTs);
+      if (action === 'previous' && index > 0) selectTimestamp(state.samples[index - 1].ts);
+      else if (action === 'next' && index + 1 < state.samples.length) selectTimestamp(state.samples[index + 1].ts);
+      else if (action === 'latest' && state.samples.length) selectTimestamp(state.samples[state.samples.length - 1].ts, true);
+      else if (action === 'drawdown') {
+        const worst = drawdown(state.samples);
+        if (worst && worst.fraction < 0) {
+          selectTimestamp(worst.trough.ts);
+          state.interval = {start: worst.peak.ts, end: worst.trough.ts, peakEquity: worst.peak.equity, troughEquity: worst.trough.equity};
+          render();
+        }
+      } else if (action === 'pin') pinReference();
+      else if (action === 'clear') clearReference();
+      else if (action === 'pane') setPane(button.dataset.hzPane);
+      else if (action === 'method' && Object.hasOwn(methods, button.dataset.hzMethod)) { state.method = button.dataset.hzMethod; render(); }
+    });
+    document.addEventListener('input', event => {
+      if (event.target?.id !== 'hzReviewCursor' || !state.element?.contains(event.target)) return;
+      const index = Number(event.target.value);
+      if (Number.isInteger(index) && index >= 0 && index < state.samples.length) selectTimestamp(state.samples[index].ts);
+    });
+    const readNative = event => {
+      if (state.view !== 'overview' || !event.target?.closest?.('#eqChart')) return;
+      queueMicrotask(() => {
+        const native = document.getElementById('eqChart')?._equityView;
+        if (!native || !state.samples.length) return;
+        if (native.pinned && finite(native.pinned.ts) && state.samples.some(row => row.ts === native.pinned.ts)) {
+          state.selectedTs = native.pinned.ts; state.followingLatest = false; state.interval = null; render(); notifySelection();
+        } else if (native.pinned === null) {
+          state.selectedTs = state.samples[state.samples.length - 1].ts; state.followingLatest = true; state.interval = null; render();
+        }
+      });
+    };
+    document.addEventListener('click', readNative); document.addEventListener('keydown', readNative);
+    window.addEventListener('pagehide', () => reset('Page hidden; observations cleared.'));
+    const view = document.getElementById('view');
+    if (view && typeof MutationObserver === 'function') {
+      state.observer = new MutationObserver(() => {
+        if ((state.view === 'overview' || state.view.startsWith('asset:')) && state.element && !state.element.isConnected && !hostAnchor()) reset('Native observations expired or cleared.');
+      });
+      state.observer.observe(view, {childList: true});
+    }
+  }
+
+  const safe = fn => (...args) => {
+    try { return fn(...args); }
+    catch (_) { state.element?.remove(); state.element = null; return undefined; }
+  };
+  const api = Object.freeze({normalizeSeries, drawdown, delta, init, update, chart, reset, getState,
+    selectTimestamp, pinReference, clearReference, setPane});
+  window.IcarusHorizon = api;
+  if (previous && typeof previous.init === 'function' && typeof previous.update === 'function' && typeof previous.chart === 'function') {
+    const invokeInit = safe(init), invokeUpdate = safe(update), invokeChart = safe(chart);
+    window.IcarusExperience = Object.freeze({
+      init(...args) { const result = previous.init.apply(this, args); invokeInit(...args); return result; },
+      update(...args) { const result = previous.update.apply(this, args); invokeUpdate(...args); return result; },
+      chart(...args) { const result = previous.chart.apply(this, args); invokeChart(...args); return result; }
+    });
+  }
+})();
