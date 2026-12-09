@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {startPopup} from '../popup.mjs';
+
+const HEALTH={ok:true,gateway:'icarus-mobile',api_version:1,execution_mutations:false,capabilities:['pairing','rotating_sessions'],upstream_ok:true};
+const NOW=1000000;
+const SESSION={origin:'http://127.0.0.1:8792',device_id:'obs-1',refresh_token:'r1',session_token:'t1',session_expires_at:NOW/1000+900};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json'}});
+class El{
+ constructor(){this.textContent='';this.value='';this.disabled=false;this.hidden=false;this.dataset={};this.listeners={};this.children=[];}
+ addEventListener(type,fn){this.listeners[type]=fn;}
+ click(){this.listeners.click?.({preventDefault(){}});}
+ append(...x){this.children.push(...x)}
+ replaceChildren(...x){this.children=[...x]}
+}
+function harness({restored,health=HEALTH}={}){
+ const all=new Map();const doc={getElementById(id){if(!all.has(id))all.set(id,new El());return all.get(id);},createElement(){return new El();}};
+ const saved=restored?{exosphereSession:{...restored}}:{};
+ const storage={get:async k=>({[k]:saved[k]}),set:async o=>Object.assign(saved,o),remove:async k=>{delete saved[k]}};
+ const events=[];
+ const browser={storage:{session:storage},permissions:{request(args){events.push('permission');return Promise.resolve(true)},contains:async()=>true,remove:async()=>true}};
+ const fetchImpl=async(url,opts)=>{
+   const path=new URL(url).pathname;
+   events.push(path);
+   if(path==='/healthz')return json(health);
+   if(path==='/v1/observe/pair')return json(SESSION,201);
+   if(path==='/v1/snapshot')return json({cursor:'fixture',generated_at:NOW/1000,status:{assets:[{symbol:'MNQ',warm:true}]},audit:{status:'ready'}});
+   if(path==='/v1/revoke')return json({ok:true,revoked:true});
+   if(path==='/v1/session')return json(SESSION);
+   throw new Error('UNEXPECTED NETWORK ROUTE');
+ };
+ return {doc,e:id=>doc.getElementById(id),saved,browser,fetchImpl,events};
+}
+async function until(predicate,max=30){for(let i=0;i<max;i++){if(predicate())return;await new Promise(r=>setImmediate(r));}throw new Error('condition not reached');}
+test('manual connect requests permission first and uses only observer APIs, then revokes',async()=>{
+ const h=harness();startPopup({doc:h.doc,browser:h.browser,fetchImpl:h.fetchImpl,clock:()=>NOW});
+ h.e('gateway-origin').value='http://127.0.0.1:8792';
+ h.e('pairing-secret').value='long-observation-pairing-secret';
+ h.e('connect').click();
+ await until(()=>h.e('mode-pill').textContent==='OBSERVING');
+ assert.equal(h.e('pairing-secret').value,'');
+ assert.deepEqual(h.events.slice(0,4),['permission','/healthz','/v1/observe/pair','/v1/snapshot']);
+ assert.equal(h.e('asset-count').textContent,'01');
+ assert.ok(h.saved.exosphereSession);
+ h.e('disconnect').click();
+ await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
+ assert.ok(h.events.includes('/v1/revoke'));
+ assert.equal(h.saved.exosphereSession,undefined);
+});
+test('demo mode never contacts network and is clearly labelled synthetic',async()=>{
+ const h=harness();startPopup({doc:h.doc,browser:h.browser,fetchImpl:h.fetchImpl,clock:()=>NOW});
+ h.e('demo').click();
+ assert.equal(h.e('mode-pill').textContent,'DEMO / SYNTHETIC');
+ assert.match(h.e('source-label').textContent,/SYNTHETIC/);
+ assert.equal(h.events.length,0);
+ h.e('disconnect').click();
+ assert.equal(h.e('mode-pill').textContent,'DISCONNECTED');
+});
+test('restored session must reverify gateway health before disclosing bearer token',async()=>{
+ const h=harness({restored:SESSION,health:{...HEALTH,execution_mutations:true}});
+ startPopup({doc:h.doc,browser:h.browser,fetchImpl:h.fetchImpl,clock:()=>NOW});
+ await until(()=>h.e('status-line').textContent.includes('Pair again'));
+ assert.ok(h.events.includes('/healthz'));
+ assert.equal(h.events.includes('/v1/snapshot'),false);
+ assert.equal(h.saved.exosphereSession,undefined);
+});
