@@ -232,7 +232,7 @@
       "verification_ref": {
         "repository": "reppiks490/Icarus",
         "number": 598,
-        "head": "36007a1f89cbc8e24c00f9f13bf08aa5a5160e4c"
+        "head": "bc7a093e2e27980a87b708ec9cc7fe0c3253cd51"
       }
     },
     {
@@ -273,350 +273,662 @@
       "build": "B01",
       "route": "Core Integration Mesh → Composition Workbench",
       "acceptance": "Displays known source and target for each catalog integration, preserving state and the authority label at the mesh revision.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I02",
       "build": "B01",
       "route": "Build dependency catalog → Dashboard prerequisite view",
       "acceptance": "Returns direct dependencies and offers the earliest remaining prerequisite. Reject duplicate IDs, unknown edges and cycles offline.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 599,
+        "head": "c12a0df942b3c35c6307f46af83cb5180eb87d77",
+        "landed": "94c7ffa4c091bd979cf3a46fd54ec0dc5c9a9798",
+        "implementation": "icarus_engine/icarus_ii.py",
+        "test": "tests_engine/test_icarus_ii.py",
+        "validation": "offline-fixture",
+        "scope": "Direct prerequisites, invalid edges and cycles. Earliest-remaining ordering is not recorded.",
+        "check": "/actions/runs/48241566330/job/148108163932"
+      }
     },
     {
       "id": "I03",
       "build": "B01",
       "route": "Owner Actions PR check receipts → Build state projection",
       "acceptance": "A verification linkage targets the received PR revision. A mismatch displays pending or stale, even if an older PR head passed.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 599,
+        "head": "c12a0df942b3c35c6307f46af83cb5180eb87d77",
+        "landed": "94c7ffa4c091bd979cf3a46fd54ec0dc5c9a9798",
+        "implementation": "icarus_engine/icarus_ii.py",
+        "test": "tests_engine/test_icarus_ii.py",
+        "validation": "offline-fixture",
+        "scope": "Exact PR head join and unchanged build stage. Native owner projection is tracked in #607.",
+        "check": "/actions/runs/48241566330/job/148108163932"
+      }
     },
     {
       "id": "I04",
       "build": "B02",
       "route": "Workspace inheritance resolver → Profile comparison",
       "acceptance": "Lists inherited and explicit values and typed changes. An explicit false override remains distinct from absence.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 606,
+        "head": "47e07a6939b63623f0dc954dc7e6b057de021c61",
+        "landed": "8fcbdcfc2f242aaa6fc8f0217b710807187d8619",
+        "implementation": "icarus_engine/workspace_preview.py",
+        "test": "tests_engine/test_workspace_preview.py",
+        "validation": "offline-fixture",
+        "scope": "Resolver-backed profile comparison, explicit false/zero and revision conflicts. The preview is code-level.",
+        "check": "/actions/runs/48373121619/job/148578453851"
+      }
     },
     {
       "id": "I05",
       "build": "B02",
       "route": "Core asset registry → Configuration preview",
       "acceptance": "Resolves proposed profiles by the asset's documented defaults. Unsupported combinations receive the existing settings error.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I06",
       "build": "B03",
       "route": "Laptop Arsenal manifests → Invocation directory",
       "acceptance": "Records exact descriptor bytes and independently resolved entrypoint identity. A dangling or uninspectable descriptor shows unavailable.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 600,
+        "head": "c8fd6c3e011bc1fac84fc81d92555259164b4d2a",
+        "landed": "422b1cf24e37b6d42c3d981dcfad8087dda02a0f",
+        "implementation": "tools/arsenal_inventory.py",
+        "test": "tests_engine/test_arsenal_inventory.py",
+        "validation": "offline-fixture",
+        "scope": "Imported inventory digest and separately supplied route observations. Physical laptop descriptor and entrypoint discovery remains unobserved.",
+        "check": "/actions/runs/48240808638/job/148104919193"
+      }
     },
     {
       "id": "I07",
       "build": "B03",
       "route": "Reviewed fixture handler → Workspace job receipt reader",
       "acceptance": "Runs only the reviewed local fixture handler and exposes its validated output schema and bounded result.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I08",
       "build": "B04",
       "route": "Synthetic trace fixture → Dual paper workspace adapters",
       "acceptance": "Each adapter consumes the same immutable input and returns a stage map. Stage omission and drift have separate states.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I09",
       "build": "B04",
       "route": "First-divergence result → Workspace dashboard",
       "acceptance": "Aligns the same inputs by identity and navigates directly to differing or absent stages. Multiple differences preserve order.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I10",
       "build": "B04",
       "route": "Digest-pinned comparison receipt → Ledger handoff",
       "acceptance": "Records both profile identities and the divergence index. A replay with a different profile or sample digest fails the pinned comparison.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I11",
       "build": "B05",
       "route": "Oracle dashboard CLI → release comparison report",
       "acceptance": "Store emitted byte length, digest and equality against the consumer package. Fail the comparison when one byte changes.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 597,
+        "head": "7544fa0ea3e9f4513bb66f071963cc0a48e901e5",
+        "landed": "8905b476570e8d49bfb5628721cc7892e90ab7a4",
+        "implementation": "tools/research/verify_blackbox_release.py",
+        "test": "tests_engine/test_offline_blackbox_release.py",
+        "validation": "pinned-artifact",
+        "scope": "Exact Oracle CLI bytes and packaged comparison with separately reported newline normalization.",
+        "check": "/actions/runs/48240163212/job/148094830029"
+      }
     },
     {
       "id": "I12",
       "build": "B05",
       "route": "Blackbox and Horizon release receipts → parent/child manifest",
       "acceptance": "Record both content IDs, source commits and parent relation. Reject a valid but unrelated parent while preserving the other entries.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 597,
+        "head": "7544fa0ea3e9f4513bb66f071963cc0a48e901e5",
+        "landed": "8905b476570e8d49bfb5628721cc7892e90ab7a4",
+        "implementation": "tools/research/verify_blackbox_release.py",
+        "test": "tests_engine/test_offline_blackbox_release.py",
+        "validation": "pinned-artifact",
+        "scope": "Pinned parent and child source bytes, receipt replay and unrelated-parent rejection.",
+        "check": "/actions/runs/48240163212/job/148094830029"
+      }
     },
     {
       "id": "I13",
       "build": "B06",
       "route": "Phase XXII per-date policy details → Horizon paired bounds",
       "acceptance": "Register all 16 case-side opportunities and report bounds from paired correctness. Remove one predecessor and retain missing rows in the denominator.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 605,
+        "head": "994ee19979a561b5591907f07744d162d49555ea",
+        "landed": "28f5540c4fa0b989d8a0c65eb86fe1e1520b7257",
+        "implementation": "icarus_engine/phase22_paired.py",
+        "test": "tests_engine/test_research_phase22_paired.py",
+        "validation": "pinned-artifact",
+        "scope": "Complete and partial frozen paired cohorts preserve the denominator across 16 opportunities.",
+        "check": "/actions/runs/48373073252/job/148576053985"
+      }
     },
     {
       "id": "I14",
       "build": "B06",
       "route": "APEX source clocks → prequential calibration cohort",
       "acceptance": "Admit only prospectively timed synthetic examples to calibration. Require retrospective-only status for the Oracle fixture and unchanged earlier radii after a future label edit.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I15",
       "build": "B06",
       "route": "Phase XXII frozen policy set → finite-world regret table",
       "acceptance": "Define a separate stress experiment with an explicit action-by-scenario utility matrix from declared synthetic costs. Compare all worlds manually for a two-action sample. A missing utility must cause abstention.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I16",
       "build": "B07",
       "route": "R3/R4/R5 archive chain → reconstruction manifest",
       "acceptance": "Verify every locally present source part, overlay order and reconstructed file hashes. Independently report unavailable inputs and stop before applying unverified bytes.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I17",
       "build": "B07",
       "route": "RIOS read-only snapshot → APEX root-family report",
       "acceptance": "Resolve selected dependencies at their recorded cutoffs. Duplicating a source under a new label must preserve the family count. Missing ancestry invalidates that branch.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I18",
       "build": "B07",
       "route": "RIOS reservation and interruption records → checkpoint recovery table",
       "acceptance": "Show reserved resources, observed terminal state and eligibility for replay separately. An interrupted unresolved generation must stay unresolved and retain its reservation.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I19",
       "build": "B08",
       "route": "Atlas selected case and Horizon signature → portable case locator",
       "acceptance": "Store case ID, receipt ID and family signature together. Resolve exactly against pinned input and surface parent drift after a receipt replacement.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I20",
       "build": "B08",
       "route": "Reviewer case selection and replay evidence → Ledger checkpoint draft",
       "acceptance": "Export grade, source refs, reproduction result, limitations and next owner action. Reopen the exported artifact using a fresh session and recover the same evidence without secret or raw-data fields.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I21",
       "build": "B09",
       "route": "Divine Actions inventory artifact → B09 importer",
       "acceptance": "Key by repo, run ID, attempt and artifact ID, verify the GitHub API digest of the ZIP before extraction. Store accepted input once. A local-only pack carries its separate source classification. Import the same fixture twice, alter one archive byte, submit an expired artifact record and interrupt publication. Assert one committed record, visible failures and clean retry.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 174,
+        "head": "74891e907333243229f91874475086b6b9474467",
+        "landed": "11d30d9d00b21bd3d2e277dc968f11cbba2526de",
+        "implementation": "coordination_fabric/inventory_archive.py",
+        "test": "tests/test_inventory_archive.py",
+        "validation": "pinned-artifact",
+        "scope": "SHA-256 verification, durable original archive bytes, duplicate import and transaction rollback.",
+        "check": "/actions/runs/48203250312/job/147960635476"
+      }
     },
     {
       "id": "I22",
       "build": "B09",
       "route": "Engine source record and federation bytes → B09 observations",
       "acceptance": "Bind the full commit, repo, report path, checked time and file digest to the verdict and reasons already parsed by the Owner reader. Retain a missing or invalid source as unavailable. Replay GREEN, RED and UNKNOWN fixtures, mismatched digest, missing report and invalid observation time. Assert reported evidence and errors independently.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 174,
+        "head": "74891e907333243229f91874475086b6b9474467",
+        "landed": "11d30d9d00b21bd3d2e277dc968f11cbba2526de",
+        "implementation": "coordination_fabric/inventory_archive.py",
+        "test": "tests/test_inventory_archive.py",
+        "validation": "offline-fixture",
+        "scope": "Records Engine source, checked digest and federation gap observations. Full live-provider coverage remains separate.",
+        "check": "/actions/runs/48203250312/job/147960635476"
+      }
     },
     {
       "id": "I23",
       "build": "B09",
       "route": "Divine Observatory run record and validation report → B09 observations",
       "acceptance": "Retain run ID, attempt, head, conclusion, report digest and declared suite scope. Persist partial suite omissions and collector failures. Fixture with a failed run and passing subset stays partial. Two attempts on one run have separate identities. No complete-build count is inferred from a subset.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 174,
+        "head": "74891e907333243229f91874475086b6b9474467",
+        "landed": "11d30d9d00b21bd3d2e277dc968f11cbba2526de",
+        "implementation": "coordination_fabric/inventory_archive.py",
+        "test": "tests/test_inventory_archive.py",
+        "validation": "source-review",
+        "scope": "Retains Observatory run and attempt identity when present. A dedicated fixture exercising suite omissions remains unrecorded.",
+        "check": "/actions/runs/48203250312/job/147960635476"
+      }
     },
     {
       "id": "I24",
       "build": "B10",
       "route": "Owner authority record → B10 report",
       "acceptance": "Display the producer's exact observed flag, source commit and update time separately from technical checks. An absent or invalid owner record displays unknown. Feed an all-green test inventory and owner arming false. Verify the report retains false. Remove the owner record and ensure the view displays unknown.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I25",
       "build": "B10",
       "route": "Owner six-repo issues, linked PRs and exact-head CI → B10 change view",
       "acceptance": "Compare by repo, item number and head SHA. A missing repository yields unknown coverage for its rows. A vanished open item means left the open set until an explicit lifecycle event is read. Two snapshots with PR head replacement, re-open, same number in different repos and failed repository fetch. No stale green badge or fabricated closure survives.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 176,
+        "head": "d6e3cc9a23d2e7263b3414e150b5101cd3958a66",
+        "landed": "626484d61848248799466afa595849f14e710239",
+        "implementation": "coordination_fabric/archive_report.py",
+        "test": "tests/test_archive_report.py",
+        "validation": "offline-fixture",
+        "scope": "Repository coverage and PR-head replacement tests. Open-set differences do not establish lifecycle events.",
+        "check": "/actions/runs/48240396633/job/148085741750"
+      }
     },
     {
       "id": "I26",
       "build": "B10",
       "route": "B09 observed federation and hub evidence → B10 evidence detail",
       "acceptance": "Join through the import ID; expose each timestamp and source. Link digest to the retained bytes. Never derive live readiness from a passing hub suite. Use the recorded RED sample with passing canonical and Engine jobs. Report both successful checks and the two delivery gaps.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 176,
+        "head": "d6e3cc9a23d2e7263b3414e150b5101cd3958a66",
+        "landed": "626484d61848248799466afa595849f14e710239",
+        "implementation": "coordination_fabric/archive_report.py",
+        "test": "tests/test_archive_report.py",
+        "validation": "pinned-artifact",
+        "scope": "Archive-bound federation and hub observations feed the report. Authority remains independently unobserved.",
+        "check": "/actions/runs/48240396633/job/148085741750"
+      }
     },
     {
       "id": "I27",
       "build": "B11",
       "route": "Local B10 snapshot → Icarus cached observer snapshot",
       "acceptance": "Select only version, observed time, coverage count, verdict, stale flag and public source references. Bound serialized size and use atomic file replacement. Old format, partial write, stale timestamp and unknown future fields cause no gateway crash or data leakage. Fixed-size response, zero outbound requests during snapshot serving.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 601,
+        "head": "b6449cc1ac7395a7e9ee358fe36ccb486d2df2ee",
+        "landed": "1b6c57d0c46e27d2286411179a5e7d0ac165ccb5",
+        "implementation": "icarus_mobile_gateway/report_summary.py",
+        "test": "tests_engine/test_mobile_report_summary.py",
+        "validation": "loopback-fixture",
+        "scope": "Bounded cached snapshot and stale/malformed input handling through the local paired gateway.",
+        "check": "/actions/runs/48373088469/job/148575495184"
+      }
     },
     {
       "id": "I28",
       "build": "B11",
       "route": "Icarus cached snapshot/events → paired phone view",
       "acceptance": "Present last observation time and verdict using the existing read-only observer. Preserve the current event cursor, authorization and revocation behavior. Browser fixture verifies reconnect, duplicate event, revoked session, narrow viewport and stale/offline labels. Physical device acceptance remains separate.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 601,
+        "head": "b6449cc1ac7395a7e9ee358fe36ccb486d2df2ee",
+        "landed": "1b6c57d0c46e27d2286411179a5e7d0ac165ccb5",
+        "implementation": "icarus_mobile_gateway/browser_observer.py",
+        "test": "tests_engine/test_mobile_report_observer_ui.py",
+        "validation": "dom-fixture",
+        "scope": "Paired read-only browser rendering and session clearing. Physical-device acceptance remains unobserved.",
+        "check": "/actions/runs/48373088469/job/148575495184"
+      }
     },
     {
       "id": "I29",
       "build": "B12",
       "route": "Context Ledger checkpoint IDs/status + B10 public references → handoff index",
       "acceptance": "Export job ID, classification and explicit evidence reference when supplied. Exclude conversation URLs and unrelated free text. Label a visible reply without attached proof as unverified. Test a ledger entry with a private conversation reference, an inaccessible entry and one public PR-linked submission. Export contains only approved fields and retains uncertainty.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I30",
       "build": "B12",
       "route": "Archive blobs and handoff manifest → offline reproduction check",
       "acceptance": "Bundle local verified files with byte counts and digests, versions and input order. Recompute the normalized data from frozen inputs and a fixed observation clock. Disconnect network, restore to a fresh directory and compare canonical JSON. Inspect a missing blob, changed report bytes and interrupted import. Corruption must yield a nonzero result with the exact affected item.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I31",
       "build": "B13",
       "route": "Engine provider catalog → Core bar receipt inspector",
       "acceptance": "Join an Engine source ID to the explicit provider identity in Core's receipt and display credential, ingestion and consumption status separately from data quality. Require an explicit mapping when names differ. A fixture with active ingestion and unknown bar entitlement preserves both states.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I32",
       "build": "B13",
       "route": "Core qualification store → lineage index",
       "acceptance": "Import each gate receipt by candidate source revision and semantic digest, then resolve its recorded evidence to entities. Two revisions of the same candidate yield separate claim histories. A revoked receipt retains its earlier observation.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I33",
       "build": "B14",
       "route": "Engine event contracts → historical compatibility report",
       "acceptance": "Apply old/new producer-consumer pairs to the same immutable corpus and group differences by structural, attribution and ingest rule. Changing accepted sources only updates eligibility for an otherwise valid newly accepted fixture.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus-engine",
+        "number": 319,
+        "head": "d5c87156212ccb5b17254415ee96f52e2d1022d1",
+        "landed": "068a40e06c8eee4d92f8613abf728330f6254ecf",
+        "implementation": "tools/compare_event_contracts.py",
+        "test": "tests/test_event_contract_comparison.py",
+        "validation": "pinned-artifact",
+        "scope": "Historical comparison, invalid peers and changed source eligibility, using pinned inputs.",
+        "check": "/actions/runs/48203237020/job/147960592769"
+      }
     },
     {
       "id": "I34",
       "build": "B14",
       "route": "Contract findings → Ledger review queue",
       "acceptance": "Emit a deduplicated review packet keyed by contract revision, input digest and finding code. Preserve separately the first observation and later resolution. A rerun creates zero duplicate review items; a corrected blob links to the preceding finding.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I35",
       "build": "B15",
       "route": "Blackbox frozen benchmark → offline replay",
       "acceptance": "Register the exact Phase 22 entry point, module and CSV in a reviewed recipe. Eight fixture dates reproduce the pinned normalized digest under two process hash seeds.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I36",
       "build": "B15",
       "route": "Core JUnit execution parser → replay verdict",
       "acceptance": "Attach actual executed-file and skip counts to each replay's code-validation stage. Use the existing parser and keep replay output comparisons independently visible. A successful process with an all-skipped fixture suite cannot receive a tested-code receipt.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I37",
       "build": "B15",
       "route": "Engine heartbeat history → deterministic monitoring replay",
       "acceptance": "Persist a permitted, compact sample of commit metadata with observation cutoff and pin the policy. Feed the sample to the existing heartbeat collector using its read adapter. A controlled missing publication changes the largest gap; an empty or unavailable page preserves its distinct reported state.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus-engine",
+        "number": 321,
+        "head": "4e5bfd9d4b4ea13e6b76fe883be4b61ed79001fd",
+        "landed": "ca33bffd5efb330518ca0f78572912b04f0f9c0f",
+        "implementation": "tools/replay_heartbeat_delivery.py",
+        "test": "tests/test_heartbeat_delivery_replay.py",
+        "validation": "pinned-artifact",
+        "scope": "Deterministic heartbeat history, removed publication, incomplete page and empty windows.",
+        "check": "/actions/runs/48240754632/job/148086936911"
+      }
     },
     {
       "id": "I38",
       "build": "B16",
       "route": "Engine rights manifest → package exporter",
       "acceptance": "Decide inclusion per asset. Export permitted summaries while retaining the necessary reference for restricted raw inputs. A fixture combining allowed metadata and a restricted payload excludes the payload and reports the resulting offline limitation.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I39",
       "build": "B16",
       "route": "Research package → Ledger checkpoint index",
       "acceptance": "Associate the package inventory hash and verified replay status with an existing handoff identifier. Preserve continuity-only rows. A digest mismatch prevents the verified marker; a missing package leaves the checkpoint in its previous evidence state.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I40",
       "build": "B13",
       "route": "Replay differences → Core evidence graph",
       "acceptance": "Represent two immutable result runs and their input digests as linked observations, so operators can inspect the earliest input or code divergence. Reordering object keys preserves the normalized result; altering one session input creates a new derivation linked to its original.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I41",
       "build": "B17",
       "route": "Package metadata to offline wheel cache",
       "acceptance": "Derive core plus transitive requirements from the project, resolve for one platform, and record every wheel digest. A clean disconnected environment installs the core profile, and removing one wheel identifies the missing distribution.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I42",
       "build": "B17",
       "route": "Git revision to deterministic archive",
       "acceptance": "Use the commit timestamp as SOURCE_DATE_EPOCH and normalize the release archive. Two independent builds of the same source and toolchain must yield identical byte hashes.",
-      "stage": "prototype"
+      "stage": "prototype",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 598,
+        "head": "bc7a093e2e27980a87b708ec9cc7fe0c3253cd51",
+        "landed": "faf9d71ea69e89b13046a3f5900a059c5578134b",
+        "implementation": "tools/source_archive.py",
+        "test": "tests_engine/test_source_archive.py",
+        "validation": "offline-fixture",
+        "scope": "Exact Git revision and repeatable source archive. Offline wheels are tracked separately in I41.",
+        "check": "/actions/runs/48241747350/job/148107960215"
+      }
     },
     {
       "id": "I43",
       "build": "B18",
       "route": "OS pressure signals to UMBRA admission",
       "acceptance": "Translate readable cgroup pressure counters into queue admission events. A pressure fixture defers the next wave, and an unavailable signal selects a serial run with an explicit reason.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I44",
       "build": "B18",
       "route": "Free storage to scratch reservation",
       "acceptance": "Reserve estimated bytes for each concurrent job under the queue lock before allocating its staging directory. Two requests that individually fit but jointly exceed available space admit only one.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I45",
       "build": "B18",
       "route": "Campaign checkpoint to retry queue",
       "acceptance": "Key resumable work by source, scenario, seed, input digest and wave index. Kill the worker after output publication but before acknowledgement, then retry and verify that one result survives.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I46",
       "build": "B19",
       "route": "Git diff to test router",
       "acceptance": "Convert changed source and dependency edges into an advisory list of existing chunks. A shared module change selects all known dependents, and an unknown path requests full verification.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 178,
+        "head": "4a2c16e2fb30b12f9bd8d592b44eba12ed4ea43e",
+        "landed": "ed509097eb60901163c36badb57fe2c549a495ce",
+        "implementation": "coordination_fabric/inventory_impact.py",
+        "test": "tests/test_inventory_impact.py",
+        "validation": "offline-fixture",
+        "scope": "Archive-to-dashboard paths select contract gates, with all-gate fallback for unknown paths. Full Icarus Verify chunk projection remains unrecorded.",
+        "check": "/actions/runs/48373186900/job/148550720199"
+      }
     },
     {
       "id": "I47",
       "build": "B19",
       "route": "JUnit evidence to local run comparison",
       "acceptance": "Join existing routed/executed-file evidence with platform and revision metadata. A fixture with an omitted file cannot appear fully covered. Mismatched platforms display separate cohorts.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I48",
       "build": "B20",
       "route": "Verified release artifact to recovery manifest",
       "acceptance": "Tie the runtime artifact digest and schema reader version to the snapshot manifest. Substitute another release and require an explicit compatibility result or a blocked restore.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I49",
       "build": "B20",
       "route": "SQLite journal to staged recovery image",
       "acceptance": "Save a transactional snapshot through the online backup API. Concurrent post-snapshot writes stay in the origin, and a truncated destination fails integrity verification.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     },
     {
       "id": "I50",
       "build": "B20",
       "route": "Restore rehearsal to operator evidence",
       "acceptance": "Compare fixed synthetic record identities, row counts and selected state against an expected fixture, record the exact snapshot and comparison digest, and expose only the redacted rehearsal verdict. A changed fixture result fails the rehearsal.",
-      "stage": "planned"
+      "stage": "planned",
+      "delivery": {
+        "status": "blueprint"
+      }
     }
   ]
 }
