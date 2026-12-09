@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icarus II · Build workbench</title>
+<style>
+  :root { color-scheme: dark; --ink:#f1eef7; --muted:#b4aec6; --line:#393449; --ground:#12101b; --panel:#1c1929; --accent:#b9f3cf; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ground); color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
+  a { color:var(--accent); } button,input { font:inherit; }
+  button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  main { max-width:1300px; margin:auto; padding:clamp(1rem,4vw,3.5rem); }
+  header { border-bottom:1px solid var(--line); padding:1rem 0 2rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:1.5rem; align-items:flex-end; }
+  h1 { font-size:clamp(2.55rem,6vw,5.9rem); letter-spacing:-.065em; line-height:1.02; margin:.65rem 0; }
+  h2,h3,dl,p { margin:.4rem 0; }
+  .mono { font: .82rem/1.5 ui-monospace,monospace; letter-spacing:.035em; }
+  .muted { color:var(--muted); }
+  .counts { display:flex; gap:1.5rem; color:var(--muted); }
+  .counts strong { display:block; color:var(--ink); font-size:2rem; line-height:1.1; }
+  .filters { margin:1.5rem 0; display:grid; gap:.8rem; }
+  .filters label { display:grid; gap:.3rem; max-width:32rem; }
+  input { width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:.35rem; padding:.65rem .85rem; }
+  .pills,.relations { display:flex; flex-wrap:wrap; gap:.45rem; }
+  button { cursor:pointer; color:inherit; border:1px solid var(--line); background:var(--panel); border-radius:.32rem; }
+  .pills button,.relations button,.reset { min-height:2.65rem; padding:.4rem .8rem; }
+  .pills button[aria-pressed="true"] { color:var(--ground); background:var(--accent); border-color:var(--accent); font-weight:650; }
+  .layout { display:grid; grid-template-columns:minmax(15rem,1fr) minmax(0,1.9fr); align-items:start; gap:1.25rem; }
+  .queue { display:grid; gap:.4rem; margin-bottom:1rem; }
+  .queue button { text-align:left; padding:.6rem .8rem; min-height:3rem; display:grid; grid-template-columns:2.8rem 1fr; align-items:baseline; column-gap:.35rem; }
+  .queue button[aria-current="true"] { border-color:var(--accent); color:var(--accent); background:#21302a; }
+  .detail { border:1px solid var(--line); background:linear-gradient(150deg,#242032,var(--panel) 67%); padding:clamp(.85rem,2.7vw,2rem); border-radius:.6rem; min-width:0; }
+  .detail h2 { font-size:clamp(1.4rem,3.4vw,2.45rem); letter-spacing:-.035em; line-height:1.15; }
+  .detail dl { display:grid; grid-template-columns:1fr 1fr; gap:.9rem; margin:1.35rem 0; }
+  .detail dd { margin:.35rem 0 0; }
+  .detail .notice { border-left:3px solid #e6b35e; padding-left:.8rem; margin:.85rem 0; }
+  .stage { color:var(--accent); }
+  .contracts { border-top:1px solid var(--line); padding-top:.8rem; max-width:100%; }
+  details { border-bottom:1px solid var(--line); padding:.7rem 0; }
+  summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+  details p { margin:.6rem 0 .2rem; overflow-wrap:anywhere; }
+  footer { margin:1.5rem 0 0; padding-top:1rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  footer ul { padding-left:1.2rem; }
+  [hidden] { display:none!important; }
+  @media (max-width:670px) {
+    .layout { grid-template-columns:1fr; }
+    .queue { max-height:15rem; overflow:auto; padding:.2rem; }
+    .detail dl { grid-template-columns:1fr; }
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <h1>Icarus II</h1>
+      <p class="muted">Build dependencies and integration contracts</p>
+    </div>
+    <div class="counts" id="counts" hidden>
+      <div><strong id="build-count"></strong>Blueprints</div>
+      <div><strong id="contract-count"></strong>Integrations</div>
+    </div>
+  </header>
+  <p id="status" role="status">Loading catalog…</p>
+  <section class="filters" id="filters" hidden>
+    <label>Search builds and integrations<input id="search" type="search" placeholder="Try RIOS, phone or replay"></label>
+    <div class="pills" id="domains" aria-label="Filter by domain"></div>
+  </section>
+  <section id="workbench" class="layout" hidden>
+    <nav id="builds" class="queue" aria-label="Build blueprints"></nav>
+    <article class="detail" id="detail" aria-labelledby="build-title"></article>
+  </section>
+  <footer id="footer" hidden>
+    <details><summary>Repository revisions in this catalog</summary><ul id="sources"></ul></details>
+  </footer>
+  <noscript>Enable JavaScript to browse the embedded catalog.</noscript>
+</main>
+<script id="catalog-data" type="application/json">__ICARUS_II_CATALOG__</script>
+<script>
+  "use strict";
+  const byId = id => document.getElementById(id);
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function workbench() {
+    const data = JSON.parse(byId("catalog-data").textContent);
+    const findBuild = new Map(data.builds.map(build => [build.id, build]));
+    const domains = ["All", ...new Set(data.builds.map(build => build.domain))];
+    const buttons = new Map();
+    const query = byId("search");
+    let domain = "All";
+    let selected = location.hash.slice(1).toUpperCase();
+
+    function select(id, focusDetail = false) {
+      selected = id;
+      history.replaceState(null, "", "#" + id);
+      render();
+      if (focusDetail) byId("build-title").focus();
+    }
+
+    function relationList(label, records) {
+      const section = element("div");
+      section.append(element("dt", label, "mono muted"));
+      const content = element("dd", records.length ? "" : "None", "relations");
+      for (const build of records) {
+        const button = element("button", build.id + " · " + build.title);
+        button.type = "button";
+        button.addEventListener("click", () => {
+          domain = "All";
+          query.value = "";
+          select(build.id, true);
+        });
+        content.append(button);
+      }
+      section.append(content);
+      return section;
+    }
+
+    function renderDetail(build, matching) {
+      const target = byId("detail");
+      target.replaceChildren();
+      if (!build) {
+        const title = element("h2", "No matching builds");
+        title.id = "build-title";
+        target.append(title, element("p", "Try a different search or select another domain.", "muted"));
+        return;
+      }
+      target.append(element("div", build.id + " / " + build.domain + " / " + build.stage, "mono stage"));
+      const title = element("h2", build.title);
+      title.id = "build-title";
+      title.tabIndex = -1;
+      target.append(title, element("p", build.objective, "muted"));
+      if (build.dependency_note) target.append(element("p", build.dependency_note, "notice"));
+      if (build.verification_ref) {
+        const ref = build.verification_ref;
+        const evidence = element("p", "", "muted");
+        const link = element("a", "PR #" + ref.number + " · " + ref.head.slice(0, 12));
+        link.href = "https://github.com/" + ref.repository + "/pull/" + ref.number;
+        evidence.append(link);
+        if (build.check_observation) {
+          const observation = build.check_observation;
+          evidence.append(element("span", " · " + observation.result + " · observed " + observation.observed_through));
+        }
+        target.append(evidence);
+      }
+      const links = element("dl");
+      links.append(
+        relationList("Prerequisites", build.requires.map(id => findBuild.get(id))),
+        relationList("Required by", data.builds.filter(other => other.requires.includes(build.id)))
+      );
+      target.append(links);
+      const contracts = element("section", "", "contracts");
+      contracts.append(element("h3", "Integration contracts"));
+      const rows = data.integrations.filter(row => row.build === build.id);
+      const relevant = rows.filter(row => matching.includes(row));
+      for (const row of relevant.length ? relevant : rows) {
+        const item = element("details");
+        item.append(element("summary", row.id + " · " + row.route), element("p", row.acceptance));
+        if (row.stage !== "planned") item.append(element("p", row.stage, "mono stage"));
+        contracts.append(item);
+      }
+      target.append(contracts);
+    }
+
+    function render() {
+      for (const [name, button] of buttons) button.setAttribute("aria-pressed", name === domain);
+      const search = query.value.trim().toLowerCase();
+      const matching = data.integrations.filter(row =>
+        [row.id, row.route, row.acceptance].join(" ").toLowerCase().includes(search)
+      );
+      const visible = data.builds.filter(build =>
+        (domain === "All" || build.domain === domain) &&
+        ([build.id, build.title, build.objective, build.stage].join(" ").toLowerCase().includes(search) ||
+          matching.some(row => row.build === build.id))
+      );
+      if (!visible.some(build => build.id === selected)) selected = visible[0]?.id;
+      byId("status").textContent = visible.length + " of " + data.builds.length + " builds";
+      const queue = byId("builds");
+      queue.replaceChildren();
+      for (const build of visible) {
+        const button = element("button");
+        button.type = "button";
+        button.setAttribute("aria-current", build.id === selected ? "true" : "false");
+        button.append(element("span", build.id, "mono muted"), element("span", build.title));
+        button.addEventListener("click", () => select(build.id, true));
+        queue.append(button);
+      }
+      renderDetail(findBuild.get(selected), matching);
+    }
+
+    for (const name of domains) {
+      const button = element("button", name);
+      button.type = "button";
+      button.addEventListener("click", () => { domain = name; render(); });
+      buttons.set(name, button);
+      byId("domains").append(button);
+    }
+    for (const source of data.sources) {
+      const item = element("li");
+      const link = element("a", source.repository + " · " + source.revision.slice(0, 12));
+      link.href = "https://github.com/" + source.repository + "/commit/" + source.revision;
+      item.append(link);
+      byId("sources").append(item);
+    }
+    byId("build-count").textContent = data.builds.length;
+    byId("contract-count").textContent = data.integrations.length;
+    query.addEventListener("input", render);
+    for (const id of ["counts", "filters", "workbench", "footer"]) byId(id).hidden = false;
+    render();
+  }
+
+  try {
+    workbench();
+  } catch (error) {
+    byId("status").textContent = "Catalog unavailable. " + error.message;
+  }
+</script>
+</html>
