@@ -269,7 +269,13 @@ def demo_receipt():
 
 def verify_demo(receipt):
     """Independent invocation replays the fixed population, not personnel review."""
-    return isinstance(receipt, dict) and receipt == demo_receipt()
+    if not isinstance(receipt, dict):
+        return False
+    try:
+        observed = canonical(receipt)
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        return False
+    return observed == canonical(demo_receipt())
 
 
 def _load_rios_audit(source, experiment):
