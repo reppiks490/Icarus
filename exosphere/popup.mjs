@@ -156,20 +156,24 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
   try{store=new SessionMemoryStore(browser.storage.session,()=>clock()/1000);}catch{
     byId('connect').disabled=true;status('Secure browser session memory unavailable.','error');return;
   }
+  const restoreRevision=revision;
   (async()=>{
     try{
       const restored=await store.load();
-      if(!restored)return;
+      if(restoreRevision!==revision || demo || busy || active || !restored)return;
       const granted=await browser.permissions.contains({origins:[permissionPattern(restored.origin)]});
+      if(restoreRevision!==revision || demo || busy || active)return;
       if(!granted){await store.clear();status('Gateway access permission was removed. Pair again.');return;}
       const recoveredClient=new GatewayClient({origin:restored.origin,fetchImpl,clock:()=>clock()/1000});
       // A remembered token must not bypass the gateway identity/read-only safety gate.
       await recoveredClient.health();
+      if(restoreRevision!==revision || demo || busy || active)return;
       client=recoveredClient;
       active=restored;byId('gateway-origin').value=restored.origin;showPanel(true);
       setMode('live','RESTORING');status('Restoring browser-session observer…');
       await poll();
     }catch{
+      if(restoreRevision!==revision || demo || busy || active)return;
       try{await store.clear();}catch{}
       reset('Stored session unavailable. Pair again.','error');
     }

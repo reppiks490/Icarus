@@ -113,3 +113,21 @@ test('late refresh from revoked observer cannot overwrite newly paired browser d
   h.e('disconnect').click();
   await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
 });
+test('late gateway health check cannot overwrite user-selected synthetic demo',async()=>{
+  const h=harness({restored:SESSION});
+  let resolveHealth;
+  const wrapped=async(url,opts)=>{
+    if(new URL(url).pathname==='/healthz')return new Promise(resolve=>{resolveHealth=resolve;});
+    return h.fetchImpl(url,opts);
+  };
+  startPopup({doc:h.doc,browser:h.browser,fetchImpl:wrapped,clock:()=>NOW});
+  await until(()=>typeof resolveHealth==='function');
+  h.e('demo').click();
+  assert.equal(h.e('mode-pill').textContent,'DEMO / SYNTHETIC');
+  resolveHealth(json(HEALTH));
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(h.e('mode-pill').textContent,'DEMO / SYNTHETIC');
+  assert.match(h.e('source-label').textContent,/SYNTHETIC/);
+  assert.equal(h.events.includes('/v1/snapshot'),false);
+  h.e('disconnect').click();
+});
