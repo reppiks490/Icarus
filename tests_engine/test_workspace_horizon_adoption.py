@@ -1,0 +1,187 @@
+"""Standard-library fake serving dashboard tests for the guarded PC adopter.
+
+The fixtures are synthetic and no test contacts the owner's machine or broker.
+"""
+from __future__ import annotations
+
+import importlib.util
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "adopt_horizon_ui.py"
+spec = importlib.util.spec_from_file_location("icarus_horizon_adopter", SCRIPT)
+adopter = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(adopter)
+
+OLD = {"experience-ui.js": b"legacy-js-function", "experience-ui.css": b"legacy-css"}
+NEW = {"experience-ui.js": b"reviewed-js-20261209", "experience-ui.css": b"reviewed-css-20261209"}
+
+
+class FakeTargetHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/healthz":
+            self.respond(b'{"ok":true,"warm":true}', "application/json")
+        elif self.path[1:] in adopter.ASSETS:
+            name = self.path[1:]
+            data = (self.server.stale_bytes[name] if self.server.stale_bytes else
+                    (self.server.target / name).read_bytes())
+            if self.server.redirect:
+                self.send_response(302)
+                self.send_header("Location", "http://example.com/")
+                self.end_headers()
+            else:
+                self.respond(data, "text/javascript")
+        else:
+            self.send_error(404)
+
+    def respond(self, body: bytes, ctype: str):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class AdoptionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name) / "home"
+        self.home.mkdir()
+        self.source = Path(self.tmp.name) / "source"
+        self.package = Path(self.tmp.name) / "target" / "icarus_engine"
+        (self.source / "icarus_engine").mkdir(parents=True)
+        self.package.mkdir(parents=True)
+        for name in adopter.ASSETS:
+            (self.source / "icarus_engine" / name).write_bytes(NEW[name])
+            (self.package / name).write_bytes(OLD[name])
+        (self.package / "server.py").write_text('"/experience-ui.js" "/experience-ui.css" "/blackbox" "/chronofold-ui.js"')
+        (self.package / "dashboard.html").write_text('IcarusExperience experience-ui.js experience-ui.css eqChart')
+        (self.package / "chronofold-ui.js").write_text('/* fixture */')
+        (self.package / "blackbox.html").write_text('<!-- fixture -->')
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), FakeTargetHandler)
+        self.server.target = self.package
+        self.server.stale_bytes = None
+        self.server.redirect = False
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.probe = adopter.LocalProbe(self.server.server_port)
+        self.patch = patch.multiple(adopter,
+            TARGET_SHA256={n: adopter.sha256(v) for n, v in NEW.items()},
+            LEGACY_BLOBS={n: adopter.git_blob(v) for n, v in OLD.items()})
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.home_patch = patch.object(adopter.Path, "home", return_value=self.home)
+        self.home_patch.start()
+        self.addCleanup(self.home_patch.stop)
+
+    def disk(self):
+        return {n: (self.package / n).read_bytes() for n in adopter.ASSETS}
+
+    def test_preflight_is_read_only(self):
+        result = adopter.adopt(self.source, self.package, self.probe, False)
+        self.assertEqual(result["state"], "ready")
+        self.assertTrue(result["served_verified"])
+        self.assertEqual(self.disk(), OLD)
+        self.assertFalse((self.home / ".icarus-horizon-adoption").exists())
+
+    def test_apply_and_restore_verified_by_actual_http(self):
+        result = adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(result["state"], "applied")
+        self.assertEqual(self.disk(), NEW)
+        self.probe.verify(NEW)
+        receipt = Path(result["receipt"])
+        self.assertTrue(receipt.exists())
+        self.assertEqual(adopter.adopt(self.source, self.package, self.probe, True)["state"], "already-installed")
+        restored = adopter.restore(receipt, self.package, self.probe)
+        self.assertEqual(restored["state"], "restored")
+        self.assertEqual(self.disk(), OLD)
+        self.probe.verify(OLD)
+
+    def test_unknown_modified_target_blocks_before_write(self):
+        (self.package / "experience-ui.js").write_bytes(b"concurrent developer changes")
+        with self.assertRaisesRegex(adopter.Blocked, "unknown target"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk()["experience-ui.js"], b"concurrent developer changes")
+
+    def test_served_bytes_mismatch_blocks_without_backup(self):
+        self.server.stale_bytes = {**OLD, "experience-ui.js": b"another-running-checkout"}
+        with self.assertRaisesRegex(adopter.Blocked, "wrong runtime"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+        self.assertFalse((self.home / ".icarus-horizon-adoption").exists())
+
+    def test_changed_source_refuses_install(self):
+        (self.source / "icarus_engine" / "experience-ui.css").write_bytes(b"unauthorized variant")
+        with self.assertRaisesRegex(adopter.Blocked, "does not match reviewed merge"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+
+    def test_one_new_one_old_refuses_partial_install(self):
+        (self.package / "experience-ui.js").write_bytes(NEW["experience-ui.js"])
+        with self.assertRaisesRegex(adopter.Blocked, "mixed legacy/new"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk()["experience-ui.css"], OLD["experience-ui.css"])
+
+    def test_http_redirect_never_followed(self):
+        self.server.redirect = True
+        with self.assertRaisesRegex(adopter.Blocked, "redirected"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+
+    def test_unreachable_port_fails_closed(self):
+        self.server.shutdown()
+        self.server.server_close()
+        with self.assertRaises(adopter.Blocked):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+
+    def test_post_apply_stale_served_data_rolls_back(self):
+        class FailAfterOneProbe:
+            def __init__(self, underlying):
+                self.underlying = underlying
+                self.calls = 0
+            def verify(self, files):
+                self.calls += 1
+                if self.calls >= 3 and files == NEW:
+                    raise adopter.Blocked("injected stale response")
+                return self.underlying.verify(files)
+        with self.assertRaisesRegex(adopter.Blocked, "rolled-back"):
+            adopter.adopt(self.source, self.package, FailAfterOneProbe(self.probe), True)
+        self.assertEqual(self.disk(), OLD)
+        self.probe.verify(OLD)
+
+    def test_restore_rejects_unreviewed_post_install_edits(self):
+        result = adopter.adopt(self.source, self.package, self.probe, True)
+        (self.package / "experience-ui.js").write_bytes(b"new work after deployment")
+        with self.assertRaisesRegex(adopter.Blocked, "changed after deployment"):
+            adopter.restore(Path(result["receipt"]), self.package, self.probe)
+        self.assertEqual(self.disk()["experience-ui.js"], b"new work after deployment")
+
+    def test_symlinked_asset_is_rejected(self):
+        outside = Path(self.tmp.name) / "elsewhere.js"
+        outside.write_bytes(OLD["experience-ui.js"])
+        (self.package / "experience-ui.js").unlink()
+        (self.package / "experience-ui.js").symlink_to(outside)
+        with self.assertRaisesRegex(adopter.Blocked, "non-symlinked"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(outside.read_bytes(), OLD["experience-ui.js"])
+
+    def test_missing_research_route_refuses_install(self):
+        (self.package / "server.py").write_text('"/experience-ui.js" "/experience-ui.css" "/blackbox"')
+        with self.assertRaisesRegex(adopter.Blocked, "navigation routes"):
+            adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+
+
+if __name__ == "__main__":
+    unittest.main()
