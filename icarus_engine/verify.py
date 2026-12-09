@@ -19,7 +19,7 @@ Design rules
 - Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
   ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
   wins), a pattern that matches nothing fails the plan, and the catch-all chunk
-  reports when it outgrows its budget so routing decisions stay visible.
+  fails when it outgrows its budget so routing decisions stay enforced.
 
 Commands
 --------
@@ -54,6 +54,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
+import xml.etree.ElementTree as ET
 
 SCHEMA = "icarus-verify/1"
 DEFAULT_RECEIPT_DIR = ".verify"
@@ -62,11 +63,14 @@ TAIL_LINES = 60
 PYTHON = "{python}"
 TMP = "{tmp}"
 
+# pytest writes what it actually ran here; the receipt is built from that file,
+# not from the exit code alone (a file that collects nothing still exits 0).
+JUNIT_NAME = "junit.xml"
+
 LOGGER = logging.getLogger(__name__)
 
 # The last chunk keeps every test file no other chunk claims, so nothing can stop
-# being verified.  The budget is not a gate: it is printed when the bucket outgrows
-# it, because a bucket that keeps growing means routing decisions stopped happening.
+# being verified. The coverage audit fails when the bucket exceeds this budget.
 CATCH_ALL_BUDGET = 71
 CATCH_ALL = "core"
 
@@ -149,7 +153,12 @@ class Chunk:
             # A bare ``pytest`` would run the entire suite under this chunk's budget and
             # book the result as this chunk's verdict.  Nothing routed means nothing ran.
             return ()
-        return (Command("pytest", (PYTHON, "-m", "pytest", *files)),)
+        return (
+            Command(
+                "pytest",
+                (PYTHON, "-m", "pytest", f"--junitxml={TMP}/{JUNIT_NAME}", *files),
+            ),
+        )
 
 
 CHUNKS: tuple[Chunk, ...] = (
@@ -258,11 +267,11 @@ CHUNKS: tuple[Chunk, ...] = (
     ),
     Chunk(
         name="research",
-        description="research gate, attempts and brain sync",
+        description="research gate, attempts, brain sync and UMBRA research labs",
         timeout_s=900,
         needs_install=True,
         kind="pytest",
-        patterns=("tests_engine/test_research*.py",),
+        patterns=("tests_engine/test_research*.py", "tests_engine/test_umbra_*.py"),
     ),
     Chunk(
         name="omnigenesis",
@@ -293,6 +302,7 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_data*.py",
             "tests_engine/test_market*.py",
             "tests_engine/test_source_*.py",
+            "tests_engine/test_verify_main_tip.py",
             "tests_engine/test_native_*.py",
             "tests_engine/test_temporal_integrity.py",
             "tests_engine/test_evidence*.py",
@@ -303,6 +313,7 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_bar*.py",
             "tests_engine/test_backtest*.py",
             "tests_engine/test_integrity.py",
+            "tests_engine/test_verify*.py",
             "tests_engine/test_unified_intelligence.py",
             "tests_engine/test_system_index.py",
             "tests_engine/test_cross_repo_federation.py",
@@ -325,6 +336,8 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_runtime_*.py",
             "tests_engine/test_status_public.py",
             "tests_engine/test_mobile_*.py",
+            "tests_engine/test_bridge*.py",
+            "tests_engine/test_alert_template.py",
             "tests_engine/test_phone_*.py",
             "tests_engine/test_control_plane.py",
             "tests_engine/test_orchestration.py",
@@ -353,6 +366,14 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_shadow_*.py",
             "tests_engine/test_intuition_omega.py",
         ),
+    ),
+    Chunk(
+        name="mffu",
+        description="My Funded Futures integration, policy, journals and reconciliation",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_mffu_*.py",),
     ),
     Chunk(
         name=CATCH_ALL,
@@ -394,8 +415,9 @@ def discover_test_files(root: Path) -> list[str]:
             continue
         found.extend(
             path.relative_to(root).as_posix()
-            for path in sorted(directory.glob("test_*.py"))
-            if path.relative_to(root).as_posix() not in EXCLUDED_TEST_FILES
+            for path in sorted(directory.rglob("test_*.py"))
+            if "__pycache__" not in path.parts
+            and path.relative_to(root).as_posix() not in EXCLUDED_TEST_FILES
         )
     return found
 
@@ -493,12 +515,17 @@ def write_receipt(path: Path, payload: dict[str, Any]) -> dict[str, Any]:
     payload = dict(payload)
     payload["digest"] = digest_of(payload)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    staged = path.with_name(path.name + ".tmp")
+    staged.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(staged, path)
     return payload
 
 
 def read_receipt(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{path.name} is not a readable receipt: {exc}") from exc
     if not isinstance(payload, dict):
         # A list or a scalar would otherwise crash the assembly with an AttributeError
         # instead of naming the file that is wrong.
@@ -534,7 +561,7 @@ def git_state(root: Path) -> dict[str, Any]:
     return {
         "commit": commit,
         "ref": None if ref in (None, "HEAD") else ref,
-        "dirty": bool(status),
+        "dirty": None if status is None else bool(status),
         "github_sha": os.environ.get("GITHUB_SHA") or None,
     }
 
@@ -698,7 +725,7 @@ def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str
             return (
                 "",
                 "icarus_engine/source_integrity.py is still absent on "
-                f"{chunk.optional_until}: the gate cannot be skipped any more",
+                f"{(today or date.today()).isoformat()}: the gate cannot be skipped any more",
             )
     if chunk.name == "handoffs":
         blocker = ""
@@ -714,14 +741,108 @@ def _preflight(chunk: Chunk, root: Path, today: date | None = None) -> tuple[str
                 )
             return (
                 "",
-                f"{blocker} on {chunk.optional_until}: the gate cannot be skipped any more "
-                "(run `git fetch --unshallow` to restore full history)",
+                f"{blocker} on {(today or date.today()).isoformat()}: the gate cannot be "
+                "skipped any more (run `git fetch --unshallow` to restore full history)",
             )
     return "", ""
 
 
 def _substitute(argv: Sequence[str], tmp_dir: str) -> tuple[str, ...]:
-    return tuple(tmp_dir if part == TMP else sys.executable if part == PYTHON else part for part in argv)
+    return tuple(
+        tmp_dir
+        if part == TMP
+        else sys.executable
+        if part == PYTHON
+        else part.replace(TMP, tmp_dir)
+        for part in argv
+    )
+
+
+def _file_for(classname: str, file_attr: str | None, known: Sequence[str]) -> str:
+    """Map a JUnit testcase back to the file it came from.
+
+    pytest >= 9 omits the ``file`` attribute, so the module part of ``classname`` is
+    matched against the files the chunk claims; a class-scoped case still lands on its
+    module rather than inventing a directory per test class.
+    """
+    if file_attr:
+        return file_attr.replace("\\", "/")
+    dotted = classname or ""
+    for known_file in known:
+        prefix = known_file[:-3].replace("/", ".") if known_file.endswith(".py") else known_file
+        if dotted == prefix or dotted.startswith(prefix + "."):
+            return known_file
+    parts = dotted.split(".")
+    return "/".join(parts[:-1]) + ".py" if len(parts) > 1 else ""
+
+
+def _executed_from_junit(path: Path, known: Sequence[str]) -> dict[str, Any] | None:
+    """Per-file counts of what actually ran, or None when there is no report to read."""
+    try:
+        tree = ET.parse(path)
+    except (OSError, ET.ParseError):
+        return None
+    files: dict[str, dict[str, int]] = {}
+    for case in tree.iter("testcase"):
+        name = _file_for(case.get("classname") or "", case.get("file"), known)
+        if not name:
+            continue
+        row = files.setdefault(name, {"tests": 0, "passed": 0, "skipped": 0, "failed": 0})
+        row["tests"] += 1
+        if case.find("skipped") is not None:
+            row["skipped"] += 1
+        elif case.find("failure") is not None or case.find("error") is not None:
+            row["failed"] += 1
+        else:
+            row["passed"] += 1
+    return {
+        "tests": sum(row["tests"] for row in files.values()),
+        "passed": sum(row["passed"] for row in files.values()),
+        "skipped": sum(row["skipped"] for row in files.values()),
+        "failed": sum(row["failed"] for row in files.values()),
+        "files": files,
+    }
+
+
+def _execution_problem(routed: Sequence[str], payload: dict[str, Any]) -> str | None:
+    """Why a chunk that exited 0 still did not verify the files it claims."""
+    executed = payload.get("executed")
+    if not isinstance(executed, dict):
+        return (
+            "pytest wrote no JUnit report, so which tests actually ran cannot be "
+            "checked; refusing to book this chunk as passed"
+        )
+    missing = sorted(name for name in routed if name not in executed.get("files", {}))
+    if missing:
+        return (
+            "claimed file(s) executed no tests: "
+            + ", ".join(missing)
+            + " (a file that contributes nothing to the run is not verified by it)"
+        )
+    if not executed.get("passed"):
+        return (
+            f"no test executed: {executed.get('tests', 0)} collected, "
+            f"{executed.get('skipped', 0)} skipped, {executed.get('failed', 0)} failed; "
+            "a chunk where every test skips or xfails verified nothing"
+        )
+    return None
+
+def _merge_executed(payload: dict[str, Any], executed: dict[str, Any]) -> None:
+    """Add one command's report to the chunk's, so no command erases another's evidence."""
+    merged = payload.get("executed")
+    if not isinstance(merged, dict):
+        payload["executed"] = executed
+        return
+    files: dict[str, dict[str, int]] = dict(merged.get("files") or {})
+    for name, row in (executed.get("files") or {}).items():
+        if name in files:
+            files[name] = {key: files[name].get(key, 0) + row.get(key, 0) for key in row}
+        else:
+            files[name] = dict(row)
+    payload["executed"] = {
+        key: sum(row.get(key, 0) for row in files.values())
+        for key in ("tests", "passed", "skipped", "failed")
+    } | {"files": files}
 
 
 def run_chunk(
@@ -802,10 +923,15 @@ def run_chunk(
     timed_out = False
     exit_code = 0
     try:
-        for command in chunk.test_commands(list(routed)):
+        for index, command in enumerate(chunk.test_commands(list(routed))):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 timed_out = True
+                exit_code = None
+                if not payload.get("failure_reason"):
+                    payload["failure_reason"] = (
+                        f"chunk budget exhausted before command {command.label!r} started"
+                    )
                 payload["commands"].append(
                     {
                         "label": command.label,
@@ -818,13 +944,21 @@ def run_chunk(
                 )
                 failed = True
                 continue
-            argv = _substitute(command.argv, tmp_dir)
+            argv = tuple(
+                part.replace(JUNIT_NAME, f"junit-{index}.xml")
+                for part in _substitute(command.argv, tmp_dir)
+            )
             result = execute(argv, root, remaining, echo=echo)
             status = "passed"
             if result.timed_out:
                 status, timed_out, failed, exit_code = "timeout", True, True, None
             elif result.exit_code != 0:
                 status, failed, exit_code = "failed", True, result.exit_code
+            if chunk.kind == "pytest" and status == "passed" and command.label == "pytest":
+                report = Path(tmp_dir) / f"junit-{index}.xml"
+                executed = _executed_from_junit(report, list(routed))
+                if executed is not None:
+                    _merge_executed(payload, executed)
             payload["commands"].append(
                 {
                     "label": command.label,
@@ -847,6 +981,12 @@ def run_chunk(
         payload["status"] = "timeout"
     elif failed:
         payload["status"] = "failed"
+    elif chunk.kind == "pytest" and routed:
+        problem = _execution_problem(routed, payload)
+        if problem:
+            payload["status"] = "failed"
+            payload["failure_reason"] = problem
+            exit_code = 1
     payload["exit_code"] = exit_code
     payload["finished_at"] = _now()
     payload["duration_s"] = round(time.monotonic() - started_clock, 3)
@@ -914,6 +1054,35 @@ def assemble(
                     f"chunk {name!r} claims {len(part['files'])} file(s) but records no command "
                     "that ran and passed"
                 )
+            else:
+                named = {
+                    token
+                    for command in ran
+                    for token in (command.get("argv") or [])
+                }
+                unrecorded = sorted(
+                    name_ for name_ in part["files"] if name_ not in named
+                )
+                if unrecorded:
+                    problems.append(
+                        f"chunk {name!r} claims {len(unrecorded)} file(s) its recorded command "
+                        f"never named: {', '.join(unrecorded[:5])}"
+                    )
+                executed = part.get("executed")
+                if isinstance(executed, dict) and not executed.get("passed"):
+                    problems.append(
+                        f"chunk {name!r} says it passed but records no executed test"
+                    )
+        github_sha = part.get("github_sha")
+        if require_commit and github_sha and part.get("commit") and github_sha != part.get("commit"):
+            problems.append(
+                f"chunk {name!r} verified commit {str(part['commit'])[:12]} but the CI event "
+                f"GITHUB_SHA is {str(github_sha)[:12]}"
+            )
+        if require_commit and "dirty" in part and part.get("dirty") is None:
+            problems.append(
+                f"chunk {name!r} never observed whether its working tree was clean"
+            )
         if require_commit and part.get("dirty"):
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):
@@ -1025,6 +1194,37 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
 # -------------------------------------------------------------------- main tip
 
 
+def _tip_commit_paths(commit: Any, branch_sha: str) -> list[str] | None:
+    """Read every affected path from the GitHub commit response for this tip."""
+    sha = commit.get("sha") if isinstance(commit, dict) else None
+    if not isinstance(sha, str) or sha.lower() != branch_sha.strip().lower():
+        return None
+    files = commit.get("files")
+    if not isinstance(files, list) or not 0 < len(files) < COMMIT_FILE_LIMIT:
+        return None
+
+    paths = []
+    for entry in files:
+        if not isinstance(entry, dict):
+            return None
+        status = entry.get("status")
+        if status not in ("added", "removed", "modified", "renamed", "copied", "changed", "unchanged"):
+            return None
+        affected = [entry.get("filename")]
+        if status in ("renamed", "copied"):
+            affected.append(entry.get("previous_filename"))
+        for path in affected:
+            if (
+                not isinstance(path, str)
+                or "\\" in path
+                or "\0" in path
+                or any(part in ("", ".", "..") for part in path.split("/"))
+            ):
+                return None
+            paths.append(path)
+    return list(dict.fromkeys(paths))
+
+
 def tip_exemption(changed_paths: Sequence[str] | None) -> str | None:
     """Say why a tip needs no verification, or None when it does.
 
@@ -1040,7 +1240,7 @@ def tip_exemption(changed_paths: Sequence[str] | None) -> str | None:
             return None
         if lowered.endswith(CODE_SUFFIXES):
             return None
-    return f"all {len(changed_paths)} changed file(s) are bot data or documentation, not code"
+    return f"all {len(changed_paths)} affected path(s) are bot data or documentation, not code"
 
 
 def check_main_tip(
@@ -1056,13 +1256,20 @@ def check_main_tip(
     code tip without a successful completed run on exactly that commit is an alarm.
     """
     if isinstance(runs, dict):
-        runs = runs.get("workflow_runs", [])
+        runs = runs.get("workflow_runs")
     if not isinstance(runs, list):
         return "failed", ["the workflow-runs payload is not a list"]
+    for run in runs:
+        head = run.get("head_sha") if isinstance(run, dict) else None
+        if not isinstance(head, str) or not _FULL_SHA.fullmatch(head.lower()):
+            return "failed", ["the workflow-runs payload contains a run without a valid head SHA"]
+        status = run.get("status")
+        if not isinstance(status, str) or (status != "completed" and status not in PENDING_STATES):
+            return "failed", ["the workflow-runs payload contains a run without a valid status"]
     branch_sha = (branch_sha or "").strip().lower()
     if not branch_sha:
         return "failed", ["no branch tip SHA was provided"]
-    candidates = [run for run in runs if str(run.get("head_sha", "")).lower() == branch_sha]
+    candidates = [run for run in runs if run["head_sha"].lower() == branch_sha]
     completed = [run for run in candidates if run.get("status") == "completed"]
     for run in completed:
         if run.get("conclusion") == "success":
@@ -1265,7 +1472,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--main-tip", action="store_true", help="require a successful verify run on a tip")
     parser.add_argument("--branch-sha", default=None, help="tip SHA for --main-tip")
     parser.add_argument("--runs-json", default=None, help="workflow-runs API payload for --main-tip")
-    parser.add_argument("--commit-json", default=None, help="commit API payload for --main-tip (changed files)")
+    parser.add_argument("--commit-json", default=None, help="commit API payload for --main-tip (SHA and changed files)")
     parser.add_argument("--quiet", action="store_true", help="do not echo command output")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -1293,8 +1500,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except (OSError, ValueError) as exc:
                 print(f"could not read {args.commit_json}: {exc}", file=sys.stderr)
                 return 2
-            files = commit.get("files")
-            changed = [str(item.get("filename", "")) for item in files] if isinstance(files, list) else None
+            changed = _tip_commit_paths(commit, args.branch_sha)
         state, problems = check_main_tip(args.branch_sha, runs, changed)
         if state == "verified":
             print(f"main tip {args.branch_sha[:8]} is verified by a successful verify run")
@@ -1322,7 +1528,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         files = discover_test_files(root)
         note = catch_all_note(CHUNKS, files)
         if note:
-            print(f"routing: {note}")
+            print(f"routing: {note}", file=sys.stderr)
+            return 2
         print(f"routing: {len(files)} test files, every one claimed exactly once")
         for name, owner in sorted(EXCLUDED_TEST_FILES.items()):
             print(f"routing: excluded {name} ({owner})")

@@ -64,10 +64,9 @@ Routing is declared, not discovered:
   chunk; the **first matching pattern** wins.
 - A pattern that matches no file fails `--coverage-audit`. A typo cannot silently shrink
   a chunk.
-- The catch-all chunk (`core`) carries a `CATCH_ALL_BUDGET`. It is not a gate: a
-  test that falls through to it still runs, so `--coverage-audit` prints the budget
-  breach and passes. The number is a routing signal, not a reason to block a merge on a
-  test that is already being executed.
+- The `mffu` chunk owns the My Funded Futures integration, policy, journal and
+  reconciliation tests. UMBRA labs run with the research suite. The remaining
+  fallback tests go to `core`, which has a declared 71-file routing budget.
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
   each. The audit prints the table, so an exclusion is on the record.
 
@@ -92,23 +91,25 @@ push; do not hard-code job names in the workflow.
 
 `.github/workflows/verify-main-tip.yml` answers the question the push workflow cannot:
 **did the commit that is now on main ever pass verification?** It runs after every
-`verify` completion on `main`, on a daily schedule, and on demand. It reads
-`commits/main` and the recent `verify.yml` runs and then:
+`verify` completion on `main`, on a daily schedule, and on demand. It resolves
+`commits/main` once and requests `verify.yml` runs for that SHA on `main`.
 
 - **verified** — a completed `success` run exists on exactly the tip SHA;
 - **pending** — a run on the tip is queued or in progress, which is not an alarm;
 - **exempt** — every file the tip changed is under `data/`, `research/`, `corpus/`,
   `docs/`, `artifacts/` or `automation_intelligence/` **and** none of them is a code
-  file by suffix; the file count is printed;
+  file by suffix. Both paths of a rename or copy must qualify. The affected path
+  count is printed;
 - **missing** — no run touches a code tip at all (for example a `[skip ci]` title) —
   fails;
 - **failed** — runs exist but none succeeded, including a cancelled run — fails.
 
 The exemption exists because this repository receives data and federation packet
 commits every few minutes; an alarm that is always red is not an alarm. It fails
-closed: no file list, an empty list, a list the API truncated at its 300-file limit, a
-file outside those prefixes, or a `.py`/`.js`/`.yml` file inside them all still require
-a successful run.
+closed when the commit response names another SHA, the changed files are missing
+or malformed, the list reaches the API's 300-file limit, or an affected path is
+outside the allowed prefixes or has a code suffix. A failed workflow runs API
+request fails the check so it cannot be mistaken for an empty run history.
 
 The rule lives in `check_main_tip()` and is unit-tested against fixtures, so the alarm
 does not depend on parsing `gh` output in YAML. The workflow fetches the tip commit's

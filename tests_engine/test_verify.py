@@ -97,6 +97,15 @@ def test_route_is_first_match_wins(tmp_path):
     assert routed == {"first": ["tests_engine/test_alpha.py"], "rest": ["tests_engine/test_beta.py"]}
 
 
+def test_mffu_and_umbra_suites_have_explicit_owners():
+    files = verify.discover_test_files(ROOT)
+    routed = verify.route(verify.CHUNKS, files)
+    for prefix, owner in (("tests_engine/test_mffu_", "mffu"), ("tests_engine/test_umbra_", "research")):
+        family = {name for name in files if name.startswith(prefix)}
+        assert family
+        assert family.issubset(routed[owner])
+
+
 def test_audit_flags_a_pattern_that_matches_nothing(tmp_path):
     chunks = (verify.Chunk(name="ghost", description="", timeout_s=60, patterns=("tests_engine/test_ghost_*.py",)),)
     problems = verify.audit_routing(chunks, ["tests_engine/test_real.py"])
@@ -396,7 +405,13 @@ def test_assemble_refuses_a_pass_with_no_command_for_claimed_files(tmp_path):
         _part(
             "a",
             files=["tests_engine/test_apex_x.py"],
-            commands=[{"status": "passed", "exit_code": 0}],
+            commands=[
+                {
+                    "status": "passed",
+                    "exit_code": 0,
+                    "argv": ["python", "-m", "pytest", "tests_engine/test_apex_x.py"],
+                }
+            ],
         ),
     )
     code, _ = verify.assemble(tmp_path, None, chunks=chunks)
@@ -623,3 +638,18 @@ def test_a_non_checkout_is_a_usage_error(tmp_path, capsys):
     code = verify.main(["--root", str(tmp_path)])
     assert code == 2
     assert "not an Icarus checkout" in capsys.readouterr().err
+
+def test_coverage_audit_rejects_catch_all_overflow(tmp_path, monkeypatch, capsys):
+    chunks = (verify.Chunk(name=verify.CATCH_ALL, description="", timeout_s=60, patterns=("tests_engine/test_*.py",)),)
+    monkeypatch.setattr(verify, "CHUNKS", chunks)
+    (tmp_path / "icarus_engine").mkdir()
+    directory = tmp_path / "tests_engine"
+    directory.mkdir()
+    for index in range(verify.CATCH_ALL_BUDGET + 1):
+        (directory / f"test_{index}.py").touch()
+    assert verify.main(["--coverage-audit", "--root", str(tmp_path)]) == 2
+    captured = capsys.readouterr()
+    assert "above its" in captured.err
+    assert "claimed exactly once" not in captured.out
+    (directory / "test_0.py").unlink()
+    assert verify.main(["--coverage-audit", "--root", str(tmp_path)]) == 0

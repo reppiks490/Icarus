@@ -49,9 +49,12 @@ from __future__ import annotations
 
 import json
 import copy
+import ipaddress
+import logging
 import math
 import os
 import re
+import sqlite3
 import sys
 import time
 import threading
@@ -295,10 +298,39 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         account_connections = ConnectionManager(port.base_dir or os.getcwd())
     except (ImportError, OSError, ValueError):
         account_connections = None
+    try:
+        from .mffu_ninjatrader_bridge import MffuBridge
+        from .mffu_readback_journal import ReadbackStorageError
+        mffu_bridge = MffuBridge(
+            journal_path=os.path.join(port.base_dir or os.getcwd(), "audit", "mffu_bridge.sqlite3"),
+            readback_root=port.base_dir or os.getcwd()
+        )
+    except sqlite3.Error as exc:
+        mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge disabled: SQLite receipt journal unavailable ({type(exc).__name__})")
+        except Exception as log_exc:
+            logging.getLogger(__name__).debug("MFFU journal initialization diagnostic unavailable (%s)", type(log_exc).__name__)
+    except (ImportError, OSError, ValueError) as exc:
+        mffu_bridge = None
+        try:
+            port.journal.log("WARN", f"MFFU bridge unavailable during initialization ({type(exc).__name__})")
+        except Exception as log_exc:
+            logging.getLogger(__name__).debug("MFFU bridge diagnostic unavailable (%s)", type(log_exc).__name__)
+    if mffu_bridge is not None:
+        try:
+            observer_status = port.set_strategy_intent_sink(mffu_bridge.observe_intent)
+            mffu_bridge.mark_strategy_intent_observer_attached(observer_status.get("status") == "ATTACHED")
+        except Exception as exc:
+            mffu_bridge.mark_strategy_intent_observer_attached(False)
+            try:
+                port.journal.log("WARN", f"MFFU strategy proposal observer unavailable ({type(exc).__name__}); order route remains blocked")
+            except Exception as log_exc:
+                logging.getLogger(__name__).debug("MFFU observer diagnostic unavailable (%s)", type(log_exc).__name__)
 
     workspace_ids = frozenset(("cc1", "cc2", "cc3", "cc4"))
 
-    def workspace_snapshot(profile_id):
+    def workspace_snapshot(profile_id, *, include_propfirm=False):
         """Filter runner state while retaining the existing all-ledger accounting."""
         state = copy.deepcopy(command_centers.snapshot(nonblocking=True))
         rows = state.get("profiles", [])
@@ -331,6 +363,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 "available_assets": state.get("available_assets", []),
                 "requested_futures": state.get("requested_futures", {}),
                 "runtime_feed_mode": state.get("runtime_feed_mode", "unknown"),
+                "propfirm_connection": mffu_bridge.status() if include_propfirm and mffu_bridge is not None else None,
                 "accounting": {"complete": bool(complete), "basis": "isolated persisted paper journals and current open marks",
                                "fees_verified": False, "broker_reconciled": False, "reconciled_broker_pnl": None,
                                "limitations": ["Paper simulation; open marks may include warmup-origin positions",
@@ -1454,6 +1487,14 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._json(403, {"detail": "bad host"})
             p = urlparse(self.path)
             q = parse_qs(p.query)
+            if p.path == "/api/mffu-bridge/commands":
+                try:
+                    if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                        return self._json(403, {"detail": "MFFU bridge is loopback-only", "execution_authorized": False})
+                    token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+                    return self._json(200, mffu_bridge.commands(token) if mffu_bridge is not None else {"commands": [], "execution_authorized": False})
+                except (ValueError, PermissionError):
+                    return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
             if not self._workspace_context_ok(p.path, "GET"):
                 return
             if p.path == "/api/workspace-runtime":
@@ -1594,6 +1635,14 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 if not script.is_file():
                     return self._json(503, {"detail": "connections interface unavailable"})
                 return self._send(200, script.read_bytes(), "text/javascript")
+            if p.path == "/api/mffu-bridge":
+                if p.query or not self._auth():
+                    return self._json(401, {"detail": "authenticated local owner required", "execution_authorized": False})
+                if not self._owner():
+                    return self._json(403, {"detail": "MFFU account readback requires owner access", "execution_authorized": False})
+                if mffu_bridge is None:
+                    return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
+                return self._json(200, mffu_bridge.status())
             if p.path == "/api/provider-corpus":
                 try:
                     from .provider_corpus import snapshot as provider_snapshot
@@ -1704,7 +1753,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     except WorkspaceAPIError as ex:
                         return self._json(ex.status, ex.as_dict(profile_id))
                 if len(parts) == 4:
-                    result = workspace_snapshot(profile_id)
+                    result = workspace_snapshot(profile_id, include_propfirm=self._auth() and self._owner())
                     return self._json(200 if result is not None else 404, result or {"detail": "unknown command center"})
                 if len(parts) != 6 or parts[4] != "chart":
                     return self._json(404, {"detail": "unknown command center resource"})
@@ -1738,6 +1787,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._send(200, (html_path.parent / "workspace-client.js").read_bytes(), "text/javascript")
             if p.path == "/workspace-ui.js":
                 return self._send(200, (html_path.parent / "workspace-ui.js").read_bytes(), "text/javascript")
+            if p.path == "/propfirm-status-ui.js":
+                return self._send(200, (html_path.parent / "propfirm-status-ui.js").read_bytes(), "text/javascript")
             if p.path == "/workspace-evidence-ui.js":
                 return self._send(200, (html_path.parent / "workspace-evidence-ui.js").read_bytes(), "text/javascript")
             if p.path == "/research-ui.js":
@@ -2414,6 +2465,37 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(200, {"ok": True, "event_id": event["event_id"], "execution_authorized": False})
                 except (ValueError, TypeError) as ex:
                     return self._json(400, {"detail": str(ex)})
+            if p.path in {"/api/mffu-bridge/pair", "/api/mffu-bridge/snapshot", "/api/mffu-bridge/event"}:
+                try:
+                    if p.query or not ipaddress.ip_address(self.client_address[0]).is_loopback:
+                        self._drain_body()
+                        return self._json(403, {"detail": "MFFU bridge is loopback-only", "execution_authorized": False})
+                    n = int(self.headers.get("Content-Length", "0") or 0)
+                    if not 0 < n <= 65536 or self.headers.get("Transfer-Encoding"):
+                        self._drain_body()
+                        return self._json(413, {"detail": "invalid MFFU bridge body length", "execution_authorized": False})
+                    bridge_body = json.loads(self.rfile.read(n), parse_constant=_no_json_constants)
+                    if not isinstance(bridge_body, dict):
+                        raise ValueError("MFFU bridge body must be an object")
+                    if mffu_bridge is None:
+                        return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
+                    if p.path.endswith("/pair"):
+                        result = mffu_bridge.exchange(bridge_body.get("pairing_code"))
+                    else:
+                        token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+                        if p.path.endswith("/snapshot"):
+                            result = mffu_bridge.ingest(token, bridge_body)
+                        else:
+                            result = mffu_bridge.ingest_event(token, bridge_body)
+                    return self._json(200, result)
+                except ReadbackStorageError:
+                    return self._json(503, {"detail": "MFFU lifecycle receipt storage unavailable", "execution_authorized": False})
+                except PermissionError:
+                    return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
+                except (ValueError, TypeError, OverflowError):
+                    if mffu_bridge is not None and p.path in {"/api/mffu-bridge/snapshot", "/api/mffu-bridge/event"}:
+                        mffu_bridge.invalidate_authenticated_observation(self.headers.get("Authorization", "").removeprefix("Bearer "))
+                    return self._json(400, {"detail": "invalid MFFU bridge request", "execution_authorized": False})
             if not p.path.startswith("/admin/"):
                 self._drain_body()
                 return self._json(404, {"error": "not found"})
@@ -2447,6 +2529,15 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(202, workspace_power.request(p.path.split('/')[3], body))
                 except WorkspacePowerError as ex:
                     return self._json(ex.status, {"detail": str(ex), "execution_authorized": False})
+            if p.path == "/admin/mffu-bridge/pair":
+                if p.query:
+                    return self._json(400, {"detail": "MFFU pairing accepts no query selectors", "execution_authorized": False})
+                if mffu_bridge is None:
+                    return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
+                try:
+                    return self._json(200, mffu_bridge.pair(body))
+                except (ValueError, TypeError):
+                    return self._json(400, {"detail": "MFFU pair configuration requires the exact program, stage, size, variant and account-owner attestation", "execution_authorized": False})
             if p.path == "/admin/account-connections" or p.path.startswith("/admin/account-connections/"):
                 if account_connections is None:
                     return self._json(503, {"detail": "account connections module unavailable", "execution_authorized": False})
@@ -3544,6 +3635,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     class ResearchHTTPServer(ThreadingHTTPServer):
         def _close_background_services(self):
             closers = (
+                *((mffu_bridge.close,) if mffu_bridge is not None else ()),
                 access_registry.close,
                 workspace_power.close,
                 workspace_panels.close,
@@ -3608,6 +3700,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     srv.workspace_jobs = workspace_jobs
     srv.workspace_power = workspace_power
     srv.account_connections = account_connections
+    srv.mffu_bridge = mffu_bridge
     srv.research = research
     srv.loop_intelligence_sync = loop_intelligence_sync
     srv.brain_remote_sync = brain_remote_sync

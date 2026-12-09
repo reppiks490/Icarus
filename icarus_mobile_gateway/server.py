@@ -35,22 +35,43 @@ MOBILE_CAPABILITIES = [
 
 
 class PairRateLimiter:
-    def __init__(self, attempts: int = 6, window: int = 60) -> None:
+    """Per-key sliding window.
+
+    Rows are keyed by the peer address, which is attacker-controlled in the sense that
+    a botnet can present many of them, so the table is swept once it outgrows ``max_keys``.
+    Without the sweep every distinct address left a row behind for the process lifetime.
+    """
+
+    def __init__(self, attempts: int = 6, window: int = 60, max_keys: int = 4096) -> None:
         self.attempts = attempts
         self.window = window
+        self.max_keys = max(1, int(max_keys))
         self._lock = threading.Lock()
         self._rows: dict[str, list[float]] = {}
 
     def allow(self, key: str) -> bool:
         now = time.time()
         with self._lock:
+            # Refuse new keys at capacity rather than evict active rate-limit history.
+            if key not in self._rows and len(self._rows) >= self.max_keys:
+                self._sweep(now)
+                if len(self._rows) >= self.max_keys:
+                    return False
             rows = [x for x in self._rows.get(key, []) if now - x < self.window]
             if len(rows) >= self.attempts:
                 self._rows[key] = rows
                 return False
             rows.append(now)
             self._rows[key] = rows
+            if len(self._rows) > self.max_keys:
+                self._sweep(now)
             return True
+
+    def _sweep(self, now: float) -> None:
+        """Forget keys whose window has passed; called while holding the lock."""
+        stale = [key for key, rows in self._rows.items() if not any(now - x < self.window for x in rows)]
+        for key in stale:
+            del self._rows[key]
 
 
 class SnapshotCache:
@@ -205,7 +226,9 @@ def make_server(
             if result.get("ok"):
                 push.record_success(int(result.get("sent") or 0))
             else:
-                push.record_failure(result.get("error") or "push send failed")
+                push.record_failure(
+                    result.get("error") or "push send failed", sent=int(result.get("sent") or 0),
+                )
 
     cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
     context = GatewayContext(
@@ -367,7 +390,11 @@ def make_server(
                     self.ctx.audit.record("pair", status="rate_limited")
                     return self._json(429, {"detail": "too many pairing attempts"})
                 supplied = str(body.get("pairing_secret") or "")
-                if not hmac.compare_digest(supplied, self.ctx.pairing_secret):
+                try:
+                    matched = hmac.compare_digest(supplied.encode("utf-8"), self.ctx.pairing_secret.encode("utf-8"))
+                except UnicodeEncodeError:
+                    matched = False
+                if not matched:
                     self.ctx.audit.record("pair", status="denied")
                     return self._json(401, {"detail": "invalid pairing secret"})
                 try:
@@ -385,6 +412,14 @@ def make_server(
                     return self._json(400, {"detail": str(ex)})
 
             if parsed.path == "/v1/session":
+                # Reachable without a session and it mints one, so it is a credential
+                # endpoint: throttle it per peer exactly like pairing.  The device-scoped
+                # limiter on /v1/backtest is the right axis there (the action belongs to a
+                # device); here the caller is anonymous, so only the peer is known.
+                peer = str(self.client_address[0])
+                if not self.ctx.limiter.allow(peer):
+                    self.ctx.audit.record("session_refresh", status="rate_limited")
+                    return self._json(429, {"detail": "too many session attempts"})
                 device_id = str(body.get("device_id") or "")
                 refresh = str(body.get("refresh_token") or "")
                 try:
