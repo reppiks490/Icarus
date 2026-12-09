@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import copy
+from datetime import datetime
 import json
 import re
 from graphlib import TopologicalSorter
@@ -10,6 +12,13 @@ from pathlib import Path
 CATALOG = Path(__file__).with_name("icarus-ii-catalog.json")
 STAGES = {"planned", "prototype", "verified"}
 DOMAINS = {"Composition", "Research", "Observability", "Evidence", "Runtime"}
+REPOSITORY = r"reppiks490/[A-Za-z0-9_.-]+"
+SHA = r"[0-9a-f]{40}"
+CHECKS = {"Checks passed", "Checks failed", "Checks pending", "Checks unknown"}
+
+
+def _matches(pattern, value):
+    return isinstance(value, str) and bool(re.fullmatch(pattern, value))
 
 
 def _unique_object(pairs):
@@ -67,6 +76,12 @@ def validate_catalog(catalog):
         _required_text(row, "title", "domain", "objective")
         if row["domain"] not in DOMAINS:
             raise ValueError(f"{identifier}: unknown build domain")
+        if "verification_ref" in row:
+            ref = row["verification_ref"]
+            if (not isinstance(ref, dict) or not _matches(REPOSITORY, ref.get("repository"))
+                    or type(ref.get("number")) is not int or ref["number"] <= 0
+                    or not _matches(SHA, ref.get("head"))):
+                raise ValueError(f"{identifier}: invalid PR verification reference")
         dependencies = row.get("requires")
         if not isinstance(dependencies, list) or any(
             not isinstance(dependency, str) or dependency not in builds
@@ -86,9 +101,9 @@ def validate_catalog(catalog):
         if not isinstance(source, dict):
             raise ValueError("repository reference must be an object")
         repository, revision = source.get("repository"), source.get("revision")
-        if not isinstance(repository, str) or not re.fullmatch(r"reppiks490/[A-Za-z0-9_.-]+", repository):
+        if not _matches(REPOSITORY, repository):
             raise ValueError("invalid repository reference")
-        if repository in repositories or not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        if repository in repositories or not _matches(SHA, revision):
             raise ValueError(f"{repository}: duplicate repository or invalid revision")
         repositories.add(repository)
 
@@ -97,6 +112,49 @@ def load_catalog(path=CATALOG):
     catalog = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
     validate_catalog(catalog)
     return catalog
+
+
+def attach_operator_evidence(catalog, report):
+    """Project observed open-PR checks without treating them as build acceptance."""
+    if not isinstance(report, dict) or not isinstance(report.get("repositories"), dict):
+        raise ValueError("operator report requires repository observations")
+    observed = report.get("observed_through")
+    if not isinstance(observed, str) or datetime.fromisoformat(observed.replace("Z", "+00:00")).tzinfo is None:
+        raise ValueError("operator report requires a timezone-aware observation")
+
+    result = copy.deepcopy(catalog)
+    for build in result["builds"]:
+        ref = build.get("verification_ref")
+        if ref is None:
+            continue
+        build["check_observation"] = {"observed_through": observed, "result": _observed_check(report, ref)}
+    return result
+
+
+def _observed_check(report, ref):
+    repository = report["repositories"].get(ref["repository"])
+    if not isinstance(repository, dict) or repository.get("coverage") != "observed":
+        return "Repository coverage unavailable"
+    rows = repository.get("open_prs")
+    if not isinstance(rows, list):
+        return "Open PR evidence unavailable"
+    matches = [row for row in rows if isinstance(row, dict)
+               and type(row.get("number")) is int and row["number"] == ref["number"]]
+    if len(matches) != 1:
+        return "PR not uniquely observed"
+    if matches[0].get("head") != ref["head"]:
+        return "Report references a different PR head"
+    status = matches[0].get("status")
+    return status if isinstance(status, str) and status in CHECKS else "Checks unknown"
+
+
+def load_operator_evidence(path):
+    with path.open("rb") as stream:
+        limit = 2 * 1024 * 1024
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("operator report exceeds 2 MiB")
+    return json.loads(raw, object_pairs_hook=_unique_object)
 
 
 def render_workbench(catalog):
@@ -110,10 +168,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", type=Path, default=CATALOG)
     parser.add_argument("--html", type=Path, help="write a self-contained offline workbench")
+    parser.add_argument("--operator-report", type=Path, help="join exact PR head checks from an offline report")
     args = parser.parse_args()
+    if args.operator_report is not None and args.html is None:
+        parser.error("--operator-report requires --html")
     try:
         catalog = load_catalog(args.catalog)
+        if args.operator_report is not None:
+            catalog = attach_operator_evidence(catalog, load_operator_evidence(args.operator_report))
         if args.html is not None:
+            for source in (args.catalog, args.operator_report):
+                if source is not None and args.html.exists() and args.html.samefile(source):
+                    raise ValueError("HTML output would overwrite an input")
             args.html.write_text(render_workbench(catalog), encoding="utf-8")
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

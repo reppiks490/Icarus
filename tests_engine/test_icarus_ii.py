@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from icarus_engine.icarus_ii import load_catalog, render_workbench, validate_catalog
+from icarus_engine.icarus_ii import attach_operator_evidence, load_catalog, render_workbench, validate_catalog
 
 
 class CatalogTests(unittest.TestCase):
@@ -52,6 +52,26 @@ class CatalogTests(unittest.TestCase):
         html = render_workbench(self.catalog)
         serialized = html.split('type="application/json">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(serialized), self.catalog)
+
+    def test_operator_checks_bind_to_exact_head_and_never_advance_stage(self):
+        build = self.catalog["builds"][1]
+        build["verification_ref"] = {"repository": "reppiks490/Icarus", "number": 10, "head": "a" * 40}
+        row = {"number": 10, "head": "a" * 40, "status": "Checks passed"}
+        repository = {"coverage": "observed", "open_prs": [row]}
+        report = {"observed_through": "2026-12-09T06:00:00Z", "repositories": {"reppiks490/Icarus": repository}}
+        for state, expected in (("exact", "Checks passed"), ("changed", "Report references a different PR head"),
+                                ("duplicate", "PR not uniquely observed"), ("missing", "Repository coverage unavailable")):
+            with self.subTest(state=state):
+                if state == "changed":
+                    row["head"] = "b" * 40
+                if state == "duplicate":
+                    repository["open_prs"].append(row)
+                if state == "missing":
+                    repository["coverage"] = "unknown"
+                output = attach_operator_evidence(self.catalog, report)["builds"][1]
+                self.assertEqual(output["check_observation"]["result"], expected)
+                self.assertEqual(output["stage"], "planned")
+        self.assertNotIn("check_observation", build)
 
 
 if __name__ == "__main__":

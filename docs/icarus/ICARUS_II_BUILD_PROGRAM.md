@@ -4,6 +4,8 @@ The program covers **20 build blueprints** and **50 integration contracts** acro
 
 The Composition Workbench is the first implementation slice. In an Icarus checkout, run `python -m icarus_engine.icarus_ii` to validate the packaged catalog and list builds with no outstanding prerequisites. Run `python -m icarus_engine.icarus_ii --html icarus-ii.html` to write a self-contained dashboard. Open the file to search by integration, inspect a build's prerequisites, and follow its dependents. The prototype label marks the catalog view and its dependency path. The shared dashboard entry awaits release of the existing `dashboard.html` and `server.py` reservations. See the linked coordination record for the route proposal.
 
+The optional `--operator-report operator.json` argument joins the offline Owner Actions report to tracked builds. Produce that JSON with `python -m coordination_fabric.archive_report archive.sqlite ARTIFACT_ID` from the Owner Actions checkout. The workbench displays the observation time and accepts a check label only when repository, PR number and head match. Missing coverage, missing PRs and a different head have separate results. The join leaves the build's stage under catalog control. [Operator report implementation](https://github.com/reppiks490/icarus-owner-actions/pull/176)
+
 ## How the parts connect
 
 - B01 is the shared catalog and first dependency gate. B02 and B03 add profile comparison and local invocation discovery.

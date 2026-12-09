@@ -133,6 +133,18 @@
       title.tabIndex = -1;
       target.append(title, element("p", build.objective, "muted"));
       if (build.dependency_note) target.append(element("p", build.dependency_note, "notice"));
+      if (build.verification_ref) {
+        const ref = build.verification_ref;
+        const evidence = element("p", "", "muted");
+        const link = element("a", "PR #" + ref.number + " · " + ref.head.slice(0, 12));
+        link.href = "https://github.com/" + ref.repository + "/pull/" + ref.number;
+        evidence.append(link);
+        if (build.check_observation) {
+          const observation = build.check_observation;
+          evidence.append(element("span", " · " + observation.result + " · observed " + observation.observed_through));
+        }
+        target.append(evidence);
+      }
       const links = element("dl");
       links.append(
         relationList("Prerequisites", build.requires.map(id => findBuild.get(id))),

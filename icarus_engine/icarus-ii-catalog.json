@@ -53,8 +53,13 @@
       "requires": [
         "B01"
       ],
-      "stage": "planned",
-      "dependency_note": "Desktop Commander has no connected devices."
+      "stage": "prototype",
+      "dependency_note": "Desktop Commander has no connected devices.",
+      "verification_ref": {
+        "repository": "reppiks490/Icarus",
+        "number": 600,
+        "head": "c8fd6c3e011bc1fac84fc81d92555259164b4d2a"
+      }
     },
     {
       "id": "B04",
@@ -75,7 +80,12 @@
       "requires": [
         "B01"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/Icarus",
+        "number": 597,
+        "head": "7544fa0ea3e9f4513bb66f071963cc0a48e901e5"
+      }
     },
     {
       "id": "B06",
@@ -116,7 +126,12 @@
       "requires": [
         "B01"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 174,
+        "head": "74891e907333243229f91874475086b6b9474467"
+      }
     },
     {
       "id": "B10",
@@ -126,7 +141,12 @@
       "requires": [
         "B09"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 176,
+        "head": "d6e3cc9a23d2e7263b3414e150b5101cd3958a66"
+      }
     },
     {
       "id": "B11",
@@ -167,7 +187,12 @@
       "requires": [
         "B01"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/Icarus-engine",
+        "number": 319,
+        "head": "d5c87156212ccb5b17254415ee96f52e2d1022d1"
+      }
     },
     {
       "id": "B15",
@@ -178,7 +203,12 @@
         "B14",
         "B17"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/Icarus-engine",
+        "number": 321,
+        "head": "4e5bfd9d4b4ea13e6b76fe883be4b61ed79001fd"
+      }
     },
     {
       "id": "B16",
@@ -198,7 +228,12 @@
       "requires": [
         "B01"
       ],
-      "stage": "planned"
+      "stage": "prototype",
+      "verification_ref": {
+        "repository": "reppiks490/Icarus",
+        "number": 598,
+        "head": "36007a1f89cbc8e24c00f9f13bf08aa5a5160e4c"
+      }
     },
     {
       "id": "B18",
@@ -252,7 +287,7 @@
       "build": "B01",
       "route": "Owner Actions PR check receipts → Build state projection",
       "acceptance": "A verification linkage targets the received PR revision. A mismatch displays pending or stale, even if an older PR head passed.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I04",
@@ -273,7 +308,7 @@
       "build": "B03",
       "route": "Laptop Arsenal manifests → Invocation directory",
       "acceptance": "Records exact descriptor bytes and independently resolved entrypoint identity. A dangling or uninspectable descriptor shows unavailable.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I07",
@@ -308,14 +343,14 @@
       "build": "B05",
       "route": "Oracle dashboard CLI → release comparison report",
       "acceptance": "Store emitted byte length, digest and equality against the consumer package. Fail the comparison when one byte changes.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I12",
       "build": "B05",
       "route": "Blackbox and Horizon release receipts → parent/child manifest",
       "acceptance": "Record both content IDs, source commits and parent relation. Reject a valid but unrelated parent while preserving the other entries.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I13",
@@ -378,21 +413,21 @@
       "build": "B09",
       "route": "Divine Actions inventory artifact → B09 importer",
       "acceptance": "Key by repo, run ID, attempt and artifact ID, verify the GitHub API digest of the ZIP before extraction. Store accepted input once. A local-only pack carries its separate source classification. Import the same fixture twice, alter one archive byte, submit an expired artifact record and interrupt publication. Assert one committed record, visible failures and clean retry.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I22",
       "build": "B09",
       "route": "Engine source record and federation bytes → B09 observations",
       "acceptance": "Bind the full commit, repo, report path, checked time and file digest to the verdict and reasons already parsed by the Owner reader. Retain a missing or invalid source as unavailable. Replay GREEN, RED and UNKNOWN fixtures, mismatched digest, missing report and invalid observation time. Assert reported evidence and errors independently.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I23",
       "build": "B09",
       "route": "Divine Observatory run record and validation report → B09 observations",
       "acceptance": "Retain run ID, attempt, head, conclusion, report digest and declared suite scope. Persist partial suite omissions and collector failures. Fixture with a failed run and passing subset stays partial. Two attempts on one run have separate identities. No complete-build count is inferred from a subset.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I24",
@@ -406,14 +441,14 @@
       "build": "B10",
       "route": "Owner six-repo issues, linked PRs and exact-head CI → B10 change view",
       "acceptance": "Compare by repo, item number and head SHA. A missing repository yields unknown coverage for its rows. A vanished open item means left the open set until an explicit lifecycle event is read. Two snapshots with PR head replacement, re-open, same number in different repos and failed repository fetch. No stale green badge or fabricated closure survives.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I26",
       "build": "B10",
       "route": "B09 observed federation and hub evidence → B10 evidence detail",
       "acceptance": "Join through the import ID; expose each timestamp and source. Link digest to the retained bytes. Never derive live readiness from a passing hub suite. Use the recorded RED sample with passing canonical and Engine jobs. Report both successful checks and the two delivery gaps.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I27",
@@ -462,7 +497,7 @@
       "build": "B14",
       "route": "Engine event contracts → historical compatibility report",
       "acceptance": "Apply old/new producer-consumer pairs to the same immutable corpus and group differences by structural, attribution and ingest rule. Changing accepted sources only updates eligibility for an otherwise valid newly accepted fixture.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I34",
@@ -490,7 +525,7 @@
       "build": "B15",
       "route": "Engine heartbeat history → deterministic monitoring replay",
       "acceptance": "Persist a permitted, compact sample of commit metadata with observation cutoff and pin the policy. Feed the sample to the existing heartbeat collector using its read adapter. A controlled missing publication changes the largest gap; an empty or unavailable page preserves its distinct reported state.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I38",
@@ -525,7 +560,7 @@
       "build": "B17",
       "route": "Git revision to deterministic archive",
       "acceptance": "Use the commit timestamp as SOURCE_DATE_EPOCH and normalize the release archive. Two independent builds of the same source and toolchain must yield identical byte hashes.",
-      "stage": "planned"
+      "stage": "prototype"
     },
     {
       "id": "I43",
