@@ -1,0 +1,122 @@
+{
+  "error_unit": "index points",
+  "evidence_grade": "retrospective_aggregate_falsification",
+  "execution_authorized": false,
+  "forecast_issue_time_authenticated": false,
+  "missing_dates": [],
+  "policies": {
+    "ENVELOPE": {
+      "combined": {
+        "exact": 0,
+        "mae": 187.953125,
+        "n": 16,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "high": {
+        "exact": 0,
+        "mae": 127.75,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "low": {
+        "exact": 0,
+        "mae": 248.15625,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      }
+    },
+    "ON": {
+      "combined": {
+        "exact": 0,
+        "mae": 107.46875,
+        "n": 16,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "high": {
+        "exact": 0,
+        "mae": 81.53125,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "low": {
+        "exact": 0,
+        "mae": 133.40625,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      }
+    },
+    "PRIOR": {
+      "combined": {
+        "exact": 0,
+        "mae": 220.8125,
+        "n": 16,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "high": {
+        "exact": 0,
+        "mae": 155.84375,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "low": {
+        "exact": 0,
+        "mae": 285.78125,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      }
+    },
+    "PRIOR_GANN45": {
+      "combined": {
+        "exact": 0,
+        "mae": 231.8125,
+        "n": 16,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "high": {
+        "exact": 0,
+        "mae": 178.125,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      },
+      "low": {
+        "exact": 0,
+        "mae": 285.5,
+        "n": 8,
+        "within_1_point": 0,
+        "within_4_points": 0
+      }
+    }
+  },
+  "schema": "oracle-phase22-dashboard-v1",
+  "scored_dates": [
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09"
+  ],
+  "target_dates": [
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-25",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-09"
+  ]
+}

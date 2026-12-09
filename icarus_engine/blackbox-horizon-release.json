@@ -1,0 +1,217 @@
+{
+  "application_status": "CANDIDATE_CALLABLES_NOT_NATIVE_CONSUMERS",
+  "applications": [
+    {
+      "method": "paired_bounds",
+      "subsystems": [
+        "Blackbox",
+        "APEX",
+        "Adaptive Brain"
+      ]
+    },
+    {
+      "method": "minimax_regret",
+      "subsystems": [
+        "DREAMSTATE",
+        "PARALLAX",
+        "RIOS"
+      ]
+    },
+    {
+      "method": "prequential",
+      "subsystems": [
+        "Data Federation",
+        "Blackbox",
+        "Adaptive Brain"
+      ]
+    }
+  ],
+  "calibration": {
+    "abstained_issuance": 1,
+    "alpha": "1/2",
+    "coverage": "0",
+    "coverage_guaranteed": false,
+    "covered": 0,
+    "cutoff": 9,
+    "execution_authorized": false,
+    "forecasts": [
+      {
+        "calibration_count": 0,
+        "id": "a",
+        "issue": 1,
+        "outcome_status": "NO_INTERVAL",
+        "radius": null,
+        "rank": 1
+      },
+      {
+        "calibration_count": 1,
+        "id": "b",
+        "issue": 3,
+        "outcome_status": "MISSED",
+        "radius": "1",
+        "rank": 1
+      },
+      {
+        "calibration_count": 2,
+        "id": "c",
+        "issue": 5,
+        "outcome_status": "MISSED",
+        "radius": "2",
+        "rank": 2
+      },
+      {
+        "calibration_count": 2,
+        "id": "d",
+        "issue": 6,
+        "outcome_status": "MISSED",
+        "radius": "2",
+        "rank": 2
+      },
+      {
+        "calibration_count": 4,
+        "id": "e",
+        "issue": 9,
+        "outcome_status": "PENDING",
+        "radius": "3",
+        "rank": 3
+      }
+    ],
+    "issued": 5,
+    "issued_coverage_bounds": {
+      "lower": "0",
+      "upper": "1/5"
+    },
+    "misses": 3,
+    "no_interval": 1,
+    "pending": 1,
+    "population_sha256": "b3145c213025380119bc430ecdb3195b730927d5797215a9b7e582768401d475",
+    "production_decision_authorized": false,
+    "scored": 3
+  },
+  "evidence_grade": "SYNTHETIC_FIXTURE",
+  "execution_authorized": false,
+  "paired": {
+    "execution_authorized": false,
+    "incomplete": 2,
+    "lower": "-1/4",
+    "paired": 2,
+    "population": 4,
+    "population_sha256": "1bcff3baa4bc891d4488dd9ddf2069e69d372e0570f09cc2e1dd55b04cb26b66",
+    "production_decision_authorized": false,
+    "statistical_independence_proven": false,
+    "status": "AMBIGUOUS",
+    "upper": "1/4"
+  },
+  "production_decision_authorized": false,
+  "receipt_id": "5f9f76559e3d4d082f7d7f26b4850992e701b009b1211f73c708e5dcf73b5777",
+  "regret": {
+    "execution_authorized": false,
+    "maximum_regrets": {
+      "a": "5",
+      "b": "2"
+    },
+    "population_sha256": "f49777f62f61a7a7d2c5b435b4314c28841b04c462c1016d641af948975b8674",
+    "production_decision_authorized": false,
+    "scenario_exhaustiveness_proven": false,
+    "selected": "b",
+    "status": "UNIQUE_WITHIN_DECLARED_WORLDS",
+    "unknown_worlds": [],
+    "worlds": 2
+  },
+  "research_active": false,
+  "schema": "icarus-blackbox-horizon-v1",
+  "source_transfer": {
+    "adoption_status": "RESEARCH_ONLY",
+    "execution_authorized": false,
+    "families": 5,
+    "groups": [
+      {
+        "family": "6440af0a489d33327501e8a06f9c160575d84e5b04ceb3047efefc2f5c1c3b19",
+        "members": [
+          "market_regime:0",
+          "provider_latency:0",
+          "worker_resource:0"
+        ],
+        "status": "CONSISTENT"
+      },
+      {
+        "family": "87a9746e033b892c9fa7298d8a1004fc9f60f9a3b9a99d89fd282f4d26e21a51",
+        "members": [
+          "market_regime:3",
+          "provider_latency:3"
+        ],
+        "status": "CONSISTENT"
+      },
+      {
+        "family": "f0088778a2e4caae120afe3d297575e40e066fbfebeeccc6880356f94f5ac24a",
+        "members": [
+          "worker_resource:3"
+        ],
+        "status": "CONSISTENT"
+      },
+      {
+        "family": "f962db9a60eba03214760138d1415285fbdadca5d1f23ca5d3b1e41b995886f7",
+        "members": [
+          "market_regime:1",
+          "provider_latency:1",
+          "worker_resource:1"
+        ],
+        "status": "CONSISTENT"
+      },
+      {
+        "family": "fe9346c01765de3968b0bb268107a4c3dda737103d2d093ca2fcf80abb65f304",
+        "members": [
+          "market_regime:2",
+          "provider_latency:2",
+          "worker_resource:2"
+        ],
+        "status": "CONSISTENT"
+      }
+    ],
+    "independence_proven": false,
+    "latent": {
+      "execution_authorized": false,
+      "incomplete": 1,
+      "lower": "0",
+      "paired": 4,
+      "population": 5,
+      "population_sha256": "bf87de827f06c632418320a42ca81656120374e7001451d4b4133369bd0561d5",
+      "production_decision_authorized": false,
+      "statistical_independence_proven": false,
+      "status": "AMBIGUOUS",
+      "upper": "2/5"
+    },
+    "nominal_cases": 12,
+    "operational": {
+      "execution_authorized": false,
+      "incomplete": 0,
+      "lower": "1/5",
+      "paired": 5,
+      "population": 5,
+      "population_sha256": "225192fe47bdccbac441425b10188b90effdb9e658f9048bdb13667df078c213",
+      "production_decision_authorized": false,
+      "statistical_independence_proven": false,
+      "status": "POSITIVE_WITHIN_POPULATION",
+      "upper": "1/5"
+    },
+    "parent_receipt_id": "703e6d52a6d31404803405d9f3d1e41f220a06f95e91102ef9c59512c68ddf0b",
+    "production_decision_authorized": false,
+    "reason": "SYNTHETIC_AND_AFFINE_RELATED_NOT_INDEPENDENT_VALIDATION"
+  },
+  "unknown_regret": {
+    "execution_authorized": false,
+    "maximum_regrets": {
+      "a": null,
+      "b": null
+    },
+    "population_sha256": "eae2ba6a9831a5b7ea55717f97989d2a90f5f2ab75bcb8ffe48ec3ea3649730b",
+    "production_decision_authorized": false,
+    "scenario_exhaustiveness_proven": false,
+    "selected": null,
+    "status": "UNKNOWN_WORLD",
+    "unknown_worlds": [
+      "w2"
+    ],
+    "worlds": 2
+  }
+}

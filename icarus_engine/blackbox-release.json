@@ -1,0 +1,372 @@
+{
+  "domains": [
+    {
+      "candidate": {
+        "abstained": 0,
+        "correct": 3,
+        "false_negative": 1,
+        "false_positive": 0,
+        "incorrect": 1,
+        "results": [
+          {
+            "case_id": "market_regime:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 6.0
+          },
+          {
+            "case_id": "market_regime:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "market_regime:2",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "market_regime:3",
+            "expected": true,
+            "outcome": "incorrect",
+            "predicted": false,
+            "score": 1.0
+          }
+        ]
+      },
+      "cases": 4,
+      "domain": "market_regime",
+      "rival": {
+        "abstained": 0,
+        "correct": 2,
+        "false_negative": 1,
+        "false_positive": 1,
+        "incorrect": 2,
+        "results": [
+          {
+            "case_id": "market_regime:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 4.647580015449
+          },
+          {
+            "case_id": "market_regime:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "market_regime:2",
+            "expected": false,
+            "outcome": "incorrect",
+            "predicted": true,
+            "score": 12.651745597611
+          },
+          {
+            "case_id": "market_regime:3",
+            "expected": true,
+            "outcome": "incorrect",
+            "predicted": false,
+            "score": 0.774596669241
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "abstained": 0,
+        "correct": 3,
+        "false_negative": 1,
+        "false_positive": 0,
+        "incorrect": 1,
+        "results": [
+          {
+            "case_id": "provider_latency:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 6.0
+          },
+          {
+            "case_id": "provider_latency:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "provider_latency:2",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "provider_latency:3",
+            "expected": true,
+            "outcome": "incorrect",
+            "predicted": false,
+            "score": 1.0
+          }
+        ]
+      },
+      "cases": 4,
+      "domain": "provider_latency",
+      "rival": {
+        "abstained": 0,
+        "correct": 2,
+        "false_negative": 1,
+        "false_positive": 1,
+        "incorrect": 2,
+        "results": [
+          {
+            "case_id": "provider_latency:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 4.647580015449
+          },
+          {
+            "case_id": "provider_latency:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "provider_latency:2",
+            "expected": false,
+            "outcome": "incorrect",
+            "predicted": true,
+            "score": 12.651745597611
+          },
+          {
+            "case_id": "provider_latency:3",
+            "expected": true,
+            "outcome": "incorrect",
+            "predicted": false,
+            "score": 0.774596669241
+          }
+        ]
+      }
+    },
+    {
+      "candidate": {
+        "abstained": 1,
+        "correct": 3,
+        "false_negative": 0,
+        "false_positive": 0,
+        "incorrect": 0,
+        "results": [
+          {
+            "case_id": "worker_resource:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 6.0
+          },
+          {
+            "case_id": "worker_resource:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "worker_resource:2",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "worker_resource:3",
+            "expected": true,
+            "outcome": "abstained",
+            "predicted": null,
+            "score": null
+          }
+        ]
+      },
+      "cases": 4,
+      "domain": "worker_resource",
+      "rival": {
+        "abstained": 1,
+        "correct": 2,
+        "false_negative": 0,
+        "false_positive": 1,
+        "incorrect": 1,
+        "results": [
+          {
+            "case_id": "worker_resource:0",
+            "expected": true,
+            "outcome": "correct",
+            "predicted": true,
+            "score": 4.647580015449
+          },
+          {
+            "case_id": "worker_resource:1",
+            "expected": false,
+            "outcome": "correct",
+            "predicted": false,
+            "score": 0.0
+          },
+          {
+            "case_id": "worker_resource:2",
+            "expected": false,
+            "outcome": "incorrect",
+            "predicted": true,
+            "score": 12.651745597611
+          },
+          {
+            "case_id": "worker_resource:3",
+            "expected": true,
+            "outcome": "abstained",
+            "predicted": null,
+            "score": null
+          }
+        ]
+      }
+    }
+  ],
+  "evaluation": "FIXED_CONSTRUCTED_STRESS_CASES_NOT_INDEPENDENT_HOLDOUT",
+  "evidence_grade": "SYNTHETIC_FIXTURE",
+  "execution_authorized": false,
+  "geometry": {
+    "cases": [
+      {
+        "id": "alias",
+        "observations": [
+          0,
+          8,
+          16,
+          24
+        ],
+        "result": {
+          "admissible_spacings": [
+            2.0,
+            4.0,
+            8.0
+          ],
+          "anchor": 0.0,
+          "candidates": [
+            {
+              "admissible": true,
+              "maximum_residual": 0.0,
+              "spacing": 2.0
+            },
+            {
+              "admissible": true,
+              "maximum_residual": 0.0,
+              "spacing": 4.0
+            },
+            {
+              "admissible": true,
+              "maximum_residual": 0.0,
+              "spacing": 8.0
+            }
+          ],
+          "selected_spacing": null,
+          "status": "AMBIGUOUS",
+          "tolerance": 0.0
+        },
+        "spacings": [
+          2,
+          4,
+          8
+        ],
+        "tolerance": 0
+      },
+      {
+        "id": "unique",
+        "observations": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "result": {
+          "admissible_spacings": [
+            5.0
+          ],
+          "anchor": 0.0,
+          "candidates": [
+            {
+              "admissible": false,
+              "maximum_residual": 2.0,
+              "spacing": 4.0
+            },
+            {
+              "admissible": true,
+              "maximum_residual": 0.0,
+              "spacing": 5.0
+            },
+            {
+              "admissible": false,
+              "maximum_residual": 3.0,
+              "spacing": 6.0
+            }
+          ],
+          "selected_spacing": 5.0,
+          "status": "UNIQUE_WITHIN_CANDIDATES",
+          "tolerance": 0.01
+        },
+        "spacings": [
+          4,
+          5,
+          6
+        ],
+        "tolerance": 0.01
+      },
+      {
+        "id": "no_fit",
+        "observations": [
+          0,
+          3,
+          7,
+          11
+        ],
+        "result": {
+          "admissible_spacings": [],
+          "anchor": 0.0,
+          "candidates": [
+            {
+              "admissible": false,
+              "maximum_residual": 1.0,
+              "spacing": 4.0
+            },
+            {
+              "admissible": false,
+              "maximum_residual": 2.0,
+              "spacing": 5.0
+            }
+          ],
+          "selected_spacing": null,
+          "status": "NO_FIT",
+          "tolerance": 0.01
+        },
+        "spacings": [
+          4,
+          5
+        ],
+        "tolerance": 0.01
+      }
+    ],
+    "evidence_grade": "SYNTHETIC_FIXTURE",
+    "execution_authorized": false,
+    "primitive_id": "3a8a6338d7a9f45e55ca1bde7f0ed7a93b591f2225b02c2562befb95a231e9f3"
+  },
+  "population_sha256": "9f680c74fda2a2d8cab3b300b7019d65fc246f3bf380bd58d8076d723305dcdf",
+  "primitive_id": "b0abbc46759df76082d33fe825ba30a9531ca257f757bd7c7e6e99a6cf8605e6",
+  "production_decision_authorized": false,
+  "receipt_id": "703e6d52a6d31404803405d9f3d1e41f220a06f95e91102ef9c59512c68ddf0b",
+  "schema": "icarus-blackbox-transfer-v1",
+  "score_decimal_places": 12,
+  "threshold": 3.0
+}
