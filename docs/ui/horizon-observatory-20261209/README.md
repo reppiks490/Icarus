@@ -23,7 +23,7 @@ The canonical coordination identity is `chatgpt-20261209-horizon-dashboard-desig
 
 ### A coherent visual layer in the existing dashboard
 
-The native equity card receives a full-width composition, stronger hierarchy, more deliberate spacing and a quiet accent rim. A scoped Horizon section sits immediately after the native chart card, inside the existing `#view` lifecycle. The section uses a static eclipse motif, a large selected-equity readout and an asymmetric observation/reference layout. Its colors follow the existing world theme, with explicit light-theme contrast treatment.
+The native Portfolio and Engine cards form a paired summary row before the full-width equity card. Their DOM reading order matches the visible order; they stack on mobile. The native equity card receives a full-width composition, stronger hierarchy, more deliberate spacing and a quiet accent rim. A scoped Horizon section sits immediately after the native chart card, inside the existing `#view` lifecycle. The section uses a static eclipse motif, a large selected-equity readout and an asymmetric observation/reference layout. Its colors follow the existing world theme, with explicit light-theme contrast treatment.
 
 The existing chart geometry, chart data, controls, market callbacks and theme preferences remain authoritative. The new section does not create another dashboard route. It uses the existing `experience-ui.js` and `experience-ui.css` assets already loaded by Main and CC1–CC4.
 
@@ -113,7 +113,7 @@ Those values are illustrative. This is an observation-selection event, not an or
 
 The exact executed checks are recorded in `validation.json`; that receipt distinguishes math/state checks, source syntax, graphical preview coverage and production-browser coverage. Do not infer full deployment verification from a fixture screenshot.
 
-The integration follow-up places the Horizon contracts in the existing `workspace` Verify group through the `test_workspace_*.py` filename pattern. The original PR head passed the hosted `source-integrity`, `ui-visual-contract` and `dashboard-scroll-browser` workflows; its `tests` and `verify` failures were caused by the new file exceeding the catch-all routing budget. A follow-up also invalidates obsolete drawdown inspection intervals and emits the updated selection event when a pinned reference is cleared. Fresh exact-head CI is required after those changes.
+The integration follow-up places the Horizon contracts in the existing `workspace` Verify group through the `test_workspace_*.py` filename pattern. The original PR head passed the hosted `source-integrity`, `ui-visual-contract` and `dashboard-scroll-browser` workflows; its `tests` and `verify` failures were caused by the new file exceeding the catch-all routing budget. A follow-up also invalidates obsolete drawdown inspection intervals and emits the updated selection event when a pinned reference is cleared. Fresh exact-head CI is required after those changes. Native screenshots from the next head exposed isolated quarter-width summary cards and an incorrect no-observations change label. Those are corrected, and the existing ten Main/CC desktop/mobile browser scenarios now assert actual geometry, DOM order, viewport fit and the empty-state label. Screenshot evidence establishes native empty-state rendering; it does not establish owner-PC adoption or populated interaction coverage.
 
 Reproduce the focused contracts without installing dependencies:
 

@@ -539,9 +539,14 @@
   }
 
   function mount() {
-    const anchor = hostAnchor();
-    if (!anchor || !document.getElementById('view')?.contains(anchor)) return false;
+    const anchor = hostAnchor(), host = document.getElementById('view');
+    const portfolio = document.getElementById('heroCard'), engine = document.getElementById('engineCard');
+    const pairedSummaries = state.view === 'overview' && anchor?.parentElement === host &&
+      portfolio?.parentElement === host && engine?.parentElement === host;
+    for (const card of [portfolio, engine]) card?.classList.toggle('hz-overview-summary', !!pairedSummaries);
+    if (!anchor || !host?.contains(anchor)) return false;
     if (state.view === 'overview') anchor.classList.add('hz-equity-surface');
+    if (pairedSummaries && portfolio.nextElementSibling !== engine) portfolio.insertAdjacentElement('afterend', engine);
     if (state.element?.isConnected && state.element.previousElementSibling === anchor) return true;
     state.resize?.disconnect();
     state.element?.remove();
@@ -646,7 +651,7 @@
     put('[data-hz-source]', (state.workspace === 'main' ? 'Main' : state.workspace?.toUpperCase() || 'Unknown') + ' · recorded paper samples');
     put('[data-hz-equity]', money(sample?.equity));
     put('[data-hz-time]', sample ? time(sample.ts, true) : 'Waiting for equity observations');
-    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : 'First observed sample');
+    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : sample && index === 0 ? 'First observed sample' : 'Unavailable');
     put('[data-hz-sample-note]', sample ? 'Sample ' + (index + 1) + ' of ' + state.samples.length : 'No observed samples');
     put('[data-hz-workspace]', state.workspace === 'main' ? 'Main paper workspace' : state.workspace?.toUpperCase() || 'Unknown');
     put('[data-hz-epoch]', state.epoch ?? 'Unqualified — reference unavailable');

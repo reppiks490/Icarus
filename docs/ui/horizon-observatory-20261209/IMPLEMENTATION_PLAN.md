@@ -142,3 +142,9 @@ Proposed performance budgets are a visible selection response within 100 ms and 
 | **F — Cross-device qualification** | Verify the integrated flow on desktop and phone, accessibility and performance budgets, source maps, and deployment/readback status. Publish a handoff with exact evidence. |
 
 Each agent claims narrow repository-qualified paths before editing, reads current reservations again before mutation, and publishes outputs and unresolved dependencies. Preserve source evidence and distinguish a completed front-end candidate, a published PR, and an adopted runtime throughout the handoff.
+
+## Native composition acceptance
+
+The existing Main/CC overview uses a `c3 / c6 / c3` Portfolio/equity/Engine row. Making only the equity card full-width strands the side cards in mostly empty rows. The extension therefore qualifies the three cards as direct siblings under `#view`, places Engine immediately after Portfolio, and gives the summaries six columns each on desktop and full rows at 760px or less. Equity and Horizon follow at full width. DOM reading order matches visual order. Reapply summary classes after native card replacement, and avoid reordering incompatible templates.
+
+The existing `test_actual_common_dashboard_desktop_mobile_components_and_source` browser scenarios now check all five workspaces at 390px and 1440px: ordered direct siblings, shared desktop summary row, mobile stacking, matching content widths, Horizon viewport fit, and an explicit unavailable change label when no observations exist. Empty data is supplied through the native experience hook within the isolated browser fixture; the engine is not mutated.

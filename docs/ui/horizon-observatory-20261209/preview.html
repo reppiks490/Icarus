@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>Icarus Horizon — synthetic fixture preview</title>
-<!-- Source fragments: {"css_sha256": "7cc92562b1839431723208f8428d3974fadc41ea85bf95a0a89612c3f4c5ac20", "css_source": "icarus_engine/experience-ui.css", "module_sha256": "1043bb8700ddbd681ea3cddadee071bf3ba72345e04266ffdaadaeb52addc2b8", "module_source": "icarus_engine/experience-ui.js"} -->
+<!-- Source fragments: {"css_sha256": "61814e4c7962ad3bfa85447e31e5d52c3f7f1875dcae401acfbbcad775ffa1a6", "css_source": "icarus_engine/experience-ui.css", "module_sha256": "7bb3a576b9a912d6df85cb350dffd98e37783aa92c0a81f64161058eea1e4736", "module_source": "icarus_engine/experience-ui.js"} -->
 <style>
 :root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--surface-2:#f3f2ee;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.1);--s1:#2a78d6;--s1-soft:rgba(42,120,214,.14);--s2:#eb6834;--s3:#1baf7a;--s7:#4a3aa7;--warn:#fab219;--crit:#d03b3b;--plot-accent:#106c84;--plot-warm:#925015}
 :root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#232321;--ink:#fff;--ink-2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.1);--s1:#3987e5;--s1-soft:rgba(57,135,229,.16);--s2:#d95926;--s3:#199e70;--s7:#9085e9;--plot-accent:#79e6ef;--plot-warm:#ffc681}
@@ -149,6 +149,7 @@
 #horizonDeck .hz-reference > a {display:inline-flex;align-items:center;min-height:44px;margin-top:12px;color:var(--hz-accent);font-size:12px;text-underline-offset:4px}
 #horizonDeck .hz-footer {display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;margin-top:26px;padding-top:15px;border-top:1px solid var(--hz-line);color:var(--hz-secondary);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 #horizonDeck .hz-footer a {display:inline-flex;align-items:center;min-height:44px;padding:8px 0;color:var(--hz-accent);text-underline-offset:4px;text-decoration-thickness:1px}
+#view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:span 6;min-width:0}
 #view .hz-equity-surface {position:relative;grid-column:1/-1;padding:clamp(20px,2.5vw,34px);border-radius:22px;border-color:var(--ring);background:linear-gradient(165deg,color-mix(in srgb,var(--plot-accent,var(--s1)) 6%,transparent),transparent 55%),var(--surface);box-shadow:0 12px 36px var(--world-shadow,#0000000c),inset 0 2px 0 color-mix(in srgb,var(--plot-accent,var(--s1)) 70%,transparent)}
 #view .hz-equity-surface h2 {margin-bottom:18px;color:var(--ink);font-size:clamp(25px,2.5vw,34px);line-height:1.15;letter-spacing:-.035em}
 #view .hz-equity-surface h2 .sub {max-width:700px;font-size:12px;line-height:1.6;color:var(--ink-2)}
@@ -165,6 +166,7 @@
   #horizonDeck .hz-reference {padding:20px}
 }
 @media (max-width:760px) {
+  #view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:1/-1}
   #horizonDeck.horizon-deck {padding:20px;border-radius:16px;scroll-margin-top:195px}
   #horizonDeck .hz-head {display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:14px}
   #horizonDeck .hz-heading {min-width:0}
@@ -388,9 +390,14 @@ window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(St
   }
 
   function mount() {
-    const anchor = hostAnchor();
-    if (!anchor || !document.getElementById('view')?.contains(anchor)) return false;
+    const anchor = hostAnchor(), host = document.getElementById('view');
+    const portfolio = document.getElementById('heroCard'), engine = document.getElementById('engineCard');
+    const pairedSummaries = state.view === 'overview' && anchor?.parentElement === host &&
+      portfolio?.parentElement === host && engine?.parentElement === host;
+    for (const card of [portfolio, engine]) card?.classList.toggle('hz-overview-summary', !!pairedSummaries);
+    if (!anchor || !host?.contains(anchor)) return false;
     if (state.view === 'overview') anchor.classList.add('hz-equity-surface');
+    if (pairedSummaries && portfolio.nextElementSibling !== engine) portfolio.insertAdjacentElement('afterend', engine);
     if (state.element?.isConnected && state.element.previousElementSibling === anchor) return true;
     state.resize?.disconnect();
     state.element?.remove();
@@ -495,7 +502,7 @@ window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(St
     put('[data-hz-source]', (state.workspace === 'main' ? 'Main' : state.workspace?.toUpperCase() || 'Unknown') + ' · recorded paper samples');
     put('[data-hz-equity]', money(sample?.equity));
     put('[data-hz-time]', sample ? time(sample.ts, true) : 'Waiting for equity observations');
-    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : 'First observed sample');
+    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : sample && index === 0 ? 'First observed sample' : 'Unavailable');
     put('[data-hz-sample-note]', sample ? 'Sample ' + (index + 1) + ' of ' + state.samples.length : 'No observed samples');
     put('[data-hz-workspace]', state.workspace === 'main' ? 'Main paper workspace' : state.workspace?.toUpperCase() || 'Unknown');
     put('[data-hz-epoch]', state.epoch ?? 'Unqualified — reference unavailable');

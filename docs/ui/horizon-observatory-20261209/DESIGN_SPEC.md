@@ -12,7 +12,7 @@ This document defines the visual layer and its component contract. Runtime behav
 
 The design uses the application's existing worlds, with a restrained observatory identity: a large chart, confident numerical typography, an editorial Horizon heading, a small static horizon emblem, and thin lines that connect the visual hierarchy. The important change is stronger composition and continuity between chart inspection and evidence.
 
-The native chart receives a full-width grid span, more breathing room, and a quiet accent rim. The additional deck has three visual levels: the application surface, a contextual inspector, and a raised reference panel. The selected equity value is prominent; timestamps, source state, and explanatory text remain readable but secondary.
+The native Portfolio and Engine cards are direct siblings in a shared two-column summary row, placed before the chart in both DOM and visual order. Each spans six grid columns on desktop and a full row at 760px and below. The native chart receives a full-width grid span, more breathing room, and a quiet accent rim. The additional deck has three visual levels: the application surface, a contextual inspector, and a raised reference panel. The selected equity value is prominent; timestamps, source state, and explanatory text remain readable but secondary.
 
 The atmosphere comes from a low-opacity corner gradient and a static CSS emblem. Neither represents data, activity, scientific confidence, or system health. There are no new external images, font requests, or continuously animated decorations in this component.
 
@@ -50,6 +50,7 @@ The chart's SVG aspect ratio, bitmap dimensions, and drawing algorithms are unch
 | Component | Required classes and intent |
 | --- | --- |
 | Root | `section#horizonDeck.horizon-deck`, placed inside `#view` after the native equity card |
+| Native summaries | `#heroCard.hz-overview-summary` followed by `#engineCard.hz-overview-summary`, before equity; preserve native contents and pair only direct siblings under `#view` |
 | Native equity card | Add `hz-equity-surface`; preserve its existing classes and contents |
 | Header | `.hz-head`, containing `.hz-heading`, `.hz-eyebrow`, `h2`, `.hz-subtitle`, `.hz-emblem`, and `.hz-source` |
 | Selected moment | `.hz-moment-row`, `.hz-moment`, `.hz-kicker`, `.hz-equity`, `.hz-time`, `.hz-change`, `.hz-note` |

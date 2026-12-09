@@ -4990,6 +4990,7 @@ html {overflow-x:clip}
 #horizonDeck .hz-reference > a {display:inline-flex;align-items:center;min-height:44px;margin-top:12px;color:var(--hz-accent);font-size:12px;text-underline-offset:4px}
 #horizonDeck .hz-footer {display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;margin-top:26px;padding-top:15px;border-top:1px solid var(--hz-line);color:var(--hz-secondary);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 #horizonDeck .hz-footer a {display:inline-flex;align-items:center;min-height:44px;padding:8px 0;color:var(--hz-accent);text-underline-offset:4px;text-decoration-thickness:1px}
+#view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:span 6;min-width:0}
 #view .hz-equity-surface {position:relative;grid-column:1/-1;padding:clamp(20px,2.5vw,34px);border-radius:22px;border-color:var(--ring);background:linear-gradient(165deg,color-mix(in srgb,var(--plot-accent,var(--s1)) 6%,transparent),transparent 55%),var(--surface);box-shadow:0 12px 36px var(--world-shadow,#0000000c),inset 0 2px 0 color-mix(in srgb,var(--plot-accent,var(--s1)) 70%,transparent)}
 #view .hz-equity-surface h2 {margin-bottom:18px;color:var(--ink);font-size:clamp(25px,2.5vw,34px);line-height:1.15;letter-spacing:-.035em}
 #view .hz-equity-surface h2 .sub {max-width:700px;font-size:12px;line-height:1.6;color:var(--ink-2)}
@@ -5006,6 +5007,7 @@ html {overflow-x:clip}
   #horizonDeck .hz-reference {padding:20px}
 }
 @media (max-width:760px) {
+  #view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:1/-1}
   #horizonDeck.horizon-deck {padding:20px;border-radius:16px;scroll-margin-top:195px}
   #horizonDeck .hz-head {display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:14px}
   #horizonDeck .hz-heading {min-width:0}
