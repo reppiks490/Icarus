@@ -45,7 +45,7 @@ ARTIFACT = REPO_ROOT / "icarus_engine" / "unified-replay.json"
 
 
 def _git(repo, *args):
-    return subprocess.check_output(["git", "-C", str(repo), *args], text=True).strip()
+    return subprocess.check_output(["git", "-C", str(repo), *args], text=True, encoding="utf-8").strip()
 
 
 def _load_native_apis(siblings):
