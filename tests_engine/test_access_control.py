@@ -3,6 +3,7 @@ import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 import pytest
 from tempfile import TemporaryDirectory
@@ -144,6 +145,45 @@ def test_bounded_audit_batches_preserve_counts_retry_busy_storage_and_drain(tmp_
     owner = next(row for row in snapshot["users"] if row["role"] == "owner")
     assert owner["request_count"] == 40
     assert all("owner-token" not in str(row) for row in snapshot["events"])
+
+
+def test_close_waits_for_an_in_flight_audit_batch(tmp_path, monkeypatch):
+    registry = AccessRegistry(tmp_path, "owner-token")
+    assert registry.authenticate("owner-token")["role"] == "owner"
+
+    writing = threading.Event()
+    allow_commit = threading.Event()
+    close_finished = threading.Event()
+    original_db = registry._db
+
+    @contextmanager
+    def slow_commit(*, readonly=False):
+        with original_db(readonly=readonly) as db:
+            yield db
+            if not readonly:
+                writing.set()
+                assert allow_commit.wait(5), "the test did not release the audit transaction"
+
+    def close_registry():
+        registry.close()
+        close_finished.set()
+
+    monkeypatch.setattr(registry, "_db", slow_commit)
+    registry.start()
+    closer = threading.Thread(target=close_registry)
+    try:
+        assert writing.wait(5), "the background worker did not start its SQLite batch"
+        closer.start()
+        assert registry._stop.wait(5), "close did not request shutdown"
+        assert not close_finished.wait(.5), "close returned with an open audit transaction"
+    finally:
+        allow_commit.set()
+        if closer.ident is not None:
+            closer.join(5)
+        registry.close()
+    assert close_finished.is_set()
+    assert not registry._thread.is_alive()
+    assert registry.snapshot()["activity_summary"]["authenticated_requests_24h"] == 1
 
 
 def test_access_registry_closes_sqlite_handles_before_directory_removal():
