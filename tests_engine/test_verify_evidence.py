@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from icarus_engine import verify_evidence as evidence
 
 JUNIT = """<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests">
@@ -118,3 +120,96 @@ def test_a_command_must_name_every_claimed_file():
     assert evidence.unrecorded_files(files, complete) == []
     # A command with no argv names nothing, so it backs nothing.
     assert evidence.unrecorded_files(files, [{"status": "passed"}]) == sorted(files)
+
+
+def _execution(*, passed=1, skipped=0, failed=0):
+    row = {"tests": passed + skipped + failed, "passed": passed, "skipped": skipped, "failed": failed}
+    return {**row, "files": {"tests_engine/test_runs.py": dict(row)}}
+
+
+def test_a_passing_case_does_not_hide_a_recorded_failure():
+    problem = evidence.execution_problem(
+        ["tests_engine/test_runs.py"], _execution(passed=1, failed=1)
+    )
+    assert problem is not None and "failed" in problem
+
+
+@pytest.mark.parametrize("bad_count", [True, -1, 1.0, "1", None])
+@pytest.mark.parametrize("location", ["total", "file"])
+def test_execution_counts_must_be_nonnegative_integers(bad_count, location):
+    executed = _execution()
+    target = executed if location == "total" else executed["files"]["tests_engine/test_runs.py"]
+    target["passed"] = bad_count
+
+    problem = evidence.execution_problem(["tests_engine/test_runs.py"], executed)
+
+    assert problem is not None and "count" in problem
+
+
+def test_execution_counts_must_balance_within_each_file():
+    executed = _execution()
+    executed["tests"] = 2
+    executed["files"]["tests_engine/test_runs.py"]["tests"] = 2
+
+    problem = evidence.execution_problem(["tests_engine/test_runs.py"], executed)
+
+    assert problem is not None and "count" in problem
+
+
+def test_execution_totals_must_equal_the_file_counts():
+    executed = _execution()
+    executed.update(tests=2, passed=2)
+
+    problem = evidence.execution_problem(["tests_engine/test_runs.py"], executed)
+
+    assert problem is not None and "count" in problem
+
+
+@pytest.mark.parametrize("files", [None, [], {"tests_engine/test_runs.py": None}])
+def test_malformed_file_evidence_cannot_pass(files):
+    executed = _execution()
+    executed["files"] = files
+
+    assert evidence.execution_problem(["tests_engine/test_runs.py"], executed) is not None
+
+
+def test_a_zero_case_file_cannot_claim_execution():
+    executed = _execution()
+    executed["files"]["tests_engine/test_empty.py"] = dict(tests=0, passed=0, skipped=0, failed=0)
+
+    problem = evidence.execution_problem(
+        ["tests_engine/test_runs.py", "tests_engine/test_empty.py"], executed
+    )
+
+    assert problem is not None and "test_empty.py" in problem
+
+
+def test_a_junit_error_takes_precedence_over_a_skip(tmp_path):
+    report = '<testsuite><testcase classname="tests_engine.test_runs" name="test_teardown">' \
+        '<skipped/><error message="teardown failed"/></testcase></testsuite>'
+
+    executed = evidence.executed_from_junit(_write(tmp_path, report), ["tests_engine/test_runs.py"])
+
+    assert executed is not None
+    assert executed["failed"] == 1
+    assert executed["skipped"] == 0
+
+
+def test_an_unmapped_junit_case_cannot_disappear_from_the_evidence(tmp_path):
+    report = '<testsuite><testcase classname="tests_engine.test_runs" name="test_ok"/>' \
+        '<testcase name="unmapped"><failure/></testcase></testsuite>'
+    executed = evidence.executed_from_junit(_write(tmp_path, report), ["tests_engine/test_runs.py"])
+
+    assert executed is not None
+    assert executed["tests"] == 2
+    assert evidence.execution_problem(["tests_engine/test_runs.py"], executed) is not None
+
+
+def test_a_pass_in_an_unclaimed_file_cannot_cover_an_all_skipped_claim():
+    executed = _execution(passed=0, skipped=1)
+    executed["files"]["tests_engine/test_other.py"] = dict(tests=1, passed=1, skipped=0, failed=0)
+    executed.update(tests=2, passed=1)
+
+    problem = evidence.execution_problem(["tests_engine/test_runs.py"], executed)
+
+    assert problem is not None and "unclaimed" in problem
