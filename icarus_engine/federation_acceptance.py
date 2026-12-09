@@ -134,6 +134,7 @@ def persist_acceptance(receipt: Mapping[str, Any], output: Path) -> bool:
                 and existing.get("peer_source_commit") == acceptance["peer_source_commit"]
             )
             if same_identity:
+                _require_matching_acceptance(existing, acceptance)
                 return False
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +165,11 @@ def verify_published_acceptance(
         raise ValueError("matching canonical acceptance is not published on main") from exc
     _require(isinstance(existing, dict), "published acceptance must be a JSON object")
 
+    _require_matching_acceptance(existing, expected)
+    return existing
+
+
+def _require_matching_acceptance(existing: Mapping[str, Any], expected: Mapping[str, Any]) -> None:
     # These fields can legitimately change between observations of the same
     # immutable packet. The workflow checks the stored commit's ancestry.
     _require(_is_hex(existing.get("accepted_by_icarus_commit"), 40),
@@ -179,7 +185,6 @@ def verify_published_acceptance(
         if (field not in existing or field not in expected
                 or json.dumps(existing[field], sort_keys=True) != json.dumps(expected[field], sort_keys=True)):
             raise ValueError(f"published acceptance differs in {field}; review the candidate")
-    return existing
 
 
 def main() -> int:

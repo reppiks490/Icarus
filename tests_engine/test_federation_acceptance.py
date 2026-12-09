@@ -72,6 +72,20 @@ def test_same_peer_packet_is_idempotent_even_if_validator_head_advances(tmp_path
     assert again["accepted_by_icarus_commit"] == "a" * 40
 
 
+def test_same_peer_packet_rejects_damaged_existing_candidate(tmp_path):
+    output = tmp_path / "acceptance.json"
+    receipt = _receipt()
+    assert persist_acceptance(receipt, output)
+    existing = json.loads(output.read_text(encoding="utf-8"))
+    existing["peer_lane_count"] += 1
+    damaged = json.dumps(existing)
+    output.write_text(damaged, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="peer_lane_count"):
+        persist_acceptance(receipt, output)
+    assert output.read_text(encoding="utf-8") == damaged
+
+
 def test_new_peer_packet_replaces_acceptance(tmp_path):
     output = tmp_path / "acceptance.json"
     assert persist_acceptance(_receipt(), output) is True
