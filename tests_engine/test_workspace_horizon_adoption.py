@@ -16,6 +16,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "adopt_horizon_ui.py"
 spec = importlib.util.spec_from_file_location("icarus_horizon_adopter", SCRIPT)
 adopter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adopter)
+REVIEWED_TARGET_SHA256 = dict(adopter.TARGET_SHA256)
 
 OLD = {"experience-ui.js": b"legacy-js-function", "experience-ui.css": b"legacy-css"}
 NEW = {"experience-ui.js": b"reviewed-js-20261209", "experience-ui.css": b"reviewed-css-20261209"}
@@ -269,8 +270,16 @@ class AdoptionTests(unittest.TestCase):
     @unittest.skipUnless((SCRIPT.parent.parent / "icarus_engine" / "experience-ui.js").is_file(),
                          "reviewed Icarus asset fixture unavailable in isolated contributor workspace")
     def test_reviewed_source_assets_equal_pinned_hashes(self):
+        # setUp replaces TARGET_SHA256 with synthetic fixture hashes. Restore
+        # reviewed source hashes for this independent published-source check.
         files = adopter.source_bytes(SCRIPT.parent.parent)
-        adopter.check_source(files)
+        with patch.object(adopter, "TARGET_SHA256", REVIEWED_TARGET_SHA256):
+            adopter.check_source(files)
+
+    def test_pinned_production_hashes_reject_synthetic_fixture(self):
+        with patch.object(adopter, "TARGET_SHA256", REVIEWED_TARGET_SHA256):
+            with self.assertRaisesRegex(adopter.Blocked, "does not match reviewed merge"):
+                adopter.check_source(adopter.source_bytes(self.source))
 
 
 if __name__ == "__main__":
