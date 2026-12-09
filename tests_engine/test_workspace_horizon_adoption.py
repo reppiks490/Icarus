@@ -218,6 +218,54 @@ class AdoptionTests(unittest.TestCase):
         self.probe.verify(NEW)
         self.assertEqual(__import__("json").loads(receipt_path.read_text())["state"], "applied")
 
+    def test_failure_while_installing_second_asset_restores_both(self):
+        original_atomic = adopter.atomic_bytes
+        failed = []
+
+        def fail_second(path, data, mode):
+            if path.name == "experience-ui.css" and data == NEW["experience-ui.css"] and not failed:
+                failed.append(True)
+                raise OSError("injected second-asset write failure")
+            return original_atomic(path, data, mode)
+
+        with patch.object(adopter, "atomic_bytes", side_effect=fail_second):
+            with self.assertRaisesRegex(adopter.Blocked, "state=rolled-back"):
+                adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(self.disk(), OLD)
+        self.probe.verify(OLD)
+
+    def test_rollback_failure_is_reported_and_receipt_preserved(self):
+        original_atomic = adopter.atomic_bytes
+        failed = []
+
+        def fail_first_rollback(path, data, mode):
+            if path.name == "experience-ui.js" and data == OLD["experience-ui.js"] and not failed:
+                failed.append(True)
+                raise OSError("injected rollback write failure")
+            return original_atomic(path, data, mode)
+
+        class FailNewProbe:
+            def verify(inner, files):
+                if files == NEW:
+                    raise adopter.Blocked("injected post-update failure")
+                return self.probe.verify(files)
+
+        with patch.object(adopter, "atomic_bytes", side_effect=fail_first_rollback):
+            with self.assertRaisesRegex(adopter.Blocked, "state=rollback-failed") as caught:
+                adopter.adopt(self.source, self.package, FailNewProbe(), True)
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(self.disk()["experience-ui.js"], NEW["experience-ui.js"])
+        self.assertEqual(self.disk()["experience-ui.css"], OLD["experience-ui.css"])
+        receipt_path = Path(str(caught.exception).partition("receipt=")[2])
+        self.assertEqual(__import__("json").loads(receipt_path.read_text())["state"], "rollback-failed")
+
+    def test_already_installed_requires_actual_served_files(self):
+        for name in adopter.ASSETS:
+            (self.package / name).write_bytes(NEW[name])
+        result = adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(result["state"], "already-installed")
+        self.assertFalse((self.home / ".icarus-horizon-adoption").exists())
+
     @unittest.skipUnless((SCRIPT.parent.parent / "icarus_engine" / "experience-ui.js").is_file(),
                          "reviewed Icarus asset fixture unavailable in isolated contributor workspace")
     def test_reviewed_source_assets_equal_pinned_hashes(self):
