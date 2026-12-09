@@ -219,6 +219,28 @@ class AdoptionTests(unittest.TestCase):
         self.probe.verify(NEW)
         self.assertEqual(__import__("json").loads(receipt_path.read_text())["state"], "applied")
 
+    def test_restore_reports_failed_recovery_receipt_write(self):
+        result = adopter.adopt(self.source, self.package, self.probe, True)
+        receipt_path = Path(result["receipt"])
+        prior_receipt = receipt_path.read_bytes()
+
+        class FailRestoreAndRecoveryProbe:
+            def __init__(inner):
+                inner.calls = 0
+
+            def verify(inner, files):
+                inner.calls += 1
+                if inner.calls > 1:
+                    raise adopter.Blocked("injected restore/recovery readback failure")
+                self.probe.verify(files)
+
+        with patch.object(adopter, "write_receipt", side_effect=OSError("injected receipt write failure")):
+            with self.assertRaisesRegex(adopter.Blocked, "served:Blocked,receipt:OSError"):
+                adopter.restore(receipt_path, self.package, FailRestoreAndRecoveryProbe())
+        self.assertEqual(self.disk(), NEW)
+        self.probe.verify(NEW)
+        self.assertEqual(receipt_path.read_bytes(), prior_receipt)
+
     def test_failure_while_installing_second_asset_restores_both(self):
         original_atomic = adopter.atomic_bytes
         failed = []

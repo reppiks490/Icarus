@@ -302,11 +302,11 @@ def restore(receipt_path: Path, package: Path, probe: LocalProbe) -> dict:
                 receipt["restore_recovery_errors"] = recovery_errors
                 try:
                     write_receipt(receipt_path, receipt)
-                except OSError:
-                    pass  # The original applied receipt remains the last durable record.
+                except OSError as receipt_exc:
+                    recovery_errors.append(f"receipt:{type(receipt_exc).__name__}")
             raise Blocked("restore verification failed; " +
                           ("installed version restored" if not recovery_errors else
-                           "restore recovery FAILED; inspect target files")) from exc
+                           "restore recovery FAILED; inspect target files; errors=" + ",".join(recovery_errors))) from exc
         return {"state": "restored", "served_verified": True, "receipt": str(receipt_path)}
 
 
