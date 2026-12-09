@@ -22,7 +22,7 @@ EXPECTED = {
     "docs/superpowers/specs/2026-12-09-synthesis-instrumentation-design.md": (7152, "d4a391aa1b97ccce1c60bf4bea164607a8ee89819800928f9bcef2235863414a"),
     "docs/superpowers/plans/2026-12-09-synthesis-instrumentation.md": (7013, "1d2e227a35a8690586d9a1f7f924666c56f97eb33178e60f114898174f932729"),
     "docs/icarus/SYNTHESIS_HANDOFF.md": (9346, "d55ec84fb26c9f917585c292d937cb10ab711ca804f7fdad51bb77d0b12b73de"),
-    "docs/icarus/SYNTHESIS_RESEARCH.md": (7455, "6fd21367f3ecaf3665d6f2480e6d6f7af98dbd3f4216868b1a0e74cfd9519e3a"),
+    "docs/icarus/SYNTHESIS_RESEARCH.md": (7455, "6fd21367f3ecaf3665d6f7af98dbd3f4216868b1a0e74cfd9519e3a"),
     "docs/icarus/fixtures/synthesis-r1-synthetic.json": (3925, "638b3a1a38047487d4d8ac69497dff16bc7ec149d14ccc96a8f8d1901e6b1fff"),
 }
 
