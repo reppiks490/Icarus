@@ -84,6 +84,50 @@ class WorkbenchHttpTest(unittest.TestCase):
         self.assertEqual(self.request(path + "?path=ignored", token="workbench-test-owner")[0], 400)
         self.assertEqual(json.loads(self.report.read_text(encoding="utf-8")), report)
 
+    @unittest.skipUnless(os.environ.get("ICARUS_REQUIRE_WORKSPACE_BROWSER") == "1",
+                         "required Chromium CI lane")
+    def test_chromium_workbench_scope_controls_and_layout(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        catalog = load_catalog()
+        ref = next(row["verification_ref"] for row in catalog["builds"] if row["id"] == "B03")
+        self.report.write_text(json.dumps({
+            "observed_through": "2026-12-09T05:00:00Z",
+            "repositories": {ref["repository"]: {"coverage": "observed", "open_prs": [
+                {"number": ref["number"], "head": ref["head"], "status": "Checks passed"}
+            ]}},
+        }), encoding="utf-8")
+        origin = f"http://127.0.0.1:{self.server.server_port}"
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ["ICARUS_BROWSER_BINARY"])
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 844})
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(origin + "/icarus-ii?from=cc4#B03")
+                expect(page.get_by_role("heading", name="Arsenal Capability Directory")).to_be_visible()
+                back = page.get_by_role("link", name="Dashboard")
+                expect(back).to_have_attribute("href", "/dashboards/cc4#subsystems")
+                button = page.get_by_role("button", name="Load archived checks")
+                button.click()
+                expect(page.get_by_text("Owner access required.")).to_be_visible()
+                page.evaluate("localStorage.setItem('icarus-engine-token', 'workbench-test-owner')")
+                button.click()
+                expect(page.get_by_text("Checks passed", exact=False)).to_be_visible()
+                for width in (320, 390, 1280):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.evaluate("""() => {
+                    localStorage.removeItem('icarus-engine-token');
+                    window.dispatchEvent(new StorageEvent('storage', {key: 'icarus-engine-token'}));
+                }""")
+                expect(page.get_by_text("Checks passed", exact=False)).to_have_count(0)
+                page.get_by_role("searchbox").fill("I50")
+                expect(page.get_by_role("heading", name="Paper-runtime recovery rehearsal")).to_be_visible()
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
     def test_broken_archive_keeps_catalog_available(self):
         path = "/icarus-ii/operator-checks"
         self.assertEqual(self.request(path, token="workbench-test-owner")[0], 503)

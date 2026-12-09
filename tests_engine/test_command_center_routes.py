@@ -1,5 +1,6 @@
 """Dedicated views use the selected real workspace and never the main ledger."""
 import json
+import os
 import time
 import sys
 import threading
@@ -399,12 +400,15 @@ def test_public_firm_catalog_exposes_only_source_metadata_and_no_private_connect
     assert all(firm['execution_authorized'] is False for firm in result['firms'])
 
 
-def test_browser_all_four_pnl_expiry_and_eight_firm_configuration(engine):
+def test_browser_all_four_pnl_expiry_and_supported_firm_catalog(engine):
     import shutil
     import subprocess
     from icarus_engine.paper_pnl import validate_paper_pnl
-    node, chromium = shutil.which('node'), shutil.which('chromium') or shutil.which('chromium-browser')
+    node = shutil.which('node')
+    chromium = os.environ.get('ICARUS_BROWSER_BINARY') or shutil.which('chromium') or shutil.which('chromium-browser')
     if not node or not chromium or subprocess.run([node,'-e',"require.resolve('playwright')"],capture_output=True).returncode:
+        if os.environ.get('ICARUS_REQUIRE_WORKSPACE_BROWSER') == '1':
+            pytest.fail('Node, Chromium, and Playwright are required in the browser workflow')
         pytest.skip('optional browser presentation environment unavailable')
     srv, _ = engine
     base = srv.command_centers.snapshot()
@@ -463,27 +467,20 @@ const payloads=JSON.parse(process.argv[3]);let browser;
  await page.clock.runFor(92000);
  await page.waitForFunction(()=>document.querySelector('#all-total').textContent==='Unavailable');
  assert.equal(await page.locator('#own-open').textContent(),'Unavailable');
- await page.clock.pauseAt(new Date((payloads.cc4.paper_pnl.as_of_ts+93)*1000));
  await page.goto(process.argv[1]+'/connections');
- await page.waitForFunction(()=>document.querySelectorAll('#firm-catalog option').length===9);
- assert.equal(await page.locator('section[aria-label="Eight researched prop firms"] details').count(),8);
- assert.equal(await page.locator('option[value="projectx_topstep"]').evaluate(e=>e.disabled && e.hasAttribute('disabled')),true);
- for(const [index,id] of ['apex','lucid','myfundedfutures','goat','tradeify','takeprofittrader','earn2trade','bulenox'].entries()){
-  await page.locator('#firm-catalog').selectOption(id);
-  assert.equal(await page.locator('select[name="platform"]').inputValue(),'manual_inventory');
-  assert.ok(await page.locator('#firm-program option').count()>0);
-  assert.ok(await page.locator('#firm-stage option').count()>0);
-  if(id==='bulenox'){assert.ok(await page.locator('#firm-variant option').count()>1);await page.locator('#firm-variant').selectOption('variant #1');assert.match(await page.locator('input[name="program"]').inputValue(),/variant #1/);}
-  await page.locator('input[name="id"]').fill('local_'+index);
-  await page.locator('input[name="owner_token"]').fill('owner-test');
-  await page.getByRole('button',{name:'Save account configuration'}).click();
-  await page.waitForFunction(id=>document.querySelector('main#connections [role="status"]').textContent.includes('Saved '+id+': INVENTORY_ONLY'),'local_'+index);
+ await page.getByText('Six firm panels loaded.',{exact:true}).waitFor();
+ const firm = page.locator('select[name="firm_id"]');
+ const enabledFirms = ['apex','lucid','myfundedfutures','goat','tradeify','takeprofittrader'];
+ assert.deepEqual(await firm.locator('option').evaluateAll(options=>options.map(option=>option.value)),enabledFirms);
+ for(const id of enabledFirms){
+  await firm.selectOption(id);
+  assert.ok(await page.locator('select[name="program"] option').count()>0);
+  assert.ok(await page.locator('select[name="stage"] option').count()>0);
+  assert.equal(await page.locator('input[name="environment"]').evaluate(input=>input.readOnly),true);
  }
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);
- await page.evaluate(()=>scrollTo(0,0));
- await page.screenshot({path:'/workspace/scratch/four-workspace-connections-mobile.png'});
  await browser.close();
 })().catch(async e=>{console.error(e);await browser?.close();process.exitCode=1;});
 '''
