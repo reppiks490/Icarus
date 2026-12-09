@@ -742,6 +742,37 @@ def _call_has_attribute_arg(func: Optional[ast.AST], call_name: str, attribute: 
     return False
 
 
+def _utf8_pair_secret_compared(handler: Optional[ast.AST]) -> bool:
+    """Recognize the exact constant-time UTF-8 pairing comparison, not comments."""
+    if handler is None:
+        return False
+    def encoded(node: ast.AST, operand: str) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "encode"
+            and len(node.args) == 1
+            and _const_str(node.args[0]) == "utf-8"
+            and not node.keywords
+            and ast.unparse(node.func.value) == operand
+        )
+
+    for node in ast.walk(handler):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "hmac"
+            and node.func.attr == "compare_digest"
+            and len(node.args) == 2
+            and not node.keywords
+            and encoded(node.args[0], "supplied")
+            and encoded(node.args[1], "self.ctx.pairing_secret")
+        ):
+            return True
+    return False
+
+
 def _gateway_auth(text: str) -> dict[str, bool]:
     """Prove every protected gateway route sits behind session validation."""
     tree = _parse(text)
@@ -773,9 +804,7 @@ def _gateway_auth(text: str) -> dict[str, bool]:
         "post_requires_session": bool(session_post)
         and bool(post_protected)
         and all(session_post < line for line in post_protected.values()),
-        "pair_secret_compared": _call_has_attribute_arg(
-            post_handler, "compare_digest", "pairing_secret"
-        ),
+        "pair_secret_compared": _utf8_pair_secret_compared(post_handler),
         "session_verifies_signer": bool(
             session_handler is not None
             and _call_min_line(session_handler, {"verify"}) is not None

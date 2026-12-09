@@ -8,6 +8,9 @@ on:
     paths:
       - "icarus_engine/brain_sync.py"
       - "icarus_engine/federation_acceptance.py"
+      - "tools/federation_heartbeat_acceptance.py"
+      - "tools/federation_acceptance_review.py"
+      - "automation_intelligence/federation/icarus_engine_acceptance*.json"
       - "tests_engine/test_brain_sync.py"
       - "tests_engine/test_federation_acceptance.py"
       # Revalidate the bilateral Icarus/Engine pair when the mobile observer contract changes.
@@ -22,6 +25,9 @@ on:
     paths:
       - "icarus_engine/brain_sync.py"
       - "icarus_engine/federation_acceptance.py"
+      - "tools/federation_heartbeat_acceptance.py"
+      - "tools/federation_acceptance_review.py"
+      - "automation_intelligence/federation/icarus_engine_acceptance*.json"
       - "tests_engine/test_brain_sync.py"
       - "tests_engine/test_federation_acceptance.py"
       # Revalidate the bilateral Icarus/Engine pair when the mobile observer contract changes.
@@ -388,6 +394,11 @@ jobs:
           assert truth["canonical_acceptance_authority"] == "RESEARCH"
           assert truth["canonical_acceptance_required_for_export"] is False
 
+          historical_count = state["historical_packet_projection_verified_count"]
+          assert type(historical_count) is int
+          assert historical_count == len(peer_packet_doc["historical_artifacts"])
+          assert state["historical_packet_witness_status"] == "green"
+
           report = {
               "schema_version": "icarus-live-bilateral-federation-receipt-v1",
               "icarus_commit": os.environ["ICARUS_SHA"],
@@ -426,6 +437,7 @@ jobs:
               "canonical_acceptance_required_for_export": truth["canonical_acceptance_required_for_export"],
               "strict_event_contract": truth["strict_event_contract"],
               "event_records": truth["event_records"],
+              "historical_packet_projection_verified_count": historical_count,
               "execution_authorized": False,
               "production_decision_authorized": False,
           }
@@ -446,18 +458,19 @@ jobs:
 
 
   persist-acceptance:
-    name: Persist canonical Icarus-engine acceptance
+    name: Prepare review artifact and verify canonical acceptance
     needs: bilateral-federation
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
-      - name: Checkout canonical Icarus main
+      - name: Checkout the exact evaluated Icarus revision
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -469,56 +482,63 @@ jobs:
           name: live-engine-federation-receipt-${{ github.run_attempt }}
           path: .federation-receipt
 
-      - name: Build idempotent canonical acceptance
+      - name: Produce reviewed-publication candidate
+        shell: bash
         run: |
+          set -euo pipefail
+          python -c 'import json, os; from pathlib import Path; receipt=json.loads(Path(".federation-receipt/live-engine-federation-receipt.json").read_text(encoding="utf-8")); raise SystemExit(0 if receipt.get("icarus_commit") == os.environ["GITHUB_SHA"] else "receipt commit does not match this workflow run")'
           python -m icarus_engine.federation_acceptance \
             --input .federation-receipt/live-engine-federation-receipt.json \
-            --output automation_intelligence/federation/icarus_engine_acceptance.json
+            --output .federation-review/icarus_engine_acceptance.json
+          (cd .federation-review && sha256sum icarus_engine_acceptance.json > SHA256SUMS)
 
-      - name: Stage only canonical acceptance
+      - name: Upload acceptance candidate for a reviewed pull request
+        uses: actions/upload-artifact@v4
+        with:
+          name: federation-acceptance-candidate-${{ github.run_attempt }}
+          path: .federation-review/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link the immutable acceptance review
+        shell: bash
+        run: |
+          {
+            echo '### Review the retained federation candidate'
+            echo 'Reproduce this candidate after the run completes. The source attempt remains pinned if the peer publishes another heartbeat.'
+            echo
+            echo '```sh'
+            echo "gh workflow run federation-acceptance-review.yml -R $GITHUB_REPOSITORY --ref main -f source_run=$GITHUB_RUN_ID -f source_attempt=$GITHUB_RUN_ATTEMPT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch the Engine packet history
+        uses: actions/checkout@v4
+        with:
+          repository: reppiks490/Icarus-engine
+          ref: main
+          path: peer-engine
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the reviewed baseline against the original receipt
         shell: bash
         run: |
           set -euo pipefail
-          git add automation_intelligence/federation/icarus_engine_acceptance.json
-          if git diff --cached --quiet; then
-            echo "ACCEPTANCE_NO_CHANGE=1" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          staged="$(git diff --cached --name-only)"
-          if [ "$staged" != "automation_intelligence/federation/icarus_engine_acceptance.json" ]; then
-            echo "Refusing out-of-scope federation acceptance mutation:" >&2
-            printf '%s\n' "$staged" >&2
+          canonical=automation_intelligence/federation/icarus_engine_acceptance.json
+          python -m icarus_engine.federation_acceptance \
+            --input automation_intelligence/federation/icarus_engine_acceptance_receipt.json \
+            --check-published "$canonical"
+          accepted_commit="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["accepted_by_icarus_commit"])' "$canonical")"
+          if ! git merge-base --is-ancestor "$accepted_commit" HEAD; then
+            echo "Published acceptance validator is not an ancestor of evaluated main." >&2
             exit 1
           fi
-          echo "ACCEPTANCE_NO_CHANGE=0" >> "$GITHUB_ENV"
 
-      - name: Commit canonical acceptance
-        if: env.ACCEPTANCE_NO_CHANGE != '1'
-        shell: bash
+
+      - name: Require the live packet to preserve the reviewed evidence
         run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "federation: accept verified Icarus-engine peer packet [skip ci]"
-
-          pushed=0
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            if ! git rebase origin/main; then
-              git rebase --abort || true
-              echo "Acceptance rebase conflict; refusing unsafe automatic resolution." >&2
-              exit 1
-            fi
-            if git push origin HEAD:main; then
-              pushed=1
-              break
-            fi
-            if [ "$attempt" -lt 5 ]; then
-              sleep $((attempt * 2))
-            fi
-          done
-
-          if [ "$pushed" -ne 1 ]; then
-            echo "Failed to persist federation acceptance after 5 optimistic push attempts." >&2
-            exit 1
-          fi
+          python -m tools.federation_heartbeat_acceptance \
+            --live .federation-receipt/live-engine-federation-receipt.json \
+            --baseline automation_intelligence/federation --peer peer-engine
