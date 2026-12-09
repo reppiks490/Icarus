@@ -213,3 +213,16 @@ def test_python_and_browser_hashes_agree_across_workspace_contexts():
     r = subprocess.run(['node', '-e', source, str(js), json.dumps(fixtures)],
                        text=True, capture_output=True, timeout=5, check=True)
     assert r.stdout.splitlines() == [e.canonical_sha256(o) for o in fixtures]
+
+
+def test_browser_adapter_node_suite_when_node_available():
+    """Run the JS security contract in hosted Python suites that provide Node."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which('node'):
+        pytest.skip('Node.js is optional in Python-only verification chunks')
+    test_file = Path(__file__).resolve().with_name('test_evidence_admission_js.cjs')
+    run = subprocess.run(['node', '--test', str(test_file)],
+                         capture_output=True, text=True, timeout=15, check=False)
+    assert run.returncode == 0, run.stdout + '\n' + run.stderr
