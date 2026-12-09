@@ -42,6 +42,20 @@ def test_transfer_receipt_is_reproducible_and_cannot_promote():
     a["domains"][0]["candidate"]["correct"] += 1
     assert not bb.verify_demo(a)
 
+
+def test_replay_uses_canonical_json_for_numeric_types():
+    receipt = json.loads(json.dumps(bb.demo_receipt()))
+    assert bb.verify_demo(receipt)
+    receipt["domains"][0]["cases"] = float(receipt["domains"][0]["cases"])
+    assert not bb.verify_demo(receipt)
+    receipt["receipt_id"] = bb.identity({k: v for k, v in receipt.items() if k != "receipt_id"})
+    assert not bb.verify_demo(receipt)
+
+def test_replay_returns_false_for_noncanonical_receipt():
+    receipt = bb.demo_receipt()
+    receipt["threshold"] = math.nan
+    assert not bb.verify_demo(receipt)
+
 def test_release_snapshot_has_separate_historical_and_fixture_evidence():
     report = bb.snapshot()
     assert report["status"] == "AVAILABLE"
