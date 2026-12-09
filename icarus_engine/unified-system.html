@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1020">
+<title>Unified System · ICARUS</title>
+<link rel="stylesheet" href="/unified-system.css">
+<script src="/unified-system.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to workspace</a>
+<header class="mast"><div class="mast-inner">
+  <a class="brand" href="/" aria-label="ICARUS main dashboard"><span class="sigil" aria-hidden="true"></span>ICARUS</a>
+  <nav aria-label="Application"><a id="system-return" href="/">Main dashboard</a><a href="/blackbox">Blackbox Atlas</a></nav>
+</div></header>
+<main id="workspace">
+  <header class="hero">
+    <div class="hero-copy"><p class="overline">Subsystem workspace</p>
+      <h1>Unified <em>System</em></h1>
+      <p class="lead">Explore the systems behind each finding, trace their evidence and inspect where they disagree.</p>
+    </div>
+    <dl class="metrics" aria-label="System coverage">
+      <div><dt>Subsystems</dt><dd id="system-count">—</dd></div>
+      <div><dt>Sources contributing</dt><dd id="system-contributors">—</dd></div>
+      <div><dt>Combined findings</dt><dd id="system-finding-count">—</dd></div>
+    </dl>
+  </header>
+  <div class="time-panel">
+    <div><h2>Evidence window</h2><p id="system-status" role="status" aria-live="polite">Loading snapshot…</p></div>
+    <form id="system-time-form">
+      <label for="system-cutoff">Journal cutoff · UTC</label>
+      <div class="time-controls"><input id="system-cutoff" type="datetime-local" step="1" required>
+        <button type="submit" id="system-load-cutoff">Load cutoff</button>
+        <button type="button" id="system-latest" hidden>Return to latest</button>
+        <button type="button" id="system-refresh">Refresh</button>
+      </div>
+    </form>
+  </div>
+  <nav class="jump" aria-label="Workspace sections"><a href="#membership">Subsystems</a><a href="#findings">Combined findings</a><a href="#replay">Ecosystem replay</a></nav>
+  <section class="room" id="membership" aria-labelledby="members-title">
+    <div class="section-head"><h2 id="members-title">Subsystems</h2><p id="system-matches" role="status">Awaiting inventory</p></div>
+    <div class="member-tools">
+      <label>Search subsystems<input id="system-search" type="search" autocomplete="off" placeholder="Name, owner or purpose" disabled></label>
+      <label>Filter by evidence<select id="system-filter" disabled><option value="">All members</option></select></label>
+    </div>
+    <div class="member-grid">
+      <div id="system-members" class="member-list" aria-label="Matching subsystems"><p class="empty">Inventory unavailable.</p></div>
+      <article id="system-detail" class="member-detail" aria-label="Subsystem detail"><p class="empty">Select a subsystem to inspect its evidence.</p></article>
+    </div>
+  </section>
+  <section class="room" id="findings" aria-labelledby="findings-title">
+    <div class="section-head"><h2 id="findings-title">Combined findings</h2></div>
+    <div id="system-findings"><p class="empty">Awaiting evidence.</p></div>
+  </section>
+  <section class="room" id="replay" aria-labelledby="replay-title">
+    <div class="section-head"><h2 id="replay-title">Ecosystem replay</h2></div>
+    <div id="system-replay"><p class="empty">Awaiting replay receipt.</p></div>
+  </section>
+</main>
+<footer><span>ICARUS · Research workspace</span><a href="#workspace">Back to overview</a></footer>
+</body></html>

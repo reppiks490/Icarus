@@ -232,11 +232,14 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     if type(shared_dashboard) is not bool:
         raise ValueError("shared_dashboard must be a boolean")
     html_path = Path(__file__).parent / "dashboard.html"
-    blackbox_assets = {
+    research_assets = {
         "/blackbox": ("blackbox.html", "text/html"),
         "/blackbox-ui.js": ("blackbox-ui.js", "text/javascript"),
         "/blackbox-atlas.js": ("blackbox-atlas.js", "text/javascript"),
         "/blackbox-atlas.css": ("blackbox-atlas.css", "text/css"),
+        "/unified-system": ("unified-system.html", "text/html"),
+        "/unified-system.js": ("unified-system.js", "text/javascript"),
+        "/unified-system.css": ("unified-system.css", "text/css"),
     }
 
     def workspace_bootstrap(workspace_id):
@@ -1669,10 +1672,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 except (ImportError, OSError, ValueError):
                     return self._json(503, {"status": "UNAVAILABLE", "reason": "INVALID_CORPUS_EVIDENCE",
                                             "execution_authorized": False})
-            if p.path in blackbox_assets:
+            if p.path in research_assets:
                 if p.query:
                     return self._json(400, {"detail": "research resource accepts no selectors"})
-                asset, kind = blackbox_assets[p.path]
+                asset, kind = research_assets[p.path]
                 return self._send(200, (html_path.parent / asset).read_bytes(), kind)
             if p.path == "/api/blackbox-research":
                 if not self._auth():
@@ -1687,6 +1690,21 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 if result["status"] == "AVAILABLE":
                     result["oracle_benchmark"] = oracle_benchmark_snapshot()
                 return self._json(200 if result["status"] == "AVAILABLE" else 503, result)
+            if p.path == "/api/unified-system":
+                if not self._auth():
+                    return self._json(401, {"detail": "authentication required"})
+                if not self._owner():
+                    return self._json(403, {"detail": "unified research requires owner access"})
+                selectors = parse_qs(p.query, keep_blank_values=True)
+                if set(selectors) - {"as_of"} or any(len(values) != 1 for values in selectors.values()):
+                    return self._json(400, {"detail": "provide at most one as_of timestamp"})
+                from .unified_system import snapshot as unified_snapshot
+                try:
+                    result = unified_snapshot(port.base_dir or os.getcwd(), html_path.parent.parent,
+                                              subsystem_connections, as_of=selectors.get("as_of", [None])[0])
+                except ValueError as error:
+                    return self._json(400, {"detail": str(error)})
+                return self._json(200, result)
             if p.path == "/api/discovery-registry":
                 try:
                     from .discovery_registry.receipts import snapshot as discovery_snapshot
@@ -2470,7 +2488,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 return self._json(403, {"detail": "bad host"})
             p = urlparse(self.path)
             q = parse_qs(p.query, keep_blank_values=True)
-            if p.path == "/api/blackbox-research":
+            if p.path in {"/api/blackbox-research", "/api/unified-system"}:
                 self._drain_body()
                 return self._json(405, {"detail": "read-only research observatory", "execution_authorized": False})
             if p.path == "/research/events":
