@@ -230,6 +230,9 @@ def adopt(source_root: Path, package: Path, probe: LocalProbe, apply: bool) -> d
             if target_bytes(package) != source:
                 raise Blocked("post-replace disk bytes do not match reviewed source")
             probe.verify(source)
+            receipt["state"] = "applied"
+            receipt["served_verified"] = True
+            write_receipt(receipt_path, receipt)
         except BaseException as exc:
             rollback_errors = []
             for name in ASSETS:
@@ -246,9 +249,6 @@ def adopt(source_root: Path, package: Path, probe: LocalProbe, apply: bool) -> d
             receipt["rollback_errors"] = rollback_errors
             write_receipt(receipt_path, receipt)
             raise Blocked(f"adoption verification failed; state={receipt['state']}; receipt={receipt_path}") from exc
-        receipt["state"] = "applied"
-        receipt["served_verified"] = True
-        write_receipt(receipt_path, receipt)
         return {"state": "applied", "merge": MERGE_COMMIT, "served_verified": True,
                 "receipt": str(receipt_path)}
 
@@ -279,12 +279,34 @@ def restore(receipt_path: Path, package: Path, probe: LocalProbe) -> dict:
     with exclusive_lock(owner_dir()):
         if target_bytes(package) != current:
             raise Blocked("files changed during rollback preflight")
-        for name in ASSETS:
-            atomic_bytes(package / name, originals[name], (package / name).stat().st_mode)
-        probe.verify(originals)
-        receipt["state"] = "restored"
-        receipt["restored_utc"] = datetime.now(timezone.utc).isoformat()
-        write_receipt(receipt_path, receipt)
+        try:
+            for name in ASSETS:
+                atomic_bytes(package / name, originals[name], (package / name).stat().st_mode)
+            probe.verify(originals)
+            receipt["state"] = "restored"
+            receipt["restored_utc"] = datetime.now(timezone.utc).isoformat()
+            write_receipt(receipt_path, receipt)
+        except BaseException as exc:
+            recovery_errors = []
+            for name in ASSETS:
+                try:
+                    atomic_bytes(package / name, current[name], (package / name).stat().st_mode)
+                except OSError as recovery_exc:
+                    recovery_errors.append(f"{name}:{type(recovery_exc).__name__}")
+            try:
+                probe.verify(current)
+            except Exception as recovery_exc:
+                recovery_errors.append(f"served:{type(recovery_exc).__name__}")
+            if recovery_errors:
+                receipt["state"] = "restore-failed"
+                receipt["restore_recovery_errors"] = recovery_errors
+                try:
+                    write_receipt(receipt_path, receipt)
+                except OSError:
+                    pass  # The original applied receipt remains the last durable record.
+            raise Blocked("restore verification failed; " +
+                          ("installed version restored" if not recovery_errors else
+                           "restore recovery FAILED; inspect target files")) from exc
         return {"state": "restored", "served_verified": True, "receipt": str(receipt_path)}
 
 
