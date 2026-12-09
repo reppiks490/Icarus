@@ -1,6 +1,7 @@
 """HTTP server fronting the engine for the mobile app: pairing, limits, caching."""
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
 import json
@@ -17,6 +18,7 @@ from .auth import AuthError, SessionSigner, load_or_create_key
 from .browser_observer import ASSETS as OBSERVER_ASSETS, CSP as OBSERVER_CSP
 from .proxy import UpstreamClient, UpstreamError
 from .push import ExpoPushClient, PushDeliveryStats, system_alerts, validate_push_token
+from .report_summary import read_summary
 from .store import DeviceStore
 
 
@@ -75,9 +77,11 @@ class PairRateLimiter:
 
 
 class SnapshotCache:
-    def __init__(self, upstream: UpstreamClient, interval: float = 2.0, on_change=None) -> None:
+    def __init__(self, upstream: UpstreamClient, interval: float = 2.0, on_change=None, *,
+                 operator_report: Path | None = None) -> None:
         self.upstream = upstream
         self.on_change = on_change
+        self.operator_report = operator_report
         self.interval = max(0.5, min(float(interval), 10.0))
         self._stop = threading.Event()
         self._cond = threading.Condition()
@@ -124,6 +128,12 @@ class SnapshotCache:
                         "error": "engine snapshot unavailable",
                     }
                 payload = error_payload
+            if self.operator_report is not None:
+                summary = read_summary(self.operator_report)
+                # Long polls must wake on a report change even if engine telemetry is unchanged.
+                state = json.dumps([payload["cursor"], summary], sort_keys=True).encode("utf-8")
+                payload = {**payload, "operator_report": summary,
+                           "cursor": hashlib.sha256(state).hexdigest()}
             prior_payload = None
             changed = False
             with self._cond:
@@ -192,6 +202,7 @@ def make_server(
     pairing_secret: str,
     session_ttl: int = 900,
     snapshot_interval: float = 2.0,
+    operator_report: str | Path | None = None,
     upstream: UpstreamClient | None = None,
     start_background: bool = True,
 ) -> ThreadingHTTPServer:
@@ -230,7 +241,8 @@ def make_server(
                     result.get("error") or "push send failed", sent=int(result.get("sent") or 0),
                 )
 
-    cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications)
+    cache = SnapshotCache(upstream_client, interval=snapshot_interval, on_change=_snapshot_notifications,
+                          operator_report=Path(operator_report) if operator_report is not None else None)
     context = GatewayContext(
         pairing_secret=str(pairing_secret),
         signer=signer,

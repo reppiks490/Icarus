@@ -16,6 +16,7 @@ HTML = """<!doctype html>
 <section id="monitor" hidden><div class="heading"><h2>Engine observation</h2><button id="disconnect" type="button">Disconnect &amp; revoke</button></div>
 <div class="stats"><div><span>Snapshot</span><strong id="freshness">Unknown</strong></div><div><span>Assets observed</span><strong id="total">—</strong></div><div><span>Warm assets</span><strong id="warm">—</strong></div></div>
 <p class="muted" id="timestamp"></p><div class="tablewrap"><table><thead><tr><th>Asset</th><th>Warmup</th><th>Feed status</th></tr></thead><tbody id="assets"></tbody></table></div>
+<div id="report" hidden><h3>Archived operator report</h3><p id="report-coverage"></p><p id="report-verdict"></p></div>
 <h3>System audit</h3><p id="audit">Unknown</p><p class="muted">Only cached telemetry is requested; background tabs pause polling. Snapshot freshness is not proof of live execution readiness.</p></section>
 </main></body></html>"""
 
@@ -33,6 +34,9 @@ JS = r"""(() => {
     byId("timestamp").textContent = "";
     byId("audit").textContent = "Unknown";
     byId("assets").replaceChildren();
+    byId("report").hidden = true;
+    byId("report-coverage").textContent = "";
+    byId("report-verdict").textContent = "";
   }
   function reset(message) {
     generation++; clearTimeout(timer); session = null; busy = false;
@@ -57,8 +61,32 @@ JS = r"""(() => {
     return p && typeof p.device_id === "string" && typeof p.refresh_token === "string" &&
       typeof p.session_token === "string" && Number.isFinite(p.session_expires_at);
   }
+  function observationTime(value, aged) {
+    if (typeof value !== "string" || value.length > 40) return null;
+    const time = Date.parse(value), age = Date.now() - time;
+    if (!Number.isFinite(time) || age < 0 || typeof aged !== "boolean") return null;
+    return new Date(time).toISOString() + (aged || age > 86400000 ? " (over 24 hours old)" : "");
+  }
+  function renderReport(report) {
+    if (!report) return;
+    byId("report").hidden = false;
+    const coverage = byId("report-coverage"), verdict = byId("report-verdict");
+    coverage.textContent = "Operator report unavailable.";
+    if (report.version !== 1 || report.available !== true) return;
+    const time = observationTime(report.observed_at, report.older_than_24h);
+    const count = report.repositories_observed;
+    if (!time || report.repositories_expected !== 6 || !Number.isInteger(count) || count < 0 || count > 6 ||
+        !Number.isSafeInteger(report.artifact_id) || report.artifact_id <= 0) return;
+    coverage.textContent = count + " of 6 repositories observed at " + time + ". Artifact " + report.artifact_id + ".";
+    const fed = report.federation;
+    const checked = fed && observationTime(fed.checked_at, fed.older_than_24h);
+    verdict.textContent = checked && ["RED", "GREEN", "UNKNOWN"].includes(fed.verdict)
+      ? "Recorded federation verdict " + fed.verdict + " at " + checked + "."
+      : "Federation verdict unavailable.";
+  }
   function render(p) {
     clearTelemetry();
+    renderReport(p?.operator_report);
     if (!p || p.error || p.cursor === "starting" || !Number.isFinite(p.generated_at)) {
       notice("Engine snapshot unavailable or warming."); return;
     }
