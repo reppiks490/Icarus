@@ -112,7 +112,9 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     proc = start_tunnel(args.tunnel, cfg.port, on_url)
     try:
-        uvicorn.run(app, host=cfg.host, port=cfg.port, log_level="info", access_log=False)
+        # The bridge evaluates trusted_proxy_ips against the original TCP peer.
+        uvicorn.run(app, host=cfg.host, port=cfg.port, log_level="info",
+                    access_log=False, proxy_headers=False)
     finally:
         if proc:
             proc.terminate()

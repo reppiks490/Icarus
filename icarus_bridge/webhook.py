@@ -17,11 +17,17 @@
 
 The admin token travels as `Authorization: Bearer <ADMIN_TOKEN>`; bind the
 server to localhost or put it behind the tunnel with the token kept private.
+
+The IP allowlist compares the TCP peer address. X-Forwarded-For / CF-Connecting-IP
+are honoured only when the immediate peer appears in TRUSTED_PROXY_IPS; otherwise a
+remote caller could name an allowlisted address in a header and bypass the list.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import logging
+import re
 import threading
 import time
 from pathlib import Path
@@ -38,6 +44,48 @@ from .models import AlertParseError, parse_alert
 
 log = logging.getLogger("icarus_bridge")
 
+_SECRET_JSON = re.compile(r'("secret"\s*:\s*")[^"]*(")', re.IGNORECASE)
+_SECRET_ASSIGNED = re.compile(r"\b(secret\s*[=:]\s*)[^\s,;&}]+", re.IGNORECASE)
+_BODY_EXCERPT = re.compile(r"\s*\|\s*body=.*$", re.DOTALL)
+_DEFAULT_SECRETS = ("", "change-me", "change-me-too")
+
+
+def _redact_secrets(text: str) -> str:
+    """Mask the shared secret in a payload excerpt before it is journaled (#540)."""
+    text = _SECRET_JSON.sub(r"\1[REDACTED]\2", text)
+    return _SECRET_ASSIGNED.sub(r"\1[REDACTED]", text)
+
+
+def _public_text(text: str, secrets: tuple[str, ...]) -> str:
+    """Redact credential patterns and configured values on public egress (#542)."""
+    text = _SECRET_JSON.sub(r"\1[REDACTED]\2", text)
+    text = _SECRET_ASSIGNED.sub(r"\1[REDACTED]", text)
+    for value in secrets:
+        if value and value not in _DEFAULT_SECRETS:
+            text = text.replace(value, "[REDACTED]")
+    return text
+
+
+def _public_scrub(value: Any, secrets: tuple[str, ...]) -> Any:
+    """Recursively scrub the tokenless dashboard payload before it leaves the app."""
+    if isinstance(value, dict):
+        return {k: _public_scrub(v, secrets) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_public_scrub(v, secrets) for v in value]
+    if isinstance(value, str):
+        return _public_text(value, secrets)
+    return value
+
+
+def _public_alert_row(row: dict) -> dict:
+    """Exclude arbitrary alert payloads and comments from anonymous responses."""
+    public = {k: v for k, v in row.items() if k not in ("raw", "meta")}
+    if public.get("comment"):
+        public["comment"] = "[REDACTED]"
+    if "raw" in row or "meta" in row:
+        public["private_payload"] = "[REDACTED]"
+    return public
+
 
 def build_broker(cfg: Settings):
     if cfg.execution_mode == "shadow":
@@ -52,6 +100,7 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
     journal = journal or Journal(cfg.db_path)
     broker = broker or build_broker(cfg)
     engine = ExecutionEngine(cfg, broker, journal)
+    public_secrets = (cfg.webhook_secret, cfg.admin_token, cfg.alpaca_api_key, cfg.alpaca_secret_key)
 
     app = FastAPI(title="ICARUS Bridge", version="0.1.0", docs_url=None, redoc_url=None)
     app.state.cfg = cfg
@@ -86,24 +135,47 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     # ── auth ──
     def admin(authorization: str = Header(default="")) -> None:
-        tok = authorization.replace("Bearer", "", 1).strip()
-        if not cfg.admin_token or tok != cfg.admin_token:
+        scheme, _, tok = authorization.partition(" ")
+        tok = tok.strip()
+        if scheme.lower() != "bearer" or not tok:
+            raise HTTPException(status_code=401, detail="bad admin token")
+        if not cfg.admin_token.strip() or cfg.admin_token.strip() in _DEFAULT_SECRETS:
+            raise HTTPException(status_code=401, detail="bad admin token")
+        expected = cfg.admin_token.encode("utf-8")
+        if not expected or not hmac.compare_digest(tok.encode("utf-8"), expected):
             raise HTTPException(status_code=401, detail="bad admin token")
 
     # ── webhook ──
+    def _source_ip(request: Request) -> str:
+        """Resolve the webhook source without trusting caller-supplied headers.
+
+        A forwarding header is only meaningful behind a proxy that overwrites it,
+        so it is read only when the immediate TCP peer is an explicitly configured
+        trusted proxy. Every other caller is identified by its peer address.
+        """
+        peer = request.client.host if request.client else ""
+        if peer and peer in cfg.trusted_proxy_ips:
+            forwarded = (request.headers.get("x-forwarded-for", "")
+                         or request.headers.get("cf-connecting-ip", ""))
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return peer
+
     @app.post("/webhook")
     async def webhook(request: Request):
+        if not cfg.webhook_secret.strip() or cfg.webhook_secret.strip() in _DEFAULT_SECRETS:
+            # Never parse or dispatch an alert when the deployment has no private credential.
+            raise HTTPException(status_code=503, detail="webhook authentication is not configured")
         body = await request.body()
-        client_ip = request.client.host if request.client else ""
-        fwd = request.headers.get("x-forwarded-for", "") or request.headers.get("cf-connecting-ip", "")
-        src_ip = (fwd.split(",")[0].strip() if fwd else client_ip)
+        src_ip = _source_ip(request)
         if cfg.enforce_ip_allowlist and src_ip not in cfg.allowed_ips:
             journal.log("WARN", f"webhook rejected: ip {src_ip} not in allowlist")
             raise HTTPException(status_code=403, detail="source ip not allowed")
         try:
             alert = parse_alert(body, expected_secret=cfg.webhook_secret)
         except AlertParseError as ex:
-            journal.log("WARN", f"webhook parse error from {src_ip}: {ex} | body={body[:300]!r}")
+            # A malformed payload cannot be safely redacted. Never persist its bytes.
+            journal.log("WARN", f"webhook parse error from {src_ip}: {ex}")
             # 200 so TradingView doesn't disable the alert after repeated failures; the reason is journaled
             return JSONResponse({"ok": False, "error": str(ex)}, status_code=200)
         res = engine.handle_alert(alert)
@@ -126,14 +198,22 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
 
     @app.get("/status/public")
     def status_public():
-        """Dashboard feed — no secrets, no token (bind to localhost or accept that it's readable)."""
+        """Dashboard feed — tokenless, so credentials must never cross this boundary.
+
+        Bind to localhost or accept that the trading view is readable. Journal
+        request-body excerpts and configured secrets are scrubbed before return.
+        """
         st = engine.status()
         acct = st.get("account") or {}
         day = journal.get_state("day_start", {}) or {}
         gap = journal.tv_vs_paper(60)
         lat = sorted(r["latency_sec"] for r in gap if r.get("latency_sec") is not None)
         slip = sorted(r["slippage_bps"] for r in gap if r.get("slippage_bps") is not None)
-        return {
+        log_rows = []
+        for row in journal.recent_log(40):
+            msg = _BODY_EXCERPT.sub("", str(row.get("msg", "")))
+            log_rows.append({**row, "msg": _public_text(msg, public_secrets)})
+        payload = {
             "now": time.time(), "mode": st["mode"], "broker": st["broker"], "paused": st["paused"],
             "pause_reason": st["pause_reason"], "uptime_sec": st["uptime_sec"],
             "last_alert_age_sec": st["last_alert_age_sec"], "last_error": st["last_error"],
@@ -142,17 +222,18 @@ def create_app(cfg: Optional[Settings] = None, broker=None, journal: Optional[Jo
             "day_start_equity": day.get("equity"), "day_start_date": day.get("date"),
             "positions": st.get("positions", []), "open_orders": st.get("open_orders", []),
             "symbol_state": st.get("symbol_state", {}),
-            "alerts": journal.recent_alerts(25), "orders": journal.recent_orders(25), "log": journal.recent_log(40),
+            "alerts": [_public_alert_row(row) for row in journal.recent_alerts(25)], "orders": journal.recent_orders(25), "log": log_rows,
             "equity_series": journal.equity_series(86400.0), "counts_today": journal.counts_today(),
             "gap": {"n": len(gap), "latency": lat[-40:], "slippage_bps": slip[-40:],
                     "median_latency_sec": (lat[len(lat) // 2] if lat else None),
                     "median_slippage_bps": (slip[len(slip) // 2] if slip else None),
-                    "rows": gap[:12]},
+                    "rows": [_public_alert_row(row) for row in gap[:12]]},
             "limits": {"max_position_shares": cfg.max_position_shares, "daily_loss_limit_usd": cfg.daily_loss_limit_usd,
                        "sizing_mode": cfg.sizing_mode, "notional_per_contract_usd": cfg.notional_per_contract_usd,
                        "leverage_factor": cfg.leverage_factor, "symbol_map": cfg.symbol_map},
             "public_url": app.state.public_url or journal.get_state("public_url"), "broker_error": st.get("broker_error"),
         }
+        return _public_scrub(payload, public_secrets)
 
     # ── admin ──
     @app.get("/admin/alerts", dependencies=[Depends(admin)])

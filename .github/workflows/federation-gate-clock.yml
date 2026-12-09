@@ -1,0 +1,63 @@
+name: federation-gate-clock
+
+on:
+  workflow_dispatch:
+  schedule:
+    # A second way to restart the clock after runner loss.
+    - cron: "43 2,8,14,20 * * *"
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: federation-gate-clock-main
+  cancel-in-progress: false
+
+jobs:
+  clock:
+    if: github.ref == 'refs/heads/main' && github.repository == 'reppiks490/Icarus'
+    runs-on: ubuntu-latest
+    timeout-minutes: 260
+    steps:
+      - name: Queue the next clock before setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if timeout 35s gh workflow run federation-gate-clock.yml --repo "$GITHUB_REPOSITORY" --ref main; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check the real gate every hour during this clock window
+        id: periodic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          missed=0
+          for tick in 1 2 3 4; do
+            if ! python -m tools.federation_gate_clock; then
+              echo "::warning::Federation clock tick $tick failed. The next tick will check delivery again."
+              missed=1
+            fi
+            sleep 3600
+          done
+          exit "$missed"
+
+      - name: Space out clock recovery after a setup failure
+        if: ${{ failure() && steps.periodic.outcome == 'skipped' }}
+        run: sleep 600
