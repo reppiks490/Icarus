@@ -1,6 +1,6 @@
 # Horizon Observatory: integrated dashboard design and agent handoff
 
-**Status: implementation candidate for review.** This directory documents the owner's approved visual direction and its first integrated frontend implementation. It is not a runtime deployment or a claim that research methods now govern portfolio decisions.
+**Scope: dashboard source integration and review evidence.** This directory documents the owner's approved visual direction and its first integrated frontend implementation. It is not a runtime deployment or a claim that research methods now govern portfolio decisions.
 
 The owner asked for a substantially deeper and more beautiful Icarus UI, requested that the direction be documented on GitHub for other agents, and then explicitly asked to integrate it into the existing dashboard. The resulting design keeps portfolio observations central and connects inspection, a fixed reference, recorded associations and research navigation within the current application.
 
@@ -12,9 +12,10 @@ The owner asked for a substantially deeper and more beautiful Icarus UI, request
 | [Implementation plan](IMPLEMENTATION_PLAN.md) | Current contracts, lifecycle, evidence semantics, integration seam and six subsequent work packages. |
 | [Fixture preview](preview.html) | A standalone, synthetic-data presentation of the exact new module and its CSS. Open the downloaded HTML in a browser. It does not contact an engine. |
 | [Validation receipt](validation.json) | Exact source hashes, executed checks and remaining verification limits. |
+| [Running-dashboard adoption](RUNTIME_ADOPTION.md) | Source qualification, frontend-only update and rollback requirements for an agent with access to the owner PC. |
 | [Experience script](../../../icarus_engine/experience-ui.js) | Existing dashboard extension plus the new `ICARUS HORIZON OBSERVATORY` section. |
 | [Experience stylesheet](../../../icarus_engine/experience-ui.css) | Existing visual worlds plus the scoped Horizon styling block. |
-| [Focused regression tests](../../../tests_engine/test_horizon_experience.py) | Normalization, math, selection, reference, lifecycle and source-identity checks. |
+| [Focused regression tests](../../../tests_engine/test_workspace_horizon_experience.py) | Normalization, math, selection, reference, lifecycle and source-identity checks. |
 
 The canonical coordination identity is `chatgpt-20261209-horizon-dashboard-design`. Its session and immutable PLAN/HANDOFF records live in [icarus-owner-actions](https://github.com/reppiks490/icarus-owner-actions/tree/main/coordination). Read current reservations before extending these files.
 
@@ -112,10 +113,12 @@ Those values are illustrative. This is an observation-selection event, not an or
 
 The exact executed checks are recorded in `validation.json`; that receipt distinguishes math/state checks, source syntax, graphical preview coverage and production-browser coverage. Do not infer full deployment verification from a fixture screenshot.
 
+The integration follow-up places the Horizon contracts in the existing `workspace` Verify group through the `test_workspace_*.py` filename pattern. The original PR head passed the hosted `source-integrity`, `ui-visual-contract` and `dashboard-scroll-browser` workflows; its `tests` and `verify` failures were caused by the new file exceeding the catch-all routing budget. A follow-up also invalidates obsolete drawdown inspection intervals and emits the updated selection event when a pinned reference is cleared. Fresh exact-head CI is required after those changes.
+
 Reproduce the focused contracts without installing dependencies:
 
 ```bash
-python3 -m unittest tests_engine.test_horizon_experience -v
+python3 -m unittest tests_engine.test_workspace_horizon_experience -v
 node --check icarus_engine/experience-ui.js
 git diff --check
 ```

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>Icarus Horizon — synthetic fixture preview</title>
-<!-- Source fragments: {"css_sha256": "7cc92562b1839431723208f8428d3974fadc41ea85bf95a0a89612c3f4c5ac20", "css_source": "icarus_engine/experience-ui.css", "module_sha256": "4871fd34cf7a49faf10601461f773634d84381bc3af260146d1d6b37a135676f", "module_source": "icarus_engine/experience-ui.js"} -->
+<!-- Source fragments: {"css_sha256": "7cc92562b1839431723208f8428d3974fadc41ea85bf95a0a89612c3f4c5ac20", "css_source": "icarus_engine/experience-ui.css", "module_sha256": "1043bb8700ddbd681ea3cddadee071bf3ba72345e04266ffdaadaeb52addc2b8", "module_source": "icarus_engine/experience-ui.js"} -->
 <style>
 :root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--surface-2:#f3f2ee;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.1);--s1:#2a78d6;--s1-soft:rgba(42,120,214,.14);--s2:#eb6834;--s3:#1baf7a;--s7:#4a3aa7;--warn:#fab219;--crit:#d03b3b;--plot-accent:#106c84;--plot-warm:#925015}
 :root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#232321;--ink:#fff;--ink-2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.1);--s1:#3987e5;--s1-soft:rgba(57,135,229,.16);--s2:#d95926;--s3:#199e70;--s7:#9085e9;--plot-accent:#79e6ef;--plot-warm:#ffc681}
@@ -379,7 +379,7 @@ window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(St
   }
 
   function clearReference() {
-    state.reference = null; state.notice = 'Pinned reference cleared.'; render();
+    state.reference = null; state.notice = 'Pinned reference cleared.'; render(); notifySelection();
   }
 
   function setPane(pane) {
@@ -548,6 +548,18 @@ window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(St
       if (!state.followingLatest && state.selectedTs !== null) state.notice = 'The selected sample left the available window; following the latest sample.';
       state.selectedTs = latest?.ts ?? null; state.followingLatest = true; state.interval = null;
     }
+    if (state.interval) {
+      const interval = state.interval;
+      const endpointsUnchanged = state.samples.some(row => row.ts === interval.start && row.equity === interval.peakEquity) &&
+        state.samples.some(row => row.ts === interval.end && row.equity === interval.troughEquity);
+      const worst = drawdown(state.samples);
+      if (!endpointsUnchanged || !worst || worst.peak.ts !== interval.start || worst.trough.ts !== interval.end) {
+        state.interval = null;
+        state.notice = endpointsUnchanged ?
+          'The largest sampled percentage drawdown changed; interval cleared. Review selection retained.' :
+          'The inspected drawdown endpoints are no longer present unchanged in this snapshot; interval cleared. Review selection retained.';
+      }
+    }
     if (state.reference && !state.samples.some(row => row.ts === state.reference.ts && row.equity === state.reference.equity)) {
       state.reference = null; state.notice = 'The pinned reference is no longer present unchanged in this snapshot; reference cleared.';
     }
@@ -590,7 +602,11 @@ window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(St
       else if (action === 'latest' && state.samples.length) selectTimestamp(state.samples[state.samples.length - 1].ts, true);
       else if (action === 'drawdown') {
         const worst = drawdown(state.samples);
-        if (worst && worst.fraction < 0) { selectTimestamp(worst.trough.ts); state.interval = {start: worst.peak.ts, end: worst.trough.ts}; render(); }
+        if (worst && worst.fraction < 0) {
+          selectTimestamp(worst.trough.ts);
+          state.interval = {start: worst.peak.ts, end: worst.trough.ts, peakEquity: worst.peak.equity, troughEquity: worst.trough.equity};
+          render();
+        }
       } else if (action === 'pin') pinReference();
       else if (action === 'clear') clearReference();
       else if (action === 'pane') setPane(button.dataset.hzPane);

@@ -68,7 +68,7 @@ The following describes the client state, not a newly available server response:
 
 The numeric values above illustrate the shape only; production content must come from the host snapshot. Null epoch identity means the source did not supply it. Do not invent an epoch or use the browser's fetch time as the observation time.
 
-For observed drawdown, preserve peak-before-trough ordering. Calculate the largest sampled currency decline and its interval from the retained valid sample list, not the complete account history or discarded rows. A percentage is available only when the relevant peak is positive. For change from a pinned reference, show `selected equity − reference equity`; divide by the reference only when it is positive. Zero and negative bases must not display a misleading percentage. Label retained-series drawdown separately from change between two observations.
+For observed drawdown, preserve peak-before-trough ordering. Calculate the largest sampled percentage drawdown and its interval from the retained valid sample list, not the complete account history or discarded rows. Clear a selected drawdown interval if either endpoint disappears or is corrected, or if a different interval becomes the current retained maximum; preserve the observation cursor and explain the cleared inspection. A percentage is available only when the relevant peak is positive. For change from a pinned reference, show `selected equity − reference equity`; divide by the reference only when it is positive. Zero and negative bases must not display a misleading percentage. Label retained-series drawdown separately from change between two observations.
 
 ## 5. Independent reference and timestamp-associated fills
 

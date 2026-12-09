@@ -530,7 +530,7 @@
   }
 
   function clearReference() {
-    state.reference = null; state.notice = 'Pinned reference cleared.'; render();
+    state.reference = null; state.notice = 'Pinned reference cleared.'; render(); notifySelection();
   }
 
   function setPane(pane) {
@@ -699,6 +699,18 @@
       if (!state.followingLatest && state.selectedTs !== null) state.notice = 'The selected sample left the available window; following the latest sample.';
       state.selectedTs = latest?.ts ?? null; state.followingLatest = true; state.interval = null;
     }
+    if (state.interval) {
+      const interval = state.interval;
+      const endpointsUnchanged = state.samples.some(row => row.ts === interval.start && row.equity === interval.peakEquity) &&
+        state.samples.some(row => row.ts === interval.end && row.equity === interval.troughEquity);
+      const worst = drawdown(state.samples);
+      if (!endpointsUnchanged || !worst || worst.peak.ts !== interval.start || worst.trough.ts !== interval.end) {
+        state.interval = null;
+        state.notice = endpointsUnchanged ?
+          'The largest sampled percentage drawdown changed; interval cleared. Review selection retained.' :
+          'The inspected drawdown endpoints are no longer present unchanged in this snapshot; interval cleared. Review selection retained.';
+      }
+    }
     if (state.reference && !state.samples.some(row => row.ts === state.reference.ts && row.equity === state.reference.equity)) {
       state.reference = null; state.notice = 'The pinned reference is no longer present unchanged in this snapshot; reference cleared.';
     }
@@ -741,7 +753,11 @@
       else if (action === 'latest' && state.samples.length) selectTimestamp(state.samples[state.samples.length - 1].ts, true);
       else if (action === 'drawdown') {
         const worst = drawdown(state.samples);
-        if (worst && worst.fraction < 0) { selectTimestamp(worst.trough.ts); state.interval = {start: worst.peak.ts, end: worst.trough.ts}; render(); }
+        if (worst && worst.fraction < 0) {
+          selectTimestamp(worst.trough.ts);
+          state.interval = {start: worst.peak.ts, end: worst.trough.ts, peakEquity: worst.peak.equity, troughEquity: worst.trough.equity};
+          render();
+        }
       } else if (action === 'pin') pinReference();
       else if (action === 'clear') clearReference();
       else if (action === 'pane') setPane(button.dataset.hzPane);

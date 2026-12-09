@@ -205,6 +205,111 @@ class HorizonSelectionContracts(unittest.TestCase):
             fills: [{ts: 20, side: 'buy', qty: 1, price: 120, live: true}]};
         """ + scenario + "\n})()")
 
+    def drawdown_result(self, scenario: str):
+        # Mount the shipped module in a minimal host and invoke its real click
+        # handler. This covers interval state created by the UI, not an exposed
+        # test-only setter or a reconstruction of the drawdown implementation.
+        return self.state_result("""
+          const listeners = new Map();
+          document.addEventListener = (kind, callback) => {
+            if (!listeners.has(kind)) listeners.set(kind, []);
+            listeners.get(kind).push(callback);
+          };
+          const anchor = {classList: {add(){}},
+            insertAdjacentElement(_, section) {
+              section.isConnected = true; section.previousElementSibling = this;
+            }};
+          const chart = {closest(){ return anchor; }};
+          const view = {contains(){ return true; }};
+          document.getElementById = id => id === 'view' ? view : id === 'eqChart' ? chart : null;
+          document.createElement = () => ({setAttribute(){},
+            remove(){ this.isConnected = false; }, querySelector(){ return null; },
+            querySelectorAll(){ return []; }, contains(){ return true; }});
+          api.init();
+          const drawdownRows = [{ts: 10, equity: 100}, {ts: 20, equity: 120},
+                                {ts: 30, equity: 80}, {ts: 40, equity: 110}];
+          api.update(observation({equity_series: drawdownRows}), 'overview');
+          api.pinReference();
+          const button = {disabled: false, dataset: {hzAction: 'drawdown'}};
+          listeners.get('click')[0]({target: {closest(){ return button; }}});
+          const before = api.getState();
+        """ + scenario)
+
+    def test_drawdown_interval_clears_when_peak_leaves_without_moving_cursor(self):
+        result = self.drawdown_result("""
+          api.update(observation({equity_series: [drawdownRows[2], drawdownRows[3],
+            {ts: 50, equity: 100}]}), 'overview');
+          return {before, after: api.getState()};
+        """)
+        self.assertEqual(result["before"]["interval"], {
+            "start": 20, "end": 30, "peakEquity": 120, "troughEquity": 80,
+        })
+        self.assertIsNone(result["after"]["interval"])
+        self.assertEqual(result["after"]["selectedTs"], 30)
+        self.assertFalse(result["after"]["followingLatest"])
+        self.assertEqual(result["after"]["reference"], result["before"]["reference"])
+        self.assertIn("endpoints are no longer present unchanged", result["after"]["notice"])
+
+    def test_drawdown_interval_clears_corrected_endpoints_and_preserves_reference(self):
+        for timestamp, corrected_equity in ((20, 125), (30, 85)):
+            with self.subTest(timestamp=timestamp):
+                result = self.drawdown_result("""
+                  const corrected = drawdownRows.map(row => row.ts === """ + str(timestamp) + """ ?
+                    {...row, equity: """ + str(corrected_equity) + """} : row);
+                  api.update(observation({equity_series: corrected}), 'overview');
+                  return {before, after: api.getState()};
+                """)
+                self.assertIsNone(result["after"]["interval"])
+                self.assertEqual(result["after"]["selectedTs"], 30)
+                self.assertFalse(result["after"]["followingLatest"])
+                self.assertEqual(result["after"]["reference"], result["before"]["reference"])
+                self.assertIn("endpoints are no longer present unchanged", result["after"]["notice"])
+
+    def test_new_larger_drawdown_clears_interval_without_reselecting_its_trough(self):
+        result = self.drawdown_result("""
+          api.update(observation({equity_series: [...drawdownRows,
+            {ts: 50, equity: 150}, {ts: 60, equity: 80}]}), 'overview');
+          return {before, after: api.getState()};
+        """)
+        self.assertIsNone(result["after"]["interval"])
+        self.assertEqual(result["after"]["selectedTs"], 30)
+        self.assertFalse(result["after"]["followingLatest"])
+        self.assertEqual(result["after"]["reference"], result["before"]["reference"])
+        self.assertIn("largest sampled percentage drawdown changed", result["after"]["notice"])
+
+    def test_unchanged_maximum_retains_drawdown_interval_when_samples_arrive(self):
+        result = self.drawdown_result("""
+          api.update(observation({equity_series: [...drawdownRows,
+            {ts: 50, equity: 130}]}), 'overview');
+          return {before, after: api.getState()};
+        """)
+        self.assertEqual(result["after"]["interval"], result["before"]["interval"])
+        self.assertEqual(result["after"]["selectedTs"], 30)
+        self.assertEqual(result["after"]["reference"], result["before"]["reference"])
+
+    def test_clearing_reference_emits_updated_selection_with_null_reference(self):
+        result = self.state_result("""
+          const events = [];
+          window.CustomEvent = class {
+            constructor(type, options) { this.type = type; this.detail = options.detail; }
+          };
+          document.dispatchEvent = event => { events.push(event); return true; };
+          api.update(observation(), 'overview');
+          api.selectTimestamp(20); api.pinReference();
+          const pinned = events.at(-1), count = events.length;
+          api.clearReference();
+          return {pinned, cleared: events.at(-1), addedEvents: events.length - count,
+                  state: api.getState()};
+        """)
+        self.assertEqual(result["addedEvents"], 1)
+        self.assertEqual(result["pinned"]["detail"]["reference_ts"], 20)
+        self.assertEqual(result["cleared"]["type"], "icarus:horizon-selection")
+        self.assertIsNone(result["cleared"]["detail"]["reference_ts"])
+        self.assertEqual(result["cleared"]["detail"]["selected_ts"], 20)
+        self.assertEqual(result["cleared"]["detail"]["workspace_id"], "main")
+        self.assertEqual(result["state"]["selectedTs"], 20)
+        self.assertIsNone(result["state"]["reference"])
+
     def test_review_cursor_moves_without_redefining_pinned_reference(self):
         result = self.state_result("""
           api.update(observation(), 'overview');

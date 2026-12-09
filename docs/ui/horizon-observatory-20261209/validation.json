@@ -1,10 +1,10 @@
 {
-  "generated_at_utc": "2026-12-09T18:26:34+00:00",
-  "suite": "tests_engine.test_horizon_experience",
-  "command": "python3 -m unittest tests_engine.test_horizon_experience -v",
+  "generated_at_utc": "2026-12-09T20:49:25.136633+00:00",
+  "suite": "tests_engine.test_workspace_horizon_experience",
+  "command": "python3 -m unittest tests_engine.test_workspace_horizon_experience -v",
   "result": "passed",
-  "tests_run": 26,
-  "duration_seconds": 3.088,
+  "tests_run": 31,
+  "duration_seconds": 4.26,
   "runtimes": {
     "python": "3.12.16",
     "node": "v24.22.3"
@@ -14,9 +14,10 @@
     "result": "passed"
   },
   "source_sha256": {
-    "icarus_engine/experience-ui.js": "d92987a5e9215588ca9f53f791ca4669b2a8066dbe47d9e9f86be63c10709a80",
-    "icarus_engine/experience-ui.css": "5c4826fc23bd39c8c429c597fc9d626570f58d7297ee967e6fe900245bb622e4",
-    "tests_engine/test_horizon_experience.py": "b15ce92f2eac47fa3c074c493d32174b5f2597dbab46a76fa129be071321e5bc"
+    "icarus_engine/experience-ui.js": "a72765961a51512eeada38173177ac71cca19baa2c9f51d70cace0e66cb8e6d1",
+    "icarus_engine/experience-ui.css": "6c6cc91ed389d10ce78a27622d4341d7d9c76cff006af3bf3b29e57bda41612c",
+    "tests_engine/test_workspace_horizon_experience.py": "bc0dd319a21d9ced0a0946333de0005fe27639a358ccb4b1933b00072fb8891c",
+    "docs/ui/horizon-observatory-20261209/preview.html": "5ab533009f7caea7e189dfbc287e22481a280374cdf16e4dbc3bf5c1fec298f9"
   },
   "coverage": [
     "Strict bounded numeric observations, duplicate handling, and input preservation",
@@ -25,13 +26,15 @@
     "Review cursor and fixed reference through new observations and rolling windows",
     "Workspace, epoch, revision, uptime rollback, correction, and explicit reset invalidation",
     "Unqualified or mismatched fill source exclusion, cache revocation, and visible diagnostic state",
-    "Qualified command centre source admission"
+    "Qualified command centre source admission",
+    "Selected drawdown interval invalidation on lost/corrected endpoints or a changed retained maximum, preserving the review cursor",
+    "Reference-clear selection event includes reference_ts null"
   ],
-  "graphical_validation": "not_executed",
+  "graphical_validation": "local_not_executed; existing hosted browser/visual suites passed on initial head; dedicated Horizon native acceptance matrix pending",
   "limitations": [
     "Contracts execute the shipped appended JavaScript in Node with a minimal host stub; they do not validate pixels or accessibility interactions.",
     "Native Main chart responses without source identity remain in the native chart and are excluded from the extension fill cache.",
-    "Existing pytest-based dashboard suites were not run because pytest is unavailable in this environment."
+    "Local pytest-based dashboard suites were not run. Existing hosted dashboard suites passed on the initial head; follow-up exact-head CI is recorded separately in the PR and coordination handoff."
   ],
   "graphical_limitations": [
     "Default Playwright Chromium executable is absent; /usr/bin/chromium points to an absent binary.",
@@ -48,9 +51,54 @@
     "native_production_browser_matrix": "not run"
   },
   "final_source_sha256": {
-    "icarus_engine/experience-ui.js": "d92987a5e9215588ca9f53f791ca4669b2a8066dbe47d9e9f86be63c10709a80",
+    "icarus_engine/experience-ui.js": "a72765961a51512eeada38173177ac71cca19baa2c9f51d70cace0e66cb8e6d1",
     "icarus_engine/experience-ui.css": "6c6cc91ed389d10ce78a27622d4341d7d9c76cff006af3bf3b29e57bda41612c",
-    "tests_engine/test_horizon_experience.py": "b15ce92f2eac47fa3c074c493d32174b5f2597dbab46a76fa129be071321e5bc",
-    "docs/ui/horizon-observatory-20261209/preview.html": "48527fe59b7e940b4beed928953fe5708d2ae675b221896a59c77d870a8d20d6"
+    "tests_engine/test_workspace_horizon_experience.py": "bc0dd319a21d9ced0a0946333de0005fe27639a358ccb4b1933b00072fb8891c",
+    "docs/ui/horizon-observatory-20261209/preview.html": "5ab533009f7caea7e189dfbc287e22481a280374cdf16e4dbc3bf5c1fec298f9"
+  },
+  "initial_local_run": {
+    "generated_at_utc": "2026-12-09T18:26:34+00:00",
+    "tests_run": 26,
+    "duration_seconds": 3.088,
+    "published_head": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "note": "The initial 26-contract publication preceded the five integration regressions and workspace filename routing correction."
+  },
+  "routing_audit": {
+    "source_commit": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "source_verify_blob": "e5b7c9a21e739ecfad2c085fa8647ee329d5cf9c",
+    "input": "Complete published Git tree test path inventory with the proposed rename",
+    "core_before": 72,
+    "core_after": 71,
+    "budget": 71,
+    "new_file_owner": "workspace",
+    "routing_problems": [],
+    "budget_problem": null,
+    "test_files": 363
+  },
+  "hosted_initial_head": {
+    "commit": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "source_integrity": {
+      "result": "success",
+      "run_id": 48374622152
+    },
+    "ui_visual_contract": {
+      "result": "success",
+      "run_id": 48374622022
+    },
+    "dashboard_scroll_browser": {
+      "result": "success",
+      "run_id": 48374621968
+    },
+    "tests": {
+      "result": "failure",
+      "run_id": 48374622044,
+      "cause": "new test filename exceeded core routing budget"
+    },
+    "verify": {
+      "result": "failure",
+      "run_id": 48374622101,
+      "cause": "same routing budget; plan blocked downstream receipts"
+    },
+    "followup": "Fresh exact-head CI is required for the routing and lifecycle fixes. Prior successful workflows do not certify the new head."
   }
 }
