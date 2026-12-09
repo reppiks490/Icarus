@@ -81,7 +81,57 @@
     };
   }
 
-  const api = Object.freeze({fingerprintObservation, projectEvidenceAdmission});
+  /* Guard asynchronous owner-authenticated verdict requests against stale
+   * workspace, session, engine, cursor and logout changes. The supplied loader
+   * must itself authenticate and qualify every verdict; this is not a verifier.
+   */
+  function createEvidenceAdmissionSession(loadVerdict, onChange) {
+    if (typeof loadVerdict !== 'function' || typeof onChange !== 'function') {
+      throw new TypeError('backend verdict loader and display listener required');
+    }
+    let generation = 0;
+    let closed = false;
+    function sameObservation(actual, snapshot) {
+      return validObservation(actual) && obsFields.every(key => actual[key] === snapshot[key]);
+    }
+    function publish(value) {
+      if (!closed) onChange(value);
+      return value;
+    }
+    return Object.freeze({
+      async select(observation) {
+        if (closed) return empty('SESSION_CLOSED');
+        const mine = ++generation;
+        publish(empty('UNLINKED_OBSERVATION'));
+        if (!validObservation(observation)) return publish(empty('INVALID_OBSERVATION'));
+        const snapshot = Object.freeze({...observation});
+        let verdict;
+        try {
+          verdict = await loadVerdict(snapshot);
+        } catch (_error) {
+          if (closed || mine !== generation) return empty('STALE_REQUEST');
+          return publish(empty('UNLINKED_OBSERVATION'));
+        }
+        if (closed || mine !== generation || !sameObservation(observation, snapshot)) return empty('STALE_REQUEST');
+        const projection = await projectEvidenceAdmission(snapshot, verdict);
+        if (closed || mine !== generation || !sameObservation(observation, snapshot)) return empty('STALE_REQUEST');
+        return publish(projection);
+      },
+      invalidate() {
+        if (closed) return;
+        generation++;
+        publish(empty('UNLINKED_OBSERVATION'));
+      },
+      close() {
+        if (closed) return;
+        generation++;
+        publish(empty('UNLINKED_OBSERVATION'));
+        closed = true;
+      },
+    });
+  }
+
+  const api = Object.freeze({fingerprintObservation, projectEvidenceAdmission, createEvidenceAdmissionSession});
   root.IcarusEvidenceAdmission = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis === 'object' ? globalThis : this);
