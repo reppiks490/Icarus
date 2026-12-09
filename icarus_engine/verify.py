@@ -238,6 +238,7 @@ CHUNKS: tuple[Chunk, ...] = (
         kind="pytest",
         patterns=(
             "tests_engine/test_workspace_*.py",
+            "tests_engine/test_icarus_ii_http.py",
             "tests_engine/test_paper_workspace*.py",
         ),
     ),
@@ -271,7 +272,11 @@ CHUNKS: tuple[Chunk, ...] = (
         timeout_s=900,
         needs_install=True,
         kind="pytest",
-        patterns=("tests_engine/test_research*.py", "tests_engine/test_umbra_*.py"),
+        patterns=(
+            "tests_engine/test_research*.py",
+            "tests_engine/test_umbra_*.py",
+            "tests_engine/test_offline_blackbox_release.py",
+        ),
     ),
     Chunk(
         name="omnigenesis",

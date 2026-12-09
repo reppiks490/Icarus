@@ -1,4 +1,5 @@
 name: live-engine-federation-gate
+run-name: ${{ inputs.origin == 'gate-clock' && 'Canonical federation clock fallback' || 'live-engine-federation-gate' }}
 
 on:
   push:
@@ -39,6 +40,12 @@ on:
       - "docs/icarus/MOBILE_WINDOWS.md"
       - ".github/workflows/live-engine-federation-gate.yml"
   workflow_dispatch:
+    inputs:
+      origin:
+        description: Gate request source
+        type: choice
+        options: [manual, gate-clock]
+        default: manual
   schedule:
     - cron: "17 */6 * * *"
 

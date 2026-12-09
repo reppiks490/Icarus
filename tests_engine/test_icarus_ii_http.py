@@ -91,12 +91,21 @@ class WorkbenchHttpTest(unittest.TestCase):
 
         catalog = load_catalog()
         ref = next(row["verification_ref"] for row in catalog["builds"] if row["id"] == "B03")
-        self.report.write_text(json.dumps({
-            "observed_through": "2026-12-09T05:00:00Z",
-            "repositories": {ref["repository"]: {"coverage": "observed", "open_prs": [
-                {"number": ref["number"], "head": ref["head"], "status": "Checks passed"}
-            ]}},
-        }), encoding="utf-8")
+        def write_report(head):
+            self.report.write_text(json.dumps({
+                "observed_through": "2026-12-09T05:00:00Z",
+                "repositories": {ref["repository"]: {"coverage": "observed", "open_prs": [
+                    {"number": ref["number"], "head": head, "status": "Checks passed"}
+                ]}},
+            }), encoding="utf-8")
+
+        write_report(ref["head"])
+        viewer_status, viewer, _ = self.request(
+            "/admin/access/add", token="workbench-test-owner",
+            method="POST", body={"label": "browser-viewer"},
+        )
+        self.assertEqual(viewer_status, 201)
+        viewer_token = json.loads(viewer)["user"]["token"]
         origin = f"http://127.0.0.1:{self.server.server_port}"
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=os.environ["ICARUS_BROWSER_BINARY"])
@@ -111,9 +120,36 @@ class WorkbenchHttpTest(unittest.TestCase):
                 button = page.get_by_role("button", name="Load archived checks")
                 button.click()
                 expect(page.get_by_text("Owner access required.")).to_be_visible()
+                page.evaluate("(token) => localStorage.setItem('icarus-engine-token', token)", viewer_token)
+                with page.expect_response(lambda response: response.url.endswith("/operator-checks")) as denied:
+                    button.click()
+                self.assertEqual(denied.value.status, 403)
+                expect(page.get_by_text("Owner access required.")).to_be_visible()
+
                 page.evaluate("localStorage.setItem('icarus-engine-token', 'workbench-test-owner')")
                 button.click()
-                expect(page.get_by_text("Checks passed", exact=False)).to_be_visible()
+                passed = page.get_by_text("Checks passed", exact=False)
+                expect(passed).to_be_visible()
+
+                write_report("0" * 40)
+                button.click()
+                expect(page.get_by_text("Report references a different PR head", exact=False)).to_be_visible()
+                expect(passed).to_have_count(0)
+
+                for broken_report in (None, "{"):
+                    if broken_report is None:
+                        self.report.unlink()
+                    else:
+                        self.report.write_text(broken_report, encoding="utf-8")
+                    button.click()
+                    expect(page.get_by_text("Archived checks unavailable.")).to_be_visible()
+                    expect(page.get_by_role("heading", name="Arsenal Capability Directory")).to_be_visible()
+                    expect(passed).to_have_count(0)
+                    expect(button).to_be_enabled()
+
+                write_report(ref["head"])
+                button.click()
+                expect(passed).to_be_visible()
                 for width in (320, 390, 1280):
                     page.set_viewport_size({"width": width, "height": 844})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
