@@ -1,0 +1,587 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "repository": "reppiks490/Icarus",
+      "revision": "6bb9df78cd6dd5d153adbc89475dba5f61af7ffc"
+    },
+    {
+      "repository": "reppiks490/Icarus-engine",
+      "revision": "95d4b059624e730f298b37fcb88ada7b20160911"
+    },
+    {
+      "repository": "reppiks490/icarus-owner-actions",
+      "revision": "593625838fd793df95e00b6062d98d11436d84c8"
+    },
+    {
+      "repository": "reppiks490/divine-providence",
+      "revision": "cf2b64820a6b8f9ff8c042731bc908aacea0d40f"
+    },
+    {
+      "repository": "reppiks490/icarus-oracle-blackbox",
+      "revision": "fd54ab064ee8358714ec5b610b0bbe610aa2cf29"
+    },
+    {
+      "repository": "reppiks490/icarus-context-ledger",
+      "revision": "0feca1e0324caf32b34658b2f07be844932ab06f"
+    }
+  ],
+  "builds": [
+    {
+      "id": "B01",
+      "title": "Composition Workbench",
+      "domain": "Composition",
+      "objective": "Inspect dependencies, integration contracts and delivery state in one local dashboard.",
+      "requires": [],
+      "stage": "prototype"
+    },
+    {
+      "id": "B02",
+      "title": "Configuration Counterfactual Workbench",
+      "domain": "Composition",
+      "objective": "Compare typed workspace profiles and identify inherited values and conflicting edits.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B03",
+      "title": "Arsenal Capability Directory",
+      "domain": "Composition",
+      "objective": "Inventory and qualify the laptop Arsenal through reviewed local descriptors and fixtures.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned",
+      "dependency_note": "Desktop Commander has no connected devices."
+    },
+    {
+      "id": "B04",
+      "title": "Parallel Workspace Trace Comparator",
+      "domain": "Composition",
+      "objective": "Find the first divergence between the same fixture in two isolated paper workspaces.",
+      "requires": [
+        "B02",
+        "B15"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B05",
+      "title": "Reproduce a research release from local source",
+      "domain": "Research",
+      "objective": "Reproduce pinned Oracle and Horizon release artifacts from their source inputs.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B06",
+      "title": "Compare frozen benchmark policies with all opportunities visible",
+      "domain": "Research",
+      "objective": "Evaluate paired research cohorts with missing outcomes and observation eligibility intact.",
+      "requires": [
+        "B05"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B07",
+      "title": "Audit RIOS lineage and interrupted work offline",
+      "domain": "Research",
+      "objective": "Reconstruct the RIOS checkpoint chain and classify interruptions and outstanding reservations.",
+      "requires": [
+        "B16"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B08",
+      "title": "Export reproducible case handoffs from Atlas",
+      "domain": "Research",
+      "objective": "Export a single Atlas case and its evidence as a replayable Ledger handoff.",
+      "requires": [
+        "B05",
+        "B07"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B09",
+      "title": "Laptop evidence archive",
+      "domain": "Observability",
+      "objective": "Import and verify laptop evidence bundles by repository, run, attempt and artifact.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B10",
+      "title": "Six-repository operator report",
+      "domain": "Observability",
+      "objective": "Join dated owner, federation and repository observations into an offline operator report.",
+      "requires": [
+        "B09"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B11",
+      "title": "Phone observation summary",
+      "domain": "Observability",
+      "objective": "Present a bounded projection of the operator report on the paired phone.",
+      "requires": [
+        "B10"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B12",
+      "title": "Handoff and reproducibility pack",
+      "domain": "Observability",
+      "objective": "Reproduce the six-repository report from an offline, portable handoff.",
+      "requires": [
+        "B10",
+        "B16"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B13",
+      "title": "Cross-repository evidence lineage",
+      "domain": "Evidence",
+      "objective": "Trace reported claims to source artifacts, revisions and qualification gates.",
+      "requires": [
+        "B09"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B14",
+      "title": "Event contract compatibility workbench",
+      "domain": "Evidence",
+      "objective": "Compare federation event contracts on one immutable corpus.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B15",
+      "title": "Deterministic research replay",
+      "domain": "Evidence",
+      "objective": "Run frozen research and monitoring recipes and retain deterministic output receipts.",
+      "requires": [
+        "B14",
+        "B17"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B16",
+      "title": "Portable research evidence packages",
+      "domain": "Evidence",
+      "objective": "Export portable research evidence packages with provenance and permitted data.",
+      "requires": [
+        "B13"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B17",
+      "title": "Offline build and release kit",
+      "domain": "Runtime",
+      "objective": "Assemble a reproducible source release and an offline installation cache.",
+      "requires": [
+        "B01"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B18",
+      "title": "Laptop workload scheduler",
+      "domain": "Runtime",
+      "objective": "Admit laptop research jobs under memory, storage and restart bounds.",
+      "requires": [
+        "B17"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B19",
+      "title": "Local verification workbench",
+      "domain": "Runtime",
+      "objective": "Route Git changes to relevant checks and compare actual execution coverage.",
+      "requires": [
+        "B17"
+      ],
+      "stage": "planned"
+    },
+    {
+      "id": "B20",
+      "title": "Paper-runtime recovery rehearsal",
+      "domain": "Runtime",
+      "objective": "Rehearse snapshot and restore against an isolated paper-runtime fixture.",
+      "requires": [
+        "B17",
+        "B19"
+      ],
+      "stage": "planned"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "I01",
+      "build": "B01",
+      "route": "Core Integration Mesh → Composition Workbench",
+      "acceptance": "Displays known source and target for each catalog integration, preserving state and the authority label at the mesh revision.",
+      "stage": "planned"
+    },
+    {
+      "id": "I02",
+      "build": "B01",
+      "route": "Build dependency catalog → Dashboard prerequisite view",
+      "acceptance": "Returns direct dependencies and offers the earliest remaining prerequisite. Reject duplicate IDs, unknown edges and cycles offline.",
+      "stage": "prototype"
+    },
+    {
+      "id": "I03",
+      "build": "B01",
+      "route": "Owner Actions PR check receipts → Build state projection",
+      "acceptance": "A verification linkage targets the received PR revision. A mismatch displays pending or stale, even if an older PR head passed.",
+      "stage": "planned"
+    },
+    {
+      "id": "I04",
+      "build": "B02",
+      "route": "Workspace inheritance resolver → Profile comparison",
+      "acceptance": "Lists inherited and explicit values and typed changes. An explicit false override remains distinct from absence.",
+      "stage": "planned"
+    },
+    {
+      "id": "I05",
+      "build": "B02",
+      "route": "Core asset registry → Configuration preview",
+      "acceptance": "Resolves proposed profiles by the asset's documented defaults. Unsupported combinations receive the existing settings error.",
+      "stage": "planned"
+    },
+    {
+      "id": "I06",
+      "build": "B03",
+      "route": "Laptop Arsenal manifests → Invocation directory",
+      "acceptance": "Records exact descriptor bytes and independently resolved entrypoint identity. A dangling or uninspectable descriptor shows unavailable.",
+      "stage": "planned"
+    },
+    {
+      "id": "I07",
+      "build": "B03",
+      "route": "Reviewed fixture handler → Workspace job receipt reader",
+      "acceptance": "Runs only the reviewed local fixture handler and exposes its validated output schema and bounded result.",
+      "stage": "planned"
+    },
+    {
+      "id": "I08",
+      "build": "B04",
+      "route": "Synthetic trace fixture → Dual paper workspace adapters",
+      "acceptance": "Each adapter consumes the same immutable input and returns a stage map. Stage omission and drift have separate states.",
+      "stage": "planned"
+    },
+    {
+      "id": "I09",
+      "build": "B04",
+      "route": "First-divergence result → Workspace dashboard",
+      "acceptance": "Aligns the same inputs by identity and navigates directly to differing or absent stages. Multiple differences preserve order.",
+      "stage": "planned"
+    },
+    {
+      "id": "I10",
+      "build": "B04",
+      "route": "Digest-pinned comparison receipt → Ledger handoff",
+      "acceptance": "Records both profile identities and the divergence index. A replay with a different profile or sample digest fails the pinned comparison.",
+      "stage": "planned"
+    },
+    {
+      "id": "I11",
+      "build": "B05",
+      "route": "Oracle dashboard CLI → release comparison report",
+      "acceptance": "Store emitted byte length, digest and equality against the consumer package. Fail the comparison when one byte changes.",
+      "stage": "planned"
+    },
+    {
+      "id": "I12",
+      "build": "B05",
+      "route": "Blackbox and Horizon release receipts → parent/child manifest",
+      "acceptance": "Record both content IDs, source commits and parent relation. Reject a valid but unrelated parent while preserving the other entries.",
+      "stage": "planned"
+    },
+    {
+      "id": "I13",
+      "build": "B06",
+      "route": "Phase XXII per-date policy details → Horizon paired bounds",
+      "acceptance": "Register all 16 case-side opportunities and report bounds from paired correctness. Remove one predecessor and retain missing rows in the denominator.",
+      "stage": "planned"
+    },
+    {
+      "id": "I14",
+      "build": "B06",
+      "route": "APEX source clocks → prequential calibration cohort",
+      "acceptance": "Admit only prospectively timed synthetic examples to calibration. Require retrospective-only status for the Oracle fixture and unchanged earlier radii after a future label edit.",
+      "stage": "planned"
+    },
+    {
+      "id": "I15",
+      "build": "B06",
+      "route": "Phase XXII frozen policy set → finite-world regret table",
+      "acceptance": "Define a separate stress experiment with an explicit action-by-scenario utility matrix from declared synthetic costs. Compare all worlds manually for a two-action sample. A missing utility must cause abstention.",
+      "stage": "planned"
+    },
+    {
+      "id": "I16",
+      "build": "B07",
+      "route": "R3/R4/R5 archive chain → reconstruction manifest",
+      "acceptance": "Verify every locally present source part, overlay order and reconstructed file hashes. Independently report unavailable inputs and stop before applying unverified bytes.",
+      "stage": "planned"
+    },
+    {
+      "id": "I17",
+      "build": "B07",
+      "route": "RIOS read-only snapshot → APEX root-family report",
+      "acceptance": "Resolve selected dependencies at their recorded cutoffs. Duplicating a source under a new label must preserve the family count. Missing ancestry invalidates that branch.",
+      "stage": "planned"
+    },
+    {
+      "id": "I18",
+      "build": "B07",
+      "route": "RIOS reservation and interruption records → checkpoint recovery table",
+      "acceptance": "Show reserved resources, observed terminal state and eligibility for replay separately. An interrupted unresolved generation must stay unresolved and retain its reservation.",
+      "stage": "planned"
+    },
+    {
+      "id": "I19",
+      "build": "B08",
+      "route": "Atlas selected case and Horizon signature → portable case locator",
+      "acceptance": "Store case ID, receipt ID and family signature together. Resolve exactly against pinned input and surface parent drift after a receipt replacement.",
+      "stage": "planned"
+    },
+    {
+      "id": "I20",
+      "build": "B08",
+      "route": "Reviewer case selection and replay evidence → Ledger checkpoint draft",
+      "acceptance": "Export grade, source refs, reproduction result, limitations and next owner action. Reopen the exported artifact using a fresh session and recover the same evidence without secret or raw-data fields.",
+      "stage": "planned"
+    },
+    {
+      "id": "I21",
+      "build": "B09",
+      "route": "Divine Actions inventory artifact → B09 importer",
+      "acceptance": "Key by repo, run ID, attempt and artifact ID, verify the GitHub API digest of the ZIP before extraction. Store accepted input once. A local-only pack carries its separate source classification. Import the same fixture twice, alter one archive byte, submit an expired artifact record and interrupt publication. Assert one committed record, visible failures and clean retry.",
+      "stage": "planned"
+    },
+    {
+      "id": "I22",
+      "build": "B09",
+      "route": "Engine source record and federation bytes → B09 observations",
+      "acceptance": "Bind the full commit, repo, report path, checked time and file digest to the verdict and reasons already parsed by the Owner reader. Retain a missing or invalid source as unavailable. Replay GREEN, RED and UNKNOWN fixtures, mismatched digest, missing report and invalid observation time. Assert reported evidence and errors independently.",
+      "stage": "planned"
+    },
+    {
+      "id": "I23",
+      "build": "B09",
+      "route": "Divine Observatory run record and validation report → B09 observations",
+      "acceptance": "Retain run ID, attempt, head, conclusion, report digest and declared suite scope. Persist partial suite omissions and collector failures. Fixture with a failed run and passing subset stays partial. Two attempts on one run have separate identities. No complete-build count is inferred from a subset.",
+      "stage": "planned"
+    },
+    {
+      "id": "I24",
+      "build": "B10",
+      "route": "Owner authority record → B10 report",
+      "acceptance": "Display the producer's exact observed flag, source commit and update time separately from technical checks. An absent or invalid owner record displays unknown. Feed an all-green test inventory and owner arming false. Verify the report retains false. Remove the owner record and ensure the view displays unknown.",
+      "stage": "planned"
+    },
+    {
+      "id": "I25",
+      "build": "B10",
+      "route": "Owner six-repo issues, linked PRs and exact-head CI → B10 change view",
+      "acceptance": "Compare by repo, item number and head SHA. A missing repository yields unknown coverage for its rows. A vanished open item means left the open set until an explicit lifecycle event is read. Two snapshots with PR head replacement, re-open, same number in different repos and failed repository fetch. No stale green badge or fabricated closure survives.",
+      "stage": "planned"
+    },
+    {
+      "id": "I26",
+      "build": "B10",
+      "route": "B09 observed federation and hub evidence → B10 evidence detail",
+      "acceptance": "Join through the import ID; expose each timestamp and source. Link digest to the retained bytes. Never derive live readiness from a passing hub suite. Use the recorded RED sample with passing canonical and Engine jobs. Report both successful checks and the two delivery gaps.",
+      "stage": "planned"
+    },
+    {
+      "id": "I27",
+      "build": "B11",
+      "route": "Local B10 snapshot → Icarus cached observer snapshot",
+      "acceptance": "Select only version, observed time, coverage count, verdict, stale flag and public source references. Bound serialized size and use atomic file replacement. Old format, partial write, stale timestamp and unknown future fields cause no gateway crash or data leakage. Fixed-size response, zero outbound requests during snapshot serving.",
+      "stage": "planned"
+    },
+    {
+      "id": "I28",
+      "build": "B11",
+      "route": "Icarus cached snapshot/events → paired phone view",
+      "acceptance": "Present last observation time and verdict using the existing read-only observer. Preserve the current event cursor, authorization and revocation behavior. Browser fixture verifies reconnect, duplicate event, revoked session, narrow viewport and stale/offline labels. Physical device acceptance remains separate.",
+      "stage": "planned"
+    },
+    {
+      "id": "I29",
+      "build": "B12",
+      "route": "Context Ledger checkpoint IDs/status + B10 public references → handoff index",
+      "acceptance": "Export job ID, classification and explicit evidence reference when supplied. Exclude conversation URLs and unrelated free text. Label a visible reply without attached proof as unverified. Test a ledger entry with a private conversation reference, an inaccessible entry and one public PR-linked submission. Export contains only approved fields and retains uncertainty.",
+      "stage": "planned"
+    },
+    {
+      "id": "I30",
+      "build": "B12",
+      "route": "Archive blobs and handoff manifest → offline reproduction check",
+      "acceptance": "Bundle local verified files with byte counts and digests, versions and input order. Recompute the normalized data from frozen inputs and a fixed observation clock. Disconnect network, restore to a fresh directory and compare canonical JSON. Inspect a missing blob, changed report bytes and interrupted import. Corruption must yield a nonzero result with the exact affected item.",
+      "stage": "planned"
+    },
+    {
+      "id": "I31",
+      "build": "B13",
+      "route": "Engine provider catalog → Core bar receipt inspector",
+      "acceptance": "Join an Engine source ID to the explicit provider identity in Core's receipt and display credential, ingestion and consumption status separately from data quality. Require an explicit mapping when names differ. A fixture with active ingestion and unknown bar entitlement preserves both states.",
+      "stage": "planned"
+    },
+    {
+      "id": "I32",
+      "build": "B13",
+      "route": "Core qualification store → lineage index",
+      "acceptance": "Import each gate receipt by candidate source revision and semantic digest, then resolve its recorded evidence to entities. Two revisions of the same candidate yield separate claim histories. A revoked receipt retains its earlier observation.",
+      "stage": "planned"
+    },
+    {
+      "id": "I33",
+      "build": "B14",
+      "route": "Engine event contracts → historical compatibility report",
+      "acceptance": "Apply old/new producer-consumer pairs to the same immutable corpus and group differences by structural, attribution and ingest rule. Changing accepted sources only updates eligibility for an otherwise valid newly accepted fixture.",
+      "stage": "planned"
+    },
+    {
+      "id": "I34",
+      "build": "B14",
+      "route": "Contract findings → Ledger review queue",
+      "acceptance": "Emit a deduplicated review packet keyed by contract revision, input digest and finding code. Preserve separately the first observation and later resolution. A rerun creates zero duplicate review items; a corrected blob links to the preceding finding.",
+      "stage": "planned"
+    },
+    {
+      "id": "I35",
+      "build": "B15",
+      "route": "Blackbox frozen benchmark → offline replay",
+      "acceptance": "Register the exact Phase 22 entry point, module and CSV in a reviewed recipe. Eight fixture dates reproduce the pinned normalized digest under two process hash seeds.",
+      "stage": "planned"
+    },
+    {
+      "id": "I36",
+      "build": "B15",
+      "route": "Core JUnit execution parser → replay verdict",
+      "acceptance": "Attach actual executed-file and skip counts to each replay's code-validation stage. Use the existing parser and keep replay output comparisons independently visible. A successful process with an all-skipped fixture suite cannot receive a tested-code receipt.",
+      "stage": "planned"
+    },
+    {
+      "id": "I37",
+      "build": "B15",
+      "route": "Engine heartbeat history → deterministic monitoring replay",
+      "acceptance": "Persist a permitted, compact sample of commit metadata with observation cutoff and pin the policy. Feed the sample to the existing heartbeat collector using its read adapter. A controlled missing publication changes the largest gap; an empty or unavailable page preserves its distinct reported state.",
+      "stage": "planned"
+    },
+    {
+      "id": "I38",
+      "build": "B16",
+      "route": "Engine rights manifest → package exporter",
+      "acceptance": "Decide inclusion per asset. Export permitted summaries while retaining the necessary reference for restricted raw inputs. A fixture combining allowed metadata and a restricted payload excludes the payload and reports the resulting offline limitation.",
+      "stage": "planned"
+    },
+    {
+      "id": "I39",
+      "build": "B16",
+      "route": "Research package → Ledger checkpoint index",
+      "acceptance": "Associate the package inventory hash and verified replay status with an existing handoff identifier. Preserve continuity-only rows. A digest mismatch prevents the verified marker; a missing package leaves the checkpoint in its previous evidence state.",
+      "stage": "planned"
+    },
+    {
+      "id": "I40",
+      "build": "B13",
+      "route": "Replay differences → Core evidence graph",
+      "acceptance": "Represent two immutable result runs and their input digests as linked observations, so operators can inspect the earliest input or code divergence. Reordering object keys preserves the normalized result; altering one session input creates a new derivation linked to its original.",
+      "stage": "planned"
+    },
+    {
+      "id": "I41",
+      "build": "B17",
+      "route": "Package metadata to offline wheel cache",
+      "acceptance": "Derive core plus transitive requirements from the project, resolve for one platform, and record every wheel digest. A clean disconnected environment installs the core profile, and removing one wheel identifies the missing distribution.",
+      "stage": "planned"
+    },
+    {
+      "id": "I42",
+      "build": "B17",
+      "route": "Git revision to deterministic archive",
+      "acceptance": "Use the commit timestamp as SOURCE_DATE_EPOCH and normalize the release archive. Two independent builds of the same source and toolchain must yield identical byte hashes.",
+      "stage": "planned"
+    },
+    {
+      "id": "I43",
+      "build": "B18",
+      "route": "OS pressure signals to UMBRA admission",
+      "acceptance": "Translate readable cgroup pressure counters into queue admission events. A pressure fixture defers the next wave, and an unavailable signal selects a serial run with an explicit reason.",
+      "stage": "planned"
+    },
+    {
+      "id": "I44",
+      "build": "B18",
+      "route": "Free storage to scratch reservation",
+      "acceptance": "Reserve estimated bytes for each concurrent job under the queue lock before allocating its staging directory. Two requests that individually fit but jointly exceed available space admit only one.",
+      "stage": "planned"
+    },
+    {
+      "id": "I45",
+      "build": "B18",
+      "route": "Campaign checkpoint to retry queue",
+      "acceptance": "Key resumable work by source, scenario, seed, input digest and wave index. Kill the worker after output publication but before acknowledgement, then retry and verify that one result survives.",
+      "stage": "planned"
+    },
+    {
+      "id": "I46",
+      "build": "B19",
+      "route": "Git diff to test router",
+      "acceptance": "Convert changed source and dependency edges into an advisory list of existing chunks. A shared module change selects all known dependents, and an unknown path requests full verification.",
+      "stage": "planned"
+    },
+    {
+      "id": "I47",
+      "build": "B19",
+      "route": "JUnit evidence to local run comparison",
+      "acceptance": "Join existing routed/executed-file evidence with platform and revision metadata. A fixture with an omitted file cannot appear fully covered. Mismatched platforms display separate cohorts.",
+      "stage": "planned"
+    },
+    {
+      "id": "I48",
+      "build": "B20",
+      "route": "Verified release artifact to recovery manifest",
+      "acceptance": "Tie the runtime artifact digest and schema reader version to the snapshot manifest. Substitute another release and require an explicit compatibility result or a blocked restore.",
+      "stage": "planned"
+    },
+    {
+      "id": "I49",
+      "build": "B20",
+      "route": "SQLite journal to staged recovery image",
+      "acceptance": "Save a transactional snapshot through the online backup API. Concurrent post-snapshot writes stay in the origin, and a truncated destination fails integrity verification.",
+      "stage": "planned"
+    },
+    {
+      "id": "I50",
+      "build": "B20",
+      "route": "Restore rehearsal to operator evidence",
+      "acceptance": "Compare fixed synthetic record identities, row counts and selected state against an expected fixture, record the exact snapshot and comparison digest, and expose only the redacted rehearsal verdict. A changed fixture result fails the rehearsal.",
+      "stage": "planned"
+    }
+  ]
+}
