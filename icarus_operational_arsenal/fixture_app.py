@@ -5,6 +5,7 @@ This is an offline integration target, not an ICARUS Plant listener or trading A
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import sqlite3
 import threading
@@ -27,8 +28,10 @@ def make_fixture_server(db_path: str | Path, *, api_key: str) -> ThreadingHTTPSe
             CREATE TABLE IF NOT EXISTS uploads(project_id TEXT PRIMARY KEY, content TEXT NOT NULL,
               FOREIGN KEY(project_id) REFERENCES projects(project_id));
             CREATE TABLE IF NOT EXISTS jobs(job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, output TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS receipts(operation_id TEXT PRIMARY KEY, result_json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS receipts(operation_id TEXT PRIMARY KEY, result_json TEXT NOT NULL, request_sha256 TEXT);
         """)
+        if "request_sha256" not in {col[1] for col in con.execute("PRAGMA table_info(receipts)")}:
+            con.execute("ALTER TABLE receipts ADD COLUMN request_sha256 TEXT")
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version="HTTP/1.1"
@@ -81,18 +84,22 @@ def make_fixture_server(db_path: str | Path, *, api_key: str) -> ThreadingHTTPSe
             except (TypeError,ValueError):
                 self.send(413,{"error":"body length invalid"});return
             try:
-                data=json.loads(self.rfile.read(length).decode("utf-8"))
+                request_bytes=self.rfile.read(length)
+                data=json.loads(request_bytes.decode("utf-8"))
                 if not isinstance(data,dict):raise ValueError()
                 op=self.headers.get("Idempotency-Key","")
                 if not op or len(op)>128:raise ValueError()
             except (ValueError,UnicodeError):
                 self.send(400,{"error":"invalid request"});return
+            request_sha256=hashlib.sha256(path.encode("utf-8")+b"\0"+request_bytes).hexdigest()
             con=sqlite3.connect(db_path,timeout=10)
             try:
                 con.execute("BEGIN IMMEDIATE")
-                prior=con.execute("SELECT result_json FROM receipts WHERE operation_id=?",(op,)).fetchone()
+                prior=con.execute("SELECT result_json,request_sha256 FROM receipts WHERE operation_id=?",(op,)).fetchone()
                 if prior:
                     con.commit()
+                    if prior[1] != request_sha256:
+                        self.send(409,{"error":"conflicting operation identity"});return
                     self.send(200,json.loads(prior[0]));return
                 if path=="/v1/projects":
                     name=data.get("name")
@@ -123,7 +130,7 @@ def make_fixture_server(db_path: str | Path, *, api_key: str) -> ThreadingHTTPSe
                 else:
                     con.rollback()
                     self.send(404,{"error":"route not found"});return
-                con.execute("INSERT INTO receipts VALUES(?,?)",(op,json.dumps(result,sort_keys=True)))
+                con.execute("INSERT INTO receipts(operation_id,result_json,request_sha256) VALUES(?,?,?)",(op,json.dumps(result,sort_keys=True),request_sha256))
                 con.commit()
                 self.send(200,result)
             except ValueError as exc:

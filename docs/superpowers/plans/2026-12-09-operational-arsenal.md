@@ -69,16 +69,40 @@
 
 ## Verification evidence (local isolated package)
 
-- `python3 -m pytest -q tests_operational_arsenal` — **20 passed**, 6.45 seconds (December 9, 2026).
+- `python3 -m pytest -q tests_operational_arsenal` — **43 passed**, new full-suite run (December 9, 2026).
 - `node --check` for each packaged extension JavaScript — exit 0.
 - `python3 -m compileall -q icarus_operational_arsenal` — exit 0.
 - `python3 -m icarus_operational_arsenal demo --state-dir /mnt/data/icarus-arsenal-demo` — exit 0; stale adapter fails as expected, repaired adapter returns `ICARUS ALPHA` and `ICARUS BRAVO`, registered skill state qualified.
 - One local author self-review; **no independent code-review agent**, canonical full-suite test or installed owner-browser test is claimed.
 
+## Task 5: Bounded decision protocol, gateway binding and adapter compiler
+
+**Files:** `icarus_operational_arsenal/agent_loop.py`, `model_client.py`, `gateway_bridge.py`, `toolsmith.py`, updated `__main__.py` and tests `test_agent_loop.py`, `test_agent_demo.py`, `test_gateway_bridge.py`, `test_toolsmith.py`, `test_security_regressions.py`, `test_model_adapter.py`.
+
+**Interfaces:** `OperationalAgent(runner).run(mission_id, objective, model)`, `CommandGatewayClient(base_url, token)`, `OperationalWorkBridge(author, worker, runner).run(...)`, `compile_openapi_adapter(document, adapter_id)`, `publish_candidate_manifest(manifest, path)`.
+
+- [x] Test permission refusals, impossible completion, bounded decision rounds and executed fixture application; verify missing-module failures before implementation.
+- [x] Implement a tool-calling agent decision protocol with a deterministic test backend; no provider calls or arbitrary shell.
+- [x] Test canonical work-creation/transition shape against a local authenticated mock gateway; implement a loopback-only client and bridge without extending existing Icarus research authority.
+- [x] Test restricted OpenAPI adapter generation, duplicate operation rejection and immutable candidate publication; implement a declarative compiler and execute its output on a real owned fixture app.
+- [x] Run full isolated suite and security regressions (ambient-proxy removal and conflicting idempotency keys): **43 passed**.
+- [ ] Connect the gateway adapter and a real model provider (transport mock is tested) on a qualified Icarus development checkout; review and verify independently before merge.
+
 ## Next engineering implementation order
 
 1. Authenticated operation issuer and persisted grants; non-forgeable worker identity and resource scope.
-2. Canonical development-gateway binding using existing work/transition IDs and a private development DB.
-3. Model-client tool-calling loop with bounded reasoning and a reviewed adapter generation worker.
+2. Exercise the existing command-gateway binding on a real qualified development gateway with a private development DB (currently tested only against a contract mock).
+3. Connect a model provider to the existing bounded decision loop; extend the OpenAPI compiler with reviewed code-worker adapter generation.
 4. Production-grade browser resource lease fencing, native host registration, manifest/extension identity verification and Chromium end-to-end run.
 5. Target-specific live application adapter qualification; CI wiring and owner-approved rollout, no implicit production authorization.
+
+## Task 6: Explicit CLI entry points for the new agent and adapter builder
+
+**Files:** Modify `icarus_operational_arsenal/__main__.py`, `README.md`; test `tests_operational_arsenal/test_cli_extended.py`.
+
+**Interfaces:** `main(["agent-demo","--state-dir",...])`, `main(["compile-adapter","--spec",...,"--adapter-id",...,"--output",...])`.
+
+- [x] Write tests demonstrating CLI agent execution and materialized OpenAPI candidate; observe argparse missing-command failure before implementing.
+- [x] Expose both commands without altering the existing deterministic `demo` path.
+- [x] Verify both CLI tests, then all 43 isolated tests and Python/JS syntax checks.
+- [ ] Wire an actual permissioned Icarus development worker and a real model or application connection; no live deployment implied by the scripted demo.

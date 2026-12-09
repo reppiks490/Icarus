@@ -52,7 +52,7 @@ class HttpApplicationAdapter:
         self.api_key=api_key
         self.manifest=dict(manifest)
         self.name=manifest["adapter_id"]+"@"+version
-        self.opener=urllib.request.build_opener(NoRedirect())
+        self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
     def _route(self, capability:str,args:Mapping[str,Any])->tuple[str,str]:
         op=self.manifest["operations"].get(capability)

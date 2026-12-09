@@ -21,9 +21,15 @@ The stdlib fixture is a running loopback HTTP application backed by SQLite. With
 
 A separate browser queue enforces explicit origins, verbs, grants and idempotency. Its native host implements Chrome's little-endian length-prefixed messaging protocol. A Manifest V3 extension contains a popup to explicitly bind the current tab, a background service worker, and fixed DOM commands. The DOM actions are exercised by a real Chromium Playwright browser test; the native transport is tested using framed messages and SQLite; **a real installed Chrome native host was not exercised**.
 
+### Added operational building blocks (second phase)
+
+`model_client.py` provides a loopback-only OpenAI-compatible model-decision transport (tested against a local scripted HTTP mock, not live inference). `agent_loop.py` provides a bounded typed decision loop with only `run_workflow` and verified `finish` actions. A deterministic model substitute drives a real owned application; the target model provider is **not connected**. `gateway_bridge.py` implements requester/worker identities and the canonical `/v1/work` delegation/transition shape using loopback authenticated HTTP; tests use a **mock of the gateway's protocol**, not a running owner or development Icarus gateway. `toolsmith.py` compiles restricted OpenAPI operations into versioned, non-overwritable manifest files, then a generated manifest runs successfully as an executable fixture adapter. No arbitrary code generation or external installation is implied.
+
+Additional regression tests reject ambient HTTP proxies on both the application and gateway clients and prevent an idempotency key from silently creating a different effect when request material changes.
+
 ## Fresh verification record
 
-- `python3 -m pytest -q tests_operational_arsenal`: **20 passed** on isolated Python 3.13 environment.
+- `python3 -m pytest -q tests_operational_arsenal`: **43 passed** on isolated Python 3.13 environment (second-phase complete isolated suite).
 - `python3 -m compileall -q icarus_operational_arsenal`: exit 0.
 - `node --check icarus_operational_arsenal/browser_extension/*.js` (iterated): exit 0.
 - CLI demonstration (synthetic owned local app): output shows `first_attempt=expected_failure`, `first_output=ICARUS ALPHA`, `second_output=ICARUS BRAVO`, `qualification_state=qualified`; no network beyond localhost.
@@ -31,25 +37,25 @@ A separate browser queue enforces explicit origins, verbs, grants and idempotenc
 
 ## Explicitly NOT implemented or claimed
 
-- Native canonical Icarus gateway worker integration or live owner machine state.
+- Live native canonical Icarus gateway worker integration or live owner machine state. An authenticated command-gateway **client and protocol fixture** exist, but live integration is unverified.
 - Real browser extension OS registration, full end-to-end installed native host qualification or mobile deployment.
-- Any LLM planner, adapter synthesis agent, automated code writer, external tool provider, or production account access. The programmable workflow implementation is deterministic; generated workflow qualification is demonstrated, but tool-code generation remains planned.
+- A *connected* LLM/model provider, unrestricted code-writing agent, external application/tool provider, or production account access. A bounded agent **protocol** is implemented and tested with a scripted backend. A declarative OpenAPI adapter **compiler** is implemented and tested against a local fixture; synthesis of unrestricted application integrations remains planned.
 - A trusted network-facing grant issuer, identity attestation, signed operation receipts, cross-process lease fencing, concurrent browser session isolation, or recovery of orphaned native-host leases.
 - Real provider recovery, broker authorization, order execution, license/entitlement changes, or production deployment.
 - Running the entire canonical Icarus test suite, since this workspace did not have the full repository checkout; only the isolated new package was tested.
 
 ## Security and operational decisions
 
-The fixture adapter only permits loopback HTTP and refuses redirects. The native extension uses `activeTab` and an explicit tab-binding gesture; it dispatches only packaged fixed verbs, no runtime `eval`. The native queue must stay in owner-controlled filesystem storage, not a network-exposed shared directory. Grant objects are trusted local development inputs; do not expose their constructor or SQLite queue through an untrusted API. A new server-side grant issuer is a hard prerequisite for third-party or unattended use. Recorded work never changes execution authority for trading: `execution_authorized=false`, `production_decision_authorized=false`.
+The fixture and gateway adapters only permit loopback HTTP, disable ambient proxies and refuse redirects. Fixture mutation receipts bind their idempotency keys to the request material. The native extension uses `activeTab` and an explicit tab-binding gesture; it dispatches only packaged fixed verbs, no runtime `eval`. The native queue must stay in owner-controlled filesystem storage, not a network-exposed shared directory. Grant objects are trusted local development inputs; do not expose their constructor or SQLite queue through an untrusted API. A new server-side grant issuer is a hard prerequisite for third-party or unattended use. Recorded work never changes execution authority for trading: `execution_authorized=false`, `production_decision_authorized=false`.
 
 This branch is draft-only. Do not merge or deploy merely because the isolated tests pass. Use owner-actions live reservation/claim before touching `icarus_engine/server.py`, `dashboard.html` or any other shared surface; those paths have active concurrent work. No owner PC restart or broker arming was performed.
 
 ## First actions for the next agent
 
 1. Inspect `coordination/START_HERE.md`, `coordination/ACTIVE.md`, `coordination/collisions.json`, and this handoff. Record new or cooperative session/claim if continuing another chat.
-2. Fetch the exact PR head and inspect all package files; rerun the 20 isolated tests and the CLI demo. Check GitHub Actions on the exact head rather than extrapolating local results.
+2. Fetch the exact PR head and inspect all package files; rerun the 43 isolated tests and the CLI demo. Check GitHub Actions on the exact head rather than extrapolating local results.
 3. Add a trusted operation grant issuer attached to authenticated work items. Make a real development-gateway work item invoke the fixture workflow and return the result under the same work ID.
-4. Add a configured tool-calling model adapter and a builder worker that produces a candidate adapter under an isolated worktree, with tests/review before registration.
+4. Connect a permitted model provider to the bounded decision backend; expand the existing OpenAPI toolsmith into a reviewed adapter builder using isolated source worktrees. Require valid results and independent review before registration.
 5. Implement per-resource browser leases, safe reconnect and pending-action reconciliation. Register the native-messaging host on an authorized development machine and validate the Chrome extension through real native messages, not only injected DOM tests.
 6. Implement the first account-independent real application integration in a development context, then measure verified task completion end-to-end. Never infer real provider access from an Arsenal catalogue record.
 
@@ -62,3 +68,12 @@ Scope forgery through an untrusted grant constructor; simultaneous native hosts 
 The controlling source architecture is `intelligence_gateway.py`, `intelligence_coordination.py`, `intelligence_delivery.py`, `intelligence_orchestration.py`, `intelligence_collaboration.py`, and ASCENDANCY's capability orchestrator documentation in `reppiks490/Icarus`. The owner's historical Arsenal invocation list describes candidate tools and connectors; it does not give this runtime access by name alone.
 
 **Handoff state:** isolated operational prototype verified; GitHub review and full-system integration are separate qualification gates. Await owner-authorized integration scope and independent review before any production use.
+
+## Latest additive phase — CLI operation and qualification (December 9, 2026)
+
+- `python -m icarus_operational_arsenal agent-demo --state-dir <dir>` executes a scripted agent decision through the actual local fixture and returns a verified `AGENT BUILT` result. This is not an external AI provider call.
+- `python -m icarus_operational_arsenal compile-adapter --spec <local OpenAPI JSON> --adapter-id <id> --output <manifest.json>` compiles strict `GET`/`POST` operation definitions into a *candidate* tool. The command deliberately does not contact the declared service, grant authority, or qualify the resulting adapter. It rejects undeclared servers and unsupported methods.
+- The separate `LocalChatCompletionsBackend` transport has been exercised against an owned local HTTP mock implementing the chat-completions response contract; no live model installation has been verified.
+- Local verification for this phase: `python3 -m pytest -q tests_operational_arsenal` passed **43** tests, including Chrome DOM action behavior and authenticated gateway contract fixture. `python3 -m compileall -q icarus_operational_arsenal` and JavaScript syntax checks passed.
+
+These tasks are complete **only in the owned development test environment**; owner runtime adoption, browser native host installation, trusted grant issuance and real provider/model account binding remain unverified.

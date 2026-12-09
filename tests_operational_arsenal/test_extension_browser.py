@@ -1,12 +1,21 @@
 """Real Chromium DOM behavior test of packaged extension action code."""
 from pathlib import Path
+import shutil
+import pytest
 from playwright.sync_api import sync_playwright
 
 
 def test_packaged_dom_actions_fill_click_verify_and_refuse_password():
     path=Path(__file__).resolve().parents[1]/'icarus_operational_arsenal'/'browser_extension'/'dom-actions.js'
     with sync_playwright() as p:
-        browser=p.chromium.launch(headless=True,executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+        system_binary = shutil.which('chromium') or shutil.which('chromium-browser')
+        bundled_binary = Path(p.chromium.executable_path)
+        if system_binary:
+            browser=p.chromium.launch(headless=True, executable_path=system_binary, args=['--no-sandbox'])
+        elif bundled_binary.exists():
+            browser=p.chromium.launch(headless=True, args=['--no-sandbox'])
+        else:
+            pytest.skip('Neither system Chromium nor Playwright Chromium is installed')
         page=browser.new_page()
         page.set_content('<input id="name"><input id="secret" type="password" value="do-not-expose"><button id="save" onclick="document.querySelector(\'#out\').textContent = document.querySelector(\'#name\').value">save</button><div id="out"></div>')
         page.evaluate('''() => {window.chrome={runtime:{onMessage:{addListener:(fn)=>{window.__icarusReceive=fn}}}}}''')
