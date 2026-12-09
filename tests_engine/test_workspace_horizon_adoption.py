@@ -171,7 +171,10 @@ class AdoptionTests(unittest.TestCase):
         outside = Path(self.tmp.name) / "elsewhere.js"
         outside.write_bytes(OLD["experience-ui.js"])
         (self.package / "experience-ui.js").unlink()
-        (self.package / "experience-ui.js").symlink_to(outside)
+        try:
+            (self.package / "experience-ui.js").symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation not permitted on this runner")
         with self.assertRaisesRegex(adopter.Blocked, "non-symlinked"):
             adopter.adopt(self.source, self.package, self.probe, True)
         self.assertEqual(outside.read_bytes(), OLD["experience-ui.js"])
@@ -181,6 +184,45 @@ class AdoptionTests(unittest.TestCase):
         with self.assertRaisesRegex(adopter.Blocked, "navigation routes"):
             adopter.adopt(self.source, self.package, self.probe, True)
         self.assertEqual(self.disk(), OLD)
+
+    def test_receipt_finalization_failure_restores_originals(self):
+        original_write = adopter.write_receipt
+        failures = []
+
+        def fail_final_receipt(path, record):
+            if record["state"] == "applied" and not failures:
+                failures.append("injected")
+                raise OSError("simulated receipt disk full")
+            return original_write(path, record)
+
+        with patch.object(adopter, "write_receipt", side_effect=fail_final_receipt):
+            with self.assertRaisesRegex(adopter.Blocked, "rolled-back"):
+                adopter.adopt(self.source, self.package, self.probe, True)
+        self.assertEqual(failures, ["injected"])
+        self.assertEqual(self.disk(), OLD)
+        self.probe.verify(OLD)
+
+    def test_restore_validation_failure_recovers_installed_version(self):
+        result = adopter.adopt(self.source, self.package, self.probe, True)
+        receipt_path = Path(result["receipt"])
+
+        class FailAfterRestoreProbe:
+            def verify(inner, files):
+                if files == OLD:
+                    raise adopter.Blocked("injected restore served-byte failure")
+                self.probe.verify(files)
+
+        with self.assertRaisesRegex(adopter.Blocked, "restore verification failed"):
+            adopter.restore(receipt_path, self.package, FailAfterRestoreProbe())
+        self.assertEqual(self.disk(), NEW)
+        self.probe.verify(NEW)
+        self.assertEqual(__import__("json").loads(receipt_path.read_text())["state"], "applied")
+
+    @unittest.skipUnless((SCRIPT.parent.parent / "icarus_engine" / "experience-ui.js").is_file(),
+                         "reviewed Icarus asset fixture unavailable in isolated contributor workspace")
+    def test_reviewed_source_assets_equal_pinned_hashes(self):
+        files = adopter.source_bytes(SCRIPT.parent.parent)
+        adopter.check_source(files)
 
 
 if __name__ == "__main__":
