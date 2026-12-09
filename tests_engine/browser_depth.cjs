@@ -435,10 +435,22 @@ assert.equal(await page.locator('.world-pointer-lens').isVisible(),false);
 assert.ok(Number(await page.locator('.world-depth-frame').evaluate(el=>getComputedStyle(el).opacity))>0);
 assert.equal((await page.locator('[data-world-mobile-view]').textContent()).trim(),'OVERVIEW');
 assert.match((await page.locator('[data-world-mobile-index]').textContent()).trim(),/^\d{2}\/\d{2}$/);
-await page.evaluate(()=>document.querySelector('[data-v="system"]')?.click());
+const mobileShiftObserved=await page.evaluate(()=>new Promise(resolve=>{
+ const frame=document.querySelector('.world-depth-frame');
+ const tab=document.querySelector('[data-v="system"]');
+ const finish=observed=>{clearTimeout(deadline);observer.disconnect();resolve(observed);};
+ const observer=new MutationObserver(records=>{
+  if(document.documentElement.dataset.worldView==='system' &&
+     (frame.classList.contains('world-view-shift') ||
+      records.some(record=>record.oldValue?.split(/\s+/).includes('world-view-shift')))) finish(true);
+ });
+ const deadline=setTimeout(()=>finish(false),3000);
+ observer.observe(frame,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+ tab.click();
+}));
+assert.equal(mobileShiftObserved,true,'The mobile system view must start its transition');
 await page.waitForFunction(()=>document.documentElement.dataset.worldView==='system');
 assert.equal((await page.locator('[data-world-mobile-view]').textContent()).trim(),'SYSTEM');
-await page.waitForFunction(()=>document.querySelector('.world-depth-frame')?.classList.contains('world-view-shift'),null,{timeout:1000});
 await page.evaluate(()=>document.querySelector('[data-v="overview"]')?.click());await page.waitForFunction(()=>document.documentElement.dataset.worldView==='overview');
 assert.equal(await page.locator('.world-depth-rail').first().isVisible(),false);
 assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
