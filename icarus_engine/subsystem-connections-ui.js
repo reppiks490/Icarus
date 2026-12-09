@@ -30,7 +30,7 @@
       #subsystem-connections[data-state=DEGRADED] #subsystem-state{color:var(--warn,#f5cf81)}
       #subsystem-connections ul{padding-left:20px;margin:8px 0}#subsystem-connections li{margin:8px 0}
       #subsystem-connections .subsystem-meta{font-size:12px;font-variant-numeric:tabular-nums}
-    </style><div class="subsystem-top"><h2 id="subsystem-title"></h2><button type="button" id="subsystem-refresh">Refresh subsystem status</button></div>
+    </style><div class="subsystem-top"><h2 id="subsystem-title"></h2><a href="/icarus-ii?from=${id}">Icarus II workbench</a><button type="button" id="subsystem-refresh">Refresh subsystem status</button></div>
     <p id="subsystem-state" role="status" aria-live="polite">STARTING · Waiting for a native observation.</p>
     <p id="subsystem-observed" class="subsystem-meta">Observation time and capture age unknown.</p>
     <div class="subsystem-pair"><article><h3>NEXUS · source-health observations</h3><p id="subsystem-nexus">Unavailable</p><p id="subsystem-slo"></p></article>
