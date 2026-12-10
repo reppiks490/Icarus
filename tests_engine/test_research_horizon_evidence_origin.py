@@ -19,7 +19,7 @@ EXPERIENCE = ROOT / 'icarus_engine' / 'experience-ui.js'
 
 @pytest.mark.skipif(NODE is None, reason='Optional Node.js is unavailable')
 def test_native_horizon_source_qualification_node_contract():
-    result = subprocess.run([NODE, '--test', str(JS_TEST)], cwd=ROOT,
+    result = subprocess.run([NODE, '--test', '--test-reporter=tap', str(JS_TEST)], cwd=ROOT,
                             text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
     assert '# fail 0' in result.stdout
