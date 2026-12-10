@@ -72,7 +72,19 @@ def _run(worker, candidate):
     return worker.run_candidate(candidate["candidate_id"])
 
 
-def test_executes_actual_bound_mechanism_and_records_scoped_scientific_receipt(tmp_path):
+@pytest.mark.parametrize("cpu_clock", ["native", "same_tick"])
+def test_executes_actual_bound_mechanism_and_records_scoped_scientific_receipt(
+    tmp_path, monkeypatch, cpu_clock,
+):
+    if cpu_clock == "same_tick":
+        real_run = subprocess.run
+        def run_with_equal_cpu_ticks(command, **kwargs):
+            assert command == [sys.executable, "-s", "-E", "-m", "icarus_engine.ascendancy.aura_worker"]
+            # Keep the real child, computation and receipt path; control only its CPU clock.
+            bootstrap = ("import runpy, time; time.process_time = lambda: 12.5; "
+                         "runpy.run_module('icarus_engine.ascendancy.aura_worker', run_name='__main__')")
+            return real_run([sys.executable, "-s", "-E", "-c", bootstrap], **kwargs)
+        monkeypatch.setattr(subprocess, "run", run_with_equal_cpu_ticks)
     worker, cascade, candidate, _, _ = _setup(tmp_path)
     result = _run(worker, candidate)
     run = result["run"]
@@ -96,7 +108,10 @@ def test_executes_actual_bound_mechanism_and_records_scoped_scientific_receipt(t
     assert run["metrics"]["decision_group_count"] == 8
     assert run["metrics"]["timing_witness"]["execution_authorized"] is False
     assert run["resource_usage"]["wall_seconds"] > 0
-    assert run["worker_resources"]["cpu_seconds"] > 0
+    if cpu_clock == "same_tick":
+        assert run["worker_resources"]["cpu_seconds"] == 0.0
+    # A short run can begin and end on the same process-accounting tick.
+    assert run["worker_resources"]["cpu_seconds"] >= 0
     assert run["artifact_bytes"] > 0
     assert len(run["metrics"]["computed_scores_sha256"]) == 64
     assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "LOW_FIDELITY_REPLAY"
