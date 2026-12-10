@@ -48,11 +48,13 @@ function nativeSnapshot(observedAt, overrides={}) {
   };
 }
 
-function mainCard(html) {
-  const card = html.match(/<article[^>]*data-plane="main"[^>]*>.*?<\/article>/s);
-  assert.ok(card, 'Main subsystem card is rendered');
+function cardFor(html, name) {
+  const card = html.match(new RegExp('<article[^>]*data-plane="' + name + '"[^>]*>.*?</article>', 's'));
+  assert.ok(card, name + ' card is rendered');
   return card[0];
 }
+
+const mainCard = html => cardFor(html,'main');
 
 test('renders separate evidence planes and discloses the structural boundary', () => {
   const {api} = loadObservatory();
@@ -62,7 +64,7 @@ test('renders separate evidence planes and discloses the structural boundary', (
     audit: plane({repository:'reppiks490/Icarus',status:'green',recorded_at:'2026-12-10T00:00:00Z',main:{sha:'def456',linux:'success',windows:'success'},summary:{current_head_failures:0},checks:[]})
   }, Date.parse('2026-12-10T00:00:20Z'));
 
-  for (const name of ['runtime','main','audit','structure']) {
+  for (const name of ['runtime','main','audit','structure','sentinel','cl-delivery']) {
     assert.ok(html.includes('data-plane="' + name + '"'), 'plane ' + name + ' is rendered separately');
   }
   assert.ok(html.includes('RESPONDING · NOT WARM'));
@@ -159,14 +161,63 @@ test('the navigation and live snapshot are restricted to Main', () => {
   assert.match(html, /Main federation evidence view is available from the Main dashboard/);
 });
 
-test('mount reads only the three existing evidence routes and disposes its timer', async () => {
+test('keeps historical verdict, pinned identities and panel time separate', () => {
+  const {api} = loadObservatory();
+  const checked = '2026-12-09T22:42:00+00:00';
+  const sampled = '2026-12-10T00:00:00.000Z';
+  const generated = '2026-12-09T22:41:00+00:00';
+  const producer = 'a'.repeat(40);
+  const html = api.render({engine:plane({
+    status:'AVAILABLE', producer_commit:producer, sentinel_sha256:'b'.repeat(64),
+    sentinel_generated_at_utc:generated,
+    sentinel_counts:{OK:31,STALE:40,FAILING:4,INVALID:-1,UNDEFINED:null},
+    recorded_cl_delivery:{
+      status:'RECORDED', verdict:'RED', producer_commit:producer, checked_at_utc:checked,
+      sha256:'c'.repeat(64), reasons:['Gap above limit', '<img src=x onerror=alert(1)>']
+    }
+  },sampled)},Date.parse(sampled));
+  const sentinel = cardFor(html,'sentinel');
+  const cl = cardFor(html,'cl-delivery');
+  assert.match(sentinel, /data-freshness="recorded" data-verdict="">RECORDED/);
+  assert.match(sentinel, /<dt>STALE<\/dt><dd>40<\/dd>/);
+  assert.doesNotMatch(sentinel, /INVALID|UNDEFINED/);
+  assert.ok(sentinel.includes(producer) && sentinel.includes('b'.repeat(64)));
+  assert.ok(sentinel.includes('<time datetime="' + generated + '">' + generated + '</time>'));
+  assert.ok(cl.includes('data-verdict="RED">RECORDED RED'));
+  assert.ok(cl.includes('<b>Panel observed:</b> ' + new Date(sampled).toLocaleString()));
+  assert.ok(cl.includes('<time datetime="' + checked + '">' + checked + '</time>'));
+  assert.ok(cl.includes(producer) && cl.includes('c'.repeat(64)));
+  assert.ok(cl.includes('<li>Gap above limit</li><li>&lt;img'));
+  assert.doesNotMatch(cl, /<img src=x/);
+});
+
+test('keeps an invalid CL report separate from the pinned Sentinel observation', () => {
+  const {api} = loadObservatory();
+  const html = api.render({engine:plane({
+    status:'AVAILABLE', sentinel_counts:{OK:0},
+    recorded_cl_delivery:{status:'INVALID',reason:'REPORT_TIME_INVALID',verdict:'GREEN',reasons:['stale content']}
+  })});
+  assert.match(cardFor(html,'sentinel'), /<dt>OK<\/dt><dd>0<\/dd>/);
+  assert.match(cardFor(html,'sentinel'), /<b>Source checked:<\/b> Not supplied/);
+  const cl = cardFor(html,'cl-delivery');
+  assert.match(cl, /data-freshness="unavailable" data-verdict="">INVALID/);
+  assert.match(cl, /REPORT_TIME_INVALID/);
+  assert.doesNotMatch(cl, /GREEN|stale content/);
+  const blocked = api.render({engine:plane({status:'BLOCKED',reason:'ENGINE_EVIDENCE_VALIDATION_FAILED'})});
+  for (const name of ['sentinel','cl-delivery']) {
+    assert.match(cardFor(blocked,name), /data-freshness="unavailable" data-verdict="">BLOCKED/);
+  }
+});
+
+test('mount reads only the four evidence routes and disposes its timer', async () => {
   const {api,timers} = loadObservatory();
   const calls = [];
   const now = new Date().toISOString();
   const payloads = {
     '/healthz': {ok:true,warm:true,assets:['NQ']},
     '/api/subsystem-connections': nativeSnapshot(now, {capture_age_seconds:2}),
-    '/api/system/audit': {repository:'reppiks490/Icarus',status:'green',recorded_at:now,main:{sha:'abcdef',linux:'success',windows:'success'},summary:{current_head_failures:0},checks:[]}
+    '/api/system/audit': {repository:'reppiks490/Icarus',status:'green',recorded_at:now,main:{sha:'abcdef',linux:'success',windows:'success'},summary:{current_head_failures:0},checks:[]},
+    '/api/federation/engine-evidence': {status:'UNAVAILABLE',reason:'ENGINE_EVIDENCE_CHECKOUT_NOT_CONFIGURED'}
   };
   const target = {
     innerHTML: '',
@@ -187,12 +238,13 @@ test('mount reads only the three existing evidence routes and disposes its timer
   mounted.dispose();
 
   const allowed = new Set(Object.keys(payloads));
-  assert.ok(calls.length >= 3);
+  assert.deepEqual(new Set(calls.map(call => call.route)), allowed);
   assert.ok(calls.every(call => allowed.has(call.route)), 'no unregistered or mutating route is called');
   assert.ok(calls.every(call => call.options.cache === 'no-store'));
   assert.ok(calls.every(call => !call.options.method || call.options.method === 'GET'));
   assert.deepEqual(Array.from(timers), []);
   assert.equal(target.attributes['aria-busy'],'false');
   assert.ok(target.innerHTML.includes('data-plane="structure"'));
+  assert.ok(cardFor(target.innerHTML,'sentinel').includes('ENGINE_EVIDENCE_CHECKOUT_NOT_CONFIGURED'));
   assert.doesNotMatch(target.innerHTML, /data-fo-(?:arm|execute|restart|deploy)/i);
 });

@@ -181,13 +181,19 @@ pre.cli { background:var(--surface-2); border:1px solid var(--ring); border-radi
 .fo-state[data-freshness="stale"] { color:var(--warn); border-color:color-mix(in srgb,var(--warn) 55%,var(--ring)); background:color-mix(in srgb,var(--warn) 9%,var(--surface)); }
 .fo-state[data-freshness="unavailable"] { color:var(--crit); border-color:color-mix(in srgb,var(--crit) 55%,var(--ring)); background:color-mix(in srgb,var(--crit) 8%,var(--surface)); }
 .fo-state[data-freshness="observed"] { color:var(--s1); border-color:color-mix(in srgb,var(--s1) 38%,var(--ring)); }
+.fo-state[data-freshness="recorded"] { color:var(--ink-2); border-color:color-mix(in srgb,var(--s1) 38%,var(--ring)); }
+.fo-state[data-freshness="recorded"][data-verdict="RED"] { color:color-mix(in srgb,var(--crit) 66%,var(--ink)); border-color:color-mix(in srgb,var(--crit) 55%,var(--ring)); background:color-mix(in srgb,var(--crit) 8%,var(--surface)); }
 .fo-description { min-height:40px; margin:12px 0 14px; color:var(--ink-2); font-size:12px; line-height:1.55; }
 .fo-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; }
 .fo-metric { min-width:0; padding:10px 11px; border:1px solid var(--grid); border-radius:10px; background:color-mix(in srgb,var(--surface-2) 72%,transparent); }
 .fo-metric dt { margin:0 0 5px; color:var(--muted); font:600 9px/1.35 ui-monospace,Consolas,monospace; letter-spacing:.07em; text-transform:uppercase; }
 .fo-metric dd { margin:0; color:var(--ink); font:600 12px/1.45 ui-monospace,Consolas,monospace; overflow-wrap:anywhere; }
-.fo-times { display:grid; gap:5px; margin-top:12px; padding-top:10px; border-top:1px solid var(--grid); color:var(--muted); font:10px/1.45 ui-monospace,Consolas,monospace; }
+.fo-card[data-plane="sentinel"] .fo-metrics { grid-template-columns:repeat(auto-fit,minmax(77px,1fr)); }
+.fo-card[data-plane="sentinel"] .fo-metric dd { font-size:16px; }
+.fo-times { display:grid; gap:5px; margin-top:12px; padding-top:10px; border-top:1px solid var(--grid); color:var(--muted); font:10px/1.45 ui-monospace,Consolas,monospace; overflow-wrap:anywhere; }
 .fo-times b { color:var(--ink-2); font-weight:500; }
+.fo-warning.fo-reasons { margin:10px 0 0; padding-inline-start:25px; }
+.fo-reasons li + li { margin-top:5px; }
 .fo-warning { margin-top:10px; padding:9px 10px; border:1px solid color-mix(in srgb,var(--warn) 42%,var(--ring)); border-radius:9px; color:var(--warn); background:color-mix(in srgb,var(--warn) 7%,var(--surface)); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
 .fo-note { grid-column:span 12; display:flex; align-items:flex-start; gap:12px; padding:13px 15px; border:1px solid var(--ring); border-radius:12px; color:var(--muted); background:var(--surface); font-size:11px; line-height:1.55; }
 .fo-note b { color:var(--ink-2); }
@@ -410,6 +416,41 @@ window.addEventListener('pagehide', event => {
       (note ? warning(note) : '') + unavailable(plane) +
       '<div class="fo-times"><span><b>Panel observed:</b> ' + sampled + '</span><span><b>Source reported:</b> ' + stamp(sourceAt) + '</span></div></article>';
   }
+  function recordedCard(key, title, description, plane, record, metrics, reasons) {
+    const sampled = plane && plane.sampled_at_utc ? stamp(plane.sampled_at_utc) : 'Not observed';
+    const verdict = record.status === 'RECORDED' && ['RED','GREEN','UNKNOWN'].includes(record.verdict) ? record.verdict : '';
+    const status = record.status || 'UNKNOWN';
+    const state = status === 'RECORDED' ? 'recorded' : (status === 'UNKNOWN' ? 'unknown' : 'unavailable');
+    const checked = record.checked_at_utc;
+    return '<article class="fo-card" data-plane="' + h(key) + '"><div class="fo-card-head"><div>' +
+      '<span class="fo-card-kicker">Pinned Engine evidence</span><h2>' + h(title) + '</h2></div>' +
+      '<span class="fo-state" data-freshness="' + state + '" data-verdict="' + verdict + '">' +
+      h(verdict ? 'RECORDED ' + verdict : status) + '</span></div>' +
+      '<p class="fo-description">' + h(description) + '</p>' +
+      (metrics ? '<dl class="fo-metrics">' + metrics + '</dl>' : '') +
+      (reasons.length ? '<ul class="fo-warning fo-reasons">' + reasons.map(reason => '<li>' + h(reason) + '</li>').join('') + '</ul>' : '') +
+      warning(record.reason) + unavailable(plane) +
+      '<div class="fo-times"><span><b>Panel observed:</b> ' + sampled + '</span>' +
+      '<span><b>Source checked:</b> ' + (checked ? '<time datetime="' + h(checked) + '">' + h(checked) + '</time>' : 'Not supplied') + '</span>' +
+      '<span><b>Engine commit:</b> ' + h(text(record.producer_commit)) + '</span>' +
+      '<span><b>Evidence SHA-256:</b> ' + h(text(record.sha256)) + '</span></div></article>';
+  }
+  function engineCards(plane) {
+    const body = plane && plane.body || {};
+    const status = plane && plane.error ? 'UNAVAILABLE' : body.status;
+    const available = status === 'AVAILABLE';
+    const sentinel = {
+      status:available ? 'RECORDED' : status, reason:body.reason,
+      producer_commit:body.producer_commit, sha256:body.sentinel_sha256, checked_at_utc:body.sentinel_generated_at_utc
+    };
+    const cl = available ? (body.recorded_cl_delivery || {status:'UNAVAILABLE'}) : {status,reason:body.reason};
+    const counts = Object.entries(available && body.sentinel_counts || {})
+      .filter(([, count]) => Number.isInteger(count) && count >= 0)
+      .map(([name, count]) => metric(name,count)).join('');
+    const reasons = cl.status === 'RECORDED' && Array.isArray(cl.reasons) ? cl.reasons : [];
+    return recordedCard('sentinel','Sentinel data health','Counts by reported status from the configured Engine commit.',plane,sentinel,counts,[]) +
+      recordedCard('cl-delivery','CL delivery history','The historical CL watchdog verdict and the reasons recorded at its source.',plane,cl,cl.path ? metric('Evidence file',cl.path) : '',reasons);
+  }
   function render(snapshot, now) {
     snapshot = snapshot || {};
     now = Number.isFinite(now) ? now : Date.now();
@@ -426,20 +467,20 @@ window.addEventListener('pagehide', event => {
       '<div class="fo-times"><span><b>Panel observed:</b> No runtime sample</span><span><b>Boundary:</b> Repository structure does not establish provider or federation health</span></div></article>';
     return '<section class="fo-shell" aria-label="Federation Observatory">' +
       '<header class="fo-hero"><div><span class="fo-eyebrow">ICARUS / Network evidence</span><h1>Federation Observatory</h1>' +
-      '<p>Four evidence planes, each with its own source, timestamp, and limits. Inspect what the current engine can prove without blending process status, subsystem capture, repository audit, or source structure into one verdict.</p>' +
-      '<div class="fo-hero-meta"><span><i class="fo-led"></i>READ-ONLY OBSERVATION</span><span>4 DISTINCT PLANES</span><span>NO AGGREGATE VERDICT</span></div></div><div class="fo-orbit" aria-hidden="true"></div></header>' +
-      '<div class="fo-toolbar"><p>Observations refresh every 30 seconds. A panel sample or source capture older than five minutes is marked stale.</p><button type="button" class="fo-refresh" data-fo-refresh aria-label="Refresh federation evidence">Refresh evidence ↻</button></div>' +
+      '<p>Inspect Main runtime, subsystem, and CI observations alongside commit-pinned Sentinel data health and CL delivery history.</p>' +
+      '<div class="fo-hero-meta"><span><i class="fo-led"></i>READ-ONLY OBSERVATION</span><span>NO AGGREGATE VERDICT</span></div></div><div class="fo-orbit" aria-hidden="true"></div></header>' +
+      '<div class="fo-toolbar"><p>Refreshes every 30 seconds. Current observations older than five minutes are marked stale. Pinned history keeps its recorded status.</p><button type="button" class="fo-refresh" data-fo-refresh aria-label="Refresh federation evidence">Refresh evidence ↻</button></div>' +
       '<div class="fo-grid">' +
       planeCard('runtime','Local runtime','Plane 01 · process response','The health endpoint reports whether this engine responds and whether its configured runners are warm. It is not a federation or provider health verdict.',runtime,now,metric('Endpoint ok',r.ok) + metric('Runner warm',r.warm) + metric('Configured assets',assetCount),'') +
       planeCard('main','Main subsystem snapshot','Plane 02 · captured native state','Authenticated snapshot for Main. The source observation time, capture age, warnings, and revision remain visible as supplied by the endpoint.',main,now,metric('Reported state',m.state) + metric('Capture age (seconds)',m.capture_age_seconds) + metric('Source revision',m.source_revision) + metric('Assets represented',Array.isArray(m.assets)?m.assets.length:'Not supplied'),warnings) +
       planeCard('audit','Repository & CI audit','Plane 03 · persisted diagnostic','Locally persisted repository and CI evidence. Its status and timestamps describe the stored audit record, not live GitHub state.',audit,now,metric('Repository',a.repository) + metric('Audit status',a.status) + metric('Main SHA',a.main && a.main.sha) + metric('Linux / Windows',text(a.main && a.main.linux) + ' / ' + text(a.main && a.main.windows)) + metric('Current-head failures',a.summary && a.summary.current_head_failures) + metric('Checks in record',auditChecks) + metric('Storage source',storageSource || 'Not supplied'),auditNote) +
-      structural +
+      engineCards(snapshot.engine) + structural +
       '<div class="fo-note"><span class="fo-note-mark">i</span><div><b>Evidence boundary.</b> Each card shows only its own returned evidence. “Observed” means the panel received a response; it does not grant execution authority or establish readiness elsewhere. Missing data stays unknown, and no action or control endpoint is called.</div></div>' +
       '</div></section>';
   }
   function mount(target, client) {
     let disposed = false, sequence = 0, timer = null, controller = null;
-    let snapshot = {runtime:null,main:null,audit:null};
+    let snapshot = {runtime:null,main:null,audit:null,engine:null};
     const onClick = event => {
       if (event.target && event.target.closest && event.target.closest('[data-fo-refresh]')) void refresh();
     };
@@ -468,10 +509,11 @@ window.addEventListener('pagehide', event => {
       const values = await Promise.all([
         read('/healthz',signal),
         read('/api/subsystem-connections',signal),
-        read('/api/system/audit',signal)
+        read('/api/system/audit',signal),
+        read('/api/federation/engine-evidence',signal)
       ]);
       if (disposed || current !== sequence || signal.aborted) return;
-      snapshot = {runtime:values[0],main:values[1],audit:values[2]};
+      snapshot = {runtime:values[0],main:values[1],audit:values[2],engine:values[3]};
       target.innerHTML = render(snapshot,Date.now());
       target.setAttribute('aria-busy','false');
     }

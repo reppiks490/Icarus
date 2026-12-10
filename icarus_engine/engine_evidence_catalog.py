@@ -6,16 +6,21 @@ runtime state, or grants execution authority. It summarizes existing committed e
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+
+from .process_launch import background_kwargs
 
 ENGINE_REPO = "reppiks490/Icarus-engine"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_BYTES = 8 * 1024 * 1024
+CL_DELIVERY_PATH = "automation_intelligence/cl_lab/federation_health.json"
 
 EVIDENCE = {
     "ingestion_manifest": "config/data_ingestion_manifest.json",
@@ -28,6 +33,10 @@ EVIDENCE = {
 
 
 class EvidenceCatalogError(ValueError):
+    pass
+
+
+class MissingEvidenceFile(EvidenceCatalogError):
     pass
 
 
@@ -44,20 +53,45 @@ def _unique_object(pairs):
     return obj
 
 
-def _read_json(root: Path, relative: str) -> tuple[dict, str, int]:
-    root = root.resolve()
-    path = root / relative
-    if path.is_symlink() or not path.is_file():
-        raise EvidenceCatalogError(f"missing or symlinked evidence file: {relative}")
-    resolved = path.resolve()
+def _git(root: Path, error: str, *args: str) -> bytes:
     try:
-        resolved.relative_to(root)
+        return subprocess.run(
+            ["git", "--no-replace-objects", "--literal-pathspecs", "-C", str(root), *args],
+            # An empty protocol list also blocks fetches on older Git versions.
+            # Keep the colon so Windows preserves the variable.
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ":"},
+            stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
+            **background_kwargs(),
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise EvidenceCatalogError(error) from exc
+
+
+def _read_json(root: Path, commit: str, relative: str) -> tuple[dict, str, int]:
+    entry = _git(
+        root, f"unable to inspect committed evidence: {relative}",
+        "ls-tree", "-l", "-z", "--full-tree", commit, "--", relative,
+    )
+    if not entry:
+        raise MissingEvidenceFile(f"missing committed evidence file: {relative}")
+    metadata, _, path = entry.partition(b"\t")
+    fields = metadata.split()
+    if (path != relative.encode("utf-8") + b"\0" or len(fields) != 4
+            or fields[0] not in (b"100644", b"100755") or fields[1] != b"blob"):
+        raise EvidenceCatalogError(f"missing or non-regular committed evidence file: {relative}")
+
+    oid = fields[2].decode("ascii", errors="replace")
+    if not COMMIT.fullmatch(oid):
+        raise EvidenceCatalogError(f"invalid committed evidence object: {relative}")
+    try:
+        size = int(fields[3])
     except ValueError as exc:
-        raise EvidenceCatalogError(f"evidence path escapes peer root: {relative}") from exc
-    size = resolved.stat().st_size
+        raise EvidenceCatalogError(f"invalid evidence file size: {relative}") from exc
     if size <= 0 or size > MAX_BYTES:
         raise EvidenceCatalogError(f"invalid evidence file size: {relative}")
-    data = resolved.read_bytes()
+    data = _git(root, f"unable to read committed evidence: {relative}", "cat-file", "blob", oid)
+    if len(data) != size:
+        raise EvidenceCatalogError(f"invalid evidence file size: {relative}")
     digest = hashlib.sha256(data).hexdigest()
     try:
         value = json.loads(
@@ -73,15 +107,9 @@ def _read_json(root: Path, relative: str) -> tuple[dict, str, int]:
 
 
 def _peer_head(root: Path) -> str:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(root), "rev-parse", "HEAD"],
-            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", errors="replace", timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise EvidenceCatalogError("peer root must be a readable git checkout") from exc
-    return proc.stdout.strip()
+    return _git(
+        root, "peer root must be a readable git checkout", "rev-parse", "--verify", "HEAD",
+    ).decode("utf-8", errors="replace").strip()
 
 
 def _int(value, field: str, *, minimum: int = 0) -> int:
@@ -93,6 +121,62 @@ def _int(value, field: str, *, minimum: int = 0) -> int:
 def _false(value, field: str) -> None:
     if value is not False:
         raise EvidenceCatalogError(f"authority escalation in {field}")
+
+
+def _past_utc_stamp(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        timestamp = value[:-1] + "+00:00" if value.endswith("Z") else value
+        checked = datetime.fromisoformat(timestamp)
+        if checked.tzinfo is not None and checked <= datetime.now(timezone.utc):
+            return checked.astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
+        return None
+    return None
+
+
+def _recorded_cl_delivery(root: Path, commit: str) -> dict:
+    identity = {
+        "lane": "CL",
+        "producer_commit": commit,
+        "path": CL_DELIVERY_PATH,
+        "execution_authorized": False,
+    }
+    try:
+        report, digest, size = _read_json(root, commit, CL_DELIVERY_PATH)
+    except MissingEvidenceFile:
+        return {**identity, "status": "UNAVAILABLE", "reason": "REPORT_NOT_COMMITTED"}
+    except EvidenceCatalogError:
+        return {**identity, "status": "INVALID", "reason": "REPORT_UNREADABLE"}
+
+    verdict = report.get("verdict")
+    reasons = report.get("reasons")
+    if (report.get("lane") != "CL"
+            or report.get("execution_authorized") is not False
+            or any(report.get(name, False) is not False for name in (
+                "production_decision_authorized", "automatic_model_promotion", "live_trading_authorized",
+            ))
+            or verdict not in ("GREEN", "RED", "UNKNOWN")
+            or not isinstance(reasons, list)
+            or len(reasons) > 64
+            or not all(isinstance(item, str) and item.strip() and len(item) <= 512 for item in reasons)
+            or (verdict == "GREEN") != (not reasons)):
+        return {**identity, "status": "INVALID", "reason": "REPORT_CONTRACT_INVALID"}
+
+    checked_at_utc = _past_utc_stamp(report.get("checked_at"))
+    if checked_at_utc is None:
+        return {**identity, "status": "INVALID", "reason": "REPORT_TIME_INVALID"}
+
+    return {
+        **identity,
+        "status": "RECORDED",
+        "checked_at_utc": checked_at_utc,
+        "verdict": verdict,
+        "reasons": reasons,
+        "sha256": digest,
+        "bytes": size,
+    }
 
 
 def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str) -> dict:
@@ -107,7 +191,7 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
     loaded = {}
     files = {}
     for name, relative in EVIDENCE.items():
-        value, digest, size = _read_json(peer_root, relative)
+        value, digest, size = _read_json(peer_root, expected_commit, relative)
         loaded[name] = value
         files[name] = {"path": relative, "sha256": digest, "bytes": size}
 
@@ -201,6 +285,9 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
     if not isinstance(counts, dict):
         raise EvidenceCatalogError("Sentinel counts missing")
     sentinel_counts = {name: _int(value, f"sentinel.{name}") for name, value in counts.items()}
+    generated_at_utc = _past_utc_stamp(sentinel.get("generated_at"))
+    if generated_at_utc is not None:
+        files["sentinel_health"]["generated_at_utc"] = generated_at_utc
 
     current_real_rows = sum(v["collected_rows"] for v in provider_summary.values())
     substantive_providers = sorted(
@@ -243,6 +330,7 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
             "peer_source_commit_relation": acceptance.get("peer_source_commit_relation"),
         },
         "sentinel_counts": sentinel_counts,
+        "recorded_cl_delivery": _recorded_cl_delivery(peer_root, expected_commit),
         "raw_payloads_copied": False,
         "provider_requests_made": 0,
         "new_collection_performed": False,
