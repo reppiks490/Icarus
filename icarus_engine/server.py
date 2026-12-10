@@ -232,6 +232,7 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     if type(shared_dashboard) is not bool:
         raise ValueError("shared_dashboard must be a boolean")
     html_path = Path(__file__).parent / "dashboard.html"
+    operator_report = os.environ.get("ICARUS_II_OPERATOR_REPORT")
     blackbox_assets = {
         "/blackbox": ("blackbox.html", "text/html"),
         "/blackbox-ui.js": ("blackbox-ui.js", "text/javascript"),
@@ -1503,6 +1504,29 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(401, {"detail": "invalid MFFU bridge session", "execution_authorized": False})
             if not self._workspace_context_ok(p.path, "GET"):
                 return
+            if p.path == "/icarus-ii":
+                from .icarus_ii import load_catalog, render_workbench
+
+                try:
+                    page = render_workbench(load_catalog()).encode("utf-8")
+                except (OSError, ValueError):
+                    return self._json(503, {"detail": "Icarus II workbench unavailable"})
+                return self._send(200, page, "text/html")
+            if p.path == "/icarus-ii/operator-checks":
+                if not self._auth():
+                    return self._json(401, {"detail": "authentication required"})
+                if not self._owner():
+                    return self._json(403, {"detail": "archived checks require owner access"})
+                if p.query:
+                    return self._json(400, {"detail": "archived checks accept no selectors"})
+                if not operator_report or not Path(operator_report).is_absolute():
+                    return self._json(404, {"detail": "no operator report configured"})
+                from .icarus_ii import load_operator_checks
+
+                try:
+                    return self._json(200, load_operator_checks(Path(operator_report)))
+                except (OSError, ValueError, RecursionError):
+                    return self._json(503, {"detail": "archived checks unavailable"})
             if p.path == "/api/workspace-runtime":
                 if p.query:
                     return self._json(400, {"detail": "runtime power metadata accepts no selectors"})

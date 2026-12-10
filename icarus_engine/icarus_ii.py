@@ -157,6 +157,16 @@ def load_operator_evidence(path):
     return json.loads(raw, object_pairs_hook=_unique_object)
 
 
+def load_operator_checks(path):
+    catalog = attach_operator_evidence(load_catalog(), load_operator_evidence(path))
+    return {
+        "checks": [
+            {"build": row["id"], "reference": row["verification_ref"], **row["check_observation"]}
+            for row in catalog["builds"] if "check_observation" in row
+        ],
+    }
+
+
 def render_workbench(catalog):
     template = CATALOG.with_name("icarus-ii.html").read_text(encoding="utf-8")
     # A JSON string can contain an HTML closing tag. Encode '<' before embedding.

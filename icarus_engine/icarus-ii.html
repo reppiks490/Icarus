@@ -50,6 +50,7 @@
 <main>
   <header>
     <div>
+      <a id="return-dashboard" href="/" hidden>← Dashboard</a>
       <h1>Icarus II</h1>
       <p class="muted">Build dependencies and integration contracts</p>
     </div>
@@ -59,6 +60,10 @@
     </div>
   </header>
   <p id="status" role="status">Loading catalog…</p>
+  <div id="archive-controls" hidden>
+    <button id="load-checks" class="reset" type="button">Load archived checks</button>
+    <p id="archive-status" role="status" class="muted"></p>
+  </div>
   <section class="filters" id="filters" hidden>
     <label>Search builds and integrations<input id="search" type="search" placeholder="Try RIOS, phone or replay"></label>
     <div class="pills" id="domains" aria-label="Filter by domain"></div>
@@ -207,6 +212,65 @@
     byId("build-count").textContent = data.builds.length;
     byId("contract-count").textContent = data.integrations.length;
     query.addEventListener("input", render);
+
+    if (location.pathname === "/icarus-ii" && /^https?:$/.test(location.protocol)) {
+      const from = new URLSearchParams(location.search).get("from");
+      const back = byId("return-dashboard");
+      back.href = /^cc[1-4]$/.test(from || "") ? "/dashboards/" + from + "#subsystems" : "/#subsystems";
+      back.hidden = false;
+      byId("archive-controls").hidden = false;
+      const button = byId("load-checks");
+      const status = byId("archive-status");
+      const tokenKey = "icarus-engine-token";
+      let sequence = 0;
+      function clearChecks() {
+        for (const build of data.builds) delete build.check_observation;
+        render();
+      }
+      window.addEventListener("storage", event => {
+        if (event.key === null || event.key === tokenKey) {
+          sequence += 1;
+          clearChecks();
+          button.disabled = false;
+          status.textContent = "Session changed. Reload archived checks.";
+        }
+      });
+      button.addEventListener("click", async () => {
+        const request = ++sequence;
+        clearChecks();
+        status.textContent = "Loading archived checks…";
+        button.disabled = true;
+        try {
+          const token = localStorage.getItem(tokenKey);
+          if (!token) throw new Error("Owner access required.");
+          const response = await fetch("/icarus-ii/operator-checks", {
+            headers: {Authorization: "Bearer " + token}, cache: "no-store"
+          });
+          if (!response.ok) {
+            const reason = response.status === 404 ? "No operator report configured."
+              : response.status === 401 || response.status === 403 ? "Owner access required."
+              : "Archived checks unavailable.";
+            throw new Error(reason);
+          }
+          const report = await response.json();
+          if (request !== sequence || localStorage.getItem(tokenKey) !== token) return;
+          for (const row of report.checks) {
+            const build = findBuild.get(row.build);
+            const ref = build?.verification_ref;
+            if (ref && row.reference?.repository === ref.repository &&
+                row.reference?.number === ref.number && row.reference?.head === ref.head) {
+              build.check_observation = {result: row.result, observed_through: row.observed_through};
+            }
+          }
+          status.textContent = "Archived checks loaded.";
+          render();
+        } catch (error) {
+          if (request === sequence) status.textContent = error.message;
+        } finally {
+          if (request === sequence) button.disabled = false;
+        }
+      });
+    }
     for (const id of ["counts", "filters", "workbench", "footer"]) byId(id).hidden = false;
     render();
   }
