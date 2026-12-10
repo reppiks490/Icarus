@@ -2,20 +2,176 @@
 
 ## What is implemented
 
-AURA adds a bounded scientific worker to the existing ASCENDANCY evaluator,
-strict temporal admission for its observation datasets, and overlap-aware evidence
-accounting in the existing intelligence projection. It also repairs native replay
-admission so allocated timeframe slots cannot substitute for compatible cached bars.
-The worker executes a declared
-feature mechanism, measures its outputs, runs numerical null controls, retains
-its evidence, and submits a native `SMOKE_NULLS` receipt. The evaluator still owns
-stage progression and resources.
+AURA connects source transformation, temporal admission, numerical smoke/null
+screening, actual native replay, refitted early ablation, and later walk-forward
+fitting to the existing ASCENDANCY evaluator. A durable fixed-family queue retains
+every planned control and its actual resource accounting. A read-only projection
+consumes retained evidence, and a content-addressed capability graph distinguishes
+inspected source from executed and integrated native development evidence.
 
-This is an initial executable integration slice of the complete source acquisition.
-It does not claim to integrate every function in RD-Agent, Qlib, LEAN,
-NautilusTrader, POPPER, REA, or Superpowers. The exact implementation and remaining
-integration boundaries are listed below so subsequent workers can continue from
-working code rather than interpreting a collection of source archives.
+The evaluator owns stage progression and resources. The connected demonstration
+stops at the OOS boundary. Protected holdout, conditional contribution, robustness
+and qualification remain later gates. These additions implement specific recovered
+methods; they do not claim complete runtime parity with RD-Agent, Qlib, LEAN,
+NautilusTrader, POPPER, REA, Palantir or Bloomberg.
+
+## Run the connected research campaign
+
+Use a committed Icarus checkout and a new isolated directory:
+
+```bash
+python -m icarus_engine.ascendancy.aura_cli campaign --base-dir ./aura-study
+python -m icarus_engine.ascendancy.aura_cli queue-status --base-dir ./aura-study
+python -m icarus_engine.ascendancy.aura_cli trials --base-dir ./aura-study
+python -m icarus_engine.ascendancy.aura_cli graph --base-dir ./aura-study --output-file ./aura-graph.json
+python -m icarus_engine.ascendancy.aura_cli report --base-dir ./aura-study --graph ./aura-graph.json --format html --output-file ./aura-report.html
+```
+
+`prepare-campaign` freezes the same source exports and recipes without executing
+the scientific stages. `campaign` registers all five candidates, freezes their
+complete prospective trial family **before any native measurement**, invokes real
+contract and smoke workers, then explicitly invokes the bounded native queue.
+The standard-library worker does not require an LLM, provider credential, model
+service or broker. A repeated completed campaign consumes retained evidence and
+does not charge another native evaluation, including after input files are removed.
+
+The graph command requires committed native Python files whose actual bytes match
+their Git blobs. This permits its complete implementation hash to match the worker
+manifest. A dirty checkout, a different implementation revision, or a checkout
+with altered line endings cannot be silently labeled the executed source. On
+Windows, use an LF checkout for this exact-byte source qualification, for example
+`git -c core.autocrlf=false clone https://github.com/reppiks490/Icarus.git`.
+Report output paths preserve exact bytes and refuse replacement by different
+content; choose a new filename for a later snapshot.
+
+### Five frozen controls and their expected outcomes
+
+| Control | Last scientific result | Meaning |
+|---|---|---|
+| `positive_signal` | WALK_FORWARD PASS; next native gate OOS | All declared development stages executed and accepted this invented control. |
+| `null_association` | SMOKE_NULLS FAIL | Its measured rank association fails the preregistered screen. |
+| `degenerate_labels` | SMOKE_NULLS INCONCLUSIVE | Constant labels cannot support the claimed association; the completed insufficient result remains in the family. |
+| `adverse_prices` | LOW_FIDELITY_REPLAY FAIL | Real native fills and costs on the separately invented falling-price tape reject the claimed replay advantage. |
+| `duplicate_score` | ABLATION FAIL | A duplicated baseline feature supplies no new declared linear information even if the regularized fitting score improves. |
+
+The expected run contains sixteen native receipts: five contract receipts, five
+smoke receipts, three replay receipts, two ablation receipts, and one walk-forward
+receipt. Six evaluation units belong to queued stages; ten earlier screening
+units remain separately visible as prior native usage. All five planned slots
+remain in the closed study. A prerequisite refusal is distinguishable from a
+queued scientific FAIL, and the original smoke outcome is retained.
+
+The raw source fixtures are invented Engine-shaped manifests and gzip bars. The
+adapter actually parses their bounded bytes, verifies the independent frozen
+fixture admission, computes the declared future return-magnitude labels, and
+retains source, transformation and clock lineage. It exports four- and sixteen-
+group cohorts across six ticker labels. Those labels do not make the data real.
+Replay uses a separately invented complete one-minute tape under a 24/7 calendar;
+this exercises replay mechanics and makes no equity-market simulation claim.
+The favorable target is deliberately constructed to be learnable. Passing this
+campaign demonstrates execution, integration and falsification behavior, not alpha.
+
+### Native measurement and evidence boundaries
+
+| Component | Actual behavior | Evidence retained |
+|---|---|---|
+| Source adapter | Strict original-byte parsing; no dropped rows, invented historical receipts or automatic enrollment | Dataset, provenance sidecar, raw source hashes, transform, seven clocks and independent enrollment proposal |
+| Replay | Existing `run_backtest` with a closed weighted-score policy; candidate and baseline both trade | Full decisions, intents, fills, consumed rows, equity paths, closed trades, costs and terminal flattening |
+| Early ablation | Refit baseline without the score and augmented arm with it on a dedicated early window | Actual models, paired predictions, outcomes, group losses and novelty witness |
+| Walk-forward | Native Newton logistic fits on received training labels; later disjoint test folds | Train-only normalization, convergence residuals, fold membership, model/prediction/outcome hashes and paired loss gains |
+| Stage host | Fixed trusted subprocess modules; immutable request; retain-before-submit recovery | Exact implementation, registry, protocol and artifact identities; native evaluator receipt; actual or explicitly unknown usage |
+| Trial ledger | Prospective fixed family, append-only event chain and compact immutable closure | Every planned, failed, refused, inconclusive, interrupted and completed slot; complete retained history |
+| Queue | Explicit bounded invocations, OS ownership and cooperative reservations | Claims, stage attempts, exact native references, prior usage, terminal artifacts and ledger acknowledgements |
+| Diagnostics | Read verified retained fitting and replay evidence without re-execution | Brier/log loss, reliability bins, empirical drift, drawdown/tail measurements, fixed-fill cost stresses and descriptive block summaries |
+| Projection | Read existing state without initializing a worker or database | Stage comparisons, evidence hashes, resource unknowns, freshness/integrity conditions and unresolved gates |
+| Capability graph | Validate source/evidence/consumer dependencies and deterministic gaps | Immutable repository/file identities, actual native execution bindings and explicit qualification boundaries |
+
+Fitting uses the existing `trainers.logit.fit_newton` and `predict_sign`. The fixed
+recipe compares an intercept-only or explicitly conditioned baseline against the
+same baseline plus the immutable candidate score. It does not optimize the
+candidate's weights or run an unrestricted model search. Means and population
+standard deviations come only from training rows; missing/nonfinite features are
+refused. Received-label cutoffs and embargo rules apply before fitting. The early
+ablation window is separate from later walk-forward windows. Parsing a retained
+development JSON file does not make its later labels eligible training data.
+
+The structural duplicate guard covers a score whose nonzero inputs are already
+baseline inputs. It prevents a change in regularization geometry from being
+presented as additional information. It is not an oracle for every nonlinear or
+empirical form of redundancy. Subsequent protected conditional-contribution
+evaluation remains separate.
+
+Replay accepts at most eight instruments, 4,096 source bars and 512 signal rows.
+Each registered input artifact is bounded at 2 MiB; the complete replay report is
+bounded at 2.5 MiB and the common host envelope at 3 MiB. The larger report
+allowance retains both complete traces and the exact source sidecar. Native stage
+wall limits are at most thirty seconds. Fitting admits at most eight features,
+eight folds, 4,096 rows and one hundred Newton iterations. These are enforceable
+execution bounds, not throughput or profitability guarantees.
+
+### Accounting, diagnostics and recovery
+
+Each bounded native stage attempt counts as one evaluator unit; actual sub-fit or
+instrument-replay counts are retained separately. Completed negative evidence is
+never removed from the trial family. A crash with no retained measurement leaves
+unknown accounting rather than zero usage or a fabricated scientific FAIL.
+Retained submission retries reuse the same native receipt. The queue uses real
+OS ownership rather than treating an expired lease timestamp as proof that an
+active worker died. Reservations coordinate workers in the same job/study; they
+do not control unrelated native evaluator writers. Actual overruns stay visible.
+
+Fixed-family Bonferroni and Holm arithmetic includes all preregistered slots;
+missing p-values receive one. This does not establish validity of the original
+exchangeability assumption or account for undisclosed adaptive external search.
+Reliability measurements are empirical diagnostics, not a calibration guarantee.
+Empirical KS/Wasserstein drift distances do not manufacture a p-value. Stationary
+geometric block resampling reports finite resampled-distribution quantiles with
+unverified stationarity and dependence assumptions; it is not a qualified
+confidence interval. Fixed-fill cost stresses use actual traded quantities and
+both fill sides while holding decisions and fills fixed; they do not model
+unobserved liquidity or capacity. Drawdown and returns start from declared
+allocated capital so entry costs before the first retained mark remain counted.
+
+The source-method applicability notes and exact federation pins are in
+[AURA_SOURCE_METHODS.md](AURA_SOURCE_METHODS.md). Reading sibling source proves
+inspection, not successful execution of that sibling. The graph promotes native
+development evidence only when retained stage reports, receipts and the complete
+native Python implementation digest match. No synthetic receipt grants market,
+production or broker authority.
+
+### Operator commands and integration surface
+
+`export-fixture` accepts an exact source plan, snapshots, cache and independent
+fixture admission. It writes dataset/provenance/proposal artifacts; enrollment is
+a separate explicit operator decision. `inspect-source` audits the pinned
+historical source case without constructing labels or making provider requests.
+Its unresolved gates remain `NO_GOVERNING_DEVELOPMENT_ENROLLMENT`,
+`IEX_INTERVAL_BOUNDARY_UNVERIFIED` and `HISTORICAL_RECEIVER_MAPPING_UNAPPROVED`.
+Previous successful cache inspection alone does not resolve them.
+
+A fresh check of [Tiingo's official IEX documentation](https://www.tiingo.com/documentation/iex)
+on December 9, 2026 still did not establish whether the historical OHLC `date`
+marks the start or end of the resampled interval. Its generic date description
+cannot replace that contract. The page also distinguishes venue-entitled TOPS
+from derived reference prices. Tiingo's [December 7 migration note](https://www.tiingo.com/blog/23x5-trading/)
+describes a separate multi-venue successor with changed field meanings. A future
+adapter must bind the exact feed/version and transformation semantics; replacing
+an endpoint cannot qualify an older cache retroactively.
+
+`run-stage` invokes one of LOW_FIDELITY_REPLAY, ABLATION or WALK_FORWARD against an
+operator-owned registry. `queue-create`, `queue-run`, `queue-cancel` and
+`queue-status` expose fixed planning, bounded execution, explicit cancellation
+and verified readback. `artifact` exports an exact retained report/manifest/receipt
+binding; `diagnostics` consumes it without scientific re-execution. `trials` reads
+the full inventory. Commands return structured JSON; a measured scientific FAIL
+is valid recorded evidence, while an operational block returns a failing exit.
+
+The public UI consumer is `build_projection(base_dir, graph=...)`; `render_html`
+produces a self-contained operator report. This is an offline export, not an
+installed HTTP dashboard route. Shared server/dashboard files are owned by other
+active work and are not overwritten. The payload provides their concrete
+integration boundary. A bounded display can report truncation; exact referenced
+native artifacts are resolved by identity, independently of that display limit.
 
 ## Existing capabilities this builds on
 
@@ -204,16 +360,16 @@ resolved preset/override requests, actual aggregation and native job-error
 propagation. Frozen-source behavior and valid fine-tape replay remain intact.
 This check establishes compatible source granularity. It does not certify
 complete history, sufficient warmup, calendar coverage or coverage of a particular
-date window, and it does not itself implement the evaluator's later
-`LOW_FIDELITY_REPLAY` worker.
+date window. The separate `aura_replay_worker` adds the declared complete replay
+grid, actual baseline/candidate executions and native LOW_FIDELITY_REPLAY receipt.
 
 ## What the source audit changed
 
 | Source | Specific transferable method | Native result or next boundary |
 |---|---|---|
 | RD-Agent | Hypothesis -> implementation -> executed feedback loop; retained experiment artifacts | Actual mechanism execution and bound receipts; general code-generation and adaptive scheduling remain separate |
-| Qlib | Per-time IC/rank-IC, evaluation records and horizon-aware separation | Native association/null computation and strict temporal input gate; fitted model portfolio research remains later-stage |
-| LEAN | Conditional fill timing and explicit replay assumptions | Completed-data/decision discipline; fill-model parity requires actual replay receipts |
+| Qlib | Per-time IC/rank-IC, evaluation records and horizon-aware separation | Native association/null computation, strict temporal admission and actual paired fitting; no Qlib runtime parity claim |
+| LEAN | Conditional fill timing and explicit replay assumptions | Actual next-chart-open native replay receipts with retained costs and flattening; no LEAN fill-model parity claim |
 | NautilusTrader | Distinct event/initialization times; replay and intrabar assumptions | Explicit availability/receipt clocks; full event replay and matching simulation are not claimed |
 | POPPER | Falsifiable implications and numerical evidence authority | Explicit numerical null decision; sequential adaptive error control is not claimed |
 | REA | Source recovery, artifact provenance and investigation discipline | Source maps and byte identity informed extraction; no REA runtime or proprietary reconstruction was executed |
@@ -267,19 +423,23 @@ python -m pytest tests_engine/test_backtest_readiness.py tests_engine/test_backt
 python -m icarus_engine.verify --coverage-audit
 ```
 
-The separate `aura-windows-contract` workflow runs the new worker, temporal,
-operator, native-validation and replay-readiness tests on actual Windows runners
-with Python 3.10 and 3.11. Its platform results must be inspected explicitly;
-Linux tests alone cannot verify the Windows native file-handle implementation.
+The `aura-windows-contract` workflow runs source, temporal, replay, fitting,
+ablation, host, ledger, queue, diagnostics, graph, projection and operator tests
+on actual Windows runners with Python 3.10 and 3.11. Platform results must be
+inspected explicitly; Linux tests alone cannot verify native Windows handle/lock
+behavior. The separate `aura-research-campaign` workflow checks out the exact
+proposed source commit, runs the connected campaign, binds the graph, exports the
+projection, requires actual Chromium rendering, then proves source-free retained
+retry and uploads the resulting evidence. Browser dependency absence is not a
+successful render gate.
 
-Further source absorption has concrete boundaries: additional declarative mechanisms;
-source-attested historical observation adapters; native low-fidelity replay;
-fitted walk-forward and ablation workers; adaptive-search multiplicity control;
-outcome-backed incremental contribution; and a reviewed operator presentation for
-scientific runs. Each must add execution and failure evidence before claiming the
-corresponding evaluator stage is operational. The remaining evaluator stages are
-`LOW_FIDELITY_REPLAY`, `ABLATION`, `WALK_FORWARD`, `OOS`, `PROTECTED_HOLDOUT`,
-`CONDITIONAL_CONTRIBUTION`, `ROBUSTNESS`, and `QUALIFICATION_PREFLIGHT`.
+Further source absorption has concrete boundaries: source-qualified historical
+observation enrollment; additional declarative mechanisms; externally qualified
+uncertainty/sequential procedures; adaptive-search multiplicity control; and
+protected outcome-backed contribution. The remaining evaluator stages are OOS,
+PROTECTED_HOLDOUT, CONDITIONAL_CONTRIBUTION, ROBUSTNESS and
+QUALIFICATION_PREFLIGHT. Each requires its own actual execution and failure
+evidence before being described as an operational scientific worker.
 
 Source publication, hosted checks, source merge, and running-PC adoption are separate
 facts. No software test or smoke receipt arms a broker or adopts a new PC runtime.

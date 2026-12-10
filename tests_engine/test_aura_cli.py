@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sqlite3
 import subprocess
 import sys
 
@@ -34,6 +35,50 @@ def _invoke(*args):
 def _demo(base, source):
     return _invoke("demo", "--base-dir", base, "--checkout-root", source,
                    "--data-root", FIXTURES)
+
+
+def test_source_free_cli_diagnostics_preserve_economic_domains_and_reject_tampering(
+    tmp_path, source_checkout, monkeypatch, capsys,
+):
+    from icarus_engine.ascendancy.aura_cli import main
+    from icarus_engine.ascendancy.aura_projection import build_projection
+    from icarus_engine.ascendancy.aura_stage_worker import AuraStageWorker
+    from tests_engine.test_aura_projection import database_hashes, forbid_native_execution, retained_economic_replays
+    evaluator, cases = retained_economic_replays(tmp_path, source_checkout)
+    before, hashes = evaluator.snapshot(), database_hashes(tmp_path)
+    forbid_native_execution(monkeypatch)
+    capsys.readouterr()
+    for control in ("nonpositive_equity", "ordinary", "high_capital", "large_profit"):
+        case = cases[control]
+        code = main(["diagnostics", "--base-dir", str(tmp_path), "--candidate-id", case["candidate_id"],
+                     "--stage", "LOW_FIDELITY_REPLAY"])
+        body = json.loads(capsys.readouterr().out)
+        assert code == 0 and body["status"] == "READ", body
+        diagnostics = body["diagnostics"]
+        assert diagnostics["availability"] == ("PARTIAL" if control == "nonpositive_equity" else "AVAILABLE")
+        assert diagnostics["candidate"]["cost_sensitivity"]["base_net_profit"] == case["retained"]["run"]["metrics"]["candidate_net_profit"]
+        assert diagnostics["execution_authorized"] is False
+        if control == "nonpositive_equity":
+            risk = diagnostics["candidate"]["risk"]
+            assert risk["net_change_currency"] == -7688
+            assert risk["empirical_upper_tail_mean_loss"] is None
+            assert risk["unavailable_quantities"]["empirical_upper_tail_mean_loss"]["code"] == "NONPOSITIVE_INCREMENT_BASE"
+        assert AuraStageWorker.read_retained_run(tmp_path, case["candidate_id"], stage="LOW_FIDELITY_REPLAY") == case["retained"]
+    assert evaluator.snapshot() == before and database_hashes(tmp_path) == hashes
+
+    # A genuine alteration of the native artifact still fails retained integrity.
+    selected = cases["nonpositive_equity"]
+    with sqlite3.connect(tmp_path / "research" / "aura_stage_runs.sqlite3") as con:
+        con.execute("DROP TRIGGER aura_stage_artifact_update")
+        con.execute("UPDATE artifacts SET report_json='{}' WHERE run_id=?", (selected["retained"]["run"]["run_id"],))
+    tampered_hashes = database_hashes(tmp_path)
+    code = main(["diagnostics", "--base-dir", str(tmp_path), "--candidate-id", selected["candidate_id"],
+                 "--stage", "LOW_FIDELITY_REPLAY"])
+    body = json.loads(capsys.readouterr().out)
+    assert code == 2 and body["status"] == "ERROR"
+    assert "artifact" in body["error"]
+    assert build_projection(tmp_path)["sources"]["stages"]["status"] == "CORRUPT"
+    assert evaluator.snapshot() == before and database_hashes(tmp_path) == tampered_hashes
 
 
 def test_demo_executes_native_contract_and_science_with_positive_and_null_controls(
@@ -298,6 +343,52 @@ def test_status_reports_corrupt_evaluator_as_structured_error(tmp_path):
     assert result["execution_authorized"] is False
     assert result["production_decision_authorized"] is False
     assert database.read_bytes() == corrupt
+
+
+def test_status_does_not_initialize_or_write_native_state(tmp_path, monkeypatch, capsys):
+    from icarus_engine.ascendancy.aura_cli import main
+    base = tmp_path / "state"
+    evaluator = EvaluatorCascade(base)
+    expected = evaluator.snapshot()
+    before = evaluator.path.read_bytes()
+    monkeypatch.setattr(EvaluatorCascade, "_init", lambda self: pytest.fail("status initialized native state"))
+    assert main(["status", "--base-dir", str(base)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["evaluator"] == expected
+    assert evaluator.path.read_bytes() == before
+
+
+def test_source_export_command_preserves_exact_bytes_without_enrolling_a_dataset(tmp_path):
+    from icarus_engine.ascendancy.aura_source_adapter import fixture_source_bundle
+    bundle = fixture_source_bundle()
+    for kind in ("snapshots", "cache"):
+        for relative, raw in bundle[kind].items():
+            path = tmp_path / kind / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+    plan, admission = tmp_path / "plan.json", tmp_path / "admission.json"
+    plan.write_text(json.dumps(bundle["plan"]))
+    admission.write_text(json.dumps(bundle["fixture_admission"]))
+    out = tmp_path / "export"
+    code, result = _invoke("export-fixture", "--plan", plan, "--snapshots-root", tmp_path / "snapshots",
+                           "--cache-root", tmp_path / "cache", "--admission", admission, "--output-dir", out)
+    assert code == 0, result
+    assert result["status"] == "EXPORTED"
+    assert result["export"]["dataset_enrolled"] is False
+    assert result["export"]["scientific_evaluation_performed"] is False
+    assert hashlib.sha256((out / "dataset.json").read_bytes()).hexdigest() == result["export"]["dataset_sha256"]
+    assert hashlib.sha256((out / "source-provenance.json").read_bytes()).hexdigest() == result["export"]["provenance_sha256"]
+    assert sorted(path.name for path in out.iterdir()) == ["dataset.json", "enrollment-proposal.json", "source-provenance.json"]
+
+
+def test_nested_json_is_a_structured_error_before_any_registration(tmp_path):
+    candidate_file = tmp_path / "deep.json"
+    candidate_file.write_text('{"x":' + '[' * 12000 + '0' + ']' * 12000 + '}')
+    base = tmp_path / "state"
+    code, result = _invoke("register", "--base-dir", base, candidate_file)
+    assert code == 2 and result["error_type"] == "ValueError"
+    assert "nesting" in result["error"]
+    assert not base.exists()
 
 
 def test_idempotent_blocked_worker_is_not_reported_as_recorded(tmp_path, source_checkout):
