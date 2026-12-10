@@ -75,6 +75,42 @@ def _snapshot_hash(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
 
 
+def _ensure_replay_timeframes(src, inputs: Inputs) -> None:
+    """Require compatible source rows, not just allocated chain names.
+
+    Keep the existing admission boundary for requested HTFs. Sub-bars are routed
+    to every compatible chain by ``on_sub_bar``; deep rows only feed their own
+    dictionary key. ``_push_deep`` does not check granularity, so every deep row
+    routed to the new runner must pass here, even when other rows are sufficient.
+    This checks source granularity, not session/window coverage or warmup depth.
+    """
+    requested = {tf_minutes(getattr(inputs, f"htf_tf_{n}")) for n in range(1, 6)}
+    declared = set(src.chains) | {m for m, rows in src.deep.items() if rows}
+    sub_minutes = set()
+    for _, sub in src.subbars:
+        if type(sub) is not int or sub <= 0:
+            raise ValueError(f"{src.spec.symbol}: cached sub-bar source minutes must be positive integers; got {sub!r}")
+        sub_minutes.add(sub)
+    available = {m for m in requested & declared
+                 if any(sub <= m and m % sub == 0 for sub in sub_minutes)}
+    # AssetRunner always allocates the two LTF consumers too. Validate their deep
+    # rows if present, without introducing a new requirement to populate them.
+    for m, rows in src.deep.items():
+        if m not in requested | {2, 5}:
+            continue
+        for _, sub in rows:
+            if type(sub) is not int or sub <= 0 or sub > m or m % sub:
+                raise ValueError(
+                    f"{src.spec.symbol}: cached deep history for {m}m has incompatible source minutes {sub!r}; "
+                    f"expected positive integer bars that divide {m}m"
+                )
+        if rows:
+            available.add(m)
+    missing = requested - available
+    if missing:
+        raise ValueError(f"{src.spec.symbol}: cached history unavailable for requested HTF minutes {sorted(missing)}; fetch compatible history first")
+
+
 def validate_backtest_params(params: Dict[str, Any]) -> Dict[str, Any]:
     """Validate before scheduling or replay; retain optional/default semantics."""
     out = copy.deepcopy(params)
@@ -170,11 +206,7 @@ def run_backtest(port, symbol: str, *, preset: Optional[str] = None, inputs: Opt
         inp = replace(src.inputs_base, **vals)
         meta = {}
         sources = list(src.cfg.sources or []) + ["frozen source inputs"] + (["override"] if vals else [])
-    requested = {tf_minutes(getattr(inp, f"htf_tf_{n}")) for n in range(1, 6)}
-    available = set(src.chains) | {m for m, rows in src.deep.items() if rows}
-    missing = requested - available
-    if missing:
-        raise ValueError(f"{src.spec.symbol}: cached history unavailable for requested HTF minutes {sorted(missing)}; fetch compatible history first")
+    _ensure_replay_timeframes(src, inp)
     if meta.get("chart_type") in ("real", "heikin_ashi"):
         spec.chart_type = meta["chart_type"]
     if meta.get("timeframe") not in (None, ""):
