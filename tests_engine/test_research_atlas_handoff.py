@@ -23,6 +23,7 @@ class AtlasHandoffTests(unittest.TestCase):
     def test_real_pins_and_historical_rejection_round_trip(self):
         self.assertEqual(self.document, handoff.export_handoff(CASE))
         same = handoff.reopen_handoff(self.document)
+        self.assertEqual(handoff.reopen_handoff(self.document.replace(b"\n", b"\r\n")), same)
         self.assertEqual(same["case"]["id"], CASE)
         transfer = self.current["horizon"]["receipt"]["source_transfer"]
         family = next(group for group in transfer["groups"] if CASE in group["members"])

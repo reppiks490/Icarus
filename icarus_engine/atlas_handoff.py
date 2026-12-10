@@ -159,6 +159,7 @@ def reopen_handoff(document, *, current=None):
     """Resolve the exported case from fresh receipts and detect stale relations."""
     if len(document) > MAX_BYTES:
         raise HandoffError("Atlas checkpoint exceeds the byte limit")
+    document = document.replace(b"\r\n", b"\n")
     body, separator, payload = document.partition(START)
     if not body or not separator or not payload.endswith(END):
         raise HandoffError("Atlas checkpoint is incomplete")
