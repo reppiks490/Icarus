@@ -338,20 +338,28 @@ window.addEventListener('pagehide', event => {
 'use strict';
 (() => {
   const STALE_AFTER_MS = 300000;
+  const SOURCE_CLOCK_SKEW_MS = 5000;
   const h = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const text = value => value == null || value === '' ? '—' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
   function stamp(value) {
-    if (!value) return 'Not supplied';
+    if (value == null || value === '') return 'Not supplied';
     const d = new Date(value);
     return Number.isNaN(d.getTime()) ? h(value) : h(d.toLocaleString());
   }
-  function reportedStamp(key, body) {
+  function reportedStamp(key, body, now) {
     if (!body) return null;
     const keys = key === 'main' ? ['observed_at','captured_at','recorded_at'] : ['recorded_at','observed_at','captured_at','updated_at'];
-    for (const name of keys) if (body[name]) return body[name];
-    return null;
+    const legacy = keys.map(name => body[name]).find(Boolean) || null;
+    if (key !== 'main') return legacy;
+    let millis = typeof legacy === 'string' ? Date.parse(legacy) : NaN;
+    if (Object.prototype.hasOwnProperty.call(body, 'observed_at_ns')) {
+      const nanos = body.observed_at_ns;
+      if (!Number.isFinite(nanos) || nanos < 0) return null;
+      millis = new Date(nanos / 1e6).getTime();
+    }
+    return Number.isFinite(millis) && millis >= 0 && millis <= now + SOURCE_CLOCK_SKEW_MS ? millis : null;
   }
-  function freshness(key, plane, now) {
+  function freshness(key, plane, now, sourceAt) {
     if (!plane) return 'unknown';
     if (plane.error) return 'unavailable';
     if (!plane.sampled_at_utc) return 'unknown';
@@ -359,7 +367,11 @@ window.addEventListener('pagehide', event => {
     if (!Number.isFinite(sampled)) return 'unknown';
     if (now - sampled > STALE_AFTER_MS) return 'stale';
     const body = plane.body || {};
-    if (key === 'main' && Number.isFinite(Number(body.capture_age_seconds)) && Number(body.capture_age_seconds) > STALE_AFTER_MS / 1000) return 'stale';
+    if (key === 'main') {
+      if (Number.isFinite(body.capture_age_seconds) && body.capture_age_seconds > STALE_AFTER_MS / 1000) return 'stale';
+      if (sourceAt === null) return 'unknown';
+      if (now - sourceAt > STALE_AFTER_MS) return 'stale';
+    }
     if (key === 'audit') {
       const recorded = Date.parse(body.recorded_at || '');
       if (Number.isFinite(recorded) && now - recorded > STALE_AFTER_MS) return 'stale';
@@ -386,10 +398,10 @@ window.addEventListener('pagehide', event => {
     return plane && plane.error ? '<div class="fo-warning fo-error">' + h(plane.error) + '</div>' : '';
   }
   function planeCard(key, title, kicker, description, plane, now, metrics, note) {
-    const fresh = freshness(key, plane, now);
+    const sourceAt = reportedStamp(key, plane && plane.body, now);
+    const fresh = freshness(key, plane, now, sourceAt);
     const label = stateLabel(key, plane, fresh);
     const sampled = plane && plane.sampled_at_utc ? stamp(plane.sampled_at_utc) : 'Not observed';
-    const sourceAt = plane && plane.body ? reportedStamp(key, plane.body) : null;
     return '<article class="fo-card" data-plane="' + h(key) + '">' +
       '<div class="fo-card-head"><div><span class="fo-card-kicker">' + h(kicker) + '</span><h2>' + h(title) + '</h2></div>' +
       '<span class="fo-state" data-freshness="' + h(fresh) + '">' + h(label) + '</span></div>' +

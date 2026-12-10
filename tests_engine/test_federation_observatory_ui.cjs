@@ -38,11 +38,27 @@ function plane(body, sampledAt='2026-12-10T00:00:00.000Z') {
   return {body, sampled_at_utc:sampledAt};
 }
 
+function nativeSnapshot(observedAt, overrides={}) {
+  return {
+    schema_version:'icarus-nexus-aion-v1', workspace_id:'main', state:'OBSERVING',
+    observed_at_ns:Date.parse(observedAt) * 1e6, capture_age_seconds:12,
+    source_revision:'abc123', assets:[{symbol:'NQ'}], warnings:[],
+    execution_authorized:false, production_decision_authorized:false,
+    ...overrides
+  };
+}
+
+function mainCard(html) {
+  const card = html.match(/<article[^>]*data-plane="main"[^>]*>.*?<\/article>/s);
+  assert.ok(card, 'Main subsystem card is rendered');
+  return card[0];
+}
+
 test('renders separate evidence planes and discloses the structural boundary', () => {
   const {api} = loadObservatory();
   const html = api.render({
     runtime: plane({ok:true,warm:false,assets:['NQ','ES']}),
-    main: plane({state:'captured',observed_at:'2026-12-10T00:00:00Z',capture_age_seconds:12,source_revision:'abc123',assets:['NQ'],warnings:[]}),
+    main: plane(nativeSnapshot('2026-12-10T00:00:00Z')),
     audit: plane({repository:'reppiks490/Icarus',status:'green',recorded_at:'2026-12-10T00:00:00Z',main:{sha:'def456',linux:'success',windows:'success'},summary:{current_head_failures:0},checks:[]})
   }, Date.parse('2026-12-10T00:00:20Z'));
 
@@ -57,6 +73,49 @@ test('renders separate evidence planes and discloses the structural boundary', (
   assert.ok(html.includes('Structural only'));
   assert.ok(html.includes('NO AGGREGATE VERDICT'));
   assert.doesNotMatch(html, /overall readiness score|aggregate green score/i);
+});
+
+test('shows the native source timestamp separately from the panel sample', () => {
+  const {api} = loadObservatory();
+  const observed = '2026-12-10T00:00:03Z';
+  const sampled = '2026-12-10T00:00:09Z';
+  const main = mainCard(api.render({
+    main: plane(nativeSnapshot(observed), sampled)
+  }, Date.parse(sampled)));
+  assert.ok(main.includes('data-freshness="observed">OBSERVING'));
+  assert.ok(main.includes('<b>Panel observed:</b> ' + new Date(sampled).toLocaleString()));
+  assert.ok(main.includes('<b>Source reported:</b> ' + new Date(observed).toLocaleString()));
+});
+
+test('presents stale native observations even when the panel poll is current', () => {
+  const {api} = loadObservatory();
+  const observed = '2026-12-10T00:00:00Z';
+  const sampled = '2026-12-10T00:05:01Z';
+  for (const captureAge of [null, 2]) {
+    const main = mainCard(api.render({
+      main: plane(nativeSnapshot(observed, {capture_age_seconds:captureAge}), sampled)
+    }, Date.parse(sampled)));
+    assert.ok(main.includes('data-freshness="stale">STALE'));
+    assert.ok(main.includes('<b>Source reported:</b> ' + new Date(observed).toLocaleString()));
+  }
+});
+
+test('keeps missing and invalid native times unknown with legacy timestamp compatibility', () => {
+  const {api} = loadObservatory();
+  const sampled = '2026-12-10T00:00:09Z';
+  for (const invalid of [null, -1, NaN, Infinity, '1765324800000000000', (Date.parse(sampled) + 6000) * 1e6]) {
+    const main = mainCard(api.render({
+      main: plane(nativeSnapshot(sampled, {observed_at_ns:invalid, observed_at:sampled}), sampled)
+    }, Date.parse(sampled)));
+    assert.ok(main.includes('data-freshness="unknown">UNKNOWN'));
+    assert.ok(main.includes('<b>Source reported:</b> Not supplied'));
+  }
+  const legacyDate = '2026-12-10T00:00:01Z';
+  const old = mainCard(api.render({
+    main: plane({state:'OBSERVING', observed_at:legacyDate, capture_age_seconds:2}, sampled)
+  }, Date.parse(sampled)));
+  assert.ok(old.includes('data-freshness="observed">OBSERVING'));
+  assert.ok(old.includes('<b>Source reported:</b> ' + new Date(legacyDate).toLocaleString()));
 });
 
 test('escapes endpoint-controlled strings before adding them to the page', () => {
@@ -106,7 +165,7 @@ test('mount reads only the three existing evidence routes and disposes its timer
   const now = new Date().toISOString();
   const payloads = {
     '/healthz': {ok:true,warm:true,assets:['NQ']},
-    '/api/subsystem-connections': {state:'captured',observed_at:now,capture_age_seconds:2,source_revision:'abc123',assets:['NQ'],warnings:[]},
+    '/api/subsystem-connections': nativeSnapshot(now, {capture_age_seconds:2}),
     '/api/system/audit': {repository:'reppiks490/Icarus',status:'green',recorded_at:now,main:{sha:'abcdef',linux:'success',windows:'success'},summary:{current_head_failures:0},checks:[]}
   };
   const target = {
