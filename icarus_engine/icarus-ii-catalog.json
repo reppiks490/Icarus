@@ -306,14 +306,14 @@
       "delivery": {
         "status": "merged",
         "repository": "reppiks490/Icarus",
-        "number": 599,
-        "head": "c12a0df942b3c35c6307f46af83cb5180eb87d77",
-        "landed": "94c7ffa4c091bd979cf3a46fd54ec0dc5c9a9798",
+        "number": 607,
+        "head": "a9d33908d22e2e028cf07892e21ccb588398010f",
+        "landed": "645502f9b8c4ce6da2c3428e840a11e882f856fa",
         "implementation": "icarus_engine/icarus_ii.py",
-        "test": "tests_engine/test_icarus_ii.py",
-        "validation": "offline-fixture",
-        "scope": "Exact PR head join and unchanged build stage. Native owner projection is tracked in #607.",
-        "check": "/actions/runs/48241566330/job/148108163932"
+        "test": "tests_engine/test_workspace_icarus_ii_http.py",
+        "validation": "loopback-fixture",
+        "scope": "Native owner-only archive projection matches the reported PR head. Browser coverage exercises viewer denial, wrong head, missing and corrupt reports, and leaves build stage unchanged.",
+        "check": "/actions/runs/48440575665/job/148790855861"
       }
     },
     {
@@ -691,7 +691,16 @@
       "acceptance": "Bundle local verified files with byte counts and digests, versions and input order. Recompute the normalized data from frozen inputs and a fixed observation clock. Disconnect network, restore to a fresh directory and compare canonical JSON. Inspect a missing blob, changed report bytes and interrupted import. Corruption must yield a nonzero result with the exact affected item.",
       "stage": "planned",
       "delivery": {
-        "status": "blueprint"
+        "status": "merged",
+        "repository": "reppiks490/icarus-owner-actions",
+        "number": 182,
+        "head": "d67c68f2cb896722b5e77fa4441d527bd6f0fd71",
+        "landed": "e6ba5a08fd0fe11600fec447bf28023c35f7727d",
+        "implementation": "coordination_fabric/inventory_handoff.py",
+        "test": "tests/test_inventory_handoff.py",
+        "validation": "pinned-artifact",
+        "scope": "Portable bundle recreated canonical report bytes from the pinned Divine archive in an isolated offline run. Hash mismatches and interrupted import or publication are exercised. Physical laptop acceptance is separate.",
+        "check": "/actions/runs/48440808254/job/148791665931"
       }
     },
     {
@@ -858,7 +867,16 @@
       "acceptance": "Reserve estimated bytes for each concurrent job under the queue lock before allocating its staging directory. Two requests that individually fit but jointly exceed available space admit only one.",
       "stage": "planned",
       "delivery": {
-        "status": "blueprint"
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 628,
+        "head": "258530e8cd366bb510cd0a0e59ec7aa4d4d94812",
+        "landed": "d5f8f2da7f3c97b090c303bd4eeb46448e35d89c",
+        "implementation": "icarus_engine/umbra_lab/scratch_admission.py",
+        "test": "tests_engine/test_umbra_scratch_admission.py",
+        "validation": "offline-fixture",
+        "scope": "Two spawned jobs compete for one scratch budget. Exactly one reservation and staging directory survives. The standalone CLI and API are verified; campaign integration remains separate.",
+        "check": "/actions/runs/48440664383/job/148812463719"
       }
     },
     {
@@ -897,7 +915,16 @@
       "acceptance": "Join existing routed/executed-file evidence with platform and revision metadata. A fixture with an omitted file cannot appear fully covered. Mismatched platforms display separate cohorts.",
       "stage": "planned",
       "delivery": {
-        "status": "blueprint"
+        "status": "merged",
+        "repository": "reppiks490/Icarus",
+        "number": 626,
+        "head": "b58b37bada4bb543fed3f5233f1f223509b3c372",
+        "landed": "2227e64901e5374a97c0f84c3fe8e73e96b609ee",
+        "implementation": "icarus_engine/verify_compare.py",
+        "test": "tests_engine/test_verify_compare.py",
+        "validation": "pinned-artifact",
+        "scope": "Compares two native chunk receipts, with 51 of 51 files covered in both pinned hosted inputs. Fixtures exercise missing files, skipped-only files, platform separation and unavailable JUnit evidence.",
+        "check": "/actions/runs/48440757217/job/148812911432"
       }
     },
     {
