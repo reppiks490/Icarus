@@ -17,6 +17,10 @@ from icarus_engine.engine_evidence_catalog import (
     EvidenceCatalogError,
     build_real_engine_evidence_catalog,
 )
+from icarus_engine.engine_evidence_workspace import workspace_engine_evidence_snapshot
+
+
+CL_PATH = "automation_intelligence/cl_lab/federation_health.json"
 
 
 class EngineEvidencePinTests(unittest.TestCase):
@@ -171,3 +175,63 @@ class EngineEvidencePinTests(unittest.TestCase):
     def test_exact_expected_head_is_still_required(self):
         with self.assertRaisesRegex(EvidenceCatalogError, "checkout mismatch"):
             build_real_engine_evidence_catalog(self.root, expected_commit="0" * 40)
+
+    def commit_cl(self, raw):
+        path = self.root / CL_PATH
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        self.git("add", "--", CL_PATH)
+        self.commit()
+        return path
+
+    def test_recorded_cl_reaches_the_workspace_from_pinned_bytes(self):
+        raw = b'{"lane":"CL","checked_at":"2026-01-10T00:00:00-06:00","verdict":"RED",' \
+              b'"reasons":["watchdog cadence gap"],"execution_authorized":false}\n'
+        path = self.commit_cl(raw)
+        path.write_bytes(b'{}\n')
+        with patch.dict(os.environ, {
+            "ICARUS_ENGINE_EVIDENCE_ROOT": str(self.root),
+            "ICARUS_ENGINE_EVIDENCE_COMMIT": self.head,
+        }):
+            report = workspace_engine_evidence_snapshot()
+
+        self.assertEqual(report["status"], "AVAILABLE")
+        self.assertEqual(report["sentinel_counts"], {"OK": 1})
+        self.assertEqual(report["recorded_cl_delivery"], {
+            "status": "RECORDED",
+            "lane": "CL",
+            "producer_commit": self.head,
+            "path": CL_PATH,
+            "execution_authorized": False,
+            "checked_at_utc": "2026-01-10T06:00:00+00:00",
+            "verdict": "RED",
+            "reasons": ["watchdog cadence gap"],
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "bytes": len(raw),
+        })
+
+    def test_missing_cl_keeps_mandatory_evidence_available(self):
+        catalog = self.catalog()
+        self.assertEqual(catalog["sentinel_counts"], {"OK": 1})
+        self.assertEqual(catalog["recorded_cl_delivery"]["status"], "UNAVAILABLE")
+        self.assertEqual(catalog["recorded_cl_delivery"]["reason"], "REPORT_NOT_COMMITTED")
+
+    def test_invalid_optional_cl_does_not_change_sentinel(self):
+        base = {
+            "lane": "CL", "checked_at": "2026-01-10T06:00:00Z",
+            "verdict": "RED", "reasons": ["watchdog cadence gap"],
+            "execution_authorized": False,
+        }
+        for update in (
+            {"lane": "ALL"}, {"execution_authorized": True},
+            {"production_decision_authorized": True}, {"verdict": "LIVE"},
+            {"verdict": "GREEN"}, {"reasons": []},
+            {"checked_at": "2026-01-10T06:00:00"},
+            {"checked_at": "9999-12-30T00:00:00Z"},
+        ):
+            with self.subTest(update=update):
+                self.commit_cl(json.dumps({**base, **update}).encode())
+                catalog = self.catalog()
+                self.assertEqual(catalog["sentinel_counts"], {"OK": 1})
+                self.assertEqual(catalog["recorded_cl_delivery"]["status"], "INVALID")
+                self.assertNotIn("verdict", catalog["recorded_cl_delivery"])
