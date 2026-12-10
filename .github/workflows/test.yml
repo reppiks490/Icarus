@@ -57,6 +57,18 @@ jobs:
         with:
           node-version: "22"
       - run: pip install -e ".[dev,bridge,databento]" "cryptography>=44,<47"
+      - name: Run Windows MFFU package and preflight fixtures
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'mffu-preflight.xml'
+          python -m pytest -o addopts= -v -ra "--junitxml=$report" tests_engine/test_mffu_sdk_preflight.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$results = Get-Content -LiteralPath $report -Raw
+          $cases = $results.SelectNodes('//testcase').Count
+          $skipped = $results.SelectNodes('//testcase/skipped').Count
+          if ($cases -eq 0 -or $skipped -gt 0) {
+            throw "MFFU Windows package fixtures collected $cases cases with $skipped skipped."
+          }
       - name: Verify Windows restart persistence and private-intake boundary
         run: python -m pytest tests_engine/test_restart_persistence.py tests/test_provider_corpus_intake.py -q
         env:
