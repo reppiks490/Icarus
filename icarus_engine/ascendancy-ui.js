@@ -65,7 +65,55 @@
       '</tr></thead><tbody>' + (body || '<tr><td colspan="5" class="empty">UNAVAILABLE — no capability contracts loaded.</td></tr>') +
       '</tbody></table></div>' +
       '<div class="small muted" style="margin-top:10px">Tool presence never becomes market truth; unavailable evidence never becomes a zero-valued observation.</div>' +
-    '</section>';
+    '</section>' + renderQlibEvidence(d.external_research && d.external_research.qlib);
+  }
+
+  function renderQlibEvidence(evidence) {
+    const row = evidence && typeof evidence === 'object' ? evidence : {};
+    const title = '<section class="card" id="nativeQlibEvidence" data-qlib-evidence="true" style="margin-top:12px;overflow-wrap:anywhere">' +
+      '<h3>Qlib native research</h3>';
+    const boundary = '<p class="small muted">Synthetic interoperability only. This recorded run does not validate market forecasting, approve a model, or authorize trading. Receipt age describes the run record, not market-data freshness or this device\'s runtime.</p>';
+    const verified = row.status === 'PASS' && row.evidence_state === 'VERIFIED_RECEIPT' &&
+      row.dataset_kind === 'synthetic' && row.evidence_kind === 'SYNTHETIC_INTEROPERABILITY' &&
+      row.native_runtime_executed === true && row.structural_binary_parity === true &&
+      row.model_trained === true && row.model_approved === false && row.forecasting_validated === false &&
+      row.market_validated === false && row.execution_authorized === false &&
+      row.production_decision_authorized === false && row.authority_granted === 'NONE';
+    if (!verified) {
+      const messages = {
+        NOT_CONFIGURED: 'No native Qlib receipt configured.',
+        CONFIGURATION_ERROR: 'Native Qlib evidence configuration is incomplete.',
+        REJECTED: 'Native Qlib receipt rejected.'
+      };
+      return title + '<p role="status" class="' + (row.status === 'REJECTED' ? 'neg' : 'muted') + '">' +
+        h(messages[row.status] || 'Native Qlib evidence unavailable.') + '</p>' +
+        (row.error_code ? '<p class="small">Evidence error: <code>' + h(row.error_code) + '</code></p>' : '') +
+        '<p class="small muted">Native execution and structural parity are unverified in this view.</p>' + boundary + '</section>';
+    }
+    function source(label, repository, revision) {
+      if (!/^[0-9a-f]{40}$/.test(revision || '')) return '<div>' + h(label) + ': unavailable</div>';
+      return '<div><span class="muted">' + h(label) + '</span> <a href="https://github.com/' + repository +
+        '/commit/' + revision + '" rel="noopener noreferrer"><code>' + h(revision) + '</code></a></div>';
+    }
+    const stale = row.freshness === 'STALE';
+    const freshness = stale ? 'Stale receipt — historical execution only.' :
+      row.freshness === 'FRESH' ? 'Recent receipt — recorded execution only.' : 'Receipt freshness unavailable.';
+    const age = typeof row.age_seconds === 'number' && Number.isFinite(row.age_seconds) && row.age_seconds >= 0
+      ? Math.floor(row.age_seconds) + ' seconds' : 'unavailable';
+    return title + '<p role="status" class="' + (stale ? 'muted' : 'pos') + '">Receipt integrity verified. ' + h(freshness) + '</p>' +
+      '<div class="tiles">' +
+        '<div class="tile"><div class="k">DATASET</div><div class="v">SYNTHETIC</div><div class="small muted">' + h(row.fixture_id) + '</div></div>' +
+        '<div class="tile"><div class="k">NATIVE QLIB</div><div class="v">EXECUTED</div><div class="small muted">Conversion, readback, model fit and predict</div></div>' +
+        '<div class="tile"><div class="k">STRUCTURAL CHECK</div><div class="v">PARITY CHECKED</div><div class="small muted">Separate binary integrity check</div></div>' +
+        '<div class="tile"><div class="k">MODEL APPROVAL</div><div class="v">NOT APPROVED</div><div class="small muted">Synthetic fit only; no market qualification</div></div>' +
+      '</div>' +
+      '<p class="small">Recorded: <time>' + h(row.created_at_utc) + '</time> · Age: ' + h(age) +
+        ' · Rows: ' + h(row.rows) + ' (' + h(row.train_rows) + ' training / ' + h(row.test_rows) + ' test)</p>' +
+      source('Icarus producer', 'reppiks490/Icarus', row.producer_revision) +
+      source('Qlib source', 'microsoft/qlib', row.qlib_revision) +
+      '<details><summary>Execution receipt identity</summary><p class="small">SHA-256: <code>' + h(row.receipt_sha256) +
+        '</code></p><p class="small">Artifacts checked: ' + h(row.artifact_count) + ' · Bytes checked: ' + h(row.bytes_verified) +
+        '</p></details>' + boundary + '</section>';
   }
 
   function genomeRows(archive) {
