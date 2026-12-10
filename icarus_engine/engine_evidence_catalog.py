@@ -132,7 +132,7 @@ def _past_utc_stamp(value) -> str | None:
         if checked.tzinfo is not None and checked <= datetime.now(timezone.utc):
             return checked.astimezone(timezone.utc).isoformat()
     except (ValueError, OverflowError):
-        pass
+        return None
     return None
 
 
