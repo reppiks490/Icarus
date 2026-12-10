@@ -1,0 +1,1033 @@
+{
+  "data_kind": "synthetic_fixture",
+  "dataset_id": "aura-synthetic-signal-v1",
+  "evaluation_as_of": 1735690060,
+  "partition": "development",
+  "rows": [
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX00",
+      "label": -0.0351,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-0"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX01",
+      "label": -0.025,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-1"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX02",
+      "label": -0.0149,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-2"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX03",
+      "label": -0.0051,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-3"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX04",
+      "label": 0.005,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-4"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX05",
+      "label": 0.0151,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-5"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX06",
+      "label": 0.0249,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-6"
+    },
+    {
+      "available_at": 1735689599,
+      "decision_at": 1735689600,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX07",
+      "label": 0.035,
+      "label_available_at": 1735689631,
+      "label_end_at": 1735689630,
+      "label_received_at": 1735689632,
+      "local_received_at": 1735689599,
+      "observed_at": 1735689598,
+      "sample_id": "fixture-0-7"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX00",
+      "label": -0.025,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-0"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX01",
+      "label": -0.0149,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-1"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX02",
+      "label": -0.0051,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-2"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX03",
+      "label": 0.005,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-3"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX04",
+      "label": 0.0151,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-4"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX05",
+      "label": 0.0249,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-5"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX06",
+      "label": 0.035,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-6"
+    },
+    {
+      "available_at": 1735689659,
+      "decision_at": 1735689660,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX07",
+      "label": -0.0351,
+      "label_available_at": 1735689691,
+      "label_end_at": 1735689690,
+      "label_received_at": 1735689692,
+      "local_received_at": 1735689659,
+      "observed_at": 1735689658,
+      "sample_id": "fixture-1-7"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX00",
+      "label": -0.0149,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-0"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX01",
+      "label": -0.0051,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-1"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX02",
+      "label": 0.005,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-2"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX03",
+      "label": 0.0151,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-3"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX04",
+      "label": 0.0249,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-4"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX05",
+      "label": 0.035,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-5"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX06",
+      "label": -0.0351,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-6"
+    },
+    {
+      "available_at": 1735689719,
+      "decision_at": 1735689720,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX07",
+      "label": -0.025,
+      "label_available_at": 1735689751,
+      "label_end_at": 1735689750,
+      "label_received_at": 1735689752,
+      "local_received_at": 1735689719,
+      "observed_at": 1735689718,
+      "sample_id": "fixture-2-7"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX00",
+      "label": -0.0051,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-0"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX01",
+      "label": 0.005,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-1"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX02",
+      "label": 0.0151,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-2"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX03",
+      "label": 0.0249,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-3"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX04",
+      "label": 0.035,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-4"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX05",
+      "label": -0.0351,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-5"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX06",
+      "label": -0.025,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-6"
+    },
+    {
+      "available_at": 1735689779,
+      "decision_at": 1735689780,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX07",
+      "label": -0.0149,
+      "label_available_at": 1735689811,
+      "label_end_at": 1735689810,
+      "label_received_at": 1735689812,
+      "local_received_at": 1735689779,
+      "observed_at": 1735689778,
+      "sample_id": "fixture-3-7"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX00",
+      "label": 0.005,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-0"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX01",
+      "label": 0.0151,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-1"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX02",
+      "label": 0.0249,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-2"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX03",
+      "label": 0.035,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-3"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX04",
+      "label": -0.0351,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-4"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX05",
+      "label": -0.025,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-5"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX06",
+      "label": -0.0149,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-6"
+    },
+    {
+      "available_at": 1735689839,
+      "decision_at": 1735689840,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX07",
+      "label": -0.0051,
+      "label_available_at": 1735689871,
+      "label_end_at": 1735689870,
+      "label_received_at": 1735689872,
+      "local_received_at": 1735689839,
+      "observed_at": 1735689838,
+      "sample_id": "fixture-4-7"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX00",
+      "label": 0.0151,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-0"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX01",
+      "label": 0.0249,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-1"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX02",
+      "label": 0.035,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-2"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX03",
+      "label": -0.0351,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-3"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX04",
+      "label": -0.025,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-4"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX05",
+      "label": -0.0149,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-5"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX06",
+      "label": -0.0051,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-6"
+    },
+    {
+      "available_at": 1735689899,
+      "decision_at": 1735689900,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX07",
+      "label": 0.005,
+      "label_available_at": 1735689931,
+      "label_end_at": 1735689930,
+      "label_received_at": 1735689932,
+      "local_received_at": 1735689899,
+      "observed_at": 1735689898,
+      "sample_id": "fixture-5-7"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX00",
+      "label": 0.0249,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-0"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX01",
+      "label": 0.035,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-1"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX02",
+      "label": -0.0351,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-2"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX03",
+      "label": -0.025,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-3"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX04",
+      "label": -0.0149,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-4"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX05",
+      "label": -0.0051,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-5"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX06",
+      "label": 0.005,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-6"
+    },
+    {
+      "available_at": 1735689959,
+      "decision_at": 1735689960,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX07",
+      "label": 0.0151,
+      "label_available_at": 1735689991,
+      "label_end_at": 1735689990,
+      "label_received_at": 1735689992,
+      "local_received_at": 1735689959,
+      "observed_at": 1735689958,
+      "sample_id": "fixture-6-7"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": -1,
+        "signal": 3.5
+      },
+      "instrument": "FIX00",
+      "label": 0.035,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-0"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": -1,
+        "signal": -3.5
+      },
+      "instrument": "FIX01",
+      "label": -0.0351,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-1"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": 1,
+        "signal": -2.5
+      },
+      "instrument": "FIX02",
+      "label": -0.025,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-2"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": 1,
+        "signal": -1.5
+      },
+      "instrument": "FIX03",
+      "label": -0.0149,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-3"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": -1,
+        "signal": -0.5
+      },
+      "instrument": "FIX04",
+      "label": -0.0051,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-4"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": -1,
+        "signal": 0.5
+      },
+      "instrument": "FIX05",
+      "label": 0.005,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-5"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": 1,
+        "signal": 1.5
+      },
+      "instrument": "FIX06",
+      "label": 0.0151,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-6"
+    },
+    {
+      "available_at": 1735690019,
+      "decision_at": 1735690020,
+      "features": {
+        "noise": 1,
+        "signal": 2.5
+      },
+      "instrument": "FIX07",
+      "label": 0.0249,
+      "label_available_at": 1735690051,
+      "label_end_at": 1735690050,
+      "label_received_at": 1735690052,
+      "local_received_at": 1735690019,
+      "observed_at": 1735690018,
+      "sample_id": "fixture-7-7"
+    }
+  ],
+  "schema_version": "icarus-aura-signal-dataset-v1"
+}

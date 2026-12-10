@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-motion="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Icarus Horizon — synthetic fixture preview</title>
+<!-- Source fragments: {"css_sha256": "61814e4c7962ad3bfa85447e31e5d52c3f7f1875dcae401acfbbcad775ffa1a6", "css_source": "icarus_engine/experience-ui.css", "module_sha256": "7bb3a576b9a912d6df85cb350dffd98e37783aa92c0a81f64161058eea1e4736", "module_source": "icarus_engine/experience-ui.js"} -->
+<style>
+:root{color-scheme:light;--page:#f9f9f7;--surface:#fcfcfb;--surface-2:#f3f2ee;--ink:#0b0b0b;--ink-2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.1);--s1:#2a78d6;--s1-soft:rgba(42,120,214,.14);--s2:#eb6834;--s3:#1baf7a;--s7:#4a3aa7;--warn:#fab219;--crit:#d03b3b;--plot-accent:#106c84;--plot-warm:#925015}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--surface-2:#232321;--ink:#fff;--ink-2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.1);--s1:#3987e5;--s1-soft:rgba(57,135,229,.16);--s2:#d95926;--s3:#199e70;--s7:#9085e9;--plot-accent:#79e6ef;--plot-warm:#ffc681}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}button,select,input{font:inherit;color:inherit}button,a,select,input{outline-offset:4px}button{cursor:pointer}a{color:var(--plot-accent)}[hidden]{display:none!important}.fixture-banner{position:sticky;top:0;z-index:10;display:flex;justify-content:center;gap:8px 20px;flex-wrap:wrap;padding:10px 20px;background:var(--surface-2);border-bottom:1px solid var(--ring);color:var(--ink-2);font-size:11px;letter-spacing:.025em}.fixture-banner strong{font-weight:600;color:var(--ink)}.fixture-banner span::before{content:"·";margin-right:16px}.shell{max-width:1380px;margin:0 auto;padding:0 32px 36px}.masthead{display:flex;align-items:center;gap:24px;padding:25px 0;border-bottom:1px solid var(--ring);flex-wrap:wrap}.wordmark{display:flex;align-items:center;gap:13px;font-size:16px;letter-spacing:.21em;font-weight:650}.brand-mark{position:relative;width:30px;height:30px;border:1px solid var(--plot-accent);border-radius:50%;overflow:hidden}.brand-mark::after{content:"";position:absolute;top:18px;left:-2px;right:-2px;height:18px;border-top:1px solid var(--plot-warm);background:var(--page)}.workspace-name{font-size:11px;letter-spacing:.16em;color:var(--ink-2)}.shell-nav{display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap}.shell-nav button,.theme-toggle{min-height:44px;padding:10px 15px;background:transparent;border:1px solid transparent;border-radius:7px;font-size:12px;color:var(--ink-2)}.shell-nav button:hover,.theme-toggle:hover{background:var(--surface-2);color:var(--ink)}.shell-nav button[aria-current="page"]{color:var(--ink);border-color:var(--ring);background:var(--surface)}.theme-toggle{border-color:var(--ring);color:var(--ink)}.portfolio-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end;padding:32px 0 28px}.portfolio-summary h1{font:400 29px/1.2 Georgia,serif;letter-spacing:-.035em;margin:0 0 12px}.portfolio-value{font-size:clamp(38px,5vw,62px);font-weight:500;line-height:1.08;letter-spacing:-.06em;font-variant-numeric:tabular-nums}.portfolio-subtitle{display:flex;gap:10px 20px;flex-wrap:wrap;margin-top:13px;color:var(--ink-2);font-size:12px}.portfolio-subtitle b{font-weight:500;color:var(--ink)}.summary-tools{display:grid;gap:10px;justify-items:end}.summary-tools label{font-size:11px;letter-spacing:.06em;color:var(--ink-2)}.summary-tools select{min-height:44px;max-width:100%;padding:10px 34px 10px 12px;border:1px solid var(--ring);border-radius:8px;background:var(--surface)}.summary-scope{font-size:11px;color:var(--ink-2)}.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:22px}.card{min-width:0;background:var(--surface);border:1px solid var(--ring);border-radius:16px;padding:24px}.c6{grid-column:span 6}.portfolio-chart h2{display:flex;align-items:baseline;justify-content:space-between;gap:16px;font:400 28px/1.2 Georgia,serif;letter-spacing:-.03em;margin:0 0 16px}.portfolio-chart .sub{font:12px/1.5 system-ui,sans-serif;letter-spacing:0;color:var(--ink-2)}.chart-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:11px;color:var(--ink-2)}.chart-legend{display:flex;gap:18px;flex-wrap:wrap}.legend-item{display:inline-flex;gap:7px;align-items:center}.swatch{display:inline-block;width:16px;height:2px;background:var(--plot-accent)}.swatch.amber{height:8px;width:10px;background:var(--plot-warm);opacity:.45}.native-chart{width:100%;height:300px;display:block;touch-action:pan-y}.native-chart text{font:11px system-ui,sans-serif;fill:var(--ink-2)}.chart-event-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding-top:14px;border-top:1px solid var(--ring)}.chart-event-row p{margin:0;font-size:12px;color:var(--ink-2)}.chart-actions{display:flex;gap:8px;flex-wrap:wrap}.chart-actions button{min-height:44px;padding:10px 13px;background:var(--surface-2);border:1px solid var(--ring);border-radius:8px;font-size:12px}.chart-actions button:hover{border-color:var(--plot-accent)}.fixture-context{display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap;padding:13px 0 0;font:11px/1.5 ui-monospace,Consolas,monospace;color:var(--ink-2)}.page-foot{margin:26px 0 0;padding-top:18px;border-top:1px solid var(--ring);display:flex;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;font-size:11px;color:var(--ink-2)}.preview-notice{position:fixed;z-index:20;right:20px;bottom:20px;max-width:min(440px,calc(100vw - 40px));padding:16px 18px;background:var(--surface);border:1px solid var(--plot-accent);border-radius:12px;box-shadow:0 12px 45px #0003;font-size:13px}.preview-notice button{display:block;min-height:44px;margin-top:10px;padding:9px 13px;border:1px solid var(--ring);border-radius:6px;background:var(--surface-2)}#portfolio{scroll-margin-top:65px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:760px){.shell{padding:0 16px 26px}.masthead{gap:12px;padding:20px 0}.workspace-name{display:none}.shell-nav{margin-left:0;flex:1 1 100%;order:3}.shell-nav button{padding:10px 11px}.theme-toggle{margin-left:auto;padding-inline:12px;order:2}.portfolio-summary{grid-template-columns:1fr;gap:20px;padding:26px 0 24px}.portfolio-value{font-size:46px}.portfolio-summary h1{font-size:26px}.summary-tools{justify-items:start;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px 12px}.summary-tools label{grid-column:1/-1}.summary-scope{font-size:10px}.grid{gap:17px}.portfolio-chart h2{flex-direction:column;align-items:flex-start;gap:5px}.native-chart{height:228px}.fixture-banner{justify-content:flex-start;padding:9px 16px;gap:3px 12px}.fixture-banner span::before{margin-right:9px}.chart-event-row{align-items:flex-start;gap:12px}.chart-event-row p{width:100%}.page-foot{display:block}.page-foot span{display:block;margin-top:6px}}
+@media(max-width:380px){.shell{padding-inline:12px}.workspace-name{display:none}.shell-nav{gap:0}.shell-nav button{padding-inline:9px}.theme-toggle{padding-inline:9px}.portfolio-value{font-size:41px}.summary-tools{grid-template-columns:1fr}.summary-scope{font-size:11px}.native-chart{height:220px}.chart-actions{gap:6px}.chart-actions button{padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* Horizon Observatory: additive dashboard inspection surface.
+   Inherit every world palette. Cyan/amber retain the existing portfolio
+   meanings in the neutral themes; no runtime state is encoded by ornament. */
+#horizonDeck.horizon-deck {
+  --hz-accent:var(--s1);
+  --hz-warm:var(--warn);
+  --hz-ink:var(--ink);
+  --hz-secondary:var(--ink-2);
+  --hz-line:var(--ring);
+  position:relative;
+  isolation:isolate;
+  grid-column:1/-1;
+  min-width:0;
+  padding:clamp(20px,2.5vw,34px);
+  border:1px solid var(--hz-line);
+  border-radius:22px;
+  color:var(--hz-ink);
+  background:var(--surface);
+  background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--hz-accent) 7%,transparent),transparent 56%),var(--surface);
+  box-shadow:0 18px 46px var(--world-shadow,#00000012),inset 0 1px 0 color-mix(in srgb,var(--ink) 6%,transparent);
+  scroll-margin-top:210px;
+}
+:root[data-theme="dark"] #horizonDeck {--hz-accent:#79e6ef;--hz-warm:#ffc681}
+:root[data-theme="light"] #horizonDeck {--hz-accent:#106c84;--hz-warm:#925015}
+/* Chibi is a light world; keep its optional pale accents readable locally. */
+:root[data-world="chibi"][data-accent="gold"] #horizonDeck {--hz-accent:#77551c}
+:root[data-world="chibi"][data-accent="ice"] #horizonDeck {--hz-accent:#235c77}
+:root[data-world="chibi"][data-accent="amethyst"] #horizonDeck {--hz-accent:#694599}
+#horizonDeck::before {
+  content:"";
+  position:absolute;
+  top:-1px;
+  left:28px;
+  right:28px;
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--hz-accent) 30%,var(--hz-warm) 72%,transparent);
+  opacity:.72;
+  pointer-events:none;
+}
+#horizonDeck [hidden] {display:none!important}
+#horizonDeck :is(h2,h3,p,dl,dd) {margin:0}
+#horizonDeck :is(.hz-heading,.hz-inspector,.hz-reference,.hz-panel,.hz-moment,.hz-change) {min-width:0}
+#horizonDeck .hz-head {display:flex;align-items:center;gap:18px 26px;flex-wrap:wrap}
+#horizonDeck .hz-heading {flex:1 1 240px}
+#horizonDeck .hz-eyebrow {font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--hz-accent);margin-bottom:9px}
+#horizonDeck .hz-heading h2 {font:400 clamp(29px,3.1vw,42px)/1.08 Georgia,"Times New Roman",serif;letter-spacing:-.045em;text-transform:none;color:var(--hz-ink);display:block}
+#horizonDeck .hz-subtitle {max-width:600px;margin-top:10px;font-size:13px;line-height:1.65;color:var(--hz-secondary);text-wrap:pretty}
+#horizonDeck .hz-emblem {
+  position:relative;
+  flex:0 0 88px;
+  width:88px;
+  height:74px;
+  overflow:hidden;
+  color:var(--hz-accent);
+  pointer-events:none;
+}
+#horizonDeck .hz-emblem::before {
+  content:"";
+  position:absolute;
+  width:50px;
+  height:50px;
+  top:9px;
+  left:19px;
+  border:1px solid color-mix(in srgb,var(--hz-accent) 75%,var(--surface));
+  border-radius:50%;
+  background:radial-gradient(circle at 25% 18%,color-mix(in srgb,var(--hz-accent) 16%,var(--surface)),var(--surface) 70%);
+  box-shadow:0 0 0 8px color-mix(in srgb,var(--hz-accent) 4%,transparent),0 0 0 17px color-mix(in srgb,var(--hz-accent) 3%,transparent);
+}
+#horizonDeck .hz-emblem::after {
+  content:"";
+  position:absolute;
+  top:47px;
+  left:3px;
+  right:3px;
+  height:30px;
+  border-top:1px solid var(--hz-warm);
+  background:var(--surface);
+  box-shadow:0 -4px 18px color-mix(in srgb,var(--hz-warm) 9%,transparent);
+}
+#horizonDeck .hz-source {max-width:250px;padding:8px 11px;border:1px solid var(--hz-line);border-radius:7px;background:var(--surface);font:500 11px/1.5 ui-monospace,Consolas,monospace;color:var(--hz-secondary);overflow-wrap:anywhere}
+#horizonDeck .hz-moment-row {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:end;gap:22px 32px;margin-top:28px;padding-block:24px;border-block:1px solid var(--hz-line)}
+#horizonDeck .hz-kicker {display:block;font-size:11px;font-weight:500;line-height:1.5;letter-spacing:.1em;text-transform:uppercase;color:var(--hz-secondary)}
+#horizonDeck .hz-equity {display:block;margin-top:7px;font-size:clamp(32px,4vw,52px);font-weight:500;line-height:1.09;letter-spacing:-.055em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#horizonDeck .hz-time {display:block;margin-top:9px;font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--hz-secondary);overflow-wrap:anywhere}
+#horizonDeck .hz-change {padding-inline-start:28px;border-inline-start:1px solid var(--hz-line)}
+#horizonDeck .hz-change strong {display:block;margin:8px 0 7px;font-size:clamp(22px,2.5vw,32px);font-weight:500;line-height:1.16;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#horizonDeck .hz-note {font-size:12px;line-height:1.65;color:var(--hz-secondary);overflow-wrap:anywhere}
+#horizonDeck .hz-controls {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-block:20px 26px}
+#horizonDeck .hz-button {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;max-width:100%;padding:10px 15px;border:1px solid var(--hz-line);border-radius:8px;background:var(--surface-2);font-size:12px;font-weight:500;line-height:1.4;color:var(--hz-ink);text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+#horizonDeck .hz-button:hover:not(:disabled) {border-color:var(--hz-accent);background:color-mix(in srgb,var(--hz-accent) 8%,var(--surface-2))}
+#horizonDeck .hz-button.hz-primary {border-color:var(--hz-accent);background:var(--hz-accent);color:var(--page)}
+#horizonDeck .hz-button.hz-primary:hover:not(:disabled) {background:color-mix(in srgb,var(--hz-accent) 88%,var(--ink));color:var(--page)}
+#horizonDeck .hz-button:disabled {cursor:not-allowed;opacity:.55}
+#horizonDeck :is(button,a,input):focus-visible {outline:2px solid var(--hz-accent);outline-offset:3px}
+#horizonDeck .hz-range-field {display:grid;gap:3px;flex:1 1 230px;min-width:0}
+#horizonDeck .hz-range-field label {display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:1.5;color:var(--hz-secondary)}
+#horizonDeck .hz-range-field output {font-variant-numeric:tabular-nums;color:var(--hz-ink)}
+#horizonDeck .hz-range {display:block;width:100%;min-width:0;min-height:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;accent-color:var(--hz-accent);cursor:pointer}
+#horizonDeck .hz-body {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:18px}
+#horizonDeck .hz-tabs {display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding-bottom:11px;margin-bottom:20px;border-bottom:1px solid var(--hz-line)}
+#horizonDeck .hz-tabs button {position:relative;min-height:44px;padding:10px 15px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--hz-secondary);font-size:13px;font-weight:500;line-height:1.4}
+#horizonDeck .hz-tabs button:hover {color:var(--hz-ink);background:var(--surface-2)}
+#horizonDeck .hz-tabs button[aria-pressed="true"] {color:var(--hz-accent);background:color-mix(in srgb,var(--hz-accent) 8%,var(--surface));border-color:color-mix(in srgb,var(--hz-accent) 24%,var(--hz-line))}
+#horizonDeck .hz-panel {min-height:176px}
+#horizonDeck .hz-panel h3 {margin-bottom:16px;font-size:18px;font-weight:500;line-height:1.3;letter-spacing:-.025em;color:var(--hz-ink)}
+#horizonDeck .hz-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+#horizonDeck .hz-facts > div {min-width:0;padding-bottom:12px;border-bottom:1px solid var(--hz-line)}
+#horizonDeck .hz-facts dt {margin:0 0 5px;font-size:11px;line-height:1.5;color:var(--hz-secondary)}
+#horizonDeck .hz-facts dd {font-size:14px;font-weight:500;line-height:1.55;font-variant-numeric:tabular-nums;color:var(--hz-ink);overflow-wrap:anywhere}
+#horizonDeck .hz-empty {padding:18px;border:1px dashed var(--hz-line);border-radius:10px;background:var(--surface-2);color:var(--hz-secondary);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+#horizonDeck .hz-facts + .hz-empty {margin-top:20px}
+#horizonDeck .hz-panel > .hz-note {margin-top:13px}
+#horizonDeck .hz-panel > .hz-button {margin-top:16px}
+#horizonDeck .hz-fill-list {list-style:none;margin:0;padding:0}
+#horizonDeck .hz-fill-list li {display:grid;grid-template-columns:minmax(70px,.6fr) minmax(0,1.4fr);align-items:baseline;gap:7px 14px;padding:12px 0;border-bottom:1px solid var(--hz-line);min-width:0}
+#horizonDeck .hz-fill-list li:last-child {border-bottom:0}
+#horizonDeck .hz-fill-symbol {font-size:14px;font-weight:600;line-height:1.5;color:var(--hz-ink);overflow-wrap:anywhere}
+#horizonDeck .hz-fill-meta {font-size:12px;line-height:1.6;color:var(--hz-secondary);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#horizonDeck .hz-fill-list li .hz-fill-meta:last-child {grid-column:2}
+#horizonDeck .hz-method-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:16px}
+#horizonDeck .hz-method {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-width:0;min-height:96px;padding:15px;border:1px solid var(--hz-line);border-radius:10px;background:var(--surface-2);text-align:left;text-decoration:none;color:var(--hz-ink)}
+#horizonDeck .hz-method b {font-size:12px;font-weight:650;line-height:1.5;letter-spacing:.06em;overflow-wrap:anywhere}
+#horizonDeck .hz-method small {font-size:12px;line-height:1.5;font-weight:400;color:var(--hz-secondary);overflow-wrap:anywhere}
+#horizonDeck .hz-method:hover {border-color:var(--hz-accent);background:color-mix(in srgb,var(--hz-accent) 7%,var(--surface-2));color:var(--hz-ink)}
+#horizonDeck .hz-method[aria-pressed="true"] {border-color:var(--hz-accent);background:color-mix(in srgb,var(--hz-accent) 9%,var(--surface-2));box-shadow:inset 0 2px 0 var(--hz-accent)}
+#horizonDeck .hz-reference {padding:24px;border:1px solid var(--hz-line);border-radius:16px;background:var(--surface-2);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ink) 4%,transparent)}
+#horizonDeck .hz-reference h3 {font:400 25px/1.18 Georgia,"Times New Roman",serif;letter-spacing:-.04em;color:var(--hz-ink)}
+#horizonDeck .hz-reference .hz-kicker + h3 {margin-top:8px}
+#horizonDeck .hz-reference-state {display:block;margin-block:12px 20px;font:11px/1.6 ui-monospace,Consolas,monospace;color:var(--hz-secondary);overflow-wrap:anywhere}
+#horizonDeck .hz-reference-value {display:block;margin-top:10px;font-size:clamp(25px,2.8vw,35px);line-height:1.2;font-weight:500;letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#horizonDeck .hz-reference-delta {display:block;margin-top:7px;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--hz-ink);overflow-wrap:anywhere}
+#horizonDeck .hz-reference-actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+#horizonDeck .hz-reference .hz-note {margin-top:13px}
+#horizonDeck .hz-reference > a {display:inline-flex;align-items:center;min-height:44px;margin-top:12px;color:var(--hz-accent);font-size:12px;text-underline-offset:4px}
+#horizonDeck .hz-footer {display:flex;align-items:center;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;margin-top:26px;padding-top:15px;border-top:1px solid var(--hz-line);color:var(--hz-secondary);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+#horizonDeck .hz-footer a {display:inline-flex;align-items:center;min-height:44px;padding:8px 0;color:var(--hz-accent);text-underline-offset:4px;text-decoration-thickness:1px}
+#view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:span 6;min-width:0}
+#view .hz-equity-surface {position:relative;grid-column:1/-1;padding:clamp(20px,2.5vw,34px);border-radius:22px;border-color:var(--ring);background:linear-gradient(165deg,color-mix(in srgb,var(--plot-accent,var(--s1)) 6%,transparent),transparent 55%),var(--surface);box-shadow:0 12px 36px var(--world-shadow,#0000000c),inset 0 2px 0 color-mix(in srgb,var(--plot-accent,var(--s1)) 70%,transparent)}
+#view .hz-equity-surface h2 {margin-bottom:18px;color:var(--ink);font-size:clamp(25px,2.5vw,34px);line-height:1.15;letter-spacing:-.035em}
+#view .hz-equity-surface h2 .sub {max-width:700px;font-size:12px;line-height:1.6;color:var(--ink-2)}
+#view .hz-equity-surface #eqChart {min-width:0}
+#view .hz-equity-surface .equity-inspector {gap:10px 16px;padding-block:12px;margin-top:16px}
+#view .hz-equity-surface .equity-actions button {min-height:44px;padding:9px 13px}
+:root[data-world="chibi"][data-accent="gold"] #view .hz-equity-surface {--plot-accent:#77551c}
+:root[data-world="chibi"][data-accent="ice"] #view .hz-equity-surface {--plot-accent:#235c77}
+:root[data-world="chibi"][data-accent="amethyst"] #view .hz-equity-surface {--plot-accent:#694599}
+@media (max-width:1100px) {
+  #horizonDeck .hz-head {gap:18px}
+  #horizonDeck .hz-source {max-width:100%}
+  #horizonDeck .hz-body {gap:22px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  #horizonDeck .hz-reference {padding:20px}
+}
+@media (max-width:760px) {
+  #view > #heroCard.hz-overview-summary,#view > #engineCard.hz-overview-summary {grid-column:1/-1}
+  #horizonDeck.horizon-deck {padding:20px;border-radius:16px;scroll-margin-top:195px}
+  #horizonDeck .hz-head {display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:14px}
+  #horizonDeck .hz-heading {min-width:0}
+  #horizonDeck .hz-heading h2 {font-size:34px}
+  #horizonDeck .hz-subtitle {font-size:13px}
+  #horizonDeck .hz-emblem {width:68px;height:70px}
+  #horizonDeck .hz-emblem::before {left:9px}
+  #horizonDeck .hz-emblem::after {left:0;right:0}
+  #horizonDeck .hz-source {grid-column:1/-1;justify-self:start}
+  #horizonDeck .hz-moment-row {grid-template-columns:minmax(0,1fr);gap:17px;margin-top:21px;padding-block:20px}
+  #horizonDeck .hz-equity {font-size:clamp(32px,8vw,46px)}
+  #horizonDeck .hz-change {padding-inline-start:0;border-inline-start:0;padding-top:15px;border-top:1px solid var(--hz-line)}
+  #horizonDeck .hz-change strong {font-size:25px}
+  #horizonDeck .hz-controls {gap:8px;margin-block:18px 23px}
+  #horizonDeck .hz-range-field {flex-basis:100%;order:3}
+  #horizonDeck .hz-body {grid-template-columns:minmax(0,1fr);gap:22px}
+  #horizonDeck .hz-panel {min-height:0}
+  #horizonDeck .hz-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-bottom:18px}
+  #horizonDeck .hz-tabs button {min-width:0;padding:10px 5px;font-size:12px}
+  #horizonDeck .hz-reference {padding:20px;border-radius:12px}
+  #horizonDeck .hz-footer {margin-top:22px;gap:4px 18px}
+  #view .hz-equity-surface {padding:20px;border-radius:16px}
+}
+@media (max-width:380px) {
+  #horizonDeck.horizon-deck,#view .hz-equity-surface {padding:17px}
+  #horizonDeck .hz-head {grid-template-columns:minmax(0,1fr) 50px;gap:10px}
+  #horizonDeck .hz-emblem {width:50px;height:62px}
+  #horizonDeck .hz-emblem::before {width:38px;height:38px;left:6px}
+  #horizonDeck .hz-emblem::after {top:38px}
+  #horizonDeck .hz-heading h2 {font-size:31px}
+  #horizonDeck .hz-eyebrow {font-size:10px;letter-spacing:.12em}
+  #horizonDeck .hz-facts {gap:15px 16px}
+  #horizonDeck .hz-method {padding:12px;min-height:92px}
+  #horizonDeck .hz-reference {padding:17px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) #horizonDeck :is(.hz-button,.hz-method,.hz-tabs button) {transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+}
+:root[data-motion="off"] #horizonDeck *,
+:root[data-motion="off"] #horizonDeck *::before,
+:root[data-motion="off"] #horizonDeck *::after {animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce) {
+  #horizonDeck *,#horizonDeck *::before,#horizonDeck *::after {animation:none!important;transition:none!important}
+}
+@media (forced-colors:active) {
+  #horizonDeck.horizon-deck,#view .hz-equity-surface {background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none}
+  #horizonDeck::before,#horizonDeck .hz-emblem {display:none}
+  #horizonDeck .hz-head {grid-template-columns:minmax(0,1fr)}
+  #horizonDeck :is(.hz-reference,.hz-empty,.hz-method,.hz-source) {background:Canvas;border-color:CanvasText}
+  #horizonDeck .hz-tabs button[aria-pressed="true"] {outline:2px solid Highlight;outline-offset:-2px}
+  #horizonDeck .hz-button.hz-primary {background:Highlight;color:HighlightText;border-color:Highlight}
+}
+
+</style>
+</head>
+<body>
+<div class="fixture-banner" role="note"><strong>Synthetic fixture preview</strong><span>No live connections</span><span>Source-backed dashboard extension</span></div>
+<div class="shell">
+  <header class="masthead"><div class="wordmark"><span class="brand-mark" aria-hidden="true"></span>ICARUS</div><span class="workspace-name">PORTFOLIO / HORIZON</span><nav class="shell-nav" aria-label="Preview navigation"><button type="button" data-preview-nav="portfolio" aria-current="page">Portfolio</button><button type="button" data-preview-nav="horizon">Horizon</button><button type="button" data-preview-nav="reference">Reference</button></nav><button type="button" class="theme-toggle" id="themeToggle" aria-pressed="false">Light theme</button></header>
+  <section class="portfolio-summary" id="portfolio" aria-label="Synthetic portfolio summary"><div><h1>Paper portfolio.</h1><div class="portfolio-value" id="portfolioValue">$103,340.00</div><div class="portfolio-subtitle"><span>Session <b id="portfolioReturn">+3.34%</b></span><span>Sampled drawdown <b>−2.93%</b></span><span>USD</span></div></div><div class="summary-tools"><label for="fixtureScope">SAMPLE WORKSPACE</label><select id="fixtureScope"><option value="main">Main · synthetic</option><option value="cc1">CC1 · synthetic</option></select><span class="summary-scope" id="scopeNote">37 observed fixture points · 2-minute spacing</span></div></section>
+  <main id="view" class="grid">
+    <section class="card c6 portfolio-chart" aria-labelledby="nativeEquityTitle"><h2 id="nativeEquityTitle">Paper equity <span class="sub">December 9, 2026 · illustrative session</span></h2><div class="chart-meta"><div class="chart-legend"><span class="legend-item"><i class="swatch" aria-hidden="true"></i>Paper equity</span><span class="legend-item"><i class="swatch amber" aria-hidden="true"></i>Drawdown interval</span></div><span id="chartReadout">Latest sample</span></div><div id="eqChart"><svg class="native-chart" role="img" aria-label="Synthetic equity observations. Use the controls below or the Horizon review cursor to inspect points."></svg></div><div class="chart-event-row"><p>Select a moment. Follow its context.</p><div class="chart-actions"><button type="button" data-preview-action="drawdown">Inspect drawdown</button><button type="button" data-preview-action="latest">Latest sample</button></div></div><div class="fixture-context"><span>09:30–10:42 UTC</span><span>Evidence joins: unavailable</span><span>Live requests: none</span></div></section>
+  </main>
+  <footer class="page-foot"><span>Fixture values demonstrate inspection, reference pinning, and workspace isolation.</span><span>Visual concept + actual Horizon extension</span></footer>
+</div>
+<aside class="preview-notice" id="previewNotice" role="status" aria-live="polite" hidden><span id="previewNoticeText"></span><button type="button" id="closePreviewNotice">Close notice</button></aside>
+<script>
+/* Preview host only. The complete Horizon extension below is copied unchanged.
+   These no-op hooks replicate the existing experience module's integration seam. */
+window.IcarusClient={context:{id:'main'}};
+window.IcarusExperience=Object.freeze({init(){},update(){},chart(){}});
+window.fixtureErrors=[];
+window.addEventListener('error',event=>window.fixtureErrors.push(event.message));
+window.addEventListener('unhandledrejection',event=>window.fixtureErrors.push(String(event.reason)));
+</script>
+<script>
+/* ICARUS HORIZON OBSERVATORY */
+/* Presentation-only extension: existing status/chart observations, no requests or execution. */
+(() => {
+  'use strict';
+  const previous = window.IcarusExperience;
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  const MAX_SAMPLES = 4096;
+  const MAX_FILL_ROWS = 2048;
+  const methods = Object.freeze({
+    bounds: ['TRANSCEND', 'Identification bounds', 'Inspect the range supported by observed and missing cases. Keep assumptions and exact endpoints beside the visual.'],
+    regret: ['MULTIVERSE', 'Scenario regret', 'Compare actions across explicit scenarios. Preserve ties, unknown utilities and abstention.'],
+    calibration: ['ENTROPY', 'Calibration through time', 'Separate forecast issuance from outcome availability. Retrospective results do not become information available earlier.'],
+    families: ['NEMESIS', 'Evidence families', 'Inspect shared structural origins before treating repeated evidence as independent.']
+  });
+
+  function normalizeSeries(rows) {
+    if (!Array.isArray(rows)) return [];
+    const samples = new Map();
+    for (const row of rows) {
+      if (!row || !finite(row.ts) || row.ts < 0 || row.ts > 8.64e12 || !finite(row.equity)) continue;
+      samples.set(row.ts, {ts: row.ts, equity: row.equity});
+    }
+    return Array.from(samples.values()).sort((a, b) => a.ts - b.ts).slice(-MAX_SAMPLES);
+  }
+
+  function delta(from, to) {
+    if (!finite(from) || !finite(to)) return null;
+    const amount = to - from;
+    if (!finite(amount)) return null;
+    const fraction = from > 0 ? amount / from : null;
+    return {amount, fraction: finite(fraction) ? fraction : null};
+  }
+
+  function drawdown(samples) {
+    if (!Array.isArray(samples) || samples.length < 2) return null;
+    let peak = null, result = null;
+    for (const sample of samples) {
+      if (!sample || !finite(sample.equity) || !finite(sample.ts)) continue;
+      if (sample.equity > 0 && (!peak || sample.equity > peak.equity)) peak = sample;
+      if (!peak) continue;
+      const change = delta(peak.equity, sample.equity);
+      if (change && change.fraction !== null && (!result || change.fraction < result.fraction)) {
+        result = {peak: {...peak}, trough: {...sample}, fraction: change.fraction};
+      }
+    }
+    return result;
+  }
+
+  const state = {
+    workspace: null, epoch: null, revision: null, uptime: null, view: '', samples: [],
+    selectedTs: null, followingLatest: true, reference: null, interval: null,
+    pane: 'observation', method: 'bounds', notice: '', element: null, fills: new Map(),
+    initialized: false, resize: null, observer: null, rawSeries: null, fillNotice: ''
+  };
+  const workspaceId = () => {
+    const id = window.IcarusClient?.context?.id;
+    return typeof id === 'string' && /^(main|cc[1-4])$/.test(id) ? id : 'unknown';
+  };
+  const epochId = value => (typeof value === 'string' && value.length && value.length <= 256) || finite(value) ? String(value) : null;
+  const selected = () => state.samples.find(row => row.ts === state.selectedTs) || null;
+  const money = value => finite(value) ? value.toLocaleString(undefined, {style: 'currency', currency: 'USD', maximumFractionDigits: 2}) : 'Unavailable';
+  const percent = value => finite(value) ? (value < 0 ? '−' : value > 0 ? '+' : '') + Math.abs(value * 100).toFixed(2) + '%' : 'Unavailable';
+  const time = (ts, full = false) => {
+    if (!finite(ts)) return 'Time unavailable';
+    const date = new Date(ts * 1000);
+    if (!finite(date.getTime())) return 'Time unavailable';
+    return full ? date.toISOString().replace('T', ' ').replace('.000Z', ' UTC') : date.toISOString().slice(11, 19) + ' UTC';
+  };
+  const el = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (className) node.className = className;
+    return node;
+  };
+  const query = selector => state.element?.querySelector(selector);
+  const put = (selector, value) => { const node = query(selector), text = String(value); if (node && node.textContent !== text) node.textContent = text; };
+  const hostChart = () => document.getElementById(state.view.startsWith('asset:') ? 'dChart' : 'eqChart');
+  const hostAnchor = () => {
+    if (state.view !== 'overview' && !state.view.startsWith('asset:')) return null;
+    const host = hostChart();
+    return host?.closest('.card') || host?.parentElement || null;
+  };
+
+  function getState() {
+    return {workspace: state.workspace, epoch: state.epoch, revision: state.revision,
+      selectedTs: state.selectedTs, sampleCount: state.samples.length,
+      followingLatest: state.followingLatest, reference: state.reference ? {...state.reference} : null,
+      interval: state.interval ? {...state.interval} : null, pane: state.pane, view: state.view,
+      cachedAssets: Array.from(state.fills.keys()), notice: state.notice, fillNotice: state.fillNotice};
+  }
+
+  function reset(reason = '') {
+    state.resize?.disconnect();
+    state.element?.remove();
+    state.element = null;
+    state.workspace = null; state.epoch = null; state.revision = null; state.uptime = null;
+    state.samples = []; state.rawSeries = null; state.selectedTs = null;
+    state.followingLatest = true; state.reference = null; state.interval = null;
+    state.fills.clear(); state.fillNotice = ''; state.notice = reason;
+  }
+
+  function notifySelection() {
+    const sample = selected();
+    if (!sample || typeof window.CustomEvent !== 'function') return;
+    document.dispatchEvent(new CustomEvent('icarus:horizon-selection', {detail: {
+      workspace_id: state.workspace, equity_epoch: state.epoch, config_revision: state.revision,
+      selected_ts: sample.ts, equity: sample.equity, source: 'status.equity_series',
+      reference_ts: state.reference?.ts ?? null, evidence_linkage: 'unlinked'
+    }}));
+  }
+
+  function syncNativeSelection() {
+    if (state.view !== 'overview') return;
+    const native = document.getElementById('eqChart')?._equityView;
+    if (!native || typeof native.select !== 'function' || !Array.isArray(state.rawSeries)) return;
+    // Native internals are optional. Only use an exact, unchanged index mapping.
+    if (native.count !== state.rawSeries.length || state.rawSeries.length !== state.samples.length ||
+        !state.rawSeries.every((row, i) => row?.ts === state.samples[i].ts && row?.equity === state.samples[i].equity)) return;
+    native.select(state.followingLatest ? null : state.samples.findIndex(row => row.ts === state.selectedTs));
+  }
+
+  function selectTimestamp(ts, followLatest = false) {
+    if (!finite(ts) || !state.samples.some(row => row.ts === ts)) return false;
+    state.selectedTs = ts; state.followingLatest = followLatest; state.interval = null; state.notice = '';
+    syncNativeSelection(); render(); notifySelection();
+    return true;
+  }
+
+  function pinReference() {
+    const sample = selected();
+    if (!sample || state.epoch === null || state.workspace === 'unknown') return false;
+    state.reference = Object.freeze({ts: sample.ts, equity: sample.equity,
+      workspace: state.workspace, epoch: state.epoch, revision: state.revision});
+    state.notice = 'Reference pinned. Moving the review cursor keeps this moment fixed.';
+    render(); notifySelection(); return true;
+  }
+
+  function clearReference() {
+    state.reference = null; state.notice = 'Pinned reference cleared.'; render(); notifySelection();
+  }
+
+  function setPane(pane) {
+    if (!['observation', 'fills', 'horizon'].includes(pane)) return false;
+    state.pane = pane; render(); return true;
+  }
+
+  function mount() {
+    const anchor = hostAnchor(), host = document.getElementById('view');
+    const portfolio = document.getElementById('heroCard'), engine = document.getElementById('engineCard');
+    const pairedSummaries = state.view === 'overview' && anchor?.parentElement === host &&
+      portfolio?.parentElement === host && engine?.parentElement === host;
+    for (const card of [portfolio, engine]) card?.classList.toggle('hz-overview-summary', !!pairedSummaries);
+    if (!anchor || !host?.contains(anchor)) return false;
+    if (state.view === 'overview') anchor.classList.add('hz-equity-surface');
+    if (pairedSummaries && portfolio.nextElementSibling !== engine) portfolio.insertAdjacentElement('afterend', engine);
+    if (state.element?.isConnected && state.element.previousElementSibling === anchor) return true;
+    state.resize?.disconnect();
+    state.element?.remove();
+    const section = el('section', null, 'horizon-deck'); section.id = 'horizonDeck';
+    section.setAttribute('aria-labelledby', 'hzTitle');
+    section.innerHTML = `
+      <header class="hz-head">
+        <div class="hz-heading"><div class="hz-eyebrow">ICARUS / HORIZON</div><h2 id="hzTitle">Every move, in context.</h2><p class="hz-subtitle">Trace the observation. Keep the evidence in view.</p></div>
+        <div class="hz-emblem" aria-hidden="true"></div><span class="hz-source" data-hz-source>Recorded paper samples</span>
+      </header>
+      <div class="hz-moment-row">
+        <div class="hz-moment"><span class="hz-kicker">Selected paper equity</span><strong class="hz-equity" data-hz-equity>Unavailable</strong><span class="hz-time" data-hz-time>Waiting for observations</span></div>
+        <div class="hz-change"><span class="hz-kicker">From previous sample</span><strong data-hz-change>Unavailable</strong><span class="hz-note" data-hz-sample-note></span></div>
+      </div>
+      <div class="hz-controls">
+        <button class="hz-button" type="button" data-hz-action="previous" aria-label="Previous observed equity sample">←</button>
+        <div class="hz-range-field"><label for="hzReviewCursor">Review time <output id="hzCursorLabel" for="hzReviewCursor"></output></label><input class="hz-range" id="hzReviewCursor" type="range" min="0" max="0" value="0" step="1" aria-describedby="hzCursorNote"></div>
+        <button class="hz-button" type="button" data-hz-action="next" aria-label="Next observed equity sample">→</button>
+        <button class="hz-button" type="button" data-hz-action="latest">Follow latest</button>
+        <button class="hz-button" type="button" data-hz-action="drawdown">Inspect drawdown</button>
+      </div>
+      <p class="hz-note" id="hzCursorNote" data-hz-cursor-note>Observed samples only; gaps are retained.</p>
+      <div class="hz-body">
+        <section class="hz-inspector" aria-label="Selected observation and research context">
+          <div class="hz-tabs" role="group" aria-label="Inspector view">
+            <button type="button" data-hz-action="pane" data-hz-pane="observation" aria-pressed="true" aria-controls="hzObservationPanel">Observation</button>
+            <button type="button" data-hz-action="pane" data-hz-pane="fills" aria-pressed="false" aria-controls="hzFillsPanel">Recorded fills</button>
+            <button type="button" data-hz-action="pane" data-hz-pane="horizon" aria-pressed="false" aria-controls="hzMethodsPanel">Horizon</button>
+          </div>
+          <div class="hz-panel" id="hzObservationPanel" data-hz-panel="observation">
+            <dl class="hz-facts">
+              <div><dt>Workspace</dt><dd data-hz-workspace>Unavailable</dd></div>
+              <div><dt>Equity epoch</dt><dd data-hz-epoch>Unqualified</dd></div>
+              <div><dt>Sample interval</dt><dd data-hz-gap>Unavailable</dd></div>
+              <div><dt>Largest sampled drawdown</dt><dd data-hz-drawdown>Unavailable</dd></div>
+            </dl>
+            <div class="hz-empty"><strong>No linked decision evidence</strong><p>This status snapshot supplies equity observations. It does not supply the historical decision, signal inputs or a verified research join for this moment.</p></div>
+          </div>
+          <div class="hz-panel" id="hzFillsPanel" data-hz-panel="fills" hidden>
+            <p class="hz-note" data-hz-fill-window></p><ul class="hz-fill-list" data-hz-fills></ul>
+            <p class="hz-empty" data-hz-fill-empty>Open an asset chart to make its recorded fills available for inspection.</p>
+            <p class="hz-note">Time association alone does not establish a decision link or prove when a record became available.</p>
+          </div>
+          <div class="hz-panel" id="hzMethodsPanel" data-hz-panel="horizon" hidden>
+            <div class="hz-method-grid" role="group" aria-label="Explore Horizon methods">
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="bounds" aria-pressed="true"><b>TRANSCEND</b><small>Identification bounds</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="regret" aria-pressed="false"><b>MULTIVERSE</b><small>Scenario regret</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="calibration" aria-pressed="false"><b>ENTROPY</b><small>Calibration through time</small></button>
+              <button type="button" class="hz-method" data-hz-action="method" data-hz-method="families" aria-pressed="false"><b>NEMESIS</b><small>Evidence families</small></button>
+            </div>
+            <h3 data-hz-method-title>Identification bounds</h3><p data-hz-method-detail></p>
+            <p class="hz-note">The existing laboratory reads qualified frozen research fixtures. These methods are not linked to this portfolio observation.</p>
+            <a class="hz-button" href="/blackbox#horizon">Open Horizon laboratory ↗</a>
+          </div>
+        </section>
+        <aside class="hz-reference" aria-labelledby="hzReferenceTitle">
+          <span class="hz-kicker">A fixed point of comparison</span><h3 id="hzReferenceTitle">Pin this moment.</h3>
+          <p class="hz-reference-state" data-hz-reference-state>Review other samples while your reference stays here.</p>
+          <strong class="hz-reference-value" data-hz-reference-value>—</strong>
+          <p class="hz-reference-delta" data-hz-reference-delta>Compare two observed equity values.</p>
+          <div class="hz-reference-actions"><button type="button" class="hz-button hz-primary" data-hz-action="pin">Pin selected sample</button><button type="button" class="hz-button" data-hz-action="clear" hidden>Clear reference</button></div>
+          <p class="hz-note" data-hz-reference-note>Observed comparison only. Strategy replay requires its own recorded inputs and configuration.</p>
+          <a href="#chronofold">Explore replay research →</a>
+        </aside>
+      </div>
+      <footer class="hz-footer"><span data-hz-status role="status" aria-live="polite"></span><span>Equity → observation → evidence</span></footer>`;
+    anchor.insertAdjacentElement('afterend', section); state.element = section;
+    return true;
+  }
+
+  function renderFills(sample, index) {
+    const list = query('[data-hz-fills]'); if (!list) return;
+    list.replaceChildren();
+    const from = state.interval?.start ?? state.samples[Math.max(0, index - 1)]?.ts ?? sample?.ts;
+    const to = state.interval?.end ?? sample?.ts;
+    put('[data-hz-fill-window]', sample ? time(from) + ' — ' + time(to) + ' · recorded associations' : 'No selected observation');
+    const rows = [];
+    for (const [symbol, snapshot] of state.fills) {
+      if (snapshot.workspace !== state.workspace || snapshot.epoch !== state.epoch || snapshot.revision !== state.revision) continue;
+      for (const fill of snapshot.rows) if (fill.ts >= from && fill.ts <= to) rows.push({symbol, ...fill});
+    }
+    rows.sort((a, b) => b.ts - a.ts);
+    for (const fill of rows.slice(0, 12)) {
+      const row = el('li'), title = el('strong', fill.symbol + ' · ' + fill.side, 'hz-fill-symbol');
+      const origin = fill.live === true ? 'paper fill' : fill.live === false ? 'warmup fill' : 'origin unqualified';
+      row.append(title, el('span', time(fill.ts) + ' · ' + origin, 'hz-fill-meta'),
+        el('span', (finite(fill.qty) ? String(fill.qty) : 'Unreported quantity') + ' @ ' + money(fill.price), 'hz-fill-meta'));
+      list.append(row);
+    }
+    const empty = query('[data-hz-fill-empty]');
+    if (empty) {
+      empty.hidden = rows.length > 0;
+      empty.textContent = state.fillNotice || (state.fills.size ? 'No cached recorded fills in this selected interval.' : 'Open an asset chart to make its recorded fills available for inspection.');
+    }
+  }
+
+  function render() {
+    if (!state.element?.isConnected) return;
+    const sample = selected(), index = state.samples.findIndex(row => row.ts === state.selectedTs);
+    const change = index > 0 ? delta(state.samples[index - 1].equity, sample.equity) : null;
+    const worst = drawdown(state.samples), reference = state.reference;
+    put('[data-hz-source]', (state.workspace === 'main' ? 'Main' : state.workspace?.toUpperCase() || 'Unknown') + ' · recorded paper samples');
+    put('[data-hz-equity]', money(sample?.equity));
+    put('[data-hz-time]', sample ? time(sample.ts, true) : 'Waiting for equity observations');
+    put('[data-hz-change]', change ? money(change.amount) + ' · ' + percent(change.fraction) : sample && index === 0 ? 'First observed sample' : 'Unavailable');
+    put('[data-hz-sample-note]', sample ? 'Sample ' + (index + 1) + ' of ' + state.samples.length : 'No observed samples');
+    put('[data-hz-workspace]', state.workspace === 'main' ? 'Main paper workspace' : state.workspace?.toUpperCase() || 'Unknown');
+    put('[data-hz-epoch]', state.epoch ?? 'Unqualified — reference unavailable');
+    put('[data-hz-gap]', index > 0 ? (sample.ts - state.samples[index - 1].ts).toLocaleString() + ' seconds since previous sample' : 'No earlier sample in this snapshot');
+    put('[data-hz-drawdown]', worst ? percent(worst.fraction) + (worst.fraction < 0 ? ' · ' + time(worst.peak.ts) + ' → ' + time(worst.trough.ts) : ' · no sampled decline') : 'Unavailable');
+    const slider = query('#hzReviewCursor');
+    if (slider) {
+      slider.max = String(Math.max(0, state.samples.length - 1)); slider.value = String(Math.max(0, index));
+      slider.disabled = state.samples.length < 2;
+      slider.setAttribute('aria-valuetext', sample ? time(sample.ts, true) + ', ' + money(sample.equity) : 'No observations');
+    }
+    put('#hzCursorLabel', sample ? time(sample.ts) : 'Unavailable');
+    put('[data-hz-cursor-note]', state.interval ? 'Inspecting the largest sampled percentage drawdown: ' + time(state.interval.start) + ' — ' + time(state.interval.end) :
+      state.followingLatest ? 'Following the latest observed sample. Gaps are retained.' : 'Review time is pinned. New observations keep this selection.');
+    const actionDisabled = {previous: index <= 0, next: index < 0 || index >= state.samples.length - 1,
+      latest: !sample, drawdown: !worst || worst.fraction >= 0, pin: !sample || state.epoch === null || state.workspace === 'unknown'};
+    for (const [action, disabled] of Object.entries(actionDisabled)) { const button = query('[data-hz-action="' + action + '"]'); if (button) button.disabled = disabled; }
+    for (const button of state.element.querySelectorAll('[data-hz-pane]')) button.setAttribute('aria-pressed', String(button.dataset.hzPane === state.pane));
+    for (const panel of state.element.querySelectorAll('[data-hz-panel]')) panel.hidden = panel.dataset.hzPanel !== state.pane;
+    for (const button of state.element.querySelectorAll('[data-hz-method]')) button.setAttribute('aria-pressed', String(button.dataset.hzMethod === state.method));
+    put('[data-hz-method-title]', methods[state.method][1]); put('[data-hz-method-detail]', methods[state.method][2]);
+    const comparison = sample && reference ? delta(reference.equity, sample.equity) : null;
+    put('[data-hz-reference-state]', reference ? 'Pinned at ' + time(reference.ts, true) : 'Review other samples while your reference stays here.');
+    put('[data-hz-reference-value]', reference ? money(reference.equity) : '—');
+    put('[data-hz-reference-delta]', comparison ? money(comparison.amount) + ' · ' + percent(comparison.fraction) + ' to the review sample' : 'Compare two observed equity values.');
+    put('[data-hz-reference-note]', reference && sample && sample.ts < reference.ts ? 'The review sample precedes the reference. This is an observed difference, not a forward return.' :
+      'Observed comparison only. Strategy replay requires its own recorded inputs and configuration.');
+    const clear = query('[data-hz-action="clear"]'); if (clear) clear.hidden = !reference;
+    const pin = query('[data-hz-action="pin"]'); if (pin) pin.textContent = reference ? 'Replace reference' : 'Pin selected sample';
+    put('[data-hz-status]', state.notice || (state.samples.length ? 'Same workspace. Same equity epoch. Explicit evidence.' : 'No samples supplied by the current status snapshot.'));
+    if (state.pane === 'fills') renderFills(sample, index);
+  }
+
+  function update(data, view) {
+    if (!data || typeof data !== 'object') { reset('Status unavailable.'); return; }
+    const workspace = workspaceId(), epoch = epochId(data.equity_epoch), revision = epochId(data.config_revision);
+    const rollback = finite(state.uptime) && finite(data.uptime_sec) && data.uptime_sec < state.uptime;
+    const changed = state.workspace !== workspace || state.epoch !== epoch || state.revision !== revision || rollback || epoch === null;
+    if (changed) {
+      state.reference = null; state.selectedTs = null; state.followingLatest = true; state.interval = null; state.fills.clear(); state.fillNotice = '';
+      state.notice = state.workspace === null ? '' : 'Workspace or observation identity changed; selection and reference were cleared.';
+    }
+    state.workspace = workspace; state.epoch = epoch; state.revision = revision;
+    state.uptime = finite(data.uptime_sec) ? data.uptime_sec : null;
+    state.view = typeof view === 'string' ? view : '';
+    state.rawSeries = data.equity_series;
+    state.samples = normalizeSeries(data.equity_series);
+    const latest = state.samples[state.samples.length - 1] || null;
+    if (state.followingLatest || !state.samples.some(row => row.ts === state.selectedTs)) {
+      if (!state.followingLatest && state.selectedTs !== null) state.notice = 'The selected sample left the available window; following the latest sample.';
+      state.selectedTs = latest?.ts ?? null; state.followingLatest = true; state.interval = null;
+    }
+    if (state.interval) {
+      const interval = state.interval;
+      const endpointsUnchanged = state.samples.some(row => row.ts === interval.start && row.equity === interval.peakEquity) &&
+        state.samples.some(row => row.ts === interval.end && row.equity === interval.troughEquity);
+      const worst = drawdown(state.samples);
+      if (!endpointsUnchanged || !worst || worst.peak.ts !== interval.start || worst.trough.ts !== interval.end) {
+        state.interval = null;
+        state.notice = endpointsUnchanged ?
+          'The largest sampled percentage drawdown changed; interval cleared. Review selection retained.' :
+          'The inspected drawdown endpoints are no longer present unchanged in this snapshot; interval cleared. Review selection retained.';
+      }
+    }
+    if (state.reference && !state.samples.some(row => row.ts === state.reference.ts && row.equity === state.reference.equity)) {
+      state.reference = null; state.notice = 'The pinned reference is no longer present unchanged in this snapshot; reference cleared.';
+    }
+    if (!state.samples.length) { state.reference = null; state.fills.clear(); }
+    if (mount()) render();
+    else { state.element?.remove(); state.element = null; }
+  }
+
+  function chart(data) {
+    if (!data || typeof data.symbol !== 'string' || state.view !== 'asset:' + data.symbol ||
+        state.workspace !== workspaceId() || state.epoch === null || data.symbol.length > 96) return;
+    // A current UI context cannot qualify an older or unscoped response. The
+    // native Main chart may lack this envelope; its fills remain native-only.
+    if (data.workspace_id !== state.workspace || state.revision === null ||
+        epochId(data.config_revision) !== state.revision ||
+        (Object.hasOwn(data, 'equity_epoch') && epochId(data.equity_epoch) !== state.epoch)) {
+      state.fills.delete(data.symbol);
+      state.fillNotice = 'This chart response has no matching workspace and configuration identity. Fill associations are unavailable here.';
+      if (state.pane === 'fills') render();
+      return;
+    }
+    state.fillNotice = '';
+    const rows = Array.isArray(data.fills) ? data.fills.filter(fill => fill && finite(fill.ts) && fill.ts >= 0 && fill.ts <= 8.64e12)
+      .slice(-MAX_FILL_ROWS).map(fill => ({ts: fill.ts, side: typeof fill.side === 'string' ? fill.side.slice(0, 32) : 'Side unreported',
+        qty: finite(fill.qty) ? fill.qty : null, price: finite(fill.price) ? fill.price : null, live: fill.live === true ? true : fill.live === false ? false : null})) : [];
+    state.fills.set(data.symbol, {workspace: state.workspace, epoch: state.epoch, revision: state.revision, rows});
+    while (state.fills.size > 24) state.fills.delete(state.fills.keys().next().value);
+    if (state.pane === 'fills') render();
+  }
+
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+    document.addEventListener('click', event => {
+      const button = event.target?.closest?.('[data-hz-action]');
+      if (!button || !state.element?.contains(button) || button.disabled) return;
+      const action = button.dataset.hzAction, index = state.samples.findIndex(row => row.ts === state.selectedTs);
+      if (action === 'previous' && index > 0) selectTimestamp(state.samples[index - 1].ts);
+      else if (action === 'next' && index + 1 < state.samples.length) selectTimestamp(state.samples[index + 1].ts);
+      else if (action === 'latest' && state.samples.length) selectTimestamp(state.samples[state.samples.length - 1].ts, true);
+      else if (action === 'drawdown') {
+        const worst = drawdown(state.samples);
+        if (worst && worst.fraction < 0) {
+          selectTimestamp(worst.trough.ts);
+          state.interval = {start: worst.peak.ts, end: worst.trough.ts, peakEquity: worst.peak.equity, troughEquity: worst.trough.equity};
+          render();
+        }
+      } else if (action === 'pin') pinReference();
+      else if (action === 'clear') clearReference();
+      else if (action === 'pane') setPane(button.dataset.hzPane);
+      else if (action === 'method' && Object.hasOwn(methods, button.dataset.hzMethod)) { state.method = button.dataset.hzMethod; render(); }
+    });
+    document.addEventListener('input', event => {
+      if (event.target?.id !== 'hzReviewCursor' || !state.element?.contains(event.target)) return;
+      const index = Number(event.target.value);
+      if (Number.isInteger(index) && index >= 0 && index < state.samples.length) selectTimestamp(state.samples[index].ts);
+    });
+    const readNative = event => {
+      if (state.view !== 'overview' || !event.target?.closest?.('#eqChart')) return;
+      queueMicrotask(() => {
+        const native = document.getElementById('eqChart')?._equityView;
+        if (!native || !state.samples.length) return;
+        if (native.pinned && finite(native.pinned.ts) && state.samples.some(row => row.ts === native.pinned.ts)) {
+          state.selectedTs = native.pinned.ts; state.followingLatest = false; state.interval = null; render(); notifySelection();
+        } else if (native.pinned === null) {
+          state.selectedTs = state.samples[state.samples.length - 1].ts; state.followingLatest = true; state.interval = null; render();
+        }
+      });
+    };
+    document.addEventListener('click', readNative); document.addEventListener('keydown', readNative);
+    window.addEventListener('pagehide', () => reset('Page hidden; observations cleared.'));
+    const view = document.getElementById('view');
+    if (view && typeof MutationObserver === 'function') {
+      state.observer = new MutationObserver(() => {
+        if ((state.view === 'overview' || state.view.startsWith('asset:')) && state.element && !state.element.isConnected && !hostAnchor()) reset('Native observations expired or cleared.');
+      });
+      state.observer.observe(view, {childList: true});
+    }
+  }
+
+  const safe = fn => (...args) => {
+    try { return fn(...args); }
+    catch (_) { state.element?.remove(); state.element = null; return undefined; }
+  };
+  const api = Object.freeze({normalizeSeries, drawdown, delta, init, update, chart, reset, getState,
+    selectTimestamp, pinReference, clearReference, setPane});
+  window.IcarusHorizon = api;
+  if (previous && typeof previous.init === 'function' && typeof previous.update === 'function' && typeof previous.chart === 'function') {
+    const invokeInit = safe(init), invokeUpdate = safe(update), invokeChart = safe(chart);
+    window.IcarusExperience = Object.freeze({
+      init(...args) { const result = previous.init.apply(this, args); invokeInit(...args); return result; },
+      update(...args) { const result = previous.update.apply(this, args); invokeUpdate(...args); return result; },
+      chart(...args) { const result = previous.chart.apply(this, args); invokeChart(...args); return result; }
+    });
+  }
+})();
+
+</script>
+<script>
+/* Deterministic fixture host and chart adapter. This is not the native production
+   renderer: it listens to the extension's public selection event. No fetch calls. */
+(() => {
+  'use strict';
+  const values=[100000,100120,100240,100080,100450,100700,100620,100880,101120,101400,101280,101360,101720,102080,102300,102140,101680,101220,100540,100020,99520,99300,99610,99980,100220,100540,100960,101200,101110,101560,101980,102340,102520,102420,102900,103180,103340];
+  const start=Date.UTC(2026,11,9,9,30)/1000;
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.querySelector('.native-chart');
+  let currentStatus=null, selectedTs=null;
+  const money=value=>value.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+  const stamp=ts=>new Date(ts*1000).toISOString().slice(11,16);
+  function node(tag,attrs,text){const n=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs||{}))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;}
+  function renderChart(){
+    if(!currentStatus)return;
+    const rows=currentStatus.equity_series,w=svg.getBoundingClientRect().width,h=svg.getBoundingClientRect().height;
+    if(w<40||h<40)return;
+    const l=57,r=17,t=20,b=32,pw=w-l-r,ph=h-t-b;
+    const all=rows.map(x=>x.equity),low=Math.min(...all),high=Math.max(...all),pad=(high-low)*.13;
+    const min=low-pad,max=high+pad,x=i=>l+i/(rows.length-1)*pw,y=v=>t+(max-v)/(max-min)*ph;
+    svg.setAttribute('viewBox','0 0 '+w+' '+h);
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
+    svg.append(node('title',{},'Synthetic paper equity from '+money(all[0])+' to '+money(all[all.length-1])));
+    svg.append(node('desc',{},'Illustrative UTC session. The largest sampled drawdown occurs from 09:58 to 10:12.'));
+    const defs=node('defs'),gradient=node('linearGradient',{id:'fixtureEquityArea',x1:0,y1:0,x2:0,y2:1});
+    gradient.append(node('stop',{offset:'0%','stop-color':'var(--plot-accent)','stop-opacity':'.12'}),node('stop',{offset:'100%','stop-color':'var(--plot-accent)','stop-opacity':'0'}));defs.append(gradient);svg.append(defs);
+    const tickStep=1000*(window.IcarusClient.context.id==='cc1'?.75:1);
+    for(let v=Math.ceil(min/tickStep)*tickStep;v<max;v+=tickStep){svg.append(node('line',{x1:l,x2:w-r,y1:y(v),y2:y(v),stroke:'var(--grid)','stroke-width':1}));svg.append(node('text',{x:l-10,y:y(v)+4,'text-anchor':'end'},'$'+(v/1000).toFixed(v%1000===0?0:1)+'k'));}
+    svg.append(node('rect',{x:x(14),y:t,width:x(21)-x(14),height:ph,fill:'var(--plot-warm)','fill-opacity':'.09'}));
+    const path=rows.map((p,i)=>(i?'L':'M')+x(i).toFixed(2)+','+y(p.equity).toFixed(2)).join(' ');
+    svg.append(node('path',{d:path+' L'+x(36)+','+(h-b)+' L'+x(0)+','+(h-b)+' Z',fill:'url(#fixtureEquityArea)'}));
+    svg.append(node('path',{d:path,fill:'none',stroke:'var(--plot-accent)','stroke-width':2.6,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    const idx=Math.max(0,rows.findIndex(p=>p.ts===selectedTs)),sample=rows[idx];
+    svg.append(node('line',{x1:x(idx),x2:x(idx),y1:t,y2:h-b,stroke:'var(--axis)','stroke-dasharray':'3 5'}));
+    svg.append(node('circle',{cx:x(idx),cy:y(sample.equity),r:6,fill:'var(--surface)',stroke:'var(--plot-accent)','stroke-width':2}));
+    svg.append(node('circle',{cx:x(21),cy:y(rows[21].equity),r:3,fill:'var(--plot-warm)'}));
+    for(const i of (w<500?[0,18,36]:[0,12,24,36]))svg.append(node('text',{x:x(i),y:h-9,'text-anchor':i===0?'start':i===36?'end':'middle'},stamp(rows[i].ts)));
+    document.getElementById('chartReadout').textContent=stamp(sample.ts)+' UTC · '+money(sample.equity);
+    svg.dataset.plotLeft=String(l);svg.dataset.plotWidth=String(pw);
+  }
+  function loadScope(scope){
+    window.IcarusClient.context.id=scope;
+    const factor=scope==='cc1'?.75:1;
+    currentStatus={equity_epoch:'synthetic-'+scope+'-20261209',config_revision:'fixture-v1',uptime_sec:7200,equity_series:values.map((equity,i)=>({ts:start+i*120,equity:equity*factor}))};
+    selectedTs=currentStatus.equity_series[currentStatus.equity_series.length-1].ts;
+    window.IcarusExperience.update(currentStatus,'overview');
+    document.getElementById('portfolioValue').textContent=money(values[36]*factor);
+    document.getElementById('scopeNote').textContent=scope==='cc1'?'Same synthetic path · values scaled to 75%':'37 observed fixture points · 2-minute spacing';
+    renderChart();
+  }
+  document.addEventListener('icarus:horizon-selection',event=>{selectedTs=event.detail.selected_ts;renderChart();});
+  document.querySelectorAll('[data-preview-action]').forEach(button=>button.addEventListener('click',()=>{const target=document.querySelector('[data-hz-action="'+button.dataset.previewAction+'"]');if(target)target.click();}));
+  document.querySelectorAll('[data-preview-nav]').forEach(button=>button.addEventListener('click',()=>{
+    document.querySelectorAll('[data-preview-nav]').forEach(x=>x.removeAttribute('aria-current'));button.setAttribute('aria-current','page');
+    let target=document.getElementById('portfolio');
+    if(button.dataset.previewNav==='horizon'){window.IcarusHorizon.setPane('horizon');target=document.getElementById('horizonDeck');}
+    if(button.dataset.previewNav==='reference')target=document.getElementById('hzReferenceTitle');
+    target?.scrollIntoView({block:'start',behavior:'auto'});
+  }));
+  document.getElementById('themeToggle').addEventListener('click',event=>{const light=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=light?'light':'dark';event.currentTarget.textContent=light?'Dark theme':'Light theme';event.currentTarget.setAttribute('aria-pressed',String(light));renderChart();});
+  document.getElementById('fixtureScope').addEventListener('change',event=>loadScope(event.target.value));
+  svg.addEventListener('click',event=>{const bounds=svg.getBoundingClientRect(),i=Math.max(0,Math.min(36,Math.round((event.clientX-bounds.left-Number(svg.dataset.plotLeft))/Number(svg.dataset.plotWidth)*36)));window.IcarusHorizon.selectTimestamp(currentStatus.equity_series[i].ts);});
+  document.addEventListener('click',event=>{const link=event.target.closest('a');if(!link)return;const href=link.getAttribute('href');if(href!=='/blackbox#horizon'&&href!=='#chronofold')return;event.preventDefault();document.getElementById('previewNoticeText').textContent=href==='/blackbox#horizon'?'The Horizon laboratory is a separate Icarus page. This offline fixture shows the dashboard extension only.':'Replay research is a separate Icarus page. This offline fixture compares observed sample values only.';document.getElementById('previewNotice').hidden=false;});
+  document.getElementById('closePreviewNotice').addEventListener('click',()=>document.getElementById('previewNotice').hidden=true);
+  new ResizeObserver(renderChart).observe(svg);
+  window.IcarusExperience.init();loadScope('main');
+  window.fixturePreview={loadScope,renderChart,getStatus:()=>currentStatus};
+})();
+</script>
+</body>
+</html>

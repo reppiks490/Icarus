@@ -1,0 +1,46 @@
+{
+  "schema_version": "icarus-mcp-event-v1",
+  "event_id": "provider-recovery-publication-20261209-f7956e",
+  "at_utc": "2026-12-09T21:50:57Z",
+  "category": "REPAIR",
+  "source": "CHATGPT",
+  "status": "VERIFIED_OFFLINE",
+  "severity": "MEDIUM",
+  "summary": "Replace rejected direct-main provider writes with a complete, allowlisted evidence candidate for normal protected-branch review. Collection evidence remains explicitly REVIEW_PROMOTION_PENDING until verified promotion.",
+  "surface": [
+    "Provider collection",
+    "Protected evidence publication"
+  ],
+  "paths": [
+    ".github/workflows/provider-exhaustive-collection.yml",
+    "tools/provider_publication_bundle.py",
+    "tests/test_provider_publication_bundle.py"
+  ],
+  "evidence": [
+    {
+      "classification": "FACT",
+      "source_run": 48410900092,
+      "source_head": "4f4acd840ffd6aa4e38cc0ce7625779744f41d7f",
+      "observed_failure": "GH006: Required status check verify-receipt is expected",
+      "baseline_workflow_blob": "5868458114ac0a13967d6fbe0d9ea6f7d393452f",
+      "candidate_workflow_blob": "921623eb57c0311473a8ba0fd73f64ccaf4af493",
+      "candidate_helper_blob": "324a28f4ffc1ed91c150c99f7a485036f316f86c",
+      "candidate_tests_blob": "3b3dc89987baeee739f8e2d654dcb06240bf1532",
+      "tests_passed": 21,
+      "independent_review": "NO_BLOCKING_FINDINGS",
+      "actual_producer_fixtures": [
+        "missing credential",
+        "current encrypted checkpoint",
+        "preferred-owner standby"
+      ],
+      "exact_existing_collection_budgets_aliases_and_cache_keys_preserved": true,
+      "automatic_promotion_implemented": false,
+      "hosted_ci": "PENDING"
+    }
+  ],
+  "execution_authorized": false,
+  "production_decision_authorized": false,
+  "training_performed": false,
+  "raw_payloads_public": false,
+  "coordination_session": "chatgpt-20261209-provider-recovery-hybrids-f7956e"
+}

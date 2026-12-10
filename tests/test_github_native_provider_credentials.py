@@ -98,7 +98,26 @@ def test_agent_entrypoint_requires_shared_cross_repo_ledger_and_coordination_bus
         'claim',
         'waiting',
         'no model-specific task ownership',
-        'live broker arming',
-        'disabled',
     ):
         assert phrase in text
+
+
+def test_agent_entrypoint_preserves_conditional_owner_execution_gates() -> None:
+    sections = AGENTS.read_text().lower().split('## execution boundary', 1)
+    assert len(sections) == 2
+    boundary = ' '.join(sections[1].split('\n## ', 1)[0].split())
+    for clause in (
+        '**conditional owner authorization:** broker arming may be enabled per prop firm '
+        'only after that firm is fully integrated, accessible on a device owned by the '
+        'account owner, account identity and fresh connectivity are verified, the exact '
+        'program/stage/size/variant agreement and complete current rules are source-qualified, '
+        'product and per-contract margin eligibility are enforced, and the actual '
+        'order/cancel/position-reconciliation route passes end-to-end simulation and '
+        'fail-closed tests.',
+        'keep each firm disarmed until every gate passes; the current mffu ninjatrader '
+        'bridge is readback-only and does not pass the order-route or policy gates.',
+        'arm only the explicitly selected owner account after those gates; do not infer '
+        'authority from credentials, a paper connection, a ui toggle, or another firm\'s '
+        'qualification.',
+    ):
+        assert clause in boundary, clause

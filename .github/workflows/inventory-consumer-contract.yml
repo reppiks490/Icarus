@@ -1,0 +1,40 @@
+name: Inventory dashboard consumer contract
+
+on:
+  pull_request:
+    paths:
+      - 'icarus_engine/icarus_ii.py'
+      - 'icarus_engine/icarus-ii.html'
+      - 'icarus_engine/icarus-ii-catalog.json'
+      - 'icarus_engine/server.py'
+      - 'tests_engine/test_workspace_icarus_ii_http.py'
+      - '.github/workflows/inventory-consumer-contract.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the candidate Icarus dashboard adapter
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: icarus_engine/icarus_ii.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check out the reviewed producer and contract
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: reppiks490/icarus-owner-actions
+          ref: ed509097eb60901163c36badb57fe2c549a495ce # Owner Actions PR 178
+          path: _inventory_owner
+          persist-credentials: false
+      - name: Verify the archive-to-dashboard contract on the candidate adapter
+        working-directory: _inventory_owner
+        env:
+          ICARUS_DASHBOARD_ADAPTER: ${{ github.workspace }}/icarus_engine/icarus_ii.py
+        run: |
+          python3 -m unittest -v tests.test_inventory_archive tests.test_archive_report tests.test_inventory_impact

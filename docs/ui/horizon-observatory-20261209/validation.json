@@ -1,0 +1,141 @@
+{
+  "generated_at_utc": "2026-12-09T21:15:21.161708+00:00",
+  "suite": "tests_engine.test_workspace_horizon_experience",
+  "command": "python3 -m unittest tests_engine.test_workspace_horizon_experience -v",
+  "result": "passed",
+  "tests_run": 31,
+  "duration_seconds": 3.183,
+  "runtimes": {
+    "python": "3.12.16",
+    "node": "v24.22.3"
+  },
+  "syntax_check": {
+    "command": "node --check icarus_engine/experience-ui.js",
+    "result": "passed"
+  },
+  "source_sha256": {
+    "icarus_engine/experience-ui.js": "d671d03d75a1e26a9f5723d49a9cc310e9681495abb79e0bdf4982805b4c7a09",
+    "icarus_engine/experience-ui.css": "5b75514e37873d99fc28d2cd6cbb4436bd8dd5a68e7097b37a56e27de52d30d6",
+    "tests_engine/test_workspace_horizon_experience.py": "bc0dd319a21d9ced0a0946333de0005fe27639a358ccb4b1933b00072fb8891c",
+    "tests_engine/test_workspace_dashboard_browser.py": "5f24119b48ea1dbb83fe698a5a3177167a2b1476bb3a3c2af2374098df713b05",
+    "docs/ui/horizon-observatory-20261209/preview.html": "56ef5c5028dd2d79858ffb01b19b01b3bbcf44650e50a11292b339db1196b517"
+  },
+  "coverage": [
+    "Strict bounded numeric observations, duplicate handling, and input preservation",
+    "Observed drawdown and directional deltas with unavailable arithmetic",
+    "Existing host hook forwarding and zero network access",
+    "Review cursor and fixed reference through new observations and rolling windows",
+    "Workspace, epoch, revision, uptime rollback, correction, and explicit reset invalidation",
+    "Unqualified or mismatched fill source exclusion, cache revocation, and visible diagnostic state",
+    "Qualified command centre source admission",
+    "Selected drawdown interval invalidation on lost/corrected endpoints or a changed retained maximum, preserving the review cursor",
+    "Reference-clear selection event includes reference_ts null"
+  ],
+  "graphical_validation": "Native CI screenshots at preceding head reviewed; concrete layout and empty-state repairs implemented with new native geometry assertions; corrected-head graphical evidence pending.",
+  "limitations": [
+    "Contracts execute the shipped appended JavaScript in Node with a minimal host stub; they do not validate pixels or accessibility interactions.",
+    "Native Main chart responses without source identity remain in the native chart and are excluded from the extension fill cache.",
+    "Local pytest-based dashboard suites were not run. Exact-head hosted results and native screenshot acceptance are recorded in PR609 and the coordination handoff."
+  ],
+  "graphical_limitations": [
+    "Default Playwright Chromium executable is absent; /usr/bin/chromium points to an absent binary.",
+    "Existing Slicer QtWebEngine could not start offscreen and the dummy Xorg route could not establish local sockets.",
+    "Cloud Browser rejected file-protocol preview access; no alternate route was used to bypass that policy."
+  ],
+  "preview_validation": {
+    "javascript_syntax": "passed for all 3 embedded scripts",
+    "source_fragments": "exact appended Horizon module and stylesheet",
+    "synthetic_data": true,
+    "external_dependencies": false,
+    "live_requests": false,
+    "graphical_layout": "not verified",
+    "native_production_browser_matrix": "not run"
+  },
+  "final_source_sha256": {
+    "icarus_engine/experience-ui.js": "d671d03d75a1e26a9f5723d49a9cc310e9681495abb79e0bdf4982805b4c7a09",
+    "icarus_engine/experience-ui.css": "5b75514e37873d99fc28d2cd6cbb4436bd8dd5a68e7097b37a56e27de52d30d6",
+    "tests_engine/test_workspace_horizon_experience.py": "bc0dd319a21d9ced0a0946333de0005fe27639a358ccb4b1933b00072fb8891c",
+    "tests_engine/test_workspace_dashboard_browser.py": "5f24119b48ea1dbb83fe698a5a3177167a2b1476bb3a3c2af2374098df713b05",
+    "docs/ui/horizon-observatory-20261209/preview.html": "56ef5c5028dd2d79858ffb01b19b01b3bbcf44650e50a11292b339db1196b517"
+  },
+  "initial_local_run": {
+    "generated_at_utc": "2026-12-09T18:26:34+00:00",
+    "tests_run": 26,
+    "duration_seconds": 3.088,
+    "published_head": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "note": "The initial 26-contract publication preceded the five integration regressions and workspace filename routing correction."
+  },
+  "routing_audit": {
+    "source_commit": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "source_verify_blob": "e5b7c9a21e739ecfad2c085fa8647ee329d5cf9c",
+    "input": "Complete published Git tree test path inventory with the proposed rename",
+    "core_before": 72,
+    "core_after": 71,
+    "budget": 71,
+    "new_file_owner": "workspace",
+    "routing_problems": [],
+    "budget_problem": null,
+    "test_files": 363
+  },
+  "hosted_initial_head": {
+    "commit": "17014362c513321e43618ab1d6aa869e0305c3a4",
+    "source_integrity": {
+      "result": "success",
+      "run_id": 48374622152
+    },
+    "ui_visual_contract": {
+      "result": "success",
+      "run_id": 48374622022
+    },
+    "dashboard_scroll_browser": {
+      "result": "success",
+      "run_id": 48374621968
+    },
+    "tests": {
+      "result": "failure",
+      "run_id": 48374622044,
+      "cause": "new test filename exceeded core routing budget"
+    },
+    "verify": {
+      "result": "failure",
+      "run_id": 48374622101,
+      "cause": "same routing budget; plan blocked downstream receipts"
+    },
+    "followup": "Fresh exact-head CI is required for the routing and lifecycle fixes. Prior successful workflows do not certify the new head."
+  },
+  "native_screenshot_review": {
+    "source_head": "5f65af4d705750c480a7c868c57a02564b9204f7",
+    "workflow_run": 48402265115,
+    "artifact_id": 16334646409,
+    "artifact_sha256": "c8fccaf938fb2a02964351b511916e2baa5b3469ae0e5c180a573b429d1f233b",
+    "png_count": 29,
+    "reviewed": [
+      "common-main-1440.png",
+      "common-main-390.png",
+      "common-cc1-1440.png"
+    ],
+    "findings": [
+      "Native overview mounted Horizon and mobile empty state fit the viewport",
+      "Desktop summary cards were isolated by full-width equity; fixed with qualified DOM pairing and scoped grid spans",
+      "No-observations change label incorrectly said First observed sample; fixed to Unavailable"
+    ],
+    "scope": "Native isolated test-server empty-state rendering. Not owner-PC adoption or populated interaction validation."
+  },
+  "native_browser_regression": {
+    "file": "tests_engine/test_workspace_dashboard_browser.py",
+    "public_source_blob": "fe16931897578f4e6e40fa81cf9fc3134841875a",
+    "change": "39 additive lines from verified public source; no withheld local test changes",
+    "cases": "Existing five workspaces x390/1440px=10 cases",
+    "assertions": [
+      "DOM reading order",
+      "Desktop summary row geometry",
+      "Mobile summary stacking",
+      "Horizon full width and viewport bounds",
+      "Explicit no-observations unavailable label"
+    ],
+    "python_syntax": "passed",
+    "embedded_javascript_syntax": "passed",
+    "local_browser_execution": "not executed",
+    "hosted_followup": "Pending new exact-head CI; receipts and reviewed resulting screenshots are recorded in PR609 and the coordination handoff."
+  }
+}

@@ -1,12 +1,12 @@
 {
-  "schema_version": "icarus-provider-owner-standby-v1",
-  "run_id": "providers-47495033227-1-bybit",
-  "provider": "bybit",
-  "credential_present": false,
-  "preferred_repository": "reppiks490/Icarus-engine",
-  "status": "STANDBY_PREFERRED_OWNER",
-  "execution_authorized": false,
   "chatgpt_tokens_used": 0,
+  "credential_present": false,
+  "databento_excluded": true,
+  "execution_authorized": false,
   "paid_model_calls": 0,
-  "databento_excluded": true
+  "preferred_repository": "reppiks490/Icarus-engine",
+  "provider": "bybit",
+  "run_id": "providers-48410900092-1-bybit",
+  "schema_version": "icarus-provider-owner-standby-v1",
+  "status": "STANDBY_PREFERRED_OWNER"
 }
