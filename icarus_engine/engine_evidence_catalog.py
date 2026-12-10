@@ -6,6 +6,7 @@ runtime state, or grants execution authority. It summarizes existing committed e
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ ENGINE_REPO = "reppiks490/Icarus-engine"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_BYTES = 8 * 1024 * 1024
+CL_DELIVERY_PATH = "automation_intelligence/cl_lab/federation_health.json"
 
 EVIDENCE = {
     "ingestion_manifest": "config/data_ingestion_manifest.json",
@@ -31,6 +33,10 @@ EVIDENCE = {
 
 
 class EvidenceCatalogError(ValueError):
+    pass
+
+
+class MissingEvidenceFile(EvidenceCatalogError):
     pass
 
 
@@ -66,6 +72,8 @@ def _read_json(root: Path, commit: str, relative: str) -> tuple[dict, str, int]:
         root, f"unable to inspect committed evidence: {relative}",
         "ls-tree", "-l", "-z", "--full-tree", commit, "--", relative,
     )
+    if not entry:
+        raise MissingEvidenceFile(f"missing committed evidence file: {relative}")
     metadata, _, path = entry.partition(b"\t")
     fields = metadata.split()
     if (path != relative.encode("utf-8") + b"\0" or len(fields) != 4
@@ -113,6 +121,57 @@ def _int(value, field: str, *, minimum: int = 0) -> int:
 def _false(value, field: str) -> None:
     if value is not False:
         raise EvidenceCatalogError(f"authority escalation in {field}")
+
+
+def _recorded_cl_delivery(root: Path, commit: str) -> dict:
+    identity = {
+        "lane": "CL",
+        "producer_commit": commit,
+        "path": CL_DELIVERY_PATH,
+        "execution_authorized": False,
+    }
+    try:
+        report, digest, size = _read_json(root, commit, CL_DELIVERY_PATH)
+    except MissingEvidenceFile:
+        return {**identity, "status": "UNAVAILABLE", "reason": "REPORT_NOT_COMMITTED"}
+    except EvidenceCatalogError:
+        return {**identity, "status": "INVALID", "reason": "REPORT_UNREADABLE"}
+
+    verdict = report.get("verdict")
+    reasons = report.get("reasons")
+    if (report.get("lane") != "CL"
+            or report.get("execution_authorized") is not False
+            or any(report.get(name, False) is not False for name in (
+                "production_decision_authorized", "automatic_model_promotion", "live_trading_authorized",
+            ))
+            or verdict not in ("GREEN", "RED", "UNKNOWN")
+            or not isinstance(reasons, list)
+            or len(reasons) > 64
+            or not all(isinstance(item, str) and item.strip() and len(item) <= 512 for item in reasons)
+            or (verdict == "GREEN") != (not reasons)):
+        return {**identity, "status": "INVALID", "reason": "REPORT_CONTRACT_INVALID"}
+
+    stamp = report.get("checked_at")
+    if not isinstance(stamp, str):
+        return {**identity, "status": "INVALID", "reason": "REPORT_TIME_INVALID"}
+    try:
+        timestamp = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
+        checked = datetime.fromisoformat(timestamp)
+        if checked.tzinfo is None or checked > datetime.now(timezone.utc):
+            raise ValueError("expected timezone-aware past observation")
+        checked_at_utc = checked.astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
+        return {**identity, "status": "INVALID", "reason": "REPORT_TIME_INVALID"}
+
+    return {
+        **identity,
+        "status": "RECORDED",
+        "checked_at_utc": checked_at_utc,
+        "verdict": verdict,
+        "reasons": reasons,
+        "sha256": digest,
+        "bytes": size,
+    }
 
 
 def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str) -> dict:
@@ -263,6 +322,7 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
             "peer_source_commit_relation": acceptance.get("peer_source_commit_relation"),
         },
         "sentinel_counts": sentinel_counts,
+        "recorded_cl_delivery": _recorded_cl_delivery(peer_root, expected_commit),
         "raw_payloads_copied": False,
         "provider_requests_made": 0,
         "new_collection_performed": False,

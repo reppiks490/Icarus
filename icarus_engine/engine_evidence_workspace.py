@@ -76,6 +76,7 @@ def workspace_engine_evidence_snapshot() -> dict:
         "native_research": catalog["native_research"],
         "interrepo_acceptance": catalog["interrepo_acceptance"],
         "sentinel_counts": catalog["sentinel_counts"],
+        "recorded_cl_delivery": catalog["recorded_cl_delivery"],
         "blockers": {
             "provider_blocked": provider_blockers,
             "source_consumption_blocked": source_blockers,
