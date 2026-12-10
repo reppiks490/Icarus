@@ -7,15 +7,13 @@ native declarative worker can produce a submission through this interface.
 """
 from __future__ import annotations
 
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import math
-import ntpath
 import os
 from pathlib import Path
 import sqlite3
-import stat
 import subprocess
 import sys
 import threading
@@ -29,150 +27,12 @@ from .aura_worker import (
     normalize_request, report_base, run_manifest, strict_json,
 )
 from .evaluator import EvaluatorCascade
+from .aura_dataset_io import RegisteredDatasetReader, _WindowsDatasetHandles
+from .aura_source_contracts import validate_bound_provenance, validate_retained_source_binding
+from .aura_temporal import validate_observation_rows
 
 _LOCK = threading.RLock()
 
-
-class _WindowsDatasetHandles:
-    """Read relative to native directory handles, without following reparses.
-
-    NtCreateFile's RootDirectory accepts a handle from an earlier NtCreateFile
-    call. Each child name here is one component, not another absolute path.
-    See https://learn.microsoft.com/windows/win32/api/winternl/nf-winternl-ntcreatefile
-    and https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-file_id_info.
-    """
-
-    def __init__(self):
-        import ctypes
-        self.ctypes = ctypes
-        self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        self.nt = ctypes.WinDLL("ntdll", use_last_error=True)
-
-        class UnicodeString(ctypes.Structure):
-            _fields_ = [("Length", ctypes.c_uint16), ("MaximumLength", ctypes.c_uint16),
-                        ("Buffer", ctypes.c_void_p)]
-        class ObjectAttributes(ctypes.Structure):
-            _fields_ = [("Length", ctypes.c_uint32), ("RootDirectory", ctypes.c_void_p),
-                        ("ObjectName", ctypes.POINTER(UnicodeString)), ("Attributes", ctypes.c_uint32),
-                        ("SecurityDescriptor", ctypes.c_void_p), ("SecurityQualityOfService", ctypes.c_void_p)]
-        class StatusUnion(ctypes.Union):
-            _fields_ = [("Status", ctypes.c_int32), ("Pointer", ctypes.c_void_p)]
-        class IoStatusBlock(ctypes.Structure):
-            _fields_ = [("Status", StatusUnion), ("Information", ctypes.c_size_t)]
-        class FileIdInfo(ctypes.Structure):
-            _fields_ = [("VolumeSerialNumber", ctypes.c_uint64), ("FileId", ctypes.c_ubyte * 16)]
-        class FileAttributeTagInfo(ctypes.Structure):
-            _fields_ = [("FileAttributes", ctypes.c_uint32), ("ReparseTag", ctypes.c_uint32)]
-        self.UnicodeString, self.ObjectAttributes = UnicodeString, ObjectAttributes
-        self.IoStatusBlock, self.FileIdInfo = IoStatusBlock, FileIdInfo
-        self.FileAttributeTagInfo = FileAttributeTagInfo
-        self.nt.NtCreateFile.argtypes = [
-            ctypes.POINTER(ctypes.c_void_p), ctypes.c_uint32, ctypes.POINTER(ObjectAttributes),
-            ctypes.POINTER(IoStatusBlock), ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32,
-            ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
-        ]
-        self.nt.NtCreateFile.restype = ctypes.c_int32
-        self.nt.RtlNtStatusToDosError.argtypes = [ctypes.c_int32]
-        self.nt.RtlNtStatusToDosError.restype = ctypes.c_uint32
-        self.kernel.GetFileInformationByHandleEx.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
-        self.kernel.GetFileInformationByHandleEx.restype = ctypes.c_int
-        self.kernel.GetFileType.argtypes = [ctypes.c_void_p]
-        self.kernel.GetFileType.restype = ctypes.c_uint32
-        self.kernel.GetFinalPathNameByHandleW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32]
-        self.kernel.GetFinalPathNameByHandleW.restype = ctypes.c_uint32
-        self.kernel.ReadFile.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32,
-                                        ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p]
-        self.kernel.ReadFile.restype = ctypes.c_int
-        self.kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-        self.kernel.CloseHandle.restype = ctypes.c_int
-
-    @contextmanager
-    def _open(self, name, *, parent=None, directory):
-        c = self.ctypes
-        buffer = c.create_unicode_buffer(name)
-        size = len(name.encode("utf-16-le"))
-        if size > 65_532:
-            raise ValueError("Windows dataset path exceeds native Unicode bound")
-        string = self.UnicodeString(size, size + 2, c.cast(buffer, c.c_void_p))
-        attributes = self.ObjectAttributes(c.sizeof(self.ObjectAttributes), parent, c.pointer(string), 0x40, None, None)
-        handle, status_block = c.c_void_p(), self.IoStatusBlock()
-        # SYNCHRONIZE | FILE_READ_ATTRIBUTES | FILE_TRAVERSE (directory) or
-        # FILE_READ_DATA (file). No write/delete access or sharing is requested.
-        access = 0x00100080 | (0x20 if directory else 0x01)
-        # FILE_OPEN_REPARSE_POINT | FILE_SYNCHRONOUS_IO_NONALERT. We do not
-        # combine FILE_DIRECTORY_FILE with flags excluded by its documented
-        # compatibility list: the handle's attributes establish directory type.
-        options = 0x00200020 | (0 if directory else 0x40)
-        status = self.nt.NtCreateFile(c.byref(handle), access, c.byref(attributes), c.byref(status_block),
-                                     None, 0, 1, 1, options, None, 0)
-        if status < 0:
-            code = self.nt.RtlNtStatusToDosError(status)
-            raise OSError(code, "Windows dataset handle admission failed")
-        if not handle.value:
-            raise OSError("Windows dataset admission returned no handle")
-        try:
-            info = self.FileAttributeTagInfo()
-            if not self.kernel.GetFileInformationByHandleEx(handle, 9, c.byref(info), c.sizeof(info)):
-                raise c.WinError(c.get_last_error())
-            if info.FileAttributes & 0x400:
-                raise ValueError("Windows dataset reparse points are forbidden")
-            if bool(info.FileAttributes & 0x10) != directory or self.kernel.GetFileType(handle) != 1:
-                raise ValueError("Windows dataset handle has the wrong file type")
-            yield handle.value
-        finally:
-            if not self.kernel.CloseHandle(handle):
-                raise c.WinError(c.get_last_error())
-
-    @staticmethod
-    def _path_key(path):
-        if path.startswith("\\\\?\\UNC\\"):
-            path = "\\\\" + path[8:]
-        elif path.startswith("\\\\?\\"):
-            path = path[4:]
-        return ntpath.normcase(ntpath.normpath(path))
-
-    @contextmanager
-    def open_root(self, root):
-        path = str(root)
-        if path.startswith("\\\\?\\"):
-            path = "\\??\\" + path[4:]
-        elif path.startswith("\\\\"):
-            path = "\\??\\UNC\\" + path[2:]
-        else:
-            path = "\\??\\" + path
-        with self._open(path, directory=True) as handle:
-            c = self.ctypes
-            length = self.kernel.GetFinalPathNameByHandleW(handle, None, 0, 0)
-            if not length:
-                raise c.WinError(c.get_last_error())
-            if length > 32_768:
-                raise ValueError("Windows dataset root path exceeds bound")
-            buffer = c.create_unicode_buffer(length + 1)
-            written = self.kernel.GetFinalPathNameByHandleW(handle, buffer, length + 1, 0)
-            if not written or written > length:
-                raise ValueError("Windows dataset root final path could not be verified")
-            if self._path_key(buffer.value) != self._path_key(str(root)):
-                raise ValueError("Windows dataset root resolved through a changed ancestor")
-            yield handle
-
-    def open_relative(self, parent, component, *, directory):
-        if not component or component in {".", ".."} or any(value in component for value in ("/", "\\", ":", "\0")):
-            raise ValueError("Windows handle-relative name must be a single component")
-        return self._open(component, parent=parent, directory=directory)
-
-    def identity(self, handle):
-        c = self.ctypes
-        info = self.FileIdInfo()
-        if not self.kernel.GetFileInformationByHandleEx(handle, 18, c.byref(info), c.sizeof(info)):
-            raise c.WinError(c.get_last_error())
-        return info.VolumeSerialNumber, bytes(info.FileId)
-
-    def read(self, handle, max_bytes):
-        c = self.ctypes
-        buffer, received = c.create_string_buffer(max_bytes), c.c_uint32()
-        if not self.kernel.ReadFile(handle, buffer, max_bytes, c.byref(received), None):
-            raise c.WinError(c.get_last_error())
-        return buffer.raw[:received.value]
 
 
 def _artifact_hash(report_raw: str, receipt_raw: str | None) -> str:
@@ -198,21 +58,8 @@ class AuraScientificWorker:
         self.base_dir = Path(base_dir).resolve()
         if evaluator.base_dir.resolve() != self.base_dir:
             raise ValueError("worker and evaluator must share a base directory")
-        self.data_root = Path(data_root).resolve()
-        if not self.data_root.is_dir():
-            raise ValueError("data_root must be an explicitly supplied existing directory")
-        root_stat = self.data_root.stat()
-        self._data_root_identity = (root_stat.st_dev, root_stat.st_ino)
-        self._windows_handles = None
-        self._windows_root_identity = None
-        if os.name == "nt":
-            try:
-                self._windows_handles = _WindowsDatasetHandles()
-                with self._windows_handles.open_root(self.data_root) as root_handle:
-                    self._windows_root_identity = self._windows_handles.identity(root_handle)
-            except (AttributeError, OSError) as ex:
-                reason = (type(ex).__name__ + ": " + str(ex))[:240]
-                raise ValueError("race-safe Windows dataset enrollment unavailable: " + reason) from ex
+        self._dataset_reader = RegisteredDatasetReader(data_root)
+        self.data_root = self._dataset_reader.data_root
         self.dataset_allowlist = normalize_allowlist(dataset_allowlist)
         self.evaluator = evaluator
         self.worker_timeout = float(worker_timeout)
@@ -288,59 +135,32 @@ class AuraScientificWorker:
                 else:
                     fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
+    @property
+    def _data_root_identity(self):
+        return self._dataset_reader._data_root_identity
+
+    @_data_root_identity.setter
+    def _data_root_identity(self, value):
+        self._dataset_reader._data_root_identity = value
+
+    @property
+    def _windows_handles(self):
+        return self._dataset_reader._windows_handles
+
+    @_windows_handles.setter
+    def _windows_handles(self, value):
+        self._dataset_reader._windows_handles = value
+
+    @property
+    def _windows_root_identity(self):
+        return self._dataset_reader._windows_root_identity
+
+    @_windows_root_identity.setter
+    def _windows_root_identity(self, value):
+        self._dataset_reader._windows_root_identity = value
+
     def _read_dataset(self, registration: Mapping[str, Any]) -> str:
-        target = self.data_root
-        for part in registration["relative_path"].split("/"):
-            target = target / part
-            if target.is_symlink():
-                raise ValueError("symlink dataset paths are forbidden")
-        resolved = target.resolve(strict=True)
-        if not resolved.is_relative_to(self.data_root) or not resolved.is_file():
-            raise ValueError("dataset path must remain contained in data_root")
-        if os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW"):
-            # Resolve each component from a pinned directory descriptor. A
-            # symlink swapped after the preliminary checks cannot escape it.
-            directory = os.open(self.data_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            descriptor = None
-            try:
-                root_stat = os.fstat(directory)
-                if (root_stat.st_dev, root_stat.st_ino) != self._data_root_identity:
-                    raise ValueError("data_root changed after operator enrollment")
-                parts = registration["relative_path"].split("/")
-                for part in parts[:-1]:
-                    child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
-                    os.close(directory)
-                    directory = child
-                descriptor = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-                    raise ValueError("dataset must be a regular file")
-                with os.fdopen(descriptor, "rb") as stream:
-                    descriptor = None
-                    raw = stream.read(MAX_DATASET_BYTES + 1)
-            finally:
-                if descriptor is not None:
-                    os.close(descriptor)
-                os.close(directory)
-        elif self._windows_handles is not None:
-            # Every component is opened relative to an already verified native
-            # directory handle, not by re-resolving a mutable absolute pathname.
-            access = self._windows_handles
-            with ExitStack() as stack:
-                parent = stack.enter_context(access.open_root(self.data_root))
-                if access.identity(parent) != self._windows_root_identity:
-                    raise ValueError("Windows data_root changed after operator enrollment")
-                parts = registration["relative_path"].split("/")
-                for part in parts[:-1]:
-                    parent = stack.enter_context(access.open_relative(parent, part, directory=True))
-                file_handle = stack.enter_context(access.open_relative(parent, parts[-1], directory=False))
-                raw = access.read(file_handle, MAX_DATASET_BYTES + 1)
-        else:
-            raise ValueError("race-safe dataset containment is unavailable on this platform")
-        if len(raw) > MAX_DATASET_BYTES:
-            raise ValueError("dataset file exceeds byte bound")
-        if hashlib.sha256(raw).hexdigest() != registration["sha256"]:
-            raise ValueError("dataset bytes do not match operator registration")
-        return raw.decode("utf-8")
+        return self._dataset_reader.read(registration).dataset_json
 
     @staticmethod
     def _receipt(report: Mapping[str, Any], manifest: Mapping[str, Any]) -> dict[str, Any]:
@@ -351,6 +171,15 @@ class AuraScientificWorker:
             "mechanism-sha256:" + manifest["mechanism_sha256"],
             "parameters-sha256:" + manifest["parameters_sha256"],
         ]
+        registration = manifest["dataset_registration"]
+        if registration and "schema_version" in registration:
+            evidence.extend(["source-provenance-sha256:" + registration["provenance"]["sha256"],
+                             "source-admission-sha256:" + digest(registration["admission"])])
+            for name in ("plan", "source_set", "transform", "clock_contract"):
+                evidence.append("source-" + name.replace("_", "-") + "-sha256:" + registration["admission"][name + "_sha256"])
+            binding = report["metrics"].get("source_binding")
+            if binding:
+                evidence.append("source-binding-witness-sha256:" + binding["witness_sha256"])
         witness = report["metrics"].get("timing_witness")
         if witness:
             evidence.append("temporal-witness-sha256:" + witness["witness_sha256"])
@@ -378,6 +207,19 @@ class AuraScientificWorker:
         if report.get("outcome") not in {"PASS", "FAIL", "INCONCLUSIVE", None} or not isinstance(report.get("metrics"), dict):
             raise ValueError("worker report outcome/metrics mismatch")
         canonical(report, max_bytes=MAX_REPORT_BYTES)
+        registration = manifest.get("dataset_registration") or {}
+        if "schema_version" in registration:
+            measured = (report.get("assessment_state") == "measured"
+                        or report["metrics"].get("mechanism_executed") is True
+                        or report["metrics"].get("scientific_performance_evaluated") is True)
+            if measured or "provenance_json" in report or "source_binding" in report["metrics"]:
+                validate_retained_source_binding(registration, report.get("provenance_json"),
+                                                 report["metrics"].get("source_binding"),
+                                                 report["metrics"].get("timing_witness"))
+                if strict_json(report["provenance_json"])["dataset"]["dataset_id"] != manifest["request"]["dataset_id"]:
+                    raise ValueError("retained source dataset differs from candidate request")
+        elif "provenance_json" in report or "source_binding" in report["metrics"]:
+            raise ValueError("legacy worker report cannot claim v2 source qualification")
         if report.get("outcome") == "PASS":
             metrics = report["metrics"]
             request = normalize_request(manifest["request"])
@@ -464,9 +306,11 @@ class AuraScientificWorker:
                         (result["receipt"]["receipt_id"], run_id))
         return self._result(run_id, idempotent=idempotent, submitted=not result["idempotent"])
 
-    def _execute(self, candidate, manifest, dataset_json, timeout, evaluation_clock):
+    def _execute(self, candidate, manifest, dataset_json, timeout, evaluation_clock, provenance_json=None):
         payload = {"candidate": candidate, "manifest": manifest, "dataset_json": dataset_json,
                    "evaluation_clock": evaluation_clock}
+        if provenance_json is not None:
+            payload["provenance_json"] = provenance_json
         # Keep the fixed module's environment narrow and ignore Python startup
         # customizations; the trusted checkout is the only project search root.
         env = {name: os.environ[name] for name in ("PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "LANG", "LC_ALL") if name in os.environ}
@@ -541,12 +385,22 @@ class AuraScientificWorker:
                 remaining = current["resource_remaining"]
                 if remaining["evaluations"] < 1 or remaining["wall_seconds"] <= 0:
                     raise ValueError("candidate has no remaining scientific evaluation budget")
-                dataset_json = self._read_dataset(registration)
+                provenance_json = None
+                if "schema_version" in registration:
+                    loaded = self._dataset_reader.read(registration)
+                    dataset_json, provenance_json = loaded.dataset_json, loaded.provenance_json
+                    dataset = strict_json(dataset_json)
+                    witness = validate_observation_rows(dataset["rows"], evaluation_as_of=registration["evaluation_as_of"],
+                                                        embargo_seconds=request["embargo_seconds"])
+                    validate_bound_provenance(registration, provenance_json, dataset_id=request["dataset_id"],
+                                              dataset=dataset, timing_witness=witness)
+                else:
+                    dataset_json = self._read_dataset(registration)
                 deadline = started + min(self.worker_timeout, remaining["wall_seconds"])
                 timeout = deadline - time.monotonic()
                 if timeout <= 0:
                     raise ValueError("candidate wall budget exhausted during input admission")
-            except (OSError, ValueError, TypeError, UnicodeError) as ex:
+            except (OSError, ValueError, TypeError, KeyError, UnicodeError) as ex:
                 blocked = report_base(manifest)
                 blocked.update(state="blocked", assessment_state="blocked", outcome=None, verdict="not_evaluated",
                                started_at=started_at, finished_at=self._now(),
@@ -555,7 +409,10 @@ class AuraScientificWorker:
                 self._persist(manifest, blocked, state="BLOCKED")
                 return self._result(run_id, idempotent=False, submitted=False)
 
-            report = self._execute(candidate, manifest, dataset_json, timeout, evaluation_clock)
+            if provenance_json is None:
+                report = self._execute(candidate, manifest, dataset_json, timeout, evaluation_clock)
+            else:
+                report = self._execute(candidate, manifest, dataset_json, timeout, evaluation_clock, provenance_json=provenance_json)
             report.update(started_at=started_at, finished_at=self._now(),
                           resource_usage={"evaluations": 1, "wall_seconds": max(0.0, time.monotonic() - started), "cost_units": 0.0},
                           resource_accounting_complete=True)
