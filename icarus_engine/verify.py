@@ -212,7 +212,7 @@ CHUNKS: tuple[Chunk, ...] = (
         timeout_s=1800,
         needs_install=True,
         kind="pytest",
-        patterns=("tests_engine/test_ascendancy_*.py",),
+        patterns=("tests_engine/test_ascendancy_*.py", "tests_engine/test_aura_*.py"),
     ),
     Chunk(
         name="omnivision",

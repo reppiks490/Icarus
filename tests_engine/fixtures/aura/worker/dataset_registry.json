@@ -1,0 +1,9 @@
+{
+  "aura-synthetic-signal-v1": {
+    "data_kind": "synthetic_fixture",
+    "evaluation_as_of": 1735690060,
+    "partition": "development",
+    "relative_path": "signal_fixture.json",
+    "sha256": "5e5eff31433888140b377062cbf9e34288161e995cd53155f598f60728f67fcc"
+  }
+}

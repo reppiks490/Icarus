@@ -1,0 +1,59 @@
+name: aura-windows-contract
+
+on:
+  push:
+    paths:
+      - "icarus_engine/ascendancy/aura_*.py"
+      - "icarus_engine/ascendancy/native_validation.py"
+      - "icarus_engine/ascendancy/evaluator.py"
+      - "icarus_engine/ascendancy/foundry.py"
+      - "icarus_engine/backtest.py"
+      - "tests_engine/test_aura_*.py"
+      - "tests_engine/test_backtest_readiness.py"
+      - "tests_engine/fixtures/aura/**"
+      - ".github/workflows/aura-windows-contract.yml"
+  pull_request:
+    paths:
+      - "icarus_engine/ascendancy/aura_*.py"
+      - "icarus_engine/ascendancy/native_validation.py"
+      - "icarus_engine/ascendancy/evaluator.py"
+      - "icarus_engine/ascendancy/foundry.py"
+      - "icarus_engine/backtest.py"
+      - "tests_engine/test_aura_*.py"
+      - "tests_engine/test_backtest_readiness.py"
+      - "tests_engine/fixtures/aura/**"
+      - ".github/workflows/aura-windows-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aura-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-worker:
+    name: native-worker / Python ${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install native test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Exercise actual Windows dataset handles and native evaluator receipts
+        run: >-
+          python -m pytest
+          tests_engine/test_aura_temporal.py
+          tests_engine/test_aura_worker_adapter.py
+          tests_engine/test_aura_cli.py
+          tests_engine/test_native_validation.py
+          tests_engine/test_backtest_readiness.py
+          -q
