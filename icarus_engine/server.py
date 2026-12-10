@@ -1543,6 +1543,31 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 if p.query:
                     return self._json(400, {"detail": "subsystem connections accept no selectors"})
                 return self._json(200, subsystem_connections.snapshot())
+            if p.path == "/api/federation/engine-evidence":
+                if not self._auth():
+                    return self._json(401, {"detail": "authentication required"})
+                if p.query:
+                    return self._json(400, {"detail": "Engine evidence accepts no selectors"})
+                from .engine_evidence_workspace import workspace_engine_evidence_snapshot
+
+                snapshot = workspace_engine_evidence_snapshot()
+                evidence = {
+                    "status": snapshot["status"],
+                    "execution_authorized": False,
+                    "production_decision_authorized": False,
+                }
+                if snapshot["status"] == "AVAILABLE":
+                    sentinel = snapshot["evidence_files"]["sentinel_health"]
+                    evidence.update(
+                        producer_commit=snapshot["producer_commit"],
+                        sentinel_counts=snapshot["sentinel_counts"],
+                        sentinel_sha256=sentinel["sha256"],
+                        sentinel_generated_at_utc=sentinel.get("generated_at_utc"),
+                        recorded_cl_delivery=snapshot["recorded_cl_delivery"],
+                    )
+                else:
+                    evidence["reason"] = snapshot["reason"]
+                return self._json(200, evidence)
             if p.path == "/api/market-universe":
                 from .market_universe import snapshot as market_universe_snapshot
                 try:

@@ -40,6 +40,51 @@ def test_runtime_power_metadata_and_main_stay_responsive_under_workspace_lock(wo
         assert time.monotonic() - started < 1.5, 'a busy sibling must not block power metadata or Main'
 
 
+def test_main_engine_evidence_requires_authentication_and_projects_only_recorded_metadata(workspace_http, monkeypatch):
+    from icarus_engine import engine_evidence_workspace
+
+    _, _, request = workspace_http
+    path = "/api/federation/engine-evidence"
+    recorded = {"status": "RECORDED", "verdict": "RED", "execution_authorized": False}
+    responses = iter([
+        {
+            "status": "AVAILABLE", "producer_commit": "a" * 40,
+            "evidence_files": {"sentinel_health": {
+                "sha256": "b" * 64, "generated_at_utc": "2026-12-10T13:09:43+00:00",
+            }},
+            "sentinel_counts": {"OK": 31, "STALE": 40},
+            "recorded_cl_delivery": recorded,
+            "provider": {"internal": "must never reach Main"},
+            "gauges": ["must never reach Main"],
+        },
+        {
+            "status": "BLOCKED", "reason": "ENGINE_EVIDENCE_VALIDATION_FAILED",
+            "detail": "machine-local diagnostics",
+        },
+    ])
+    monkeypatch.setattr(engine_evidence_workspace, "workspace_engine_evidence_snapshot", lambda: next(responses))
+
+    assert request(path, token=None)[0] == 401
+    assert request(path + "?commit=" + "a" * 40)[0] == 400
+    assert request(path, extra_headers={"X-Icarus-Workspace": "cc1"})[0] == 503
+    assert request(path, body={})[0] == 404
+    status, data, _ = request(path, extra_headers={"X-Icarus-Workspace": "main"})
+    assert status == 200
+    assert data == {
+        "status": "AVAILABLE", "producer_commit": "a" * 40,
+        "sentinel_counts": {"OK": 31, "STALE": 40}, "sentinel_sha256": "b" * 64,
+        "sentinel_generated_at_utc": "2026-12-10T13:09:43+00:00",
+        "recorded_cl_delivery": recorded,
+        "execution_authorized": False, "production_decision_authorized": False,
+    }
+    status, data, _ = request(path)
+    assert status == 200
+    assert data == {
+        "status": "BLOCKED", "reason": "ENGINE_EVIDENCE_VALIDATION_FAILED",
+        "execution_authorized": False, "production_decision_authorized": False,
+    }
+
+
 def test_runtime_off_is_selected_preserves_settings_and_does_not_stop_main(workspace_http):
     server, parent, request = workspace_http
     manager = server.command_centers

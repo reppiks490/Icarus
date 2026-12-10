@@ -123,6 +123,19 @@ def _false(value, field: str) -> None:
         raise EvidenceCatalogError(f"authority escalation in {field}")
 
 
+def _past_utc_stamp(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        timestamp = value[:-1] + "+00:00" if value.endswith("Z") else value
+        checked = datetime.fromisoformat(timestamp)
+        if checked.tzinfo is not None and checked <= datetime.now(timezone.utc):
+            return checked.astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
+        pass
+    return None
+
+
 def _recorded_cl_delivery(root: Path, commit: str) -> dict:
     identity = {
         "lane": "CL",
@@ -151,16 +164,8 @@ def _recorded_cl_delivery(root: Path, commit: str) -> dict:
             or (verdict == "GREEN") != (not reasons)):
         return {**identity, "status": "INVALID", "reason": "REPORT_CONTRACT_INVALID"}
 
-    stamp = report.get("checked_at")
-    if not isinstance(stamp, str):
-        return {**identity, "status": "INVALID", "reason": "REPORT_TIME_INVALID"}
-    try:
-        timestamp = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
-        checked = datetime.fromisoformat(timestamp)
-        if checked.tzinfo is None or checked > datetime.now(timezone.utc):
-            raise ValueError("expected timezone-aware past observation")
-        checked_at_utc = checked.astimezone(timezone.utc).isoformat()
-    except (ValueError, OverflowError):
+    checked_at_utc = _past_utc_stamp(report.get("checked_at"))
+    if checked_at_utc is None:
         return {**identity, "status": "INVALID", "reason": "REPORT_TIME_INVALID"}
 
     return {
@@ -280,6 +285,9 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
     if not isinstance(counts, dict):
         raise EvidenceCatalogError("Sentinel counts missing")
     sentinel_counts = {name: _int(value, f"sentinel.{name}") for name, value in counts.items()}
+    generated_at_utc = _past_utc_stamp(sentinel.get("generated_at"))
+    if generated_at_utc is not None:
+        files["sentinel_health"]["generated_at_utc"] = generated_at_utc
 
     current_real_rows = sum(v["collected_rows"] for v in provider_summary.values())
     substantive_providers = sorted(
