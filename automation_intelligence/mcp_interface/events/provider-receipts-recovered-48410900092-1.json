@@ -1,0 +1,136 @@
+{
+  "schema_version": "icarus-mcp-event-v1",
+  "event_id": "provider-receipts-recovered-48410900092-1",
+  "at_utc": "2026-12-09T21:44:44Z",
+  "category": "AUDIT",
+  "source": "CHATGPT",
+  "status": "DEGRADED",
+  "severity": "MEDIUM",
+  "summary": "Recover exact redacted receipts from source-run artifacts after protected main rejected collector direct pushes. All 11 preflights passed; Intrinio returned 401; missing credentials and Bybit owner standby remain explicit. These are secondary Icarus-lane receipts and do not replace preferred Engine provider successes.",
+  "surface": [
+    "Provider evidence publication"
+  ],
+  "paths": [
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-fred/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/fred.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-eodhd/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/eodhd.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-twelve/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/twelve.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-bybit/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/bybit.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-intrinio/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/intrinio.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-alpaca/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/alpaca.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-tiingo/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/tiingo.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-massive/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/massive.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-fmp/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/fmp.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-tickstream/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/tickstream.json",
+    "automation_intelligence/provider_collection_v1/cycles/providers-48410900092-1-quiver/receipt.json",
+    "automation_intelligence/provider_collection_v1/latest/quiver.json"
+  ],
+  "evidence": [
+    {
+      "classification": "FACT",
+      "source_repository": "reppiks490/Icarus",
+      "source_run_id": 48410900092,
+      "source_run_attempt": 1,
+      "source_head_sha": "4f4acd840ffd6aa4e38cc0ce7625779744f41d7f",
+      "source_run_url": "https://github.com/reppiks490/Icarus/actions/runs/48410900092",
+      "publication_failure": "GH006 required verify-receipt expected",
+      "artifact_digests_verified": true,
+      "receipt_bytes_preserved": true,
+      "raw_payloads_copied": false,
+      "checkpoint_copied": false,
+      "artifacts": [
+        {
+          "artifact_id": 16338780507,
+          "name": "provider-fred-48410900092-1",
+          "sha256": "sha256:ca6c3bd6a0b4709c15dc0a9dc8ed6a8d122cc39f23f7e02b3f7f8535c66f2f2c",
+          "run_id": "providers-48410900092-1-fred"
+        },
+        {
+          "artifact_id": 16338311122,
+          "name": "provider-eodhd-48410900092-1",
+          "sha256": "sha256:45c3a4acece8dc50428fc3d056bc23dc2ff8b0fffa16b3fa4d937417b8d75e36",
+          "run_id": "providers-48410900092-1-eodhd"
+        },
+        {
+          "artifact_id": 16338296743,
+          "name": "provider-twelve-48410900092-1",
+          "sha256": "sha256:29742e81e29ef2c2051a55c95a349faa86b0c2a55949fe460676cc81e1b4149d",
+          "run_id": "providers-48410900092-1-twelve"
+        },
+        {
+          "artifact_id": 16338011735,
+          "name": "provider-bybit-48410900092-1",
+          "sha256": "sha256:8083abcc8a58c3d40e159d391700c26fb35f18150ffdcef8c93d4cc95114505f",
+          "run_id": "providers-48410900092-1-bybit"
+        },
+        {
+          "artifact_id": 16337693645,
+          "name": "provider-intrinio-48410900092-1",
+          "sha256": "sha256:bc228f5d056a296265c181fc867c5b4318c0a1ab1bdd6c1c782c640ecdbc46b1",
+          "run_id": "providers-48410900092-1-intrinio"
+        },
+        {
+          "artifact_id": 16337563450,
+          "name": "provider-alpaca-48410900092-1",
+          "sha256": "sha256:9cc79542e3e1a9756a7c12db71f4d70c7aefb4c677ce3c5ed5285cf713ddbb1f",
+          "run_id": "providers-48410900092-1-alpaca"
+        },
+        {
+          "artifact_id": 16337293804,
+          "name": "provider-tiingo-48410900092-1",
+          "sha256": "sha256:30e83e57a0c530071a84249e78e987a6bf70e9941222b84b9760ad7bf7327610",
+          "run_id": "providers-48410900092-1-tiingo"
+        },
+        {
+          "artifact_id": 16337254290,
+          "name": "provider-massive-48410900092-1",
+          "sha256": "sha256:550d41741c0da5b1b050b8d319e91a0dbe528496ad4cd7ea6e517af1cb809fb1",
+          "run_id": "providers-48410900092-1-massive"
+        },
+        {
+          "artifact_id": 16336983100,
+          "name": "provider-fmp-48410900092-1",
+          "sha256": "sha256:f9f8c93ec2d0369d836ef944b398de0f5638eaadd16ebe6139586bf976af6802",
+          "run_id": "providers-48410900092-1-fmp"
+        },
+        {
+          "artifact_id": 16335764676,
+          "name": "provider-tickstream-48410900092-1",
+          "sha256": "sha256:5093c9da49a39953a8fa525e0e405fe09a96da60bb5722835ce0a303b22edeff",
+          "run_id": "providers-48410900092-1-tickstream"
+        },
+        {
+          "artifact_id": 16335684956,
+          "name": "provider-quiver-48410900092-1",
+          "sha256": "sha256:0e95adaee14d27bb808786f44ac642bb56d5b66ce25bf8c906597b9b90947db8",
+          "run_id": "providers-48410900092-1-quiver"
+        }
+      ],
+      "provider_status": {
+        "fred": "BLOCKED_MISSING_CREDENTIAL",
+        "eodhd": "BLOCKED_MISSING_CREDENTIAL",
+        "twelve": "BLOCKED_MISSING_CREDENTIAL",
+        "bybit": "STANDBY_PREFERRED_OWNER",
+        "intrinio": "BLOCKED_AUTHENTICATION",
+        "alpaca": "BLOCKED_MISSING_CREDENTIAL",
+        "tiingo": "BLOCKED_MISSING_CREDENTIAL",
+        "massive": "BLOCKED_MISSING_CREDENTIAL",
+        "fmp": "BLOCKED_MISSING_CREDENTIAL",
+        "tickstream": "BLOCKED_MISSING_CREDENTIAL",
+        "quiver": "BLOCKED_MISSING_CREDENTIAL"
+      }
+    }
+  ],
+  "execution_authorized": false,
+  "production_decision_authorized": false,
+  "coordination_session": "chatgpt-20261209-provider-recovery-hybrids-f7956e"
+}

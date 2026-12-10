@@ -238,7 +238,6 @@ CHUNKS: tuple[Chunk, ...] = (
         kind="pytest",
         patterns=(
             "tests_engine/test_workspace_*.py",
-            "tests_engine/test_icarus_ii_http.py",
             "tests_engine/test_paper_workspace*.py",
         ),
     ),

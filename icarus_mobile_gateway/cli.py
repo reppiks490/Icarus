@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--engine", default="http://127.0.0.1:8791")
     serve.add_argument("--session-ttl", type=int, default=900)
     serve.add_argument("--snapshot-interval", type=float, default=2.0)
+    serve.add_argument("--operator-report", type=Path, metavar="JSON",
+                       help="include bounded coverage and verdict from a local B10 report in paired snapshots")
     serve.add_argument("--allow-direct-bind", action="store_true", help="allow non-loopback bind; requires your own TLS/network controls")
 
     doctor = sub.add_parser("doctor", help="check gateway configuration and engine reachability")
@@ -98,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
                 pairing_secret=pairing,
                 session_ttl=args.session_ttl,
                 snapshot_interval=args.snapshot_interval,
+                operator_report=args.operator_report,
             )
         except (ValueError, UpstreamError) as ex:
             print(str(ex), file=sys.stderr)

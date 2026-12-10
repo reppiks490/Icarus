@@ -492,8 +492,47 @@ def test_actual_common_dashboard_desktop_mobile_components_and_source(workspace_
         views=page.locator('#tabs [data-v]').evaluate_all('nodes=>nodes.map(node=>node.dataset.v)')
         assert {'overview','performance','evidence','inputs','backtest','market-data','command-centers','brain','commissioning'}.issubset(views)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        horizon=page.evaluate("""()=>{
+          // Exercise the empty observation state through the native hook.
+          IcarusExperience.update({...last,equity_series:[]},'overview');
+          const host=document.querySelector('#view'), hero=document.querySelector('#heroCard');
+          const engine=document.querySelector('#engineCard'), equity=document.querySelector('#eqChart')?.closest('.card');
+          const deck=document.querySelector('#horizonDeck');
+          if(!hero||!engine||!equity||!deck)return {missing:true};
+          const rect=node=>{const r=node.getBoundingClientRect();return {
+            left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};};
+          return {hero:rect(hero),engine:rect(engine),equity:rect(equity),deck:rect(deck),
+            gap:parseFloat(getComputedStyle(host).columnGap)||0,viewport:innerWidth,
+            ordered:hero.parentElement===host&&engine.parentElement===host&&
+              equity.parentElement===host&&deck.parentElement===host&&
+              hero.nextElementSibling===engine&&engine.nextElementSibling===equity&&
+              equity.nextElementSibling===deck,
+            change:deck.querySelector('[data-hz-change]')?.textContent,
+            sampleNote:deck.querySelector('[data-hz-sample-note]')?.textContent};
+        }""")
         output=Path(os.environ.get('ICARUS_BROWSER_OUTPUT',str(tmp_path)));output.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(output/('common-'+scope+'-'+str(viewport['width'])+'.png')),full_page=True)
+        assert not horizon.get('missing'),horizon
+        assert horizon['ordered'],'Summary cards must precede equity and Horizon in DOM order'
+        hero,engine,equity,deck=(horizon[key] for key in ('hero','engine','equity','deck'))
+        assert all(card['width']>0 for card in (hero,engine,equity,deck)),horizon
+        assert abs(hero['left']-equity['left'])<=2,horizon
+        assert abs(deck['left']-equity['left'])<=2 and abs(deck['width']-equity['width'])<=2,horizon
+        assert deck['left']>=-1 and deck['right']<=horizon['viewport']+1,horizon
+        assert equity['top']>=max(hero['bottom'],engine['bottom'])-2,horizon
+        assert deck['top']>=equity['bottom']-2,horizon
+        if viewport['width']>760:
+            assert abs(hero['top']-engine['top'])<=2,horizon
+            assert engine['left']>=hero['right']-2,horizon
+            assert abs(engine['right']-equity['right'])<=2,horizon
+            assert abs(hero['width']+engine['width']+horizon['gap']-equity['width'])<=4,horizon
+            assert min(hero['width'],engine['width'])>=equity['width']*.45,horizon
+        else:
+            assert engine['top']>=hero['bottom']-2,horizon
+            assert abs(engine['left']-equity['left'])<=2,horizon
+            assert all(abs(card['width']-equity['width'])<=2 for card in (hero,engine)),horizon
+        assert horizon['sampleNote']=='No observed samples',horizon
+        assert horizon['change']=='Unavailable',horizon
         for panel,selector in [('performance','#workspace-performance'),('evidence','#workspace-evidence'),('inputs','#inGroups'),('market-data','#mdHealth')]:
             page.evaluate('panel=>setView(panel)',panel)
             assert page.locator(selector).count()==1,(scope,panel)
