@@ -249,7 +249,7 @@ def test_installer_rolls_back_addon_and_legacy_if_config_replace_is_blocked(tmp_
     assert installed.read_bytes()==installed_bytes
     assert legacy.read_bytes()==legacy_bytes
     assert config.read_bytes()==config_bytes
-    assert list(custom.glob("IcarusMffuBridge.cs.previous-*.bak"))==[]
+    assert list(installed.parent.glob("IcarusMffuBridge.cs.previous-*.bak"))==[]
     assert list(custom.glob("IcarusMffuBridge.cs.legacy-*.bak"))==[]
     assert list(custom.glob("*.stage-*.tmp"))==[]
     assert list(addon.glob("*.stage-*.tmp"))==[]
