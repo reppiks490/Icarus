@@ -57,6 +57,12 @@ class WorkspaceAcceptanceTests(unittest.TestCase):
         self.assertTrue(all(len(item) == 1000 for item in diagnostic["page_errors"]))
         self.assertIs(diagnostic["execution_authorized"], False)
         self.assertIs(diagnostic["owner_device_verified"], False)
+        nested = workspace.browser_failure_diagnostic(
+            "LAYOUT", WorkspaceRehearsalRejected("LAYOUT_INVALID", detail=token + " geometry"),
+            token, [],
+        )
+        self.assertIn("geometry", nested["detail"])
+        self.assertNotIn(token, nested["detail"])
 
     def test_projection_rejects_authority_and_truthiness_escalation(self):
         for key, value in (("execution_authorized", True), ("market_validated", 0),

@@ -147,8 +147,11 @@ def browser_failure_diagnostic(stage: str, error: Exception, token: str,
     """Keep bounded failure evidence without publishing the temporary token."""
     def safe(value: object, limit: int) -> str:
         return str(value).replace(token, "[REDACTED]")[:limit]
+    detail = str(error)
+    if isinstance(error, WorkspaceRehearsalRejected) and error.detail is not None:
+        detail += ": " + error.detail
     return {"status": "FAIL", "stage": stage, "error_type": type(error).__name__,
-            "detail": safe(error, 4000),
+            "detail": safe(detail, 4000),
             "page_errors": [safe(item, 1000) for item in page_errors[:10]],
             "execution_authorized": False, "owner_device_verified": False}
 
@@ -237,9 +240,26 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
             for width in (1280, 390):
                 stage = "VIEWPORT_" + str(width) + "_RELOAD"
                 _browser_reload_view(page, width, 900)
-                tile_columns = page.locator("#nativeQlibEvidence [data-qlib-status-tiles]").evaluate(
-                    "el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length")
-                _require(tile_columns == (1 if width == 390 else 4), "BROWSER_TILE_LAYOUT_INVALID")
+                tile_layout = page.locator("#nativeQlibEvidence [data-qlib-status-tiles]").evaluate("""el => {
+                    const tiles = [...el.querySelectorAll(':scope > .tile')].map(tile => {
+                        const r = tile.getBoundingClientRect();
+                        return {x:r.x, y:r.y, width:r.width, height:r.height};
+                    });
+                    const starts = [];
+                    for (const x of tiles.filter(r => r.width > 0 && r.height > 0).map(r => r.x).sort((a,b) => a-b)) {
+                        if (!starts.some(start => Math.abs(start-x) <= 0.5)) starts.push(x);
+                    }
+                    return {tiles, columns:starts.length,
+                        computed_tracks:getComputedStyle(el).gridTemplateColumns};
+                }""")
+                tile_columns = tile_layout["columns"]
+                # auto-fit serializes collapsed empty tracks too. Qualify the
+                # positions of the four rendered cards rather than CSS tokens.
+                if (len(tile_layout["tiles"]) != 4
+                        or any(tile["width"] <= 0 or tile["height"] <= 0 for tile in tile_layout["tiles"])
+                        or tile_columns != (1 if width == 390 else 4)):
+                    raise WorkspaceRehearsalRejected("BROWSER_TILE_LAYOUT_INVALID",
+                                                    detail=json.dumps(tile_layout))
                 scroll_targets = []
                 for target in BROWSER_TARGETS:
                     stage = "SCROLL_" + str(width) + "_" + target[0].upper()
@@ -301,6 +321,7 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
                     "visible": panel.is_visible(),
                     "panel_fits_viewport": True,
                     "tile_columns": tile_columns,
+                    "tile_geometry": tile_layout,
                     "scroll_targets": scroll_targets,
                     "capture_kind": "full_panel_at_same_width",
                     "capture_viewport_width": width,
