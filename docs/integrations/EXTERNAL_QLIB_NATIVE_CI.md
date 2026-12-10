@@ -52,7 +52,7 @@ records actual `model_trained=true` while retaining `model_approved=false`,
 | Independent data checks | Existing staging verification and native binary parity are rerun; the numerical oracle independently checks all raw/readback observations, lagged values, chronological split, coefficients and predictions. |
 | Native product projection | The consumer exercises the existing ASCENDANCY capabilities snapshot and requires the accepted Qlib receipt, exact source identities, and denied execution authority in the product payload. |
 | Real HTTP workspace | An isolated native ICARUS server requires anonymous denial and authenticated success; wrong receipt binding must reject Qlib evidence while unrelated capabilities remain healthy, then recover after the correct binding is restored. The temporary server is closed afterward. |
-| Rendered native workspace | Playwright 1.62.0 and its matching Chromium render the shipped dashboard. The Qlib panel must be visible at 1280 and 390 pixel widths, show executed synthetic evidence and its forecasting limitation, and retain panel screenshots with hashes. |
+| Rendered native workspace | Playwright 1.62.0 and its matching Chromium render the shipped dashboard at 1280x900 and 390x900. All nine required content sections must scroll into full, unobscured view below the sticky header. The status tiles require four desktop columns and one phone column. Separate full-panel archives retain the same widths and record their taller viewport heights, screenshot hashes, and unobscured capture checks. |
 | Adversarial copies | Isolated copies test wrong source/digest, missing execution checks, an integer in a boolean claim, future receipt time, extra files, and corrupted native readback. The accepted original is unchanged. |
 | Final receipt | The bounded verdict is stored with workflow run/attempt, source commit, source artifact ID, GitHub-reported artifact digest, and verified native receipt digest. |
 
@@ -71,6 +71,24 @@ The real HTTP rehearsal separately requires the same clean commit and verifies
 its native runtime, endpoint, dashboard, projection, and rehearsal source bytes
 before and after execution. Both source-binding results are checked again when
 the final hosted receipt is assembled.
+
+Browser visibility has two distinct records. At each actual 900-pixel viewport
+height, the rehearsal scrolls the title, receipt status, four status values,
+both source identities, and the forecasting/trading limitation into view. Every
+target must fit horizontally and vertically below the sticky header, and nine
+interior hit-test points must resolve to that target or its descendants. The
+final assembler requires exactly those nine targets, strict Boolean success
+flags, valid target/header geometry, and the expected responsive column count.
+An empty target list or a truthy numeric substitute cannot pass.
+
+The archive then expands only the viewport height at the same width so the
+complete panel can be captured without the sticky header obscuring it. All nine
+targets are checked again before and after capture. The report marks this as
+`capture_kind=full_panel_at_same_width` and records `capture_viewport_height`
+separately from the actual `viewport_height=900` scroll proof. The explicit
+`capture_viewport_width` must equal the validated width. The assembler rehashes
+each screenshot. A taller archive is not evidence that the whole
+phone card fits in a 900-pixel viewport without scrolling.
 
 The workflow has read-only repository permission and uses no market-data or
 broker credentials. It has no scheduler, provider collection, deployment, or
@@ -116,7 +134,8 @@ python -m tools.rehearse_external_qlib_workspace \
 This writes `workspace_rehearsal.json` outside the immutable native artifact.
 The optional `--browser` additionally requires Playwright and Chromium and
 renders the shipped dashboard at desktop and phone widths. **The hosted workflow
-requires `--browser`** and rejects a report without both visible rendered views.
+requires `--browser`** and rejects a report without both complete viewport scroll
+proofs and separately qualified full-panel archives.
 The command shown above is the separate HTTP-only invocation and does not claim
 a rendered-browser pass. Neither path restarts or changes the owner's running
 desktop engine.

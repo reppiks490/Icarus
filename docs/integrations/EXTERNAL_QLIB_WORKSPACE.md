@@ -32,6 +32,14 @@ number of artifact bytes checked. A receipt never increases the capability
 provider counts or marks a subscription/provider as available. No trading state
 is written, no provider request is started, and no execution authority is added.
 
+The four Qlib status tiles use a panel-scoped responsive grid with a 220-pixel
+minimum tile width, limited to the available width on smaller screens. This
+keeps the status text readable in one column at the 390-pixel viewport while
+allowing four columns at the 1280-pixel viewport. Other native panels retain
+their existing grid styles. Browser screenshots still need visual review for
+overlays and occlusion; an element's bounding box fitting the viewport alone
+does not establish that its text is visible.
+
 ## Configure an existing native engine
 
 Set all four environment variables in the environment of the engine that should

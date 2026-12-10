@@ -101,7 +101,7 @@
     const age = typeof row.age_seconds === 'number' && Number.isFinite(row.age_seconds) && row.age_seconds >= 0
       ? Math.floor(row.age_seconds) + ' seconds' : 'unavailable';
     return title + '<p role="status" class="' + (stale ? 'muted' : 'pos') + '">Receipt integrity verified. ' + h(freshness) + '</p>' +
-      '<div class="tiles">' +
+      '<div class="tiles" data-qlib-status-tiles="true" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))">' +
         '<div class="tile"><div class="k">DATASET</div><div class="v">SYNTHETIC</div><div class="small muted">' + h(row.fixture_id) + '</div></div>' +
         '<div class="tile"><div class="k">NATIVE QLIB</div><div class="v">EXECUTED</div><div class="small muted">Conversion, readback, model fit and predict</div></div>' +
         '<div class="tile"><div class="k">STRUCTURAL CHECK</div><div class="v">PARITY CHECKED</div><div class="small muted">Separate binary integrity check</div></div>' +

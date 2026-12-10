@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import secrets
@@ -36,6 +37,17 @@ SOURCE_PATHS = (
     "icarus_engine/ascendancy/capabilities.py",
     "icarus_engine/ascendancy-ui.js",
     "icarus_engine/dashboard.html",
+)
+BROWSER_TARGETS = (
+    ("title", "#nativeQlibEvidence > h3"),
+    ("receipt_status", "#nativeQlibEvidence > p[role=status]"),
+    ("dataset", "#nativeQlibEvidence [data-qlib-status-tiles] .tile:nth-child(1) .v"),
+    ("native_execution", "#nativeQlibEvidence [data-qlib-status-tiles] .tile:nth-child(2) .v"),
+    ("structural_parity", "#nativeQlibEvidence [data-qlib-status-tiles] .tile:nth-child(3) .v"),
+    ("model_approval", "#nativeQlibEvidence [data-qlib-status-tiles] .tile:nth-child(4) .v"),
+    ("producer_source", '#nativeQlibEvidence > div:has(a[href^="https://github.com/reppiks490/Icarus/commit/"])'),
+    ("qlib_source", '#nativeQlibEvidence > div:has(a[href^="https://github.com/microsoft/qlib/commit/"])'),
+    ("limitations", "#nativeQlibEvidence > p.small.muted:last-child"),
 )
 
 
@@ -141,6 +153,51 @@ def browser_failure_diagnostic(stage: str, error: Exception, token: str,
             "execution_authorized": False, "owner_device_verified": False}
 
 
+def _browser_reload_view(page, width: int, height: int) -> None:
+    page.set_viewport_size({"width": width, "height": height})
+    # Resize rebuilds the actual view. Wait for its event and native reload.
+    page.evaluate("""() => Promise.race([
+        (async () => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await loadAscendancy();
+        })(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('VIEWPORT_RELOAD_TIMEOUT')), 20000))
+    ])""")
+    page.wait_for_function("""() => {
+        const panel = document.querySelector('#nativeQlibEvidence');
+        return panel && panel.innerText.includes('EXECUTED') && panel.innerText.includes('NOT APPROVED');
+    }""", timeout=20000)
+
+
+def _browser_target_observations(page, targets) -> list[dict]:
+    """Use actual hit-testing; layout visibility alone misses sticky overlays."""
+    return page.evaluate("""targets => {
+        const header = document.querySelector('.top');
+        const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+        return targets.map(([id, selector]) => {
+            const el = document.querySelector(selector);
+            if (!el) return {id, fully_in_viewport: false, unobscured: false};
+            const r = el.getBoundingClientRect(), style = getComputedStyle(el);
+            const inside = r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth &&
+                r.top >= headerBottom + 1 && r.bottom <= innerHeight - 1 &&
+                style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0;
+            const clear = inside && [0.1, 0.5, 0.9].every(x => [0.2, 0.5, 0.8].every(y => {
+                const hit = document.elementFromPoint(r.left + r.width*x, r.top + r.height*y);
+                return hit && (hit === el || el.contains(hit));
+            }));
+            return {id, fully_in_viewport: inside, unobscured: Boolean(clear), header_bottom: headerBottom,
+                bounds: {x:r.x, y:r.y, width:r.width, height:r.height}};
+        });
+    }""", list(targets))
+
+
+def _require_browser_targets(observations: list[dict]) -> None:
+    _require([item.get("id") for item in observations] == [item[0] for item in BROWSER_TARGETS],
+             "BROWSER_TARGET_SET_INCOMPLETE")
+    _require(all(item.get("fully_in_viewport") is True and item.get("unobscured") is True
+                 for item in observations), "BROWSER_MEANINGFUL_CONTENT_OCCLUDED")
+
+
 def _browser_acceptance(base: str, token: str, output: Path) -> dict:
     # Optional import has no effect on the default standard-library HTTP path.
     from playwright.sync_api import Error as PlaywrightError, sync_playwright
@@ -179,23 +236,46 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
             panel.wait_for(state="visible", timeout=20000)
             for width in (1280, 390):
                 stage = "VIEWPORT_" + str(width) + "_RELOAD"
-                page.set_viewport_size({"width": width, "height": 900})
-                # The actual dashboard rebuilds this view on resize. Await that
-                # event and a fresh native load instead of racing its old node.
-                page.evaluate("""() => Promise.race([
-                    (async () => {
-                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-                        await loadAscendancy();
-                    })(),
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('VIEWPORT_RELOAD_TIMEOUT')), 20000))
-                ])""")
+                _browser_reload_view(page, width, 900)
+                tile_columns = page.locator("#nativeQlibEvidence [data-qlib-status-tiles]").evaluate(
+                    "el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length")
+                _require(tile_columns == (1 if width == 390 else 4), "BROWSER_TILE_LAYOUT_INVALID")
+                scroll_targets = []
+                for target in BROWSER_TARGETS:
+                    stage = "SCROLL_" + str(width) + "_" + target[0].upper()
+                    page.locator(target[1]).evaluate("""el => {
+                        const header = document.querySelector('.top');
+                        const bottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+                        const r = el.getBoundingClientRect(), center = bottom + (innerHeight-bottom)/2;
+                        window.scrollBy({top:r.top+r.height/2-center, behavior:'instant'});
+                    }""")
+                    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                    observed = _browser_target_observations(page, (target,))
+                    _require(observed[0].get("fully_in_viewport") is True
+                             and observed[0].get("unobscured") is True,
+                             "BROWSER_TARGET_OCCLUDED_" + target[0].upper())
+                    scroll_targets.extend(observed)
+                _require_browser_targets(scroll_targets)
+
+                # Archive the complete panel at the same width in a taller
+                # viewport, separately from the actual 900px scroll proof above.
+                geometry = page.locator("#nativeQlibEvidence").evaluate("""el => ({
+                    panel:el.getBoundingClientRect().height,
+                    header:document.querySelector('.top')?.getBoundingClientRect().height || 0
+                })""")
+                capture_height = max(900, math.ceil(geometry["panel"] + geometry["header"] + 128))
+                _require(capture_height <= 4000, "BROWSER_CAPTURE_HEIGHT_INVALID")
+                _browser_reload_view(page, width, capture_height)
                 for attempt in range(3):
-                    stage = "VIEWPORT_" + str(width)
-                    page.wait_for_function("""() => {
-                        const panel = document.querySelector('#nativeQlibEvidence');
-                        return panel && panel.innerText.includes('EXECUTED') && panel.innerText.includes('NOT APPROVED');
-                    }""", timeout=20000)
+                    stage = "ARCHIVE_LAYOUT_" + str(width)
                     try:
+                        panel.evaluate("""el => {
+                            const header = document.querySelector('.top');
+                            const bottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+                            window.scrollBy({top:el.getBoundingClientRect().top-bottom-16, behavior:'instant'});
+                        }""")
+                        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+                        _require_browser_targets(_browser_target_observations(page, BROWSER_TARGETS))
                         text = panel.inner_text()
                         _require("synthetic" in text.lower() and "EXECUTED" in text,
                                  "BROWSER_EVIDENCE_SCOPE_MISSING")
@@ -208,6 +288,7 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
                         screenshot = output / ("workspace-" + str(width) + ".png")
                         stage = "SCREENSHOT_" + str(width)
                         panel.screenshot(path=str(screenshot), animations="disabled", timeout=10000)
+                        _require_browser_targets(_browser_target_observations(page, BROWSER_TARGETS))
                         break
                     except PlaywrightError as capture_error:
                         # Existing status polling can replace the element. Only
@@ -216,9 +297,17 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
                             raise
                 observations.append({
                     "viewport_width": width,
+                    "viewport_height": 900,
                     "visible": panel.is_visible(),
                     "panel_fits_viewport": True,
-                    "panel_bounds": bounds,
+                    "tile_columns": tile_columns,
+                    "scroll_targets": scroll_targets,
+                    "capture_kind": "full_panel_at_same_width",
+                    "capture_viewport_width": width,
+                    "capture_viewport_height": capture_height,
+                    "capture_panel_bounds": bounds,
+                    "capture_panel_unobscured": True,
+                    "capture_target_ids": [target[0] for target in BROWSER_TARGETS],
                     "capture_attempts": attempt + 1,
                     "screenshot": screenshot.name,
                     "screenshot_sha256": hashlib.sha256(screenshot.read_bytes()).hexdigest(),

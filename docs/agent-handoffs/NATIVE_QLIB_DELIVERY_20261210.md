@@ -45,6 +45,14 @@ not forecasting skill, historical performance, or profitability.
    selected producer commit. The HTTP rehearsal checks that identity before and
    after exercising the server and UI.
 
+Rendered acceptance also checks that nine meaningful sections can each be
+scrolled fully into unobscured view at the actual 900-pixel viewport height.
+Hit-testing catches sticky-header overlap that a visible bounding box alone
+misses. The phone-width status tiles use one column; desktop uses four. The
+complete panel image is then archived at the same width in a separately recorded
+taller viewport, with its own unobscured-content checks. That archival image is
+not substituted for the actual-height scroll proof or a physical-device test.
+
 A run is complete only when its actual hosted jobs succeed and their retained
 receipts identify the delivered source revision. The presence of this workflow
 or this handoff document alone is not execution evidence. The PR and central

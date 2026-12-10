@@ -88,6 +88,25 @@ test('stale receipt retains historical execution without claiming freshness', as
   assert.match(ui.qlib(), /NOT APPROVED/);
 });
 
+test('Qlib status grid reserves readable tile width without changing other native panels', async () => {
+  const ui = harness(evidence());
+  await ui.load();
+  const panel = ui.qlib();
+  const grids = [...panel.matchAll(/<div\b[^>]*data-qlib-status-tiles="true"[^>]*>/g)];
+  assert.equal(grids.length, 1);
+  const style = grids[0][0].match(/style="([^"]+)"/)?.[1] || '';
+  assert.match(style, /grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(220px,\s*100%\),\s*1fr\)\)/);
+  assert.equal((panel.match(/class="tile"/g) || []).length, 4);
+  for (const label of ['SYNTHETIC', 'EXECUTED', 'PARITY CHECKED', 'NOT APPROVED']) {
+    assert.ok(panel.includes('<div class="v">' + label + '</div>'));
+  }
+  // The responsive override belongs only to this evidence panel. The existing
+  // provider and native-validation grids retain their own layout contracts.
+  const otherPanels = ui.html().replace(panel, '');
+  assert.doesNotMatch(otherPanels, /data-qlib-status-tiles|grid-template-columns:repeat\(auto-fit,minmax\(min\(220px/);
+  assert.match(otherPanels, /<div class="tiles">/);
+});
+
 test('unconfigured, rejected, and failed refresh clear any earlier execution evidence', async () => {
   const ui = harness(evidence());
   await ui.load();

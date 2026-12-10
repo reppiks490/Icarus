@@ -170,7 +170,7 @@ jobs:
       - name: Record transport identity and the bounded acceptance result
         run: |
           python - <<'PY'
-          import json, os, pathlib, re, subprocess
+          import hashlib, json, math, os, pathlib, re, subprocess
           revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
           if revision != os.environ["EXPECTED_SOURCE_REVISION"] or revision != os.environ["ICARUS_SOURCE_REVISION"]:
               raise SystemExit("Independent consumer checkout differs from the producer")
@@ -194,11 +194,51 @@ jobs:
                   or workspace.get("consumer_source_bound_to_revision") is not True):
               raise SystemExit("HTTP workspace source is not bound to the clean tested commit")
           browser = workspace.get("browser", {})
-          if (browser.get("executed") is not True
-                  or len(browser.get("views", [])) != 2
-                  or {view.get("viewport_width") for view in browser.get("views", [])} != {1280, 390}
-                  or any(view.get("visible") is not True for view in browser.get("views", []))):
+          views = browser.get("views", [])
+          if (browser.get("executed") is not True or type(views) is not list or len(views) != 2
+                  or any(type(view) is not dict or type(view.get("viewport_width")) is not int for view in views)
+                  or {view["viewport_width"] for view in views} != {1280, 390}):
               raise SystemExit("Both rendered native workspace widths were not verified")
+          target_ids = ["title", "receipt_status", "dataset", "native_execution", "structural_parity",
+                        "model_approval", "producer_source", "qlib_source", "limitations"]
+          for view in views:
+              width = view["viewport_width"]
+              if (view.get("visible") is not True or view.get("panel_fits_viewport") is not True
+                      or type(view.get("viewport_height")) is not int or view["viewport_height"] != 900
+                      or type(view.get("tile_columns")) is not int
+                      or view["tile_columns"] != (1 if width == 390 else 4)):
+                  raise SystemExit("Native workspace viewport or responsive tile proof is incomplete")
+              targets = view.get("scroll_targets")
+              if (type(targets) is not list or len(targets) != len(target_ids)
+                      or any(type(target) is not dict for target in targets)
+                      or [target.get("id") for target in targets] != target_ids
+                      or any(target.get("fully_in_viewport") is not True or target.get("unobscured") is not True
+                             for target in targets)):
+                  raise SystemExit("Meaningful workspace content was not verified unobscured at the actual viewport")
+              for target in targets:
+                  bounds = target.get("bounds", {})
+                  values = [bounds.get(key) for key in ("x", "y", "width", "height")] + [target.get("header_bottom")]
+                  if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+                      raise SystemExit("Native workspace target geometry is missing or invalid")
+                  x, y, target_width, target_height, header_bottom = values
+                  if (target_width <= 0 or target_height <= 0 or header_bottom < 0
+                          or x < 0 or x + target_width > width + 1e-6
+                          or y < header_bottom + 1 or y + target_height > 899 + 1e-6):
+                      raise SystemExit("Native workspace target geometry does not fit below the sticky header")
+              if (view.get("capture_kind") != "full_panel_at_same_width"
+                      or type(view.get("capture_viewport_width")) is not int
+                      or view["capture_viewport_width"] != width
+                      or type(view.get("capture_viewport_height")) is not int
+                      or not 900 <= view["capture_viewport_height"] <= 4000
+                      or view.get("capture_panel_unobscured") is not True
+                      or view.get("capture_target_ids") != target_ids):
+                  raise SystemExit("The separate full-panel archive is not qualified")
+              filename = f"workspace-{width}.png"
+              if (view.get("screenshot") != filename
+                      or re.fullmatch(r"[0-9a-f]{64}", str(view.get("screenshot_sha256"))) is None
+                      or hashlib.sha256((temporary / "qlib-workspace-rehearsal" / filename).read_bytes()).hexdigest()
+                          != view["screenshot_sha256"]):
+                  raise SystemExit("The full-panel archive bytes do not match the browser report")
           transport = {
               "repository": os.environ["GITHUB_REPOSITORY"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
@@ -219,8 +259,9 @@ jobs:
               output.write("the existing ICARUS capabilities projection, and seven corruption/refusal cases.\n\n")
               output.write("The real temporary ICARUS HTTP server also passed anonymous denial, authenticated receipt display, ")
               output.write("wrong-digest refusal with unrelated capabilities healthy, restored evidence, and clean shutdown.\n\n")
-              output.write("The shipped dashboard rendered the scoped synthetic evidence in Chromium at 1280 and 390 pixel widths; ")
-              output.write("the workspace report includes the captured panel images and their hashes.\n\n")
+              output.write("At 1280x900 and 390x900, Chromium scrolled all nine required content sections into full, unobscured view ")
+              output.write("and verified four desktop status columns or one phone column. Separate full-panel archives use the same widths ")
+              output.write("with explicitly recorded taller viewport heights; their image bytes match the report hashes.\n\n")
               output.write("This is synthetic API interoperability evidence. Forecasting, market performance, production deployment, ")
               output.write("owner-device execution, and live trading authority remain unvalidated.\n")
           PY

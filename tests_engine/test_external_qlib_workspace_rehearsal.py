@@ -28,6 +28,21 @@ def valid_payload():
 
 
 class WorkspaceAcceptanceTests(unittest.TestCase):
+    def test_browser_content_proof_rejects_empty_partial_and_occluded_targets(self):
+        good = [{"id": target[0], "fully_in_viewport": True, "unobscured": True}
+                for target in workspace.BROWSER_TARGETS]
+        workspace._require_browser_targets(good)
+        occluded = deepcopy(good)
+        occluded[3]["unobscured"] = False
+        coerced = deepcopy(good)
+        coerced[0]["fully_in_viewport"] = 1
+        duplicate = deepcopy(good)
+        duplicate[-1]["id"] = duplicate[0]["id"]
+        for candidate in ([], good[:-1], occluded, coerced, duplicate):
+            with self.subTest(candidate=candidate):
+                with self.assertRaises(WorkspaceRehearsalRejected):
+                    workspace._require_browser_targets(candidate)
+
     def test_browser_failure_diagnostics_are_bounded_and_redact_the_token(self):
         token = "temporary-secret-token"
         diagnostic = workspace.browser_failure_diagnostic(
