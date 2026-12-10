@@ -13,8 +13,9 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 1. The account owner buys and activates their MFFU account using their own details.
 2. Install NinjaTrader Desktop and connect using MFFU's official instructions. Select the exact MFFU "My NinjaTrader" connection and set Account Type to Simulation. The AddOn reads the connection's NinjaTrader mode and accepts only `Mode.Simulation`; Live or unknown mode remains unqualified and is rejected. This verifies platform mode only; the MFFU connection/account identity remains owner-attested.
 3. Start the MFFU-enabled ICARUS engine locally on that same computer and open its local connections panel (default: `http://127.0.0.1:8791`). Hosted dashboards cannot create the matching loopback pair. Select MFFU, the exact program, stage, size, variant, and check the account-owner attestation. Create a one-use pair code.
-4. Copy IcarusMffuBridge.cs into NinjaTrader 8's bin\Custom\AddOns source directory (or create the AddOn through the NinjaScript Editor), then compile it inside NinjaTrader.
-5. Create Documents\NinjaTrader 8\bin\Custom\IcarusMffuBridge.txt with these three lines:
+4. Run the downloaded `Install-IcarusMffuBridge.ps1` with the loopback URL, one-time pairing code, and exact account name. It places `IcarusMffuBridge.cs` in `bin\Custom\AddOns`, keeps `IcarusMffuBridge.txt` in `bin\Custom`, verifies the installed source hash, and moves any root-level legacy AddOn source to a hash-verified `.bak` file outside NinjaScript's compile path.
+5. Run `Test-IcarusMffuPrerequisites.ps1 -ExpectedSourceSha256 (Get-FileHash .\IcarusMffuBridge.cs -Algorithm SHA256).Hash`. Confirm the source hash matches and no root-level legacy source conflict is reported, then compile in the genuine NinjaScript Editor.
+6. The installer creates Documents\NinjaTrader 8\bin\Custom\IcarusMffuBridge.txt with these three lines:
    
    server_url=http://127.0.0.1:8791
    pairing_code=PASTE_ONE_TIME_CODE
@@ -22,8 +23,8 @@ The ICARUS panel collects only the selected plan/stage/size/risk variant and the
 
    The default `icarus-engine run` port is `8791`. If you start the local server with a custom `--port`, use that exact port here. The connections panel origin, ICARUS server, and AddOn `server_url` must match.
 
-6. Restart/reload the AddOn. It posts a heartbeat every second. The pairing code expires in five minutes and can be used once; after ICARUS restarts or the bridge token expires, create a new code. Delete the pairing code from the config file after the AddOn consumes it.
-7. Confirm the Connections panel shows CONNECTED_SIMULATED, then use a main dashboard's prop firm status control. It will show MFFU only while the local heartbeat is fresh. It labels identity as owner-attested, since NinjaTrader's platform session does not prove the firm affiliation to ICARUS.
+7. Restart/reload the AddOn. It posts a heartbeat every second. The pairing code expires in five minutes and can be used once; after ICARUS restarts or the bridge token expires, create a new code. Delete the pairing code from the config file after the AddOn consumes it.
+8. Confirm the Connections panel shows CONNECTED_SIMULATED, then use a main dashboard's prop firm status control. It will show MFFU only while the local heartbeat is fresh. It labels identity as owner-attested, since NinjaTrader's platform session does not prove the firm affiliation to ICARUS.
 
 The AddOn includes NinjaTrader `Account` calls for submit, cancel, change, and one-instrument flatten. The bridge currently returns no commands (`execution_authorized=false`), and a compile-time false gate in the AddOn prevents dispatch. This is not a tradeable release. Command dispatch remains blocked until the exact account rules, release calendar and required flatten capability, current per-contract margin/capacity, and broker-to-ICARUS ledger reconciliation are verified; NinjaTrader owner-side compilation and Simulation validation are also outstanding. Any future enablement also requires durable command acknowledgement/outcome reconciliation and stable identity: the current 256-ID cache is in memory only, and NinjaTrader's [`OrderId`](https://static.ninjatrader.com/support/helpGuides/nt8/order.htm) is broker-issued and may change. This branch has no command producer.
 
