@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -220,6 +222,45 @@ def test_registration_rejects_duplicate_json_fields_without_creating_ledgers(tmp
     assert code == 2
     assert "duplicate" in result["error"].lower()
     assert not (base / "research").exists()
+
+
+def test_registration_reports_oversized_numeric_budget_without_creating_ledgers(tmp_path):
+    candidate = _candidate()
+    candidate["resource_budget"]["max_cost_units"] = 10 ** 400
+    body = tmp_path / "candidate.json"
+    body.write_text(json.dumps(candidate), encoding="utf-8")
+    base = tmp_path / "state"
+
+    code, result = _invoke("register", "--base-dir", base, body)
+
+    assert code == 2
+    assert result["schema_version"] == "icarus-aura-command-v1"
+    assert result["status"] == "ERROR"
+    assert result["error_type"] == "OverflowError"
+    assert result["error"]
+    assert result["execution_authorized"] is False
+    assert result["production_decision_authorized"] is False
+    assert not base.exists()
+
+
+def test_enrolled_fixture_bytes_survive_fresh_autocrlf_checkout(tmp_path, source_checkout):
+    source, _ = source_checkout
+    relative = Path("tests_engine/fixtures/aura")
+    shutil.copytree(FIXTURES.parent, source / relative)
+    def git(*args):
+        return subprocess.run(["git", *map(str, args)], check=True, capture_output=True,
+                              text=True, encoding="utf-8", timeout=10)
+    git("-C", source, "add", relative)
+    git("-C", source, "commit", "-qm", "enrolled fixture")
+    checkout = tmp_path / "autocrlf-checkout"
+    git("clone", "-q", "-c", "core.autocrlf=true", "--no-local", source, checkout)
+    data_root = checkout / relative / "worker"
+    registry = json.loads((data_root / "dataset_registry.json").read_text(encoding="utf-8"))
+
+    # An unprotected control proves that this checkout really converts line endings.
+    assert (checkout / "README.md").read_bytes().endswith(b"\r\n")
+    dataset = (data_root / "signal_fixture.json").read_bytes()
+    assert hashlib.sha256(dataset).hexdigest() == registry["aura-synthetic-signal-v1"]["sha256"]
 
 
 def test_demo_declares_remaining_gates_and_source(tmp_path, source_checkout):

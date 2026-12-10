@@ -257,8 +257,9 @@ decision comes directly from the numerical worker.
 The focused suite covers actual native registration/contract/scientific execution,
 positive and null controls, causal boundaries, identity and artifact corruption,
 retry budget, ancestry overlap and ordering, and the existing authenticated
-intelligence endpoint. All new Python tests are registered in the required
-`ascendancy` verify chunk. Run:
+intelligence endpoint. All new AURA tests are registered in the required
+`ascendancy` verify chunk. Replay-readiness tests use the existing backtest routing.
+Run:
 
 ```bash
 python -m pytest tests_engine/test_aura_temporal.py tests_engine/test_aura_worker_adapter.py tests_engine/test_aura_cli.py tests_engine/test_native_validation.py tests_engine/test_ascendancy_evaluator.py tests_engine/test_unified_intelligence.py tests_engine/test_intelligence_feed.py

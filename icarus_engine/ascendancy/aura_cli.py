@@ -56,7 +56,7 @@ def _source_revision(checkout_root):
     def git(*args):
         result = subprocess.run(
             ["git", "-C", str(checkout_root), *args], capture_output=True,
-            text=True, timeout=5,
+            text=True, encoding="utf-8", timeout=5,
         )
         if result.returncode:
             raise ValueError("a local Icarus Git checkout is required for the demonstration")
@@ -246,7 +246,7 @@ def main(argv=None):
             result = {"status": "READ", "evaluator": EvaluatorCascade(args.base_dir).snapshot(), **_AUTHORITY}
         result = {"schema_version": _SCHEMA, **result, **_AUTHORITY}
         code = 2 if result["status"] == "BLOCKED" else 0
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError,
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RuntimeError,
             sqlite3.DatabaseError, subprocess.TimeoutExpired) as exc:
         result = {"schema_version": _SCHEMA, "status": "ERROR",
                   "error_type": type(exc).__name__, "error": str(exc)[:1000], **_AUTHORITY}
