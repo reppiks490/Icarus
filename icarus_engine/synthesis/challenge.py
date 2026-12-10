@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from copy import deepcopy
 from pathlib import Path
@@ -42,7 +43,7 @@ class SyntheticEvaluator:
     """
 
     def __init__(self, *, hidden_world: str, seed: int = 17):
-        if hidden_world not in MODEL_PREDICTIONS:
+        if not isinstance(hidden_world, str) or hidden_world not in MODEL_PREDICTIONS:
             raise ContractError("unregistered_hidden_fixture")
         if type(seed) is not int or not 0 <= seed <= 1_000_000:
             raise ContractError("invalid_seed")
@@ -78,7 +79,7 @@ def admit_observation(
     if not isinstance(observation, Mapping):
         raise AdmissionError("invalid_observation")
     probe = observation.get("probe")
-    if probe not in PROBE_OPERATIONS:
+    if not isinstance(probe, str) or probe not in PROBE_OPERATIONS:
         raise AdmissionError("unregistered_probe")
     if observation.get("authority") != "read_only":
         raise AdmissionError("unauthorized")
@@ -92,12 +93,15 @@ def admit_observation(
         raise AdmissionError("missing_identity")
     if len(source_id) > 160:
         raise AdmissionError("identity_resource_cap")
-    ancestry = observation.get("ancestry")
-    if (not isinstance(ancestry, (tuple, list)) or not ancestry
-            or any(not isinstance(x, str) or not x.strip() for x in ancestry)):
+    if not source_id.removeprefix("synthetic:").strip():
         raise AdmissionError("missing_identity")
-    if len(ancestry) > 12 or any(len(x) > 160 for x in ancestry):
+    ancestry = observation.get("ancestry")
+    if not isinstance(ancestry, (tuple, list)) or not ancestry:
+        raise AdmissionError("missing_identity")
+    if len(ancestry) > 12 or any(isinstance(x, str) and len(x) > 160 for x in ancestry):
         raise AdmissionError("identity_resource_cap")
+    if any(not isinstance(x, str) or not x.strip() for x in ancestry):
+        raise AdmissionError("missing_identity")
     if len(set(ancestry)) != len(ancestry):
         raise AdmissionError("duplicate_ancestry")
     seen = seen_ancestry if seen_ancestry is not None else set()
@@ -235,92 +239,42 @@ def run_challenge(
 
 
 def verify_receipt(receipt: Mapping[str, Any]) -> bool:
-    """Validate canonical integrity and known receipt invariants, not signature."""
+    """Check that the content hash matches both the receipt and a fixture replay."""
     try:
         if not isinstance(receipt, Mapping) or receipt.get("schema_version") != SCHEMA:
             return False
-        expected_keys = {
-            "schema_version", "grade", "status", "authority", "frozen",
-            "selected", "admitted_observations", "posterior",
-            "negative_counterexample", "comparators", "limitations",
-            "receipt_id",
-        }
-        if set(receipt) != expected_keys:
-            return False
-        if receipt.get("receipt_id") != digest_payload(_content(receipt)):
-            return False
-        if (receipt.get("grade") != "synthetic_fixture_only"
-                or receipt.get("status") != "RESEARCH_FIXTURE_ONLY"):
-            return False
-        expected_authority = {
-            "execution_authorized": False,
-            "production_decision_authorized": False,
-            "provider_collection_authorized": False,
-            "deployment_authorized": False,
-        }
-        if receipt.get("authority") != expected_authority:
-            return False
-        frozen = receipt["frozen"]
-        if (not isinstance(frozen.get("source_ref"), str)
-                or not 1 <= len(frozen["source_ref"]) <= 120):
-            return False
-        if (frozen["model_digest"] != digest_payload(MODEL_PREDICTIONS)
-                or frozen["catalog_digest"] != digest_payload(PROBE_OPERATIONS)
-                or frozen["cost_budget"] != 2 or frozen["max_probes"] != 2):
-            return False
-        if receipt["selected"] != rank_probe_sets(budget=2, max_probes=2)[0]:
-            return False
-        seen: set[str] = set()
         admitted = receipt["admitted_observations"]
-        if len(admitted) != len(receipt["selected"]["probes"]):
+        if not isinstance(admitted, (list, tuple)) or len(admitted) != 2:
             return False
-        # Validate only the normalized shape recorded after admission;
-        # its producer identity and time are retained, never inferred.
-        for actual, expected_probe in zip(admitted, receipt["selected"]["probes"]):
-            if actual.get("probe") != expected_probe or actual.get("unit") != "synthetic.binary.v1":
-                return False
-            original = dict(actual, unit="synthetic.count.v1", authority="read_only",
-                            source_class="synthetic", visibility="synthetic")
-            if admit_observation(original, cutoff=frozen["cutoff_tick"],
-                                 seen_ancestry=seen) != actual:
-                return False
-        if receipt["posterior"] != posterior_candidates(admitted):
-            return False
-        # Check comparator semantics as well as its digest; the digest alone
-        # cannot detect a recomputed checksum over a fabricated comparison.
-        candidates = receipt["posterior"]["candidates"]
+        candidates = posterior_candidates(admitted)["candidates"]
         if len(candidates) != 1:
             return False
-        implied_world = candidates[0]
-        combined_response = count_to_response(MODEL_PREDICTIONS[implied_world]["xz"])
-        combined_posterior = posterior_candidates(
-            [{"probe": "xz", "response": combined_response}]
-        )
-        expected_comparators = {
-            "single_combined": {
-                "probes": ["xz"], "cost": 2,
-                "remaining": len(combined_posterior["candidates"]),
-                "status": combined_posterior["status"],
-            },
-            "round_robin": {
-                "probes": ["x", "z"], "cost": 2,
-                "remaining": len(candidates),
-                "status": receipt["posterior"]["status"],
-            },
-        }
-        if receipt.get("comparators") != expected_comparators:
-            return False
-        negative = receipt["negative_counterexample"]
-        if negative["failure_code"] != "duplicate_ancestry":
-            return False
-        if negative["records"] != minimize_duplicate_counterexample(
-                negative["records"], cutoff=frozen["cutoff_tick"]):
-            return False
-        if len(negative["records"]) != 2:
-            return False
-        return True
-    except (ContractError, AdmissionError, ValueError, KeyError, TypeError, AttributeError):
+        # Replay binds seed, ancestry, controls and authority to the registered
+        # outcomes. The caller-supplied source reference still needs external proof.
+        frozen = receipt["frozen"]
+        replayed = run_challenge(hidden_world=candidates[0], cutoff=frozen["cutoff_tick"],
+                                 seed=frozen["seed"], source_ref=frozen["source_ref"])
+        receipt_id = receipt.get("receipt_id")
+        return receipt_id == replayed["receipt_id"] == digest_payload(_content(receipt))
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return False
+
+
+def _read_receipt_bytes(path: Path) -> bytes:
+    # Keep a caller-supplied named pipe from blocking before the file-type check.
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+    descriptor = os.open(path, flags)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_RECEIPT_BYTES:
+            raise ContractError("invalid_receipt_file")
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            raw = stream.read(_MAX_RECEIPT_BYTES + 1)
+    finally:
+        os.close(descriptor)
+    if len(raw) > _MAX_RECEIPT_BYTES:
+        raise ContractError("receipt_resource_cap")
+    return raw
 
 
 def write_receipt(path: str | Path, receipt: Mapping[str, Any]) -> bool:
@@ -353,7 +307,11 @@ def write_receipt(path: str | Path, receipt: Mapping[str, Any]) -> bool:
         try:
             os.link(temporary_name, target)
         except FileExistsError:
-            if target.read_bytes() == raw:
+            try:
+                existing = _read_receipt_bytes(target)
+            except (OSError, ContractError):
+                raise FileExistsError("receipt_conflict") from None
+            if existing == raw:
                 return False
             raise FileExistsError("receipt_conflict") from None
     finally:
@@ -362,17 +320,18 @@ def write_receipt(path: str | Path, receipt: Mapping[str, Any]) -> bool:
     return True
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ContractError("duplicate_receipt_key")
+    return result
+
+
 def verify_receipt_file(path: str | Path) -> bool:
     """Bounded independent-process revalidation of a published JSON receipt."""
     try:
-        target = Path(path)
-        if target.stat().st_size > _MAX_RECEIPT_BYTES:
-            return False
-        with target.open("rb") as stream:
-            raw = stream.read(_MAX_RECEIPT_BYTES + 1)
-        if len(raw) > _MAX_RECEIPT_BYTES:
-            return False
-        receipt = json.loads(raw.decode("utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
+        raw = _read_receipt_bytes(Path(path))
+        receipt = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    except (OSError, ValueError, RecursionError):
         return False
     return verify_receipt(receipt)

@@ -88,18 +88,22 @@ def compose_probe(
 ) -> dict[str, Any]:
     """Verify a two-operation typed chain; never execute it as an external tool."""
     _bounded_int(budget, field="budget", low=0, high=8)
-    if probe not in PROBE_OPERATIONS:
+    if not isinstance(probe, str) or probe not in PROBE_OPERATIONS:
         raise ContractError("unregistered_probe")
-    instrument = operation_override if operation_override is not None else PROBE_OPERATIONS[probe]
+    registered = PROBE_OPERATIONS[probe]
+    instrument = operation_override if operation_override is not None else registered
     adapter = adapter_override if adapter_override is not None else _ADAPTER
     _validate_operation(instrument, operation_id=f"instrument.{probe}")
     _validate_operation(adapter, operation_id="adapter.counter_binary")
     if instrument.get("input_type") != "synthetic.control.v1":
         raise ContractError("wrong_control_type")
-    if instrument.get("output_type") != adapter.get("input_type"):
+    if (instrument.get("output_type") != registered["output_type"]
+            or adapter.get("input_type") != _ADAPTER["input_type"]):
         raise ContractError("incompatible_operation_types")
     if adapter.get("output_type") != "synthetic.binary.v1":
         raise ContractError("incompatible_output_type")
+    if instrument["cost"] != registered["cost"] or adapter["cost"] != _ADAPTER["cost"]:
+        raise ContractError("unregistered_cost")
     cost = instrument["cost"] + adapter["cost"]
     if cost > budget:
         raise ContractError("budget_exceeded")
@@ -118,8 +122,13 @@ def count_to_response(
     *, references: Sequence[tuple[int, int]] = _REFERENCE_PAIRS,
 ) -> int:
     """Calibrated strict adapter: no extrapolation and no implicit unit cast."""
-    if tuple(map(tuple, references)) != _REFERENCE_PAIRS:
+    if not isinstance(references, Sequence) or len(references) != len(_REFERENCE_PAIRS):
         raise ContractError("calibration_mismatch")
+    for pair, expected in zip(references, _REFERENCE_PAIRS):
+        if (not isinstance(pair, Sequence) or len(pair) != len(expected)
+                or any(type(value) is not int for value in pair)
+                or tuple(pair) != expected):
+            raise ContractError("calibration_mismatch")
     if type(raw_count) is not int or raw_count not in (0, 10):
         raise ContractError("unmodeled_outcome")
     return 1 if raw_count == 10 else 0
@@ -181,7 +190,7 @@ def posterior_candidates(observations: Sequence[Mapping[str, Any]]) -> dict[str,
                 "model_class_limited": True}
     for row in observations:
         probe = row.get("probe")
-        if probe not in PROBE_OPERATIONS:
+        if not isinstance(probe, str) or probe not in PROBE_OPERATIONS:
             raise ContractError("unregistered_probe")
         response = row.get("response")
         if type(response) is not int or response not in (0, 1):

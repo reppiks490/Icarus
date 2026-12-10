@@ -1,17 +1,21 @@
 """Synthetic-only qualification: no runtime, network, provider or broker actions."""
 import copy
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from icarus_engine.synthesis.kernel import (
-    ContractError, MODEL_PREDICTIONS, PROBE_OPERATIONS, compose_probe,
+    ContractError, MODEL_PREDICTIONS, PROBE_OPERATIONS, adapter_operation, compose_probe,
     count_to_response, digest_payload, posterior_candidates, rank_probe_sets,
 )
 from icarus_engine.synthesis.challenge import (
     AdmissionError, SyntheticEvaluator, admit_observation,
-    minimize_duplicate_counterexample, run_challenge, verify_receipt, write_receipt,
+    minimize_duplicate_counterexample, run_challenge, verify_receipt, verify_receipt_file,
+    write_receipt,
 )
 
 
@@ -54,6 +58,17 @@ class PlannerTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             compose_probe('x', budget=2, operation_override=overridden)
 
+    def test_paired_overrides_must_use_the_registered_intermediate_type(self):
+        instrument = dict(PROBE_OPERATIONS['x'], output_type='counter.other')
+        adapter = dict(adapter_operation(), input_type='counter.other')
+        with self.assertRaisesRegex(ContractError, 'incompatible_operation_types'):
+            compose_probe('x', budget=2, operation_override=instrument, adapter_override=adapter)
+
+    def test_operation_overrides_cannot_change_registered_costs(self):
+        instrument = dict(PROBE_OPERATIONS['x'], cost=0)
+        with self.assertRaisesRegex(ContractError, 'unregistered_cost'):
+            compose_probe('x', budget=0, operation_override=instrument)
+
     def test_unauthorized_instrument_fail_closed(self):
         overridden = dict(PROBE_OPERATIONS['x'], authority='external_write')
         with self.assertRaises(ContractError):
@@ -74,8 +89,10 @@ class PlannerTests(unittest.TestCase):
         for invalid in (1, -1, 11, 1.0, True, None, '10'):
             with self.subTest(invalid=invalid), self.assertRaises(ContractError):
                 count_to_response(invalid)
-        with self.assertRaises(ContractError):
-            count_to_response(10, references=((0, 0), (10, 0)))
+        for references in (((0, 0), (10, 0)), ((0.0, False), (10.0, True)), (0, 10)):
+            with self.subTest(references=references):
+                with self.assertRaisesRegex(ContractError, 'calibration_mismatch'):
+                    count_to_response(10, references=references)
 
     def test_posterior_abstains_on_out_of_model(self):
         result = posterior_candidates([{'probe': 'x', 'response': 0},
@@ -112,9 +129,11 @@ class AdmissionTests(unittest.TestCase):
             admit_observation(row, cutoff=10, seen_ancestry=set())
 
     def test_missing_source_identity_rejected(self):
-        row = dict(self.eval.observe('x'), source_id='')
-        with self.assertRaisesRegex(AdmissionError, 'missing_identity'):
-            admit_observation(row, cutoff=10, seen_ancestry=set())
+        for source_id in ('', 'synthetic:', 'synthetic:  '):
+            with self.subTest(source_id=source_id):
+                row = dict(self.eval.observe('x'), source_id=source_id)
+                with self.assertRaisesRegex(AdmissionError, 'missing_identity'):
+                    admit_observation(row, cutoff=10, seen_ancestry=set())
 
     def test_missing_raw_count_rejected(self):
         row = dict(self.eval.observe('x'))
@@ -128,9 +147,11 @@ class AdmissionTests(unittest.TestCase):
             admit_observation(row, cutoff=10, seen_ancestry=set())
 
     def test_unregistered_probe_rejected(self):
-        row = dict(self.eval.observe('x'), probe='other')
-        with self.assertRaisesRegex(AdmissionError, 'unregistered_probe'):
-            admit_observation(row, cutoff=10, seen_ancestry=set())
+        for probe in ('other', ['x']):
+            with self.subTest(probe=probe):
+                row = dict(self.eval.observe('x'), probe=probe)
+                with self.assertRaisesRegex(AdmissionError, 'unregistered_probe'):
+                    admit_observation(row, cutoff=10, seen_ancestry=set())
 
     def test_wrong_unit_rejected(self):
         row = dict(self.eval.observe('x'), unit='synthetic.binary.v1')
@@ -229,9 +250,6 @@ class ReceiptTests(unittest.TestCase):
             run_challenge(cutoff=2)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
 class AdditionalAdversarialTests(unittest.TestCase):
     def setUp(self):
         self.evaluator = SyntheticEvaluator(hidden_world='W10', seed=4)
@@ -258,6 +276,22 @@ class AdditionalAdversarialTests(unittest.TestCase):
         r['receipt_id'] = digest_payload({k: v for k, v in r.items()
                                          if k != 'receipt_id'})
         self.assertFalse(verify_receipt(r))
+
+    def test_rehashed_receipt_must_match_frozen_fixture_replay(self):
+        changes = (
+            ('frozen', 'seed', -1),
+            ('frozen', 'seed', 18),
+            ('frozen', 'cost_budget', 2.0),
+            ('authority', 'execution_authorized', 0),
+            ('negative_counterexample', 'scope', 'unregistered_scope'),
+        )
+        for section, field, value in changes:
+            with self.subTest(section=section, field=field, value=value):
+                receipt = run_challenge()
+                receipt[section][field] = value
+                del receipt['receipt_id']
+                receipt['receipt_id'] = digest_payload(receipt)
+                self.assertFalse(verify_receipt(receipt))
 
     def test_observation_time_after_cutoff_rejected(self):
         row = dict(self.evaluator.observe('x'), observed_at=11, received_at=11)
@@ -322,8 +356,6 @@ class RestartAndVerifierTests(unittest.TestCase):
             self.assertEqual([p.name for p in Path(tmp).iterdir()], ['result.json'])
 
     def test_independent_process_verifies_and_rejects_corruption(self):
-        import subprocess
-        import sys
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'result.json'
             write_receipt(path, run_challenge(source_ref='frozen-test-revision'))
@@ -338,11 +370,46 @@ class RestartAndVerifierTests(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
 
     def test_verification_refuses_giant_receipt_file(self):
-        import subprocess
-        import sys
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'too-large.json'
             path.write_bytes(b'x' * 65537)
             r = subprocess.run([sys.executable, '-m', 'icarus_engine.synthesis',
                                 '--verify', str(path)], capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0)
+
+    def test_receipt_file_rejects_duplicate_keys_and_excessive_nesting(self):
+        receipt = run_challenge()
+        duplicate = json.dumps({'schema_version': receipt['schema_version']})[:-1]
+        duplicate += ',' + json.dumps(receipt)[1:]
+        nesting = '[' * 2000 + '0' + ']' * 2000
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'invalid.json'
+            for content in (duplicate, nesting):
+                path.write_text(content, encoding='utf-8')
+                self.assertFalse(verify_receipt_file(path))
+
+    @unittest.skipUnless(hasattr(os, 'mkfifo'), 'requires a POSIX named pipe')
+    def test_existing_pipe_fails_verification_and_write_without_waiting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.pipe'
+            os.mkfifo(path)
+            script = '''
+import sys
+from icarus_engine.synthesis.challenge import run_challenge, verify_receipt_file, write_receipt
+
+path = sys.argv[1]
+assert not verify_receipt_file(path)
+try:
+    write_receipt(path, run_challenge())
+except FileExistsError:
+    pass
+else:
+    raise AssertionError('expected a receipt conflict')
+'''
+            result = subprocess.run([sys.executable, '-c', script, str(path)],
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()
