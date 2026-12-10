@@ -99,10 +99,13 @@ def _csv(path: Path, columns: list[str]) -> list[dict[str, str]]:
 def _consumer_identity() -> dict[str, Any]:
     """Identify the code performing acceptance, including uncommitted local work."""
     root = Path(__file__).resolve().parents[1]
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=root, text=True, encoding="utf-8",
+    ).strip()
     _require(re.fullmatch(r"[0-9a-f]{40}", revision) is not None, "consumer revision is unavailable")
     dirty = subprocess.check_output(
-        ["git", "status", "--porcelain", "--untracked-files=no"], cwd=root, text=True,
+        ["git", "status", "--porcelain", "--untracked-files=no"],
+        cwd=root, text=True, encoding="utf-8",
     ).strip()
     digests = {}
     source_bound = True

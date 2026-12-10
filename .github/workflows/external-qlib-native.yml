@@ -234,3 +234,13 @@ jobs:
             ${{ runner.temp }}/qlib-workspace-rehearsal/
           if-no-files-found: error
           retention-days: 30
+      - name: Retain available failure diagnostics without changing the verdict
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qlib-failure-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/qlib-independent-acceptance.json
+            ${{ runner.temp }}/qlib-workspace-rehearsal/**
+          if-no-files-found: ignore
+          retention-days: 7

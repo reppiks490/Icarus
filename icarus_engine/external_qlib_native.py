@@ -240,7 +240,7 @@ def _run_dump(source: Path, root: Path, runtime: Path) -> None:
     })
     try:
         subprocess.run(
-            command, check=True, capture_output=True, text=True, timeout=120,
+            command, check=True, capture_output=True, text=True, encoding="utf-8", timeout=120,
             cwd=runtime, env=environment,
         )
     except subprocess.CalledProcessError as exc:

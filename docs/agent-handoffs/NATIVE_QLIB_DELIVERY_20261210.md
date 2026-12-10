@@ -18,8 +18,8 @@ rehearsal. It does not qualify a market model or authorize a running owner devic
 | Product rehearsal | `tools.rehearse_external_qlib_workspace` exercises an actual ephemeral native HTTP server and optionally the shipped dashboard at 1280- and 390-pixel widths. The server uses temporary state, an in-memory journal, offline file feeds, and no background workers. |
 | Hosted CI | `.github/workflows/external-qlib-native.yml` connects exact source checkout, real upstream execution, immutable artifact transfer, a separate consumer, and product acceptance. Normal repository checks remain required. |
 
-The Qlib source is pinned to
-`da920b7f954f48ab1bb64117c976710de198373e` (v0.9.7). The fixture consists of
+The Qlib source is pinned to the v0.9.7 upstream commit recorded in the
+[native execution contract](../integrations/EXTERNAL_QLIB_NATIVE.md). The fixture consists of
 24 generated five-minute observations, split into 16 training rows and eight
 chronologically later test rows. The label is a deliberately known same-bar
 algebraic relationship. Exact prediction of it establishes API interoperability,
@@ -52,8 +52,8 @@ coordination completion record carry the observed run IDs and final outcomes.
 
 ## Verification performed during implementation
 
-The first real execution used Icarus producer commit
-`f0723893928b741ab443b098600f6927109f21c8` and the upstream revision above.
+Historical local pre-publication producer commit: `f0723893928b741ab443b098600f6927109f21c8`.
+The first real execution used that producer and the pinned upstream revision.
 It completed at `2026-12-10T01:43:19.913856Z`, produced 21 hashed payload files,
 and passed all nine required native/structural checks. Its receipt SHA-256 was
 `c5d6a9c47c8b36875177b70926823563e1d6258497428a167c8005ee4186bf25`.

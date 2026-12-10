@@ -28,6 +28,21 @@ def valid_payload():
 
 
 class WorkspaceAcceptanceTests(unittest.TestCase):
+    def test_browser_failure_diagnostics_are_bounded_and_redact_the_token(self):
+        token = "temporary-secret-token"
+        diagnostic = workspace.browser_failure_diagnostic(
+            "SCREENSHOT_390", RuntimeError(token + "!" * 9000), token,
+            [token + "?" * 2000] * 20,
+        )
+        self.assertEqual(diagnostic["status"], "FAIL")
+        self.assertEqual(diagnostic["stage"], "SCREENSHOT_390")
+        self.assertEqual(len(diagnostic["detail"]), 4000)
+        self.assertEqual(len(diagnostic["page_errors"]), 10)
+        self.assertNotIn(token, str(diagnostic))
+        self.assertTrue(all(len(item) == 1000 for item in diagnostic["page_errors"]))
+        self.assertIs(diagnostic["execution_authorized"], False)
+        self.assertIs(diagnostic["owner_device_verified"], False)
+
     def test_projection_rejects_authority_and_truthiness_escalation(self):
         for key, value in (("execution_authorized", True), ("market_validated", 0),
                            ("model_approved", 1), ("native_runtime_executed", 1),

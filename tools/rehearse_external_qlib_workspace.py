@@ -42,6 +42,10 @@ SOURCE_PATHS = (
 class WorkspaceRehearsalRejected(ValueError):
     """The real workspace did not satisfy the bounded acceptance contract."""
 
+    def __init__(self, code: str, *, detail: str | None = None):
+        super().__init__(code)
+        self.detail = detail
+
 
 def _require(condition: bool, code: str) -> None:
     if not condition:
@@ -126,18 +130,36 @@ def _request(base: str, token: str | None) -> tuple[int, dict]:
         return error.code, json.load(error)
 
 
+def browser_failure_diagnostic(stage: str, error: Exception, token: str,
+                               page_errors: list[str]) -> dict:
+    """Keep bounded failure evidence without publishing the temporary token."""
+    def safe(value: object, limit: int) -> str:
+        return str(value).replace(token, "[REDACTED]")[:limit]
+    return {"status": "FAIL", "stage": stage, "error_type": type(error).__name__,
+            "detail": safe(error, 4000),
+            "page_errors": [safe(item, 1000) for item in page_errors[:10]],
+            "execution_authorized": False, "owner_device_verified": False}
+
+
 def _browser_acceptance(base: str, token: str, output: Path) -> dict:
     # Optional import has no effect on the default standard-library HTTP path.
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
     observations = []
+    page_errors = []
+    page = None
+    browser = None
+    stage = "LAUNCH"
     with sync_playwright() as runtime:
-        browser = runtime.chromium.launch(
-            headless=True,
-            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or None,
-        )
         try:
+            browser = runtime.chromium.launch(
+                headless=True,
+                executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or None,
+            )
+            stage = "PAGE_SETUP"
             page = browser.new_page(viewport={"width": 1280, "height": 900}, reduced_motion="reduce")
+            page.on("pageerror", lambda error: page_errors.append(str(error))
+                    if len(page_errors) < 10 else None)
             page.add_init_script(
                 "localStorage.setItem('icarus-engine-token'," + json.dumps(token) + ");"
                 "sessionStorage.setItem('icarus-intro-seen','1');"
@@ -145,39 +167,80 @@ def _browser_acceptance(base: str, token: str, output: Path) -> dict:
             # The rehearsal never needs a public network request from the browser.
             page.route("**/*", lambda route: route.continue_()
                        if route.request.url.startswith(base + "/") else route.abort())
+            stage = "NAVIGATION"
             page.goto(base + "/#ascendancy", wait_until="load")
+            stage = "DASHBOARD_INITIALIZATION"
             page.evaluate("""() => Promise.race([
                 (async () => { await dashboardReady; setView('ascendancy'); await loadAscendancy(); })(),
                 new Promise((_, reject) => setTimeout(() => reject(new Error('WORKSPACE_UI_TIMEOUT')), 30000))
             ])""")
             panel = page.locator("#nativeQlibEvidence")
+            stage = "EVIDENCE_PANEL"
             panel.wait_for(state="visible", timeout=20000)
             for width in (1280, 390):
+                stage = "VIEWPORT_" + str(width) + "_RELOAD"
                 page.set_viewport_size({"width": width, "height": 900})
-                text = panel.inner_text()
-                _require("synthetic" in text.lower() and "EXECUTED" in text,
-                         "BROWSER_EVIDENCE_SCOPE_MISSING")
-                _require("forecast" in text.lower(), "BROWSER_LIMITATION_MISSING")
-                _require("NOT APPROVED" in text, "BROWSER_MODEL_APPROVAL_CHANGED")
-                bounds = panel.bounding_box()
-                _require(bounds is not None and bounds["x"] >= -1
-                         and bounds["x"] + bounds["width"] <= width + 1,
-                         "BROWSER_PANEL_EXCEEDS_VIEWPORT")
-                screenshot = output / ("workspace-" + str(width) + ".png")
-                panel.screenshot(path=str(screenshot))
+                # The actual dashboard rebuilds this view on resize. Await that
+                # event and a fresh native load instead of racing its old node.
+                page.evaluate("""() => Promise.race([
+                    (async () => {
+                        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                        await loadAscendancy();
+                    })(),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('VIEWPORT_RELOAD_TIMEOUT')), 20000))
+                ])""")
+                for attempt in range(3):
+                    stage = "VIEWPORT_" + str(width)
+                    page.wait_for_function("""() => {
+                        const panel = document.querySelector('#nativeQlibEvidence');
+                        return panel && panel.innerText.includes('EXECUTED') && panel.innerText.includes('NOT APPROVED');
+                    }""", timeout=20000)
+                    try:
+                        text = panel.inner_text()
+                        _require("synthetic" in text.lower() and "EXECUTED" in text,
+                                 "BROWSER_EVIDENCE_SCOPE_MISSING")
+                        _require("forecast" in text.lower(), "BROWSER_LIMITATION_MISSING")
+                        _require("NOT APPROVED" in text, "BROWSER_MODEL_APPROVAL_CHANGED")
+                        bounds = panel.bounding_box()
+                        _require(bounds is not None and bounds["x"] >= -1
+                                 and bounds["x"] + bounds["width"] <= width + 1,
+                                 "BROWSER_PANEL_EXCEEDS_VIEWPORT")
+                        screenshot = output / ("workspace-" + str(width) + ".png")
+                        stage = "SCREENSHOT_" + str(width)
+                        panel.screenshot(path=str(screenshot), animations="disabled", timeout=10000)
+                        break
+                    except PlaywrightError as capture_error:
+                        # Existing status polling can replace the element. Only
+                        # that concrete transient failure permits reacquisition.
+                        if attempt == 2 or "Element is not attached to the DOM" not in str(capture_error):
+                            raise
                 observations.append({
                     "viewport_width": width,
                     "visible": panel.is_visible(),
                     "panel_fits_viewport": True,
                     "panel_bounds": bounds,
+                    "capture_attempts": attempt + 1,
                     "screenshot": screenshot.name,
                     "screenshot_sha256": hashlib.sha256(screenshot.read_bytes()).hexdigest(),
                 })
             return {"requested": True, "executed": True, "engine": "chromium",
                     "version": browser.version, "device_kind": "emulated_viewport",
                     "views": observations}
+        except Exception as error:
+            diagnostic = browser_failure_diagnostic(stage, error, token, page_errors)
+            if page is not None:
+                try:
+                    page.screenshot(path=str(output / "browser-failure.png"), timeout=5000)
+                    diagnostic["screenshot"] = "browser-failure.png"
+                except Exception as screenshot_error:
+                    diagnostic["screenshot_error_type"] = type(screenshot_error).__name__
+            (output / "browser_failure.json").write_text(
+                json.dumps(diagnostic, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+            raise WorkspaceRehearsalRejected("BROWSER_" + stage + "_FAILED",
+                                            detail=diagnostic["detail"]) from error
         finally:
-            browser.close()
+            if browser is not None:
+                browser.close()
 
 
 def rehearse_workspace(artifact_root: Path, *, expected_receipt_sha256: str,
@@ -282,7 +345,10 @@ def main(argv: list[str] | None = None) -> int:
             producer_revision=args.producer_revision, output=args.output, browser=args.browser)
     except Exception as error:
         code = str(error) if isinstance(error, WorkspaceRehearsalRejected) else type(error).__name__
-        print(json.dumps({"status": "FAIL", "error_code": code, "execution_authorized": False}))
+        result = {"status": "FAIL", "error_code": code, "execution_authorized": False}
+        if isinstance(error, WorkspaceRehearsalRejected) and error.detail is not None:
+            result["detail"] = error.detail
+        print(json.dumps(result))
         return 2
     print(json.dumps({"status": report["status"], "scope": report["scope"],
                       "browser_executed": report["browser"]["executed"],
