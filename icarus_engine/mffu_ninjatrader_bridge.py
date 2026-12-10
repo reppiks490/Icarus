@@ -468,6 +468,7 @@ class MffuBridge:
                 sort_keys=True, separators=(",", ":"), allow_nan=False,
             )
             readback_duplicate = False
+            durable_execution_projection = None
             if self._readback_journal is not None:
                 receipt_status = self._readback_journal.record(
                     account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
@@ -501,6 +502,11 @@ class MffuBridge:
                         durable_projection = self._journal.execution_projection(
                             self._account_session(profile), execution_id,
                         )
+                        durable_execution_projection = {
+                            "latest_event_id": durable_projection["latest_event_id"],
+                            "active": durable_projection["active"],
+                            "correlation_status": durable_projection["correlation_status"],
+                        }
                 except Exception:
                     self._lifecycle_projection_issues.add("DURABLE_BROKER_EVENT_JOURNAL_FAILURE")
                     if self._readback_journal is not None:
@@ -515,9 +521,12 @@ class MffuBridge:
                 if receipt == "DUPLICATE" and fact["status"] == "DUPLICATE":
                     return {"accepted": False, "duplicate": True,
                             "reason": "DUPLICATE_ACCOUNT_EVENT",
+                            "durable_execution_projection": durable_execution_projection,
                             "execution_authorized": False, "ledger_reconciled": False}
             if readback_duplicate:
-                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT", "execution_authorized": False}
+                return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT",
+                        "durable_execution_projection": durable_execution_projection,
+                        "execution_authorized": False, "ledger_reconciled": False}
             if event_id in self._seen_account_event_ids:
                 if self._account_event_fingerprints.get(event_id) != fingerprint:
                     self._lifecycle_projection_issues.add("DUPLICATE_EVENT_ID_CONFLICT")
@@ -538,11 +547,7 @@ class MffuBridge:
                 return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
             return {"accepted": True, "status": "READBACK_WINDOW_ONLY",
                     "durable_fact_status": fact["status"],
-                    "durable_execution_projection": ({
-                        "latest_event_id": durable_projection["latest_event_id"],
-                        "active": durable_projection["active"],
-                        "correlation_status": durable_projection["correlation_status"],
-                    } if durable_projection is not None else None),
+                    "durable_execution_projection": durable_execution_projection,
                     "execution_authorized": False, "ledger_reconciled": False}
 
     def _apply_lifecycle_projection(self, event, parsed_time):
