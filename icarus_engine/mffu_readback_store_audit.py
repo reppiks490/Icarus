@@ -13,6 +13,8 @@ import sqlite3
 MAX_MANIFEST_BYTES = 16 * 1024
 MAX_STORE_BYTES = 1024 * 1024 * 1024
 MAX_SCOPE_ROWS = 100_000
+MAX_EVENT_ID_CHARS = 512
+MAX_EVENT_ID_BYTES = 4 * MAX_EVENT_ID_CHARS
 MAX_PAYLOAD_BYTES = 8192
 SHA256 = re.compile(r"[0-9a-f]{64}")
 FACT_TYPES = {"EXECUTION_UPDATE": "EXECUTION", "ORDER_UPDATE": "ORDER_OUTCOME"}
@@ -100,7 +102,7 @@ def _read_only(path):
 def _rows(db, query, *parameters, transform=None):
     result = {}
     for key, value in db.execute(query + " LIMIT ?", (*parameters, MAX_SCOPE_ROWS + 1)):
-        if not isinstance(key, str) or not key or len(key) > 512 or key in result:
+        if not isinstance(key, str) or not key or len(key) > MAX_EVENT_ID_CHARS or key in result:
             raise AuditInputError("STORE_SCHEMA_OR_ID_INVALID")
         if len(result) == MAX_SCOPE_ROWS:
             raise AuditInputError("SCOPE_ROW_LIMIT")
@@ -126,23 +128,39 @@ def _compare(raw_path, normalized_path, scope, account_session):
         for db in (raw_db, normalized_db):
             db.execute("PRAGMA query_only=ON")
             db.execute("PRAGMA trusted_schema=OFF")
+        has_meta = normalized_db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mffu_meta'"
+        ).fetchone()
+        session_format = normalized_db.execute(
+            "SELECT 1 FROM mffu_meta WHERE key='account_session_hash_v1' AND value='1'"
+        ).fetchone() if has_meta else None
+        if session_format is None:
+            raise AuditInputError("NORMALIZED_SESSION_FORMAT_UNSUPPORTED")
         receipts = _rows(
             raw_db,
-            "SELECT event_id, CASE WHEN length(CAST(payload AS BLOB)) <= 8192 THEN payload END "
+            "SELECT CASE WHEN length(CAST(event_id AS BLOB)) <= ? THEN event_id END, "
+            "CASE WHEN length(CAST(payload AS BLOB)) <= ? THEN payload END "
             "FROM receipts WHERE scope=?",
-            scope,
+            MAX_EVENT_ID_BYTES, MAX_PAYLOAD_BYTES, scope,
             transform=_receipt_fingerprint,
         )
         observations = _rows(
             normalized_db,
-            "SELECT external_id, payload_sha256 FROM mffu_observations WHERE account_session=? AND kind='account_event'",
-            account_session,
+            "SELECT CASE WHEN length(CAST(external_id AS BLOB)) <= ? THEN external_id END, "
+            "CASE WHEN length(CAST(payload_sha256 AS BLOB)) = 64 THEN payload_sha256 END "
+            "FROM mffu_observations WHERE account_session=? AND kind='account_event'",
+            MAX_EVENT_ID_BYTES, account_session,
         )
         facts = _rows(
             normalized_db,
-            "SELECT event_id, fact_type FROM mffu_broker_facts WHERE account_session=?",
-            account_session,
+            "SELECT CASE WHEN length(CAST(event_id AS BLOB)) <= ? THEN event_id END, "
+            "CASE WHEN fact_type IN ('ORDER_OUTCOME', 'EXECUTION') THEN fact_type END "
+            "FROM mffu_broker_facts WHERE account_session=?",
+            MAX_EVENT_ID_BYTES, account_session,
         )
+    if (any(not isinstance(digest, str) or not SHA256.fullmatch(digest) for digest in observations.values())
+            or None in facts.values()):
+        raise AuditInputError("NORMALIZED_ROW_INVALID")
 
     counts = dict.fromkeys((
         "matched", "receipt_only", "observation_without_fact", "fact_without_observation",

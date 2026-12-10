@@ -1,8 +1,12 @@
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
+
+import pytest
 
 from icarus_engine.mffu_command_journal import MffuCommandJournal
 from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
@@ -112,6 +116,51 @@ def test_distinct_normalized_scope_does_not_match_by_event_id(tmp_path):
     status = audit_readback_copies(pair.bind())
     assert status["status"] == "EMPTY_SCOPE"
     assert not status["history_complete"]
+
+
+@pytest.mark.parametrize("metadata_change", [
+    "DROP TABLE mffu_meta",
+    "DELETE FROM mffu_meta WHERE key='account_session_hash_v1'",
+    "UPDATE mffu_meta SET value='2' WHERE key='account_session_hash_v1'",
+])
+def test_unqualified_normalized_session_format_is_not_a_missing_receipt(tmp_path, metadata_change):
+    pair = CopiedStores(tmp_path)
+    pair.write("same-event")
+    plaintext = MffuBridge._account_session({"connection_id": pair.connection, "account_name": pair.account})
+    with closing(sqlite3.connect(pair.normalized)) as db:
+        db.execute("UPDATE mffu_observations SET account_session=?", (plaintext,))
+        db.execute("UPDATE mffu_broker_facts SET account_session=?", (plaintext,))
+        db.execute(metadata_change)
+        db.commit()
+    manifest = pair.bind()
+    before = pair.normalized.read_bytes()
+
+    report = audit_readback_copies(manifest)
+
+    assert report["status"] == "INDETERMINATE"
+    assert report["reason"] == "NORMALIZED_SESSION_FORMAT_UNSUPPORTED"
+    assert report["counts"] is None
+    assert pair.normalized.read_bytes() == before
+
+
+@pytest.mark.parametrize(("mutation", "replacement", "reason"), [
+    ("UPDATE mffu_observations SET external_id=?", "x" * 4096, "STORE_SCHEMA_OR_ID_INVALID"),
+    ("UPDATE mffu_observations SET payload_sha256=?", "x" * 4096, "NORMALIZED_ROW_INVALID"),
+    ("UPDATE mffu_observations SET payload_sha256=?", "x" * 64, "NORMALIZED_ROW_INVALID"),
+    ("UPDATE mffu_broker_facts SET fact_type=?", "not a fact type", "NORMALIZED_ROW_INVALID"),
+])
+def test_invalid_normalized_rows_do_not_count_as_a_durable_gap(tmp_path, mutation, replacement, reason):
+    pair = CopiedStores(tmp_path)
+    pair.write("no-raw-receipt", receipt=False)
+    with closing(sqlite3.connect(pair.normalized)) as db:
+        db.execute(mutation, (replacement,))
+        db.commit()
+
+    report = audit_readback_copies(pair.bind())
+
+    assert report["status"] == "INDETERMINATE"
+    assert report["reason"] == reason
+    assert report["counts"] is None
 
 
 def test_unproven_capture_and_sidecars_are_indeterminate(tmp_path):
