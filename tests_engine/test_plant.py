@@ -423,6 +423,23 @@ def test_ingest_downloads_only_registry_charts(tmp_path):
     assert again == []
 
 
+def test_ingest_downloads_disabled_settling_accepts_future_mtime(tmp_path, monkeypatch):
+    inbox = tmp_path / "downloads"
+    inbox.mkdir()
+    chart = inbox / "CME_MINI_NQ1!, 1.csv"
+    chart.write_text(_CSV, encoding="utf-8")
+    future = time.time() + 60
+    os.utime(chart, (future, future))
+
+    monkeypatch.setattr(drop_mod, "_SETTLE_SEC", 1.5)
+    plant = str(tmp_path / "plant")
+    assert ingest_downloads(plant, dirs=[str(inbox)]) == []
+
+    monkeypatch.setattr(drop_mod, "_SETTLE_SEC", 0.0)
+    [record] = ingest_downloads(plant, dirs=[str(inbox)])
+    assert record["symbol"] == "NQ"
+
+
 def test_plant_cli_setup_survives_cp1252_stdout(tmp_path):
     """CLI setup must not crash when the inherited stdout encoding is cp1252."""
     import subprocess
