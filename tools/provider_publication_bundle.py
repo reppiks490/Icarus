@@ -55,7 +55,7 @@ def source_identity(provider, run_id, attempt, head_sha, repository):
 
 def checkout_head(root):
     result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, timeout=15, check=False)
+                            capture_output=True, encoding="utf-8", text=True, timeout=15, check=False)
     require(result.returncode == 0, "cannot identify source checkout")
     return result.stdout.strip()
 
