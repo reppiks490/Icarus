@@ -33,34 +33,47 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
   const status=(message,tone='normal')=>{text(doc,'status-line',message);byId('status-line').dataset.tone=tone;};
   const setMode=(mode,label)=>{byId('mode-pill').dataset.state=mode;text(doc,'mode-pill',label);};
   const showPanel=show=>{byId('connection-panel').hidden=show;byId('observation-panel').hidden=!show;};
-  let client=null,active=null,store=null,timer=null,polling=false,busy=false,demo=false,revision=0;
+  let client=null,active=null,store=null,timer=null,pollingRevision=null,rotating=null,busy=false,demo=false,revision=0;
   const stopTimer=()=>{if(timer!==null){clearTimeout(timer);timer=null;}};
   const schedule=()=>{stopTimer();if(active && !demo)timer=setTimeout(poll,POLL_MS);};
   const reset=(message,tone='normal')=>{
-    revision++;stopTimer();active=null;client=null;demo=false;busy=false;
+    revision++;stopTimer();active=null;client=null;rotating=null;demo=false;busy=false;
     showPanel(false);byId('connect').disabled=false;byId('demo').disabled=false;
     byId('disconnect').disabled=false;byId('refresh').disabled=false;
     setMode('offline','DISCONNECTED');renderObservation(unavailable,doc);status(message,tone);
   };
-  const save=async session=>{await store.save(session);active=session;};
+  const rotate=(session,gateway)=>{
+    if(rotating?.session===session && rotating.gateway===gateway)return rotating.result;
+    const result=gateway.refresh(session.device_id,session.refresh_token);
+    const request={session,gateway,result};
+    rotating=request;
+    // Refresh tokens are used once. A concurrent disconnect must reuse this rotation.
+    void result.catch(()=>{if(rotating===request)rotating=null;});
+    return result;
+  };
   const refreshSession=async()=>{
     if(!active || !client)throw new Error('No observation session.');
     const expected=active, expectedClient=client, expectedRevision=revision;
     if(expected.session_expires_at-clock()/1000 > 60)return expected;
-    const s=await expectedClient.refresh(expected.device_id,expected.refresh_token);
+    const current=()=>revision===expectedRevision && active===expected && client===expectedClient;
+    const s=await rotate(expected,expectedClient);
     // A revoked or superseded observer must never repopulate the session store.
-    if(revision!==expectedRevision || active!==expected || client!==expectedClient){
-      throw new Error('Observation session changed during refresh.');
-    }
-    await save({origin:expected.origin,...s});
-    return active;
+    if(!current())throw new Error('Observation session changed during refresh.');
+    const next={origin:expected.origin,...s};
+    await store.save(next);
+    if(!current())throw new Error('Observation session changed during refresh.');
+    active=next;
+    rotating=null;
+    return next;
   };
   async function poll(){
     stopTimer();
-    if(!active || demo || polling)return;
-    polling=true;byId('refresh').disabled=true;const current=revision;
+    if(!active || demo || pollingRevision===revision)return;
+    const current=revision;
+    pollingRevision=current;byId('refresh').disabled=true;
     try {
       const s=await refreshSession();
+      if(current!==revision)return;
       const raw=await client.snapshot(s.session_token);
       if(current!==revision)return;
       const view=projectSnapshot(raw,clock());
@@ -76,8 +89,11 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
       }
       status('Gateway response unavailable. Telemetry withheld; retry scheduled.','error');
     }finally{
-      polling=false;byId('refresh').disabled=false;
-      if(current===revision && active)schedule();
+      if(pollingRevision===current)pollingRevision=null;
+      if(current===revision){
+        byId('refresh').disabled=false;
+        if(active)schedule();
+      }
     }
   }
   function connect(){
@@ -103,7 +119,9 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
         if(current!==revision)return;
         const session=await next.pair(secret);
         if(current!==revision)return;
-        await save({origin,...session});
+        const observation={origin,...session};
+        await store.save(observation);
+        active=observation;
         client=next;busy=false;showPanel(true);byId('disconnect').textContent='DISCONNECT & REVOKE';
         setMode('live','CONNECTING');
         if(health.upstream_ok===false)status('Gateway authenticated; upstream engine reports unavailable.');
@@ -126,7 +144,7 @@ export function startPopup({doc=document, browser=globalThis.chrome, fetchImpl=g
     try{
       let s=prior;
       if(s.session_expires_at-clock()/1000<=60){
-        s={origin:prior.origin,...await priorClient.refresh(prior.device_id,prior.refresh_token)};
+        s={origin:prior.origin,...await rotate(prior,priorClient)};
       }
       revoked=await priorClient.revoke(s.session_token);
     }catch{revoked=false;}

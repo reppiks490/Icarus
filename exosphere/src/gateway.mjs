@@ -31,8 +31,10 @@ export class GatewayClient {
     const timeout=setTimeout(()=>controller.abort(),this.timeoutMs);
     try {
       let response;
+      // Invoke native browser fetch as a standalone function.
+      const fetchImpl=this.fetchImpl;
       try {
-        response=await this.fetchImpl(this.origin+path,{
+        response=await fetchImpl(this.origin+path,{
           method,headers,body:body===undefined?undefined:JSON.stringify(body),
           credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
           signal:controller.signal

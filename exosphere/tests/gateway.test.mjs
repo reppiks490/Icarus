@@ -21,6 +21,14 @@ test('health probes only /healthz with credential-less no-redirect no-cache requ
   assert.equal(requests[0].opts.referrerPolicy,'no-referrer');
   assert.equal(requests[0].opts.headers.Authorization,undefined);
 });
+test('invokes browser fetch without a GatewayClient receiver',async()=>{
+  const fetchImpl=async function(){
+    assert.equal(this,undefined);
+    return json(HEALTH);
+  };
+  const client=new GatewayClient({origin:'http://127.0.0.1:8792',fetchImpl});
+  assert.deepEqual(await client.health(),HEALTH);
+});
 test('rejects unsafe gateway health without issuing pairing request',async()=>{
   const {client,requests}=make(json({...HEALTH,execution_mutations:true}));
   await assert.rejects(client.health(),/not a verified read-only gateway/);

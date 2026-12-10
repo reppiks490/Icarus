@@ -64,36 +64,41 @@ test('restored session must reverify gateway health before disclosing bearer tok
  assert.equal(h.events.includes('/v1/snapshot'),false);
  assert.equal(h.saved.exosphereSession,undefined);
 });
-test('disconnect cannot resurrect credentials from an in-flight refresh response',async()=>{
-  const restored={...SESSION,session_expires_at:NOW/1000+20};
-  const h=harness({restored});
-  let resolveFirst;
+test('disconnect shares an in-flight one-use refresh and confirms revocation',async()=>{
+  const h=harness({restored:{...SESSION,session_expires_at:NOW/1000+20}});
+  const rotated={...SESSION,refresh_token:'rotated-refresh',session_token:'rotated-session'};
+  let release;
   let refreshCalls=0;
+  const requests=[];
   const wrapped=async(url,opts)=>{
-    if(new URL(url).pathname==='/v1/session' && ++refreshCalls===1){
-      return new Promise(resolve=>{resolveFirst=resolve;});
+    const path=new URL(url).pathname;
+    requests.push(path);
+    if(path==='/v1/session'){
+      refreshCalls++;
+      if(refreshCalls>1)return json({detail:'refresh credential already used'},401);
+      return new Promise(resolve=>{release=()=>resolve(json(rotated));});
+    }
+    if(path==='/v1/revoke'){
+      assert.equal(opts.headers.Authorization,`Bearer ${rotated.session_token}`);
     }
     return h.fetchImpl(url,opts);
   };
   startPopup({doc:h.doc,browser:h.browser,fetchImpl:wrapped,clock:()=>NOW});
-  await until(()=>typeof resolveFirst==='function');
+  await until(()=>typeof release==='function');
   h.e('disconnect').click();
+  release();
   await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
+  assert.equal(h.e('status-line').textContent,'Disconnected. Gateway confirmed device revocation.');
+  assert.deepEqual(requests,['/healthz','/v1/session','/v1/revoke']);
   assert.equal(h.saved.exosphereSession,undefined);
-  resolveFirst(json({...SESSION,session_expires_at:NOW/1000+900}));
-  await new Promise(r=>setTimeout(r,15));
-  assert.equal(h.saved.exosphereSession,undefined);
-  assert.equal(h.e('mode-pill').textContent,'DISCONNECTED');
 });
-test('late refresh from revoked observer cannot overwrite newly paired browser device',async()=>{
-  const restored={...SESSION,session_expires_at:NOW/1000+20};
-  const h=harness({restored});
+test('late snapshot from a revoked observer cannot overwrite a newly paired device',async()=>{
+  const h=harness({restored:SESSION});
   let resolveOld;
-  let refreshCalls=0;
   const newSession={...SESSION,device_id:'obs-2',refresh_token:'r-new',session_token:'t-new'};
   const wrapped=async(url,opts)=>{
     const path=new URL(url).pathname;
-    if(path==='/v1/session' && ++refreshCalls===1){
+    if(path==='/v1/snapshot' && opts.headers.Authorization===`Bearer ${SESSION.session_token}`){
       return new Promise(resolve=>{resolveOld=resolve;});
     }
     if(path==='/v1/observe/pair')return json(newSession,201);
@@ -106,10 +111,11 @@ test('late refresh from revoked observer cannot overwrite newly paired browser d
   h.e('gateway-origin').value='http://127.0.0.1:8792';
   h.e('pairing-secret').value='long-observation-pairing-secret';
   h.e('connect').click();
-  await until(()=>h.saved.exosphereSession?.device_id==='obs-2');
-  resolveOld(json({...SESSION,session_expires_at:NOW/1000+900}));
+  await until(()=>h.e('mode-pill').textContent==='OBSERVING');
+  resolveOld(json({cursor:'revoked-browser',generated_at:NOW/1000,status:{assets:[]}}));
   await new Promise(r=>setTimeout(r,20));
   assert.equal(h.saved.exosphereSession.device_id,'obs-2');
+  assert.match(h.e('source-label').textContent,/SOURCE \/ GATEWAY · fixture/);
   h.e('disconnect').click();
   await until(()=>h.e('mode-pill').textContent==='DISCONNECTED');
 });
