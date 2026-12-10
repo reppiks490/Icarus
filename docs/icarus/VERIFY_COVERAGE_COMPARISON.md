@@ -12,7 +12,9 @@ The comparison uses the native Verify receipt digest, source revision, operating
 Python version. Results include the routed files, those with executed tests, missing files,
 and files whose cases all skipped. Different chunks, platforms, Python versions, or dirty
 working trees display both receipts without a coverage delta. Different clean revisions in
-the same cohort can be compared.
+the same cohort can be compared. A failed or timed-out command may omit JUnit evidence.
+When either receipt lacks JUnit, the comparison reports routing changes and leaves execution
+coverage changes unknown.
 
 Full file coverage means every routed file had at least one passed or failed test and no extra
 file appeared in the execution evidence. Check the separate Verify status for the test result.

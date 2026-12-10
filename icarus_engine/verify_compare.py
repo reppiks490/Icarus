@@ -88,9 +88,12 @@ def compare(baseline_receipt, candidate_receipt):
         delta = {
             "newly_routed": sorted(set(new["routed"]) - set(old["routed"])),
             "no_longer_routed": sorted(set(old["routed"]) - set(new["routed"])),
-            "newly_covered": sorted(set(new["covered"]) - set(old["covered"])),
-            "no_longer_covered": sorted(set(old["covered"]) - set(new["covered"])),
+            "newly_covered": None,
+            "no_longer_covered": None,
         }
+        if old["junit_available"] and new["junit_available"]:
+            delta["newly_covered"] = sorted(set(new["covered"]) - set(old["covered"]))
+            delta["no_longer_covered"] = sorted(set(old["covered"]) - set(new["covered"]))
     return {"schema": COMPARE_SCHEMA, "baseline": baseline, "candidate": candidate,
             "cohort_differences": differences, "delta": delta}
 

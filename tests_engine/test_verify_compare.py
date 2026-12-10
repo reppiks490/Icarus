@@ -64,6 +64,16 @@ class VerifyComparisonTests(unittest.TestCase):
         self.assertFalse(row["complete"])
         self.assertFalse(row["junit_available"])
 
+    def test_failed_command_without_junit_retains_only_the_routing_delta(self):
+        prior = receipt(ALPHA + BETA)
+        failed = receipt("", files=ROUTES[:1], status="timeout", executed=None)
+        result = compare(prior, failed)
+        self.assertEqual(result["delta"]["no_longer_routed"], ROUTES[1:])
+        self.assertIsNone(result["delta"]["newly_covered"])
+        self.assertIsNone(result["delta"]["no_longer_covered"])
+        self.assertFalse(result["candidate"]["coverage"]["junit_available"])
+        self.assertEqual(result["candidate"]["source"]["status"], "timeout")
+
     def test_uncorrelated_modified_and_internally_wrong_receipts_are_rejected(self):
         evidence = receipt(ALPHA)
         evidence["platform"] = "Windows-AMD64"
