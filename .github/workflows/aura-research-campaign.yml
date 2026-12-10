@@ -62,5 +62,6 @@ jobs:
         with:
           name: aura-connected-research-${{ github.run_id }}-${{ github.run_attempt }}
           path: .aura-ci/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
