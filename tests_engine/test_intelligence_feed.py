@@ -155,6 +155,63 @@ def test_intelligence_api_requires_auth_and_reads_canonical_ledger(ascendancy_ge
     assert request("GET", "/api/ascendancy/intelligence?limit=501")[0] == 400
 
 
+def test_lineage_components_reach_authenticated_api_with_causal_receipts(
+    ascendancy_genome_http, monkeypatch,
+):
+    port, server, request = ascendancy_genome_http
+    route = "/api/ascendancy/intelligence"
+    assert request("GET", route, auth=False)[0] == 401
+    monkeypatch.setattr("icarus_engine.learning_fabric._utc_now", lambda: "2026-09-01T14:10:00Z")
+    forecasts = [
+        prediction(evidence_ids=["A", "B"], probability=0.6),
+        prediction(evidence_ids=["B", "C"], prediction="down", probability=0.9),
+        prediction(evidence_ids=["D"], probability=0.8),
+        prediction(evidence_ids=[], prediction="down", probability=1.0),
+    ]
+    recorded = [server.learning.record_prediction(p)["prediction"] for p in forecasts]
+    before_runtime = (port.paused, list(port.runners))
+    code, result = request("GET", route + "?as_of=2026-09-01T14:10:00Z")
+    assert code == 200
+    assert result["feed"]["storage"] == "CANONICAL_LEARNING_LEDGER"
+    assert result["claim_count"] == len(result["claims"]) == 4
+    assert result["semantic_group_count"] == 1
+    fused = result["fused_state"][0]
+    assert fused["structural_dependency_group_count"] == 2
+    assert fused["effective_independent_families"] == 2
+    assert fused["shared_ancestry_discounted"] == 1
+    assert fused["unknown_ancestry_claim_count"] == 1
+    assert fused["consensus_stance"] == pytest.approx((-0.9 + 0.8) / (0.9 + 0.8))
+    claim_by_prediction = {c["details"]["prediction_id"]: c for c in result["claims"]}
+    assert fused["unknown_ancestry_claims"] == [claim_by_prediction[recorded[3]["prediction_id"]]["claim_id"]]
+    overlap = next(g for g in fused["structural_dependency_groups"] if len(g["claim_ids"]) == 2)
+    assert overlap["roots"] == ["A", "B", "C"]
+    assert overlap["shared_roots"] == ["B"]
+    assert overlap["representative_claim_id"] == claim_by_prediction[recorded[1]["prediction_id"]]["claim_id"]
+    assert overlap["directional_conflict"] is True
+    assert fused["statistical_independence"] == "NOT_ESTABLISHED"
+    assert result["execution_authorized"] is False
+    assert result["production_decision_authorized"] is False
+    assert all(c["execution_authorized"] is False and c["production_decision_authorized"] is False
+               for c in result["claims"])
+    assert (port.paused, list(port.runners)) == before_runtime
+
+    # A real later ledger receipt joins the components only once it is available.
+    monkeypatch.setattr("icarus_engine.learning_fabric._utc_now", lambda: "2026-09-01T14:11:00Z")
+    server.learning.record_prediction(prediction(evidence_ids=["C", "D"], probability=0.7))
+    code, earlier = request("GET", route + "?as_of=2026-09-01T14:10:00Z")
+    assert code == 200 and earlier == result
+    code, later = request("GET", route + "?as_of=2026-09-01T14:11:00Z")
+    assert code == 200 and later["claim_count"] == 5
+    fused = later["fused_state"][0]
+    assert fused["structural_dependency_group_count"] == 1
+    assert fused["shared_ancestry_discounted"] == 3
+    assert fused["consensus_stance"] == -1.0
+    assert fused["directional_conflict"] is True
+    assert fused["representative_directional_conflict"] is False
+    assert fused["all_claim_weighted_disagreement"] > 0.0
+    assert (port.paused, list(port.runners)) == before_runtime
+
+
 def test_corrupt_receipt_returns_controlled_http_error(ascendancy_genome_http):
     _, server, request = ascendancy_genome_http
     server.learning.record_prediction(prediction())

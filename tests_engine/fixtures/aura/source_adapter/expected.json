@@ -1,0 +1,30 @@
+{
+  "degenerate": {
+    "AAPL": 0.03125,
+    "AVGO": 0.03125,
+    "MSFT": 0.03125,
+    "NVDA": 0.03125,
+    "QQQ": 0.03125,
+    "SPY": 0.03125
+  },
+  "explanation": "Invented first open is 64. Selected last close is 64+n. Exact target is n/64. No market observations.",
+  "null": {
+    "AAPL": 0.046875,
+    "AVGO": 0.015625,
+    "MSFT": 0.03125,
+    "NVDA": 0.0625,
+    "QQQ": 0.09375,
+    "SPY": 0.078125
+  },
+  "positive": {
+    "AAPL": 0.0625,
+    "AVGO": 0.09375,
+    "MSFT": 0.078125,
+    "NVDA": 0.046875,
+    "QQQ": 0.015625,
+    "SPY": 0.03125
+  },
+  "schema_version": "icarus-aura-fixture-independent-oracle-v1",
+  "standard_group_count": 4,
+  "standard_row_count": 24
+}

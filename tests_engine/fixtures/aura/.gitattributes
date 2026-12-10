@@ -1,0 +1,2 @@
+# This enrolled dataset's registry digest binds its exact LF bytes on every platform.
+worker/signal_fixture.json text eol=lf
