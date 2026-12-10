@@ -17,14 +17,14 @@ Date: 2026-12-09. Classification: additive, synthetic-only source candidate. No 
 1. `icarus_engine/synthesis/kernel.py`: finite declared world predictions, three probe operations, one strict calibration adapter, typed/authority/visibility/budget checks, exhaustive bounded probe-set ranking and exact within-fixture posterior filtering.
 2. `icarus_engine/synthesis/challenge.py`: separate deterministic evaluator object containing the test world, receipt/observation timing and provenance admission, deletion-minimized negative duplicate-ancestry counterexample, equal-budget comparators, frozen JSON receipt, semantic verification, exclusive restart-safe write, bounded independent-process verification.
 3. `icarus_engine/synthesis/__main__.py`: `python -m icarus_engine.synthesis` to create a synthetic result; `--verify` to validate an existing result.
-4. `tests_engine/test_synthesis_slice.py`: isolated standard-library tests for type safety, evidence admission, discriminating probes, posterior abstention, limited fixture replay, negative minimization, tampering, idempotency and independent-process readback.
+4. `tests_engine/test_research_synthesis_slice.py`: isolated standard-library tests for type safety, evidence admission, discriminating probes, posterior abstention, limited fixture replay, negative minimization, tampering, idempotency and independent-process readback.
 
 ### Verifiable local commands
 
 From the repository root with Python 3.10+:
 
 ```bash
-python -m unittest discover -s tests_engine -p test_synthesis_slice.py -v
+python -m unittest discover -s tests_engine -p test_research_synthesis_slice.py -v
 python -m icarus_engine.synthesis --source-ref 85a069f6c45273c8a6c2ce350b23a9129d80eb76 --output /tmp/icarus-synthesis-r1.json
 python -m icarus_engine.synthesis --verify /tmp/icarus-synthesis-r1.json
 python -m icarus_engine.synthesis --source-ref 85a069f6c45273c8a6c2ce350b23a9129d80eb76 --output /tmp/icarus-synthesis-r1.json

@@ -33,24 +33,24 @@
 - `icarus_engine/synthesis/kernel.py`: public registered models, operation contracts, bounded search and posterior.
 - `icarus_engine/synthesis/challenge.py`: private synthetic evaluator, evidence admission, counterexample minimization, frozen run and receipt I/O.
 - `icarus_engine/synthesis/__main__.py`: offline command-line runner.
-- `tests_engine/test_synthesis_slice.py`: unit and replay qualification tests.
+- `tests_engine/test_research_synthesis_slice.py`: unit and replay qualification tests.
 - `docs/icarus/SYNTHESIS_HANDOFF.md`: reproducibility, integration matrix, limitations, status, agent assignments.
 - `docs/icarus/SYNTHESIS_RESEARCH.md`: research lineage and falsifiable future work.
 
 ### Task 1: Typed vocabulary and bounded experiment planning
 
-**Files:** `icarus_engine/synthesis/kernel.py`, `icarus_engine/synthesis/__init__.py`, `tests_engine/test_synthesis_slice.py`.
+**Files:** `icarus_engine/synthesis/kernel.py`, `icarus_engine/synthesis/__init__.py`, `tests_engine/test_research_synthesis_slice.py`.
 
 **Interfaces:** Produce `MODEL_PREDICTIONS`, `PROBE_OPERATIONS`, `adapter_operation()`, `compose_probe(probe, *, budget)`, `rank_probe_sets(*, budget, max_probes)`, `posterior_candidates(observations)` and `digest_payload(payload)`.
 
-- [ ] Write failing tests asserting known probes, matching adapter, rejected authority/unit/visibility and no budget overflow; verify RED with `python -m unittest discover -s tests_engine -p test_synthesis_slice.py -v`.
+- [ ] Write failing tests asserting known probes, matching adapter, rejected authority/unit/visibility and no budget overflow; verify RED with `python -m unittest discover -s tests_engine -p test_research_synthesis_slice.py -v`.
 - [ ] Implement minimal typed operation contracts and bounded deterministic subset scoring; rerun to verify GREEN.
 - [ ] Add tests asserting `x,z` distinguishes all four registered hypotheses under cost 2 while `xz` remains two-way ambiguous and cost 1 cannot distinguish all; verify RED then GREEN.
 - [ ] Commit this independent unit to the isolated branch and record readback SHA.
 
 ### Task 2: Isolated evaluator, observation admission and negative minimization
 
-**Files:** `icarus_engine/synthesis/challenge.py`, `tests_engine/test_synthesis_slice.py`.
+**Files:** `icarus_engine/synthesis/challenge.py`, `tests_engine/test_research_synthesis_slice.py`.
 
 **Interfaces:** Produce `SyntheticEvaluator.observe(probe)`, `admit_observation(observation, *, cutoff, seen_ancestry)`, `minimize_duplicate_counterexample(records, *, cutoff)` and `run_challenge(*, hidden_world, cutoff, seed, source_ref)`.
 
@@ -61,7 +61,7 @@
 
 ### Task 3: Content-addressed immutable receipt and CLI
 
-**Files:** `icarus_engine/synthesis/challenge.py`, `icarus_engine/synthesis/__main__.py`, `tests_engine/test_synthesis_slice.py`.
+**Files:** `icarus_engine/synthesis/challenge.py`, `icarus_engine/synthesis/__main__.py`, `tests_engine/test_research_synthesis_slice.py`.
 
 **Interfaces:** Produce `run_challenge(...) -> dict`, `verify_receipt(receipt) -> bool`, `write_receipt(path, receipt) -> bool`; CLI `python -m icarus_engine.synthesis --source-ref <pin> --output <path>`.
 
