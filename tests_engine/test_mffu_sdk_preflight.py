@@ -1,4 +1,6 @@
 """Windows preflight negative fixtures; never genuine SDK qualification."""
+import ctypes
+from ctypes import wintypes
 import hashlib
 import json
 import os
@@ -13,6 +15,26 @@ WINDOWS_ROOT=Path(os.environ.get("WINDIR",r"C:\Windows"))
 CSC=next((path for path in (WINDOWS_ROOT/"Microsoft.NET"/"Framework64"/"v4.0.30319"/"csc.exe",
                             WINDOWS_ROOT/"Microsoft.NET"/"Framework"/"v4.0.30319"/"csc.exe") if path.is_file()),None)
 pytestmark=pytest.mark.skipif(os.name!="nt" or not PS,reason="Windows PowerShell required")
+
+
+def _open_without_delete_sharing(path):
+    kernel32=ctypes.WinDLL("kernel32",use_last_error=True)
+    create_file=kernel32.CreateFileW
+    create_file.argtypes=[wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,
+                          wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE]
+    create_file.restype=wintypes.HANDLE
+    handle=create_file(str(path),0x80000000,0x00000001|0x00000002,None,3,0x00000080,None)
+    if ctypes.cast(handle,ctypes.c_void_p).value==ctypes.c_void_p(-1).value:
+        raise OSError(ctypes.get_last_error(),"could not hold pairing config without delete sharing")
+    return kernel32,handle
+
+
+def _close_file_handle(kernel32, handle):
+    close_handle=kernel32.CloseHandle
+    close_handle.argtypes=[wintypes.HANDLE]
+    close_handle.restype=wintypes.BOOL
+    if not close_handle(handle):
+        raise OSError(ctypes.get_last_error(),"could not close pairing config handle")
 
 
 def _write_healthy_sdk_fixture(tmp_path, install_root):
@@ -163,6 +185,18 @@ def test_installer_archives_legacy_source_and_preflight_matches_installed_addon(
     assert result["addon_source_layout_conflict"] is False
     assert result["windows"] is True
 
+    second_pair_code="simulation-only-test-pair-code-reinstall"
+    p=subprocess.run([PS,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(installer),
+                      "-ServerUrl","http://127.0.0.1:8791","-PairingCode",second_pair_code,"-AccountName","Sim101",
+                      "-DocumentsRoot",str(docs)],capture_output=True,text=True,timeout=30)
+    assert p.returncode==0,p.stderr
+    config_text=config.read_text(encoding="utf-8")
+    assert second_pair_code in config_text
+    assert pair_code not in config_text
+    assert list(custom.glob("IcarusMffuBridge.txt.*.bak"))==[]
+    assert list(custom.glob("*.stage-*.tmp"))==[]
+    assert list(installed.parent.glob("*.stage-*.tmp"))==[]
+
 
 def test_installer_rejects_invalid_config_before_moving_legacy_source(tmp_path):
     root=Path(__file__).resolve().parents[1]
@@ -182,6 +216,43 @@ def test_installer_rejects_invalid_config_before_moving_legacy_source(tmp_path):
     assert legacy.read_bytes()==legacy_bytes
     assert not (custom/"AddOns"/"IcarusMffuBridge.cs").exists()
     assert list(custom.glob("*.stage-*.tmp"))==[]
+
+
+def test_installer_rolls_back_addon_and_legacy_if_config_replace_is_blocked(tmp_path):
+    root=Path(__file__).resolve().parents[1]
+    installer=root/"integration"/"mffu-ninjatrader"/"Install-IcarusMffuBridge.ps1"
+    docs=tmp_path/"docs"
+    custom=docs/"NinjaTrader 8"/"bin"/"Custom"
+    addon=custom/"AddOns"
+    addon.mkdir(parents=True)
+    installed=addon/"IcarusMffuBridge.cs"
+    installed_bytes=b"previous AddOn bytes to restore after failed config replacement"
+    installed.write_bytes(installed_bytes)
+    legacy=custom/"IcarusMffuBridge.cs"
+    legacy_bytes=b"legacy source bytes to restore after failed config replacement"
+    legacy.write_bytes(legacy_bytes)
+    config=custom/"IcarusMffuBridge.txt"
+    config_bytes=b"server_url=http://127.0.0.1:8791\r\npairing_code=old-test-pair-code\r\naccount_name=Sim101\r\n"
+    config.write_bytes(config_bytes)
+    try:
+        kernel32,handle=_open_without_delete_sharing(config)
+    except OSError as exc:
+        pytest.skip(f"could not create a Windows share-mode lock: {exc}")
+    try:
+        p=subprocess.run([PS,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(installer),
+                          "-ServerUrl","http://127.0.0.1:8791","-PairingCode","simulation-only-test-pair-code-004",
+                          "-AccountName","Sim101","-DocumentsRoot",str(docs)],
+                         capture_output=True,text=True,timeout=30)
+    finally:
+        _close_file_handle(kernel32,handle)
+    assert p.returncode!=0
+    assert installed.read_bytes()==installed_bytes
+    assert legacy.read_bytes()==legacy_bytes
+    assert config.read_bytes()==config_bytes
+    assert list(custom.glob("IcarusMffuBridge.cs.previous-*.bak"))==[]
+    assert list(custom.glob("IcarusMffuBridge.cs.legacy-*.bak"))==[]
+    assert list(custom.glob("*.stage-*.tmp"))==[]
+    assert list(addon.glob("*.stage-*.tmp"))==[]
 
 
 def test_installer_rejects_redirected_addon_directory_before_writing(tmp_path):

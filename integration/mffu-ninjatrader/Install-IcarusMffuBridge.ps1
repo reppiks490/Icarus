@@ -147,7 +147,7 @@ try {
 
     Assert-NoReparsePointPath -Path $configPath
     if (Test-Path -LiteralPath $configPath -PathType Leaf) {
-        [IO.File]::Replace($configStage, $configPath, $null)
+        [IO.File]::Replace($configStage, $configPath, [System.Management.Automation.Language.NullString]::Value)
         $configStage = $null
     } else {
         [IO.File]::Move($configStage, $configPath)
@@ -159,7 +159,7 @@ try {
     try {
         if ($installedBackup -and (Test-Path -LiteralPath $installedBackup -PathType Leaf)) {
             if (Test-Path -LiteralPath $installedSource -PathType Leaf) {
-                [IO.File]::Replace($installedBackup, $installedSource, $null)
+                [IO.File]::Replace($installedBackup, $installedSource, [System.Management.Automation.Language.NullString]::Value)
             } else {
                 [IO.File]::Move($installedBackup, $installedSource)
             }
