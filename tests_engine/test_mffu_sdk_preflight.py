@@ -91,6 +91,15 @@ def test_placeholder_sdk_cannot_qualify_and_source_hash_mismatch_reported(tmp_pa
     assert str(tmp_path) not in p.stdout
 
 
+def test_reparse_point_policy_allows_only_cloud_files_tag_family():
+    root=Path(__file__).resolve().parents[1]/"integration"/"mffu-ninjatrader"
+    for name in ("Install-IcarusMffuBridge.ps1","Test-IcarusMffuPrerequisites.ps1"):
+        source=(root/name).read_text(encoding="utf-8")
+        assert "FindFirstFileW" in source
+        assert "GetTagHex($current)" in source
+        assert "^9000[0-9A-F]01A$" in source
+
+
 def test_preflight_rejects_duplicate_legacy_addon_source(tmp_path):
     install=tmp_path/"healthy-install"
     _write_healthy_sdk_fixture(tmp_path,install)

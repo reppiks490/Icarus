@@ -33,12 +33,51 @@ $metadata = @($assemblies | Where-Object { -not $_.metadata_readable }).Count -e
 
 function Test-PathContainsReparsePoint {
     param([Parameter(Mandatory = $true)][string]$Path)
+    if ($null -eq ('IcarusMffu.ReparseTag' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+namespace IcarusMffu {
+    public static class ReparseTag {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct WIN32_FIND_DATA {
+            public uint FileAttributes;
+            public uint CreationTimeLow, CreationTimeHigh;
+            public uint LastAccessTimeLow, LastAccessTimeHigh;
+            public uint LastWriteTimeLow, LastWriteTimeHigh;
+            public uint FileSizeHigh, FileSizeLow;
+            public uint ReparseTag, Reserved;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string FileName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string AlternateFileName;
+        }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "FindFirstFileW")]
+        private static extern IntPtr FindFirstFile(string path, out WIN32_FIND_DATA data);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool FindClose(IntPtr handle);
+        public static string GetTagHex(string path) {
+            WIN32_FIND_DATA data;
+            IntPtr handle = FindFirstFile(path, out data);
+            if (handle == new IntPtr(-1)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            try { return data.ReparseTag.ToString("X8"); }
+            finally { FindClose(handle); }
+        }
+    }
+}
+'@ -ErrorAction Stop | Out-Null
+    }
     $current = [IO.Path]::GetFullPath($Path)
     while ($current) {
         $lookupErrors = @()
         $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue -ErrorVariable lookupErrors
         if ($null -ne $item) {
-            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
+            if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                try {
+                    # Permit only the Microsoft Cloud Files tag family used by OneDrive placeholders.
+                    $tag = [IcarusMffu.ReparseTag]::GetTagHex($current)
+                    if ($tag -notmatch '^9000[0-9A-F]01A$') { return $true }
+                } catch { return $true }
+            }
         } elseif (@($lookupErrors | Where-Object { $_.CategoryInfo.Category -notin @('ObjectNotFound', 'PathNotFound') }).Count -gt 0) {
             return $true
         }
