@@ -8,9 +8,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
+
+from .process_launch import background_kwargs
 
 ENGINE_REPO = "reppiks490/Icarus-engine"
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -44,20 +47,43 @@ def _unique_object(pairs):
     return obj
 
 
-def _read_json(root: Path, relative: str) -> tuple[dict, str, int]:
-    root = root.resolve()
-    path = root / relative
-    if path.is_symlink() or not path.is_file():
-        raise EvidenceCatalogError(f"missing or symlinked evidence file: {relative}")
-    resolved = path.resolve()
+def _git(root: Path, error: str, *args: str) -> bytes:
     try:
-        resolved.relative_to(root)
+        return subprocess.run(
+            ["git", "--no-replace-objects", "--literal-pathspecs", "-C", str(root), *args],
+            # An empty protocol list also blocks fetches on older Git versions.
+            # Keep the colon so Windows preserves the variable.
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ":"},
+            stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=10,
+            **background_kwargs(),
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise EvidenceCatalogError(error) from exc
+
+
+def _read_json(root: Path, commit: str, relative: str) -> tuple[dict, str, int]:
+    entry = _git(
+        root, f"unable to inspect committed evidence: {relative}",
+        "ls-tree", "-l", "-z", "--full-tree", commit, "--", relative,
+    )
+    metadata, _, path = entry.partition(b"\t")
+    fields = metadata.split()
+    if (path != relative.encode("utf-8") + b"\0" or len(fields) != 4
+            or fields[0] not in (b"100644", b"100755") or fields[1] != b"blob"):
+        raise EvidenceCatalogError(f"missing or non-regular committed evidence file: {relative}")
+
+    oid = fields[2].decode("ascii", errors="replace")
+    if not COMMIT.fullmatch(oid):
+        raise EvidenceCatalogError(f"invalid committed evidence object: {relative}")
+    try:
+        size = int(fields[3])
     except ValueError as exc:
-        raise EvidenceCatalogError(f"evidence path escapes peer root: {relative}") from exc
-    size = resolved.stat().st_size
+        raise EvidenceCatalogError(f"invalid evidence file size: {relative}") from exc
     if size <= 0 or size > MAX_BYTES:
         raise EvidenceCatalogError(f"invalid evidence file size: {relative}")
-    data = resolved.read_bytes()
+    data = _git(root, f"unable to read committed evidence: {relative}", "cat-file", "blob", oid)
+    if len(data) != size:
+        raise EvidenceCatalogError(f"invalid evidence file size: {relative}")
     digest = hashlib.sha256(data).hexdigest()
     try:
         value = json.loads(
@@ -73,15 +99,9 @@ def _read_json(root: Path, relative: str) -> tuple[dict, str, int]:
 
 
 def _peer_head(root: Path) -> str:
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(root), "rev-parse", "HEAD"],
-            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, encoding="utf-8", errors="replace", timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise EvidenceCatalogError("peer root must be a readable git checkout") from exc
-    return proc.stdout.strip()
+    return _git(
+        root, "peer root must be a readable git checkout", "rev-parse", "--verify", "HEAD",
+    ).decode("utf-8", errors="replace").strip()
 
 
 def _int(value, field: str, *, minimum: int = 0) -> int:
@@ -107,7 +127,7 @@ def build_real_engine_evidence_catalog(peer_root: Path, *, expected_commit: str)
     loaded = {}
     files = {}
     for name, relative in EVIDENCE.items():
-        value, digest, size = _read_json(peer_root, relative)
+        value, digest, size = _read_json(peer_root, expected_commit, relative)
         loaded[name] = value
         files[name] = {"path": relative, "sha256": digest, "bytes": size}
 

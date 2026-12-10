@@ -17,7 +17,9 @@ At that commit the reader validates these existing committed evidence surfaces d
 - `automation_intelligence/native_research_v1/latest.json`
 - `automation_intelligence/interrepo/latest.json`
 
-The workflow checks out both repositories, verifies the Engine checkout's exact Git HEAD, and then runs the Icarus reader against those real files in place.
+The workflow checks out both repositories and verifies the Engine checkout's exact Git HEAD. The reader resolves each listed path in that commit and reads the raw Git blob. Working tree edits, staged changes, line ending conversion, and Git replacement refs do not affect the result.
+
+Each path must resolve to a regular blob between 1 byte and 8 MiB. Missing paths, unavailable local objects, and invalid evidence fail validation. The catalog reads local Git objects with lazy fetching disabled.
 
 ## What is connected
 
