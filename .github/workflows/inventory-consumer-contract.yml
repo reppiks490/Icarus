@@ -7,7 +7,7 @@ on:
       - 'icarus_engine/icarus-ii.html'
       - 'icarus_engine/icarus-ii-catalog.json'
       - 'icarus_engine/server.py'
-      - 'tests_engine/test_icarus_ii_http.py'
+      - 'tests_engine/test_workspace_icarus_ii_http.py'
       - '.github/workflows/inventory-consumer-contract.yml'
   workflow_dispatch:
 

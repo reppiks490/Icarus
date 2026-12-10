@@ -7,8 +7,8 @@
   :root { color-scheme: dark; --ink:#f1eef7; --muted:#b4aec6; --line:#393449; --ground:#12101b; --panel:#1c1929; --accent:#b9f3cf; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--ground); color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
-  a { color:var(--accent); } button,input { font:inherit; }
-  button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  a { color:var(--accent); } button,input,select { font:inherit; }
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   main { max-width:1300px; margin:auto; padding:clamp(1rem,4vw,3.5rem); }
   header { border-bottom:1px solid var(--line); padding:1rem 0 2rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:1.5rem; align-items:flex-end; }
   h1 { font-size:clamp(2.55rem,6vw,5.9rem); letter-spacing:-.065em; line-height:1.02; margin:.65rem 0; }
@@ -19,7 +19,7 @@
   .counts strong { display:block; color:var(--ink); font-size:2rem; line-height:1.1; }
   .filters { margin:1.5rem 0; display:grid; gap:.8rem; }
   .filters label { display:grid; gap:.3rem; max-width:32rem; }
-  input { width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:.35rem; padding:.65rem .85rem; }
+  input,select { width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:.35rem; padding:.65rem .85rem; }
   .pills,.relations { display:flex; flex-wrap:wrap; gap:.45rem; }
   button { cursor:pointer; color:inherit; border:1px solid var(--line); background:var(--panel); border-radius:.32rem; }
   .pills button,.relations button,.reset { min-height:2.65rem; padding:.4rem .8rem; }
@@ -50,6 +50,7 @@
 <main>
   <header>
     <div>
+      <a id="return-dashboard" href="/" hidden>← Dashboard</a>
       <h1>Icarus II</h1>
       <p class="muted">Build dependencies and integration contracts</p>
     </div>
@@ -59,8 +60,20 @@
     </div>
   </header>
   <p id="status" role="status">Loading catalog…</p>
+  <div id="archive-controls" hidden>
+    <button id="load-checks" class="reset" type="button">Load archived checks</button>
+    <p id="archive-status" role="status" class="muted"></p>
+  </div>
   <section class="filters" id="filters" hidden>
     <label>Search builds and integrations<input id="search" type="search" placeholder="Try RIOS, phone or replay"></label>
+    <label>Integration evidence
+      <select id="delivery">
+        <option value="all">All integrations</option>
+        <option value="merged">Merged evidence</option>
+        <option value="draft">Draft evidence</option>
+        <option value="blueprint">Blueprint only</option>
+      </select>
+    </label>
     <div class="pills" id="domains" aria-label="Filter by domain"></div>
   </section>
   <section id="workbench" class="layout" hidden>
@@ -90,6 +103,39 @@
     const domains = ["All", ...new Set(data.builds.map(build => build.domain))];
     const buttons = new Map();
     const query = byId("search");
+    const delivery = byId("delivery");
+    const deliveryLabels = {merged: "Merged evidence", draft: "Draft evidence", blueprint: "Blueprint only"};
+    const validationLabels = {
+      "source-review": "Source review",
+      "offline-fixture": "Offline fixture",
+      "pinned-artifact": "Pinned artifact",
+      "loopback-fixture": "Loopback fixture",
+      "dom-fixture": "Browser DOM fixture"
+    };
+    function matchesDelivery(row) {
+      return delivery.value === "all" || (row.delivery?.status || "blueprint") === delivery.value;
+    }
+
+    function contractEvidence(row) {
+      const details = element("div", "", "muted");
+      const proof = row.delivery;
+      details.append(element("span", deliveryLabels[proof?.status || "blueprint"]));
+      if (!proof?.head) return details;
+      const home = "https://github.com/" + proof.repository;
+      function link(href, label) {
+        const anchor = element("a", label);
+        anchor.href = home + href;
+        return anchor;
+      }
+      details.append(element("span", " · " + validationLabels[proof.validation] + " · "),
+        link("/pull/" + proof.number, "PR #" + proof.number), element("span", " · "),
+        link("/blob/" + proof.head + "/" + proof.implementation, "Source"), element("span", " · "),
+        link("/blob/" + proof.head + "/" + proof.test, "Tests"), element("span", " · "),
+        link(proof.check, "Hosted check"));
+      if (proof.landed) details.append(element("span", " · "), link("/commit/" + proof.landed, "Merge"));
+      details.append(element("p", proof.scope));
+      return details;
+    }
     let domain = "All";
     let selected = location.hash.slice(1).toUpperCase();
 
@@ -110,6 +156,7 @@
         button.addEventListener("click", () => {
           domain = "All";
           query.value = "";
+          delivery.value = "all";
           select(build.id, true);
         });
         content.append(button);
@@ -141,7 +188,10 @@
         evidence.append(link);
         if (build.check_observation) {
           const observation = build.check_observation;
-          evidence.append(element("span", " · " + observation.result + " · observed " + observation.observed_through));
+          const age = Date.now() - Date.parse(observation.observed_through);
+          const archiveAge = age > 86400000 ? " · archived more than 24h ago" : "";
+          evidence.append(element("span", " · " + observation.result + " · observed " +
+            observation.observed_through + archiveAge));
         }
         target.append(evidence);
       }
@@ -153,12 +203,12 @@
       target.append(links);
       const contracts = element("section", "", "contracts");
       contracts.append(element("h3", "Integration contracts"));
-      const rows = data.integrations.filter(row => row.build === build.id);
+      const rows = data.integrations.filter(row => row.build === build.id && matchesDelivery(row));
       const relevant = rows.filter(row => matching.includes(row));
       for (const row of relevant.length ? relevant : rows) {
         const item = element("details");
         item.append(element("summary", row.id + " · " + row.route), element("p", row.acceptance));
-        if (row.stage !== "planned") item.append(element("p", row.stage, "mono stage"));
+        item.append(contractEvidence(row));
         contracts.append(item);
       }
       target.append(contracts);
@@ -167,13 +217,16 @@
     function render() {
       for (const [name, button] of buttons) button.setAttribute("aria-pressed", name === domain);
       const search = query.value.trim().toLowerCase();
-      const matching = data.integrations.filter(row =>
-        [row.id, row.route, row.acceptance].join(" ").toLowerCase().includes(search)
+      const eligible = data.integrations.filter(matchesDelivery);
+      const matching = eligible.filter(row =>
+        [row.id, row.route, row.acceptance, row.delivery?.scope].join(" ").toLowerCase().includes(search)
       );
+      const matchingBuilds = new Set(matching.map(row => row.build));
+      const eligibleBuilds = new Set(eligible.map(row => row.build));
       const visible = data.builds.filter(build =>
-        (domain === "All" || build.domain === domain) &&
+        (domain === "All" || build.domain === domain) && eligibleBuilds.has(build.id) &&
         ([build.id, build.title, build.objective, build.stage].join(" ").toLowerCase().includes(search) ||
-          matching.some(row => row.build === build.id))
+          matchingBuilds.has(build.id))
       );
       if (!visible.some(build => build.id === selected)) selected = visible[0]?.id;
       byId("status").textContent = visible.length + " of " + data.builds.length + " builds";
@@ -207,6 +260,66 @@
     byId("build-count").textContent = data.builds.length;
     byId("contract-count").textContent = data.integrations.length;
     query.addEventListener("input", render);
+    delivery.addEventListener("change", render);
+
+    if (location.pathname === "/icarus-ii" && /^https?:$/.test(location.protocol)) {
+      const from = new URLSearchParams(location.search).get("from");
+      const back = byId("return-dashboard");
+      back.href = /^cc[1-4]$/.test(from || "") ? "/dashboards/" + from + "#subsystems" : "/#subsystems";
+      back.hidden = false;
+      byId("archive-controls").hidden = false;
+      const button = byId("load-checks");
+      const status = byId("archive-status");
+      const tokenKey = "icarus-engine-token";
+      let sequence = 0;
+      function clearChecks() {
+        for (const build of data.builds) delete build.check_observation;
+        render();
+      }
+      window.addEventListener("storage", event => {
+        if (event.key === null || event.key === tokenKey) {
+          sequence += 1;
+          clearChecks();
+          button.disabled = false;
+          status.textContent = "Session changed. Reload archived checks.";
+        }
+      });
+      button.addEventListener("click", async () => {
+        const request = ++sequence;
+        clearChecks();
+        status.textContent = "Loading archived checks…";
+        button.disabled = true;
+        try {
+          const token = localStorage.getItem(tokenKey);
+          if (!token) throw new Error("Owner access required.");
+          const response = await fetch("/icarus-ii/operator-checks", {
+            headers: {Authorization: "Bearer " + token}, cache: "no-store"
+          });
+          if (!response.ok) {
+            const reason = response.status === 404 ? "No operator report configured."
+              : response.status === 401 || response.status === 403 ? "Owner access required."
+              : "Archived checks unavailable.";
+            throw new Error(reason);
+          }
+          const report = await response.json();
+          if (request !== sequence || localStorage.getItem(tokenKey) !== token) return;
+          for (const row of report.checks) {
+            const build = findBuild.get(row.build);
+            const ref = build?.verification_ref;
+            if (ref && row.reference?.repository === ref.repository &&
+                row.reference?.number === ref.number && row.reference?.head === ref.head) {
+              build.check_observation = {result: row.result, observed_through: row.observed_through};
+            }
+          }
+          status.textContent = "Archived checks loaded.";
+          render();
+        } catch (error) {
+          if (request === sequence) status.textContent = error.message;
+        } finally {
+          if (request === sequence) button.disabled = false;
+        }
+      });
+    }
     for (const id of ["counts", "filters", "workbench", "footer"]) byId(id).hidden = false;
     render();
   }

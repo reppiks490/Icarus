@@ -52,7 +52,21 @@ jobs:
         run: >-
           python -m pytest
           tests_engine/test_aura_temporal.py
+          tests_engine/test_aura_dataset_io.py
+          tests_engine/test_aura_source_contracts.py
+          tests_engine/test_aura_source_adapter.py
           tests_engine/test_aura_worker_adapter.py
+          tests_engine/test_aura_backtest.py
+          tests_engine/test_aura_replay_worker.py
+          tests_engine/test_aura_fitting_worker.py
+          tests_engine/test_aura_comparison_worker.py
+          tests_engine/test_aura_stage_worker.py
+          tests_engine/test_aura_trial_ledger.py
+          tests_engine/test_aura_diagnostics.py
+          tests_engine/test_aura_experiment_queue.py
+          tests_engine/test_aura_capability_graph.py
+          tests_engine/test_aura_projection.py
+          tests_engine/test_aura_campaign.py
           tests_engine/test_aura_cli.py
           tests_engine/test_native_validation.py
           tests_engine/test_backtest_readiness.py

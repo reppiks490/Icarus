@@ -516,3 +516,211 @@ def test_peak_rss_failure_retains_a_bounded_reason():
     peak, reason = _peak_rss(SimpleNamespace(RUSAGE_SELF=0, getrusage=unavailable))
     assert peak is None
     assert reason.startswith("ValueError: RSS unavailable") and len(reason) <= 240
+
+
+def _source_setup(tmp_path, *, variant="positive", actual_contract=True):
+    from icarus_engine.ascendancy.foundry import CandidateFoundry
+    from icarus_engine.ascendancy.native_validation import NativeContractValidator
+    from tests_engine.test_aura_source_adapter import export
+    exported, bundle, roots = export(tmp_path / "sources", variant=variant)
+    data_root = tmp_path / "data"
+    data_root.mkdir()
+    entry = exported["enrollment_proposal"]
+    (data_root / entry["relative_path"]).write_text(exported["dataset_json"], encoding="utf-8")
+    (data_root / entry["provenance"]["relative_path"]).write_text(exported["provenance_json"], encoding="utf-8")
+    checkout = Path(__file__).resolve().parents[1]
+    commit = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    candidate = _candidate(source_commit=commit, title="Bound source " + variant,
+        mechanism={"type": "aura_cross_sectional_signal_v1", "operator": "weighted_sum",
+                   "inputs": ["realized_vol_20d_pct"], "weights": {"realized_vol_20d_pct": 1.0}, "outputs": ["score"]},
+        metadata={"aura_smoke_nulls": {"schema_version": "icarus-aura-smoke-request-v1",
+                  "dataset_id": exported["dataset_id"], "dataset_sha256": exported["dataset_sha256"],
+                  "seed": 17, "permutations": 99, "minimum_effect": .1, "embargo_seconds": 300}})
+    CandidateFoundry(tmp_path).register(candidate)
+    cascade = EvaluatorCascade(tmp_path)
+    cascade.register_candidate(candidate)
+    if actual_contract:
+        validator = NativeContractValidator(tmp_path, evaluator=cascade, checkout_root=checkout)
+        assert validator.run_once()["submitted_count"] == 1
+        assert cascade.candidate(candidate["candidate_id"])["next_stage"] == "SMOKE_NULLS"
+    else:
+        cascade.record(_receipt(candidate, "CONTRACT_VALIDATION", metrics={"scientific_performance_evaluated": False}))
+    worker = AuraScientificWorker(tmp_path, evaluator=cascade, data_root=data_root,
+                                  dataset_allowlist={exported["dataset_id"]: entry})
+    return worker, cascade, candidate, exported, roots
+
+
+@pytest.mark.parametrize("variant,outcome", [("positive", "PASS"), ("null", "FAIL"), ("degenerate", "INCONCLUSIVE")])
+def test_source_export_real_foundry_contract_child_and_retained_receipt(tmp_path, variant, outcome):
+    worker, cascade, candidate, exported, _ = _source_setup(tmp_path, variant=variant)
+    result = worker.run_candidate(candidate["candidate_id"])
+    run = result["run"]
+    assert run["outcome"] == outcome
+    assert run["assessment_state"] == "measured"
+    assert run["provenance_json"] == exported["provenance_json"]
+    assert run["metrics"]["source_binding"]["source_binding_verified"] is True
+    assert run["metrics"]["row_count"] == 24
+    assert run["metrics"]["decision_group_count"] == 4
+    if variant == "null": assert run["metrics"]["mean_rank_ic"] == pytest.approx(-1.0)
+    if variant == "degenerate": assert run["metrics"]["undefined_group_count"] == 4
+    with worker._connect() as con:
+        receipt = json.loads(con.execute("SELECT receipt_json FROM artifacts").fetchone()[0])
+    assert "source-provenance-sha256:" + exported["provenance_sha256"] in receipt["evidence"]
+    assert receipt["metrics"]["source_binding"] == run["metrics"]["source_binding"]
+    assert cascade.snapshot()["holdout_exposure_count"] == 0
+
+
+@pytest.mark.parametrize("change", ["missing", "tampered", "source-binding"])
+def test_v2_sidecar_or_admission_failure_blocks_before_scientific_child(tmp_path, monkeypatch, change):
+    worker, cascade, candidate, exported, _ = _source_setup(tmp_path, actual_contract=False)
+    entry = worker.dataset_allowlist[exported["dataset_id"]]
+    path = worker.data_root / entry["provenance"]["relative_path"]
+    if change == "missing": path.unlink()
+    elif change == "tampered": path.write_text(exported["provenance_json"] + "\n")
+    else: entry["admission"]["transform_sha256"] = "0" * 64
+    monkeypatch.setattr(worker, "_execute", lambda *a, **kw: pytest.fail("bad provenance reached scientific child"))
+    before = cascade.candidate(candidate["candidate_id"])["resource_used"]["evaluations"]
+    result = worker.run_candidate(candidate["candidate_id"])
+    assert result["submitted"] is False
+    assert result["run"]["assessment_state"] == "blocked"
+    assert result["run"]["resource_usage"]["evaluations"] == 0
+    assert cascade.candidate(candidate["candidate_id"])["resource_used"]["evaluations"] == before
+
+
+@pytest.mark.parametrize("change", ["missing", "tampered", "semantic-forgery"])
+def test_actual_child_revalidates_v2_provenance_without_host_admission(tmp_path, change):
+    from icarus_engine.ascendancy.aura_worker import canonical, implementation_hash, run_manifest
+    worker, _, candidate, exported, _ = _source_setup(tmp_path, actual_contract=False)
+    entry = deepcopy(exported["enrollment_proposal"])
+    provenance = exported["provenance_json"]
+    if change == "tampered": provenance += "\n"
+    if change == "semantic-forgery":
+        parsed = json.loads(provenance)
+        parsed["clock_contract"]["receiver"] = "present_process_ingestion_v1"
+        provenance = canonical(parsed)
+        entry["provenance"]["sha256"] = hashlib.sha256(provenance.encode()).hexdigest()
+    manifest = run_manifest(candidate, candidate["metadata"]["aura_smoke_nulls"], entry,
+                            code_hash=implementation_hash(), max_rows=4096, worker_timeout=5.0)
+    payload = {"candidate": candidate, "manifest": manifest, "dataset_json": exported["dataset_json"],
+               "evaluation_clock": 1_800_000_000}
+    if change != "missing": payload["provenance_json"] = provenance
+    completed = subprocess.run([sys.executable, "-s", "-E", "-m", "icarus_engine.ascendancy.aura_worker"],
+                               input=canonical(payload), capture_output=True, text=True, encoding="utf-8", check=True,
+                               cwd=worker.package_root, timeout=5)
+    report = json.loads(completed.stdout)
+    assert report["assessment_state"] == "invalid"
+    assert report["evaluation_kind"] == "none"
+    assert report["outcome"] == "INCONCLUSIVE"
+    assert report["metrics"] == {}
+    assert "provenance" in report["error"]["message"] or "receiver" in report["error"]["message"]
+
+
+def test_v2_exact_retry_retains_source_after_all_original_files_are_removed(tmp_path, monkeypatch):
+    import shutil
+    worker, cascade, candidate, exported, roots = _source_setup(tmp_path, actual_contract=False)
+    result = worker.run_candidate(candidate["candidate_id"])
+    with worker._connect() as con:
+        receipt = con.execute("SELECT receipt_json FROM artifacts").fetchone()[0]
+    budget = cascade.candidate(candidate["candidate_id"])["resource_used"]
+    for root in roots:
+        shutil.rmtree(root)
+    for path in worker.data_root.iterdir(): path.unlink()
+    monkeypatch.setattr(worker._dataset_reader, "read", lambda *a: pytest.fail("retry reopened source sidecar"))
+    monkeypatch.setattr(worker, "_execute", lambda *a, **kw: pytest.fail("retry spent evaluation"))
+    again = worker.run_candidate(candidate["candidate_id"])
+    assert again["idempotent"] is True
+    assert again["run"]["provenance_json"] == result["run"]["provenance_json"]
+    assert again["run"]["metrics"] == result["run"]["metrics"]
+    assert cascade.candidate(candidate["candidate_id"])["resource_used"] == budget
+    with worker._connect() as con:
+        assert con.execute("SELECT receipt_json FROM artifacts").fetchone()[0] == receipt
+
+
+def test_v2_retained_provenance_tamper_refuses_even_with_rehashed_outer_artifact(tmp_path):
+    from icarus_engine.ascendancy.aura_worker import canonical
+    from icarus_engine.ascendancy.aura_worker_adapter import _artifact_hash
+    worker, _, candidate, _, _ = _source_setup(tmp_path, actual_contract=False)
+    worker.run_candidate(candidate["candidate_id"])
+    with worker._connect() as con:
+        row = con.execute("SELECT * FROM artifacts").fetchone()
+        report = json.loads(row["report_json"])
+        report["provenance_json"] += "\n"
+        raw = canonical(report)
+        con.execute("DROP TRIGGER aura_artifact_update")
+        con.execute("UPDATE artifacts SET report_json=?,artifact_sha256=?,artifact_bytes=?",
+                    (raw, _artifact_hash(raw, row["receipt_json"]), len(raw.encode()) + len(row["receipt_json"].encode())))
+    with pytest.raises(RuntimeError, match="integrity"):
+        worker.run_candidate(candidate["candidate_id"])
+
+
+def test_nested_v2_provenance_is_durably_blocked_with_zero_evaluations_on_retry(tmp_path, monkeypatch):
+    worker, cascade, candidate, exported, _ = _source_setup(tmp_path, actual_contract=False)
+    entry = worker.dataset_allowlist[exported["dataset_id"]]
+    raw = "[" * 12_000 + "0" + "]" * 12_000
+    assert len(raw.encode()) == 24_001 < 65_536
+    entry["provenance"]["sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    sidecar = worker.data_root / entry["provenance"]["relative_path"]
+    sidecar.write_text(raw, encoding="utf-8")
+    before = cascade.candidate(candidate["candidate_id"])
+    monkeypatch.setattr(worker, "_execute", lambda *a, **kw: pytest.fail("malformed sidecar reached scientific child"))
+
+    first = worker.run_candidate(candidate["candidate_id"])
+    assert first["submitted"] is False
+    assert first["run"]["submission_state"] == "BLOCKED"
+    assert first["run"]["assessment_state"] == "blocked"
+    assert first["run"]["resource_usage"]["evaluations"] == 0
+    assert first["run"]["resource_usage"]["wall_seconds"] >= 0
+    assert first["run"]["error"] == {"type": "ValueError", "message": "JSON nesting exceeds parser limit"}
+    assert cascade.candidate(candidate["candidate_id"]) == before
+    with worker._connect() as con:
+        artifact = tuple(con.execute("SELECT * FROM artifacts").fetchone())
+        assert con.execute("SELECT state FROM runs").fetchone()[0] == "BLOCKED"
+        assert con.execute("SELECT receipt_json FROM artifacts").fetchone()[0] is None
+
+    sidecar.unlink()
+    restarted = AuraScientificWorker(tmp_path, evaluator=cascade, data_root=worker.data_root,
+                                      dataset_allowlist=worker.dataset_allowlist)
+    monkeypatch.setattr(restarted._dataset_reader, "read", lambda *a: pytest.fail("blocked retry reopened input"))
+    monkeypatch.setattr(restarted, "_execute", lambda *a, **kw: pytest.fail("blocked retry executed science"))
+    retried = restarted.run_candidate(candidate["candidate_id"])
+    assert retried["idempotent"] is True
+    assert retried["submitted"] is False
+    assert retried["run"] == first["run"]
+    assert cascade.candidate(candidate["candidate_id"]) == before
+    with restarted._connect() as con:
+        assert tuple(con.execute("SELECT * FROM artifacts").fetchone()) == artifact
+
+
+def test_actual_child_returns_bounded_report_for_excessively_nested_payload():
+    raw = "[" * 12_000 + "0" + "]" * 12_000
+    completed = subprocess.run([sys.executable, "-s", "-E", "-m", "icarus_engine.ascendancy.aura_worker"],
+                               input=raw, capture_output=True, text=True, encoding="utf-8", check=True,
+                               cwd=Path(__file__).resolve().parents[1], timeout=5)
+    report = json.loads(completed.stdout)
+    assert len(completed.stdout.encode()) < 262_144
+    assert completed.stderr == ""
+    assert report["assessment_state"] == "invalid"
+    assert report["evaluation_kind"] == "none"
+    assert report["metrics"] == {}
+    assert report["error"] == {"type": "ValueError", "message": "JSON nesting exceeds parser limit"}
+    assert report["worker_resources"]["payload_bytes"] == 24_001
+
+
+def test_actual_child_rejects_enrolled_nested_provenance_before_computation(tmp_path):
+    from icarus_engine.ascendancy.aura_worker import canonical, implementation_hash, run_manifest
+    worker, _, candidate, exported, _ = _source_setup(tmp_path, actual_contract=False)
+    entry = deepcopy(exported["enrollment_proposal"])
+    raw = "[" * 12_000 + "0" + "]" * 12_000
+    entry["provenance"]["sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    manifest = run_manifest(candidate, candidate["metadata"]["aura_smoke_nulls"], entry,
+                            code_hash=implementation_hash(), max_rows=4096, worker_timeout=5.0)
+    payload = {"candidate": candidate, "manifest": manifest, "dataset_json": exported["dataset_json"],
+               "evaluation_clock": 1_800_000_000, "provenance_json": raw}
+    completed = subprocess.run([sys.executable, "-s", "-E", "-m", "icarus_engine.ascendancy.aura_worker"],
+                               input=canonical(payload), capture_output=True, text=True, encoding="utf-8", check=True,
+                               cwd=worker.package_root, timeout=5)
+    report = json.loads(completed.stdout)
+    assert report["assessment_state"] == "invalid"
+    assert report["evaluation_kind"] == "none"
+    assert report["metrics"] == {}
+    assert report["error"] == {"type": "ValueError", "message": "JSON nesting exceeds parser limit"}

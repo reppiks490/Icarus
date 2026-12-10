@@ -30,7 +30,7 @@ from collections import defaultdict
 import hashlib
 import json
 import math
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import platform
 import random
 import re
@@ -39,6 +39,7 @@ import time
 from typing import Any, Mapping
 
 from .aura_temporal import validate_observation_rows
+from .aura_source_contracts import strict_json as _strict_source_json, validate_bound_provenance
 from .foundry import normalize_candidate
 
 STAGE = "SMOKE_NULLS"
@@ -72,16 +73,7 @@ def digest(value: Any) -> str:
 
 
 def strict_json(raw: str) -> Any:
-    def pairs(items):
-        out = {}
-        for key, value in items:
-            if key in out:
-                raise ValueError("duplicate JSON object key")
-            out[key] = value
-        return out
-    def constant(_):
-        raise ValueError("nonfinite JSON constant")
-    return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+    return _strict_source_json(raw)
 
 
 def _integer(value: Any, name: str, low: int, high: int) -> int:
@@ -156,21 +148,8 @@ def normalize_mechanism(value: Any) -> dict[str, Any]:
 
 
 def normalize_registration(value: Any) -> dict[str, Any]:
-    fields = {"relative_path", "sha256", "partition", "data_kind", "evaluation_as_of"}
-    if not isinstance(value, Mapping) or set(value) != fields:
-        raise ValueError("dataset allowlist entry requires exact registration fields")
-    path = value["relative_path"]
-    if (not isinstance(path, str) or not path or len(path) > 240 or "\\" in path
-            or ":" in path or PurePosixPath(path).is_absolute()
-            or any(part in {"", ".", ".."} for part in path.split("/"))):
-        raise ValueError("dataset path must be relative and contained in data_root")
-    if value["partition"] != "development":
-        raise ValueError("only an operator-enrolled development partition is permitted")
-    if value["data_kind"] not in {"synthetic_fixture", "historical_observations"}:
-        raise ValueError("unsupported dataset data_kind")
-    return {"relative_path": path, "sha256": _sha256(value["sha256"]),
-            "partition": "development", "data_kind": value["data_kind"],
-            "evaluation_as_of": _integer(value["evaluation_as_of"], "evaluation_as_of", 0, 253_402_300_799)}
+    from .aura_source_contracts import normalize_registration as normalize_source_registration
+    return normalize_source_registration(value)
 
 
 def normalize_allowlist(value: Any) -> dict[str, dict[str, Any]]:
@@ -182,7 +161,8 @@ def normalize_allowlist(value: Any) -> dict[str, dict[str, Any]]:
 def implementation_hash() -> str:
     root = Path(__file__).parent
     result = hashlib.sha256()
-    for name in ("aura_worker.py", "aura_worker_adapter.py", "aura_temporal.py", "foundry.py", "evaluator.py"):
+    for name in ("aura_worker.py", "aura_worker_adapter.py", "aura_temporal.py", "aura_dataset_io.py",
+                 "aura_source_contracts.py", "aura_source_adapter.py", "foundry.py", "evaluator.py"):
         result.update(name.encode("utf-8"))
         result.update((root / name).read_bytes())
     return result.hexdigest()
@@ -300,6 +280,9 @@ def evaluate_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("dataset row count is outside worker bounds")
     witness = validate_observation_rows(rows, evaluation_as_of=dataset["evaluation_as_of"],
                                         embargo_seconds=request["embargo_seconds"])
+    source_binding = validate_bound_provenance(
+        registration, payload.get("provenance_json"), dataset_id=request["dataset_id"],
+        dataset=dataset, timing_witness=witness)
     groups = defaultdict(list)
     scores = []
     for row in sorted(rows, key=lambda item: (item["decision_at"], item["instrument"], item["sample_id"])):
@@ -333,6 +316,9 @@ def evaluate_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         "null_model_assumption_verified": False,
         "undefined_group_count": sum(item["rank_ic"] is None or item["ic"] is None for item in per_time),
     }
+    if source_binding is not None:
+        metrics["source_binding"] = source_binding
+        report["provenance_json"] = payload["provenance_json"]
     report.update(state="completed", assessment_state="measured", evaluation_kind="statistical",
                   verdict="inconclusive", metrics=metrics, diagnostics={"per_time": per_time},
                   claim_scope=f"Development association/null screen for {request['dataset_id']}; {dataset['data_kind']} only.")

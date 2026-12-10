@@ -14,6 +14,9 @@ STAGES = {"planned", "prototype", "verified"}
 DOMAINS = {"Composition", "Research", "Observability", "Evidence", "Runtime"}
 REPOSITORY = r"reppiks490/[A-Za-z0-9_.-]+"
 SHA = r"[0-9a-f]{40}"
+SOURCE_PATH = r"(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+CHECK_PATH = r"/actions/runs/[1-9][0-9]*/job/[1-9][0-9]*"
+VALIDATION_SCOPES = {"source-review", "offline-fixture", "pinned-artifact", "loopback-fixture", "dom-fixture"}
 CHECKS = {"Checks passed", "Checks failed", "Checks pending", "Checks unknown"}
 
 
@@ -57,17 +60,45 @@ def _required_text(row, *fields):
             raise ValueError(f"{row['id']}: {field} must contain text")
 
 
+def _validate_delivery(identifier, row):
+    if not isinstance(row, dict):
+        raise ValueError(f"{identifier}: invalid delivery evidence")
+    status = row.get("status")
+    if status == "blueprint" and row.keys() == {"status"}:
+        return
+    required = {"status", "repository", "number", "head", "landed",
+                "implementation", "test", "validation", "scope", "check"}
+    if row.keys() != required or status not in ("merged", "draft"):
+        raise ValueError(f"{identifier}: invalid delivery fields")
+    if (not _matches(REPOSITORY, row["repository"]) or not _matches(SHA, row["head"])
+            or type(row["number"]) is not int or row["number"] <= 0):
+        raise ValueError(f"{identifier}: delivery requires revision-bound PR evidence")
+    if not _matches(CHECK_PATH, row["check"]):
+        raise ValueError(f"{identifier}: invalid hosted check path")
+    if ((status == "merged" and not _matches(SHA, row["landed"]))
+            or (status == "draft" and row["landed"] is not None)):
+        raise ValueError(f"{identifier}: delivery merge state disagrees with revision")
+    if any(not _matches(SOURCE_PATH, row[field]) for field in ("implementation", "test")):
+        raise ValueError(f"{identifier}: delivery requires repository-relative source and test paths")
+    if (not isinstance(row["validation"], str) or row["validation"] not in VALIDATION_SCOPES
+            or not isinstance(row["scope"], str) or not 0 < len(row["scope"].strip()) <= 500):
+        raise ValueError(f"{identifier}: invalid delivery validation scope")
+
+
 def validate_catalog(catalog):
     if not isinstance(catalog, dict) or type(catalog.get("schema")) is not int or catalog["schema"] != 1:
         raise ValueError("unsupported Icarus II catalog schema")
     builds = _indexed(catalog.get("builds"), "B", 20)
     integrations = _indexed(catalog.get("integrations"), "I", 50)
     covered_builds = set()
+    has_delivery = any("delivery" in row for row in integrations.values())
     for row in integrations.values():
         _required_text(row, "route", "acceptance", "build")
         if row["build"] not in builds:
             raise ValueError(f"{row['id']}: unknown build {row['build']}")
         covered_builds.add(row["build"])
+        if has_delivery:
+            _validate_delivery(row["id"], row.get("delivery"))
     if covered_builds != builds.keys():
         raise ValueError("every build must have an integration contract")
 
@@ -155,6 +186,16 @@ def load_operator_evidence(path):
     if len(raw) > limit:
         raise ValueError("operator report exceeds 2 MiB")
     return json.loads(raw, object_pairs_hook=_unique_object)
+
+
+def load_operator_checks(path):
+    catalog = attach_operator_evidence(load_catalog(), load_operator_evidence(path))
+    return {
+        "checks": [
+            {"build": row["id"], "reference": row["verification_ref"], **row["check_observation"]}
+            for row in catalog["builds"] if "check_observation" in row
+        ],
+    }
 
 
 def render_workbench(catalog):
