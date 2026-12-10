@@ -5,6 +5,7 @@ The fixtures are synthetic and no test contacts the owner's machine or broker.
 from __future__ import annotations
 
 import importlib.util
+import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import tempfile
@@ -87,6 +88,21 @@ class AdoptionTests(unittest.TestCase):
 
     def disk(self):
         return {n: (self.package / n).read_bytes() for n in adopter.ASSETS}
+
+    def prepared_receipt(self):
+        write_receipt = adopter.write_receipt
+
+        def stop_after_preparation(path, receipt):
+            write_receipt(path, receipt)
+            raise InterruptedError("stop after persisting the prepared receipt")
+
+        with patch.object(adopter, "write_receipt", side_effect=stop_after_preparation):
+            with self.assertRaisesRegex(InterruptedError, "persisting the prepared receipt"):
+                adopter.adopt(self.source, self.package, self.probe, True)
+        receipts = list(adopter.owner_dir().glob("adoption-*/receipt.json"))
+        self.assertEqual(len(receipts), 1)
+        self.assertEqual(json.loads(receipts[0].read_bytes())["state"], "prepared")
+        return receipts[0]
 
     def test_preflight_is_read_only(self):
         result = adopter.adopt(self.source, self.package, self.probe, False)
@@ -218,6 +234,76 @@ class AdoptionTests(unittest.TestCase):
         self.assertEqual(self.disk(), NEW)
         self.probe.verify(NEW)
         self.assertEqual(__import__("json").loads(receipt_path.read_text())["state"], "applied")
+
+    def test_restore_prepared_receipt_at_each_replacement_boundary(self):
+        receipt_path = self.prepared_receipt()
+        prepared = receipt_path.read_bytes()
+        mixed = {**OLD, "experience-ui.js": NEW["experience-ui.js"]}
+        for state, installed in (("all-old", OLD), ("mixed", mixed), ("all-new", NEW)):
+            with self.subTest(state=state):
+                receipt_path.write_bytes(prepared)
+                for name, data in installed.items():
+                    (self.package / name).write_bytes(data)
+
+                result = adopter.restore(receipt_path, self.package, self.probe)
+
+                self.assertEqual(result["state"], "restored")
+                self.assertTrue(result["served_verified"])
+                self.assertEqual(self.disk(), OLD)
+                self.probe.verify(OLD)
+                restored = json.loads(receipt_path.read_bytes())
+                self.assertEqual(restored["state"], "restored")
+                self.assertEqual(restored["previous_sha256"], json.loads(prepared)["previous_sha256"])
+
+    def test_restore_prepared_receipt_refuses_unknown_asset(self):
+        receipt_path = self.prepared_receipt()
+        prepared = receipt_path.read_bytes()
+        drifted = {**OLD, "experience-ui.js": b"unrecognized asset contents"}
+        (self.package / "experience-ui.js").write_bytes(drifted["experience-ui.js"])
+
+        with self.assertRaisesRegex(adopter.Blocked, "changed after deployment"):
+            adopter.restore(receipt_path, self.package, self.probe)
+
+        self.assertEqual(self.disk(), drifted)
+        self.assertEqual(receipt_path.read_bytes(), prepared)
+
+    def test_restore_prepared_receipt_refuses_backup_with_only_a_matching_recorded_hash(self):
+        receipt_path = self.prepared_receipt()
+        name = "experience-ui.js"
+        (self.package / name).write_bytes(NEW[name])
+        changed_backup = b"unrecognized backup contents"
+        (receipt_path.parent / (name + ".bak")).write_bytes(changed_backup)
+        receipt = json.loads(receipt_path.read_bytes())
+        receipt["previous_sha256"][name] = adopter.sha256(changed_backup)
+        adopter.write_receipt(receipt_path, receipt)
+
+        with self.assertRaisesRegex(adopter.Blocked, "backup integrity changed"):
+            adopter.restore(receipt_path, self.package, self.probe)
+
+        self.assertEqual(self.disk(), {**OLD, name: NEW[name]})
+        self.assertEqual(json.loads(receipt_path.read_bytes())["state"], "prepared")
+
+    def test_restore_prepared_receipt_can_retry_after_final_receipt_write_fails(self):
+        receipt_path = self.prepared_receipt()
+        prepared = receipt_path.read_bytes()
+        mixed = {**OLD, "experience-ui.js": NEW["experience-ui.js"]}
+        (self.package / "experience-ui.js").write_bytes(mixed["experience-ui.js"])
+        replace = adopter.os.replace
+
+        def fail_receipt_replace(source, target):
+            if target == receipt_path:
+                raise OSError("receipt replacement failed")
+            replace(source, target)
+
+        with patch.object(adopter.os, "replace", side_effect=fail_receipt_replace):
+            with self.assertRaisesRegex(adopter.Blocked, "restore verification failed"):
+                adopter.restore(receipt_path, self.package, self.probe)
+
+        self.assertEqual(self.disk(), mixed)
+        self.probe.verify(mixed)
+        self.assertEqual(receipt_path.read_bytes(), prepared)
+        self.assertEqual(adopter.restore(receipt_path, self.package, self.probe)["state"], "restored")
+        self.assertEqual(self.disk(), OLD)
 
     def test_restore_reports_failed_recovery_receipt_write(self):
         result = adopter.adopt(self.source, self.package, self.probe, True)

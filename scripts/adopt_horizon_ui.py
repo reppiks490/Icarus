@@ -152,12 +152,7 @@ def write_receipt(path: Path, receipt: dict) -> None:
     data = (json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode("utf-8")
     if path.is_symlink():
         raise Blocked("receipt path is a symlink")
-    if path.exists():
-        mode = path.stat().st_mode
-    else:
-        mode = 0o600
-    atomic_bytes(path, data, mode)
-    os.chmod(path, 0o600)
+    atomic_bytes(path, data, 0o600)
 
 
 @contextmanager
@@ -213,10 +208,7 @@ def adopt(source_root: Path, package: Path, probe: LocalProbe, apply: bool) -> d
         receipt_dir = Path(tempfile.mkdtemp(prefix="adoption-", dir=str(receipts)))
         os.chmod(receipt_dir, 0o700)
         for name in ASSETS:
-            backup = receipt_dir / (name + ".bak")
-            with backup.open("xb") as out:
-                out.write(current[name])
-            os.chmod(backup, 0o600)
+            atomic_bytes(receipt_dir / (name + ".bak"), current[name], 0o600)
         receipt_path = receipt_dir / "receipt.json"
         receipt = {"schema": VERSION, "merge": MERGE_COMMIT, "state": "prepared",
                    "target_package": str(package), "utc": datetime.now(timezone.utc).isoformat(),
@@ -255,33 +247,41 @@ def adopt(source_root: Path, package: Path, probe: LocalProbe, apply: bool) -> d
 
 def restore(receipt_path: Path, package: Path, probe: LocalProbe) -> dict:
     package = require_package(package)
-    if not receipt_path.is_absolute() or receipt_path.is_symlink():
+    if not receipt_path.is_absolute() or receipt_path.is_symlink() or receipt_path.parent.is_symlink():
         raise Blocked("--restore must name an absolute, regular receipt")
+    receipt_bytes = read_regular(receipt_path)
     try:
-        receipt = json.loads(read_regular(receipt_path))
+        receipt = json.loads(receipt_bytes)
     except (ValueError, UnicodeError) as exc:
         raise Blocked("invalid receipt JSON") from exc
-    if (receipt.get("schema") != VERSION or receipt.get("merge") != MERGE_COMMIT
+    if (not isinstance(receipt, dict) or receipt.get("schema") != VERSION or receipt.get("merge") != MERGE_COMMIT
             or receipt.get("target_package") != str(package)
-            or receipt.get("state") not in ("applied", "rollback-failed")):
+            or receipt.get("reviewed_sha256") != TARGET_SHA256
+            or receipt.get("state") not in ("prepared", "applied", "rollback-failed")):
         raise Blocked("receipt identity/state not eligible for restore")
-    if receipt_path.parent.parent != owner_dir():
+    receipts = owner_dir()
+    if receipt_path.parent.parent != receipts:
         raise Blocked("receipt not under this operator's protected backup root")
     originals = {name: read_regular(receipt_path.parent / (name + ".bak")) for name in ASSETS}
-    for name in ASSETS:
-        if sha256(originals[name]) != receipt["previous_sha256"].get(name):
-            raise Blocked("backup integrity changed")
+    previous_hashes = {name: sha256(originals[name]) for name in ASSETS}
+    previous_blobs = {name: git_blob(originals[name]) for name in ASSETS}
+    if previous_hashes != receipt.get("previous_sha256") or previous_blobs != LEGACY_BLOBS:
+        raise Blocked("backup integrity changed")
     current = target_bytes(package)
     for name in ASSETS:
-        if sha256(current[name]) not in (TARGET_SHA256[name], sha256(originals[name])):
+        if sha256(current[name]) not in (TARGET_SHA256[name], previous_hashes[name]):
             raise Blocked(f"{name} changed after deployment; refuse to overwrite new work")
-    probe.verify(current)
-    with exclusive_lock(owner_dir()):
+    with exclusive_lock(receipts):
+        if read_regular(receipt_path) != receipt_bytes:
+            raise Blocked("receipt changed during rollback preflight")
         if target_bytes(package) != current:
             raise Blocked("files changed during rollback preflight")
+        probe.verify(current)
         try:
             for name in ASSETS:
                 atomic_bytes(package / name, originals[name], (package / name).stat().st_mode)
+            if target_bytes(package) != originals:
+                raise Blocked("post-restore disk bytes do not match the backup")
             probe.verify(originals)
             receipt["state"] = "restored"
             receipt["restored_utc"] = datetime.now(timezone.utc).isoformat()
@@ -305,7 +305,7 @@ def restore(receipt_path: Path, package: Path, probe: LocalProbe) -> dict:
                 except OSError as receipt_exc:
                     recovery_errors.append(f"receipt:{type(receipt_exc).__name__}")
             raise Blocked("restore verification failed; " +
-                          ("installed version restored" if not recovery_errors else
+                          ("pre-restore asset bytes recovered" if not recovery_errors else
                            "restore recovery FAILED; inspect target files; errors=" + ",".join(recovery_errors))) from exc
         return {"state": "restored", "served_verified": True, "receipt": str(receipt_path)}
 
