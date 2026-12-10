@@ -485,6 +485,53 @@ def test_lifecycle_event_receipts_deduplicate_after_restart_without_claiming_his
     recovered.close()
 
 
+def test_older_execution_retry_returns_latest_durable_projection_after_restart(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    added = account_event("EXECUTION_UPDATE", event_id="durable-execution-add")
+    removed = account_event(
+        "EXECUTION_UPDATE", event_id="durable-execution-remove", execution_operation="Remove",
+        execution_id=added["execution_id"],
+        execution_quantity=0, quantity=None, filled=None, price=None, average_fill_price=None,
+    )
+
+    accepted = bridge.ingest_event(token, added)
+    assert accepted["accepted"] is True
+    assert accepted["durable_execution_projection"]["latest_event_id"] == added["event_id"]
+    assert accepted["durable_execution_projection"]["active"] is True
+
+    removal = bridge.ingest_event(token, removed)
+    assert removal["accepted"] is True
+    latest_projection = {
+        "latest_event_id": removed["event_id"],
+        "active": False,
+        "correlation_status": "UNMATCHED",
+    }
+    assert removal["durable_execution_projection"] == latest_projection
+
+    bridge.close()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    duplicate = recovered.ingest_event(token, added)
+
+    assert duplicate["accepted"] is False
+    assert duplicate["duplicate"] is True
+    assert duplicate["durable_execution_projection"] == latest_projection
+    assert duplicate["ledger_reconciled"] is False
+    assert duplicate["execution_authorized"] is False
+    status = recovered.status()
+    assert status["account_lifecycle_event_count"] == 0
+    assert status["account_lifecycle_projection"]["executions"] == []
+    assert status["account_lifecycle_projection"]["history_complete"] is False
+    assert status["account_lifecycle_projection"]["execution_authorized"] is False
+    assert recovered.commands(token)["commands"] == []
+    recovered.close()
+
+
 def test_strategy_proposal_ids_are_deduplicated_and_bounded_to_fresh_account_session():
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
@@ -868,7 +915,7 @@ def test_composed_journals_restart_and_fail_closed(tmp_path, monkeypatch):
     bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
     token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
     bridge.ingest(token, snapshot())
-    event = account_event(event_id="composed-retry")
+    event = account_event("EXECUTION_UPDATE", event_id="composed-retry")
     original = bridge._journal.record_broker_fact
     def fail(*args, **kwargs):
         raise sqlite3.OperationalError("fixture second-store failure")
@@ -884,12 +931,21 @@ def test_composed_journals_restart_and_fail_closed(tmp_path, monkeypatch):
     retry = bridge.ingest_event(token, event)
     assert retry["duplicate"] is True
     assert retry["execution_authorized"] is False
+    assert retry["ledger_reconciled"] is False
+    assert retry["durable_execution_projection"] == {
+        "latest_event_id": event["event_id"],
+        "active": True,
+        "correlation_status": "UNMATCHED",
+    }
     assert bridge.status()["account_lifecycle_event_count"] == 0
     bridge.close()
     recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
     token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
     recovered.ingest(token, snapshot())
-    assert recovered.ingest_event(token, event)["duplicate"] is True
+    recovered_retry = recovered.ingest_event(token, event)
+    assert recovered_retry["duplicate"] is True
+    assert recovered_retry["durable_execution_projection"] == retry["durable_execution_projection"]
+    assert recovered_retry["ledger_reconciled"] is False
     assert recovered.commands(token)["execution_authorized"] is False
     assert recovered.status()["durable_lifecycle_receipts_configured"] is True
     recovered.close()
