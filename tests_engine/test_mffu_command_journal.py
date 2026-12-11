@@ -1,7 +1,64 @@
 import pytest
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 from icarus_engine.mffu_command_journal import MffuCommandJournal
+
+
+def intent(method="entry", **args):
+    return {"schema_version": "icarus.strategy-order-intent/1", "intent_id": "p1", "sequence": 1,
+            "source": "PulseStrategy", "asset": "MNQ", "bar_index": 10, "bar_ts": 1700000000,
+            "method": method, "args": args, "execution_authorized": False}
+
+
+@pytest.mark.parametrize(("method", "fields"), [
+    ("entry", {"id": "L", "direction": 1, "qty": 1, "limit": 20012.25}),
+    ("exit", {"id": "X", "from_entry": "L", "qty": None, "profit": 4, "loss": 8, "limit": None, "stop": 20000}),
+    ("close", {"entry_id": "L"}), ("cancel", {"id": "L"}), ("cancel_pending_entries", {"entry_ids": ["L", "S"]}),
+])
+def test_strategy_terms_round_trip_through_restart(tmp_path, method, fields):
+    path = tmp_path / "journal.db"
+    payload = intent(method, **fields, comment="private note")
+    journal = MffuCommandJournal(path)
+    assert journal.record_strategy_proposal("session", payload)["status"] == "NEW"
+    journal.close()
+    journal = MffuCommandJournal(path)
+    assert journal.record_strategy_proposal("session", payload)["status"] == "DUPLICATE"
+    assert journal.proposals("session")[0]["order_terms"] == fields
+    assert journal.proposals("other") == []
+    journal.close()
+    assert b"private note" not in path.read_bytes()
+
+
+def test_racing_prices_cannot_share_an_intent_receipt(tmp_path):
+    path = tmp_path / "journal.db"
+    writers = [MffuCommandJournal(path), MffuCommandJournal(path)]
+    intents = [intent(id="L", qty=1, direction=1, limit=price) for price in (20012.25, 20020)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(w.record_strategy_proposal, "s", p) for w, p in zip(writers, intents)]
+        statuses = [f.result()["status"] for f in futures]
+    assert sorted(statuses) == ["CONFLICT", "NEW"]
+    assert writers[0].proposals("s")[0]["order_terms"] == intents[statuses.index("NEW")]["args"]
+    assert writers[0].observation_count("s", "strategy_intent") == 1
+    for writer in writers:
+        writer.close()
+
+
+def test_legacy_terms_require_matching_original_receipt(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "journal.db")
+    p = intent(id="L", qty=1, direction=1, limit=20012.25)
+    journal.record_proposal("s", "p1", sequence=1, bar_index=10, bar_ts=1700000000, source="PulseStrategy",
+                            asset="MNQ", method="entry", side="long", quantity=1)
+    assert journal.record_strategy_proposal("s", p)["status"] == "CONFLICT"
+    assert journal.proposals("s")[0]["order_terms"] is None
+    assert journal.observation_count("s", "strategy_intent") == 0
+    journal.record_observation("s", "strategy_intent", "p1", p)
+    changed = intent(id="L", qty=1, direction=1, limit=19000)
+    assert journal.record_strategy_proposal("s", changed)["status"] == "CONFLICT"
+    assert journal.proposals("s")[0]["order_terms"] is None
+    assert journal.record_strategy_proposal("s", p)["status"] == "DUPLICATE"
+    assert journal.proposals("s")[0]["order_terms"] == p["args"]
+    journal.close()
 
 
 def test_command_receipts_are_idempotent_and_payload_immutable(tmp_path):

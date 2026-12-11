@@ -81,6 +81,12 @@ class MffuCommandJournal:
                 name_tag TEXT,
                 PRIMARY KEY (account_session, proposal_id)
             );
+            CREATE TABLE IF NOT EXISTS mffu_proposal_terms (
+                account_session TEXT NOT NULL,
+                proposal_id TEXT NOT NULL,
+                terms_json TEXT NOT NULL,
+                PRIMARY KEY (account_session, proposal_id)
+            );
             CREATE TABLE IF NOT EXISTS mffu_broker_facts (
                 sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                 account_session TEXT NOT NULL,
@@ -145,7 +151,7 @@ class MffuCommandJournal:
 
     def _ensure_capacity_locked(self, additional: int = 1):
         total = 0
-        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_broker_facts"):
+        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_broker_facts"):
             total += self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         if total + additional > self.max_records:
             raise OverflowError("MFFU journal capacity reached; no records were evicted")
@@ -279,12 +285,7 @@ class MffuCommandJournal:
         account_session = self._account_key(account_session)
         kind = self._label(kind, "observation kind")
         external_id = self._label(external_id, "external id")
-        if not isinstance(payload, dict):
-            raise ValueError("observation payload must be an object")
-        payload_json = self._json(payload)
-        if len(payload_json.encode("utf-8")) > 16384:
-            raise ValueError("observation payload exceeds size limit")
-        payload_sha256 = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        payload_sha256 = self._observation_digest(payload)
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
@@ -307,11 +308,75 @@ class MffuCommandJournal:
                 self._db.execute("ROLLBACK")
                 raise
 
-    def record_proposal(self, account_session: str, proposal_id: str, *, sequence: int, bar_index: int,
+    @classmethod
+    def _observation_digest(cls, payload):
+        if not isinstance(payload, dict):
+            raise ValueError("observation payload must be an object")
+        encoded = cls._json(payload).encode("utf-8")
+        if len(encoded) > 16384:
+            raise ValueError("observation payload exceeds size limit")
+        return hashlib.sha256(encoded).hexdigest()
+
+    @classmethod
+    def _strategy_terms(cls, method, args):
+        """Keep only typed fields emitted by the emulator; exclude comments and alert text."""
+        fields = {
+            "entry": ("id", "direction", "qty", "limit"),
+            "exit": ("id", "from_entry", "qty", "profit", "loss", "limit", "stop"),
+            "close": ("entry_id",),
+            "cancel": ("id",),
+            "cancel_pending_entries": ("entry_ids",),
+        }
+        required = {
+            "entry": ("id", "direction", "qty"),
+            "exit": ("id", "from_entry"),
+            "close": ("entry_id",),
+            "cancel": ("id",),
+            "cancel_pending_entries": ("entry_ids",),
+        }
+        if method not in fields or not isinstance(args, dict) or not all(k in args for k in required[method]):
+            raise ValueError("incomplete strategy order terms")
+        terms = {key: args[key] for key in fields[method] if key in args}
+        for key, value in terms.items():
+            if key in {"id", "from_entry", "entry_id"}:
+                cls._label(value, key, 128)
+            elif key == "entry_ids":
+                if not isinstance(value, list) or not 1 <= len(value) <= 256:
+                    raise ValueError("invalid pending entry IDs")
+                for item in value:
+                    cls._label(item, "entry ID", 128)
+            elif key == "direction":
+                if type(value) is not int or value not in (-1, 1):
+                    raise ValueError("invalid entry direction")
+            elif key == "qty":
+                if not (value is None and method == "exit") and (type(value) is not int or value < 1):
+                    raise ValueError("invalid order quantity")
+            elif value is not None:
+                cls._finite_number(value, key)
+        return terms
+
+    def record_strategy_proposal(self, account_session: str, intent: dict) -> dict:
+        """Store a validated bridge intent, its terms and exact receipt as one transaction."""
+        if (intent.get("schema_version") != "icarus.strategy-order-intent/1"
+                or intent.get("execution_authorized") is not False):
+            raise ValueError("unsupported strategy proposal envelope")
+        terms = self._strategy_terms(intent["method"], intent["args"])
+        direction = terms.get("direction")
+        return self._record_proposal(
+            account_session, intent["intent_id"], sequence=intent["sequence"], bar_index=intent["bar_index"],
+            bar_ts=intent["bar_ts"], source=intent["source"], asset=intent["asset"], method=intent["method"],
+            side={1: "long", -1: "short"}.get(direction), quantity=terms.get("qty"),
+            digest=self._observation_digest(intent), terms_json=self._json(terms),
+        )
+
+    def record_proposal(self, account_session, proposal_id, **fields):
+        """Record a minimized proposal independently of a strategy observation."""
+        return self._record_proposal(account_session, proposal_id, digest=None, terms_json=None, **fields)
+
+    def _record_proposal(self, account_session: str, proposal_id: str, *, digest, terms_json, sequence: int, bar_index: int,
                         bar_ts: int | None, source: str, asset: str, method: str,
                         side: str | None = None, quantity: int | None = None,
                         command_id: str | None = None, name_tag: str | None = None) -> dict:
-        """Append a minimized proposal; raw strategy arguments are never accepted or stored."""
         account_key = self._account_key(account_session)
         proposal_id = self._label(proposal_id, "proposal id")
         source = self._label(source, "proposal source")
@@ -350,13 +415,16 @@ class MffuCommandJournal:
                     prior = {key: row[key] for key in record}
                     status = "DUPLICATE" if prior == record else "CONFLICT"
                 else:
+                    status = "NEW"
+                if digest is not None and status != "CONFLICT":
+                    status = self._record_strategy_terms_locked(account_key, proposal_id, status, digest, terms_json)
+                if row is None and status != "CONFLICT":
                     self._ensure_capacity_locked()
                     self._db.execute(
                         "INSERT INTO mffu_proposals VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                         (account_key, proposal_id, sequence, bar_index, bar_ts, source, asset, method,
                          side, quantity, command_id, name_tag),
                     )
-                    status = "NEW"
                 self._db.execute("COMMIT")
             except Exception:
                 self._db.execute("ROLLBACK")
@@ -364,12 +432,35 @@ class MffuCommandJournal:
         return {"status": status, "proposal_id": proposal_id,
                 "account_session": account_session, "execution_authorized": False}
 
+    def _record_strategy_terms_locked(self, account_key, proposal_id, status, digest, terms_json):
+        key = (account_key, proposal_id)
+        receipt = self._db.execute(
+            "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? AND kind='strategy_intent' AND external_id=?",
+            key,
+        ).fetchone()
+        terms = self._db.execute(
+            "SELECT terms_json FROM mffu_proposal_terms WHERE account_session=? AND proposal_id=?", key,
+        ).fetchone()
+        if (receipt and receipt[0] != digest) or (terms and terms[0] != terms_json):
+            return "CONFLICT"
+        # A legacy proposal with no receipt cannot establish the original pricing or targets.
+        if receipt is None and (status == "DUPLICATE" or terms is not None):
+            return "CONFLICT"
+        if receipt is None:
+            self._ensure_capacity_locked()
+            self._db.execute("INSERT INTO mffu_observations VALUES (?,'strategy_intent',?,?)", (*key, digest))
+        if terms is None:
+            self._ensure_capacity_locked()
+            self._db.execute("INSERT INTO mffu_proposal_terms VALUES (?,?,?)", (*key, terms_json))
+        return "DUPLICATE" if receipt is not None else status
+
     def proposals(self, account_session: str) -> list[dict]:
         account_key = self._account_key(account_session)
         with self._lock:
             rows = self._db.execute(
-                "SELECT proposal_id,sequence,bar_index,bar_ts,source,asset,method,side,quantity,command_id,name_tag "
-                "FROM mffu_proposals WHERE account_session=? ORDER BY sequence,proposal_id",
+                "SELECT p.proposal_id,sequence,bar_index,bar_ts,source,asset,method,side,quantity,command_id,name_tag,terms_json "
+                "FROM mffu_proposals p LEFT JOIN mffu_proposal_terms USING(account_session,proposal_id) "
+                "WHERE p.account_session=? ORDER BY sequence,p.proposal_id",
                 (account_key,),
             ).fetchall()
         return [{"proposal_id": row["proposal_id"], "sequence": row["sequence"],
@@ -377,6 +468,7 @@ class MffuCommandJournal:
                  "source": row["source"], "asset": row["asset"], "method": row["method"],
                  "side": row["side"], "quantity": row["quantity"],
                  "command_id": row["command_id"], "name_tag": row["name_tag"],
+                 "order_terms": json.loads(row["terms_json"]) if row["terms_json"] is not None else None,
                  "execution_authorized": False}
                 for row in rows]
 
