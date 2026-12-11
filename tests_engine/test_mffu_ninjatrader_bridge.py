@@ -1389,6 +1389,41 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
     recovered.close()
 
 
+def test_pre_purchase_candidate_restart_never_exposes_an_executable_envelope(tmp_path):
+    def admission(request):
+        return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
+            "admitted": True, "qualification_revision": "synthetic", "preflight_id": "synthetic-check",
+        }
+
+    bridge, token = _candidate_bridge(
+        tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"},
+        simulation_route_enabled=True, simulation_admission=admission,
+    )
+    bridge.observe_intent(strategy_intent(intent_id="MNQ:pre-purchase:1"))
+    candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
+    command_id = candidate["candidate_command_id"]
+    session = bridge._account_session(config())
+    assert bridge._journal is not None
+    stored = bridge._journal.get(session, command_id)
+    assert stored["state"] == "CREATED"
+    assert stored["automatic_replay_allowed"] is False
+    envelope = bridge.commands(token)
+    assert envelope["commands"] == []
+    assert envelope["execution_authorized"] is False
+    assert envelope["orders_blocked"] is True
+    bridge.close()
+
+    recovered, token = _candidate_bridge(tmp_path)
+    stored_after_restart = recovered._journal.get(session, command_id)
+    assert stored_after_restart["state"] == "CREATED"
+    assert stored_after_restart["automatic_replay_allowed"] is False
+    restarted_envelope = recovered.commands(token)
+    assert restarted_envelope["commands"] == []
+    assert restarted_envelope["execution_authorized"] is False
+    assert restarted_envelope["orders_blocked"] is True
+    recovered.close()
+
+
 def test_callback_retries_strategy_ledger_commit_after_receipt_write_failure(tmp_path, monkeypatch):
     def admission(request):
         return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
