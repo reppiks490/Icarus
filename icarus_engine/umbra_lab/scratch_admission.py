@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import stat
 from uuid import uuid4
 
 
@@ -80,6 +81,31 @@ def reservations(root):
     return [{"id": token, "reserved_bytes": size} for token, size in rows]
 
 
+def reconcile(root):
+    """Report staging metadata under the queue lock, without touching payloads."""
+    root = _workspace(root)
+    with _locked(root) as db:
+        rows = db.execute("SELECT id, bytes FROM reservations ORDER BY id").fetchall()
+        tracked = {token for token, _ in rows}
+        observed = set()
+        for entry in root.iterdir():
+            name = entry.name
+            if not re.fullmatch(STAGE_PREFIX + r"[0-9a-f]{32}", name):
+                continue
+            try:
+                info = entry.lstat()
+            except FileNotFoundError:
+                continue
+            reparse = getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            if stat.S_ISDIR(info.st_mode) and not reparse:
+                observed.add(name[len(STAGE_PREFIX):])
+    return {
+        "reservations": [{"id": token, "reserved_bytes": size} for token, size in rows],
+        "tracked_without_stage": sorted(tracked - observed),
+        "untracked_stages": sorted(observed - tracked),
+    }
+
+
 def release(root, token):
     """Return a reservation after its owner moves or removes its staged payloads."""
     if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
@@ -105,7 +131,8 @@ def main(argv=None):
     claim.add_argument("--keep-free-bytes", type=int, default=0)
     drop = commands.add_parser("release")
     drop.add_argument("id")
-    commands.add_parser("list")
+    listing = commands.add_parser("list")
+    listing.add_argument("--reconcile", action="store_true")
     args = parser.parse_args(argv)
 
     try:
@@ -113,6 +140,8 @@ def main(argv=None):
             result = reserve(args.root, args.bytes, keep_free_bytes=args.keep_free_bytes)
         elif args.operation == "release":
             result = {"released": release(args.root, args.id)}
+        elif args.reconcile:
+            result = reconcile(args.root)
         else:
             result = {"reservations": reservations(args.root)}
     except (OSError, ValueError, sqlite3.Error) as exc:
