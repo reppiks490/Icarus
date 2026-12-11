@@ -30,6 +30,7 @@ def blocked(request, token):
     code, payload, _=request(COMMANDS,token=token)
     assert code==200
     assert payload["commands"]==[] and payload["execution_authorized"] is False
+    assert payload["orders_blocked"] is True
 
 def test_owner_only_readback_and_legacy_workspace_privacy(workspace_http):
     _,_,request=workspace_http
