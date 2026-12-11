@@ -6,10 +6,40 @@
 > **Status:** the hardening branch is committed, pushed and CI-green; it is **not merged**.
 > **Authority:** this document is evidence and context only. It grants no execution,
 > merge, deployment, provider, or Stage-2 authority. `execution_authorized=false`.
+> **Current state:** the repository moved after this snapshot. Read
+> **“Current state — 2026-12-11”** before the 2026-12-05 sections.
 
 ---
 
-## At a glance
+## Current state — 2026-12-11
+
+The 2026-12-05 sections below are the audit snapshot. These are the facts that changed.
+
+- `origin/main` is `53fae4c8ba7e33c3a251473c610bb6a93617db69` (2026-12-11T20:26:05Z),
+  not `fd9dd829`. The hardening branch is still at `94fdcf6d`; `git rev-list
+  --left-right --count origin/main...HEAD` reports `726 78`, and the merge base is now
+  `c9bf2c4e9bb1f70f16b28a7d06b4cb9faf83d1a7`.
+- PRs #532, #535 and #536 all merged on 2026-12-06: #536 at `ba002774` (17:42:41Z),
+  #532 at `8045d0d6` (17:44:06Z), #535 at `37b5711b` (17:44:14Z). Do not re-land them.
+- `main` now contains `verify.yml`; `verify-receipt` ran successfully at `53fae4c8`
+  (run `48868753993`, 20:32Z). The “no producer on main” claim in §8 is historical.
+- The catalog refresh still fails `GH006` (`verify-receipt` expected) on its direct push:
+  run `48878022347`, 2026-12-11T21:19Z. Provider collection succeeded at the same tip
+  (run `48872509183`, 20:47Z); the federation gate was pending at 21:13Z
+  (`48877015188`). The old blanket “provider/catalog/federation fail” is not current.
+- #535 capped `opentelemetry-api` on both Icarus manifests, but `main`’s
+  `pyproject.toml` still declares `fastapi` without a version; the branch’s explicit
+  3.10/3.11 FastAPI pins and 3.10 conditional remain unmerged. `requirements.txt` is
+  `fastapi==0.165.0` + otel `<1.46`.
+- The docs-only branch `freebuff/chatgpt-handoff-20261205` carries this file and the
+  README line. Its publication commit is `b3d859db`; this current-state update is a
+  follow-up commit. The hardening branch is unchanged.
+- The docs commit is not the CI matrix: `tests` was still in progress when this block was
+  written. The green matrix in §6 refers only to the hardening heads.
+
+---
+
+## At a glance (2026-12-05 snapshot)
 
 | Item | Value |
 |---|---|
@@ -20,14 +50,14 @@
 | Remote HEAD | identical (verified with `git ls-remote`) |
 | Branch base | `bf04f876d628a9c261c600e5506c91661910a619` |
 | Commits on base | 4: `943aa08b`, `ec7633a0`, `ef7c22ed`, `94fdcf6d` |
-| `origin/main` | `fd9dd829b1245b6b87ebbe2e905fa4d6ecba8fcd` |
-| Merge state | **not merged**; this branch has no PR |
-| Diff vs base | 4 files, +658 / −534 |
-| CI matrix | green on `ec7633a0`, `ef7c22ed`, `94fdcf6d` (all four jobs) |
+| `origin/main` | `fd9dd829` at snapshot; **`53fae4c8` on 2026-12-11** (see current state) |
+| Merge state | **not merged**; no PR; 78 ahead / 726 behind current `main` |
+| Diff vs base | 4 files, +658 / −534 (hardening branch at snapshot) |
+| CI matrix | hardening heads `ec7633a0`, `ef7c22ed`, `94fdcf6d` green (all four jobs); docs commit not evaluated |
 | Authority flags | `execution_authorized=false`, `production_decision_authorized=false`, `stage2_implementation_authorized=false` |
 | Reserved paths | untouched: `.github/workflows/test.yml`, `LICENSE.md`, root `README.md`, `icarus_engine/strategy/pulse.py`, `icarus_bridge/**`, byte-pinned native sources |
-| Immediate ops blocker | `main` requires `verify-receipt`, but no workflow on `main` produces it; provider/catalog writes fail `GH006`, federation persist is exposed |
-| Highest-value dependency closeout | PR #535 (open, green, mergeable); #532 is superseded |
+| Immediate ops blocker | at snapshot: no `verify-receipt` producer; current: producer exists on `main`, catalog direct push still fails `GH006` |
+| Highest-value dependency closeout | #535 and #532 merged 2026-12-06; rebase this branch; #535 did not add the explicit FastAPI pins |
 | Highest-value substantive lane | R-002 calibration revalidation, then AEGIS-029/026; AEGIS-027 owner decision in parallel |
 
 ## Contents
@@ -187,7 +217,7 @@ that reservation (see §6.4).
 
 ---
 
-## 3. Live repository state (snapshot at handoff time)
+## 3. Live repository state (2026-12-05 snapshot)
 
 ### 3.1 Git
 
@@ -200,10 +230,11 @@ remote head: identical to HEAD (git ls-remote)
 working tree: clean at the start of Phase C; this handoff and its README index line are the only new changes
 ```
 
-`git rev-list --left-right --count origin/main...HEAD` reports `63 4891`; the clone does
-not expose a merge base (`git merge-base HEAD origin/main` prints nothing). Treat the
-branch as **divergent and unmerged**, not as a simple “ahead by 4” branch. The reliable
-change set is `git diff bf04f876..HEAD`:
+At the snapshot, `git rev-list --left-right --count origin/main...HEAD` reported `63 4891`
+and the clone exposed no merge base. On 2026-12-11 it reports `726 78` with merge base
+`c9bf2c4e`; `origin/main` is `53fae4c8`. Treat the branch as **divergent and unmerged**,
+not as a simple “ahead by 4” branch. The reliable snapshot change set is
+`git diff bf04f876..94fdcf6d`:
 
 ```
 docs/handoffs/WHOLE_REPO_HARDENING_CODEX_HANDOFF_20261204.md |  97 +-
@@ -229,18 +260,22 @@ All four commits carry the footer:
 Co-Authored-By: Codebuff <noreply@codebuff.com>
 ```
 
-### 3.3 Worktrees / PRs
+### 3.3 Worktrees / PRs (2026-12-05 snapshot)
+
+Current status: #532, #535 and #536 are all merged (2026-12-06); see the current-state
+block. The bullets below are the snapshot.
 
 - This worktree is a Freebuff worktree at
   `C:\Users\tripl\.freebuff\worktrees\ceb7f1b8\1491c9d42fc1618e038950cf687d2b15dc96843cb2ac1f40`.
 - The repo has a temporary worktree for PR #532 (`codebuff/otel-api-cap-20261204`) and
   PR #535 (`codebuff/requirements-otel-cap-20261204`); do not delete them without
   checking ownership.
-- PR #535: open, mergeable, head `4b6778e7`, base `main`. It caps `requirements.txt` and
-  `pyproject.toml` and adds `tests_engine/test_dependency_pins.py`.
-- PR #532: open, mergeable, head `bea906ee`; pyproject-only subset, superseded by #535.
-- PR #536: open, mergeable, head `b43c7f74`, base `fd9dd829`; adds the chunked `verify`
-  workflow and the `verify-receipt` job.
+- At the snapshot, PR #535 was open, mergeable, head `4b6778e7`, base `main`. It caps
+  `requirements.txt` and `pyproject.toml` and adds `tests_engine/test_dependency_pins.py`.
+- At the snapshot, PR #532 was open, mergeable, head `bea906ee`; pyproject-only subset,
+  superseded by #535.
+- At the snapshot, PR #536 was open, mergeable, head `b43c7f74`, base `fd9dd829`; adds the
+  chunked `verify` workflow and the `verify-receipt` job.
 - This branch has **no PR** (`gh pr list --head freebuff/icarus-reliability-audit-and-claim`
   is empty).
 
@@ -443,6 +478,7 @@ All four jobs: `engine`, `engine-windows`,
 | `47510012131` | 8204 | `94fdcf6d` | **success**, all four jobs; created 2026-12-05T10:33:47Z, updated 11:05:02Z |
 
 The intermediate run is the evidence that the 3.10 conditional line was necessary.
+These are hardening heads; the docs branch is not this matrix.
 
 ### 6.3 Python 3.10 exact-path replay
 
@@ -573,13 +609,20 @@ together.
 This is the most urgent **operational** finding from Phase B. It is independent of the
 dependency pair.
 
-### 8.1 State
+**Current status (2026-12-11):** #536 is merged; `main` now has `verify.yml` and a
+successful `verify-receipt` at `53fae4c8` (run `48868753993`). The blocker is no longer a
+missing producer. The catalog refresh still direct-pushes and fails `GH006` (run
+`48878022347`); provider collection succeeds at the same tip. The snapshot below explains
+how the chicken-and-egg arose.
+
+### 8.1 State (2026-12-05 snapshot)
 
 - `main` branch protection requires exactly `["verify-receipt"]`; `strict=false`, no PR
   reviews, `enforce_admins=false`. Verified with
   `gh api repos/reppiks490/Icarus/branches/main/protection`.
-- **No workflow on `main` produces `verify-receipt`.** There is no `verify.yml` in
-  `origin/main`; the file exists only on PR #536’s head.
+- **At the snapshot, no workflow on `main` produced `verify-receipt`.** There was no
+  `verify.yml` in `origin/main`; the file existed only on PR #536’s head. This is false
+  on current `main`; see the current-state block.
 - Three automated workflows commit locally and then push directly to `main`:
   - `.github/workflows/provider-exhaustive-collection.yml:107` (`git push origin HEAD:main`)
   - `.github/workflows/catalog-registry-refresh.yml:81` (`git push origin HEAD:main`)
@@ -612,9 +655,9 @@ protection evaluates the pushed commit, which has no check. Merging #536 gives P
 producer, but it cannot authorize a direct push that needs the check it is about to
 create. The check is also Ubuntu-only; it is not a Windows test-list replacement.
 
-### 8.3 PR #536
+### 8.3 PR #536 (merged 2026-12-06 as `ba002774`)
 
-- Open, `MERGEABLE`, `mergeStateStatus: CLEAN`, base `fd9dd829`, head `b43c7f74`.
+- At the snapshot: open, `MERGEABLE`, `mergeStateStatus: CLEAN`, base `fd9dd829`, head `b43c7f74`.
 - Adds `icarus_engine/verify.py` (stdlib, ~1.2k lines), `.github/workflows/verify.yml`
   (17 chunks + `verify-receipt`), `.github/workflows/verify-main-tip.yml`, CLI wiring,
   docs and 48 tests.
@@ -635,28 +678,29 @@ Pick one before re-enabling the gate:
    admin).
 4. **Move machine-generated data off `main`** (data branch/artifact; no direct push gate).
 
-Then land #536 for the PR producer. Re-enabling the check without (2), (3) or (4) will
-block direct pushes again.
+#536 merged on 2026-12-06 and supplies the PR producer. The catalog direct push still
+fails; (2), (3) or (4) is still needed for automated writers.
 
 ---
 
-## 9. Ranked next work (Phase B output; nothing started)
+## 9. Ranked next work (2026-12-05 ranking; see current state)
 
-**If you only do three things: 1, 2, 3.**
+**If you only do three things: 1, 3, 4.** Item 2 is already done.
 
 The full evidence-backed ranking. Effort is engineering effort, not calendar time.
 “Gate” is the authority/coordination prerequisite.
 
 ### Tier 0 — unblock now
 
-**1. Decide the `main` write policy.** See §8. The only item blocking scheduled
-provider/catalog persistence and threatening federation persistence. Gate: owner/admin decision.
+**1. Decide the `main` write policy.** See §8 and the current-state block. The producer
+now exists, but the catalog direct push still fails `GH006`; provider collection succeeds.
+This is the remaining automation-write question. Gate: owner/admin decision.
 - Effort: S (drop check) / M (PR flow) / S + security review (bypass) / M (data branch).
 
-**2. Land PR #535; close #532; then rebase this branch.** #535 caps both Icarus manifests
-and adds the declaration guard; it is open, green, mergeable. Gate: merge approval.
-Effort: S. Note the same-`bridge`-line conflict with this branch and the missing 3.10
-conditional.
+**2. Rebase this branch after #532/#535.** Done on 2026-12-06: #535 merged as `37b5711b`,
+#532 as `8045d0d6`; do not re-land them. #535 capped otel on both manifests but left
+`fastapi` unpinned in `pyproject.toml`; this branch still carries the explicit 3.10/3.11
+FastAPI pins and the 3.10 conditional. Gate: rebase/conflict resolution. Effort: S.
 
 ### Tier 1 — highest substantive value
 
@@ -752,19 +796,20 @@ not a new subsystem).
 
 ### 10.1 Dependency / packaging
 
-- `main`’s Vercel `requirements.txt` floats otel; no CI installs it.
-- `main`’s `pyproject.toml` is unpinned until #535 or this branch lands.
+- #535 capped otel in `main`’s Vercel `requirements.txt`; no CI installs it, so the cap is unguarded.
+- #535 capped otel in `main`’s `pyproject.toml`, but `fastapi` is still unpinned; this branch’s explicit FastAPI pins and 3.10 conditional are unmerged.
 - `Icarus-engine`’s `bridge` is unpinned.
 - The `<1.46` cap excludes the fixed 1.46.1; relaxing is a joint manifest+guard change.
 - FastAPI 0.165.2 postdates the green matrix; locally tested, not CI-tested.
-- #535 and this branch conflict on the same `bridge` line; #535 lacks the 3.10 conditional.
+- #535 is merged; this branch still conflicts on the `bridge` line and carries the 3.10 conditional that #535 lacks.
 - The local `.venv` is corrupt/partial.
 
 ### 10.2 CI / operations
 
-- `main` requires `verify-receipt` with no producer on main; provider/catalog writers
-  fail GH006, and the federation persist job is exposed on its next run.
-- Merging #536 alone does not fix direct pushes; choose a write policy first.
+- On current `main`, `verify-receipt` has a producer and passed at `53fae4c8`; the catalog
+  refresh still fails `GH006` on its direct push. Provider collection succeeds; federation
+  gate pending. The snapshot’s “no producer” claim is historical.
+- #536 is merged; it did not fix the catalog direct push. Choose a write policy for the remaining automated writer.
 - The 3.10 job never issues an instrumented request.
 - H1: `test.yml` reserved; Windows list omits `test_data_vintage.py` and eight other new
   files.
@@ -834,8 +879,9 @@ python -c "import json;d=json.load(open('.icarus_loop/state.json'));print(d['exe
 
 Run this on the hardening branch, not on the docs-only handoff branch; the handoff branch
 adds only this file and the README index line. Expected: HEAD `94fdcf6d…`, remote head
-identical, clean tree, four-file diff vs base, both flags `False`. If HEAD or the remote
-differs, re-read the new commits; do not assume this document is still current.
+identical, clean tree, four-file diff vs base, both flags `False`. If `origin/main` is not
+`fd9dd829`, that is expected after 2026-12-05; read the current-state block. If HEAD or the
+remote differs, re-read the new commits; do not assume this document is still current.
 
 ### 12.2 Choose a lane and claim it
 
@@ -850,10 +896,10 @@ differs, re-read the new commits; do not assume this document is still current.
 
 **If the owner asks for the dependency closeout:**
 
-1. Review #535; if acceptable, land it (merge authorization required) and close #532 as
-   superseded.
-2. Rebase this hardening branch on the new main; resolve the `bridge` line conflict by
-   keeping the 3.10 conditional and the shared `<1.46` cap.
+1. #535 and #532 are already merged (2026-12-06); do not re-land them. Rebase this
+   hardening branch on current `main` (`53fae4c8` at this writing).
+2. Resolve the `bridge` line conflict by keeping the 3.10 conditional and the shared
+   `<1.46` cap; #535 left `fastapi` unpinned.
 3. Re-run the full matrix and the 3.10 local replay. Do not merge this branch unless the
    owner asks.
 
@@ -861,8 +907,9 @@ differs, re-read the new commits; do not assume this document is still current.
 
 1. Choose one of the four options in §8.4. Do not silently drop branch protection.
 2. If converting writers to PRs, claim each workflow path and preserve its existing
-   evidence/authority semantics.
-3. Land #536 for the PR producer; verify `verify-receipt` on a subsequent main push.
+   evidence/authority semantics. The catalog refresh is the writer still failing GH006.
+3. #536 is merged; `verify-receipt` already passed on `main` at `53fae4c8` (run
+   `48868753993`). Verify the next automated push, not the producer.
 
 **If the owner asks for research integrity:**
 
@@ -999,17 +1046,18 @@ gh api repos/reppiks490/Icarus/branches/main/protection
 
 ## 14. Verified vs attempted vs proposed
 
-### 14.1 Verified
+### 14.1 Verified (2026-12-05 snapshot)
 
 - The 1.46.0 `TypeError` and the 1.46.1 restoration; the exact traceback and call path.
 - The pin resolves on real 3.10 and 3.11; all four CI jobs green on three heads.
 - Mobile checks and both Expo exports pass locally; the mobile CI job passes.
 - HEAD install paths: only the `bridge` extra carries FastAPI; base/dev/launchers/
   `alpaca-py` do not.
-- `main`’s Vercel manifest is independent and floats otel; today it resolves 1.46.1.
-- `main`’s `pyproject` is unpinned; Engine’s `bridge` is unpinned and has no CI bridge
-  coverage.
-- PR #535/#536 statuses, branch protection, and the GH006 failures.
+- At the snapshot, `main`’s Vercel manifest floated otel; #535 later capped it below 1.46.
+- At the snapshot, `main`’s `pyproject` was unpinned; #535 later capped otel but left
+  `fastapi` unpinned. Engine’s `bridge` is unpinned and has no CI bridge coverage.
+- PR #535/#536 statuses at the snapshot; #532/#535/#536 are merged as of 2026-12-06.
+  Branch protection and the GH006 failures.
 - Authority flags are false; the branch is unmerged; the reserved-path diff is empty.
 - `vintage_as_of()` has only CLI/test consumers; `as_of()` ignores `recorded_at`.
 - R-002/AEGIS statuses and the registry’s execution order.
@@ -1029,7 +1077,6 @@ gh api repos/reppiks490/Icarus/branches/main/protection
 - Provider authentication/entitlement/freshness beyond the recorded health/manifest.
 - A200 canonical identity/entitlement; qualification remains 0/200.
 - Physical phone pairing; MFFU account/platform readiness.
-- Whether #536 merges cleanly after other PRs; it is currently CLEAN at `b43c7f74`.
 
 ### 14.4 Proposed only (no implementation)
 
@@ -1041,9 +1088,9 @@ gh api repos/reppiks490/Icarus/branches/main/protection
 
 ## 15. Commit and run ledger
 
-The docs-only branch `freebuff/chatgpt-handoff-20261205` adds one commit containing this
-file and the README index line; it is not part of the hardening code state and is not
-listed below.
+The docs-only branch `freebuff/chatgpt-handoff-20261205` contains this file and the README
+index line; it is not part of the hardening code state and is not listed below. The
+publication commit is `b3d859db`; the 2026-12-11 current-state update is a follow-up.
 
 ### 15.1 Commits
 
@@ -1067,14 +1114,18 @@ bf04f876 docs: record the pushed whole-repo hardening head   <- base
 | `47546163149` | `fd9dd829` (main) | failure: GH006 `verify-receipt` (provider collection) |
 | `47526314661` | `fd9dd829` (main) | failure: GH006 `verify-receipt` (catalog refresh) |
 | `47495605263` | `main` | federation persist success at 07:45Z (before the requirement bit) |
+| `48868753993` | `53fae4c8` (main) | verify success; `verify-receipt` success at 20:32Z |
+| `48872509183` | `53fae4c8` (main) | provider-exhaustive-collection success at 20:47Z |
+| `48878022347` | `53fae4c8` (main) | catalog-registry-refresh failure: GH006 at 21:19Z |
+| `48877015188` | `53fae4c8` (main) | federation-gate-clock pending at 21:13Z |
 
 ### 15.3 PR ledger
 
 | PR | Head | State | Notes |
 |---|---|---|---|
-| #535 | `4b6778e7` | open, mergeable, green | caps both manifests + `test_dependency_pins.py`; close #532 after |
-| #532 | `bea906ee` | open, mergeable | pyproject-only subset; superseded |
-| #536 | `b43c7f74` | open, mergeable, CLEAN | verify workflow + `verify-receipt`; Ubuntu-only; does not fix direct pushes |
+| #535 | `4b6778e7` | merged 2026-12-06T17:44:14Z | merge `37b5711b`; caps otel on both manifests; no explicit FastAPI pin |
+| #532 | `bea906ee` | merged 2026-12-06T17:44:06Z | merge `8045d0d6`; pyproject-only subset |
+| #536 | `b43c7f74` | merged 2026-12-06T17:42:41Z | merge `ba002774`; verify workflow + `verify-receipt`; Ubuntu-only |
 | — | this branch | no PR | leave unmerged unless asked |
 
 ---
@@ -1083,15 +1134,18 @@ bf04f876 docs: record the pushed whole-repo hardening head   <- base
 
 Prepared on 2026-12-05 from live repository state, `origin/main`, the GitHub API,
 PyPI JSON, pip dry-run reports, runtime `TestClient` checks, and the coordination/control-
-plane records. The underlying Phase A and Phase B work were each independently audited
-three times; this handoff is a new document prepared from that evidence and was
-independently reviewed in three adversarial passes, with corrections applied. It is a
-handoff, not a release verdict; a recorded fix is not re-proven merely by appearing here.
+plane records. The 2026-12-11 current-state overlay was checked against `origin/main`,
+the merged PRs, and Actions runs. The underlying Phase A and Phase B work were each
+independently audited three times; this handoff is a new document prepared from that
+evidence and was independently reviewed in three adversarial passes, with corrections
+applied. It is a handoff, not a release verdict; a recorded fix is not re-proven merely by
+appearing here.
 
 **Delivery status:** this file and its `docs/handoffs/README.md` index line are committed
 on the docs-only branch `freebuff/chatgpt-handoff-20261205` and pushed to `origin`; the
-hardening branch described above remains at `94fdcf6d` and is not merged. The file is not
-on `main`. The final chat message gives the GitHub view, raw-download and commit links.
+branch also carries the 2026-12-11 current-state follow-up. The hardening branch described
+above remains at `94fdcf6d` and is not merged. The file is not on `main`. The final chat
+message gives the GitHub view, raw-download and commit links.
 The `@Superpowers` tag was interpreted as a request for a repo-style handoff; this tree
 has no dedicated handoff template under `.superpowers/` or `docs/superpowers/`, so this
 follows the `docs/handoffs/` convention.
