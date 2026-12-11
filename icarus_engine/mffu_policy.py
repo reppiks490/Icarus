@@ -91,6 +91,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     if stage not in {"Evaluation", "Sim Funded"}:
         return _blocked("UNSUPPORTED_OR_LEGACY_STAGE_REQUIRES_DATED_AGREEMENT")
     if program == "Pro 50K One Day":
+        if type(size) is not int or size != 50000:
+            return _blocked("PRO_ONE_DAY_SIZE_MUST_BE_50000")
         program, size = "Pro", 50000
         if stage != "Evaluation":
             return _blocked("PRO_ONE_DAY_VARIANT_IS_EVALUATION_ONLY")
@@ -135,11 +137,15 @@ def resolve_mffu_program(profile: dict | None) -> dict:
             ],
             "resolution": "Exact dated account agreement or written MFFU clarification required; do not apply either claim.",
         })
+        builder_default_variants = ("Default MLL", "Default / no add-on")
         if size == 50000:
+            variant_required = True
             if variant == "Alternate MLL add-on: exact agreement required":
                 mll = 1500
-            elif variant not in {"Default MLL", "Default / no add-on"}:
+            elif variant not in builder_default_variants:
                 return _blocked("BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
+        elif variant not in (None, "", "Default MLL", "Default / no add-on"):
+            return _blocked("BUILDER_MLL_VARIANT_UNSUPPORTED_FOR_SIZE")
         consistency = 50 if stage == "Sim Funded" else None
         min_days = 1
         scaling = "PUBLIC_MAXIMUM"

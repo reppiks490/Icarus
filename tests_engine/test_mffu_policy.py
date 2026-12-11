@@ -4,7 +4,7 @@ from pathlib import Path
 from icarus_engine.mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 
 
-def profile(program="Builder", stage="Evaluation", size=50000, variant="Default MLL"):
+def profile(program: str = "Builder", stage: str = "Evaluation", size: object = 50000, variant: object = "Default MLL") -> dict:
     return {"program": program, "stage": stage, "size_usd": size, "variant": variant}
 
 
@@ -79,6 +79,64 @@ def test_pro_evaluation_and_one_day_variant_are_distinct():
     assert one_day["limits"]["profit_target_usd"] == 4000
     assert one_day["limits"]["consistency_percent"] is None
     assert one_day["limits"]["minimum_trading_days"] == 1
+
+
+def test_pro_one_day_requires_explicit_50k_size():
+    for size in (None, 25000, 100000):
+        result = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", size, "One Day"))
+        assert result["limits"] is None
+        assert "PRO_ONE_DAY_SIZE_MUST_BE_50000" in result["blockers"]
+        assert result["new_intents_blocked"] is True
+        assert result["execution_authorized"] is False
+
+    valid = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", 50000, "One Day"))
+    assert valid["limits"]["size_usd"] == 50000
+    assert valid["limits"]["profit_target_usd"] == 4000
+    assert valid["limits"]["minimum_trading_days"] == 1
+
+
+def test_builder_mll_variants_must_match_selected_size():
+    for size in (25000, 100000, 150000):
+        for variant in (
+            "Alternate MLL add-on: exact agreement required",
+            "Unknown MLL option",
+        ):
+            result = resolve_mffu_program(profile(size=size, variant=variant))
+            assert result["limits"] is None
+            assert "BUILDER_MLL_VARIANT_UNSUPPORTED_FOR_SIZE" in result["blockers"]
+            assert result["execution_authorized"] is False
+
+    for variant in (None, "", "Default MLL"):
+        result = resolve_mffu_program(profile(size=25000, variant=variant))
+        assert result["limits"]["max_loss_usd"] == 1000
+        assert result["execution_authorized"] is False
+
+    for variant in (None, "", "Unknown MLL option"):
+        result = resolve_mffu_program(profile(size=50000, variant=variant))
+        assert result["limits"] is None
+        assert "BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+        assert result["execution_authorized"] is False
+
+
+def test_builder_malformed_json_variants_fail_closed_in_resolver_and_preflight():
+    account = {"received_at": 1000, "daily_realized_pnl": 0, "high_water_equity": 50000, "available_margin": 50000}
+    intent = {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1}
+    for size in (25000, 50000, 100000, 150000):
+        blocker = (
+            "BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT"
+            if size == 50000 else "BUILDER_MLL_VARIANT_UNSUPPORTED_FOR_SIZE"
+        )
+        for variant in ([], {}):
+            result = resolve_mffu_program(profile(size=size, variant=variant))
+            assert result["limits"] is None
+            assert blocker in result["blockers"]
+            assert result["execution_authorized"] is False
+
+            preflight = evaluate_mffu_intent(
+                profile(size=size, variant=variant), account, intent, now=1001
+            )
+            assert blocker in preflight["blockers"]
+            assert preflight["execution_authorized"] is False
 
 
 def test_signature_is_not_routed_through_ninjatrader():
