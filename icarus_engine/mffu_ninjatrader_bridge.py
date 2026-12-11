@@ -82,6 +82,30 @@ class MffuBridge:
     def _account_session(profile):
         return json.dumps([profile["connection_id"], profile["account_name"]], separators=(",", ":"))
 
+    def _commit_simulation_strategy_event(self, request):
+        """Durably mirror one correlated Simulation execution with retry-safe identity.
+
+        This records an execution event, not a complete account position baseline
+        or a P&L projection. The stable event identity makes a callback retry safe
+        if the event row commits but the separate reconciliation receipt does not.
+        """
+        required = {"idempotency_key", "fact_sha256", "event_id", "intent", "command_id", "fact"}
+        if not isinstance(request, dict) or set(request) != required or self._journal is None:
+            return {"committed": False}
+        key, digest, event_id = request["idempotency_key"], request["fact_sha256"], request["event_id"]
+        if not all(isinstance(value, str) and value for value in (key, digest, event_id)):
+            return {"committed": False}
+        account_session = request["intent"].get("account_session") if isinstance(request["intent"], dict) else None
+        if not isinstance(account_session, str) or not account_session:
+            return {"committed": False}
+        payload = {"idempotency_key": key, "fact_sha256": digest,
+                   "command_id": request["command_id"], "intent": request["intent"],
+                   "fact": request["fact"]}
+        status = self._journal.record_observation(
+            account_session, "simulation_strategy_execution", event_id, payload,
+        )
+        return {"committed": status != "CONFLICT", "idempotency_key": key, "fact_sha256": digest}
+
     @staticmethod
     def _label(value, maximum=128):
         if not isinstance(value, str) or not value.strip() or len(value) > maximum or any(ord(c) < 32 for c in value):
@@ -670,6 +694,7 @@ class MffuBridge:
                             observed = self._simulation_route.reconcile_by_command(
                                 session_key, command_id, event_id,
                                 {**fact_fields, "account_session": session_key},
+                                ledger_sink=self._commit_simulation_strategy_event,
                             )
                         except (ValueError, TypeError):
                             self._lifecycle_projection_issues.add("SIMULATION_ROUTE_CALLBACK_MISMATCH")
@@ -681,7 +706,12 @@ class MffuBridge:
                         fact = observed
                         route_reconciliation = {
                             "status": observed["reconciliation_state"],
-                            "ledger_reconciled": False, "baseline_reconciled": False,
+                            # This bridge journal stores an immutable correlated
+                            # execution event. It does not update strategy
+                            # positions/P&L, so full ledger reconciliation stays false.
+                            "strategy_ledger_event_committed": observed["strategy_ledger_event_committed"],
+                            "ledger_reconciled": False,
+                            "baseline_reconciled": False,
                         }
                     else:
                         fact = self._journal.record_broker_fact(session_key, event_id, **fact_fields)
@@ -711,9 +741,18 @@ class MffuBridge:
                             "durable_execution_projection": durable_execution_projection,
                             "simulation_route_reconciliation": route_reconciliation,
                             "execution_authorized": False, "ledger_reconciled": False}
+                if receipt == "DUPLICATE" and fact["status"] == "DUPLICATE":
+                    return {"accepted": False, "duplicate": True,
+                            "reason": "DUPLICATE_ACCOUNT_EVENT",
+                            "durable_execution_projection": durable_execution_projection,
+                            "simulation_route_reconciliation": route_reconciliation,
+                            "baseline_reconciled": False,
+                            "execution_authorized": False, "ledger_reconciled": False}
             if readback_duplicate:
                 return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT",
                         "durable_execution_projection": durable_execution_projection,
+                        "simulation_route_reconciliation": route_reconciliation,
+                        "baseline_reconciled": False,
                         "execution_authorized": False, "ledger_reconciled": False}
             if event_id in self._seen_account_event_ids:
                 if self._account_event_fingerprints.get(event_id) != fingerprint:

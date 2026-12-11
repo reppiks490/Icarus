@@ -1350,7 +1350,10 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
                           command_id=command_id, name_tag="ICARUS-CMD-" + command_id, order_type="Market")
     observed = bridge.ingest_event(token, event)
     assert observed["simulation_route_reconciliation"]["status"] == "EXECUTION_OBSERVED"
+    assert observed["simulation_route_reconciliation"]["strategy_ledger_event_committed"] is True
+    assert observed["simulation_route_reconciliation"]["ledger_reconciled"] is False
     assert observed["ledger_reconciled"] is False
+    assert observed["simulation_route_reconciliation"]["baseline_reconciled"] is False
     bridge.close()
 
     # Production-default constructor has no enabled route or admission provider.
@@ -1359,8 +1362,63 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
     retry = recovered.ingest_event(token, event)
     assert retry["duplicate"] is True
     assert retry["simulation_route_reconciliation"]["status"] == "EXECUTION_OBSERVED"
+    assert retry["simulation_route_reconciliation"]["strategy_ledger_event_committed"] is True
     assert retry["ledger_reconciled"] is False
     assert recovered.commands(token)["commands"] == []
+    recovered.close()
+
+
+def test_callback_retries_strategy_ledger_commit_after_receipt_write_failure(tmp_path, monkeypatch):
+    def admission(request):
+        return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
+            "admitted": True, "qualification_revision": "fixture", "preflight_id": "fixture-check",
+        }
+
+    bridge, token = _candidate_bridge(tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"},
+                                     simulation_route_enabled=True, simulation_admission=admission)
+    bridge.observe_intent(strategy_intent())
+    command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
+    session = bridge._account_session(config())
+    bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
+    event = account_event("EXECUTION_UPDATE", schema_version="icarus.mffu-ninjatrader-event/2",
+                          command_id=command_id, name_tag="ICARUS-CMD-" + command_id, order_type="Market")
+    original_record = bridge._journal.record_observation
+    failed = {"once": False}
+
+    def fail_receipt_once(account_session, kind, external_id, payload):
+        if kind == "simulation_ledger_commit" and not failed["once"]:
+            failed["once"] = True
+            raise OSError("simulated post-ledger receipt failure")
+        return original_record(account_session, kind, external_id, payload)
+
+    monkeypatch.setattr(bridge._journal, "record_observation", fail_receipt_once)
+    first = bridge.ingest_event(token, event)
+    assert first["ledger_reconciled"] is False
+    assert first["reason"] == "DURABLE_BROKER_EVENT_JOURNAL_FAILURE"
+    bridge.close()
+
+    # Reconstruct the bridge from the durable journal before retrying the same callback.
+    recovered, token = _candidate_bridge(
+        tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"},
+        simulation_route_enabled=True, simulation_admission=admission,
+    )
+    retry = recovered.ingest_event(token, event)
+    assert retry["duplicate"] is True
+    assert retry["ledger_reconciled"] is False
+    assert retry["simulation_route_reconciliation"]["strategy_ledger_event_committed"] is True
+    assert retry["simulation_route_reconciliation"]["ledger_reconciled"] is False
+    assert retry["simulation_route_reconciliation"]["baseline_reconciled"] is False
+    account_key = recovered._journal._account_key(session)
+    rows = recovered._journal._db.execute(
+        "SELECT COUNT(*) FROM mffu_observations WHERE account_session=? AND kind='simulation_strategy_execution'",
+        (account_key,),
+    ).fetchone()
+    assert rows[0] == 1
+    commits = recovered._journal._db.execute(
+        "SELECT COUNT(*) FROM mffu_observations WHERE account_session=? AND kind='simulation_ledger_commit'",
+        (account_key,),
+    ).fetchone()
+    assert commits[0] == 1
     recovered.close()
 
 
