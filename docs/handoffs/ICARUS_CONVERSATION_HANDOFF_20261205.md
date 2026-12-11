@@ -253,12 +253,13 @@ work.
 | Repository | `reppiks490/Icarus` |
 | Engine repository | `reppiks490/Icarus-engine` - not modified in this slice; no branch/HEAD state captured |
 | Remote | `https://github.com/reppiks490/Icarus.git` |
-| Branch | `freebuff/icarus-data-readiness-audit` |
+| Code branch | `freebuff/icarus-data-readiness-audit` |
+| Handoff branch | `handoff/icarus-conversation-20261205` - documentation only; contains this file; no PR |
 | Base for this slice | `76cbd4fe` (`Harden authority ingress and the execution journal`) |
 | Earlier base for the authority/journal slice | `9ad65b94` (`Publish the evidence-complete Codex export`) |
 | HEAD | `2b4b19b0` |
 | Remote branch | `origin/freebuff/icarus-data-readiness-audit` == HEAD |
-| Working tree | clean before this handoff file; the new file is untracked |
+| Working tree | clean on the handoff branch; before the doc commit, the code branch had only this untracked file |
 | PR | none (`gh pr list --head ... --state all` returns `[]`) |
 | Merge | not performed |
 | Commits in slice | 17 from `76cbd4fe` to HEAD |
@@ -1005,11 +1006,12 @@ mirror if another session cannot read this workspace.
 
 Canonical state is section 3.1; this section records only the discipline.
 
-- Branch pushed to `origin`; remote == local HEAD.
-- No pull request; `gh pr list --head ... --state all` returns `[]`.
+- Code branch pushed to `origin`; remote == local HEAD.
+- No pull request for either branch; `gh pr list --head ... --state all` returns
+  `[]`.
 - No merge.
-- Working tree clean before this document was written; the new handoff file is
-  untracked (see 3.1).
+- The code-branch working tree was clean before this document was written. The
+  handoff branch is clean with the document committed (see 3.1).
 - `execution_authorized` and `production_decision_authorized` remain false in
   every result and record.
 
@@ -1261,11 +1263,13 @@ gh pr list --head freebuff/icarus-data-readiness-audit --state all
 
 Expected:
 
-- branch `freebuff/icarus-data-readiness-audit`;
-- HEAD `2b4b19b0`;
-- remote equal;
-- clean tree (except this new handoff file, if it is still uncommitted);
-- no PR;
+- on the code branch, branch `freebuff/icarus-data-readiness-audit` and HEAD
+  `2b4b19b0`;
+- on the handoff branch, HEAD is the doc commit and the tree is clean;
+- remote equal for the code branch;
+- the code-branch tree was clean before this file; the handoff branch has the
+  file committed;
+- no PR for either branch;
 - latest CI run has engine/Windows green and mobile red.
 
 ### 12.3 Choose one workstream
@@ -1417,8 +1421,8 @@ itself is untouched.
 - Focused tests, compileall, AST 31/31, lock-teeth measurement.
 - Whole-suite run with one isolated browser failure.
 - Stopping point and local bus records.
-- Branch state as in 3.1: pushed, remote == HEAD, no PR, unmerged; clean before
-  this handoff file, which is untracked.
+- Code branch as in 3.1: pushed, remote == HEAD, no PR, unmerged; clean before
+  this file. The handoff branch is a separate doc-only branch, clean, no PR.
 - CI run `47510472073` as in section 7: engine Ubuntu, engine Windows and
   Python 3.10 green; mobile red on Expo drift.
 - Stale reservation evidence and PR #523 overlap analysis.
@@ -1515,7 +1519,9 @@ merge:  none
 
 17 commits since `76cbd4fe`, listed in section 5.6. The earlier
 authority/journal slice base is `9ad65b94`; its stopping point is
-`docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261204.md`.
+`docs/handoffs/ICARUS_CODEX_STOPPING_POINT_20261204.md`. The handoff document
+is committed on the separate doc-only branch `handoff/icarus-conversation-20261205`;
+it does not change the code HEAD above.
 
 ## Appendix B - test names added for the lock/guard slice
 
