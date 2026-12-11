@@ -3,19 +3,12 @@ name: External quantitative research staging contract
 on:
   pull_request:
     paths:
-      - "icarus_engine/external_research.py"
-      - "tests_engine/test_external_research.py"
-      - "icarus_engine/external_research_verify.py"
-      - "icarus_engine/external_qlib_prepare.py"
-      - "icarus_engine/external_qlib_verify.py"
-      - "icarus_engine/external_rd_agent_preflight.py"
-      - "icarus_engine/external_hft_stage.py"
-      - "tests_engine/test_external_research_verify.py"
-      - "tests_engine/test_external_qlib_prepare.py"
-      - "tests_engine/test_external_qlib_verify.py"
-      - "tests_engine/test_external_rd_agent_preflight.py"
-      - "tests_engine/test_external_hft_stage.py"
+      - "icarus_engine/external_*.py"
+      - "tests_engine/test_external_*.py"
+      - "tools/verify_external_qlib_native_acceptance.py"
+      - "tools/rehearse_external_qlib_workspace.py"
       - "docs/integrations/EXTERNAL_QUANT_FABRIC.md"
+      - "docs/integrations/EXTERNAL_QLIB_NATIVE*.md"
       - ".github/workflows/external-quant-contract.yml"
   workflow_dispatch:
 
@@ -36,9 +29,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install declared core dependencies and the Python test runner
+        run: python -m pip install --editable ".[dev]"
       - name: Check source syntax
         run: python -m py_compile icarus_engine/external_research.py icarus_engine/external_research_verify.py icarus_engine/external_qlib_prepare.py icarus_engine/external_qlib_verify.py icarus_engine/external_rd_agent_preflight.py icarus_engine/external_hft_stage.py tests_engine/test_external_research.py tests_engine/test_external_research_verify.py tests_engine/test_external_qlib_prepare.py tests_engine/test_external_qlib_verify.py tests_engine/test_external_rd_agent_preflight.py tests_engine/test_external_hft_stage.py
-      - name: Test isolated offline, standard-library-only contracts
-        run: python -m unittest discover -s tests_engine -p "test_external_*.py" -v
+      - name: Test every isolated offline external contract
+        run: python -m pytest tests_engine/test_external_*.py -q
       - name: Verify metadata-only probe does not require providers
         run: python -m icarus_engine.external_research probe

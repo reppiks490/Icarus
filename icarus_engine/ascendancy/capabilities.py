@@ -11,6 +11,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from ..external_qlib_evidence import configured_qlib_evidence
+
 SCHEMA_VERSION = "icarus-ascendancy-capabilities-v1"
 _ROOT = Path(__file__).resolve().parent
 
@@ -59,6 +61,7 @@ def capability_snapshot() -> dict[str, Any]:
         "blocked_count": blocked,
         "unprobed_count": unprobed,
         "providers": rows,
+        "external_research": {"qlib": configured_qlib_evidence()},
         "execution_authorized": False,
         "production_decision_authorized": False,
     }

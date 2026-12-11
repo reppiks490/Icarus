@@ -1,0 +1,287 @@
+name: Native Qlib execution and independent ICARUS acceptance
+
+on:
+  pull_request:
+    paths:
+      - "icarus_engine/external_qlib_*.py"
+      - "icarus_engine/external_research.py"
+      - "icarus_engine/external_research_verify.py"
+      - "icarus_engine/ascendancy/capabilities.py"
+      - "icarus_engine/ascendancy-ui.js"
+      - "tests_engine/test_external_qlib*"
+      - "tests_engine/test_ascendancy_capabilities*"
+      - "tools/verify_external_qlib_native_acceptance.py"
+      - "tools/rehearse_external_qlib_workspace.py"
+      - "docs/integrations/EXTERNAL_QLIB_NATIVE*.md"
+      - ".github/workflows/external-qlib-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "icarus_engine/external_qlib_*.py"
+      - "icarus_engine/external_research.py"
+      - "icarus_engine/external_research_verify.py"
+      - "icarus_engine/ascendancy/capabilities.py"
+      - "icarus_engine/ascendancy-ui.js"
+      - "tests_engine/test_external_qlib*"
+      - "tests_engine/test_ascendancy_capabilities*"
+      - "tools/verify_external_qlib_native_acceptance.py"
+      - "tools/rehearse_external_qlib_workspace.py"
+      - "docs/integrations/EXTERNAL_QLIB_NATIVE*.md"
+      - ".github/workflows/external-qlib-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-qlib-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ICARUS_SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+  QLIB_SOURCE_REVISION: da920b7f954f48ab1bb64117c976710de198373e
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  PYTHONHASHSEED: "0"
+  TZ: UTC
+
+jobs:
+  native:
+    name: Real pinned Qlib dump, queries, fit and predict
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      source_revision: ${{ steps.bind.outputs.source_revision }}
+      receipt_sha256: ${{ steps.bind.outputs.receipt_sha256 }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - name: Check out the exact ICARUS source revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.ICARUS_SOURCE_REVISION }}
+          persist-credentials: false
+      - name: Check out immutable upstream Qlib source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: microsoft/qlib
+          ref: ${{ env.QLIB_SOURCE_REVISION }}
+          path: .native-deps/qlib
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Install declared core dependencies and the Python test runner
+        run: python -m pip install --editable ".[dev]"
+      - name: Run all offline Qlib contract and numerical refusal tests
+        run: python -m pytest tests_engine/test_external_qlib_*.py -q
+      - name: Run the shipped ASCENDANCY Qlib controller tests
+        run: node --test tests_engine/test_external_qlib_ui.cjs
+      - name: Install the pinned editable upstream package
+        run: python -m pip install --report "$RUNNER_TEMP/qlib-install.json" --editable .native-deps/qlib
+      - name: Execute actual upstream APIs on the isolated synthetic fixture
+        run: >-
+          python -m icarus_engine.external_qlib_native
+          --qlib-source "$GITHUB_WORKSPACE/.native-deps/qlib"
+          --producer-revision "$ICARUS_SOURCE_REVISION"
+          --output "$RUNNER_TEMP/native-qlib-output"
+      - name: Bind receipt bytes to the independently selected source
+        id: bind
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if revision != os.environ["ICARUS_SOURCE_REVISION"]:
+              raise SystemExit("ICARUS checkout does not match the requested revision")
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "native-qlib-output/native_receipt.json"
+          raw = path.read_bytes()
+          receipt = json.loads(raw)
+          if receipt.get("status") != "PASS" or receipt.get("producer_revision") != revision:
+              raise SystemExit("Native execution did not publish a passing source-bound receipt")
+          if receipt.get("qlib_revision") != os.environ["QLIB_SOURCE_REVISION"]:
+              raise SystemExit("Upstream revision mismatch")
+          digest = hashlib.sha256(raw).hexdigest()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"source_revision={revision}\nreceipt_sha256={digest}\n")
+          PY
+      - name: Retain the immutable native execution artifact
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qlib-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-qlib-output/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
+  independent-acceptance:
+    name: Independent bytes, numerical results and rendered native workspace
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_RECEIPT_SHA256: ${{ needs.native.outputs.receipt_sha256 }}
+      EXPECTED_SOURCE_REVISION: ${{ needs.native.outputs.source_revision }}
+      SOURCE_ARTIFACT_ID: ${{ needs.native.outputs.artifact_id }}
+      SOURCE_ARTIFACT_DIGEST: ${{ needs.native.outputs.artifact_digest }}
+    steps:
+      - name: Check out the same exact ICARUS consumer revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.ICARUS_SOURCE_REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Install only the declared ICARUS core dependencies
+        run: python -m pip install --editable .
+      - name: Install the pinned browser test driver
+        run: python -m pip install "playwright==1.62.0"
+      - name: Install the matching Chromium browser
+        run: python -m playwright install --with-deps chromium
+      - name: Download only the producer's immutable artifact ID
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.native.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/native-qlib-consumer
+      - name: Recheck complete artifact, synthetic results, and ICARUS projection
+        run: >-
+          python -m tools.verify_external_qlib_native_acceptance
+          --root "$RUNNER_TEMP/native-qlib-consumer"
+          --receipt-sha256 "$EXPECTED_RECEIPT_SHA256"
+          --producer-revision "$EXPECTED_SOURCE_REVISION"
+          --qlib-revision "$QLIB_SOURCE_REVISION"
+          --project-native
+          --adversarial-checks
+          --out "$RUNNER_TEMP/qlib-independent-acceptance.json"
+      - name: Exercise the authenticated HTTP workspace and shipped dashboard
+        run: >-
+          python -m tools.rehearse_external_qlib_workspace
+          --artifact-root "$RUNNER_TEMP/native-qlib-consumer"
+          --expected-receipt-sha256 "$EXPECTED_RECEIPT_SHA256"
+          --producer-revision "$EXPECTED_SOURCE_REVISION"
+          --output "$RUNNER_TEMP/qlib-workspace-rehearsal"
+          --browser
+      - name: Record transport identity and the bounded acceptance result
+        run: |
+          python - <<'PY'
+          import hashlib, json, math, os, pathlib, re, subprocess
+          revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if revision != os.environ["EXPECTED_SOURCE_REVISION"] or revision != os.environ["ICARUS_SOURCE_REVISION"]:
+              raise SystemExit("Independent consumer checkout differs from the producer")
+          artifact_id = os.environ["SOURCE_ARTIFACT_ID"]
+          artifact_digest = os.environ["SOURCE_ARTIFACT_DIGEST"].removeprefix("sha256:")
+          if re.fullmatch(r"[0-9]+", artifact_id) is None or re.fullmatch(r"[0-9a-f]{64}", artifact_digest) is None:
+              raise SystemExit("Producer artifact identity was not supplied")
+          temporary = pathlib.Path(os.environ["RUNNER_TEMP"])
+          acceptance = json.loads((temporary / "qlib-independent-acceptance.json").read_text())
+          if acceptance.get("status") != "PASS" or acceptance.get("native_capability_projection_verified") is not True:
+              raise SystemExit("Native consumer acceptance was not completed")
+          if (acceptance.get("consumer_source_revision") != revision
+                  or acceptance.get("consumer_tracked_tree_clean") is not True
+                  or acceptance.get("consumer_source_bound_to_revision") is not True):
+              raise SystemExit("Consumer source is not bound to the clean tested commit")
+          workspace = json.loads((temporary / "qlib-workspace-rehearsal/workspace_rehearsal.json").read_text())
+          if workspace.get("status") != "PASS":
+              raise SystemExit("Real native HTTP workspace acceptance was not completed")
+          if (workspace.get("consumer_source_revision") != revision
+                  or workspace.get("consumer_tracked_tree_clean") is not True
+                  or workspace.get("consumer_source_bound_to_revision") is not True):
+              raise SystemExit("HTTP workspace source is not bound to the clean tested commit")
+          browser = workspace.get("browser", {})
+          views = browser.get("views", [])
+          if (browser.get("executed") is not True or type(views) is not list or len(views) != 2
+                  or any(type(view) is not dict or type(view.get("viewport_width")) is not int for view in views)
+                  or {view["viewport_width"] for view in views} != {1280, 390}):
+              raise SystemExit("Both rendered native workspace widths were not verified")
+          target_ids = ["title", "receipt_status", "dataset", "native_execution", "structural_parity",
+                        "model_approval", "producer_source", "qlib_source", "limitations"]
+          for view in views:
+              width = view["viewport_width"]
+              if (view.get("visible") is not True or view.get("panel_fits_viewport") is not True
+                      or type(view.get("viewport_height")) is not int or view["viewport_height"] != 900
+                      or type(view.get("tile_columns")) is not int
+                      or view["tile_columns"] != (1 if width == 390 else 4)):
+                  raise SystemExit("Native workspace viewport or responsive tile proof is incomplete")
+              targets = view.get("scroll_targets")
+              if (type(targets) is not list or len(targets) != len(target_ids)
+                      or any(type(target) is not dict for target in targets)
+                      or [target.get("id") for target in targets] != target_ids
+                      or any(target.get("fully_in_viewport") is not True or target.get("unobscured") is not True
+                             for target in targets)):
+                  raise SystemExit("Meaningful workspace content was not verified unobscured at the actual viewport")
+              for target in targets:
+                  bounds = target.get("bounds", {})
+                  values = [bounds.get(key) for key in ("x", "y", "width", "height")] + [target.get("header_bottom")]
+                  if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+                      raise SystemExit("Native workspace target geometry is missing or invalid")
+                  x, y, target_width, target_height, header_bottom = values
+                  if (target_width <= 0 or target_height <= 0 or header_bottom < 0
+                          or x < 0 or x + target_width > width + 1e-6
+                          or y < header_bottom + 1 or y + target_height > 899 + 1e-6):
+                      raise SystemExit("Native workspace target geometry does not fit below the sticky header")
+              if (view.get("capture_kind") != "full_panel_at_same_width"
+                      or type(view.get("capture_viewport_width")) is not int
+                      or view["capture_viewport_width"] != width
+                      or type(view.get("capture_viewport_height")) is not int
+                      or not 900 <= view["capture_viewport_height"] <= 4000
+                      or view.get("capture_panel_unobscured") is not True
+                      or view.get("capture_target_ids") != target_ids):
+                  raise SystemExit("The separate full-panel archive is not qualified")
+              filename = f"workspace-{width}.png"
+              if (view.get("screenshot") != filename
+                      or re.fullmatch(r"[0-9a-f]{64}", str(view.get("screenshot_sha256"))) is None
+                      or hashlib.sha256((temporary / "qlib-workspace-rehearsal" / filename).read_bytes()).hexdigest()
+                          != view["screenshot_sha256"]):
+                  raise SystemExit("The full-panel archive bytes do not match the browser report")
+          transport = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "source_revision": revision,
+              "source_artifact_id": artifact_id,
+              "source_artifact_sha256_reported_by_github": artifact_digest,
+              "native_receipt_sha256_verified": os.environ["EXPECTED_RECEIPT_SHA256"],
+          }
+          result = {"schema_version": "icarus-qlib-native-ci-receipt-v1", "transport": transport,
+                    "acceptance": acceptance, "workspace_rehearsal": workspace}
+          (temporary / "qlib-native-ci-receipt.json").write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write("## Native Qlib acceptance\n\n")
+              output.write(f"Source: `{revision}`. Native artifact: `{artifact_id}`.\n\n")
+              output.write("Actual pinned Qlib dump, feature queries, linear-model fit and predictions passed. ")
+              output.write("A separate consumer rechecked all bytes, 24 synthetic observations, 8 held-out algebraic identities, ")
+              output.write("the existing ICARUS capabilities projection, and seven corruption/refusal cases.\n\n")
+              output.write("The real temporary ICARUS HTTP server also passed anonymous denial, authenticated receipt display, ")
+              output.write("wrong-digest refusal with unrelated capabilities healthy, restored evidence, and clean shutdown.\n\n")
+              output.write("At 1280x900 and 390x900, Chromium scrolled all nine required content sections into full, unobscured view ")
+              output.write("and verified four desktop status columns or one phone column. Separate full-panel archives use the same widths ")
+              output.write("with explicitly recorded taller viewport heights; their image bytes match the report hashes.\n\n")
+              output.write("This is synthetic API interoperability evidence. Forecasting, market performance, production deployment, ")
+              output.write("owner-device execution, and live trading authority remain unvalidated.\n")
+          PY
+      - name: Retain the independent CI acceptance receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qlib-acceptance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/qlib-independent-acceptance.json
+            ${{ runner.temp }}/qlib-native-ci-receipt.json
+            ${{ runner.temp }}/qlib-workspace-rehearsal/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain available failure diagnostics without changing the verdict
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: qlib-failure-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/qlib-independent-acceptance.json
+            ${{ runner.temp }}/qlib-workspace-rehearsal/**
+          if-no-files-found: ignore
+          retention-days: 7
