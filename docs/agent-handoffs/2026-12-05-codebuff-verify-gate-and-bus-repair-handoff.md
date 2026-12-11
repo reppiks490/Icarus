@@ -1074,7 +1074,7 @@ the pre-merge state and must be read together with this section.
 | `verify.yml` on main | present | blob `748504b3823b71fb6b53d42904a65c52e8ccc6ba` |
 | `verify-main-tip.yml` on main | present | blob `395103d1e69b73029fee02895d72e457092ac406` |
 | Protection | unchanged: contexts `["verify-receipt"]`, strict false, admins false | protection API |
-| Post-merge verify run on main | run **48868753993**, success, tip `53fae4c8`, 20:26:08Z -> 20:32:13Z | https://github.com/reppiks490/Icarus/actions/runs/48868753993 |
+| Later main-push verify run (after the merge) | run **48868753993**, success, tip `53fae4c8`, 20:26:08Z -> 20:32:13Z | https://github.com/reppiks490/Icarus/actions/runs/48868753993 |
 | Tip alarm | run **48869837739**, success, same tip `53fae4c8`, 20:32:15Z -> 20:32:31Z, job `main-tip` | https://github.com/reppiks490/Icarus/actions/runs/48869837739 |
 
 So acceptance criteria 9 and 10 are now MET: the gate is on main, a main push
