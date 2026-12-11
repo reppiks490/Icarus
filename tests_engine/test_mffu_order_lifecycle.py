@@ -196,3 +196,40 @@ def test_ninjatrader_addon_validates_the_loopback_url_as_an_origin():
     assert "uri.Fragment" in validate
     assert "uri.GetLeftPart(UriPartial.Authority)" in validate
     assert "baseUrl.StartsWith(" not in load
+
+
+def test_ninjatrader_command_id_is_fully_encoded_in_bounded_order_name():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+    tag_builder = source.split("private static string BuildCommandNameTag", 1)[1].split(
+        "private static string CommandIdFromName", 1
+    )[0]
+    name_reader = source.split("private static string CommandIdFromName", 1)[1].split(
+        "private static void DispatchSimulationCommand", 1
+    )[0]
+
+    assert "private const bool SimulationCommandDispatchEnabled = false;" in source
+    assert 'CommandNameTagPrefix = "ICARUS-CMD-"' in source
+    assert "MaxNinjaTraderOrderNameLength = 50" in source
+    assert "nameTag=CommandNameTagPrefix+commandId" in tag_builder
+    assert "nameTag.Length>MaxNinjaTraderOrderNameLength" in tag_builder
+    assert "Regex.IsMatch(commandId,@\"\\A[A-Za-z0-9._-]+\\z\"" in tag_builder
+    assert "MFFU command ID exceeds the NinjaTrader order-name correlation limit." in tag_builder
+    assert "nameTag.Substring(CommandNameTagPrefix.Length)" in name_reader
+    assert "return commandId;" in name_reader
+    assert "DispatchSimulationCommand(account,command,out targetOrderIds,out dispatchStartedAtUtc);" in source
+    assert "String.Empty,nameTag," in source
+
+
+def test_ninjatrader_lifecycle_callbacks_echo_command_id_and_order_name_tag():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+    order_callback = source.split("private void OnOrderUpdate", 1)[1].split("private void OnExecutionUpdate", 1)[0]
+    execution_callback = source.split("private void OnExecutionUpdate", 1)[1].split("private void FlushLifecycleEvents", 1)[0]
+
+    assert "CommandIdFromName(o.Name)" in order_callback
+    assert "CommandIdFromName(o==null?null:o.Name)" in execution_callback
+    assert 'icarus.mffu-ninjatrader-event/2' in order_callback
+    assert 'icarus.mffu-ninjatrader-event/2' in execution_callback
+    assert 'name_tag\\":\"+OptionalQuote(o.Name)' in order_callback
+    assert 'name_tag\\":\"+OptionalQuote(o==null?null:o.Name)' in execution_callback

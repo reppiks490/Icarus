@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from .mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 from .mffu_command_journal import MffuCommandJournal
+from .mffu_simulation_route import MffuSimulationRoute
 from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 from .mffu_readback_reconciliation import compare_readback
 from collections import deque
@@ -22,19 +23,42 @@ import hmac
 import json
 from datetime import datetime, timezone
 import math
+import re
 import secrets
 import threading
 import time
 import uuid
+from types import MappingProxyType
 
 
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
-    def __init__(self, *, clock=None, journal_path=None, readback_root=None):
+    def __init__(self, *, clock=None, journal_path=None, readback_root=None,
+                 simulation_route_enabled=False, simulation_admission=None,
+                 simulation_instruments=None):
+        if type(simulation_route_enabled) is not bool:
+            raise ValueError("Simulation route enabled must be boolean")
+        if simulation_admission is not None and not callable(simulation_admission):
+            raise TypeError("Simulation admission must be callable or None")
+        instruments = {} if simulation_instruments is None else simulation_instruments
+        if not isinstance(instruments, dict):
+            raise ValueError("Simulation instruments must be an explicit asset-to-contract map")
+        exact_instruments = {}
+        for asset, instrument in instruments.items():
+            if (not isinstance(asset, str) or not re.fullmatch(r"[A-Z0-9]{1,8}", asset)
+                    or not isinstance(instrument, str)
+                    or not re.fullmatch(re.escape(asset) + r" (?:0[1-9]|1[0-2])-[0-9]{2}", instrument)):
+                raise ValueError("Simulation instruments require exact matching futures roots and expiry")
+            exact_instruments[asset] = instrument
+        self._simulation_instruments = MappingProxyType(exact_instruments)
         self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
         self.clock = time.time if clock is None else clock
         self._journal = MffuCommandJournal(journal_path) if journal_path is not None else None
+        self._simulation_route = (MffuSimulationRoute(
+            self._journal, admission=simulation_admission,
+            enabled=simulation_route_enabled, scope="Simulation",
+        ) if self._journal is not None else None)
         self._lock = threading.RLock()
         self._pairing = {}
         self._tokens = {}
@@ -211,6 +235,7 @@ class MffuBridge:
                 if proposal["status"] == "DUPLICATE":
                     return {"accepted": False, "duplicate": True,
                             "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            normalized["simulation_candidate"] = self._prepare_entry_candidate(normalized)
             if len(self._observed_intents) == self._observed_intents.maxlen:
                 expired = self._observed_intents.popleft()
                 self._seen_intent_ids.discard(expired["intent_id"])
@@ -218,6 +243,63 @@ class MffuBridge:
             self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],
                     "execution_authorized": False, "orders_blocked": True}
+
+    def _prepare_entry_candidate(self, proposal):
+        """Translate the production observer's entry; preparation never dispatches."""
+        blockers: list[str] = []
+        result = {"status": "CANDIDATE_BLOCKED", "blockers": blockers,
+                  "execution_authorized": False, "candidate_command_id": None}
+        if proposal["method"] != "entry":
+            blockers.append("STRATEGY_OPERATION_REQUIRES_BROKER_TARGET_ADAPTER")
+            return result
+        instrument = self._simulation_instruments.get(proposal["asset"])
+        if instrument is None:
+            blockers.append("EXACT_NINJATRADER_CONTRACT_NOT_CONFIGURED")
+        route = self._simulation_route
+        if route is None:
+            blockers.append("DURABLE_SIMULATION_ROUTE_NOT_CONFIGURED")
+        else:
+            if not route.enabled:
+                blockers.append("SIMULATION_ROUTE_DISABLED")
+            if route.admission is None:
+                blockers.append("SIMULATION_ADMISSION_NOT_AVAILABLE")
+        if instrument is None:
+            return result
+        args = proposal["args"]
+        direction = args.get("direction")
+        if type(direction) is not int or direction not in {-1, 1}:
+            blockers.append("EXPLICIT_ENTRY_DIRECTION_REQUIRED")
+            return result
+        limit = args.get("limit")
+        intent = {
+            "intent_id": proposal["intent_id"], "source": proposal["source"],
+            "account_session": self._account_session(self._profile), "scope": "Simulation",
+            "instrument": instrument, "operation": "submit",
+            "action": "Buy" if direction == 1 else "SellShort",
+            "order_type": "Market" if limit is None else "Limit",
+            "quantity": args.get("qty"), "limit_price": 0.0 if limit is None else limit,
+            "stop_price": 0.0,
+        }
+        try:
+            _, command_id, payload = MffuSimulationRoute._intent(intent)
+        except (ValueError, TypeError, OverflowError):
+            blockers.append("STRATEGY_ENTRY_CANNOT_MAP_TO_EXACT_BROKER_OPERATION")
+            return result
+        result.update(candidate_command_id=command_id, operation="submit", instrument=instrument,
+                      action=payload["action"], order_type=payload["order_type"], quantity=payload["quantity"])
+        if blockers:
+            return result
+        try:
+            if route is None:
+                raise PermissionError("durable route unavailable")
+            candidate = route.produce(intent)
+        except PermissionError:
+            blockers.append("CURRENT_SIMULATION_ADMISSION_NOT_AFFIRMED")
+        except Exception:
+            blockers.append("DURABLE_SIMULATION_CANDIDATE_UNAVAILABLE")
+        else:
+            result.update(status="CANDIDATE_RECORDED_DISPATCH_BLOCKED", state=candidate["state"])
+        return result
 
     def _clear_observed_intents(self):
         self._observed_intents.clear()
@@ -373,10 +455,54 @@ class MffuBridge:
             if self._session(token) is None:
                 raise PermissionError("invalid, superseded, or expired bridge session")
             try:
+                if isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-command-result/1":
+                    return self._ingest_command_result_authenticated(token, event)
                 return self._ingest_event_authenticated(token, event)
             except (ValueError, TypeError, OverflowError, ReadbackStorageError):
                 self.invalidate_authenticated_observation(token)
                 raise
+
+    def _ingest_command_result_authenticated(self, token, event):
+        """Persist the local API outcome separately from broker terminal facts."""
+        required = {
+            "schema_version", "event_id", "kind", "account_name", "connection_mode",
+            "command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
+            "dispatch_started_at_utc", "observed_at_utc",
+        }
+        if set(event) != required or event["kind"] != "COMMAND_DISPATCH_RESULT":
+            raise ValueError("invalid NinjaTrader command-result schema")
+        profile = self._session(token)
+        if profile is None or profile != self._profile or not self._fresh(self._snapshot):
+            raise PermissionError("fresh paired NinjaTrader Simulation snapshot required")
+        if event["account_name"] != profile["account_name"] or event["connection_mode"] != "Simulation":
+            raise ValueError("command-result account or Simulation mode mismatch")
+        event_id = self._label(event["event_id"], 128)
+        if event_id != event["event_id"]:
+            raise ValueError("command-result event ID must be exact")
+        if self._journal is None:
+            raise ReadbackStorageError("durable command-result storage unavailable")
+        payload = {key: event[key] for key in (
+            "command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
+            "dispatch_started_at_utc", "observed_at_utc",
+        )}
+        try:
+            receipt = self._journal.record_dispatch_result(self._account_session(profile), event_id, payload)
+        except KeyError as exc:
+            raise ValueError("command-result does not identify a dispatched command") from exc
+        except (ValueError, TypeError):
+            raise
+        except Exception as exc:
+            raise ReadbackStorageError("durable command-result storage unavailable") from exc
+        conflict = receipt["status"] == "CONFLICT"
+        if conflict:
+            self._lifecycle_projection_issues.add("COMMAND_DISPATCH_RESULT_CONFLICT")
+        return {
+            "accepted": not conflict, "duplicate": receipt["status"] == "DUPLICATE",
+            "reason": "COMMAND_DISPATCH_RESULT_CONFLICT" if conflict else "COMMAND_DISPATCH_RESULT_RECORDED",
+            "command_id": event["command_id"], "dispatch_status": event["dispatch_status"],
+            "broker_outcome_confirmed": False, "ledger_reconciled": False,
+            "execution_authorized": False,
+        }
 
     def _ingest_event_authenticated(self, token, event):
         required = {
@@ -385,7 +511,19 @@ class MffuBridge:
             "order_type", "quantity", "filled", "execution_quantity", "execution_operation", "price", "average_fill_price",
             "limit_price", "stop_price",
         }
-        if not isinstance(event, dict) or set(event) != required:
+        version_two_fields = required | {"command_id", "name_tag"}
+        if not isinstance(event, dict):
+            raise ValueError("invalid NinjaTrader lifecycle event schema")
+        schema_version = event.get("schema_version")
+        if schema_version == "icarus.mffu-ninjatrader-event/1" and set(event) == required:
+            command_id = None
+            name_tag = None
+        elif schema_version == "icarus.mffu-ninjatrader-event/2" and set(event) == version_two_fields:
+            command_id = None if event["command_id"] is None else self._label(event["command_id"], 128)
+            name_tag = None if event["name_tag"] is None else self._label(event["name_tag"], 128)
+            if command_id is not None and name_tag != "ICARUS-CMD-" + command_id:
+                raise ValueError("command id must match the full NinjaTrader order name tag")
+        else:
             raise ValueError("invalid NinjaTrader lifecycle event schema")
         with self._lock:
             profile = self._session(token)
@@ -394,7 +532,7 @@ class MffuBridge:
             snap = self._snapshot
             if not self._fresh(snap):
                 raise PermissionError("fresh NinjaTrader Simulation snapshot required")
-            if event["schema_version"] != "icarus.mffu-ninjatrader-event/1":
+            if schema_version not in {"icarus.mffu-ninjatrader-event/1", "icarus.mffu-ninjatrader-event/2"}:
                 raise ValueError("unsupported NinjaTrader lifecycle event schema")
             kind = self._label(event["kind"], 32)
             if kind not in {"ORDER_UPDATE", "EXECUTION_UPDATE"}:
@@ -441,6 +579,7 @@ class MffuBridge:
             clean = {
                 "event_id": event_id, "kind": kind, "account_name": account_name,
                 "instrument": instrument, "order_id": order_id, "execution_id": execution_id,
+                "command_id": command_id, "name_tag": name_tag,
                 "observed_at_utc": event_time, "order_state": order_state,
                 "action": action, "order_type": order_type, "quantity": quantity, "filled": filled,
                 "execution_quantity": execution_quantity, "execution_operation": execution_operation,
@@ -456,6 +595,7 @@ class MffuBridge:
             )
             readback_duplicate = False
             durable_execution_projection = None
+            route_reconciliation = None
             if self._readback_journal is not None:
                 receipt_status = self._readback_journal.record(
                     account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
@@ -473,18 +613,42 @@ class MffuBridge:
                         return {"accepted": False, "duplicate": False,
                                 "reason": "DUPLICATE_EVENT_ID_CONFLICT",
                                 "execution_authorized": False, "ledger_reconciled": False}
-                    fact = self._journal.record_broker_fact(
-                        self._account_session(profile), event_id,
-                        fact_type=fact_type, instrument=instrument, order_id=order_id,
-                        execution_id=execution_id if fact_type == "EXECUTION" else None,
-                        operation=execution_operation if fact_type == "EXECUTION" else None,
-                        order_state=order_state, action=action, order_type=order_type,
-                        quantity=quantity, filled=filled,
-                        execution_quantity=execution_quantity if fact_type == "EXECUTION" else None,
-                        price=clean["price"], average_fill_price=clean["average_fill_price"],
-                        limit_price=clean["limit_price"], stop_price=clean["stop_price"],
-                        observed_at_utc=event_time,
-                    )
+                    session_key = self._account_session(profile)
+                    fact_fields = {
+                        "fact_type": fact_type, "instrument": instrument, "order_id": order_id,
+                        "command_id": command_id, "name_tag": name_tag,
+                        "execution_id": execution_id if fact_type == "EXECUTION" else None,
+                        "operation": execution_operation if fact_type == "EXECUTION" else None,
+                        "order_state": order_state, "action": action, "order_type": order_type,
+                        "quantity": quantity, "filled": filled,
+                        "execution_quantity": execution_quantity if fact_type == "EXECUTION" else None,
+                        "price": clean["price"], "average_fill_price": clean["average_fill_price"],
+                        "limit_price": clean["limit_price"], "stop_price": clean["stop_price"],
+                        "observed_at_utc": event_time,
+                    }
+                    original = self._journal.route_intent(session_key, command_id) if command_id else None
+                    if original is not None and self._simulation_route is not None:
+                        # Validate source/command/target bindings BEFORE storing a
+                        # command-correlated fact or advancing its journal state.
+                        try:
+                            observed = self._simulation_route.reconcile_by_command(
+                                session_key, command_id, event_id,
+                                {**fact_fields, "account_session": session_key},
+                            )
+                        except (ValueError, TypeError):
+                            self._lifecycle_projection_issues.add("SIMULATION_ROUTE_CALLBACK_MISMATCH")
+                            return {"accepted": False, "reason": "SIMULATION_ROUTE_CALLBACK_MISMATCH",
+                                    "execution_authorized": False, "ledger_reconciled": False}
+                        if observed.get("status") == "BLOCKED":
+                            return {"accepted": False, "reason": observed["reason"],
+                                    "execution_authorized": False, "ledger_reconciled": False}
+                        fact = observed
+                        route_reconciliation = {
+                            "status": observed["reconciliation_state"],
+                            "ledger_reconciled": False, "baseline_reconciled": False,
+                        }
+                    else:
+                        fact = self._journal.record_broker_fact(session_key, event_id, **fact_fields)
                     if fact_type == "EXECUTION":
                         durable_projection = self._journal.execution_projection(
                             self._account_session(profile), execution_id,
@@ -509,6 +673,7 @@ class MffuBridge:
                     return {"accepted": False, "duplicate": True,
                             "reason": "DUPLICATE_ACCOUNT_EVENT",
                             "durable_execution_projection": durable_execution_projection,
+                            "simulation_route_reconciliation": route_reconciliation,
                             "execution_authorized": False, "ledger_reconciled": False}
             if readback_duplicate:
                 return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_ACCOUNT_EVENT",
@@ -535,6 +700,7 @@ class MffuBridge:
             return {"accepted": True, "status": "READBACK_WINDOW_ONLY",
                     "durable_fact_status": fact["status"],
                     "durable_execution_projection": durable_execution_projection,
+                    "simulation_route_reconciliation": route_reconciliation,
                     "execution_authorized": False, "ledger_reconciled": False}
 
     def _apply_lifecycle_projection(self, event, parsed_time):
@@ -653,6 +819,39 @@ class MffuBridge:
                 "blockers": ["VERIFIED_LIFECYCLE_BASELINE_REQUIRED", "NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
                 "execution_authorized": False,
             }
+            durable_broker_facts = {
+                "status": "UNAVAILABLE", "facts": [], "facts_returned": 0,
+                "facts_total": 0, "truncated": False, "history_complete": False,
+                "current_account_state_verified": False,
+                "reconciled_to_icarus_strategy_ledger": False, "execution_authorized": False,
+            }
+            if self._journal is not None and profile is not None:
+                try:
+                    session_key = self._account_session(profile)
+                    facts = self._journal.broker_facts(session_key, limit=64)
+                    fact_count = self._journal.broker_fact_count(session_key)
+                    durable_broker_facts = {
+                        "status": "PERSISTED_OBSERVED_FACTS",
+                        "source": "ACCOUNT_SESSION_SQLITE_JOURNAL",
+                        "facts": facts, "facts_returned": len(facts),
+                        "facts_total": fact_count, "truncated": fact_count > len(facts),
+                        "history_complete": False,
+                        "current_account_state_verified": False,
+                        "reconciled_to_icarus_strategy_ledger": False,
+                        "execution_authorized": False,
+                    }
+                except Exception:
+                    durable_broker_facts["status"] = "JOURNAL_READ_FAILED"
+                    durable_broker_facts["blocker"] = "DURABLE_BROKER_FACT_READBACK_UNAVAILABLE"
+            dispatch_readback = {"status": "UNAVAILABLE", "receipts": [],
+                                 "broker_outcomes_confirmed": False, "history_complete": False,
+                                 "execution_authorized": False}
+            if self._journal is not None and profile is not None:
+                try:
+                    dispatch_readback.update(status="PERSISTED_DISPATCH_RECEIPTS",
+                                             receipts=self._journal.dispatch_results(self._account_session(profile), limit=64))
+                except Exception:
+                    dispatch_readback["status"] = "JOURNAL_READ_FAILED"
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -678,6 +877,8 @@ class MffuBridge:
                     self._journal.observation_count(self._account_session(profile), "account_event")
                     if self._journal is not None and profile else 0
                 ),
+                "durable_broker_fact_readback": durable_broker_facts,
+                "durable_command_dispatch_readback": dispatch_readback,
                 "durable_event_receipts_are_complete_history": False,
                 "durable_event_receipts_are_an_event_ledger": False,
                 "event_retry_after_receipt_commit_may_skip_projection_recovery": True,
@@ -698,6 +899,10 @@ class MffuBridge:
                     "preflight_status": self._observed_intents[-1]["preflight"]["status"],
                     "preflight_blockers": list(self._observed_intents[-1]["preflight"]["blockers"]),
                     "projected_exposure": self._observed_intents[-1]["preflight"]["projected_exposure"],
+                    "simulation_candidate": {
+                        **self._observed_intents[-1]["simulation_candidate"],
+                        "blockers": list(self._observed_intents[-1]["simulation_candidate"]["blockers"]),
+                    },
                 } if fresh and self._observed_intents else None),
                 "strategy_intents_are_proposals_only": True,
                 "per_contract_margin_verified": False,

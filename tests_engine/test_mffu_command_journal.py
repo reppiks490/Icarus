@@ -1,6 +1,7 @@
 import pytest
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 from icarus_engine.mffu_command_journal import MffuCommandJournal
 
@@ -74,9 +75,238 @@ def test_command_receipts_are_idempotent_and_payload_immutable(tmp_path):
     journal.close()
 
 
+
+def test_command_outbox_claim_is_atomic_and_never_redelivered_after_restart(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    first = MffuCommandJournal(path)
+    second = MffuCommandJournal(path)
+    first.create("session-a", "cmd-once", {"action": "submit", "quantity": 1})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda journal: journal.claim_created("session-a"), (first, second)))
+
+    delivered = [item for batch in results for item in batch]
+    assert [item["command_id"] for item in delivered] == ["cmd-once"]
+    assert delivered[0]["state"] == "DELIVERED"
+    assert delivered[0]["automatic_replay_allowed"] is False
+    assert first.claim_created("session-a") == []
+
+    first.close()
+    second.close()
+    recovered = MffuCommandJournal(path)
+    assert recovered.claim_created("session-a") == []
+    assert recovered.get("session-a", "cmd-once")["state"] == "DELIVERED"
+    recovered.close()
+
+
+
+def test_dispatch_claim_marks_attempted_before_delivery_and_is_not_replayed(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    journal.create("session-a", "cmd-dispatch", {
+        "operation": "submit", "instrument": "MNQ 12-26", "action": "Buy",
+        "order_type": "Market", "quantity": 1, "limit_price": 0.0, "stop_price": 0.0,
+    })
+
+    result = journal.claim_for_dispatch("session-a")
+
+    assert len(result) == 1
+    assert result[0]["command_id"] == "cmd-dispatch"
+    assert result[0]["state"] == "ATTEMPTED"
+    assert result[0]["automatic_replay_allowed"] is False
+    assert journal.get("session-a", "cmd-dispatch")["state"] == "ATTEMPTED"
+    journal.close()
+
+    recovered = MffuCommandJournal(path)
+    assert recovered.claim_for_dispatch("session-a") == []
+    assert recovered.get("session-a", "cmd-dispatch")["state"] == "ATTEMPTED"
+    recovered.close()
+
+
+
+def test_dispatch_claim_rejects_invalid_payload_without_marking_attempted(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "cmd-invalid", {
+        "operation": "submit", "instrument": "MNQ 12-26", "action": "Buy",
+        "order_type": "Market", "quantity": 11, "limit_price": 0.0, "stop_price": 0.0,
+    })
+
+    assert journal.claim_for_dispatch("session-a") == []
+
+    assert journal.get("session-a", "cmd-invalid")["state"] == "REJECTED"
+    assert journal.transitions("session-a", "cmd-invalid")[-1] == {
+        "revision": 1, "state": "REJECTED", "detail": "dispatch wire validation failed: submit quantity is outside the NinjaTrader adapter bound",
+    }
+    journal.close()
+
+
+def test_dispatch_claim_rejects_noncanonical_instrument_and_order_id_without_claiming(tmp_path):
+    payloads = {
+        "cmd-space-instrument": {"operation": "flatten", "instrument": "MNQ 12-26 "},
+        "cmd-space-order-id": {"operation": "cancel", "instrument": "MNQ 12-26", "order_id": "NT-order-1 "},
+    }
+    for command_id, payload in payloads.items():
+        journal = MffuCommandJournal(tmp_path / f"{command_id}.sqlite3")
+        journal.create("session-a", command_id, payload)
+        assert journal.claim_for_dispatch("session-a") == []
+        assert journal.get("session-a", command_id)["state"] == "REJECTED"
+        journal.close()
+
+
+def test_submit_dispatch_accepts_optional_empty_name_values(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    for suffix, name in (("null", None), ("empty", "")):
+        command_id = f"cmd-name-{suffix}"
+        journal.create("session-a", command_id, {
+            "operation": "submit", "instrument": "MNQ 12-26", "action": "Buy",
+            "order_type": "Market", "quantity": 1, "limit_price": 0.0, "stop_price": 0.0,
+            "name": name,
+        })
+    claimed = journal.claim_for_dispatch("session-a")
+    assert {item["command_id"] for item in claimed} == {"cmd-name-null", "cmd-name-empty"}
+    journal.close()
+
+
+def test_dispatch_claim_skips_and_rejects_invalid_rows_without_poisoning_later_valid_commands(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "cmd-invalid-first", {
+        "operation": "submit", "instrument": "MNQ 12-26", "action": [],
+        "order_type": "Market", "quantity": 1, "limit_price": 0.0, "stop_price": 0.0,
+    })
+    journal.create("session-a", "cmd-valid-second", {
+        "operation": "flatten", "instrument": "MNQ 12-26",
+    })
+
+    claimed = journal.claim_for_dispatch("session-a")
+
+    assert [item["command_id"] for item in claimed] == ["cmd-valid-second"]
+    assert journal.get("session-a", "cmd-invalid-first")["state"] == "REJECTED"
+    assert journal.get("session-a", "cmd-valid-second")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+def test_selected_dispatch_cannot_claim_another_producers_commands(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    payload = {"operation": "flatten", "instrument": "MNQ 12-26"}
+    journal.create("s", "unrelated", payload)
+    journal.create("s", "admitted", payload)
+    journal.create("other", "admitted", payload)
+    claimed = journal.claim_for_dispatch("s", command_ids=["admitted"])
+    assert [row["command_id"] for row in claimed] == ["admitted"]
+    assert journal.get("s", "unrelated")["state"] == "CREATED"
+    assert journal.get("other", "admitted")["state"] == "CREATED"
+    journal.close()
+    journal = MffuCommandJournal(path)
+    assert journal.claim_for_dispatch("s", command_ids=["admitted"]) == []
+    assert journal.claim_for_dispatch("s", command_ids=[]) == []
+    assert journal.get("s", "unrelated")["state"] == "CREATED"
+    journal.close()
+
+
+@pytest.mark.parametrize("selection", ["admitted", ["admitted", "admitted"], [True], ["x"] * 17, [" admitted "]])
+def test_invalid_dispatch_selection_changes_no_command(tmp_path, selection):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("s", "admitted", {"operation": "flatten", "instrument": "MNQ 12-26"})
+    with pytest.raises(ValueError):
+        journal.claim_for_dispatch("s", command_ids=selection)
+    assert journal.get("s", "admitted")["state"] == "CREATED"
+    journal.close()
+
+
+def test_dispatch_claim_rejects_utf16_overlength_optional_name(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    name = "😀" * 26
+    journal.create("session-a", "cmd-unicode-name", {
+        "operation": "submit", "instrument": "MNQ 12-26", "action": "Buy",
+        "order_type": "Market", "quantity": 1, "limit_price": 0.0, "stop_price": 0.0,
+        "name": name,
+    })
+
+    assert journal.claim_for_dispatch("session-a") == []
+    assert journal.get("session-a", "cmd-unicode-name")["state"] == "REJECTED"
+    journal.close()
+
+
+def test_dispatch_claim_rejects_command_ids_that_cannot_fit_order_name_tag(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "x" * 40, {
+        "operation": "flatten", "instrument": "MNQ 12-26",
+    })
+
+    assert journal.claim_for_dispatch("session-a") == []
+
+    assert journal.get("session-a", "x" * 40)["state"] == "REJECTED"
+    journal.close()
+
+
+def test_attempted_command_is_not_replayed_and_correlated_broker_event_observes_it(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    journal.create("session-a", "cmd-submit", {
+        "operation": "submit", "instrument": "MNQ 12-26", "action": "Buy",
+        "order_type": "Limit", "quantity": 1, "limit_price": 20000.0, "stop_price": 0.0,
+    })
+    assert len(journal.claim_created("session-a")) == 1
+
+    attempted = journal.mark_attempted("session-a", "cmd-submit")
+    assert attempted["state"] == "ATTEMPTED"
+    assert attempted["automatic_replay_allowed"] is False
+    assert journal.mark_attempted("session-a", "cmd-submit")["revision"] == attempted["revision"]
+
+    fact = journal.record_broker_fact(
+        "session-a", "event-1", fact_type="ORDER_OUTCOME", instrument="MNQ 12-26",
+        order_id="broker-order-1", command_id="cmd-submit", order_state="Accepted",
+        action="Buy", order_type="Limit", quantity=1, filled=0,
+    )
+    assert fact["status"] == "NEW"
+    assert fact["correlation_status"] == "MATCHED_TO_COMMAND"
+    assert fact["ledger_reconciled"] is False
+    assert journal.get("session-a", "cmd-submit")["state"] == "OBSERVED"
+
+    journal.close()
+    recovered = MffuCommandJournal(path)
+    assert recovered.get("session-a", "cmd-submit")["state"] == "OBSERVED"
+    assert recovered.claim_created("session-a") == []
+    recovered.close()
+
+
+def test_mark_attempted_rejects_invalid_delivered_payload_durably(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "cmd-invalid-delivered", {"action": "submit"})
+    assert journal.claim_created("session-a")
+
+    with pytest.raises(ValueError, match="failed wire validation"):
+        journal.mark_attempted("session-a", "cmd-invalid-delivered")
+
+    assert journal.get("session-a", "cmd-invalid-delivered")["state"] == "REJECTED"
+    assert journal.transitions("session-a", "cmd-invalid-delivered")[-1]["state"] == "REJECTED"
+    journal.close()
+
+
+def test_manual_prepared_transition_validates_stored_payload(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "cmd-invalid-prepared", {"operation": "submit"})
+    journal.transition("session-a", "cmd-invalid-prepared", "DELIVERED")
+
+    with pytest.raises(ValueError, match="invalid submit command fields"):
+        journal.transition("session-a", "cmd-invalid-prepared", "PREPARED")
+
+    assert journal.get("session-a", "cmd-invalid-prepared")["state"] == "DELIVERED"
+    journal.close()
+
+
+def test_only_delivered_command_can_cross_attempt_boundary(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    journal.create("session-a", "cmd-new", {"action": "submit", "quantity": 1})
+    with pytest.raises(ValueError, match="delivered"):
+        journal.mark_attempted("session-a", "cmd-new")
+    journal.close()
+
+
 def test_transitions_are_monotonic_and_scoped_to_account_session(tmp_path):
     journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
-    journal.create("session-a", "cmd-1", {"action": "change"})
+    journal.create("session-a", "cmd-1", {"operation": "flatten", "instrument": "MNQ 12-26"})
     for state in ("DELIVERED", "PREPARED", "ATTEMPTED", "OBSERVED"):
         record = journal.transition("session-a", "cmd-1", state)
         assert record["account_session"] == "session-a"
@@ -95,7 +325,7 @@ def test_transitions_are_monotonic_and_scoped_to_account_session(tmp_path):
 def test_restart_preserves_attempted_for_explicit_reconciliation_without_replay(tmp_path):
     path = tmp_path / "mffu.sqlite3"
     journal = MffuCommandJournal(path)
-    journal.create("session-a", "cmd-1", {"action": "flatten"})
+    journal.create("session-a", "cmd-1", {"operation": "flatten", "instrument": "MNQ 12-26"})
     journal.transition("session-a", "cmd-1", "DELIVERED")
     journal.transition("session-a", "cmd-1", "PREPARED")
     journal.transition("session-a", "cmd-1", "ATTEMPTED")
@@ -118,7 +348,7 @@ def test_restart_preserves_attempted_for_explicit_reconciliation_without_replay(
 def test_restart_leaves_prepared_command_unattempted(tmp_path):
     path = tmp_path / "mffu.sqlite3"
     journal = MffuCommandJournal(path)
-    journal.create("session-a", "cmd-1", {"action": "cancel"})
+    journal.create("session-a", "cmd-1", {"operation": "cancel", "instrument": "MNQ 12-26", "order_id": "NT-order-1"})
     journal.transition("session-a", "cmd-1", "DELIVERED")
     journal.transition("session-a", "cmd-1", "PREPARED")
     journal.close()
@@ -475,4 +705,464 @@ def test_capacity_rejects_without_silent_eviction_or_acknowledgement(tmp_path):
     with pytest.raises(OverflowError, match="no records were evicted"):
         record_fact(journal, "account-a", "event-2", execution_id="NT-exec-2")
     assert [row["event_id"] for row in journal.broker_facts("account-a")] == ["event-1"]
+    journal.close()
+
+
+
+def route_intent(operation="submit", session="private-route-session") -> dict:
+    result: dict = {"intent_id": "source-intent-1", "source": "PulseStrategy", "account_session": session,
+              "scope": "Simulation", "instrument": "MNQ 12-26", "operation": operation}
+    if operation == "submit":
+        result.update(action="Buy", order_type="Limit", quantity=1, limit_price=20000.0, stop_price=0.0)
+    elif operation == "change":
+        result.update(order_id="NT-order-1", quantity=1, limit_price=20001.0, stop_price=0.0)
+    elif operation == "cancel":
+        result.update(order_id="NT-order-1")
+    return result
+
+
+@pytest.mark.parametrize("operation", ["submit", "change", "cancel", "flatten"])
+def test_all_route_operations_round_trip_after_restart_without_raw_session(tmp_path, operation):
+    path = tmp_path / "route.db"
+    value = route_intent(operation)
+    journal = MffuCommandJournal(path)
+    assert journal.record_route_intent(value["account_session"], "cmd-1", value) == "NEW"
+    assert journal.record_route_intent(value["account_session"], "cmd-1", value) == "DUPLICATE"
+    loaded = journal.route_intent(value["account_session"], "cmd-1")
+    assert loaded is not None
+    assert loaded == value
+    loaded["source"] = "changed copy"
+    assert journal.route_intent(value["account_session"], "cmd-1") == value
+    assert journal.route_intent("other-session", "cmd-1") is None
+    journal.close()
+    recovered = MffuCommandJournal(path)
+    assert recovered.route_intent(value["account_session"], "cmd-1") == value
+    recovered.close()
+    with sqlite3.connect(path) as db:
+        account_key, encoded = db.execute("SELECT account_session,intent_json FROM mffu_route_intents").fetchone()
+    assert account_key != value["account_session"]
+    assert "account_session" not in encoded
+    assert value["account_session"].encode() not in path.read_bytes()
+
+
+def test_route_intent_conflict_is_immutable_and_first_writer_is_atomic(tmp_path):
+    path = tmp_path / "route.db"
+    writers = [MffuCommandJournal(path), MffuCommandJournal(path)]
+    values = [route_intent(), {**route_intent(), "limit_price": 20002.0}]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(w.record_route_intent, "private-route-session", "cmd-1", value)
+                   for w, value in zip(writers, values)]
+        statuses = [f.result() for f in futures]
+    assert sorted(statuses) == ["CONFLICT", "NEW"]
+    original = values[statuses.index("NEW")]
+    assert writers[0].route_intent("private-route-session", "cmd-1") == original
+    for writer in writers:
+        writer.close()
+
+
+@pytest.mark.parametrize("field,value", [("credential_token", "redacted"), ("unexpected", 1),
+    ("source", {"nested": "value"}), ("source", ["nested"]), ("scope", "Live"),
+    ("account_session", "another-session"), ("limit_price", float("nan")),
+    ("limit_price", float("inf")), ("limit_price", None), ("quantity", True),
+    ("source", "x" * 17000)])
+def test_route_intent_rejects_non_normalized_or_oversized_input_without_write(tmp_path, field, value):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    original = route_intent()
+    original[field] = value
+    with pytest.raises(ValueError):
+        journal.record_route_intent("private-route-session", "cmd-1", original)
+    assert journal.route_intent("private-route-session", "cmd-1") is None
+    journal.close()
+
+
+def test_route_intents_count_against_capacity_and_failures_roll_back(tmp_path):
+    path = tmp_path / "route.db"
+    journal = MffuCommandJournal(path, max_records=2)
+    value = route_intent()
+    assert journal.record_route_intent(value["account_session"], "cmd-1", value) == "NEW"
+    with pytest.raises(OverflowError):
+        journal.create(value["account_session"], "cmd-1", {"operation": "flatten", "instrument": "MNQ 12-26"})
+    with pytest.raises(KeyError):
+        journal.get(value["account_session"], "cmd-1")
+    assert journal.route_intent(value["account_session"], "cmd-1") == value
+    assert journal.record_route_intent(value["account_session"], "cmd-2", value) == "NEW"
+    with pytest.raises(OverflowError):
+        journal.record_route_intent(value["account_session"], "cmd-3", value)
+    assert journal.route_intent(value["account_session"], "cmd-3") is None
+    assert journal.record_route_intent(value["account_session"], "cmd-1", value) == "DUPLICATE"
+    journal.close()
+
+
+def test_route_intent_session_key_is_in_legacy_migration_coverage(tmp_path):
+    path = tmp_path / "route.db"
+    value = route_intent()
+    journal = MffuCommandJournal(path)
+    journal.record_route_intent(value["account_session"], "cmd-1", value)
+    journal.close()
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE mffu_route_intents SET account_session=?", (value["account_session"],))
+        db.execute("DELETE FROM mffu_meta WHERE key='account_session_hash_v1'")
+    recovered = MffuCommandJournal(path)
+    assert recovered.route_intent(value["account_session"], "cmd-1") == value
+    recovered.close()
+
+
+@pytest.mark.parametrize("operation", ["submit", "change"])
+@pytest.mark.parametrize("price", [None, True, "20000", [], -1, 10 ** 400])
+@pytest.mark.parametrize("field", ["limit_price", "stop_price"])
+def test_dispatch_rejects_null_non_numeric_negative_or_huge_prices(tmp_path, operation, price, field):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    payload = {k: v for k, v in route_intent(operation).items()
+               if k not in {"source", "intent_id", "account_session", "scope"}}
+    payload[field] = price
+    journal.create("s", "cmd-1", payload)
+    assert journal.claim_for_dispatch("s") == []
+    assert journal.get("s", "cmd-1")["state"] == "REJECTED"
+    assert not any(row["state"] == "ATTEMPTED" for row in journal.transitions("s", "cmd-1"))
+    journal.close()
+
+
+@pytest.mark.parametrize("order_type,limit,stop", [
+    ("Market", 0, 0), ("Limit", 20000, 0), ("StopMarket", 0, 20000), ("StopLimit", 20001, 20000),
+])
+def test_dispatch_submit_requires_exact_order_type_price_roles(tmp_path, order_type, limit, stop):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    payload = {"operation": "submit", "instrument": "MNQ 12-26", "action": "Buy", "quantity": 1,
+               "order_type": order_type, "limit_price": limit, "stop_price": stop}
+    journal.create("s", "valid", payload)
+    assert [row["command_id"] for row in journal.claim_for_dispatch("s")] == ["valid"]
+    for key in ("limit_price", "stop_price"):
+        changed = {**payload, key: 0 if payload[key] > 0 else 20000}
+        command_id = "bad-" + key
+        journal.create("s", command_id, changed)
+        assert journal.claim_for_dispatch("s") == []
+        assert journal.get("s", command_id)["state"] == "REJECTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["cancel", "flatten"])
+@pytest.mark.parametrize("field", ["limit_price", "stop_price"])
+def test_cancel_flatten_reject_incompatible_price_fields(tmp_path, operation, field):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    payload = {k: v for k, v in route_intent(operation).items()
+               if k not in {"source", "intent_id", "account_session", "scope"}}
+    payload[field] = None
+    journal.create("s", "cmd-1", payload)
+    assert journal.claim_for_dispatch("s") == []
+    assert journal.get("s", "cmd-1")["state"] == "REJECTED"
+    journal.close()
+
+
+def test_broker_fact_getter_is_canonical_defensive_and_session_scoped(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    assert record_fact(journal, "s", "event-1", price=20000)["status"] == "NEW"
+    assert record_fact(journal, "s", "event-1", price=20000.0)["status"] == "DUPLICATE"
+    stored = journal.broker_fact("s", "event-1")
+    assert stored is not None
+    assert stored == journal.broker_facts("s")[0]["fact"]
+    assert stored["price"] == 20000.0
+    assert "account_session" not in stored
+    stored["price"] = -1
+    refreshed = journal.broker_fact("s", "event-1")
+    assert refreshed is not None
+    assert refreshed["price"] == 20000.0
+    assert journal.broker_fact("other", "event-1") is None
+    assert journal.broker_fact("s", "missing") is None
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["submit", "change", "cancel", "flatten"])
+def test_valid_wire_dispatch_for_each_supported_operation(tmp_path, operation):
+    journal = MffuCommandJournal(tmp_path / "route.db")
+    payload = {k: v for k, v in route_intent(operation).items()
+               if k not in {"source", "intent_id", "account_session", "scope"}}
+    journal.create("s", "cmd-1", payload)
+    assert [row["command_id"] for row in journal.claim_for_dispatch("s")] == ["cmd-1"]
+    assert journal.get("s", "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["submit", "change"])
+@pytest.mark.parametrize("price", [float("nan"), float("inf"), -float("inf")])
+def test_wire_rejects_nonfinite_prices_before_durable_claim(operation, price):
+    payload = {k: v for k, v in route_intent(operation).items()
+               if k not in {"source", "intent_id", "account_session", "scope"}}
+    payload["limit_price"] = price
+    with pytest.raises(ValueError):
+        MffuCommandJournal._validate_dispatch_payload("cmd-1", payload)
+
+
+
+def dispatch_receipt(command_id="cmd-1", operation="submit", status="CALL_RETURNED", targets=None):
+    return {"command_id": command_id, "operation": operation, "instrument": "MNQ 12-26",
+            "target_order_ids": ([] if targets is None else targets), "dispatch_status": status,
+            "dispatch_started_at_utc": None if status == "REJECTED_BEFORE_CALL" else "2026-12-11T16:00:00Z",
+            "observed_at_utc": "2026-12-11T16:00:01Z"}
+
+
+def attempted_command(journal, operation="submit", command_id="cmd-1", session="private-dispatch-session"):
+    payload = {k: v for k, v in route_intent(operation).items()
+               if k not in {"source", "intent_id", "account_session", "scope"}}
+    journal.create(session, command_id, payload)
+    assert [row["command_id"] for row in journal.claim_for_dispatch(session, command_ids=[command_id])] == [command_id]
+
+
+@pytest.mark.parametrize("operation,targets", [("submit", ["new-order"]), ("cancel", ["NT-order-1"]),
+                                               ("change", ["NT-order-1"]), ("flatten", ["order-1", "order-2"])])
+def test_dispatch_result_is_durable_exact_private_and_never_proves_observed(tmp_path, operation, targets):
+    path = tmp_path / "results.db"
+    journal = MffuCommandJournal(path)
+    attempted_command(journal, operation)
+    value = dispatch_receipt(operation=operation, targets=targets)
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "NEW"
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    assert journal.dispatch_result("private-dispatch-session", "cmd-1") == value
+    assert journal.dispatch_result("other", "cmd-1") is None
+    assert journal.dispatch_results("other") == []
+    changed_copy = journal.dispatch_result("private-dispatch-session", "cmd-1")
+    assert changed_copy is not None
+    changed_copy["target_order_ids"].append("untrusted mutation")
+    assert journal.dispatch_result("private-dispatch-session", "cmd-1") == value
+    journal.close()
+    recovered = MffuCommandJournal(path)
+    assert recovered.dispatch_results("private-dispatch-session") == [value]
+    assert recovered.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "DUPLICATE"
+    recovered.close()
+    assert b"private-dispatch-session" not in path.read_bytes()
+    with sqlite3.connect(path) as db:
+        session, encoded = db.execute("SELECT account_session,result_json FROM mffu_dispatch_results").fetchone()
+    assert session != "private-dispatch-session"
+    assert "account_session" not in encoded
+
+
+@pytest.mark.parametrize("status,expected", [("CALL_RETURNED", "ATTEMPTED"),
+    ("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN"), ("REJECTED_BEFORE_CALL", "REJECTED")])
+def test_dispatch_result_only_applies_permitted_transition_and_duplicate_survives(tmp_path, status, expected):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    value = dispatch_receipt(status=status)
+    first = journal.record_dispatch_result("private-dispatch-session", "event-1", value)
+    assert first["command_state"] == expected
+    before = journal.transitions("private-dispatch-session", "cmd-1")
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "DUPLICATE"
+    assert journal.transitions("private-dispatch-session", "cmd-1") == before
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == expected
+    if expected != "REJECTED":
+        journal.transition("private-dispatch-session", "cmd-1", "OBSERVED")
+        assert journal.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "DUPLICATE"
+        assert journal.get("private-dispatch-session", "cmd-1")["state"] == "OBSERVED"
+    journal.close()
+
+
+@pytest.mark.parametrize("status", ["CALL_RETURNED", "OUTCOME_UNKNOWN", "REJECTED_BEFORE_CALL"])
+def test_late_dispatch_result_does_not_regress_observed_command(tmp_path, status):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    journal.transition("private-dispatch-session", "cmd-1", "OBSERVED")
+    before = journal.transitions("private-dispatch-session", "cmd-1")
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", dispatch_receipt(status=status))["status"] == "NEW"
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "OBSERVED"
+    assert journal.transitions("private-dispatch-session", "cmd-1") == before
+    journal.close()
+
+
+def test_dispatch_receipt_event_and_command_binding_are_immutable(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    attempted_command(journal, command_id="cmd-2")
+    value = dispatch_receipt()
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "NEW"
+    assert journal.record_dispatch_result("private-dispatch-session", "different-event", value)["status"] == "CONFLICT"
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", dispatch_receipt("cmd-2"))["status"] == "CONFLICT"
+    changed = {**value, "observed_at_utc": "2026-12-11T16:00:02Z"}
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", changed)["status"] == "CONFLICT"
+    assert journal.dispatch_result("private-dispatch-session", "cmd-1") == value
+    assert journal.dispatch_result("private-dispatch-session", "cmd-2") is None
+    journal.close()
+
+
+def test_dispatch_receipt_rejects_wrong_session_missing_command_and_unattempted(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    payload = {"operation": "flatten", "instrument": "MNQ 12-26"}
+    journal.create("s", "cmd-1", payload)
+    value = dispatch_receipt(operation="flatten")
+    with pytest.raises(KeyError):
+        journal.record_dispatch_result("other", "event-1", value)
+    with pytest.raises(KeyError):
+        journal.record_dispatch_result("s", "event-1", {**value, "command_id": "unknown"})
+    with pytest.raises(ValueError, match="attempted"):
+        journal.record_dispatch_result("s", "event-1", value)
+    journal.transition("s", "cmd-1", "REJECTED")
+    with pytest.raises(ValueError, match="attempted"):
+        journal.record_dispatch_result("s", "event-1", value)
+    assert journal.dispatch_results("s") == []
+    journal.close()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("operation", "cancel"), ("instrument", "NQ 12-26"), ("target_order_ids", ["one", "two"]),
+    ("target_order_ids", ["b", "a"]), ("target_order_ids", ["same", "same"]),
+    ("target_order_ids", [None]), ("target_order_ids", [" padded "]),
+    ("target_order_ids", ["x" * 129]), ("target_order_ids", [str(n) for n in range(129)]),
+    ("target_order_ids", "not-a-list"), ("dispatch_status", "OBSERVED"),
+    ("dispatch_started_at_utc", None), ("dispatch_started_at_utc", "2026-12-11T16:00:02Z"),
+    ("observed_at_utc", "2026-12-11T16:00:01+00:00"), ("observed_at_utc", "not-a-dateZ"),
+    ("credential_token", "redacted"),
+])
+def test_dispatch_result_schema_target_and_time_mismatch_rejected_without_write(tmp_path, field, value):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    receipt = dispatch_receipt()
+    receipt[field] = value
+    with pytest.raises(ValueError):
+        journal.record_dispatch_result("private-dispatch-session", "event-1", receipt)
+    assert journal.dispatch_results("private-dispatch-session") == []
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["cancel", "change"])
+@pytest.mark.parametrize("targets", [[], ["different"], ["NT-order-1", "other"]])
+def test_dispatch_receipt_requires_exact_cancel_change_target(tmp_path, operation, targets):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal, operation)
+    with pytest.raises(ValueError, match="target"):
+        journal.record_dispatch_result("private-dispatch-session", "event-1", dispatch_receipt(operation=operation, targets=targets))
+    assert journal.dispatch_results("private-dispatch-session") == []
+    journal.close()
+
+
+def test_rejected_before_call_requires_null_start_time(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    value = dispatch_receipt(status="REJECTED_BEFORE_CALL")
+    value["dispatch_started_at_utc"] = "2026-12-11T16:00:00Z"
+    with pytest.raises(ValueError):
+        journal.record_dispatch_result("private-dispatch-session", "event-1", value)
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("status", ["OUTCOME_UNKNOWN", "REJECTED_BEFORE_CALL"])
+def test_dispatch_receipt_capacity_rolls_back_insert_and_state_atomically(tmp_path, status):
+    journal = MffuCommandJournal(tmp_path / "results.db", max_records=6)
+    attempted_command(journal)
+    before = journal.transitions("private-dispatch-session", "cmd-1")
+    with pytest.raises(OverflowError):
+        journal.record_dispatch_result("private-dispatch-session", "event-1", dispatch_receipt(status=status))
+    assert journal.dispatch_results("private-dispatch-session") == []
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    assert journal.transitions("private-dispatch-session", "cmd-1") == before
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", dispatch_receipt())["status"] == "NEW"
+    with pytest.raises(OverflowError):
+        journal.record_observation("private-dispatch-session", "extra", "extra", {})
+    journal.close()
+
+
+def test_dispatch_receipt_racing_first_writer_cannot_replace_result(tmp_path):
+    path = tmp_path / "results.db"
+    writers = [MffuCommandJournal(path), MffuCommandJournal(path)]
+    attempted_command(writers[0])
+    values = [dispatch_receipt(), dispatch_receipt(status="OUTCOME_UNKNOWN")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(w.record_dispatch_result, "private-dispatch-session", "event-1", value)
+                   for w, value in zip(writers, values)]
+        statuses = [f.result()["status"] for f in futures]
+    assert sorted(statuses) == ["CONFLICT", "NEW"]
+    assert writers[0].dispatch_result("private-dispatch-session", "cmd-1") == values[statuses.index("NEW")]
+    for writer in writers:
+        writer.close()
+
+
+def test_dispatch_result_list_is_latest_bounded_chronological_and_migrates_session(tmp_path):
+    path = tmp_path / "results.db"
+    journal = MffuCommandJournal(path)
+    for n in range(3):
+        attempted_command(journal, command_id=f"cmd-{n}")
+        journal.record_dispatch_result("private-dispatch-session", f"event-{n}", dispatch_receipt(f"cmd-{n}"))
+    assert [row["command_id"] for row in journal.dispatch_results("private-dispatch-session", limit=2)] == ["cmd-1", "cmd-2"]
+    invalid_limits: list[Any] = [0, -1, 129, True, 1.0]
+    for invalid in invalid_limits:
+        with pytest.raises(ValueError):
+            journal.dispatch_results("private-dispatch-session", limit=invalid)
+    journal.close()
+    with sqlite3.connect(path) as db:
+        for table in ("mffu_commands", "mffu_command_transitions", "mffu_dispatch_results"):
+            db.execute(f"UPDATE {table} SET account_session=?", ("private-dispatch-session",))
+        db.execute("DELETE FROM mffu_meta WHERE key='account_session_hash_v1'")
+    recovered = MffuCommandJournal(path)
+    assert len(recovered.dispatch_results("private-dispatch-session")) == 3
+    recovered.close()
+
+
+
+def test_dispatch_receipt_preserves_dotnet_submicrosecond_time_order(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    value = dispatch_receipt()
+    value["dispatch_started_at_utc"] = "2026-12-11T16:00:00.1234568Z"
+    value["observed_at_utc"] = "2026-12-11T16:00:00.1234567Z"
+    with pytest.raises(ValueError):
+        journal.record_dispatch_result("private-dispatch-session", "event-1", value)
+    value["observed_at_utc"] = "2026-12-11T16:00:00.1234568Z"
+    assert journal.record_dispatch_result("private-dispatch-session", "event-1", value)["status"] == "NEW"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["cancel", "change"])
+def test_missing_target_precall_rejection_is_durable_negative_receipt(tmp_path, operation):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal, operation)
+    value = dispatch_receipt(operation=operation, status="REJECTED_BEFORE_CALL", targets=[])
+    result = journal.record_dispatch_result("private-dispatch-session", "event-negative", value)
+    assert result["status"] == "NEW"
+    assert result["command_state"] == "REJECTED"
+    assert journal.dispatch_result("private-dispatch-session", "cmd-1") == value
+    journal.close()
+
+
+@pytest.mark.parametrize("field,value", [("instrument", "NQ 12-26"), ("action", "Sell"),
+    ("order_type", "Market"), ("quantity", 2), ("action", None), ("order_type", None),
+    ("quantity", None), ("order_id", None), ("name_tag", "ICARUS-CMD-another")])
+def test_tagged_wrong_or_incomplete_callback_never_observes_command(tmp_path, field, value):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    fields = {"fact_type": "ORDER_OUTCOME", "instrument": "MNQ 12-26", "order_id": "NT-order-1",
+              "command_id": "cmd-1", "name_tag": "ICARUS-CMD-cmd-1", "order_state": "Accepted",
+              "action": "Buy", "order_type": "Limit", "quantity": 1}
+    fields[field] = value
+    result = journal.record_broker_fact("private-dispatch-session", "bad-callback", **fields)
+    assert result["correlation_status"] == "UNMATCHED"
+    assert result["ledger_reconciled"] is False
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    assert len(journal.broker_facts("private-dispatch-session")) == 1
+    journal.close()
+
+
+@pytest.mark.parametrize("binding", ["dispatch", "original-order-pin"])
+def test_submit_callback_wrong_broker_target_does_not_observe_command(tmp_path, binding):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal)
+    if binding == "dispatch":
+        journal.record_dispatch_result("private-dispatch-session", "dispatch-1", dispatch_receipt(targets=["exact-order"]))
+    else:
+        journal.record_observation("private-dispatch-session", "simulation_command_order", "cmd-1",
+                                   {"order_id": "exact-order", "instrument": "MNQ 12-26"})
+    result = journal.record_broker_fact("private-dispatch-session", "wrong-order", fact_type="ORDER_OUTCOME",
+        instrument="MNQ 12-26", order_id="wrong-order", command_id="cmd-1", order_state="Accepted",
+        action="Buy", order_type="Limit", quantity=1)
+    assert result["correlation_status"] == "UNMATCHED"
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["cancel", "change", "flatten"])
+def test_order_callback_cannot_acknowledge_non_submit_operation_command(tmp_path, operation):
+    journal = MffuCommandJournal(tmp_path / "results.db")
+    attempted_command(journal, operation)
+    result = journal.record_broker_fact("private-dispatch-session", "operation-callback", fact_type="ORDER_OUTCOME",
+        instrument="MNQ 12-26", order_id="NT-order-1", command_id="cmd-1", order_state="Cancelled",
+        action="Buy", order_type="Limit", quantity=1)
+    assert result["correlation_status"] == "UNMATCHED"
+    assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
     journal.close()

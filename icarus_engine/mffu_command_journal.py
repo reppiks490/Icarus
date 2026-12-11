@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import hashlib
 import math
+import re
 import os
 import sqlite3
 import threading
@@ -65,6 +66,23 @@ class MffuCommandJournal:
                 external_id TEXT NOT NULL,
                 payload_sha256 TEXT NOT NULL,
                 PRIMARY KEY (account_session, kind, external_id)
+            );
+            CREATE TABLE IF NOT EXISTS mffu_dispatch_results (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_session TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                command_id TEXT NOT NULL,
+                result_json TEXT NOT NULL,
+                digest TEXT NOT NULL,
+                UNIQUE (account_session, event_id),
+                UNIQUE (account_session, command_id)
+            );
+            CREATE TABLE IF NOT EXISTS mffu_route_intents (
+                account_session TEXT NOT NULL,
+                command_id TEXT NOT NULL,
+                intent_json TEXT NOT NULL,
+                digest TEXT NOT NULL,
+                PRIMARY KEY (account_session, command_id)
             );
             CREATE TABLE IF NOT EXISTS mffu_proposals (
                 account_session TEXT NOT NULL,
@@ -133,7 +151,8 @@ class MffuCommandJournal:
             return
         tables = (
             "mffu_commands", "mffu_command_transitions", "mffu_observations",
-            "mffu_proposals", "mffu_broker_facts", "mffu_execution_projection",
+            "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
+            "mffu_broker_facts", "mffu_execution_projection",
         )
         self._db.execute("BEGIN IMMEDIATE")
         try:
@@ -151,7 +170,7 @@ class MffuCommandJournal:
 
     def _ensure_capacity_locked(self, additional: int = 1):
         total = 0
-        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_broker_facts"):
+        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results", "mffu_broker_facts"):
             total += self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         if total + additional > self.max_records:
             raise OverflowError("MFFU journal capacity reached; no records were evicted")
@@ -247,6 +266,17 @@ class MffuCommandJournal:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                current = self._db.execute(
+                    "SELECT state,payload_json FROM mffu_commands WHERE account_session=? AND command_id=?",
+                    (account_key, command_id),
+                ).fetchone()
+                if current is None:
+                    raise KeyError("unknown MFFU command")
+                if state == "PREPARED":
+                    if current["state"] != "DELIVERED":
+                        raise ValueError("only a delivered command can be prepared")
+                    self._validate_dispatch_payload(command_id, json.loads(current["payload_json"]))
+                    detail = "NinjaTrader command wire shape validated; account risk gates remain separate"
                 self._ensure_capacity_locked()
                 self._transition_locked(account_key, command_id, state, detail)
                 self._db.execute("COMMIT")
@@ -269,6 +299,228 @@ class MffuCommandJournal:
                     "payload": json.loads(row["payload_json"]), "state": row["state"],
                     "revision": row["revision"], "automatic_replay_allowed": False,
                     "durable_storage": True}
+
+    def claim_created(self, account_session: str, *, limit: int = 16) -> list[dict]:
+        """Claim newly created commands once; a lost response requires manual reconciliation."""
+        account_session = self._label(account_session, "account session")
+        account_key = self._account_key(account_session)
+        if type(limit) is not int or not 1 <= limit <= 16:
+            raise ValueError("command claim limit must be between 1 and 16")
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                rows = self._db.execute(
+                    "SELECT command_id,payload_json FROM mffu_commands "
+                    "WHERE account_session=? AND state='CREATED' ORDER BY rowid LIMIT ?",
+                    (account_key, limit),
+                ).fetchall()
+                self._ensure_capacity_locked(len(rows))
+                for row in rows:
+                    self._transition_locked(account_key, row["command_id"], "DELIVERED", "one-shot delivery claimed")
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+        return [{
+            "account_session": account_session,
+            "command_id": row["command_id"],
+            "payload": json.loads(row["payload_json"]),
+            "state": "DELIVERED",
+            "automatic_replay_allowed": False,
+            "durable_storage": True,
+        } for row in rows]
+
+
+    @classmethod
+    def _validate_dispatch_payload(cls, command_id: str, payload: dict) -> None:
+        """Validate only the NinjaTrader command wire shape, not MFFU risk qualification."""
+        if not isinstance(command_id, str) or not command_id or len("ICARUS-CMD-" + command_id) > 50:
+            raise ValueError("command id cannot fit the NinjaTrader order-name correlation tag")
+        if any(not (char.isascii() and (char.isalnum() or char in "._-")) for char in command_id):
+            raise ValueError("command id contains unsupported NinjaTrader order-name characters")
+        if not isinstance(payload, dict):
+            raise ValueError("dispatch payload must be an object")
+        operation = payload.get("operation")
+        common = {"operation", "instrument"}
+        if operation == "submit":
+            required = common | {"action", "order_type", "quantity", "limit_price", "stop_price"}
+            allowed = required | {"name"}
+            if not required <= set(payload) or set(payload) - allowed:
+                raise ValueError("invalid submit command fields")
+            if not isinstance(payload["action"], str) or payload["action"] not in {"Buy", "Sell", "SellShort", "BuyToCover"}:
+                raise ValueError("unsupported submit action")
+            if not isinstance(payload["order_type"], str) or payload["order_type"] not in {
+                "Market", "Limit", "StopMarket", "StopLimit",
+            }:
+                raise ValueError("unsupported submit order type")
+            if type(payload["quantity"]) is not int or not 1 <= payload["quantity"] <= 10:
+                raise ValueError("submit quantity is outside the NinjaTrader adapter bound")
+            required_prices = {
+                "Market": (False, False), "Limit": (True, False),
+                "StopMarket": (False, True), "StopLimit": (True, True),
+            }[payload["order_type"]]
+            for key, required_price in zip(("limit_price", "stop_price"), required_prices):
+                value = payload[key]
+                if type(value) not in (int, float) or not 0 <= value < 1e15:
+                    raise ValueError(f"{key} must be a nonnull nonnegative finite price")
+                if (value > 0) is not required_price:
+                    raise ValueError(f"{key} does not match submit order type")
+            if "name" in payload:
+                name = payload["name"]
+                if name is not None:
+                    if not isinstance(name, str):
+                        raise ValueError("submit order name must be null or a string up to 50 characters")
+                    try:
+                        name_length = len(name.encode("utf-16-le")) // 2
+                    except UnicodeEncodeError as exc:
+                        raise ValueError("submit order name contains invalid Unicode") from exc
+                    if name_length > 50:
+                        raise ValueError("submit order name exceeds the NinjaTrader UTF-16 length limit")
+        elif operation == "cancel":
+            required = common | {"order_id"}
+            if set(payload) != required:
+                raise ValueError("invalid cancel command fields")
+            cls._label(payload["order_id"], "order id", 128)
+        elif operation == "change":
+            required = common | {"order_id", "quantity", "limit_price", "stop_price"}
+            if set(payload) != required:
+                raise ValueError("invalid change command fields")
+            cls._label(payload["order_id"], "order id", 128)
+            if type(payload["quantity"]) is not int or not 1 <= payload["quantity"] <= 10:
+                raise ValueError("change quantity is outside the NinjaTrader adapter bound")
+            for key in ("limit_price", "stop_price"):
+                value = payload[key]
+                if type(value) not in (int, float) or not 0 <= value < 1e15:
+                    raise ValueError(f"{key} must be a nonnull nonnegative finite price")
+        elif operation == "flatten":
+            if set(payload) != common:
+                raise ValueError("invalid flatten command fields")
+        else:
+            raise ValueError("unsupported NinjaTrader command operation")
+        instrument = cls._label(payload["instrument"], "instrument", 128)
+        if instrument != payload["instrument"]:
+            raise ValueError("instrument must use its canonical unpadded value")
+        if operation in {"cancel", "change"}:
+            order_id = cls._label(payload["order_id"], "order id", 128)
+            if order_id != payload["order_id"]:
+                raise ValueError("order id must use its canonical unpadded value")
+
+    def claim_for_dispatch(self, account_session: str, *, limit: int = 16,
+                           command_ids: list[str] | tuple[str, ...] | None = None) -> list[dict]:
+        """Claim once, optionally restricted to commands admitted by the caller.
+
+        Selecting IDs prevents another producer's CREATED rows from being sent
+        by a consumer that has only checked its own commands. Admission and
+        current account risk checks remain the caller's responsibility.
+        """
+        account_session = self._label(account_session, "account session")
+        account_key = self._account_key(account_session)
+        if type(limit) is not int or not 1 <= limit <= 16:
+            raise ValueError("command dispatch limit must be between 1 and 16")
+        selection = None
+        if command_ids is not None:
+            if type(command_ids) not in (list, tuple) or len(command_ids) > 16:
+                raise ValueError("command selection must contain at most 16 exact IDs")
+            selection = tuple(self._label(item, "command id") for item in command_ids)
+            if selection != tuple(command_ids):
+                raise ValueError("command selection must use exact unpadded IDs")
+            if len(set(selection)) != len(selection):
+                raise ValueError("command selection must contain unique IDs")
+            if not selection:
+                return []
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                selection_sql = ""
+                parameters: list[str | int] = [account_key]
+                if selection is not None:
+                    selection_sql = " AND command_id IN (" + ",".join("?" for _ in selection) + ")"
+                    parameters.extend(selection)
+                parameters.append(limit)
+                rows = self._db.execute(
+                    "SELECT command_id,payload_json FROM mffu_commands "
+                    "WHERE account_session=? AND state='CREATED'" + selection_sql + " ORDER BY rowid LIMIT ?",
+                    parameters,
+                ).fetchall()
+                payloads = []
+                rejected = []
+                for row in rows:
+                    payload = json.loads(row["payload_json"])
+                    try:
+                        self._validate_dispatch_payload(row["command_id"], payload)
+                    except (ValueError, TypeError) as exc:
+                        rejected.append((row, str(exc)[:96]))
+                        continue
+                    payloads.append((row, payload))
+                self._ensure_capacity_locked(3 * len(payloads) + len(rejected))
+                for row, reason in rejected:
+                    self._transition_locked(
+                        account_key, row["command_id"], "REJECTED",
+                        "dispatch wire validation failed: " + reason,
+                    )
+                for row, payload in payloads:
+                    self._transition_locked(account_key, row["command_id"], "DELIVERED", "one-shot dispatch claimed")
+                    self._transition_locked(
+                        account_key, row["command_id"], "PREPARED",
+                        "NinjaTrader command wire shape validated; account risk gates remain separate",
+                    )
+                    self._transition_locked(
+                        account_key, row["command_id"], "ATTEMPTED",
+                        "dispatch response may have reached NinjaTrader; never replay",
+                    )
+                self._db.execute("COMMIT")
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
+        return [{
+            "account_session": account_session,
+            "command_id": row["command_id"],
+            "payload": payload,
+            "state": "ATTEMPTED",
+            "automatic_replay_allowed": False,
+            "durable_storage": True,
+        } for row, payload in payloads]
+
+    def mark_attempted(self, account_session: str, command_id: str) -> dict:
+        """Persist the no-retry boundary immediately before the broker submit call."""
+        account_session = self._label(account_session, "account session")
+        account_key = self._account_key(account_session)
+        command_id = self._label(command_id, "command id")
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._db.execute(
+                    "SELECT state,payload_json FROM mffu_commands WHERE account_session=? AND command_id=?",
+                    (account_key, command_id),
+                ).fetchone()
+                if row is None:
+                    raise KeyError("unknown MFFU command")
+                if row["state"] == "ATTEMPTED":
+                    self._db.execute("COMMIT")
+                    return self.get(account_session, command_id)
+                if row["state"] != "DELIVERED":
+                    raise ValueError("only a delivered command can be marked attempted")
+                try:
+                    self._validate_dispatch_payload(command_id, json.loads(row["payload_json"]))
+                except (ValueError, TypeError) as exc:
+                    self._ensure_capacity_locked(1)
+                    self._transition_locked(account_key, command_id, "REJECTED",
+                                            "dispatch wire validation failed: " + str(exc)[:96])
+                    self._db.execute("COMMIT")
+                    raise ValueError("delivered command failed wire validation") from exc
+                self._ensure_capacity_locked(2)
+                self._transition_locked(
+                    account_key, command_id, "PREPARED",
+                    "NinjaTrader command wire shape validated; account risk gates remain separate",
+                )
+                self._transition_locked(account_key, command_id, "ATTEMPTED", "submit may have reached NinjaTrader; never replay")
+                self._db.execute("COMMIT")
+            except Exception:
+                if self._db.in_transaction:
+                    self._db.execute("ROLLBACK")
+                raise
+        return self.get(account_session, command_id)
 
     def transitions(self, account_session: str, command_id: str) -> list[dict]:
         account_key = self._account_key(account_session)
@@ -307,6 +559,210 @@ class MffuCommandJournal:
             except Exception:
                 self._db.execute("ROLLBACK")
                 raise
+
+    @staticmethod
+    def _dispatch_timestamp(value) -> str:
+        if (not isinstance(value, str) or re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,18})?Z", value) is None):
+            raise ValueError("dispatch result timestamp must be UTC")
+        try:
+            parsed = datetime.fromisoformat(value[:-1] + "+00:00")
+        except ValueError as exc:
+            raise ValueError("dispatch result timestamp must be UTC") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(None):
+            raise ValueError("dispatch result timestamp must be UTC")
+        # Preserve sub-microsecond .NET timestamps when ordering the receipt.
+        fraction = value[20:-1] if value[19:20] == "." else ""
+        return value[:19] + "." + fraction.ljust(18, "0")
+
+    def record_dispatch_result(self, account_session: str, event_id: str, result: dict) -> dict:
+        """Record local invocation provenance; CALL_RETURNED never proves completion."""
+        account_key = self._account_key(account_session)
+        event_id = self._label(event_id, "dispatch event id", 128)
+        expected = {"command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
+                    "dispatch_started_at_utc", "observed_at_utc"}
+        if not isinstance(result, dict) or set(result) != expected:
+            raise ValueError("invalid dispatch result fields")
+        clean = {}
+        for key in ("command_id", "operation", "instrument", "dispatch_status"):
+            value = result[key]
+            clean[key] = self._label(value, key, 128)
+            if clean[key] != value:
+                raise ValueError(f"dispatch result {key} must be canonical")
+        if clean["operation"] not in {"submit", "cancel", "change", "flatten"}:
+            raise ValueError("unsupported dispatch result operation")
+        if clean["dispatch_status"] not in {"CALL_RETURNED", "OUTCOME_UNKNOWN", "REJECTED_BEFORE_CALL"}:
+            raise ValueError("unsupported dispatch result status")
+        targets = result["target_order_ids"]
+        if not isinstance(targets, list) or len(targets) > 128:
+            raise ValueError("invalid dispatch target order ids")
+        validated_targets = []
+        for target in targets:
+            if self._label(target, "target order id", 128) != target:
+                raise ValueError("target order id must be canonical")
+            validated_targets.append(target)
+        if validated_targets != sorted(set(validated_targets)):
+            raise ValueError("dispatch target order ids must be unique and sorted")
+        clean["target_order_ids"] = validated_targets
+        observed = self._dispatch_timestamp(result["observed_at_utc"])
+        started_value = result["dispatch_started_at_utc"]
+        if clean["dispatch_status"] == "REJECTED_BEFORE_CALL":
+            if started_value is not None:
+                raise ValueError("rejected-before-call result cannot have a start time")
+        elif started_value is None or self._dispatch_timestamp(started_value) > observed:
+            raise ValueError("dispatch start time must precede observation")
+        clean["dispatch_started_at_utc"] = started_value
+        clean["observed_at_utc"] = result["observed_at_utc"]
+        encoded = self._json(clean)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        command_id = clean["command_id"]
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                command = self._db.execute(
+                    "SELECT state,payload_json FROM mffu_commands WHERE account_session=? AND command_id=?",
+                    (account_key, command_id),
+                ).fetchone()
+                if command is None:
+                    raise KeyError("unknown MFFU dispatch command")
+                payload = json.loads(command["payload_json"])
+                if any(payload.get(key) != clean[key] for key in ("operation", "instrument")):
+                    raise ValueError("dispatch result does not match command operation/instrument")
+                if clean["operation"] in {"cancel", "change"}:
+                    allowed_targets = [[payload.get("order_id")]]
+                    if clean["dispatch_status"] == "REJECTED_BEFORE_CALL":
+                        allowed_targets.append([])
+                    if validated_targets not in allowed_targets:
+                        raise ValueError("dispatch result does not match target order")
+                if clean["operation"] == "submit" and len(validated_targets) > 1:
+                    raise ValueError("submit result has too many target orders")
+                existing = self._db.execute(
+                    "SELECT event_id,command_id,result_json,digest FROM mffu_dispatch_results "
+                    "WHERE account_session=? AND (event_id=? OR command_id=?)",
+                    (account_key, event_id, command_id),
+                ).fetchall()
+                state = command["state"]
+                if existing:
+                    same = (len(existing) == 1 and existing[0]["event_id"] == event_id
+                            and existing[0]["command_id"] == command_id
+                            and existing[0]["digest"] == digest and existing[0]["result_json"] == encoded)
+                    status = "DUPLICATE" if same else "CONFLICT"
+                else:
+                    attempted = self._db.execute(
+                        "SELECT 1 FROM mffu_command_transitions WHERE account_session=? AND command_id=? "
+                        "AND state='ATTEMPTED' LIMIT 1", (account_key, command_id),
+                    ).fetchone()
+                    if attempted is None:
+                        raise ValueError("dispatch result requires an attempted command")
+                    next_state = None
+                    if state == "ATTEMPTED":
+                        next_state = {"OUTCOME_UNKNOWN": "OUTCOME_UNKNOWN",
+                                      "REJECTED_BEFORE_CALL": "REJECTED"}.get(clean["dispatch_status"])
+                    self._ensure_capacity_locked(1 + int(next_state is not None))
+                    self._db.execute("INSERT INTO mffu_dispatch_results"
+                                     "(account_session,event_id,command_id,result_json,digest) VALUES (?, ?, ?, ?, ?)",
+                                     (account_key, event_id, command_id, encoded, digest))
+                    if next_state is not None:
+                        self._transition_locked(account_key, command_id, next_state, "local dispatch result receipt")
+                        state = next_state
+                    status = "NEW"
+                self._db.execute("COMMIT")
+                return {"status": status, "event_id": event_id, "command_id": command_id,
+                        "command_state": state, "execution_authorized": False}
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def dispatch_result(self, account_session: str, command_id: str) -> dict | None:
+        account_key = self._account_key(account_session)
+        command_id = self._label(command_id, "command id")
+        with self._lock:
+            row = self._db.execute(
+                "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
+                (account_key, command_id),
+            ).fetchone()
+        return None if row is None else json.loads(row["result_json"])
+
+    def dispatch_results(self, account_session: str, *, limit: int = 64) -> list[dict]:
+        if type(limit) is not int or not 1 <= limit <= 128:
+            raise ValueError("dispatch result limit must be between 1 and 128")
+        account_key = self._account_key(account_session)
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? ORDER BY sequence DESC LIMIT ?",
+                (account_key, limit),
+            ).fetchall()
+        return [json.loads(row["result_json"]) for row in reversed(rows)]
+
+    def record_route_intent(self, account_session: str, command_id: str, normalized_intent: dict) -> str:
+        """Persist the immutable exact Simulation source intent without its raw session."""
+        account_session = self._label(account_session, "account session")
+        account_key = self._account_key(account_session)
+        command_id = self._label(command_id, "command id")
+        if not isinstance(normalized_intent, dict):
+            raise ValueError("route intent must be an object")
+        common = {"intent_id", "source", "account_session", "scope", "instrument", "operation"}
+        fields = {
+            "submit": {"action", "order_type", "quantity", "limit_price", "stop_price"},
+            "cancel": {"order_id"},
+            "change": {"order_id", "quantity", "limit_price", "stop_price"},
+            "flatten": set(),
+        }
+        operation = normalized_intent.get("operation")
+        if not isinstance(operation, str) or operation not in fields:
+            raise ValueError("unsupported route intent operation")
+        if set(normalized_intent) != common | fields[operation]:
+            raise ValueError("invalid route intent fields")
+        if any(type(value) not in (str, int, float) for value in normalized_intent.values()):
+            raise ValueError("route intent fields must be flat scalar data")
+        if normalized_intent["account_session"] != account_session or normalized_intent["scope"] != "Simulation":
+            raise ValueError("route intent must bind the exact Simulation account session")
+        for key in ("intent_id", "source", "account_session"):
+            value = normalized_intent[key]
+            if self._label(value, key, 128) != value:
+                raise ValueError(f"route intent {key} must be canonical")
+        payload = {key: normalized_intent[key] for key in {"operation", "instrument"} | fields[operation]}
+        self._validate_dispatch_payload(command_id, payload)
+        stored = {key: value for key, value in normalized_intent.items() if key != "account_session"}
+        intent_json = self._json(stored)
+        if len(intent_json.encode("utf-8")) > 16384:
+            raise ValueError("route intent exceeds size limit")
+        digest = hashlib.sha256(intent_json.encode("utf-8")).hexdigest()
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._db.execute(
+                    "SELECT intent_json,digest FROM mffu_route_intents WHERE account_session=? AND command_id=?",
+                    (account_key, command_id),
+                ).fetchone()
+                if row is None:
+                    self._ensure_capacity_locked()
+                    self._db.execute("INSERT INTO mffu_route_intents VALUES (?, ?, ?, ?)",
+                                     (account_key, command_id, intent_json, digest))
+                    result = "NEW"
+                else:
+                    result = "DUPLICATE" if row["digest"] == digest and row["intent_json"] == intent_json else "CONFLICT"
+                self._db.execute("COMMIT")
+                return result
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def route_intent(self, account_session: str, command_id: str) -> dict | None:
+        """Retrieve the original Simulation intent, restoring only the caller's session."""
+        account_session = self._label(account_session, "account session")
+        account_key = self._account_key(account_session)
+        command_id = self._label(command_id, "command id")
+        with self._lock:
+            row = self._db.execute(
+                "SELECT intent_json,digest FROM mffu_route_intents WHERE account_session=? AND command_id=?",
+                (account_key, command_id),
+            ).fetchone()
+        if row is None:
+            return None
+        if hashlib.sha256(row["intent_json"].encode("utf-8")).hexdigest() != row["digest"]:
+            raise ValueError("stored route intent digest mismatch")
+        return {**json.loads(row["intent_json"]), "account_session": account_session}
 
     @classmethod
     def _observation_digest(cls, payload):
@@ -365,7 +821,7 @@ class MffuCommandJournal:
         return self._record_proposal(
             account_session, intent["intent_id"], sequence=intent["sequence"], bar_index=intent["bar_index"],
             bar_ts=intent["bar_ts"], source=intent["source"], asset=intent["asset"], method=intent["method"],
-            side={1: "long", -1: "short"}.get(direction), quantity=terms.get("qty"),
+            side="long" if direction == 1 else "short" if direction == -1 else None, quantity=terms.get("qty"),
             digest=self._observation_digest(intent), terms_json=self._json(terms),
         )
 
@@ -487,12 +943,49 @@ class MffuCommandJournal:
             raise ValueError(f"{field} must be finite numeric data or None")
         return number
 
-    def _correlation_status_locked(self, account_key: str, command_id: str | None, name_tag: str | None) -> str:
-        if command_id and self._db.execute(
-            "SELECT 1 FROM mffu_commands WHERE account_session=? AND command_id=?",
-            (account_key, command_id),
-        ).fetchone():
-            return "MATCHED_TO_COMMAND"
+    def _correlation_status_locked(self, account_key: str, fact: dict) -> str:
+        command_id = fact["command_id"]
+        name_tag = fact["name_tag"]
+        if command_id:
+            command = self._db.execute(
+                "SELECT payload_json,state FROM mffu_commands WHERE account_session=? AND command_id=?",
+                (account_key, command_id),
+            ).fetchone()
+            if command is not None:
+                payload = json.loads(command["payload_json"])
+                if (payload.get("instrument") != fact["instrument"]
+                        or command["state"] not in {"ATTEMPTED", "OUTCOME_UNKNOWN", "OBSERVED"}
+                        or not fact["order_id"]):
+                    return "UNMATCHED"
+                if name_tag not in (None, "ICARUS-CMD-" + command_id):
+                    return "UNMATCHED"
+                operation = payload.get("operation")
+                if operation in {"cancel", "change"} and payload.get("order_id") != fact["order_id"]:
+                    return "UNMATCHED"
+                # Ordinary callbacks retain the submit's tag. They cannot prove
+                # a cancel/change/flatten invocation or its completion.
+                if operation != "submit":
+                    return "UNMATCHED"
+                if any(fact[key] is None or fact[key] != payload.get(key)
+                       for key in ("action", "order_type", "quantity")):
+                    return "UNMATCHED"
+                dispatch = self._db.execute(
+                    "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
+                    (account_key, command_id),
+                ).fetchone()
+                if dispatch is not None:
+                    targets = json.loads(dispatch["result_json"])["target_order_ids"]
+                    if targets and targets != [fact["order_id"]]:
+                        return "UNMATCHED"
+                pin = self._db.execute(
+                    "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? "
+                    "AND kind='simulation_command_order' AND external_id=?", (account_key, command_id),
+                ).fetchone()
+                if pin is not None and pin["payload_sha256"] != self._observation_digest(
+                    {"order_id": fact["order_id"], "instrument": fact["instrument"]}
+                ):
+                    return "UNMATCHED"
+                return "MATCHED_TO_COMMAND"
         if command_id and self._db.execute(
             "SELECT 1 FROM mffu_proposals WHERE account_session=? AND "
             "(proposal_id=? OR command_id=? OR name_tag=?) LIMIT 1",
@@ -592,9 +1085,17 @@ class MffuCommandJournal:
                     correlation_status = existing["correlation_status"]
                     projection_status = existing["projection_status"]
                 else:
-                    correlation_status = self._correlation_status_locked(account_key, command_id, name_tag)
+                    correlation_status = self._correlation_status_locked(account_key, fact)
                     projection_status = self._execution_projection_status_locked(account_key, fact) if fact_type == "EXECUTION" else "NOT_APPLICABLE"
-                    self._ensure_capacity_locked()
+                    additional_records = 1
+                    if correlation_status == "MATCHED_TO_COMMAND" and command_id:
+                        command_state = self._db.execute(
+                            "SELECT state FROM mffu_commands WHERE account_session=? AND command_id=?",
+                            (account_key, command_id),
+                        ).fetchone()
+                        if command_state is not None and command_state["state"] == "ATTEMPTED":
+                            additional_records += 1
+                    self._ensure_capacity_locked(additional_records)
                     self._db.execute(
                         "INSERT INTO mffu_broker_facts(account_session,event_id,fact_type,fact_json,correlation_status,projection_status) "
                         "VALUES (?,?,?,?,?,?)",
@@ -603,6 +1104,16 @@ class MffuCommandJournal:
                     status = "CONFLICT" if projection_status == "CONFLICT" else "NEW"
                     if fact_type == "EXECUTION" and projection_status != "CONFLICT":
                         self._apply_execution_fact_locked(account_key, fact, fact_json, correlation_status)
+
+                if status == "NEW" and correlation_status == "MATCHED_TO_COMMAND" and command_id:
+                    command = self._db.execute(
+                        "SELECT state FROM mffu_commands WHERE account_session=? AND command_id=?",
+                        (account_key, command_id),
+                    ).fetchone()
+                    if command is not None and command["state"] == "ATTEMPTED":
+                        self._transition_locked(
+                            account_key, command_id, "OBSERVED", f"broker event {event_id} observed"
+                        )
                 self._db.execute("COMMIT")
             except Exception:
                 self._db.execute("ROLLBACK")
@@ -658,18 +1169,40 @@ class MffuCommandJournal:
             (account_key, execution_id, fact["event_id"], active, projection_status, fact_json),
         )
 
-    def broker_facts(self, account_session: str) -> list[dict]:
+    def broker_facts(self, account_session: str, *, limit: int = 128) -> list[dict]:
         account_key = self._account_key(account_session)
+        if type(limit) is not int or not 1 <= limit <= 512:
+            raise ValueError("broker fact window limit must be between 1 and 512")
         with self._lock:
             rows = self._db.execute(
                 "SELECT event_id,fact_type,fact_json,correlation_status,projection_status FROM mffu_broker_facts "
-                "WHERE account_session=? ORDER BY sequence", (account_key,),
+                "WHERE account_session=? ORDER BY sequence DESC LIMIT ?", (account_key, limit),
             ).fetchall()
+        rows.reverse()
         return [{"event_id": row["event_id"], "fact_type": row["fact_type"],
                  "fact": json.loads(row["fact_json"]),
                  "correlation_status": row["correlation_status"],
                  "projection_status": row["projection_status"], "ledger_reconciled": False}
                 for row in rows]
+
+    def broker_fact(self, account_session: str, event_id: str) -> dict | None:
+        """Return one canonical stored fact with no cross-session fallback."""
+        account_key = self._account_key(account_session)
+        event_id = self._label(event_id, "event id")
+        with self._lock:
+            row = self._db.execute(
+                "SELECT fact_json FROM mffu_broker_facts WHERE account_session=? AND event_id=?",
+                (account_key, event_id),
+            ).fetchone()
+        return None if row is None else json.loads(row["fact_json"])
+
+    def broker_fact_count(self, account_session: str) -> int:
+        account_key = self._account_key(account_session)
+        with self._lock:
+            row = self._db.execute(
+                "SELECT COUNT(*) FROM mffu_broker_facts WHERE account_session=?", (account_key,),
+            ).fetchone()
+        return int(row[0])
 
     def execution_projection(self, account_session: str, execution_id: str) -> dict:
         account_key = self._account_key(account_session)
