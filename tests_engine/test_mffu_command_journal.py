@@ -446,6 +446,22 @@ def record_fact(journal, account_session, event_id, **fields):
     return journal.record_broker_fact(account_session, event_id, **fact(event_id, **fields))
 
 
+def correlated_execution_add(journal, account_session, event_id, *, execution_id="NT-exec-1",
+                             instrument="MNQ 03-27", action="Buy", quantity=1, operation="Add"):
+    tag = "ICARUS-" + event_id
+    journal.record_proposal(
+        account_session, "proposal-" + event_id, sequence=1, bar_index=1, bar_ts=1700000000,
+        source="PulseStrategy", asset=instrument.split()[0], method="entry",
+        side="long" if action in {"Buy", "Sell"} else "short", quantity=quantity,
+        name_tag=tag,
+    )
+    return record_fact(
+        journal, account_session, event_id, execution_id=execution_id, instrument=instrument,
+        name_tag=tag, action=action, operation=operation, quantity=quantity, filled=quantity,
+        execution_quantity=quantity if operation != "Remove" else 0,
+    )
+
+
 def test_minimized_proposal_records_are_durable_idempotent_and_conflict_checked(tmp_path):
     path = tmp_path / "mffu.sqlite3"
     journal = MffuCommandJournal(path)
@@ -510,7 +526,6 @@ def test_execution_quantity_delta_survives_restart_for_add_update_correction_and
     journal = MffuCommandJournal(path)
     record_fact(journal, "account-a", "add-delta", quantity=10, filled=2, execution_quantity=2)
     journal.close()
-
     journal = MffuCommandJournal(path)
     record_fact(journal, "account-a", "update-delta", operation="Update", quantity=10,
                 filled=3, execution_quantity=1, observed_at_utc="2026-12-04T12:00:01Z")
@@ -526,10 +541,101 @@ def test_execution_quantity_delta_survives_restart_for_add_update_correction_and
     journal.close()
 
 
+def test_strategy_position_add_is_account_instrument_scoped_and_does_not_touch_paper_fills(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    assert correlated_execution_add(journal, "account-a", "event-a1", execution_id="exec-a1")["correlation_status"] == "MATCHED_TO_PROPOSAL"
+    result = journal.apply_strategy_execution_add("account-a", "event-a1")
+    assert result["status"] == "NEW"
+    assert result["net_quantity"] == 1
+    assert result["ledger_reconciled"] is False
+    assert result["baseline_reconciled"] is False
+
+    correlated_execution_add(journal, "account-a", "event-a2", execution_id="exec-a2",
+                             instrument="ES 03-27", action="SellShort", quantity=2)
+    assert journal.apply_strategy_execution_add("account-a", "event-a2")["net_quantity"] == -2
+    correlated_execution_add(journal, "account-b", "event-b1", execution_id="exec-a1")
+    assert journal.apply_strategy_execution_add("account-b", "event-b1")["net_quantity"] == 1
+
+    assert journal.strategy_positions("account-a") == [
+        {"instrument": "ES 03-27", "net_quantity": -2, "last_event_id": "event-a2",
+         "ledger_reconciled": False, "baseline_reconciled": False, "execution_authorized": False},
+        {"instrument": "MNQ 03-27", "net_quantity": 1, "last_event_id": "event-a1",
+         "ledger_reconciled": False, "baseline_reconciled": False, "execution_authorized": False},
+    ]
+    with sqlite3.connect(journal.path) as db:
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "fills" not in names and "trades" not in names
+    journal.close()
+
+
+@pytest.mark.parametrize(("proposal_changes", "fact_changes"), [
+    ({"asset": "ES"}, {}),
+    ({"side": "short"}, {}),
+    ({"quantity": 2}, {}),
+    ({"quantity": 1}, {"execution_quantity": 2}),
+])
+def test_proposal_tag_requires_semantic_execution_match_before_position_projection(
+        tmp_path, proposal_changes, fact_changes):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    event_id = "mismatched-proposal-event"
+    tag = "ICARUS-" + event_id
+    proposal_fields = {"sequence": 1, "bar_index": 1, "bar_ts": 1700000000,
+                       "source": "PulseStrategy", "asset": "MNQ", "method": "entry",
+                       "side": "long", "quantity": 1, "name_tag": tag}
+    proposal_fields.update(proposal_changes)
+    journal.record_proposal("account-a", "proposal-" + event_id, **proposal_fields)
+    fact_fields = {"execution_id": "mismatched-exec", "instrument": "MNQ 03-27",
+                   "name_tag": tag, "action": "Buy", "operation": "Add", "quantity": 1,
+                   "filled": 1, "execution_quantity": 1}
+    fact_fields.update(fact_changes)
+    recorded = record_fact(journal, "account-a", event_id, **fact_fields)
+    assert recorded["correlation_status"] == "UNMATCHED"
+    assert journal.apply_strategy_execution_add("account-a", event_id)["status"] == "UNMATCHED"
+    assert journal.strategy_positions("account-a") == []
+    journal.close()
+
+
+def test_strategy_position_add_is_idempotent_and_execution_id_conflicts_fail_closed(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    correlated_execution_add(journal, "account-a", "event-1", execution_id="exec-1", quantity=2)
+    assert journal.apply_strategy_execution_add("account-a", "event-1")["net_quantity"] == 2
+    assert journal.apply_strategy_execution_add("account-a", "event-1")["status"] == "DUPLICATE"
+
+    correlated_execution_add(journal, "account-a", "event-2", execution_id="exec-1", quantity=3)
+    conflict = journal.apply_strategy_execution_add("account-a", "event-2")
+    assert conflict["status"] == "CONFLICT"
+    assert journal.strategy_positions("account-a")[0]["net_quantity"] == 2
+    journal.close()
+
+
+def test_strategy_position_add_survives_restart_without_double_applying(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    journal = MffuCommandJournal(path)
+    correlated_execution_add(journal, "account-a", "event-1", execution_id="exec-1", quantity=2)
+    assert journal.apply_strategy_execution_add("account-a", "event-1")["net_quantity"] == 2
+    journal.close()
+
+    journal = MffuCommandJournal(path)
+    assert journal.apply_strategy_execution_add("account-a", "event-1")["status"] == "DUPLICATE"
+    assert journal.strategy_positions("account-a")[0]["net_quantity"] == 2
+    journal.close()
+
+
+@pytest.mark.parametrize("operation", ["Update", "Correction", "Remove"])
+def test_strategy_position_blocks_unverified_execution_operation_without_mutation(tmp_path, operation):
+    journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
+    correlated_execution_add(journal, "account-a", "event-1", execution_id="exec-1", operation=operation)
+    blocked = journal.apply_strategy_execution_add("account-a", "event-1")
+    assert blocked["status"] == "BLOCKED_UNSUPPORTED_EXECUTION_OPERATION"
+    assert blocked["ledger_reconciled"] is False
+    assert journal.strategy_positions("account-a") == []
+    journal.close()
+
+
 def test_broker_facts_preserve_command_and_name_tag_correlation_without_reconciliation(tmp_path):
     journal = MffuCommandJournal(tmp_path / "mffu.sqlite3")
     journal.record_proposal("account-a", "proposal-7", **proposal())
-    by_name = record_fact(journal, "account-a", "tagged-event", name_tag="ICARUS-proposal-7")
+    by_name = record_fact(journal, "account-a", "tagged-event", name_tag="ICARUS-proposal-7", quantity=2)
     by_command = record_fact(
         journal, "account-a", "command-event", fact_type="ORDER_OUTCOME",
         instrument="MNQ 03-27", command_id="cmd-a", order_id="NT-order-1", order_state="Accepted",

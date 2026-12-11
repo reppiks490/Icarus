@@ -98,13 +98,11 @@ class MffuBridge:
         account_session = request["intent"].get("account_session") if isinstance(request["intent"], dict) else None
         if not isinstance(account_session, str) or not account_session:
             return {"committed": False}
-        payload = {"idempotency_key": key, "fact_sha256": digest,
-                   "command_id": request["command_id"], "intent": request["intent"],
-                   "fact": request["fact"]}
-        status = self._journal.record_observation(
-            account_session, "simulation_strategy_execution", event_id, payload,
-        )
-        return {"committed": status != "CONFLICT", "idempotency_key": key, "fact_sha256": digest}
+        projection = self._journal.apply_strategy_execution_add(account_session, event_id)
+        committed = projection.get("status") in {"NEW", "DUPLICATE"}
+        return {"committed": committed, "idempotency_key": key, "fact_sha256": digest,
+                "projection_status": projection.get("status"),
+                "net_quantity": projection.get("net_quantity")}
 
     @staticmethod
     def _label(value, maximum=128):
@@ -128,7 +126,18 @@ class MffuBridge:
         if type(size) is not int or size <= 0 or config["owner_attested"] is not True:
             raise ValueError("exact account size and account-owner attestation are required")
         variant = self._label(config["variant"], 100)
+        if program == "Pro" and variant != "Default / no add-on":
+            raise ValueError("MFFU program selection is not pairable: Pro requires its catalog default/no-add-on variant")
+        if program == "Pro 50K One Day" and variant not in {"One Day", "Default / no add-on"}:
+            raise ValueError("MFFU program selection is not pairable: Pro One Day requires a catalog-supported variant")
         account_name = self._label(config["account_name"], 128)
+        resolution = resolve_mffu_program({
+            "program": program, "stage": stage, "size_usd": size, "variant": variant,
+        })
+        if not isinstance(resolution, dict) or resolution.get("limits") is None:
+            blockers = resolution.get("blockers", []) if isinstance(resolution, dict) else []
+            reason = blockers[0] if blockers and isinstance(blockers[0], str) else "EXACT_MFFU_SELECTION_UNRESOLVED"
+            raise ValueError(f"MFFU program selection is not pairable: {reason}")
         code = secrets.token_urlsafe(24)
         with self._lock:
             self._pairing[hashlib.sha256(code.encode()).hexdigest()] = (self.clock() + 300, {

@@ -64,6 +64,25 @@ def test_pairing_is_single_use_and_owner_gated():
         bridge.exchange(code)
 
 
+@pytest.mark.parametrize("overrides", [
+    {"program": "Pro 50K One Day", "stage": "Evaluation", "size_usd": 25000, "variant": "Default: no Daily Loss Limit"},
+    {"program": "Builder", "stage": "Evaluation", "size_usd": 25000, "variant": "Alternate MLL add-on: exact agreement required"},
+    {"program": "Builder", "stage": "Evaluation", "size_usd": 25000, "variant": "Unknown variant"},
+    {"program": "Pro", "stage": "Evaluation", "size_usd": 50000, "variant": "Unknown variant"},
+    {"program": "Pro 50K One Day", "stage": "Evaluation", "size_usd": 50000, "variant": "Unknown variant"},
+])
+def test_pairing_rejects_unresolved_exact_program_size_and_variant(overrides):
+    bridge = MffuBridge(clock=lambda: 1000.0)
+    with pytest.raises(ValueError, match="MFFU program selection is not pairable"):
+        bridge.pair(dict(config(), **overrides))
+
+
+def test_pairing_requires_explicit_pro_one_day_size():
+    bridge = MffuBridge(clock=lambda: 1000.0)
+    with pytest.raises(ValueError, match="exact account size"):
+        bridge.pair(dict(config(), program="Pro 50K One Day", size_usd=None))
+
+
 def test_new_pair_supersedes_old_bridge_token():
     bridge = MffuBridge(clock=lambda: 1000.0)
     old_code=bridge.pair(config())["pairing_code"]
@@ -1354,6 +1373,7 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
     assert observed["simulation_route_reconciliation"]["ledger_reconciled"] is False
     assert observed["ledger_reconciled"] is False
     assert observed["simulation_route_reconciliation"]["baseline_reconciled"] is False
+    assert bridge._journal.strategy_positions(session)[0]["net_quantity"] == 1
     bridge.close()
 
     # Production-default constructor has no enabled route or admission provider.
@@ -1364,6 +1384,7 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
     assert retry["simulation_route_reconciliation"]["status"] == "EXECUTION_OBSERVED"
     assert retry["simulation_route_reconciliation"]["strategy_ledger_event_committed"] is True
     assert retry["ledger_reconciled"] is False
+    assert recovered._journal.strategy_positions(session)[0]["net_quantity"] == 1
     assert recovered.commands(token)["commands"] == []
     recovered.close()
 
@@ -1410,7 +1431,7 @@ def test_callback_retries_strategy_ledger_commit_after_receipt_write_failure(tmp
     assert retry["simulation_route_reconciliation"]["baseline_reconciled"] is False
     account_key = recovered._journal._account_key(session)
     rows = recovered._journal._db.execute(
-        "SELECT COUNT(*) FROM mffu_observations WHERE account_session=? AND kind='simulation_strategy_execution'",
+        "SELECT COUNT(*) FROM mffu_strategy_execution_events WHERE account_session=?",
         (account_key,),
     ).fetchone()
     assert rows[0] == 1
