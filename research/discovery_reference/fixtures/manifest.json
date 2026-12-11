@@ -1,0 +1,9 @@
+{
+  "origin_label": "SYNTHETIC_FIXTURE",
+  "schema_version": 1,
+  "scope": "Accidental-change detection for author-visible declarative fixtures; not external attestation or a secure blind holdout.",
+  "sha256": {
+    "consumer_cases.json": "9b68c658824b1afbcf3f4f9f96ad497a4a791fdd5f6001c253ae817095593231",
+    "diagnostic_cases.json": "3410b55d904110814bb49a67e4c5637c573f85d4aa82df098988f26773e649a5"
+  }
+}

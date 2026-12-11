@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "origin_label": "SYNTHETIC_FIXTURE",
+  "note": "Expected integer totals are declarative truth tables for every record subset, not calls into consumer implementation or model prediction. Mask bit i includes record i. Holdout cases are not supplied to synthesis.",
+  "cases": [
+    {
+      "case_id":"R01","split":"development","as_of":10,"requested_consumer":"intended",
+      "records":[
+        {"id":"intended-5","event_time":1,"available_time":1,"root":"a","consumer":"intended","value":5},
+        {"id":"shadow-9","event_time":1,"available_time":1,"root":"b","consumer":"shadow","value":9}
+      ],
+      "expected_by_mask":{"0":0,"1":5,"2":0,"3":5}
+    },
+    {
+      "case_id":"R02","split":"development","as_of":10,"requested_consumer":"intended",
+      "records":[
+        {"id":"late-7","event_time":2,"available_time":12,"root":"a","consumer":"intended","value":7},
+        {"id":"eligible-2","event_time":1,"available_time":1,"root":"b","consumer":"intended","value":2}
+      ],
+      "expected_by_mask":{"0":0,"1":0,"2":2,"3":2}
+    },
+    {
+      "case_id":"R03","split":"development","as_of":10,"requested_consumer":"intended",
+      "records":[
+        {"id":"shared-a","event_time":1,"available_time":1,"root":"shared","consumer":"intended","value":3},
+        {"id":"shared-b","event_time":2,"available_time":2,"root":"shared","consumer":"intended","value":3},
+        {"id":"independent-4","event_time":3,"available_time":3,"root":"other","consumer":"intended","value":4}
+      ],
+      "expected_by_mask":{"0":0,"1":3,"2":3,"3":3,"4":4,"5":7,"6":7,"7":7}
+    },
+    {
+      "case_id":"RH01","split":"holdout","as_of":10,"requested_consumer":"intended",
+      "records":[
+        {"id":"mixed-late","event_time":1,"available_time":12,"root":"late","consumer":"intended","value":8},
+        {"id":"mixed-a","event_time":1,"available_time":1,"root":"shared","consumer":"intended","value":2},
+        {"id":"mixed-b","event_time":2,"available_time":2,"root":"shared","consumer":"intended","value":2},
+        {"id":"mixed-shadow","event_time":1,"available_time":1,"root":"shadow","consumer":"shadow","value":50}
+      ],
+      "expected_by_mask":{"0":0,"1":0,"2":2,"3":2,"4":2,"5":2,"6":2,"7":2,"8":0,"9":0,"10":2,"11":2,"12":2,"13":2,"14":2,"15":2}
+    },
+    {
+      "case_id":"RH02","split":"holdout","as_of":10,"requested_consumer":"intended",
+      "records":[
+        {"id":"at-boundary","event_time":10,"available_time":10,"root":"b","consumer":"intended","value":5},
+        {"id":"future-event","event_time":11,"available_time":9,"root":"f","consumer":"intended","value":9},
+        {"id":"late-boundary","event_time":9,"available_time":11,"root":"l","consumer":"intended","value":6}
+      ],
+      "expected_by_mask":{"0":0,"1":5,"2":0,"3":5,"4":0,"5":5,"6":0,"7":5}
+    }
+  ]
+}

@@ -1,0 +1,6504 @@
+{
+  "comparison_by_budget": [
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 1,
+      "cases": 11,
+      "diagnostic_probe_calls": 0,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/8",
+      "in_family_unique_passed": 1,
+      "mean_acquisition_cost_exact": "1",
+      "mean_diagnostic_probe_calls_exact": "0",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "adaptive",
+      "total_acquisition_cost": 11,
+      "unresolved_cases": 10
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 1,
+      "cases": 11,
+      "diagnostic_probe_calls": 0,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/8",
+      "in_family_unique_passed": 1,
+      "mean_acquisition_cost_exact": "1",
+      "mean_diagnostic_probe_calls_exact": "0",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "fixed_metadata",
+      "total_acquisition_cost": 11,
+      "unresolved_cases": 10
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 1,
+      "cases": 11,
+      "diagnostic_probe_calls": 0,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/8",
+      "in_family_unique_passed": 1,
+      "mean_acquisition_cost_exact": "1",
+      "mean_diagnostic_probe_calls_exact": "0",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "fixed_cheap",
+      "total_acquisition_cost": 11,
+      "unresolved_cases": 10
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 3,
+      "cases": 11,
+      "diagnostic_probe_calls": 10,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/4",
+      "in_family_unique_passed": 2,
+      "mean_acquisition_cost_exact": "31/11",
+      "mean_diagnostic_probe_calls_exact": "10/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "adaptive",
+      "total_acquisition_cost": 31,
+      "unresolved_cases": 9
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 3,
+      "cases": 11,
+      "diagnostic_probe_calls": 10,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/8",
+      "in_family_unique_passed": 1,
+      "mean_acquisition_cost_exact": "21/11",
+      "mean_diagnostic_probe_calls_exact": "10/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "fixed_metadata",
+      "total_acquisition_cost": 21,
+      "unresolved_cases": 10
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 3,
+      "cases": 11,
+      "diagnostic_probe_calls": 10,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/8",
+      "in_family_unique_passed": 1,
+      "mean_acquisition_cost_exact": "21/11",
+      "mean_diagnostic_probe_calls_exact": "10/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "fixed_cheap",
+      "total_acquisition_cost": 21,
+      "unresolved_cases": 10
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 5,
+      "cases": 11,
+      "diagnostic_probe_calls": 18,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/2",
+      "in_family_unique_passed": 4,
+      "mean_acquisition_cost_exact": "39/11",
+      "mean_diagnostic_probe_calls_exact": "18/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "adaptive",
+      "total_acquisition_cost": 39,
+      "unresolved_cases": 7
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 5,
+      "cases": 11,
+      "diagnostic_probe_calls": 20,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/4",
+      "in_family_unique_passed": 2,
+      "mean_acquisition_cost_exact": "51/11",
+      "mean_diagnostic_probe_calls_exact": "20/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "fixed_metadata",
+      "total_acquisition_cost": 51,
+      "unresolved_cases": 8
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 5,
+      "cases": 11,
+      "diagnostic_probe_calls": 20,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1/2",
+      "in_family_unique_passed": 4,
+      "mean_acquisition_cost_exact": "41/11",
+      "mean_diagnostic_probe_calls_exact": "20/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 0,
+      "outside_family_detected": 2,
+      "policy": "fixed_cheap",
+      "total_acquisition_cost": 41,
+      "unresolved_cases": 7
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 7,
+      "cases": 11,
+      "diagnostic_probe_calls": 24,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "57/11",
+      "mean_diagnostic_probe_calls_exact": "24/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "adaptive",
+      "total_acquisition_cost": 57,
+      "unresolved_cases": 2
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 7,
+      "cases": 11,
+      "diagnostic_probe_calls": 27,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "65/11",
+      "mean_diagnostic_probe_calls_exact": "27/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "fixed_metadata",
+      "total_acquisition_cost": 65,
+      "unresolved_cases": 2
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 7,
+      "cases": 11,
+      "diagnostic_probe_calls": 26,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "59/11",
+      "mean_diagnostic_probe_calls_exact": "26/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "fixed_cheap",
+      "total_acquisition_cost": 59,
+      "unresolved_cases": 2
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 9,
+      "cases": 11,
+      "diagnostic_probe_calls": 24,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "57/11",
+      "mean_diagnostic_probe_calls_exact": "24/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "adaptive",
+      "total_acquisition_cost": 57,
+      "unresolved_cases": 2
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 9,
+      "cases": 11,
+      "diagnostic_probe_calls": 28,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "89/11",
+      "mean_diagnostic_probe_calls_exact": "28/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "fixed_metadata",
+      "total_acquisition_cost": 89,
+      "unresolved_cases": 2
+    },
+    {
+      "audit_probe_calls": 11,
+      "budget_per_case": 9,
+      "cases": 11,
+      "diagnostic_probe_calls": 26,
+      "in_family_cases": 8,
+      "in_family_coverage_exact": "1",
+      "in_family_unique_passed": 8,
+      "mean_acquisition_cost_exact": "59/11",
+      "mean_diagnostic_probe_calls_exact": "26/11",
+      "outside_family_cases": 3,
+      "outside_family_conditional_singletons": 1,
+      "outside_family_detected": 2,
+      "policy": "fixed_cheap",
+      "total_acquisition_cost": 59,
+      "unresolved_cases": 2
+    }
+  ],
+  "consumer_repair": {
+    "claim_scope": "exact integer agreement on the 40 listed record subsets; no proof for arbitrary inputs",
+    "counterexample_rounds": 3,
+    "counterexamples": [
+      {
+        "actual": 0,
+        "candidate": {
+          "available_at_cutoff": false,
+          "deduplicate_ancestry": false,
+          "policy_id": "L0A0C0",
+          "requested_consumer": false
+        },
+        "case_id": "R01",
+        "expected": 5,
+        "minimal_mask": 1,
+        "minimal_record_count": 1,
+        "minimality_scope": "minimum_record_subset_within_this_frozen_scenario",
+        "original_mask": 3,
+        "original_record_count": 2,
+        "records": [
+          {
+            "available_time": 1,
+            "consumer": "intended",
+            "event_time": 1,
+            "id": "intended-5",
+            "root": "a",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "actual": 7,
+        "candidate": {
+          "available_at_cutoff": false,
+          "deduplicate_ancestry": false,
+          "policy_id": "L0A0C1",
+          "requested_consumer": true
+        },
+        "case_id": "R02",
+        "expected": 0,
+        "minimal_mask": 1,
+        "minimal_record_count": 1,
+        "minimality_scope": "minimum_record_subset_within_this_frozen_scenario",
+        "original_mask": 3,
+        "original_record_count": 2,
+        "records": [
+          {
+            "available_time": 12,
+            "consumer": "intended",
+            "event_time": 2,
+            "id": "late-7",
+            "root": "a",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "actual": 6,
+        "candidate": {
+          "available_at_cutoff": true,
+          "deduplicate_ancestry": false,
+          "policy_id": "L1A0C1",
+          "requested_consumer": true
+        },
+        "case_id": "R03",
+        "expected": 3,
+        "minimal_mask": 3,
+        "minimal_record_count": 2,
+        "minimality_scope": "minimum_record_subset_within_this_frozen_scenario",
+        "original_mask": 7,
+        "original_record_count": 3,
+        "records": [
+          {
+            "available_time": 1,
+            "consumer": "intended",
+            "event_time": 1,
+            "id": "shared-a",
+            "root": "shared",
+            "value": 3
+          },
+          {
+            "available_time": 2,
+            "consumer": "intended",
+            "event_time": 2,
+            "id": "shared-b",
+            "root": "shared",
+            "value": 3
+          }
+        ]
+      }
+    ],
+    "development": {
+      "evaluated_cases": 16,
+      "failures": [],
+      "passed_cases": 16
+    },
+    "evidence_kind": "derived",
+    "final_policy": {
+      "available_at_cutoff": true,
+      "deduplicate_ancestry": true,
+      "policy_id": "L1A1C1",
+      "requested_consumer": true
+    },
+    "holdout": {
+      "evaluated_cases": 24,
+      "failures": [],
+      "passed_cases": 24
+    },
+    "origin_label": "SYNTHETIC_FIXTURE",
+    "regression_ablations": [
+      {
+        "ablation": "remove_availability_fix",
+        "development_failures": 2,
+        "evaluated_cases": 16,
+        "policy": {
+          "available_at_cutoff": false,
+          "deduplicate_ancestry": true,
+          "policy_id": "L0A1C1",
+          "requested_consumer": true
+        }
+      },
+      {
+        "ablation": "remove_ancestry_fix",
+        "development_failures": 2,
+        "evaluated_cases": 16,
+        "policy": {
+          "available_at_cutoff": true,
+          "deduplicate_ancestry": false,
+          "policy_id": "L1A0C1",
+          "requested_consumer": true
+        }
+      },
+      {
+        "ablation": "remove_consumer_fix",
+        "development_failures": 12,
+        "evaluated_cases": 16,
+        "policy": {
+          "available_at_cutoff": true,
+          "deduplicate_ancestry": true,
+          "policy_id": "L1A1C0",
+          "requested_consumer": false
+        }
+      }
+    ],
+    "repair_search_space_size": 8,
+    "semantic_status": "passed_evaluated_cases"
+  },
+  "evidence_kind": "derived",
+  "full_budget_runs": [
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D00",
+        "conditional_candidate": "L0A0C0",
+        "diagnostic_probe_count": 0,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C0"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "passive": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C0"
+        ],
+        "models_remaining": [
+          "L0A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 1,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "probe": "passive",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D01",
+        "conditional_candidate": "L1A0C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D02",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D03",
+        "conditional_candidate": "L0A0C1",
+        "diagnostic_probe_count": 1,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "passive": 1,
+          "rerouted_replay": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C1"
+        ],
+        "models_remaining": [
+          "L0A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 3,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H01",
+        "conditional_candidate": "L1A1C0",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 2
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C0"
+        ],
+        "models_remaining": [
+          "L1A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 2
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H02",
+        "conditional_candidate": "L1A0C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 1,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C1"
+        ],
+        "models_remaining": [
+          "L1A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H03",
+        "conditional_candidate": "L0A1C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C1"
+        ],
+        "models_remaining": [
+          "L0A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H04",
+        "conditional_candidate": "L1A1C1",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 2
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C1"
+        ],
+        "models_remaining": [
+          "L1A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 2
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism; the diagnostic route shortcut alone can falsely leave C as the only candidate.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H05",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 1,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 1,
+          "passive": 1,
+          "rerouted_replay": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C1"
+        ],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 3,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism combined with a late-availability signature.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H06",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 1,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "An omitted mechanism identical to A under every allowed observation. It cannot be detected by this protocol.",
+        "detectable_by_audit": false,
+        "domain": "outside_family",
+        "observational_alias": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H07",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D00",
+        "conditional_candidate": "L0A0C0",
+        "diagnostic_probe_count": 0,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C0"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "passive": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C0"
+        ],
+        "models_remaining": [
+          "L0A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 1,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "probe": "passive",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D01",
+        "conditional_candidate": "L1A0C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 0,
+          "audit": 0,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D02",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "0": 1,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "7/36"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D03",
+        "conditional_candidate": "L0A0C1",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 0,
+          "audit": 0,
+          "clock": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C1"
+        ],
+        "models_remaining": [
+          "L0A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 8,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "0": 1,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "7/36"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H01",
+        "conditional_candidate": "L1A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C0"
+        ],
+        "models_remaining": [
+          "L1A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H02",
+        "conditional_candidate": "L1A0C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 0,
+          "audit": 0,
+          "clock": 1,
+          "consumer": 1,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C1"
+        ],
+        "models_remaining": [
+          "L1A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H03",
+        "conditional_candidate": "L0A1C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "clock": 0,
+          "consumer": 1,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C1"
+        ],
+        "models_remaining": [
+          "L0A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "0": 1,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "7/36"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H04",
+        "conditional_candidate": "L1A1C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "clock": 1,
+          "consumer": 1,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C1"
+        ],
+        "models_remaining": [
+          "L1A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism; the diagnostic route shortcut alone can falsely leave C as the only candidate.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H05",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 0,
+          "audit": 1,
+          "clock": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C1"
+        ],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 8,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "0": 1,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "7/36"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism combined with a late-availability signature.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H06",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 0,
+          "audit": 1,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "An omitted mechanism identical to A under every allowed observation. It cannot be detected by this protocol.",
+        "detectable_by_audit": false,
+        "domain": "outside_family",
+        "observational_alias": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H07",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1",
+          "clock_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_metadata",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 9,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "clock",
+            "score": "237/784"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "0": 1,
+              "1": 2
+            },
+            "probe": "ancestry",
+            "score": "7/36"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D00",
+        "conditional_candidate": "L0A0C0",
+        "diagnostic_probe_count": 0,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C0"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "passive": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C0"
+        ],
+        "models_remaining": [
+          "L0A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 1,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "probe": "passive",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D01",
+        "conditional_candidate": "L1A0C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D02",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "D03",
+        "conditional_candidate": "L0A0C1",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A0C1"
+        ],
+        "models_remaining": [
+          "L0A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C1",
+              "L1A0C1",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "5/8",
+            "partitions": {
+              "0": 1,
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "1/2"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "development"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H01",
+        "conditional_candidate": "L1A1C0",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 2
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C0"
+        ],
+        "models_remaining": [
+          "L1A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 2
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A0C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H02",
+        "conditional_candidate": "L1A0C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 1,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C1"
+        ],
+        "models_remaining": [
+          "L1A0C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C1",
+              "L1A0C1",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "5/8",
+            "partitions": {
+              "0": 1,
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "1/2"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A0C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L0A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H03",
+        "conditional_candidate": "L0A1C1",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C1"
+        ],
+        "models_remaining": [
+          "L0A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C1",
+              "L1A0C1",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "5/8",
+            "partitions": {
+              "0": 1,
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "1/2"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "domain": "in_family",
+        "model": "L1A1C1"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H04",
+        "conditional_candidate": "L1A1C1",
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 1,
+          "passive": 1,
+          "rerouted_replay": 2
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A1C1"
+        ],
+        "models_remaining": [
+          "L1A1C1"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C1",
+              "L1A0C1",
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "5/8",
+            "partitions": {
+              "0": 1,
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "1/2"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 2
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L1A1C1"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism; the diagnostic route shortcut alone can falsely leave C as the only candidate.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H05",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 0
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "A planted omitted mechanism combined with a late-availability signature.",
+        "detectable_by_audit": true,
+        "domain": "outside_family"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "failed",
+        "budget": 9,
+        "case_id": "H06",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "no_supported_model",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 1,
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "outside_family_or_observation_contract_mismatch",
+        "semantic_status": "unresolved",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [],
+            "status": "failed",
+            "value": 1
+          }
+        ]
+      },
+      "split": "holdout"
+    },
+    {
+      "assessment_only": {
+        "description": "An omitted mechanism identical to A under every allowed observation. It cannot be detected by this protocol.",
+        "detectable_by_audit": false,
+        "domain": "outside_family",
+        "observational_alias": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 9,
+        "case_id": "H07",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "clock": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "fixed_cheap",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "24/49",
+            "partitions": {
+              "0": 3,
+              "1": 4
+            },
+            "probe": "consumer",
+            "score": "335/784"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0",
+              "L1A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/9",
+            "partitions": {
+              "1": 2,
+              "2": 1
+            },
+            "probe": "rerouted_replay",
+            "score": "23/72"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 0
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      },
+      "split": "holdout"
+    }
+  ],
+  "instrument_controls": [
+    {
+      "assessment_only": {
+        "description": "Clock source absent; ancestry instrument must be constructed instead.",
+        "domain": "in_family",
+        "model": "L0A1C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 20,
+        "case_id": "I01",
+        "conditional_candidate": "L0A1C0",
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "unique_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "available": false,
+            "source": "clock_trace",
+            "state": "blocked_missing_source"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "ancestry_v1"
+        ],
+        "measurements": {
+          "ancestry": 1,
+          "audit": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0"
+        ],
+        "models_remaining": [
+          "L0A1C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "conditional_on_finite_model_family_and_observations",
+        "semantic_status": "passed_evaluated_cases",
+        "total_cost": 8,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 4,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "ancestry",
+            "score": "1/4"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 3,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "b33798cea1fdc02f78a6254c8ed7b4df3135855f50cbd10fc0aa8afdd7e8ba1f",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "source": "ancestry_trace",
+            "template": "ancestry_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "ancestry",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "assessment_only": {
+        "description": "Both discriminating sources absent. L and A must remain unresolved.",
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 20,
+        "case_id": "I02",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 2,
+        "evidence_kind": "derived",
+        "inference_status": "ambiguous_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "available": false,
+            "source": "ancestry_trace",
+            "state": "blocked_missing_source"
+          },
+          "clock": {
+            "available": false,
+            "source": "clock_trace",
+            "state": "blocked_missing_source"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [],
+        "measurements": {
+          "audit": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0",
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L0A1C0",
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "multiple_models_remain",
+        "semantic_status": "unresolved",
+        "total_cost": 4,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "event": "diagnostic_search_stopped",
+            "reason": "no_feasible_affordable_informative_probe",
+            "remaining_diagnostic_budget": 16,
+            "unattempted_inventory": {
+              "ancestry": {
+                "available": false,
+                "source": "ancestry_trace",
+                "state": "blocked_missing_source"
+              },
+              "clock": {
+                "available": false,
+                "source": "clock_trace",
+                "state": "blocked_missing_source"
+              }
+            }
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "assessment_only": {
+        "description": "Clock source is incomplete. Installing the adapter cannot fabricate the missing availability time.",
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "passed",
+        "budget": 20,
+        "case_id": "I03",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "ambiguous_within_declared_family",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "available": false,
+            "source": "ancestry_trace",
+            "state": "blocked_missing_source"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "audit": 0,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L0A1C0",
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L0A1C0",
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "multiple_models_remain",
+        "semantic_status": "unresolved",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "measurement_unavailable",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "probe": "clock",
+            "reason": "missing or invalid integer field: available_time"
+          },
+          {
+            "event": "diagnostic_search_stopped",
+            "reason": "no_feasible_affordable_informative_probe",
+            "remaining_diagnostic_budget": 13,
+            "unattempted_inventory": {
+              "ancestry": {
+                "available": false,
+                "source": "ancestry_trace",
+                "state": "blocked_missing_source"
+              }
+            }
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "status": "passed",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "assessment_only": {
+        "description": "Independent audit reading unavailable. Conditional uniqueness cannot establish an audit-passed singleton.",
+        "domain": "in_family",
+        "model": "L1A0C0"
+      },
+      "run": {
+        "audit_probe_count": 1,
+        "audit_status": "unavailable",
+        "budget": 20,
+        "case_id": "I04",
+        "conditional_candidate": null,
+        "diagnostic_probe_count": 3,
+        "evidence_kind": "derived",
+        "inference_status": "audit_unavailable",
+        "initial_models_after_passive": [
+          "L0A0C1",
+          "L0A1C0",
+          "L0A1C1",
+          "L1A0C0",
+          "L1A0C1",
+          "L1A1C0",
+          "L1A1C1"
+        ],
+        "initial_probe_inventory": {
+          "ancestry": {
+            "acquisition_cost": 4,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "ancestry_v1"
+          },
+          "clock": {
+            "acquisition_cost": 3,
+            "available": true,
+            "state": "requires_instrument_construction",
+            "template": "clock_v1"
+          },
+          "consumer": {
+            "acquisition_cost": 1,
+            "available": true,
+            "state": "ready"
+          },
+          "rerouted_replay": {
+            "acquisition_cost": 2,
+            "available": true,
+            "state": "ready"
+          }
+        },
+        "installed_instruments": [
+          "clock_v1"
+        ],
+        "measurements": {
+          "clock": 1,
+          "consumer": 0,
+          "passive": 1,
+          "rerouted_replay": 1
+        },
+        "model_family_complete_assumed": false,
+        "models_before_audit": [
+          "L1A0C0"
+        ],
+        "models_remaining": [
+          "L1A0C0"
+        ],
+        "origin_label": "SYNTHETIC_FIXTURE",
+        "policy": "adaptive",
+        "reason": "independent_audit_missing",
+        "semantic_status": "unresolved",
+        "total_cost": 7,
+        "trace": [
+          {
+            "cost": 0,
+            "event": "observation",
+            "models_remaining": [
+              "L0A0C1",
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1",
+              "L1A1C0",
+              "L1A1C1"
+            ],
+            "probe": "passive",
+            "value": 1
+          },
+          {
+            "cost": 2,
+            "event": "probe_selected",
+            "gain": "4/7",
+            "partitions": {
+              "0": 1,
+              "1": 4,
+              "2": 2
+            },
+            "probe": "rerouted_replay",
+            "score": "25/56"
+          },
+          {
+            "cost": 2,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L0A1C1",
+              "L1A0C0",
+              "L1A0C1"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "rerouted_replay",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 2,
+              "1": 2
+            },
+            "probe": "consumer",
+            "score": "7/16"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L0A1C0",
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "consumer",
+            "value": 0
+          },
+          {
+            "cost": 3,
+            "event": "probe_selected",
+            "gain": "1/2",
+            "partitions": {
+              "0": 1,
+              "1": 1
+            },
+            "probe": "clock",
+            "score": "5/16"
+          },
+          {
+            "construction_mode": "instantiate_allowlisted_adapter",
+            "cost": 2,
+            "event": "instrument_constructed",
+            "evidence_kind": "derived",
+            "manifest_sha256": "8f330a2f372681a153af49a74f11f09dc55097236d75abdc36ac2c29724dad17",
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "source": "clock_trace",
+            "template": "clock_v1"
+          },
+          {
+            "cost": 1,
+            "event": "observation",
+            "evidence_kind": "derived",
+            "models_remaining": [
+              "L1A0C0"
+            ],
+            "origin_label": "SYNTHETIC_FIXTURE",
+            "probe": "clock",
+            "value": 1
+          },
+          {
+            "cost": 1,
+            "event": "independent_audit_unavailable",
+            "reason": "observation unavailable: audit"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    "All costs, signatures, data, and results are synthetic; cost units are not measured money or latency.",
+    "The replay signature L+A and fixed three-bit model family are declared toy assumptions.",
+    "A unique surviving model is conditional on this family; an observationally identical unknown survives all checks.",
+    "Independent means separate code/data paths, not external custody or a statistically independent real-world experiment.",
+    "Instrument construction instantiates allowlisted adapters; it cannot invent missing source data or new physical sensors.",
+    "The repair is eight-policy enumeration with exact finite-table checks, not arbitrary program synthesis.",
+    "No causal, market, production, security-isolation, or generalization claim follows from these results."
+  ],
+  "origin_label": "SYNTHETIC_FIXTURE",
+  "protocol": {
+    "cost_weight_exact": "1/16",
+    "fixed_probe_orders": {
+      "fixed_cheap": [
+        "consumer",
+        "rerouted_replay",
+        "clock",
+        "ancestry"
+      ],
+      "fixed_metadata": [
+        "clock",
+        "ancestry",
+        "consumer",
+        "rerouted_replay"
+      ]
+    },
+    "fixture_sha256": {
+      "consumer_cases.json": "9b68c658824b1afbcf3f4f9f96ad497a4a791fdd5f6001c253ae817095593231",
+      "diagnostic_cases.json": "3410b55d904110814bb49a67e4c5637c573f85d4aa82df098988f26773e649a5"
+    },
+    "holdout_security": "author-visible downloadable fixtures; separated in execution, not secure blind tests",
+    "independent_audit_cost": 1,
+    "independent_audit_reserved_before_search": true,
+    "instrument_build_costs": {
+      "ancestry_v1": 3,
+      "clock_v1": 2
+    },
+    "model_count": 8,
+    "model_ids": [
+      "L0A0C0",
+      "L0A0C1",
+      "L0A1C0",
+      "L0A1C1",
+      "L1A0C0",
+      "L1A0C1",
+      "L1A1C0",
+      "L1A1C1"
+    ],
+    "name": "finite-discrepancy-reference-v1",
+    "probe_read_costs": {
+      "ancestry": 1,
+      "clock": 1,
+      "consumer": 1,
+      "rerouted_replay": 2
+    },
+    "score": "1 - sum((partition_size / version_space_size)^2) - acquisition_cost / 16",
+    "tie_break": [
+      "score descending",
+      "gain descending",
+      "cost ascending",
+      "probe ID ascending"
+    ],
+    "uniform_version_space_prior": true
+  },
+  "schema_version": 1
+}
