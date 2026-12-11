@@ -962,3 +962,15 @@ def test_learning_view_uses_explicit_intuition_import_without_background_polling
     assert "intuition-omega/import-learning" in client
     assert 'p.path == "/api/intuition-omega"' in server
     assert 'p.path == "/admin/intuition-omega/import-learning"' in server
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed on this developer machine")
+def test_federation_observatory_node_ui_suite():
+    result = subprocess.run(
+        [NODE, "--test", "tests_engine/test_federation_observatory_ui.cjs"],
+        cwd=REPO,
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

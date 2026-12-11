@@ -155,6 +155,46 @@ pre.cli { background:var(--surface-2); border:1px solid var(--ring); border-radi
   .research-directory { order:1 }
   .rail-brand { flex:1 1 calc(100% - 155px) }
 }
+.fo-shell { display:grid; gap:16px; color:var(--ink); }
+.fo-hero { position:relative; isolation:isolate; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) 150px; align-items:center; gap:20px; min-height:205px; padding:clamp(22px,4vw,40px); border:1px solid var(--ring); border-radius:22px; background:radial-gradient(ellipse at 85% 10%,color-mix(in srgb,var(--s1) 23%,transparent),transparent 42%),linear-gradient(135deg,var(--surface),var(--surface-2)); box-shadow:0 20px 60px #0002; }
+.fo-eyebrow { color:var(--s1); font:600 10px/1.4 ui-monospace,Consolas,monospace; letter-spacing:.16em; text-transform:uppercase; }
+.fo-hero h1 { margin:8px 0 9px; font:400 clamp(34px,5vw,58px)/1.04 Georgia,"Times New Roman",serif; letter-spacing:-.045em; }
+.fo-hero p { max-width:680px; margin:0; color:var(--ink-2); font-size:14px; line-height:1.65; }
+.fo-orbit { position:relative; width:138px; aspect-ratio:1; justify-self:center; border:1px solid color-mix(in srgb,var(--s1) 40%,var(--ring)); border-radius:50%; background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--s1) 23%,transparent) 0 2px,transparent 3px),radial-gradient(circle,transparent 0 27%,color-mix(in srgb,var(--s1) 17%,transparent) 27.5% 28%,transparent 28.5% 48%,color-mix(in srgb,var(--s1) 25%,transparent) 48.5% 49%,transparent 49.5%); }
+.fo-orbit:before,.fo-orbit:after { content:""; position:absolute; inset:17%; border:1px dashed color-mix(in srgb,var(--s1) 35%,transparent); border-radius:50%; transform:rotate(-32deg) scaleX(.52); }
+.fo-orbit:after { inset:30%; transform:rotate(48deg) scaleX(.65); border-style:solid; opacity:.7; }
+.fo-hero-meta { display:flex; gap:8px 18px; flex-wrap:wrap; margin-top:20px; color:var(--muted); font:11px/1.5 ui-monospace,Consolas,monospace; }
+.fo-hero-meta span { display:inline-flex; align-items:center; gap:7px; }
+.fo-led { width:7px; height:7px; display:inline-block; border-radius:50%; background:var(--s1); box-shadow:0 0 12px color-mix(in srgb,var(--s1) 60%,transparent); }
+.fo-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:0 2px; }
+.fo-toolbar p { margin:0; color:var(--muted); font-size:12px; line-height:1.5; }
+.fo-refresh { appearance:none; border:1px solid var(--ring); border-radius:9px; padding:9px 13px; background:var(--surface); color:var(--ink); font:inherit; font-size:12px; font-weight:600; cursor:pointer; transition:transform .16s,border-color .16s,background .16s; }
+.fo-refresh:hover { transform:translateY(-1px); border-color:var(--s1); background:var(--surface-2); }
+.fo-refresh:focus-visible { outline:2px solid var(--s1); outline-offset:3px; }
+.fo-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:14px; }
+.fo-card { grid-column:span 6; min-width:0; position:relative; overflow:hidden; padding:19px; border:1px solid var(--ring); border-radius:16px; background:linear-gradient(150deg,var(--surface),color-mix(in srgb,var(--surface-2) 62%,transparent)); box-shadow:0 12px 35px #00000012; }
+.fo-card:before { content:""; position:absolute; left:0; top:20px; bottom:20px; width:2px; background:linear-gradient(transparent,var(--s1),transparent); opacity:.65; }
+.fo-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.fo-card-kicker { display:block; margin-bottom:6px; color:var(--muted); font:600 9px/1.4 ui-monospace,Consolas,monospace; letter-spacing:.13em; text-transform:uppercase; }
+.fo-card h2 { margin:0; font-size:16px; line-height:1.3; letter-spacing:-.015em; }
+.fo-state { flex:0 0 auto; max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--ring); border-radius:999px; padding:5px 8px; color:var(--ink-2); background:var(--surface-2); font:600 9px/1.25 ui-monospace,Consolas,monospace; letter-spacing:.035em; }
+.fo-state[data-freshness="stale"] { color:var(--warn); border-color:color-mix(in srgb,var(--warn) 55%,var(--ring)); background:color-mix(in srgb,var(--warn) 9%,var(--surface)); }
+.fo-state[data-freshness="unavailable"] { color:var(--crit); border-color:color-mix(in srgb,var(--crit) 55%,var(--ring)); background:color-mix(in srgb,var(--crit) 8%,var(--surface)); }
+.fo-state[data-freshness="observed"] { color:var(--s1); border-color:color-mix(in srgb,var(--s1) 38%,var(--ring)); }
+.fo-description { min-height:40px; margin:12px 0 14px; color:var(--ink-2); font-size:12px; line-height:1.55; }
+.fo-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(112px,1fr)); gap:8px; }
+.fo-metric { min-width:0; padding:10px 11px; border:1px solid var(--grid); border-radius:10px; background:color-mix(in srgb,var(--surface-2) 72%,transparent); }
+.fo-metric dt { margin:0 0 5px; color:var(--muted); font:600 9px/1.35 ui-monospace,Consolas,monospace; letter-spacing:.07em; text-transform:uppercase; }
+.fo-metric dd { margin:0; color:var(--ink); font:600 12px/1.45 ui-monospace,Consolas,monospace; overflow-wrap:anywhere; }
+.fo-times { display:grid; gap:5px; margin-top:12px; padding-top:10px; border-top:1px solid var(--grid); color:var(--muted); font:10px/1.45 ui-monospace,Consolas,monospace; }
+.fo-times b { color:var(--ink-2); font-weight:500; }
+.fo-warning { margin-top:10px; padding:9px 10px; border:1px solid color-mix(in srgb,var(--warn) 42%,var(--ring)); border-radius:9px; color:var(--warn); background:color-mix(in srgb,var(--warn) 7%,var(--surface)); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+.fo-note { grid-column:span 12; display:flex; align-items:flex-start; gap:12px; padding:13px 15px; border:1px solid var(--ring); border-radius:12px; color:var(--muted); background:var(--surface); font-size:11px; line-height:1.55; }
+.fo-note b { color:var(--ink-2); }
+.fo-note-mark { flex:0 0 auto; color:var(--s1); font:700 12px/1.3 ui-monospace,Consolas,monospace; }
+.fo-error { color:var(--crit); }
+@media(max-width:760px) { .fo-hero { grid-template-columns:1fr 86px; min-height:0; padding:22px; } .fo-orbit { width:82px; } .fo-card { grid-column:span 12; } }
+@media(max-width:440px) { .fo-hero { grid-template-columns:1fr; } .fo-orbit { display:none; } .fo-card { padding:16px; } .fo-state { max-width:44%; } }
 </style>
 <link rel="stylesheet" href="/experience-ui.css">
 <link rel="stylesheet" href="/reference-choreography.css">
@@ -294,6 +334,162 @@ window.addEventListener('pagehide', event => {
 <script src="/world-motion.js"></script>
 <script src="/experience-ui.js"></script>
 <script src="/shadow-twin-ui.js"></script>
+<script id="icarus-federation-observatory-module">
+'use strict';
+(() => {
+  const STALE_AFTER_MS = 300000;
+  const SOURCE_CLOCK_SKEW_MS = 5000;
+  const h = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const text = value => value == null || value === '' ? '—' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
+  function stamp(value) {
+    if (value == null || value === '') return 'Not supplied';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? h(value) : h(d.toLocaleString());
+  }
+  function reportedStamp(key, body, now) {
+    if (!body) return null;
+    const keys = key === 'main' ? ['observed_at','captured_at','recorded_at'] : ['recorded_at','observed_at','captured_at','updated_at'];
+    const legacy = keys.map(name => body[name]).find(Boolean) || null;
+    if (key !== 'main') return legacy;
+    let millis = typeof legacy === 'string' ? Date.parse(legacy) : NaN;
+    if (Object.prototype.hasOwnProperty.call(body, 'observed_at_ns')) {
+      const nanos = body.observed_at_ns;
+      if (!Number.isFinite(nanos) || nanos < 0) return null;
+      millis = new Date(nanos / 1e6).getTime();
+    }
+    return Number.isFinite(millis) && millis >= 0 && millis <= now + SOURCE_CLOCK_SKEW_MS ? millis : null;
+  }
+  function freshness(key, plane, now, sourceAt) {
+    if (!plane) return 'unknown';
+    if (plane.error) return 'unavailable';
+    if (!plane.sampled_at_utc) return 'unknown';
+    const sampled = Date.parse(plane.sampled_at_utc);
+    if (!Number.isFinite(sampled)) return 'unknown';
+    if (now - sampled > STALE_AFTER_MS) return 'stale';
+    const body = plane.body || {};
+    if (key === 'main') {
+      if (Number.isFinite(body.capture_age_seconds) && body.capture_age_seconds > STALE_AFTER_MS / 1000) return 'stale';
+      if (sourceAt === null) return 'unknown';
+      if (now - sourceAt > STALE_AFTER_MS) return 'stale';
+    }
+    if (key === 'audit') {
+      const recorded = Date.parse(body.recorded_at || '');
+      if (Number.isFinite(recorded) && now - recorded > STALE_AFTER_MS) return 'stale';
+    }
+    return 'observed';
+  }
+  function stateLabel(key, plane, fresh) {
+    if (fresh === 'unavailable') return 'UNAVAILABLE';
+    if (fresh === 'unknown') return 'UNKNOWN';
+    if (fresh === 'stale') return 'STALE';
+    const d = plane.body || {};
+    if (key === 'runtime') return d.ok === true ? (d.warm === true ? 'RESPONDING · WARM' : 'RESPONDING · NOT WARM') : (d.ok === false ? 'NOT RESPONDING' : 'UNKNOWN');
+    if (key === 'main') return text(d.state || 'STATE UNKNOWN').toUpperCase();
+    if (key === 'audit') return ('AUDIT · ' + text(d.status || 'UNKNOWN')).toUpperCase();
+    return 'NOT OBSERVED';
+  }
+  function metric(label, value) {
+    return '<div class="fo-metric"><dt>' + h(label) + '</dt><dd>' + h(text(value)) + '</dd></div>';
+  }
+  function warning(value) {
+    return value ? '<div class="fo-warning">' + h(value) + '</div>' : '';
+  }
+  function unavailable(plane) {
+    return plane && plane.error ? '<div class="fo-warning fo-error">' + h(plane.error) + '</div>' : '';
+  }
+  function planeCard(key, title, kicker, description, plane, now, metrics, note) {
+    const sourceAt = reportedStamp(key, plane && plane.body, now);
+    const fresh = freshness(key, plane, now, sourceAt);
+    const label = stateLabel(key, plane, fresh);
+    const sampled = plane && plane.sampled_at_utc ? stamp(plane.sampled_at_utc) : 'Not observed';
+    return '<article class="fo-card" data-plane="' + h(key) + '">' +
+      '<div class="fo-card-head"><div><span class="fo-card-kicker">' + h(kicker) + '</span><h2>' + h(title) + '</h2></div>' +
+      '<span class="fo-state" data-freshness="' + h(fresh) + '">' + h(label) + '</span></div>' +
+      '<p class="fo-description">' + h(description) + '</p>' +
+      (metrics ? '<dl class="fo-metrics">' + metrics + '</dl>' : '') +
+      (note ? warning(note) : '') + unavailable(plane) +
+      '<div class="fo-times"><span><b>Panel observed:</b> ' + sampled + '</span><span><b>Source reported:</b> ' + stamp(sourceAt) + '</span></div></article>';
+  }
+  function render(snapshot, now) {
+    snapshot = snapshot || {};
+    now = Number.isFinite(now) ? now : Date.now();
+    const runtime = snapshot.runtime, main = snapshot.main, audit = snapshot.audit;
+    const r = runtime && runtime.body || {}, m = main && main.body || {}, a = audit && audit.body || {};
+    const storageSource = a.storage && a.storage.source || a.storage_source || '';
+    const auditNote = storageSource === 'bundled-default' ? 'The audit endpoint is serving its bundled-default fallback; this is not a fresh repository observation.' : '';
+    const warnings = Array.isArray(m.warnings) ? m.warnings.slice(0,4).map(x => text(x)).join(' · ') : '';
+    const auditChecks = Array.isArray(a.checks) ? a.checks.length : 'Not supplied';
+    const assetCount = Array.isArray(r.assets) ? r.assets.length : 'Not supplied';
+    const structural = '<article class="fo-card" data-plane="structure"><div class="fo-card-head"><div><span class="fo-card-kicker">Plane 04 · source model</span><h2>Structural index boundary</h2></div><span class="fo-state" data-freshness="unknown">NOT OBSERVED</span></div>' +
+      '<p class="fo-description">The federation index is compiled from repository source. This dashboard has no live whole-mesh index route, so its current runtime value and source revision cannot be observed here.</p>' +
+      '<dl class="fo-metrics">' + metric('Projection source','icarus_engine/federation_index.py') + metric('Runtime endpoint','Not registered') + metric('Evidence class','Structural only') + '</dl>' +
+      '<div class="fo-times"><span><b>Panel observed:</b> No runtime sample</span><span><b>Boundary:</b> Repository structure does not establish provider or federation health</span></div></article>';
+    return '<section class="fo-shell" aria-label="Federation Observatory">' +
+      '<header class="fo-hero"><div><span class="fo-eyebrow">ICARUS / Network evidence</span><h1>Federation Observatory</h1>' +
+      '<p>Four evidence planes, each with its own source, timestamp, and limits. Inspect what the current engine can prove without blending process status, subsystem capture, repository audit, or source structure into one verdict.</p>' +
+      '<div class="fo-hero-meta"><span><i class="fo-led"></i>READ-ONLY OBSERVATION</span><span>4 DISTINCT PLANES</span><span>NO AGGREGATE VERDICT</span></div></div><div class="fo-orbit" aria-hidden="true"></div></header>' +
+      '<div class="fo-toolbar"><p>Observations refresh every 30 seconds. A panel sample or source capture older than five minutes is marked stale.</p><button type="button" class="fo-refresh" data-fo-refresh aria-label="Refresh federation evidence">Refresh evidence ↻</button></div>' +
+      '<div class="fo-grid">' +
+      planeCard('runtime','Local runtime','Plane 01 · process response','The health endpoint reports whether this engine responds and whether its configured runners are warm. It is not a federation or provider health verdict.',runtime,now,metric('Endpoint ok',r.ok) + metric('Runner warm',r.warm) + metric('Configured assets',assetCount),'') +
+      planeCard('main','Main subsystem snapshot','Plane 02 · captured native state','Authenticated snapshot for Main. The source observation time, capture age, warnings, and revision remain visible as supplied by the endpoint.',main,now,metric('Reported state',m.state) + metric('Capture age (seconds)',m.capture_age_seconds) + metric('Source revision',m.source_revision) + metric('Assets represented',Array.isArray(m.assets)?m.assets.length:'Not supplied'),warnings) +
+      planeCard('audit','Repository & CI audit','Plane 03 · persisted diagnostic','Locally persisted repository and CI evidence. Its status and timestamps describe the stored audit record, not live GitHub state.',audit,now,metric('Repository',a.repository) + metric('Audit status',a.status) + metric('Main SHA',a.main && a.main.sha) + metric('Linux / Windows',text(a.main && a.main.linux) + ' / ' + text(a.main && a.main.windows)) + metric('Current-head failures',a.summary && a.summary.current_head_failures) + metric('Checks in record',auditChecks) + metric('Storage source',storageSource || 'Not supplied'),auditNote) +
+      structural +
+      '<div class="fo-note"><span class="fo-note-mark">i</span><div><b>Evidence boundary.</b> Each card shows only its own returned evidence. “Observed” means the panel received a response; it does not grant execution authority or establish readiness elsewhere. Missing data stays unknown, and no action or control endpoint is called.</div></div>' +
+      '</div></section>';
+  }
+  function mount(target, client) {
+    let disposed = false, sequence = 0, timer = null, controller = null;
+    let snapshot = {runtime:null,main:null,audit:null};
+    const onClick = event => {
+      if (event.target && event.target.closest && event.target.closest('[data-fo-refresh]')) void refresh();
+    };
+    async function read(path, signal) {
+      try {
+        const response = await client.request(path,{cache:'no-store',signal:signal});
+        if (!response.ok) {
+          let detail = 'HTTP ' + response.status;
+          try { const body = await response.json(); detail = body.detail || body.error || detail; } catch (_) {}
+          throw new Error(detail);
+        }
+        return {body:await response.json(),sampled_at_utc:new Date().toISOString()};
+      } catch (error) {
+        if (signal.aborted) return null;
+        return {error:String(error && error.message || error),sampled_at_utc:new Date().toISOString()};
+      }
+    }
+    async function refresh() {
+      if (disposed) return;
+      sequence += 1;
+      const current = sequence;
+      if (controller) controller.abort();
+      controller = new AbortController();
+      const signal = controller.signal;
+      target.setAttribute('aria-busy','true');
+      const values = await Promise.all([
+        read('/healthz',signal),
+        read('/api/subsystem-connections',signal),
+        read('/api/system/audit',signal)
+      ]);
+      if (disposed || current !== sequence || signal.aborted) return;
+      snapshot = {runtime:values[0],main:values[1],audit:values[2]};
+      target.innerHTML = render(snapshot,Date.now());
+      target.setAttribute('aria-busy','false');
+    }
+    target.addEventListener('click',onClick);
+    target.innerHTML = render(snapshot,Date.now());
+    void refresh();
+    timer = setInterval(() => { void refresh(); },30000);
+    return {refresh:refresh,dispose:() => {
+      disposed = true;
+      sequence += 1;
+      clearInterval(timer);
+      if (controller) controller.abort();
+      target.removeEventListener('click',onClick);
+    }};
+  }
+  window.IcarusFederationObservatory = {render:render,mount:mount};
+})();
+</script>
 <script>
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -571,6 +767,7 @@ function tabsHtml(A) {
   const t = [`<span class="tab ${view==='overview'?'active':''}" data-v="overview">Overview</span>`];
   A.forEach(a => { const pos = a.position||0; t.push(`<span class="tab ${view==='asset:'+a.symbol?'active':''}" data-v="asset:${a.symbol}"><span class="dot ${pos>0?'long':pos<0?'short':(a.market&&a.market.open===false?'closed':'')}"></span><b class="s">${esc(a.continuous_symbol||a.symbol)}</b> <span class="muted small tnum">${px(a.price)}</span></span>`); });
   t.push(`<span class="tab" data-v="add" title="Add an asset">＋</span>`);
+  if (IcarusClient.context.id === 'main') t.push('<span class="tab util '+(view==='federation-observatory'?'active':'')+'" data-v="federation-observatory">Federation</span>');
   t.push(`<span class="tab util ${view==='subsystems'?'active':''}" data-v="subsystems">Subsystems</span>`);
   t.push(`<span class="tab util ${view==='system'?'active':''}" data-v="system">System</span><span class="tab util ${view==='access'?'active':''}" data-v="access">Access</span><span class="tab util ${view==='golive'?'active':''}" data-v="golive">Go-live</span><span class="tab util ${view==='agent'?'active':''}" data-v="agent">Agent</span><span class="tab util ${view==='command-centers'?'active':''}" data-v="command-centers">Command Center</span><span class="tab util ${view==='performance'?'active':''}" data-v="performance">Performance</span><span class="tab util ${view==='evidence'?'active':''}" data-v="evidence">Evidence &amp; catalog</span><span class="tab util ${view==='inputs'?'active':''}" data-v="inputs">Inputs</span><span class="tab util ${view==='backtest'?'active':''}" data-v="backtest">Backtest</span><span class="tab util ${view==='research'?'active':''}" data-v="research">Research</span><span class="tab util ${view==='sources'?'active':''}" data-v="sources">Financial &amp; data</span><span class="tab util ${view==='market-data'?'active':''}" data-v="market-data">Market Data</span><span class="tab util ${view==='brain'?'active':''}" data-v="brain">Adaptive Brain</span><span class="tab util ${view==='evolution'?'active':''}" data-v="evolution">MCP Evolution</span><span class="tab util ${view==='parallax'?'active':''}" data-v="parallax">PARALLAX / DREAMSTATE</span><span class="tab util ${view==='possibility'?'active':''}" data-v="possibility">ICARUS Ψ</span><span class="tab util ${view==='pantheon'?'active':''}" data-v="pantheon">PANTHEON / AETHER</span><span class="tab util ${view==='sibyl'?'active':''}" data-v="sibyl">SIBYL Ω</span><span class="tab util ${view==='apex'?'active':''}" data-v="apex">APEX Ω</span><span class="tab util ${view==='omnigenesis'?'active':''}" data-v="omnigenesis">OMNIGENESIS ∞</span><span class="tab util ${view==='ascendancy'?'active':''}" data-v="ascendancy">ASCENDANCY</span><span class="tab util ${view==='learning'?'active':''}" data-v="learning">Learning Fabric</span><span class="tab util ${view==='chronofold'?'active':''}" data-v="chronofold">ICARUS Ξ</span><span class="tab util ${view==='commissioning'?'active':''}" data-v="commissioning">Commissioning</span><span class="tab util ${view==='integrity'?'active':''}" data-v="integrity">Data Integrity</span><span class="tab util ${view==='engine-control'?'active':''}" data-v="engine-control">Engine Control</span><span class="tab util ${view==='commands'?'active':''}" data-v="commands">Commands</span><span class="tab util ${view==='log'?'active':''}" data-v="log">Log</span><span class="tab util ${view==='autopilot'?'active':''}" data-v="autopilot">Tactical Autopilot</span>`);
   return t.join('');
@@ -1450,6 +1647,8 @@ function render(d) {
   else if (view === 'integrity') { if(typeof integrityHtml!=='function') $('#view').innerHTML='<section class="card c12">Data Integrity requires the updated engine server. Restart the engine.</section>'; else if (rebuild) { $('#view').innerHTML = integrityHtml(); wireIntegrity(); } else loadIntegrity(); }
   else if (view === 'engine-control') { if(typeof engineControlHtml!=='function') $('#view').innerHTML='<section class="card c12">Engine Control requires the updated engine server. Restart the engine.</section>'; else if (rebuild) { $('#view').innerHTML = engineControlHtml(); wireEngineControl(); } else loadEngineControl(); }
   else if (view === 'subsystems') { if (rebuild) { $('#view').innerHTML='<div class="c12" id="subsystem-connections-mount"></div>'; workspaceViewController=IcarusSubsystemConnections.mount($('#subsystem-connections-mount'),IcarusClient); } }
+  else if (view === 'federation-observatory' && IcarusClient.context.id === 'main') { if (rebuild) { $('#view').innerHTML='<div class="c12" id="federation-observatory-mount"></div>'; workspaceViewController=IcarusFederationObservatory.mount($('#federation-observatory-mount'),IcarusClient); } }
+  else if (view === 'federation-observatory') { if (rebuild) $('#view').innerHTML='<section class="card c12"><h2>Federation Observatory</h2><p class="empty">The Main federation evidence view is available from the Main dashboard.</p></section>'; }
   else if (view === 'system') { if (rebuild) $('#view').innerHTML = repositoryAuditCard(window.ICARUS_AUDIT, false); }
   else if (view === 'access') { if (rebuild) { $('#view').innerHTML = accessHtml(); loadAccess(); } }
   else if (view === 'golive') { if (rebuild) $('#view').innerHTML = goliveCard(window.ICARUS_GOLIVE); else { const nu = document.createElement('div'); nu.innerHTML = goliveCard(window.ICARUS_GOLIVE); const cur = $('#goliveCard'); if (nu.firstElementChild && cur) cur.replaceWith(nu.firstElementChild); } }
