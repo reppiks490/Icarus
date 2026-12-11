@@ -156,11 +156,8 @@ class MffuBridge:
             fresh = self._fresh(snap)
             if self._profile is None or not fresh:
                 return {"accepted": False, "reason": "FRESH_MFFU_SIMULATION_SESSION_REQUIRED", "execution_authorized": False}
-            if intent_id in self._seen_intent_ids:
+            if self._journal is None and intent_id in self._seen_intent_ids:
                 return {"accepted": False, "duplicate": True, "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
-            if len(self._observed_intents) == self._observed_intents.maxlen:
-                expired = self._observed_intents.popleft()
-                self._seen_intent_ids.discard(expired["intent_id"])
             if method == "entry":
                 direction = intent["args"].get("direction")
                 side = "long" if type(direction) is int and direction == 1 else (
@@ -200,33 +197,23 @@ class MffuBridge:
             }
             if self._journal is not None:
                 account_session = self._account_session(self._profile)
-                direction = intent["args"].get("direction")
-                side = "long" if type(direction) is int and direction == 1 else (
-                    "short" if type(direction) is int and direction == -1 else None
-                )
-                quantity = intent["args"].get("qty")
-                if type(quantity) is not int or quantity < 1:
-                    quantity = None
                 try:
-                    proposal = self._journal.record_proposal(
-                        account_session, intent_id,
-                        sequence=intent["sequence"], bar_index=intent["bar_index"],
-                        bar_ts=bar_ts, source=source, asset=asset, method=method,
-                        side=side, quantity=quantity,
-                    )
-                    receipt = self._journal.record_observation(
-                        account_session, "strategy_intent", intent_id, intent,
-                    )
+                    proposal = self._journal.record_strategy_proposal(account_session, intent)
+                except ValueError:
+                    return {"accepted": False, "reason": "INVALID_INTENT", "execution_authorized": False}
                 except Exception:
                     self._lifecycle_projection_issues.add("DURABLE_PROPOSAL_JOURNAL_FAILURE")
                     return {"accepted": False, "reason": "DURABLE_PROPOSAL_JOURNAL_FAILURE",
                             "execution_authorized": False}
-                if receipt == "CONFLICT" or proposal["status"] == "CONFLICT":
+                if proposal["status"] == "CONFLICT":
                     return {"accepted": False, "duplicate": False,
                             "reason": "INTENT_ID_CONFLICT", "execution_authorized": False}
-                if receipt == "DUPLICATE" and proposal["status"] == "DUPLICATE":
+                if proposal["status"] == "DUPLICATE":
                     return {"accepted": False, "duplicate": True,
                             "reason": "DUPLICATE_INTENT_ID", "execution_authorized": False}
+            if len(self._observed_intents) == self._observed_intents.maxlen:
+                expired = self._observed_intents.popleft()
+                self._seen_intent_ids.discard(expired["intent_id"])
             self._observed_intents.append(normalized)
             self._seen_intent_ids.add(intent_id)
             return {"accepted": True, "intent_id": intent_id, "status": normalized["status"],

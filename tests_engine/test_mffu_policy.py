@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from icarus_engine.mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 
 
@@ -180,6 +183,94 @@ def test_rapid_eod_unknown_variant_fails_closed():
     result = resolve_mffu_program(profile("Rapid EOD", "Evaluation", 50000, "Unknown add-on"))
     assert result["limits"] is None
     assert "RAPID_EOD_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+
+
+def test_rapid_25k_dll_variant_is_visible_but_enforcement_remains_unverified():
+    no_dll = resolve_mffu_program(profile(
+        "Rapid", "Evaluation", 25000, "Default: no Daily Loss Limit"
+    ))
+    dll = resolve_mffu_program(profile(
+        "Rapid", "Evaluation", 25000, "Daily Loss Limit add-on: exact agreement required"
+    ))
+
+    assert no_dll["limits"]["daily_loss_usd"] is None
+    assert no_dll["limits"]["variant"] == "Default: no Daily Loss Limit"
+    assert dll["limits"]["daily_loss_usd"] == 500
+    assert dll["limits"]["daily_loss_behavior"] == "UNSPECIFIED"
+    assert dll["limits"]["daily_loss_rule_status"] == "UNRESOLVED_ENFORCEMENT_BEHAVIOR"
+    assert "MFFU_RAPID_DLL_ENFORCEMENT_BEHAVIOR_UNVERIFIED" in dll["blockers"]
+    assert dll["execution_authorized"] is False
+
+
+def test_rapid_50k_evaluation_requires_purchase_cohort_and_applies_new_purchase_cap():
+    missing = resolve_mffu_program(profile(
+        "Rapid", "Evaluation", 50000, "Default: no Daily Loss Limit"
+    ))
+    new = resolve_mffu_program({
+        **profile("Rapid", "Evaluation", 50000, "Daily Loss Limit add-on: exact agreement required"),
+        "purchase_cohort": "NEW_PURCHASE_ON_OR_AFTER_2026-12-08",
+    })
+    legacy = resolve_mffu_program({
+        **profile("Rapid", "Evaluation", 50000, "Default: no Daily Loss Limit"),
+        "purchase_cohort": "LEGACY_ACCOUNT_PRE_2026-12-08",
+    })
+
+    assert missing["limits"] is None
+    assert "RAPID_50K_PURCHASE_COHORT_REQUIRED_FOR_CONTRACT_CAP" in missing["blockers"]
+    assert (new["limits"]["max_minis"], new["limits"]["max_micros"]) == (4, 40)
+    assert new["limits"]["daily_loss_usd"] == 1000
+    assert new["limits"]["purchase_cohort"] == "NEW_PURCHASE_ON_OR_AFTER_2026-12-08"
+    assert (legacy["limits"]["max_minis"], legacy["limits"]["max_micros"]) == (5, 50)
+    assert new["execution_authorized"] is False
+    assert legacy["execution_authorized"] is False
+
+
+def test_rapid_funded_account_count_preview_tracks_dll_variant():
+    no_dll = resolve_mffu_program(profile(
+        "Rapid", "Sim Funded", 50000, "Default: no Daily Loss Limit"
+    ))
+    dll = resolve_mffu_program(profile(
+        "Rapid", "Sim Funded", 25000, "Daily Loss Limit add-on: exact agreement required"
+    ))
+
+    assert no_dll["limits"]["public_plan_max_active_sim_funded_accounts"] == 3
+    assert dll["limits"]["public_plan_max_active_sim_funded_accounts"] == 5
+    assert no_dll["execution_authorized"] is False
+    assert dll["execution_authorized"] is False
+
+
+def test_rapid_catalog_variants_reach_policy_without_crossing_into_pro():
+    rules = json.loads((Path(__file__).parents[1] / "icarus_engine" / "propfirm-rules.json").read_text(encoding="utf-8"))
+    mffu = next(firm for firm in rules["firms"] if firm["id"] == "myfundedfutures")
+    account_types = {item["name"]: item for item in mffu["account_types"]}
+    rapid = account_types["Rapid"]
+    variants = rapid["variants"]
+
+    assert "variants" not in account_types["Pro"]
+    cases = (
+        (variants[0], 25000, (3, 30), None, None),
+        (variants[1], 25000, (3, 30), None, 500),
+        (variants[2], 50000, (4, 40), "NEW_PURCHASE_ON_OR_AFTER_2026-12-08", None),
+        (variants[3], 50000, (4, 40), "NEW_PURCHASE_ON_OR_AFTER_2026-12-08", 1000),
+        (variants[4], 50000, (5, 50), "LEGACY_ACCOUNT_PRE_2026-12-08", None),
+        (variants[5], 50000, (5, 50), "LEGACY_ACCOUNT_PRE_2026-12-08", 1000),
+        (variants[6], 100000, (8, 80), None, None),
+        (variants[6], 150000, (10, 100), None, None),
+    )
+
+    assert len(variants) == 7
+    for variant, size, expected_contract_cap, expected_cohort, expected_daily_loss in cases:
+        result = resolve_mffu_program({
+            "program": "Rapid", "stage": "Evaluation", "size_usd": size, "variant": variant,
+        })
+
+        assert result["limits"] is not None, (variant, size, result["blockers"])
+        assert (result["limits"]["max_minis"], result["limits"]["max_micros"]) == expected_contract_cap
+        assert result["limits"]["purchase_cohort"] == expected_cohort
+        assert result["limits"]["daily_loss_usd"] == expected_daily_loss
+        assert result["execution_authorized"] is False
+        if expected_daily_loss is not None:
+            assert "MFFU_RAPID_DLL_ENFORCEMENT_BEHAVIOR_UNVERIFIED" in result["blockers"]
 
 
 

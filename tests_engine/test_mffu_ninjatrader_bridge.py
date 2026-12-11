@@ -273,6 +273,7 @@ def test_minimized_strategy_proposal_survives_restart_without_raw_arguments(tmp_
     assert proposals[0]["proposal_id"] == intent["intent_id"]
     assert proposals[0]["side"] == "long"
     assert proposals[0]["quantity"] == 2
+    assert proposals[0]["order_terms"] == {"id": "Long", "direction": 1, "qty": 2}
     assert "args" not in proposals[0]
     bridge.close()
 
@@ -406,32 +407,31 @@ def test_conflicting_hash_receipt_is_rejected_before_normalized_fact_mutation(tm
     bridge.close()
 
 
-def test_proposal_write_failure_stays_unaccepted_and_retry_completes_hash_receipt(tmp_path):
+def test_proposal_write_failure_rolls_back_all_parts_and_retry_succeeds(tmp_path):
     bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "mffu.sqlite3")
     token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
     bridge.ingest(token, snapshot())
     journal = bridge._journal
-    record_observation = journal.record_observation
-    failures = [1]
-
-    def fail_once(*args, **kwargs):
-        if failures and args[1] == "strategy_intent":
-            failures.pop()
-            raise OverflowError("capacity reached")
-        return record_observation(*args, **kwargs)
-
-    journal.record_observation = fail_once
+    with sqlite3.connect(journal.path) as db:
+        db.execute("CREATE TRIGGER fail_proposal BEFORE INSERT ON mffu_proposals "
+                   "BEGIN SELECT RAISE(ABORT,'storage failure'); END")
     rejected = bridge.observe_intent(strategy_intent())
     assert rejected["accepted"] is False
     assert rejected["reason"] == "DURABLE_PROPOSAL_JOURNAL_FAILURE"
     session = bridge._account_session(bridge._profile)
-    assert len(journal.proposals(session)) == 1
+    assert journal.proposals(session) == []
+    assert journal.observation_count(session, "strategy_intent") == 0
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute("SELECT COUNT(*) FROM mffu_proposal_terms").fetchone() == (0,)
+        db.execute("DROP TRIGGER fail_proposal")
     assert bridge.commands(token)["commands"] == []
 
     retried = bridge.observe_intent(strategy_intent())
     assert retried["accepted"] is True
     assert len(journal.proposals(session)) == 1
     assert journal.observation_count(session, "strategy_intent") == 1
+    changed_price = strategy_intent(args={"id": "Long", "direction": 1, "qty": 1, "limit": 101})
+    assert bridge.observe_intent(changed_price)["reason"] == "INTENT_ID_CONFLICT"
     assert bridge.commands(token)["execution_authorized"] is False
     bridge.close()
 

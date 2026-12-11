@@ -27,6 +27,8 @@ ibkr = ["ibapi>=9.81.1.post1"]
 
 [project.scripts]
 icarus-engine = "icarus_engine.cli:main"
+icarus-sim101 = "icarus_engine.nt_sim101:main"
+icarus-sim101-ticket = "icarus_engine.nt_sim101_ticket:main"
 icarus-verify = "icarus_engine.verify:main"
 icarus-bridge = "icarus_bridge.cli:main"
 icarus-plant = "icarus_plant.cli:main"
@@ -38,7 +40,7 @@ icarus-mobile-gateway = "icarus_mobile_gateway.cli:main"
 include = ["icarus_engine*", "icarus_bridge*", "icarus_plant*", "icarus_agent*", "icarus_control*", "icarus_futures*", "icarus_mobile_gateway*"]
 
 [tool.setuptools.package-data]
-icarus_engine = ["*.html", "*.js", "*.css", "*.json", "worlds/*.webp", "strategy/*.json"]
+icarus_engine = ["*.html", "*.js", "*.css", "*.json", "nt_sim101_transport.ps1", "worlds/*.webp", "strategy/*.json"]
 "icarus_engine.native_subsystems" = ["source_manifest.json", "ATTRIBUTION.md"]
 icarus_bridge = ["*.html"]
 
