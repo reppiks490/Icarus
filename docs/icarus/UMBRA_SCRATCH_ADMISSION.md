@@ -18,8 +18,12 @@ the same scratch directory. The Python API exposes the same `reserve`, `reservat
 
 Move any outputs you intend to retain before release. A nonempty staging directory keeps its
 reservation when release fails. A completed reservation persists across process exit. If a
-process crashes, use `list` to identify its reservation and release it after inspecting and
-emptying its staging directory. Use the same local filesystem root for all cooperating jobs.
+process crashes, use `list --reconcile` to compare the reservation rows with staging directories.
+It reports `tracked_without_stage` and `untracked_stages` separately. It does not traverse
+symlinks or junctions, inspect staged payloads, or remove anything. Like plain `list`, it can
+initialize the queue database on first use. An untracked stage cannot be released by ID;
+inspect it manually, retain any needed files, and only then consider cleanup. Release a tracked
+stage after inspecting and emptying it. Use the same local filesystem root for all cooperating jobs.
 
 This is cooperative admission, so jobs must honor their estimates. Free space may still
 change due to other applications. The queue counts the full estimate for every active job,
