@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -574,3 +575,63 @@ def test_five_control_queue_closes_known_inconclusive_prerequisite_without_new_c
     smoke.path.rename(smoke.path.with_suffix(".missing"))
     with pytest.raises(RuntimeError, match="prerequisite.*integrity|integrity.*prerequisite"):
         q.snapshot(job["job_id"])
+
+
+_I45_SUBPROCESS = """
+import json, os, sys
+from pathlib import Path
+from icarus_engine.ascendancy.aura_experiment_queue import AuraExperimentQueue
+from icarus_engine.ascendancy.aura_stage_worker import AuraStageWorker
+from icarus_engine.ascendancy.evaluator import EvaluatorCascade
+config=json.loads(Path(sys.argv[1]).read_text())
+evaluator=EvaluatorCascade(config['base'])
+worker=AuraStageWorker(config['base'],evaluator=evaluator,data_root=config['data'],dataset_allowlist=config['registry'])
+queue=AuraExperimentQueue(config['base'],evaluator=evaluator,stage_worker=worker)
+if sys.argv[2]=='crash':
+    def stop_before_queue_ack(job_id, ordinal, run):
+        durable=worker.retained_run(config['cid'], stage=config['stage'])
+        assert durable is not None and durable['run']==run
+        assert queue._raw_snapshot(job_id)['trials'][ordinal]['stage_results']==[]
+        path=Path(config['marker'])
+        with path.open('w') as out:
+            json.dump(run,out,sort_keys=True)
+            out.flush()
+            os.fsync(out.fileno())
+        os._exit(71)
+    queue._retain_stage=stop_before_queue_ack
+else:
+    def forbid(*a,**k):
+        raise AssertionError('Native replay must not be started during recovery')
+    worker._execute=forbid
+    worker.run_candidate=forbid
+snapshot=queue.run_once(config['job_id'],worker_id=sys.argv[2])['snapshot']
+Path(config['recovery']).write_text(json.dumps(snapshot,sort_keys=True))
+"""
+
+def test_durable_publication_recovers_after_hard_exit(tmp_path, source_checkout):
+    e,w,c,prerequisites=environment(tmp_path,source_checkout)
+    prerequisites()
+    q=queue(tmp_path,e,w)
+    job=create(q,c)
+    cid=c[0]['candidate_id']
+    marker,recovery,cfg=(tmp_path/name for name in ('marker.json','recovered.json','child.json'))
+    cfg.write_text(canonical(dict(base=str(tmp_path),data=str(w.data_root),registry=w.dataset_allowlist,
+        job_id=job['job_id'],cid=cid,stage=STAGE,marker=str(marker),recovery=str(recovery))))
+    proc=subprocess.run([sys.executable,'-c',_I45_SUBPROCESS,str(cfg),'crash'],capture_output=True,text=True,timeout=60)
+    assert proc.returncode==71,(proc.returncode,proc.stderr,proc.stdout)
+    original=json.loads(marker.read_text())
+    assert original['receipt_id'] and original['submission_state']!='RUNNING'
+    assert e.candidate(cid)['receipt_count']==3
+    proc=subprocess.run([sys.executable,'-c',_I45_SUBPROCESS,str(cfg),'recover'],capture_output=True,text=True,timeout=60)
+    assert proc.returncode==0,(proc.returncode,proc.stderr,proc.stdout)
+    snap=json.loads(recovery.read_text())
+    trial=snap['trials'][0]
+    assert snap['state']=='COMPLETE' and trial['state']=='COMPLETED_PASS'
+    assert len(trial['stage_results'])==1
+    assert trial['stage_results'][0]['run_id']==original['run_id']
+    assert trial['stage_results'][0]['receipt_id']==original['receipt_id']
+    assert snap['resources']['accounting_complete'] and snap['resources']['evaluations']==1
+    assert len([ev for ev in snap['trial_inventory']['trials'][0]['events'] if ev['event']=='COMPLETED_PASS'])==1
+    assert e.candidate(cid)['receipt_count']==3
+    assert w.retained_run(cid,stage=STAGE)['run']==original
+    assert snap['execution_authorized'] is False
