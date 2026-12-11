@@ -60,6 +60,33 @@ jobs:
         with:
           node-version: "22"
       - run: pip install -e ".[dev,bridge,databento]" "cryptography>=44,<47"
+      - name: Run Windows MFFU package and preflight fixtures
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'mffu-preflight.xml'
+          python -m pytest -o addopts= -v -ra "--junitxml=$report" tests_engine/test_mffu_sdk_preflight.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$results = Get-Content -LiteralPath $report -Raw
+          $expected = @(
+            'test_placeholder_sdk_cannot_qualify_and_source_hash_mismatch_reported'
+            'test_reparse_point_policy_allows_only_cloud_files_tag_family'
+            'test_preflight_rejects_duplicate_legacy_addon_source'
+            'test_preflight_rejects_reparse_point_addon_path'
+            'test_installer_archives_legacy_source_and_preflight_matches_installed_addon'
+            'test_installer_rejects_invalid_config_before_moving_legacy_source'
+            'test_installer_rolls_back_addon_and_legacy_if_config_replace_is_blocked'
+            'test_installer_rejects_redirected_addon_directory_before_writing'
+          )
+          $testCases = @($results.SelectNodes('//testcase'))
+          $caseNames = @($testCases | ForEach-Object { $_.GetAttribute('name') })
+          $skipped = $results.SelectNodes('//testcase/skipped').Count
+          $missing = @($expected | Where-Object { $_ -cnotin $caseNames })
+          $unexpected = @($caseNames | Where-Object { $_ -cnotin $expected })
+          $duplicates = @($caseNames | Group-Object -CaseSensitive | Where-Object { $_.Count -gt 1 })
+          if ($caseNames.Count -ne $expected.Count -or $skipped -gt 0 -or
+              $missing.Count -gt 0 -or $unexpected.Count -gt 0 -or $duplicates.Count -gt 0) {
+            throw "MFFU Windows fixtures mismatch. Cases=$($caseNames.Count), missing=$($missing -join ', '), unexpected=$($unexpected -join ', '), duplicates=$($duplicates.Name -join ', '), skipped=$skipped."
+          }
       - name: Verify Windows restart persistence and private-intake boundary
         run: python -m pytest tests_engine/test_restart_persistence.py tests/test_provider_corpus_intake.py -q
         env:
