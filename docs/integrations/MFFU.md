@@ -36,9 +36,11 @@ The composed bridge also retains the account-session-scoped normalized broker fa
 
 ### Candidate compilation observed on 2026-12-11
 
-The canonical Git package AddOn source SHA-256 is `4703A8E74FD21B537CDBA387EF30AFDAF2AFB702E04DA2D2AAAA32599A8D5C91` (Git blob `a6f3f5602caf8e8eff526cec06502631cb8fafef`).
-The same source was installed with an exact byte/hash match and compiled with F5 against the installed SDK in the native NinjaScript Editor. The resulting `NinjaTrader.Custom.dll` was 1,402,368 bytes, modified at `2026-12-11T15:56:44Z`, with SHA-256 `06452B6B17816DC2B367DFD1B1479027CA1123DCE6F1FE349E3D172FFEA1D26A`.
-These are compilation observations. No actual MFFU account was purchased or connected for this run, no command was dispatched, and no MFFU order or strategy-ledger reconciliation was proved. The current Accounts tab showed no account rows even while the Connections menu showed an active Simulation connection. The AddOn dispatch constant and server command response remain blocked.
+The current branch AddOn source SHA-256 is `F80705A41E4FC44EC05EF743F88CBC9DEB8238F2A7F34750CD98F35C10E573B1`. That exact source compiled as a standalone library against the installed NinjaTrader SDK; this did not install or load it in NinjaTrader.
+
+The AddOn currently installed on this device is still the prior source SHA-256 `4703A8E74FD21B537CDBA387EF30AFDAF2AFB702E04DA2D2AAAA32599A8D5C91` (Git blob `a6f3f5602caf8e8eff526cec06502631cb8fafef`). That prior source was compiled with F5 in the native NinjaScript Editor; the resulting `NinjaTrader.Custom.dll` was 1,402,368 bytes, modified at `2026-12-11T15:56:44Z`, with SHA-256 `06452B6B17816DC2B367DFD1B1479027CA1123DCE6F1FE349E3D172FFEA1D26A`. This is not a native Editor compile of the current candidate.
+
+No MFFU account has been purchased or connected for this run, no command was dispatched, and no MFFU order or strategy-ledger reconciliation was proved. The existing NinjaTrader Accounts tab previously showed no account rows even while the Connections menu showed an active Simulation connection. The AddOn dispatch constant and server command response remain blocked.
 
 ### Remaining account and execution gates
 

@@ -77,6 +77,15 @@ class MffuCommandJournal:
                 UNIQUE (account_session, event_id),
                 UNIQUE (account_session, command_id)
             );
+            CREATE TABLE IF NOT EXISTS mffu_operation_observations (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_session TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                command_id TEXT NOT NULL,
+                observation_json TEXT NOT NULL,
+                UNIQUE (account_session, event_id),
+                UNIQUE (account_session, command_id)
+            );
             CREATE TABLE IF NOT EXISTS mffu_route_intents (
                 account_session TEXT NOT NULL,
                 command_id TEXT NOT NULL,
@@ -152,7 +161,7 @@ class MffuCommandJournal:
         tables = (
             "mffu_commands", "mffu_command_transitions", "mffu_observations",
             "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
-            "mffu_broker_facts", "mffu_execution_projection",
+            "mffu_broker_facts", "mffu_execution_projection", "mffu_operation_observations",
         )
         self._db.execute("BEGIN IMMEDIATE")
         try:
@@ -170,7 +179,7 @@ class MffuCommandJournal:
 
     def _ensure_capacity_locked(self, additional: int = 1):
         total = 0
-        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results", "mffu_broker_facts"):
+        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results", "mffu_broker_facts", "mffu_operation_observations"):
             total += self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         if total + additional > self.max_records:
             raise OverflowError("MFFU journal capacity reached; no records were evicted")
@@ -636,6 +645,11 @@ class MffuCommandJournal:
                         raise ValueError("dispatch result does not match target order")
                 if clean["operation"] == "submit" and len(validated_targets) > 1:
                     raise ValueError("submit result has too many target orders")
+                if self._db.execute(
+                    "SELECT 1 FROM mffu_operation_observations WHERE account_session=? AND event_id=?",
+                    (account_key, event_id),
+                ).fetchone():
+                    raise ValueError("dispatch event id already identifies an operation observation")
                 existing = self._db.execute(
                     "SELECT event_id,command_id,result_json,digest FROM mffu_dispatch_results "
                     "WHERE account_session=? AND (event_id=? OR command_id=?)",
@@ -693,6 +707,108 @@ class MffuCommandJournal:
                 (account_key, limit),
             ).fetchall()
         return [json.loads(row["result_json"]) for row in reversed(rows)]
+
+    def record_operation_observation(self, account_session: str, event_id: str, observation: dict) -> str:
+        """Append a later native target-state sample. It cannot prove what caused that state.
+
+        The dispatch ID links a sample to one exact invocation even after restart.
+        No ordinary order callback, local API return or missing order resolves a command.
+        """
+        account_key = self._account_key(account_session)
+        required = {"command_id", "dispatch_event_id", "operation", "instrument", "observed_at_utc",
+                    "target_order_ids", "target_order_state", "quantity", "limit_price", "stop_price",
+                    "open_order_count", "position_count"}
+        if type(observation) is not dict or set(observation) != required:
+            raise ValueError("invalid operation observation fields")
+        if self._label(event_id, "operation event id", 128) != event_id:
+            raise ValueError("operation event id must be canonical")
+        command_id = observation["command_id"]
+        if self._label(command_id, "operation command id", 128) != command_id:
+            raise ValueError("operation command id must be canonical")
+        observed = self._dispatch_timestamp(observation["observed_at_utc"])
+        operation = observation["operation"]
+        if operation == "flatten":
+            raise ValueError("flatten observations require a contemporaneous broker inventory baseline")
+        if operation not in ("cancel", "change"):
+            raise ValueError("unsupported operation observation")
+        # Copy the list once. It must equal the already validated dispatch targets exactly.
+        targets = observation["target_order_ids"]
+        if type(targets) is not list or len(targets) > 128 or any(type(t) is not str for t in targets):
+            raise ValueError("invalid operation target order ids")
+        sample = dict(observation, event_id=event_id, target_order_ids=targets.copy())
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._db.execute(
+                    "SELECT d.event_id,d.result_json,c.payload_json,c.state FROM mffu_dispatch_results d "
+                    "JOIN mffu_commands c USING(account_session,command_id) "
+                    "WHERE d.account_session=? AND d.command_id=?", (account_key, command_id),
+                ).fetchone()
+                if row is None or row["event_id"] != sample["dispatch_event_id"]:
+                    raise ValueError("operation observation requires the exact dispatch receipt")
+                receipt = json.loads(row["result_json"])
+                payload = json.loads(row["payload_json"])
+                if (receipt["dispatch_status"] != "CALL_RETURNED"
+                        or any(receipt[k] != sample[k] for k in ("command_id", "operation", "instrument", "target_order_ids"))
+                        or observed <= self._dispatch_timestamp(receipt["observed_at_utc"])):
+                    raise ValueError("operation observation does not follow its exact returned call")
+                self._validate_dispatch_payload(command_id, payload)
+                if (payload["operation"] != operation or payload["instrument"] != sample["instrument"]
+                        or sample["target_order_ids"] != [payload["order_id"]]):
+                    raise ValueError("operation observation does not match its command")
+                expected_state = "Working" if operation == "change" else "Cancelled"
+                if sample["target_order_state"] != expected_state:
+                    raise ValueError("operation target state is unconfirmed")
+                for key in ("quantity", "limit_price", "stop_price"):
+                    value = sample[key]
+                    if operation == "change":
+                        if (type(value) not in (int, float) or (key == "quantity" and type(value) is not int)
+                                or value != payload[key]):
+                            raise ValueError("observed order terms differ from requested change")
+                    elif value is not None:
+                        raise ValueError("unexpected order terms for operation")
+                for key in ("open_order_count", "position_count"):
+                    value = sample[key]
+                    if value is not None:
+                        raise ValueError("invalid instrument inventory observation")
+                encoded = self._json(sample)
+                existing = self._db.execute(
+                    "SELECT observation_json FROM mffu_operation_observations "
+                    "WHERE account_session=? AND (event_id=? OR command_id=?)",
+                    (account_key, event_id, command_id),
+                ).fetchall()
+                if existing:
+                    status = "DUPLICATE" if len(existing) == 1 and existing[0][0] == encoded else "CONFLICT"
+                elif row["state"] != "ATTEMPTED":
+                    raise ValueError("operation observation requires an unresolved attempt")
+                elif self._db.execute(
+                    "SELECT 1 FROM mffu_dispatch_results WHERE account_session=? AND event_id=? "
+                    "UNION ALL SELECT 1 FROM mffu_broker_facts WHERE account_session=? AND event_id=?",
+                    (account_key, event_id, account_key, event_id),
+                ).fetchone():
+                    raise ValueError("operation event id is already in use")
+                else:
+                    self._ensure_capacity_locked()
+                    self._db.execute(
+                        "INSERT INTO mffu_operation_observations(account_session,event_id,command_id,observation_json) "
+                        "VALUES (?,?,?,?)", (account_key, event_id, command_id, encoded),
+                    )
+                    status = "NEW"
+                self._db.execute("COMMIT")
+                return status
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def operation_observations(self, account_session: str, *, limit: int = 64) -> list[dict]:
+        if type(limit) is not int or not 1 <= limit <= 128:
+            raise ValueError("operation observation limit must be between 1 and 128")
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT observation_json FROM mffu_operation_observations "
+                "WHERE account_session=? ORDER BY sequence DESC LIMIT ?", (self._account_key(account_session), limit),
+            ).fetchall()
+        return [json.loads(row[0]) for row in reversed(rows)]
 
     def record_route_intent(self, account_session: str, command_id: str, normalized_intent: dict) -> str:
         """Persist the immutable exact Simulation source intent without its raw session."""
@@ -1075,6 +1191,11 @@ class MffuCommandJournal:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                if self._db.execute(
+                    "SELECT 1 FROM mffu_operation_observations WHERE account_session=? AND event_id=?",
+                    (account_key, event_id),
+                ).fetchone():
+                    raise ValueError("broker event id already identifies an operation observation")
                 existing = self._db.execute(
                     "SELECT fact_type,fact_json,correlation_status,projection_status FROM mffu_broker_facts "
                     "WHERE account_session=? AND event_id=?", (account_key, event_id),

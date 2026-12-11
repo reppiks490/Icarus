@@ -56,6 +56,17 @@ namespace NinjaTrader.NinjaScript.AddOns
         private Account subscribedAccount;
         private bool lifecycleReadbackFault;
         private bool commandDispatchFault;
+        // Worker-thread only. Losing this in-memory binding leaves the durable
+        // attempt unresolved. Never reconstruct it from a matching order name.
+        private sealed class PendingOperation
+        {
+            public Account Account;
+            public MffuSimulationCommand Command;
+            public string DispatchEventId;
+            public Dictionary<string,Order> Targets;
+            public DateTime ReturnedUtc;
+        }
+        private PendingOperation pendingOperation;
 
         protected override void OnStateChange()
         {
@@ -142,7 +153,22 @@ namespace NinjaTrader.NinjaScript.AddOns
                         NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: order/execution readback encountered a gap or queue overflow; reload only after reviewing the account session and pairing a fresh code.",PrintTo.OutputTab1);
                         break;
                     }
+                    if(pendingOperation!=null)
+                    {
+                        if(!snapshotConnected||!Object.ReferenceEquals(pendingOperation.Account,account)||
+                           DateTime.UtcNow-pendingOperation.ReturnedUtc>TimeSpan.FromMinutes(1))
+                        {
+                            commandDispatchFault=true;
+                            pendingOperation=null;
+                        }
+                        else ObservePendingOperation(account);
+                    }
                     if(snapshotConnected) FlushLifecycleEvents();
+                    if(pendingOperation!=null)
+                    {
+                        Thread.Sleep(1000);
+                        continue;
+                    }
                     if(commandDispatchFault)
                     {
                         if(snapshotConnected) { stopping=true; SetSubscribedAccount(null); }
@@ -385,6 +411,8 @@ namespace NinjaTrader.NinjaScript.AddOns
             }
             if(envelope.Commands.Count>16||!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected)
                 throw new InvalidDataException("MFFU command session is not a connected NinjaTrader Simulation account.");
+            if(pendingOperation!=null||(envelope.Commands.Count>1&&envelope.Commands.Any(c=>c==null||c.Operation!="submit")))
+                throw new InvalidDataException("Targeted operations require a single outstanding command.");
             foreach(var command in envelope.Commands)
             {
                 if(commandDispatchFault||HasLifecycleReadbackFault()||!IsSimulationMode(account)||
@@ -403,10 +431,11 @@ namespace NinjaTrader.NinjaScript.AddOns
                 processedCommandOrder.Enqueue(command.CommandId);
                 while(processedCommandOrder.Count>256) processedCommandIds.Remove(processedCommandOrder.Dequeue());
                 var targetOrderIds=new List<string>();
+                Dictionary<string,Order> targets;
                 DateTime? dispatchStartedAtUtc=null;
                 try
                 {
-                    DispatchSimulationCommand(account,command,out targetOrderIds,out dispatchStartedAtUtc);
+                    DispatchSimulationCommand(account,command,out targetOrderIds,out dispatchStartedAtUtc,out targets);
                 }
                 catch
                 {
@@ -415,9 +444,54 @@ namespace NinjaTrader.NinjaScript.AddOns
                         dispatchStartedAtUtc.HasValue?"OUTCOME_UNKNOWN":"REJECTED_BEFORE_CALL",dispatchStartedAtUtc,DateTime.UtcNow));
                     throw new InvalidDataException("MFFU command dispatch stopped; reconcile the dispatch receipt before reloading.");
                 }
+                string dispatchEventId=Guid.NewGuid().ToString("N");
                 EnqueueLifecycleEvent(account,BuildCommandDispatchResult(account.Name,command,targetOrderIds,
-                    "CALL_RETURNED",dispatchStartedAtUtc,DateTime.UtcNow));
+                    "CALL_RETURNED",dispatchStartedAtUtc,DateTime.UtcNow,dispatchEventId));
+                if(command.Operation!="submit")
+                    pendingOperation=new PendingOperation { Account=account, Command=command, Targets=targets,
+                        DispatchEventId=dispatchEventId, ReturnedUtc=DateTime.UtcNow };
             }
+        }
+
+        // A later scan observes native state only. No account API exposes a
+        // causal operation ID or an atomic order/position baseline here.
+        private void ObservePendingOperation(Account account)
+        {
+            PendingOperation pending=pendingOperation;
+            var command=pending.Command;
+            bool change=command.Operation=="change";
+            if(command.Operation!="cancel"&&!change) return;
+            if(!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected||
+               !Object.ReferenceEquals(account,subscribedAccount)||account.Name!=accountName) return;
+            var seen=new SortedSet<string>(StringComparer.Ordinal);
+            lock(account.Orders)
+            {
+                foreach(Order order in account.Orders)
+                {
+                    if(order==null||order.Instrument==null) return;
+                    if(order.Instrument.FullName!=command.Instrument) continue;
+                    string id=order.OrderId;
+                    Order original;
+                    if(!String.IsNullOrEmpty(id)&&pending.Targets.TryGetValue(id,out original))
+                    {
+                        if(!Object.ReferenceEquals(order,original)||!seen.Add(id)) return;
+                        if(change)
+                        {
+                            if(order.OrderState!=OrderState.Working||order.Quantity!=command.Quantity||
+                               order.LimitPrice!=command.LimitPrice||order.StopPrice!=command.StopPrice) return;
+                        }
+                        else if(order.OrderState!=OrderState.Cancelled) return;
+                    }
+                }
+            }
+            if(seen.Count!=pending.Targets.Count) return;
+            if(!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected||
+               !Object.ReferenceEquals(account,subscribedAccount)||HasLifecycleReadbackFault()) return;
+            DateTime observed=DateTime.UtcNow;
+            if(observed<=pending.ReturnedUtc) return;
+            EnqueueLifecycleEvent(account,BuildOperationObservation(account.Name,command,pending.DispatchEventId,
+                seen.ToList(),observed));
+            pendingOperation=null;
         }
 
         private static void ValidateReceiptLabel(string value)
@@ -427,7 +501,8 @@ namespace NinjaTrader.NinjaScript.AddOns
         }
 
         private static string BuildCommandDispatchResult(string sourceAccountName,MffuSimulationCommand command,
-            List<string> targetOrderIds,string dispatchStatus,DateTime? dispatchStartedAtUtc,DateTime observedAtUtc)
+            List<string> targetOrderIds,string dispatchStatus,DateTime? dispatchStartedAtUtc,DateTime observedAtUtc,
+            string dispatchEventId=null)
         {
             ValidateReceiptLabel(sourceAccountName);
             ValidateReceiptLabel(command.CommandId);
@@ -442,12 +517,30 @@ namespace NinjaTrader.NinjaScript.AddOns
                (dispatchStartedAtUtc.HasValue&&(dispatchStartedAtUtc.Value.Kind!=DateTimeKind.Utc||dispatchStartedAtUtc.Value>observedAtUtc)))
                 throw new InvalidDataException("MFFU dispatch receipt status or timestamp is invalid.");
             // CALL_RETURNED acknowledges only the API call, never a terminal order or account outcome.
-            return "{\"schema_version\":\"icarus.mffu-command-result/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
+            return "{\"schema_version\":\"icarus.mffu-command-result/1\",\"event_id\":"+Quote(dispatchEventId??Guid.NewGuid().ToString("N"))+
                 ",\"kind\":\"COMMAND_DISPATCH_RESULT\",\"account_name\":"+Quote(sourceAccountName)+",\"connection_mode\":\"Simulation\""+
                 ",\"command_id\":"+Quote(command.CommandId)+",\"operation\":"+Quote(command.Operation)+",\"instrument\":"+Quote(command.Instrument)+
                 ",\"target_order_ids\":["+String.Join(",",targetOrderIds.Select(Quote))+"],\"dispatch_status\":"+Quote(dispatchStatus)+
                 ",\"dispatch_started_at_utc\":"+(dispatchStartedAtUtc.HasValue?Quote(dispatchStartedAtUtc.Value.ToString("o",CultureInfo.InvariantCulture)):"null")+
                 ",\"observed_at_utc\":"+Quote(observedAtUtc.ToString("o",CultureInfo.InvariantCulture))+"}";
+        }
+
+        private static string BuildOperationObservation(string account,MffuSimulationCommand command,
+            string dispatchEventId,List<string> targets,DateTime observed)
+        {
+            bool change=command.Operation=="change";
+            if(!change&&command.Operation!="cancel")
+                throw new InvalidDataException("Unsupported operation observation.");
+            string state=targets.Count==0?"null":Quote(change?"Working":"Cancelled");
+            return "{\"schema_version\":\"icarus.mffu-operation-observation/1\",\"event_id\":"+Quote(Guid.NewGuid().ToString("N"))+
+                ",\"kind\":\"OPERATION_STATE_OBSERVED\",\"account_name\":"+Quote(account)+",\"connection_mode\":\"Simulation\""+
+                ",\"command_id\":"+Quote(command.CommandId)+",\"operation\":"+Quote(command.Operation)+
+                ",\"instrument\":"+Quote(command.Instrument)+",\"dispatch_event_id\":"+Quote(dispatchEventId)+
+                ",\"observed_at_utc\":"+Quote(observed.ToString("o",CultureInfo.InvariantCulture))+
+                ",\"target_order_ids\":["+String.Join(",",targets.Select(Quote))+"],\"target_order_state\":"+state+
+                ",\"quantity\":"+(change?command.Quantity.ToString(CultureInfo.InvariantCulture):"null")+
+                ",\"limit_price\":"+(change?command.LimitPrice.ToString("R",CultureInfo.InvariantCulture):"null")+
+                ",\"stop_price\":"+(change?command.StopPrice.ToString("R",CultureInfo.InvariantCulture):"null")+"}";
         }
 
         private static string BuildCommandNameTag(string commandId)
@@ -471,9 +564,10 @@ namespace NinjaTrader.NinjaScript.AddOns
         }
 
         private static void DispatchSimulationCommand(Account account,MffuSimulationCommand command,
-            out List<string> targetOrderIds,out DateTime? dispatchStartedAtUtc)
+            out List<string> targetOrderIds,out DateTime? dispatchStartedAtUtc,out Dictionary<string,Order> targetOrders)
         {
             targetOrderIds=new List<string>();
+            targetOrders=new Dictionary<string,Order>(StringComparer.Ordinal);
             dispatchStartedAtUtc=null;
             if(!IsSimulationMode(account)||account.Connection.Status!=ConnectionStatus.Connected)
                 throw new InvalidDataException("NinjaTrader Simulation mode is required for every order command.");
@@ -507,6 +601,9 @@ namespace NinjaTrader.NinjaScript.AddOns
                     Order cancelled=FindWorkingOrder(account,command);
                     ValidateReceiptLabel(cancelled.OrderId);
                     targetOrderIds.Add(cancelled.OrderId);
+                    if(targetOrderIds[0]!=command.OrderId)
+                        throw new InvalidDataException("Cancel target identity changed.");
+                    targetOrders.Add(targetOrderIds[0],cancelled);
                     dispatchStartedAtUtc=DateTime.UtcNow;
                     account.Cancel(new[] { cancelled });
                     return;
@@ -516,6 +613,15 @@ namespace NinjaTrader.NinjaScript.AddOns
                         throw new InvalidDataException("MFFU change command is invalid.");
                     ValidateReceiptLabel(changed.OrderId);
                     targetOrderIds.Add(changed.OrderId);
+                    if(targetOrderIds[0]!=command.OrderId)
+                        throw new InvalidDataException("Change target identity changed.");
+                    targetOrders.Add(targetOrderIds[0],changed);
+                    // Subsequent callbacks still carry the original submit tag and
+                    // must match its immutable quantity until replacements have a ledger.
+                    if(changed.Quantity!=command.Quantity)
+                        throw new InvalidDataException("Quantity replacement requires a reconciled order revision.");
+                    if(changed.LimitPrice==command.LimitPrice&&changed.StopPrice==command.StopPrice)
+                        throw new InvalidDataException("Change requires different order terms.");
                     changed.QuantityChanged=command.Quantity;
                     changed.LimitPriceChanged=command.LimitPrice;
                     changed.StopPriceChanged=command.StopPrice;
@@ -523,23 +629,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     account.Change(new[] { changed });
                     return;
                 case "flatten":
-                    lock(account.Orders)
-                    {
-                        var targets=new SortedSet<string>(StringComparer.Ordinal);
-                        foreach(Order target in account.Orders)
-                        {
-                            if(target==null||target.Instrument==null||target.Instrument.FullName!=command.Instrument||
-                               target.OrderState==OrderState.Filled||target.OrderState==OrderState.Cancelled||target.OrderState==OrderState.Rejected) continue;
-                            ValidateReceiptLabel(target.OrderId);
-                            if(!targets.Add(target.OrderId)||targets.Count>128)
-                                throw new InvalidDataException("MFFU flatten targets are ambiguous or exceed the receipt bound.");
-                        }
-                        targetOrderIds=targets.ToList();
-                    }
-                    // An empty target list records only the pre-call view; it never proves flatness.
-                    dispatchStartedAtUtc=DateTime.UtcNow;
-                    account.Flatten(new[] { instrument });
-                    return;
+                    throw new InvalidDataException("Instrument-wide flatten lacks an operation-specific broker observation.");
                 default:
                     throw new InvalidDataException("Unsupported MFFU Simulation command.");
             }

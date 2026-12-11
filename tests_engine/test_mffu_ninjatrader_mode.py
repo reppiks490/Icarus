@@ -29,7 +29,10 @@ def test_addon_command_executor_is_simulation_only_and_fail_closed_for_blocked_r
     assert 'case "submit":' in dispatch and "account.Submit(new[] { order });" in dispatch
     assert 'case "cancel":' in dispatch and "account.Cancel(new[] { cancelled });" in dispatch
     assert 'case "change":' in dispatch and "account.Change(new[] { changed });" in dispatch
-    assert 'case "flatten":' in dispatch and "account.Flatten(new[] { instrument });" in dispatch
+    flatten = dispatch.split('case "flatten":', 1)[1].split('default:', 1)[0]
+    assert 'case "flatten":' in dispatch
+    assert 'throw new InvalidDataException("Instrument-wide flatten lacks an operation-specific broker observation.");' in flatten
+    assert "account.Flatten(" not in flatten
 
 
 def test_addon_dispatch_receipt_claims_before_call_and_drains_before_fault_stop():
@@ -50,14 +53,19 @@ def test_addon_dispatch_receipt_claims_before_call_and_drains_before_fault_stop(
     assert run.index("FlushLifecycleEvents();") < run.index("if(commandDispatchFault)")
     assert 'else ProcessCommands(account,Call("GET"' in run
     assert 'baseUrl+"/api/mffu-bridge/event"' in source
-    for api in ("Submit", "Cancel", "Change", "Flatten"):
+    for api in ("Submit", "Cancel", "Change"):
         assert f"dispatchStartedAtUtc=DateTime.UtcNow;\n                    account.{api}(" in dispatch
+    flatten = dispatch.split('case "flatten":', 1)[1].split('default:', 1)[0]
+    assert "dispatchStartedAtUtc=DateTime.UtcNow" not in flatten
+    assert "account.Flatten(" not in flatten
     assert dispatch.index("targetOrderIds.Add(cancelled.OrderId)") < dispatch.index("account.Cancel(")
     assert dispatch.index("targetOrderIds.Add(changed.OrderId)") < dispatch.index("changed.QuantityChanged=")
-    assert dispatch.index("targetOrderIds=targets.ToList();") < dispatch.index("account.Flatten(")
-    assert "new SortedSet<string>(StringComparer.Ordinal)" in dispatch
-    assert "targets.Count>128" in dispatch
-    assert "target.Instrument.FullName!=command.Instrument" in dispatch
+    assert 'case "flatten":' in dispatch
+    assert dispatch.index('case "flatten":') < dispatch.index('throw new InvalidDataException("Instrument-wide flatten lacks an operation-specific broker observation.");')
+    observation = source.split("private void ObservePendingOperation(", 1)[1].split("private static string BuildOperationObservation", 1)[0]
+    assert "new SortedSet<string>(StringComparer.Ordinal)" in observation
+    assert "seen.Count!=pending.Targets.Count" in observation
+    assert "order.Instrument.FullName!=command.Instrument" in observation
     assert "changed.Name=" not in dispatch and "cancelled.Name=" not in dispatch
 
 

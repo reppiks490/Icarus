@@ -893,6 +893,103 @@ def test_wire_rejects_nonfinite_prices_before_durable_claim(operation, price):
 
 
 
+def operation_observation(operation="cancel"):
+    return {
+        "command_id": "cmd-1", "operation": operation, "instrument": "MNQ 12-26",
+        "dispatch_event_id": "dispatch-1", "observed_at_utc": "2026-12-11T16:00:02Z",
+        "target_order_ids": ["NT-order-1", "NT-order-2"] if operation == "flatten" else ["NT-order-1"],
+        "target_order_state": "Working" if operation == "change" else "Cancelled",
+        "quantity": 1 if operation == "change" else None,
+        "limit_price": 20001.0 if operation == "change" else None,
+        "stop_price": 0.0 if operation == "change" else None,
+        "open_order_count": 0 if operation == "flatten" else None,
+        "position_count": 0 if operation == "flatten" else None,
+    }
+
+
+@pytest.mark.parametrize("operation", ["cancel", "change"])
+def test_separate_operation_evidence_survives_restart_without_resolving_command(tmp_path, operation):
+    path = tmp_path / "target.db"
+    session = "private-dispatch-session"
+    journal = MffuCommandJournal(path)
+    attempted_command(journal, operation)
+    observation = operation_observation(operation)
+    with pytest.raises(ValueError):
+        journal.record_operation_observation(session, "post-1", observation)
+    journal.record_dispatch_result(session, "dispatch-1",
+                                   dispatch_receipt(operation=operation, targets=observation["target_order_ids"]))
+    assert journal.operation_observations(session) == []
+    assert journal.record_operation_observation(session, "post-1", observation) == "NEW"
+    journal.close()
+    journal = MffuCommandJournal(path)
+    assert journal.operation_observations(session) == [dict(observation, event_id="post-1")]
+    assert journal.operation_observations("other") == []
+    assert journal.record_operation_observation(session, "post-1", observation) == "DUPLICATE"
+    assert journal.record_operation_observation(session, "post-2", observation) == "CONFLICT"
+    changed = dict(observation, observed_at_utc="2026-12-11T16:00:03Z")
+    assert journal.record_operation_observation(session, "post-1", changed) == "CONFLICT"
+    assert journal.get(session, "cmd-1")["state"] == "ATTEMPTED"
+    assert journal.claim_for_dispatch(session) == []
+    assert journal.broker_facts(session) == []
+    journal.close()
+
+
+def test_flatten_operation_observation_requires_contemporaneous_inventory_baseline(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "target.db")
+    session = "private-dispatch-session"
+    attempted_command(journal, "flatten")
+    observation = operation_observation("flatten")
+    journal.record_dispatch_result(session, "dispatch-1",
+                                   dispatch_receipt(operation="flatten", targets=observation["target_order_ids"]))
+    with pytest.raises(ValueError, match="contemporaneous broker inventory baseline"):
+        journal.record_operation_observation(session, "post-1", observation)
+    assert journal.operation_observations(session) == []
+    assert journal.get(session, "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("operation,changes", [
+    ("cancel", {"command_id": "other"}), ("cancel", {"operation": "flatten"}),
+    ("cancel", {"instrument": "ES 12-26"}), ("cancel", {"target_order_ids": ["other"]}),
+    ("cancel", {"dispatch_event_id": "other"}), ("cancel", {"target_order_state": "CancelPending"}),
+    ("cancel", {"observed_at_utc": "2026-12-11T16:00:01Z"}),
+    ("cancel", {"observed_at_utc": "2026-12-11T16:00:00.9999999Z"}),
+    ("cancel", {"quantity": 1}), ("cancel", {"api_key": "do not persist"}),
+    ("change", {"quantity": True}), ("change", {"quantity": 2}),
+    ("change", {"limit_price": 20000.0}), ("change", {"stop_price": False}),
+    ("change", {"target_order_state": "ChangeSubmitted"}),
+    ("flatten", {"target_order_ids": ["NT-order-1"]}),
+    ("flatten", {"target_order_ids": ["NT-order-2", "NT-order-1"]}),
+    ("flatten", {"position_count": False}), ("flatten", {"open_order_count": 1}),
+    ("flatten", {"target_order_state": "Filled"}),
+])
+def test_operation_observation_rejects_mismatched_attempt_and_partial_state(tmp_path, operation, changes):
+    journal = MffuCommandJournal(tmp_path / "target.db")
+    session = "private-dispatch-session"
+    attempted_command(journal, operation)
+    observation = operation_observation(operation)
+    journal.record_dispatch_result(session, "dispatch-1",
+                                   dispatch_receipt(operation=operation, targets=observation["target_order_ids"]))
+    with pytest.raises(ValueError):
+        journal.record_operation_observation(session, "post-1", {**observation, **changes})
+    assert journal.operation_observations(session) == []
+    assert journal.get(session, "cmd-1")["state"] == "ATTEMPTED"
+    journal.close()
+
+
+@pytest.mark.parametrize("status", ["OUTCOME_UNKNOWN", "REJECTED_BEFORE_CALL"])
+def test_uncertain_or_rejected_dispatch_cannot_acquire_operation_evidence(tmp_path, status):
+    journal = MffuCommandJournal(tmp_path / "target.db")
+    session = "private-dispatch-session"
+    attempted_command(journal, "cancel")
+    journal.record_dispatch_result(session, "dispatch-1",
+                                   dispatch_receipt(operation="cancel", targets=["NT-order-1"], status=status))
+    with pytest.raises(ValueError):
+        journal.record_operation_observation(session, "post-1", operation_observation())
+    assert journal.operation_observations(session) == []
+    journal.close()
+
+
 def dispatch_receipt(command_id="cmd-1", operation="submit", status="CALL_RETURNED", targets=None):
     return {"command_id": command_id, "operation": operation, "instrument": "MNQ 12-26",
             "target_order_ids": ([] if targets is None else targets), "dispatch_status": status,

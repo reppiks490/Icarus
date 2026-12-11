@@ -457,6 +457,8 @@ class MffuBridge:
             try:
                 if isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-command-result/1":
                     return self._ingest_command_result_authenticated(token, event)
+                if isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-operation-observation/1":
+                    return self._ingest_operation_observation_authenticated(token, event)
                 return self._ingest_event_authenticated(token, event)
             except (ValueError, TypeError, OverflowError, ReadbackStorageError):
                 self.invalidate_authenticated_observation(token)
@@ -502,6 +504,40 @@ class MffuBridge:
             "command_id": event["command_id"], "dispatch_status": event["dispatch_status"],
             "broker_outcome_confirmed": False, "ledger_reconciled": False,
             "execution_authorized": False,
+        }
+
+    def _ingest_operation_observation_authenticated(self, token, event):
+        """Store a distinct post-call sample without inferring broker causality."""
+        envelope = {"schema_version", "event_id", "kind", "account_name", "connection_mode"}
+        if not envelope.issubset(event) or event["kind"] != "OPERATION_STATE_OBSERVED":
+            raise ValueError("invalid NinjaTrader operation observation schema")
+        if event.get("operation") == "flatten":
+            raise ValueError("flatten observations require a contemporaneous broker inventory baseline")
+        profile = self._session(token)
+        snap = self._snapshot
+        if profile is None or profile != self._profile or snap is None or not self._fresh(snap):
+            raise PermissionError("fresh paired NinjaTrader Simulation snapshot required")
+        if event["account_name"] != profile["account_name"] or event["connection_mode"] != "Simulation":
+            raise ValueError("operation observation account or Simulation mode mismatch")
+        if self._journal is None:
+            raise ReadbackStorageError("durable operation observation storage unavailable")
+        try:
+            status = self._journal.record_operation_observation(
+                self._account_session(profile), event["event_id"],
+                {k: v for k, v in event.items() if k not in envelope},
+            )
+        except (ValueError, TypeError):
+            raise
+        except Exception as exc:
+            raise ReadbackStorageError("durable operation observation storage unavailable") from exc
+        conflict = status == "CONFLICT"
+        if conflict:
+            self._lifecycle_projection_issues.add("OPERATION_OBSERVATION_CONFLICT")
+        return {
+            "accepted": not conflict, "duplicate": status == "DUPLICATE",
+            "reason": "OPERATION_OBSERVATION_CONFLICT" if conflict else "OPERATION_OBSERVATION_RECORDED",
+            "command_id": event["command_id"], "operation": event["operation"],
+            "broker_outcome_confirmed": False, "ledger_reconciled": False, "execution_authorized": False,
         }
 
     def _ingest_event_authenticated(self, token, event):
@@ -843,13 +879,18 @@ class MffuBridge:
                 except Exception:
                     durable_broker_facts["status"] = "JOURNAL_READ_FAILED"
                     durable_broker_facts["blocker"] = "DURABLE_BROKER_FACT_READBACK_UNAVAILABLE"
-            dispatch_readback = {"status": "UNAVAILABLE", "receipts": [],
+            dispatch_readback = {"status": "UNAVAILABLE", "receipts": [], "operation_observations": [],
+                                 "operation_acknowledgement_required": True,
                                  "broker_outcomes_confirmed": False, "history_complete": False,
                                  "execution_authorized": False}
             if self._journal is not None and profile is not None:
                 try:
-                    dispatch_readback.update(status="PERSISTED_DISPATCH_RECEIPTS",
-                                             receipts=self._journal.dispatch_results(self._account_session(profile), limit=64))
+                    session_key = self._account_session(profile)
+                    dispatch_readback.update(
+                        status="PERSISTED_DISPATCH_RECEIPTS",
+                        receipts=self._journal.dispatch_results(session_key, limit=64),
+                        operation_observations=self._journal.operation_observations(session_key, limit=64),
+                    )
                 except Exception:
                     dispatch_readback["status"] = "JOURNAL_READ_FAILED"
             return {
@@ -922,7 +963,7 @@ class MffuBridge:
             # The AddOn has Simulation-only command handlers, but this session
             # cannot issue commands until every account-specific gate is proven.
             return {"commands": [], "execution_authorized": False, "orders_blocked": True,
-                    "supported_operations": ["submit", "cancel", "change", "flatten"],
+                    "supported_operations": ["submit", "cancel", "change"],
                     "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"]}
 
     def close(self):

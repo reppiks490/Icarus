@@ -1,8 +1,11 @@
 # CL (Claude, Anthropic) — 2026-10-04 — tests for icarus_futures.risk (portfolio risk governor)
 from datetime import datetime, timezone
 
+from icarus_futures.engine import ExecutionEngine
+from icarus_futures.journal import Journal
 from icarus_futures.orders import Intent
 from icarus_futures.risk import PortfolioState, RiskConfig, RiskGovernor
+from icarus_futures.venue import SimVenue
 
 NOW = datetime(2026, 10, 5, 14, 0, tzinfo=timezone.utc)
 
@@ -65,3 +68,137 @@ def test_session_window():
     assert g.evaluate(_it("MNQZ26", "BUY", 1), _st(), NOW).allowed
     late = datetime(2026, 10, 5, 21, 0, tzinfo=timezone.utc)
     assert "SESSION_CLOSED" in g.evaluate(_it("MNQZ26", "BUY", 1), _st(), late).codes
+
+
+def _engine(tmp_path, *, cfg, faults=None, journal_name="j.jsonl"):
+    venue = SimVenue(faults=dict(faults or {}))
+    venue.mark("MNQZ26", 20000.0)
+    engine = ExecutionEngine(venue, RiskGovernor(cfg), Journal(str(tmp_path / journal_name)))
+    engine.state.marks["MNQZ26"] = 20000.0
+    engine.state.data_age_s["MNQZ26"] = 1.0
+    return engine, venue
+
+
+def _limit(side="BUY", qty=1, price=19000.0, ts="order-1", **kw):
+    return Intent("t", "MNQZ26", side, qty, "LIMIT", price, signal_ts=ts, **kw)
+
+
+def test_unfilled_working_orders_reserve_full_equivalent_capacity(tmp_path):
+    engine, venue = _engine(tmp_path, cfg=RiskConfig(max_full_equiv={"NQ": 0.1}))
+
+    first = engine.submit(_limit(ts="first"), NOW)
+    second = engine.submit(_limit(ts="second"), NOW)
+
+    assert first["status"] == "WORKING"
+    assert second["status"] == "VETOED"
+    assert "ASSET_LIMIT" in second["codes"]
+    assert len(venue.open_orders()) == 1
+
+
+def test_partial_fill_counts_filled_and_remaining_once(tmp_path):
+    engine, venue = _engine(tmp_path, cfg=RiskConfig(max_full_equiv={"NQ": 0.3}),
+                             faults={"partial_fill": 1})
+
+    first = engine.submit(_limit(qty=2, ts="partial"), NOW)
+    venue.mark("MNQZ26", 19000.0)
+    engine.pump()
+    order = engine.book.orders[first["order_id"]]
+    assert order.filled == 1 and order.remaining == 1
+
+    next_order = engine.submit(_limit(price=18000.0, ts="after-partial"), NOW)
+
+    assert next_order["status"] == "WORKING"  # 0.1 filled + 0.1 remaining + 0.1 candidate
+    assert len(venue.open_orders()) == 2
+
+
+def test_cancel_pending_reserves_until_cancel_ack_is_observed(tmp_path):
+    engine, venue = _engine(tmp_path, cfg=RiskConfig(max_full_equiv={"NQ": 0.1}))
+    first = engine.submit(_limit(ts="cancel"), NOW)
+    order = engine.book.orders[first["order_id"]]
+
+    assert engine.book.on_cancel_requested(order.id)
+    venue.cancel(order.broker_id, client_id=order.id)  # Ack is queued but not yet consumed.
+    blocked = engine.submit(_limit(ts="before-cancel-ack"), NOW)
+    assert blocked["status"] == "VETOED" and "ASSET_LIMIT" in blocked["codes"]
+
+    engine.pump()
+    assert engine.book.orders[order.id].state.value == "CANCELLED"
+    after_ack = engine.submit(_limit(ts="after-cancel-ack"), NOW)
+    assert after_ack["status"] == "WORKING"
+
+
+def test_opposite_working_orders_do_not_net_against_gross_root_limit():
+    g = RiskGovernor(RiskConfig(max_full_equiv={"NQ": 0.2}))
+    st = _st(pending_orders=[
+        dict(order_id="buy", symbol="MNQZ26", side="BUY", remaining=1, price=19000.0),
+        dict(order_id="sell", symbol="MNQZ26", side="SELL", remaining=1, price=21000.0),
+    ])
+
+    decision = g.evaluate(_limit(ts="candidate"), st, NOW)
+
+    assert not decision.allowed and "ASSET_LIMIT" in decision.codes
+
+
+def test_huge_pending_integer_price_fails_closed():
+    g = RiskGovernor()
+    st = _st(pending_orders=[
+        dict(order_id="overflow-price", symbol="MNQZ26", side="BUY", remaining=1, price=10**1000),
+    ])
+
+    decision = g.evaluate(_limit(ts="candidate"), st, NOW)
+
+    assert not decision.allowed
+    assert decision.codes == ["PENDING_ORDER_STATE_UNKNOWN"]
+
+
+def test_custom_integer_price_subclass_fails_closed_without_conversion():
+    class ExplodingInt(int):
+        def __float__(self):
+            raise RuntimeError("custom conversion must not run")
+
+    g = RiskGovernor()
+    st = _st(pending_orders=[
+        dict(order_id="custom-price", symbol="MNQZ26", side="BUY", remaining=1, price=ExplodingInt(20000)),
+    ])
+
+    decision = g.evaluate(_limit(ts="candidate"), st, NOW)
+
+    assert not decision.allowed
+    assert decision.codes == ["PENDING_ORDER_STATE_UNKNOWN"]
+
+
+def test_reduce_only_does_not_overclose_after_existing_reduction():
+    g = RiskGovernor()
+    st = _st(positions={"MNQZ26": 1}, pending_orders=[
+        dict(order_id="working-exit", symbol="MNQZ26", side="SELL", remaining=1, price=19000.0),
+    ])
+
+    decision = g.evaluate(_limit(side="SELL", ts="second-exit", reduce_only=True), st, NOW)
+
+    assert not decision.allowed and decision.codes == ["REDUCE_ONLY_WOULD_ADD"]
+
+
+def test_reduce_only_cannot_reduce_unfilled_opposite_pending_order():
+    g = RiskGovernor()
+    st = _st(pending_orders=[
+        dict(order_id="working-entry", symbol="MNQZ26", side="BUY", remaining=1, price=19000.0),
+    ])
+
+    decision = g.evaluate(_limit(side="SELL", ts="exit-without-position", reduce_only=True), st, NOW)
+
+    assert not decision.allowed and decision.codes == ["REDUCE_ONLY_WOULD_ADD"]
+
+
+def test_working_order_reservation_survives_recovery_and_reconciliation(tmp_path):
+    cfg = RiskConfig(max_full_equiv={"NQ": 0.1})
+    engine, venue = _engine(tmp_path, cfg=cfg)
+    first = engine.submit(_limit(ts="persisted"), NOW)
+    recovered, _ = _engine(tmp_path, cfg=cfg, journal_name="j.jsonl")
+    recovered.venue = venue
+
+    assert recovered.portfolio().pending_orders[0]["remaining"] == 1
+    assert recovered.reconcile()["position_mismatch"] == {}
+    blocked = recovered.submit(_limit(ts="after-recovery"), NOW)
+
+    assert blocked["status"] == "VETOED" and "ASSET_LIMIT" in blocked["codes"]
+    assert len(venue.open_orders()) == 1

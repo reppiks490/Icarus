@@ -732,7 +732,7 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     assert command_response["commands"] == []
     assert command_response["execution_authorized"] is False
     assert command_response["orders_blocked"] is True
-    assert command_response["supported_operations"] == ["submit", "cancel", "change", "flatten"]
+    assert command_response["supported_operations"] == ["submit", "cancel", "change"]
     assert "MFFU_ACCOUNT_RULES_NOT_VERIFIED" in command_response["blockers"]
     assert "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED" in command_response["blockers"]
     assert "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED" in command_response["blockers"]
@@ -1243,6 +1243,93 @@ def test_dispatch_receipt_conflict_and_storage_failure_never_acknowledge(tmp_pat
         bridge.ingest_event(token, event)
     assert bridge.status()["account"] is None
     assert bridge.commands(token)["execution_authorized"] is False
+    bridge.close()
+
+
+def _operation_event(**changes):
+    return {
+        "schema_version": "icarus.mffu-operation-observation/1", "event_id": "operation-event-1",
+        "kind": "OPERATION_STATE_OBSERVED", "account_name": "Sim101", "connection_mode": "Simulation",
+        "command_id": "receipt-command", "operation": "cancel", "instrument": "MNQ 03-27",
+        "dispatch_event_id": "dispatch-result-1", "observed_at_utc": "2026-12-11T15:00:02.0000001Z",
+        "target_order_ids": ["target-order-1"], "target_order_state": "Cancelled",
+        "quantity": None, "limit_price": None, "stop_price": None,
+        "open_order_count": None, "position_count": None, **changes,
+    }
+
+
+def test_operation_observation_is_distinct_from_dispatch_and_survives_repair(tmp_path):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+    assert bridge.status()["durable_command_dispatch_readback"]["operation_observations"] == []
+    response = bridge.ingest_event(token, _operation_event())
+    assert response["accepted"] and not response["broker_outcome_confirmed"]
+    assert not response["ledger_reconciled"] and not response["execution_authorized"]
+    bridge.close()
+    recovered, token = _candidate_bridge(tmp_path)
+    assert recovered.ingest_event(token, _operation_event())["duplicate"]
+    readback = recovered.status()["durable_command_dispatch_readback"]
+    assert readback["operation_observations"][0]["dispatch_event_id"] == "dispatch-result-1"
+    assert readback["operation_acknowledgement_required"] and not readback["broker_outcomes_confirmed"]
+    assert recovered._journal is not None
+    assert recovered._journal.get(session, "receipt-command")["state"] == "ATTEMPTED"
+    assert recovered.commands(token)["commands"] == []
+    conflict = recovered.ingest_event(token, _operation_event(event_id="another"))
+    assert not conflict["accepted"] and conflict["reason"] == "OPERATION_OBSERVATION_CONFLICT"
+    recovered.close()
+
+
+@pytest.mark.parametrize("changes", [
+    {"account_name": "Other"}, {"connection_mode": "Live"}, {"kind": "ORDER_UPDATE"},
+    {"dispatch_event_id": "wrong-receipt"}, {"event_id": "dispatch-result-1"},
+    {"event_id": " padded"}, {"target_order_ids": []}, {"unexpected": "ignored"},
+])
+def test_operation_observation_requires_exact_envelope_and_attempt(tmp_path, changes):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, _operation_event(**changes))
+    assert bridge._journal is not None
+    assert bridge._journal.operation_observations(session) == []
+    assert bridge.status()["account"] is None
+    bridge.close()
+
+
+def test_flatten_observation_is_rejected_even_when_latest_snapshot_is_empty(tmp_path):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = bridge._account_session(config())
+    assert bridge._journal is not None
+    bridge._journal.create(session, "receipt-command", {"operation": "flatten", "instrument": "MNQ 03-27"})
+    bridge._journal.claim_for_dispatch(session, command_ids=["receipt-command"])
+    bridge.ingest_event(token, _command_result(operation="flatten", target_order_ids=[]))
+    event = _operation_event(operation="flatten", target_order_ids=[], target_order_state=None,
+                             position_count=0, open_order_count=0)
+    bridge.ingest(token, snapshot())
+    with pytest.raises(ValueError, match="contemporaneous broker inventory baseline"):
+        bridge.ingest_event(token, event)
+    assert bridge._journal.operation_observations(session) == []
+    assert bridge._journal.get(session, "receipt-command")["state"] == "ATTEMPTED"
+    bridge.close()
+
+
+def test_operation_observation_storage_failure_invalidates_snapshot(tmp_path, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackStorageError
+
+    bridge, token = _candidate_bridge(tmp_path)
+    _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+
+    def fail(*args):
+        raise OSError("offline")
+
+    assert bridge._journal is not None
+    monkeypatch.setattr(bridge._journal, "record_operation_observation", fail)
+    with pytest.raises(ReadbackStorageError):
+        bridge.ingest_event(token, _operation_event())
+    assert bridge.status()["account"] is None
+    assert bridge.commands(token)["commands"] == []
     bridge.close()
 
 
