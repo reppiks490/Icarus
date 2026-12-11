@@ -470,7 +470,7 @@ const payloads=JSON.parse(process.argv[3]);let browser;
  await page.goto(process.argv[1]+'/connections');
  await page.getByText('Six firm panels loaded.',{exact:true}).waitFor();
  const firm = page.locator('select[name="firm_id"]');
- const enabledFirms = ['apex','lucid','myfundedfutures','goat','tradeify','takeprofittrader'];
+ const enabledFirms = ['myfundedfutures','apex','lucid','goat','tradeify','takeprofittrader'];
  assert.deepEqual(await firm.locator('option').evaluateAll(options=>options.map(option=>option.value)),enabledFirms);
  for(const id of enabledFirms){
   await firm.selectOption(id);
