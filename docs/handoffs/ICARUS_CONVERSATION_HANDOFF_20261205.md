@@ -3,8 +3,9 @@
 File: `docs/handoffs/ICARUS_CONVERSATION_HANDOFF_20261205.md`
 Generated: 2026-12-05
 Audience: the next ChatGPT/Codex session (or any AI unit) picking up this work.
-Branch: `freebuff/icarus-data-readiness-audit`
-HEAD: `2b4b19b0abfb472999c162d33ea2a6cd0fd777cc`
+Code branch: `freebuff/icarus-data-readiness-audit`
+Code HEAD: `2b4b19b0abfb472999c162d33ea2a6cd0fd777cc`
+Handoff branch: `handoff/icarus-conversation-20261205` (documentation only; this file)
 Status: **code complete for review, pushed, unmerged, no pull request.**
 Scope: **shareable export.** This document is committed on the doc-only branch `handoff/icarus-conversation-20261205`; the code-slice HEAD remains `2b4b19b0` and the code branch is unchanged. This is a documentation branch, not a code branch, and no PR is open.
 Planning status: the latest user request was to propose follow-up work, not to implement it. Nothing in the "ranked follow-ups" section has been started.
@@ -202,7 +203,9 @@ work.
   `production_decision_authorized=False` everywhere.
 - Do not modify `pyproject.toml`, `.github/workflows/test.yml`, `LICENSE.md`
   or `README.md`.
-- Work only on `freebuff/icarus-data-readiness-audit`.
+- Code work only on `freebuff/icarus-data-readiness-audit`; the handoff
+document is published on the separate doc-only branch
+`handoff/icarus-conversation-20261205`.
 - Read the coordination bus before claims; never silently overwrite reserved
   paths.
 - Keep the branch unmerged.
@@ -926,6 +929,10 @@ Found outdated dependencies
 `expo-notifications ~57.0.8`; `npm ci` installs the lock's older patch
 versions. The fix is a mobile dependency/lock update, not a source change.
 
+The `handoff/icarus-conversation-20261205` branch is documentation-only. Any
+workflow run on it is publication noise and inherits the mobile failure; it is
+not code evidence.
+
 Coverage caveats:
 
 - The Ubuntu engine job runs the full `tests_engine` plus provider corpus; its
@@ -1132,7 +1139,8 @@ Canonical state is section 3.1; this section records only the discipline.
   section 3.1).
 - **CI:** mobile red on Expo drift, engine jobs green (section 7).
 - **Documentation:** the stopping point and bus mirror are consistent through
-  `2b4b19b0`; this handoff file is untracked (section 3.1).
+  `2b4b19b0`; this handoff file is committed on the doc-only handoff branch
+  (section 3.1).
 - **Planning:** ranked follow-ups in section 11; none started.
 - **Coordination:** no live reservation held by this session; the stale
   `codebuff-20261204-fabric-realization` reservation was reclaimed for
@@ -1253,7 +1261,10 @@ A Chromium CI job is a separate owner decision because `test.yml` is reserved.
 
 ### 12.2 Verify state before touching anything
 
+Switch to the code branch first; the commands below describe that branch.
+
 ```bash
+git switch freebuff/icarus-data-readiness-audit
 git status --short --branch
 git log --oneline -20
 git rev-parse HEAD origin/freebuff/icarus-data-readiness-audit
