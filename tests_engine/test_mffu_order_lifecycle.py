@@ -1,5 +1,6 @@
 from pathlib import Path
 import sqlite3
+import subprocess
 
 import pytest
 
@@ -48,7 +49,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/0d54d4a5cc2f223b5c565a48131e28ac28b96a86/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/58e159383129b8b55669438df85f3a0af8e8fe06/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -91,6 +92,25 @@ def test_mffu_loopback_documentation_matches_the_engine_default_port():
     assert "default port is http://127.0.0.1:8791" in installer
     assert "-ServerUrl 'http://127.0.0.1:8791'" in readme
     assert "8765" not in guide + installer + readme
+
+
+def test_mffu_downloads_include_hash_pinned_ninjatrader_preflight():
+    root=Path(__file__).resolve().parents[1]
+    ui=(root/"icarus_engine"/"connections-ui.js").read_text(encoding="utf-8")
+    source_base=next(line.strip() for line in ui.splitlines() if "const sourceBase=" in line)
+    pin=source_base.split("/Icarus/",1)[1].split("/integration/",1)[0]
+    assert len(pin)==40 and all(char in "0123456789abcdef" for char in pin)
+    assert pin=="58e159383129b8b55669438df85f3a0af8e8fe06"
+    assert "['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1']" in ui
+    package_blobs={
+        "integration/mffu-ninjatrader/IcarusMffuBridge.cs":"0361a10bab115558ae7516cf51729a6d6d73737f",
+        "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1":"ffb6fcf176f7e7596dcb92e1dac2fe2b0ec0ca4b",
+        "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1":"8d0baa5508e07c5442c457102a0a5ad2b9be2ef7",
+        "integration/mffu-ninjatrader/README.md":"31712bb1bed9230924d55ee25b0436996a33c39a",
+    }
+    for path,expected_blob in package_blobs.items():
+        current_blob=subprocess.check_output(["git","rev-parse",f"HEAD:{path}"],cwd=root,text=True).strip()
+        assert current_blob==expected_blob
 
 
 

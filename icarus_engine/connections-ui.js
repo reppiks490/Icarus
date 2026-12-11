@@ -73,8 +73,8 @@
     el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/0d54d4a5cc2f223b5c565a48131e28ac28b96a86/integration/mffu-ninjatrader/';
-  for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['View complete owner setup instructions','README.md']]) {
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/58e159383129b8b55669438df85f3a0af8e8fe06/integration/mffu-ninjatrader/';
+  for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1'],['View complete owner setup instructions','README.md']]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
   }
