@@ -18,7 +18,7 @@
     ? value : fail('INVALID_REQUEST','An explicit job identifier is required');
   const revision = value => Number.isSafeInteger(value) && value>=0
     ? value : fail('INVALID_IDENTITY','Invalid workspace configuration revision');
-  const sharedPaths = new Set(['/api/input-meta','/api/presets','/api/command-centers',
+  const sharedPaths = new Set(['/api/blackbox-research','/api/input-meta','/api/presets','/api/command-centers',
     '/api/market-universe','/api/system/audit','/api/agent','/api/integrity',
     '/api/research/sources','/api/research/records','/api/research/source-watch',
     '/api/commands','/api/corpus-consumption','/api/corpus-expansion','/api/account-connections',
