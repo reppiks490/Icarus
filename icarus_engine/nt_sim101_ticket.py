@@ -17,7 +17,7 @@ def call_cli(args: list[str]) -> dict:
     completed = subprocess.run(
         [sys.executable, "-m", "icarus_engine.nt_sim101", *args],
         cwd=Path(__file__).resolve().parent.parent,
-        capture_output=True, text=True, timeout=60, check=False,
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     try:

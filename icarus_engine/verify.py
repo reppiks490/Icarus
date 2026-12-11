@@ -381,6 +381,14 @@ CHUNKS: tuple[Chunk, ...] = (
         patterns=("tests_engine/test_mffu_*.py",),
     ),
     Chunk(
+        name="ninjatrader-sim101",
+        description="owner-operated NinjaTrader Sim101 order ticket and ATI adapter",
+        timeout_s=1200,
+        needs_install=True,
+        kind="pytest",
+        patterns=("tests_engine/test_nt_sim101*.py",),
+    ),
+    Chunk(
         name=CATCH_ALL,
         description="everything no other chunk claims (ceiling makes new tests visible)",
         timeout_s=2400,

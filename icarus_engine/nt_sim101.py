@@ -28,7 +28,7 @@ def ati(request: dict) -> dict:
     transport = Path(__file__).with_name("nt_sim101_transport.ps1")
     result = subprocess.run(
         [str(shell), "-NoLogo", "-NoProfile", "-NonInteractive", "-File", str(transport)],
-        input=json.dumps(request), capture_output=True, text=True, timeout=40, check=False,
+        input=json.dumps(request), capture_output=True, text=True, encoding="utf-8", timeout=40, check=False,
         # Loading PowerShell 7 modules into the Framework host breaks signature verification.
         env={**os.environ, "PSModulePath": str(shell.parent / "Modules")},
         creationflags=subprocess.CREATE_NO_WINDOW,

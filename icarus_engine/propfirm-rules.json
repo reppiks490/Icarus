@@ -2012,7 +2012,16 @@
           "rule_status": "UNVERIFIED_ACCOUNT_AGREEMENT_REQUIRED",
           "execution_authorized": false,
           "new_intents_blocked": true,
-          "integration_route": "NINJATRADER_DESKTOP_SIMULATION"
+          "integration_route": "NINJATRADER_DESKTOP_SIMULATION",
+          "variants": [
+            "Rapid 25K: default no DLL",
+            "Rapid 25K: DLL add-on $500",
+            "Rapid 50K new purchase on/after 2026-12-08: default no DLL (4 mini / 40 micro Evaluation cap)",
+            "Rapid 50K new purchase on/after 2026-12-08: DLL $1,000 (4 mini / 40 micro Evaluation cap)",
+            "Rapid 50K legacy pre-2026-12-08: default no DLL (5 mini / 50 micro Evaluation cap)",
+            "Rapid 50K legacy pre-2026-12-08: DLL $1,000 (5 mini / 50 micro Evaluation cap)",
+            "Rapid 100K/150K: standard no-DLL plan"
+          ]
         },
         {
           "name": "Rapid EOD",

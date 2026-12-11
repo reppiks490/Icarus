@@ -35,6 +35,7 @@ _SOURCE_URLS = [
     "https://help.myfundedfutures.com/en/articles/17005296-builder-plan-100k-comprehensive-guide",
     "https://help.myfundedfutures.com/en/articles/17035331-builder-plan-150k-comprehensive-guide",
     "https://help.myfundedfutures.com/en/articles/11802636-traders-evaluation-simplified",
+    "https://help.myfundedfutures.com/en/articles/14116402-rapid-plan-25k-a-comprehensive-look",
     "https://help.myfundedfutures.com/en/articles/13134709-rapid-plan-50k-a-comprehensive-look",
     "https://help.myfundedfutures.com/en/articles/16158363-rapid-eod-50k-a-comprehensive-look",
     "https://help.myfundedfutures.com/en/articles/18337038-rapid-eod-with-dll-a-detailed-look",
@@ -44,6 +45,16 @@ _SOURCE_URLS = [
     "https://help.myfundedfutures.com/en/articles/8444599-fair-play-and-prohibited-trading-practices",
     "https://help.myfundedfutures.com/en/articles/10244682-cross-instrument-policy",
 ]
+_RAPID_50K_VARIANTS = {
+    "Rapid 50K new purchase on/after 2026-12-08: default no DLL (4 mini / 40 micro Evaluation cap)":
+        ("NEW_PURCHASE_ON_OR_AFTER_2026-12-08", False),
+    "Rapid 50K new purchase on/after 2026-12-08: DLL $1,000 (4 mini / 40 micro Evaluation cap)":
+        ("NEW_PURCHASE_ON_OR_AFTER_2026-12-08", True),
+    "Rapid 50K legacy pre-2026-12-08: default no DLL (5 mini / 50 micro Evaluation cap)":
+        ("LEGACY_ACCOUNT_PRE_2026-12-08", False),
+    "Rapid 50K legacy pre-2026-12-08: DLL $1,000 (5 mini / 50 micro Evaluation cap)":
+        ("LEGACY_ACCOUNT_PRE_2026-12-08", True),
+}
 
 
 def _blocked(blocker: str | None = None) -> dict:
@@ -72,6 +83,7 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         return _blocked("EXACT_MFFU_PROGRAM_SELECTION_REQUIRED")
     original_program = profile.get("program")
     program, stage, size, variant = original_program, profile.get("stage"), profile.get("size_usd"), profile.get("variant")
+    purchase_cohort = profile.get("purchase_cohort")
     if original_program in {"Signature 5K", "Signature 10K", "Signature 20K"}:
         return _blocked("SIGNATURE_REQUIRES_HYPERPROP_NOT_NINJATRADER")
     if stage == "Live":
@@ -132,12 +144,66 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         min_days = 1
         scaling = "PUBLIC_MAXIMUM"
     elif program == "Rapid":
+        rapid_has_dll = False
+        variant_required = True
+        if size == 25000:
+            if variant not in {
+                "Rapid 25K: default no DLL",
+                "Rapid 25K: DLL add-on $500",
+                "Default: no Daily Loss Limit",
+                "Daily Loss Limit add-on: exact agreement required",
+            }:
+                return _blocked("RAPID_DLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
+            rapid_has_dll = variant in {
+                "Rapid 25K: DLL add-on $500",
+                "Daily Loss Limit add-on: exact agreement required",
+            }
+        elif size == 50000:
+            cohort_variant = _RAPID_50K_VARIANTS.get(variant)
+            if cohort_variant is not None:
+                selected_cohort, rapid_has_dll = cohort_variant
+                if purchase_cohort is not None and purchase_cohort != selected_cohort:
+                    return _blocked("RAPID_50K_VARIANT_AND_PURCHASE_COHORT_CONFLICT")
+                purchase_cohort = selected_cohort
+            elif variant in {
+                "Default: no Daily Loss Limit",
+                "Daily Loss Limit add-on: exact agreement required",
+            }:
+                if purchase_cohort not in {
+                    None,
+                    "NEW_PURCHASE_ON_OR_AFTER_2026-12-08",
+                    "LEGACY_ACCOUNT_PRE_2026-12-08",
+                }:
+                    return _blocked("RAPID_50K_VARIANT_AND_PURCHASE_COHORT_CONFLICT")
+                rapid_has_dll = variant == "Daily Loss Limit add-on: exact agreement required"
+            else:
+                return _blocked("RAPID_50K_VARIANT_AND_PURCHASE_COHORT_REQUIRED")
+        elif size in {100000, 150000}:
+            if variant != "Rapid 100K/150K: standard no-DLL plan":
+                return _blocked("RAPID_HIGHER_SIZE_STANDARD_VARIANT_REQUIRED")
+        else:
+            return _blocked("RAPID_DLL_VARIANT_UNSUPPORTED_FOR_THIS_SIZE")
+
+        if rapid_has_dll:
+            daily_loss = {25000: 500, 50000: 1000}[size]
+            # The current Rapid pages publish the limit value but not its
+            # enforcement behavior. Show the value while keeping every
+            # execution path blocked until the agreement or MFFU clarifies it.
+            daily_loss_behavior = "UNSPECIFIED"
+            daily_loss_rule_status = "UNRESOLVED_ENFORCEMENT_BEHAVIOR"
+        if stage == "Evaluation" and size == 50000:
+            if purchase_cohort == "NEW_PURCHASE_ON_OR_AFTER_2026-12-08":
+                mini_cap, micro_cap = 4, 40
+            elif purchase_cohort != "LEGACY_ACCOUNT_PRE_2026-12-08":
+                return _blocked("RAPID_50K_PURCHASE_COHORT_REQUIRED_FOR_CONTRACT_CAP")
         consistency = 50 if stage == "Evaluation" else None
         min_days = 2 if stage == "Evaluation" else None
         if stage == "Sim Funded":
             loss_type = "INTRADAY_TRAILING"
             news_allowed = False
             scaling = "PUBLISHED_MAXIMUM; FUNDED_SCALING_SCHEDULE_REQUIRES_ACCOUNT_PROFILE"
+            if size in {25000, 50000}:
+                funded_account_cap = 5 if rapid_has_dll else 3
         else:
             scaling = "PUBLIC_MAXIMUM"
     elif program == "Rapid EOD":
@@ -170,6 +236,7 @@ def resolve_mffu_program(profile: dict | None) -> dict:
 
     limits = {
         "program": original_program, "stage": stage, "size_usd": size, "variant": variant,
+        "purchase_cohort": purchase_cohort,
         "profit_target_usd": target if stage == "Evaluation" else None,
         "drawdown_type": loss_type, "max_loss_usd": mll,
         "daily_loss_usd": daily_loss, "daily_loss_behavior": daily_loss_behavior,
@@ -199,9 +266,12 @@ def resolve_mffu_program(profile: dict | None) -> dict:
         "session_start": "18:00",
         "session_end": "16:10",
         "checkout_variant_must_match": variant_required,
-        "source_review_date": "2026-12-04",
+        "source_review_date": "2026-12-11",
         "source_urls": list(_SOURCE_URLS),
     }
+    if program == "Rapid" and stage == "Sim Funded" and size in {25000, 50000}:
+        limits["public_plan_max_active_sim_funded_accounts"] = funded_account_cap
+        limits["public_plan_account_cap_source_effective_date"] = "2026-12-08"
     blockers = [
         "ACCOUNT_AGREEMENT_AND_STAGE_NOT_VERIFIED",
         "FIRM_IDENTITY_NOT_VERIFIED",
@@ -212,6 +282,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     ]
     if rule_conflicts:
         blockers.append("MFFU_BUILDER_DAILY_LOSS_RULE_CONFLICT")
+    if daily_loss_rule_status == "UNRESOLVED_ENFORCEMENT_BEHAVIOR":
+        blockers.append("MFFU_RAPID_DLL_ENFORCEMENT_BEHAVIOR_UNVERIFIED")
     return {
         "schema_version": "icarus.mffu-policy-preview/1",
         "status": "UNVERIFIED_DISPLAY_ONLY",
