@@ -51,6 +51,121 @@ def test_connections_long_alias_and_controls_fit_narrow_viewport(workspace_http,
             browser.close()
 
 
+def test_mffu_defaults_require_exact_program_size_and_valid_variant(workspace_http):
+    playwright = pytest.importorskip("playwright.sync_api")
+    server, _, _ = workspace_http
+    base = f"http://127.0.0.1:{server.server_port}"
+    catalog = {"firms": [
+        {"id": "apex", "name": "Apex", "account_types": []},
+        {"id": "myfundedfutures", "name": "My Funded Futures", "account_types": [
+            {"name": "Pro", "stages": ["Evaluation", "Sim Funded"],
+             "documented_sizes_usd": [150000, 50000, 100000], "integration_route": "NINJATRADER_DESKTOP_SIMULATION"},
+            {"name": "Pro 50K One Day", "stages": ["Evaluation", "Sim Funded"],
+             "documented_sizes_usd": [50000], "integration_route": "NINJATRADER_DESKTOP_SIMULATION"},
+            {"name": "Builder", "stages": ["Evaluation", "Sim Funded"],
+             "documented_sizes_usd": [150000, 50000, 25000, 100000],
+             "variants": ["Default MLL", "Alternate MLL add-on: exact agreement required"],
+             "integration_route": "NINJATRADER_DESKTOP_SIMULATION"},
+        ]},
+        {"id": "goat", "name": "Goat", "account_types": []},
+    ]}
+    errors, writes = [], []
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("request", lambda request: writes.append((request.method, request.url)) if request.method != "GET" else None)
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            page.route(base + "/api/prop-firm-catalog", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(catalog)))
+            page.goto(base + "/connections", wait_until="load")
+            firm = page.locator('[name="firm_id"]')
+            page.wait_for_function("() => document.querySelector('[name=\"firm_id\"]')?.value === 'myfundedfutures'")
+            assert firm.input_value() == "myfundedfutures"
+            assert firm.locator("option").nth(0).text_content() == "My Funded Futures"
+
+            program = page.locator('[name="program"]')
+            assert program.input_value() == ""
+            assert program.locator("option").nth(0).text_content() == "Select exact MFFU program / account agreement"
+            assert page.locator('[name="stage"]').input_value() == ""
+            assert page.locator('[name="stage"] option').count() == 0
+            size = page.locator('[name="size"]')
+            assert size.input_value() == ""
+            assert size.locator("option").count() == 1
+            variant = page.locator('[name="variant"]')
+            assert variant.input_value() == ""
+            assert variant.locator("option").count() == 1
+            pair_button = page.get_by_role("button", name="Create one-time NinjaTrader pairing code")
+            assert pair_button.is_disabled()
+            assert page.get_by_role("button", name="Save secure account configuration").is_disabled()
+
+            # Pro One Day exposes only its documented 50K size, which still needs an explicit choice.
+            program.select_option("1")
+            assert page.locator('[name="stage"]').input_value() == "Evaluation"
+            assert [option.text_content() for option in page.locator('[name="stage"] option').all()] == ["Evaluation"]
+            assert size.input_value() == ""
+            assert [option.get_attribute("value") for option in size.locator("option").all()] == ["", "50000"]
+
+            # Builder options are sorted, but neither size nor risk variant is preselected.
+            program.select_option("2")
+            assert page.locator('[name="stage"]').input_value() == "Evaluation"
+            assert [option.get_attribute("value") for option in size.locator("option").all()] == ["", "25000", "50000", "100000", "150000"]
+            assert size.input_value() == ""
+            assert variant.input_value() == ""
+            assert [option.text_content() for option in variant.locator("option").all()] == ["Exact risk variant not assigned"]
+
+            size.select_option("25000")
+            assert variant.input_value() == ""
+            assert [option.text_content() for option in variant.locator("option").all()] == ["Exact risk variant not assigned", "Default MLL"]
+            assert variant.locator("option").filter(has_text="Alternate MLL add-on").count() == 0
+
+            size.select_option("50000")
+            assert variant.input_value() == ""
+            assert [option.get_attribute("value") for option in variant.locator("option").all()] == ["", "0", "1"]
+            variant.select_option("1")
+            size.select_option("25000")
+            assert variant.input_value() == ""
+            assert variant.locator("option").filter(has_text="Alternate MLL add-on").count() == 0
+            assert not errors and not writes, (errors, writes)
+        finally:
+            browser.close()
+
+
+def test_tradeify_size_change_preserves_selected_variant(workspace_http):
+    playwright = pytest.importorskip("playwright.sync_api")
+    server, _, _ = workspace_http
+    base = f"http://127.0.0.1:{server.server_port}"
+    errors, writes = [], []
+    with playwright.sync_playwright() as runtime:
+        browser = runtime.chromium.launch(headless=True,
+            executable_path=os.environ.get("ICARUS_BROWSER_BINARY") or shutil.which("chromium"))
+        try:
+            page = browser.new_page(viewport={"width": 1280, "height": 900})
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("request", lambda request: writes.append((request.method, request.url)) if request.method != "GET" else None)
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            page.goto(base + "/connections", wait_until="load")
+            firm = page.locator('[name="firm_id"]')
+            page.wait_for_function("() => document.querySelector('[name=\"firm_id\"]')?.value === 'myfundedfutures'")
+            firm.select_option("tradeify")
+            program = page.locator('[name="program"]')
+            program.select_option("0")
+            assert program.locator("option").nth(0).text_content() == "Select"
+            size = page.locator('[name="size"]')
+            size.select_option("25000")
+            variant = page.locator('[name="variant"]')
+            variant.select_option("1")
+            assert variant.locator("option:checked").text_content() == "50% consistency add-on"
+            size.select_option("50000")
+            assert variant.input_value() == "1"
+            assert variant.locator("option:checked").text_content() == "50% consistency add-on"
+            assert not errors and not writes, (errors, writes)
+        finally:
+            browser.close()
+
+
 def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
     playwright = pytest.importorskip("playwright.sync_api")
     server, _, _ = workspace_http
@@ -148,6 +263,7 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert guide_href.endswith("/README.md")
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
+            page.locator('[name="program"]').select_option("0")
             page.locator('[name="size"]').select_option("50000")
             page.locator('[name="variant"]').select_option("0")
             page.locator('[name="owner_token"]').fill("api-owner")
