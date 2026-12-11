@@ -111,7 +111,7 @@ def test_mffu_downloads_include_hash_pinned_ninjatrader_preflight():
         "integration/mffu-ninjatrader/README.md":"148c28bbc31b36fa7cfa8572b91dd7f16933c8ce",
     }
     for path,expected_blob in package_blobs.items():
-        current_blob=subprocess.check_output(["git","rev-parse",f"HEAD:{path}"],cwd=root,text=True).strip()
+        current_blob=subprocess.check_output(["git","rev-parse",f"{pin}:{path}"],cwd=root,text=True).strip()
         assert current_blob==expected_blob
 
 
