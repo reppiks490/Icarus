@@ -28,8 +28,10 @@ def test_ninjatrader_order_executor_is_present_but_compile_time_disabled():
     assert "account.Submit(" in source
     assert "account.Cancel(" in source
     assert "account.Change(" in source
-    assert "account.Flatten(" in source
     assert 'case "flatten":' in source
+    flatten = source.split('case "flatten":', 1)[1].split("default:", 1)[0]
+    assert "Instrument-wide flatten lacks an operation-specific broker observation." in flatten
+    assert "account.Flatten(" not in flatten
 
 
 def test_ninjatrader_addon_selects_and_reports_only_simulation_mode():
@@ -49,7 +51,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/58e159383129b8b55669438df85f3a0af8e8fe06/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/997f22029b648823a9bed4e0cd4de06183dbc7f0/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -100,16 +102,16 @@ def test_mffu_downloads_include_hash_pinned_ninjatrader_preflight():
     source_base=next(line.strip() for line in ui.splitlines() if "const sourceBase=" in line)
     pin=source_base.split("/Icarus/",1)[1].split("/integration/",1)[0]
     assert len(pin)==40 and all(char in "0123456789abcdef" for char in pin)
-    assert pin=="58e159383129b8b55669438df85f3a0af8e8fe06"
+    assert pin=="997f22029b648823a9bed4e0cd4de06183dbc7f0"
     assert "['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1']" in ui
     package_blobs={
-        "integration/mffu-ninjatrader/IcarusMffuBridge.cs":"0361a10bab115558ae7516cf51729a6d6d73737f",
+        "integration/mffu-ninjatrader/IcarusMffuBridge.cs":"a6f3f5602caf8e8eff526cec06502631cb8fafef",
         "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1":"ffb6fcf176f7e7596dcb92e1dac2fe2b0ec0ca4b",
         "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1":"8d0baa5508e07c5442c457102a0a5ad2b9be2ef7",
-        "integration/mffu-ninjatrader/README.md":"31712bb1bed9230924d55ee25b0436996a33c39a",
+        "integration/mffu-ninjatrader/README.md":"148c28bbc31b36fa7cfa8572b91dd7f16933c8ce",
     }
     for path,expected_blob in package_blobs.items():
-        current_blob=subprocess.check_output(["git","rev-parse",f"HEAD:{path}"],cwd=root,text=True).strip()
+        current_blob=subprocess.check_output(["git","rev-parse",f"{pin}:{path}"],cwd=root,text=True).strip()
         assert current_blob==expected_blob
 
 
@@ -196,3 +198,147 @@ def test_ninjatrader_addon_validates_the_loopback_url_as_an_origin():
     assert "uri.Fragment" in validate
     assert "uri.GetLeftPart(UriPartial.Authority)" in validate
     assert "baseUrl.StartsWith(" not in load
+
+
+def test_ninjatrader_command_id_is_fully_encoded_in_bounded_order_name():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+    tag_builder = source.split("private static string BuildCommandNameTag", 1)[1].split(
+        "private static string CommandIdFromName", 1
+    )[0]
+    name_reader = source.split("private static string CommandIdFromName", 1)[1].split(
+        "private static void DispatchSimulationCommand", 1
+    )[0]
+
+    assert "private const bool SimulationCommandDispatchEnabled = false;" in source
+    assert 'CommandNameTagPrefix = "ICARUS-CMD-"' in source
+    assert "MaxNinjaTraderOrderNameLength = 50" in source
+    assert "nameTag=CommandNameTagPrefix+commandId" in tag_builder
+    assert "nameTag.Length>MaxNinjaTraderOrderNameLength" in tag_builder
+    assert "Regex.IsMatch(commandId,@\"\\A[A-Za-z0-9._-]+\\z\"" in tag_builder
+    assert "MFFU command ID exceeds the NinjaTrader order-name correlation limit." in tag_builder
+    assert "nameTag.Substring(CommandNameTagPrefix.Length)" in name_reader
+    assert "return commandId;" in name_reader
+    assert "DispatchSimulationCommand(account,command,out targetOrderIds,out dispatchStartedAtUtc,out targets);" in source
+    assert "String.Empty,nameTag," in source
+
+
+def test_operation_observation_uses_fresh_native_objects_and_distinct_dispatch_id(tmp_path):
+    """Run the actual observation code against synthetic collections without loading NinjaTrader."""
+    import json
+    import os
+
+    compiler = Path(os.environ.get("WINDIR", "C:/Windows")) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    if os.name != "nt" or not compiler.is_file():
+        pytest.skip("requires Windows .NET Framework compiler")
+    source = (Path(__file__).resolve().parents[1] / "integration/mffu-ninjatrader/IcarusMffuBridge.cs").read_text()
+    model = source[source.index("    [DataContract]\n    internal sealed class MffuSimulationCommand"):
+                   source.index("    public class IcarusMffuBridge")]
+    pending = source[source.index("        private sealed class PendingOperation"):
+                     source.index("        protected override void OnStateChange")]
+    methods = source[source.index("        private void ObservePendingOperation"):
+                     source.index("        private static string BuildCommandNameTag")]
+    quote = source[source.index("        private static string Quote("):source.rindex("\n    }")]
+    harness = r'''
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Text;
+MODEL
+enum OrderState { Working, Cancelled, Filled, Rejected, CancelPending }
+enum ConnectionStatus { Connected, Disconnected }
+class Instrument { public string FullName="MNQ 03-27"; }
+class Order {
+    public Instrument Instrument=new Instrument(); public string OrderId="id-1";
+    public OrderState OrderState=OrderState.CancelPending; public int Quantity=1;
+    public double LimitPrice=10, StopPrice=0;
+}
+class Position { public Instrument Instrument=new Instrument(); public int Quantity=1; }
+class Connection { public ConnectionStatus Status=ConnectionStatus.Connected; }
+class Account {
+    public string Name="Sim101"; public Connection Connection=new Connection();
+    public List<Order> Orders=new List<Order>(); public List<Position> Positions=new List<Position>();
+}
+class Harness {
+PENDING
+METHODS
+QUOTE
+    private string accountName="Sim101";
+    private Account subscribedAccount=new Account();
+    private bool IsSimulationMode(Account a) { return a==subscribedAccount; }
+    private bool HasLifecycleReadbackFault() { return false; }
+    private void EnqueueLifecycleEvent(Account a,string json) { Console.WriteLine(json); }
+    private void Probe() {
+        var a=subscribedAccount;
+        var target=new Order();
+        var cmd=new MffuSimulationCommand { CommandId="cmd-1", Instrument="MNQ 03-27", Operation="cancel",
+                                           Quantity=1, LimitPrice=11, StopPrice=0 };
+        var bound=new PendingOperation { Account=a, Command=cmd, DispatchEventId="dispatch-1",
+            Targets=new Dictionary<string,Order>{{"id-1",target}}, ReturnedUtc=DateTime.UtcNow.AddSeconds(-1) };
+        pendingOperation=bound;
+        ObservePendingOperation(a); // missing target
+        a.Orders.Add(new Order { OrderState=OrderState.Cancelled });
+        ObservePendingOperation(a); // reused ID on a different native object
+        a.Orders[0]=target;
+        ObservePendingOperation(a); // still pending
+        target.OrderState=OrderState.Filled;
+        ObservePendingOperation(a); // filled instead of cancelled
+        target.OrderState=OrderState.Cancelled;
+        ObservePendingOperation(a);
+        if(pendingOperation!=null) throw new Exception("missing cancellation observation");
+        pendingOperation=bound;
+        cmd.Operation="change";
+        target.OrderState=OrderState.Working;
+        ObservePendingOperation(a); // old price
+        target.LimitPrice=11;
+        target.Quantity=2;
+        ObservePendingOperation(a); // wrong quantity
+        target.Quantity=1;
+        ObservePendingOperation(a);
+        if(pendingOperation!=null) throw new Exception("missing change observation");
+        pendingOperation=bound;
+        cmd.Operation="flatten";
+        ObservePendingOperation(a);
+        if(pendingOperation==null) throw new Exception("unsupported flatten emitted an observation");
+    }
+    public static void Main() { new Harness().Probe(); }
+}
+'''
+    harness = harness.replace("MODEL", model).replace("PENDING", pending).replace("METHODS", methods).replace("QUOTE", quote)
+    src, exe = tmp_path / "Observed.cs", tmp_path / "Observed.exe"
+    src.write_text(harness, encoding="utf-8")
+    compiled = subprocess.run([str(compiler), "/nologo", "/target:exe", f"/out:{exe}",
+                               "/reference:System.Runtime.Serialization.dll", str(src)],
+                              text=True, capture_output=True, timeout=30)
+    assert compiled.returncode == 0, compiled.stdout + compiled.stderr
+    observations = [json.loads(line) for line in subprocess.check_output([str(exe)], text=True, timeout=15).splitlines()]
+    assert [item["operation"] for item in observations] == ["cancel", "change"]
+    assert len({item["event_id"] for item in observations}) == 2
+    for item in observations:
+        assert item["schema_version"] == "icarus.mffu-operation-observation/1"
+        assert item["kind"] == "OPERATION_STATE_OBSERVED" and item["connection_mode"] == "Simulation"
+        assert item["account_name"] == "Sim101" and item["instrument"] == "MNQ 03-27"
+        assert item["dispatch_event_id"] == "dispatch-1" and item["target_order_ids"] == ["id-1"]
+        assert item["command_id"] == "cmd-1"
+    assert observations[0]["target_order_state"] == "Cancelled"
+    assert observations[1]["target_order_state"] == "Working" and observations[1]["limit_price"] == 11
+    flatten = source.split('case "flatten":', 1)[1].split("default:", 1)[0]
+    assert "Instrument-wide flatten lacks an operation-specific broker observation." in flatten
+    assert "account.Flatten(" not in flatten
+
+
+def test_ninjatrader_lifecycle_callbacks_echo_command_id_and_order_name_tag():
+    addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
+    source = addon.read_text(encoding="utf-8")
+    order_callback = source.split("private void OnOrderUpdate", 1)[1].split("private void OnExecutionUpdate", 1)[0]
+    execution_callback = source.split("private void OnExecutionUpdate", 1)[1].split("private void FlushLifecycleEvents", 1)[0]
+
+    assert "CommandIdFromName(o.Name)" in order_callback
+    assert "CommandIdFromName(o==null?null:o.Name)" in execution_callback
+    assert 'icarus.mffu-ninjatrader-event/2' in order_callback
+    assert 'icarus.mffu-ninjatrader-event/2' in execution_callback
+    assert 'name_tag\\":\"+OptionalQuote(o.Name)' in order_callback
+    assert 'name_tag\\":\"+OptionalQuote(o==null?null:o.Name)' in execution_callback

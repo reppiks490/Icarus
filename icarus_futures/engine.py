@@ -72,6 +72,11 @@ class ExecutionEngine:
     # ---------- state ----------
     def portfolio(self) -> PortfolioState:
         self.state.positions = dict(self.book.positions)
+        self.state.pending_orders = [
+            dict(order_id=o.id, symbol=o.intent.symbol, side=o.intent.side,
+                 remaining=o.remaining, price=o.working_price)
+            for o in self.book.live() if o.remaining > 0
+        ]
         self.state.ambiguous_orders = len(self.book.ambiguous()) + (1 if self.needs_reconcile else 0)
         return self.state
 

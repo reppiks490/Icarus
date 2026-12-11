@@ -377,6 +377,8 @@ CHUNKS: tuple[Chunk, ...] = (
         description="My Funded Futures integration, policy, journals and reconciliation",
         timeout_s=1800,
         needs_install=True,
+        # The package-pin contract resolves an older immutable source commit.
+        fetch_depth=0,
         kind="pytest",
         patterns=("tests_engine/test_mffu_*.py",),
     ),

@@ -481,6 +481,51 @@ def test_lifecycle_event_receipts_deduplicate_after_restart_without_claiming_his
     assert projection["history_complete"] is False
     assert projection["reconciled_to_icarus_strategy_ledger"] is False
     assert projection["execution_authorized"] is False
+    durable = status["durable_broker_fact_readback"]
+    assert durable["status"] == "PERSISTED_OBSERVED_FACTS"
+    assert durable["facts_total"] == 1
+    assert durable["facts_returned"] == 1
+    assert durable["facts"][0]["event_id"] == event["event_id"]
+    assert durable["history_complete"] is False
+    assert durable["current_account_state_verified"] is False
+    assert durable["reconciled_to_icarus_strategy_ledger"] is False
+    assert durable["execution_authorized"] is False
+    assert recovered.commands(token)["commands"] == []
+    recovered.close()
+
+
+def test_durable_broker_status_window_is_last_64_ordered_facts_after_restart(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    for index in range(65):
+        result = bridge.ingest_event(token, account_event(
+            "ORDER_UPDATE", event_id=f"durable-window-{index:03d}", order_id=f"order-{index:03d}",
+        ))
+        assert result["accepted"] is True
+    bridge.close()
+
+    recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(token, snapshot())
+    status = recovered.status()
+    durable = status["durable_broker_fact_readback"]
+
+    assert durable["facts_total"] == 65
+    assert durable["facts_returned"] == 64
+    assert durable["truncated"] is True
+    assert [fact["event_id"] for fact in durable["facts"]] == [
+        f"durable-window-{index:03d}" for index in range(1, 65)
+    ]
+    assert durable["history_complete"] is False
+    assert durable["current_account_state_verified"] is False
+    assert durable["reconciled_to_icarus_strategy_ledger"] is False
+    assert durable["execution_authorized"] is False
+    assert status["account_lifecycle_event_count"] == 0
+    assert status["account_lifecycle_projection"]["orders"] == []
+    assert status["account_lifecycle_projection"]["execution_authorized"] is False
+    assert status["execution_authorized"] is False
     assert recovered.commands(token)["commands"] == []
     recovered.close()
 
@@ -617,6 +662,53 @@ def account_event(kind="ORDER_UPDATE", **overrides):
     return row
 
 
+
+def test_version_two_lifecycle_callback_reconciles_command_receipt_only(tmp_path):
+    path = tmp_path / "mffu.sqlite3"
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    journal = bridge._journal
+    assert journal is not None
+    account_session = bridge._account_session(bridge._profile)
+    journal.create(account_session, "cmd-submit", {
+        "operation": "submit", "instrument": "MNQ 03-27", "action": "Buy",
+        "order_type": "Limit", "quantity": 1, "limit_price": 20000.0, "stop_price": 0.0,
+    })
+    assert len(journal.claim_created(account_session)) == 1
+    journal.mark_attempted(account_session, "cmd-submit")
+
+    event = account_event(
+        schema_version="icarus.mffu-ninjatrader-event/2",
+        command_id="cmd-submit", name_tag="ICARUS-CMD-cmd-submit",
+        order_type="Limit", limit_price=20000.0, stop_price=0.0,
+    )
+    result = bridge.ingest_event(token, event)
+
+    assert result["accepted"] is True
+    assert result["execution_authorized"] is False
+    assert result["ledger_reconciled"] is False
+    assert journal.get(account_session, "cmd-submit")["state"] == "OBSERVED"
+    fact = journal.broker_facts(account_session)[0]
+    assert fact["correlation_status"] == "MATCHED_TO_COMMAND"
+    bridge.close()
+
+
+def test_version_two_lifecycle_rejects_mismatched_command_name_tag():
+    bridge, token = paired(lambda: 1000.0)
+    bridge.ingest(token, snapshot())
+    event = account_event(
+        schema_version="icarus.mffu-ninjatrader-event/2",
+        command_id="cmd-a", name_tag="ICARUS-CMD-cmd-b",
+    )
+
+    with pytest.raises(ValueError, match="order name tag"):
+        bridge.ingest_event(token, event)
+
+    assert bridge.status()["execution_authorized"] is False
+    bridge.close()
+
+
 def test_order_and_execution_events_are_readback_only_and_deduplicated():
     bridge, token = paired(lambda: 1000.0)
     bridge.ingest(token, snapshot())
@@ -640,7 +732,7 @@ def test_order_and_execution_events_are_readback_only_and_deduplicated():
     assert command_response["commands"] == []
     assert command_response["execution_authorized"] is False
     assert command_response["orders_blocked"] is True
-    assert command_response["supported_operations"] == ["submit", "cancel", "change", "flatten"]
+    assert command_response["supported_operations"] == ["submit", "cancel", "change"]
     assert "MFFU_ACCOUNT_RULES_NOT_VERIFIED" in command_response["blockers"]
     assert "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED" in command_response["blockers"]
     assert "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED" in command_response["blockers"]
@@ -959,3 +1051,339 @@ def test_non_simulation_connection_mode_revokes_session_even_if_account_label_is
     assert bridge.status()["account"] is None
     with pytest.raises(PermissionError):
         bridge.commands(token)
+
+
+def _candidate_bridge(tmp_path, **options):
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=tmp_path / "route.sqlite3", **options)
+    token = bridge.exchange(bridge.pair(config())["pairing_code"])["bridge_token"]
+    bridge.ingest(token, snapshot())
+    return bridge, token
+
+
+def test_actual_asset_runner_entry_reaches_disabled_candidate_adapter(tmp_path):
+    import threading
+    from types import SimpleNamespace
+    from typing import Any, cast
+    from icarus_engine.emulator import Emulator
+    from icarus_engine.runtime import AssetRunner
+
+    bridge, token = _candidate_bridge(tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"})
+    runner = cast(Any, object.__new__(AssetRunner))
+    runner._strategy_intent_sink = None
+    runner._strategy_intent_sink_failure = None
+    runner._strategy_intent_seq = 0
+    runner._strategy_intent_run_id = "candidate-run"
+    runner._capture_live_strategy_intents = False
+    runner._strategy_intent_bar_ts = 1700000000
+    runner.symbol, runner.bar_index = "MNQ", 12
+    runner.runtime_error, runner.paused = "", False
+    runner.strat = SimpleNamespace(paused=False)
+    runner.journal = SimpleNamespace(log=lambda level, message: None)
+    runner.lock, runner.em = threading.RLock(), Emulator()
+    runner.set_strategy_intent_sink(bridge.observe_intent)
+    runner._capture_live_strategy_intents = True
+    runner.em.entry("Long", 1, 1, limit=20000.25)
+
+    candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
+    assert candidate["status"] == "CANDIDATE_BLOCKED"
+    assert candidate["instrument"] == "MNQ 03-27"
+    assert candidate["action"] == "Buy"
+    assert candidate["order_type"] == "Limit"
+    assert "SIMULATION_ROUTE_DISABLED" in candidate["blockers"]
+    assert "SIMULATION_ADMISSION_NOT_AVAILABLE" in candidate["blockers"]
+    assert bridge._journal is not None
+    with pytest.raises(KeyError):
+        bridge._journal.get(bridge._account_session(config()), candidate["candidate_command_id"])
+    assert bridge.commands(token)["commands"] == []
+    assert runner._strategy_intent_sink_failure is None
+    bridge.close()
+
+
+@pytest.mark.parametrize("direction,limit,action,order_type", [
+    (1, None, "Buy", "Market"), (-1, 20000.25, "SellShort", "Limit"),
+])
+def test_entry_adapter_records_exact_candidate_only_with_internal_admission(
+        tmp_path, direction, limit, action, order_type):
+    requests = []
+
+    def admission(request):
+        # Synthetic test plumbing only; production server supplies no admission.
+        requests.append(request)
+        return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
+            "admitted": True, "qualification_revision": "fixture", "preflight_id": "fixture-check",
+        }
+
+    mapping = {"MNQ": "MNQ 03-27"}
+    bridge, token = _candidate_bridge(tmp_path, simulation_instruments=mapping,
+                                     simulation_route_enabled=True, simulation_admission=admission)
+    mapping["MNQ"] = "MNQ 06-27"
+    proposal = strategy_intent(args={"id": "Long", "direction": direction, "qty": 1, "limit": limit})
+    assert bridge.observe_intent(proposal)["accepted"] is True
+    candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
+    assert candidate["status"] == "CANDIDATE_RECORDED_DISPATCH_BLOCKED"
+    assert candidate["state"] == "CREATED"
+    assert requests[0]["intent"]["instrument"] == "MNQ 03-27"
+    assert requests[0]["payload"]["action"] == action
+    assert requests[0]["payload"]["order_type"] == order_type
+    assert requests[0]["payload"]["limit_price"] == (0.0 if limit is None else limit)
+    assert bridge.observe_intent(proposal)["duplicate"] is True
+    assert len(requests) == 1
+    assert bridge.commands(token)["commands"] == []
+    assert bridge.status()["execution_authorized"] is False
+    bridge.close()
+
+
+def test_entry_adapter_never_guesses_contract_or_admits_unsupported_target_operation(tmp_path):
+    calls = []
+    bridge, token = _candidate_bridge(tmp_path, simulation_route_enabled=True,
+                                     simulation_admission=calls.append)
+    bridge.observe_intent(strategy_intent())
+    candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
+    assert "EXACT_NINJATRADER_CONTRACT_NOT_CONFIGURED" in candidate["blockers"]
+    bridge.observe_intent(strategy_intent("exit-1", method="exit", args={"id": "Exit", "from_entry": "Long"}))
+    candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
+    assert candidate["blockers"] == ["STRATEGY_OPERATION_REQUIRES_BROKER_TARGET_ADAPTER"]
+    assert calls == []
+    assert bridge.commands(token)["commands"] == []
+    bridge.close()
+
+
+@pytest.mark.parametrize("mapping", [True, {"MNQ": "NQ 03-27"}, {"MNQ": "MNQ"}, {"MNQ": "MNQ 13-27"}])
+def test_entry_adapter_configuration_requires_explicit_matching_contract(tmp_path, mapping):
+    with pytest.raises(ValueError):
+        _candidate_bridge(tmp_path, simulation_instruments=mapping)
+
+
+def _command_result(command_id="receipt-command", operation="cancel", **changes):
+    return {
+        "schema_version": "icarus.mffu-command-result/1", "event_id": "dispatch-result-1",
+        "kind": "COMMAND_DISPATCH_RESULT", "account_name": "Sim101", "connection_mode": "Simulation",
+        "command_id": command_id, "operation": operation, "instrument": "MNQ 03-27",
+        "target_order_ids": ["target-order-1"], "dispatch_status": "CALL_RETURNED",
+        "dispatch_started_at_utc": "2026-12-11T15:00:00Z",
+        "observed_at_utc": "2026-12-11T15:00:01Z", **changes,
+    }
+
+
+def _claim_receipt_command(bridge, command_id="receipt-command"):
+    assert bridge._journal is not None
+    session = bridge._account_session(config())
+    bridge._journal.create(session, command_id, {
+        "operation": "cancel", "instrument": "MNQ 03-27", "order_id": "target-order-1",
+    })
+    bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
+    return session
+
+
+@pytest.mark.parametrize("outcome,state", [
+    ("CALL_RETURNED", "ATTEMPTED"), ("OUTCOME_UNKNOWN", "OUTCOME_UNKNOWN"),
+    ("REJECTED_BEFORE_CALL", "REJECTED"),
+])
+def test_command_dispatch_receipt_persists_without_claiming_broker_outcome(tmp_path, outcome, state):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    event = _command_result(dispatch_status=outcome,
+                            dispatch_started_at_utc=None if outcome == "REJECTED_BEFORE_CALL" else "2026-12-11T15:00:00Z")
+    receipt = bridge.ingest_event(token, event)
+    assert receipt["accepted"] is True
+    assert receipt["broker_outcome_confirmed"] is False
+    assert receipt["ledger_reconciled"] is False
+    assert bridge._journal is not None
+    assert bridge._journal.get(session, event["command_id"])["state"] == state
+    assert bridge.ingest_event(token, event)["duplicate"] is True
+    readback = bridge.status()["durable_command_dispatch_readback"]
+    assert readback["status"] == "PERSISTED_DISPATCH_RECEIPTS"
+    assert readback["receipts"][0]["command_id"] == event["command_id"]
+    assert readback["broker_outcomes_confirmed"] is False
+    assert readback["history_complete"] is False
+    bridge.close()
+
+    recovered, token = _candidate_bridge(tmp_path)
+    assert recovered.ingest_event(token, event)["duplicate"] is True
+    assert recovered.status()["durable_command_dispatch_readback"]["receipts"][0]["dispatch_status"] == outcome
+    assert recovered.commands(token)["commands"] == []
+    assert recovered.status()["execution_authorized"] is False
+    recovered.close()
+
+
+@pytest.mark.parametrize("changes", [
+    {"account_name": "Other"}, {"connection_mode": "Live"}, {"target_order_ids": ["wrong-order"]},
+    {"operation": "flatten"}, {"instrument": "NQ 03-27"}, {"dispatch_status": "FILLED"},
+    {"extra": True},
+])
+def test_invalid_command_dispatch_receipt_does_not_acknowledge_command(tmp_path, changes):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, _command_result(**changes))
+    assert bridge._journal is not None
+    assert bridge._journal.get(session, "receipt-command")["state"] == "ATTEMPTED"
+    assert bridge._journal.dispatch_results(session) == []
+    assert bridge.status()["account"] is None
+    bridge.close()
+
+
+def test_dispatch_receipt_conflict_and_storage_failure_never_acknowledge(tmp_path, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackStorageError
+
+    bridge, token = _candidate_bridge(tmp_path)
+    _claim_receipt_command(bridge)
+    event = _command_result()
+    bridge.ingest_event(token, event)
+    conflict = bridge.ingest_event(token, {**event, "dispatch_status": "OUTCOME_UNKNOWN"})
+    assert conflict["accepted"] is False
+    assert conflict["reason"] == "COMMAND_DISPATCH_RESULT_CONFLICT"
+
+    def unavailable(*args):
+        raise OSError("private storage unavailable")
+
+    assert bridge._journal is not None
+    monkeypatch.setattr(bridge._journal, "record_dispatch_result", unavailable)
+    with pytest.raises(ReadbackStorageError):
+        bridge.ingest_event(token, event)
+    assert bridge.status()["account"] is None
+    assert bridge.commands(token)["execution_authorized"] is False
+    bridge.close()
+
+
+def _operation_event(**changes):
+    return {
+        "schema_version": "icarus.mffu-operation-observation/1", "event_id": "operation-event-1",
+        "kind": "OPERATION_STATE_OBSERVED", "account_name": "Sim101", "connection_mode": "Simulation",
+        "command_id": "receipt-command", "operation": "cancel", "instrument": "MNQ 03-27",
+        "dispatch_event_id": "dispatch-result-1", "observed_at_utc": "2026-12-11T15:00:02.0000001Z",
+        "target_order_ids": ["target-order-1"], "target_order_state": "Cancelled",
+        "quantity": None, "limit_price": None, "stop_price": None,
+        "open_order_count": None, "position_count": None, **changes,
+    }
+
+
+def test_operation_observation_is_distinct_from_dispatch_and_survives_repair(tmp_path):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+    assert bridge.status()["durable_command_dispatch_readback"]["operation_observations"] == []
+    response = bridge.ingest_event(token, _operation_event())
+    assert response["accepted"] and not response["broker_outcome_confirmed"]
+    assert not response["ledger_reconciled"] and not response["execution_authorized"]
+    bridge.close()
+    recovered, token = _candidate_bridge(tmp_path)
+    assert recovered.ingest_event(token, _operation_event())["duplicate"]
+    readback = recovered.status()["durable_command_dispatch_readback"]
+    assert readback["operation_observations"][0]["dispatch_event_id"] == "dispatch-result-1"
+    assert readback["operation_acknowledgement_required"] and not readback["broker_outcomes_confirmed"]
+    assert recovered._journal is not None
+    assert recovered._journal.get(session, "receipt-command")["state"] == "ATTEMPTED"
+    assert recovered.commands(token)["commands"] == []
+    conflict = recovered.ingest_event(token, _operation_event(event_id="another"))
+    assert not conflict["accepted"] and conflict["reason"] == "OPERATION_OBSERVATION_CONFLICT"
+    recovered.close()
+
+
+@pytest.mark.parametrize("changes", [
+    {"account_name": "Other"}, {"connection_mode": "Live"}, {"kind": "ORDER_UPDATE"},
+    {"dispatch_event_id": "wrong-receipt"}, {"event_id": "dispatch-result-1"},
+    {"event_id": " padded"}, {"target_order_ids": []}, {"unexpected": "ignored"},
+])
+def test_operation_observation_requires_exact_envelope_and_attempt(tmp_path, changes):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+    with pytest.raises(ValueError):
+        bridge.ingest_event(token, _operation_event(**changes))
+    assert bridge._journal is not None
+    assert bridge._journal.operation_observations(session) == []
+    assert bridge.status()["account"] is None
+    bridge.close()
+
+
+def test_flatten_observation_is_rejected_even_when_latest_snapshot_is_empty(tmp_path):
+    bridge, token = _candidate_bridge(tmp_path)
+    session = bridge._account_session(config())
+    assert bridge._journal is not None
+    bridge._journal.create(session, "receipt-command", {"operation": "flatten", "instrument": "MNQ 03-27"})
+    bridge._journal.claim_for_dispatch(session, command_ids=["receipt-command"])
+    bridge.ingest_event(token, _command_result(operation="flatten", target_order_ids=[]))
+    event = _operation_event(operation="flatten", target_order_ids=[], target_order_state=None,
+                             position_count=0, open_order_count=0)
+    bridge.ingest(token, snapshot())
+    with pytest.raises(ValueError, match="contemporaneous broker inventory baseline"):
+        bridge.ingest_event(token, event)
+    assert bridge._journal.operation_observations(session) == []
+    assert bridge._journal.get(session, "receipt-command")["state"] == "ATTEMPTED"
+    bridge.close()
+
+
+def test_operation_observation_storage_failure_invalidates_snapshot(tmp_path, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackStorageError
+
+    bridge, token = _candidate_bridge(tmp_path)
+    _claim_receipt_command(bridge)
+    bridge.ingest_event(token, _command_result())
+
+    def fail(*args):
+        raise OSError("offline")
+
+    assert bridge._journal is not None
+    monkeypatch.setattr(bridge._journal, "record_operation_observation", fail)
+    with pytest.raises(ReadbackStorageError):
+        bridge.ingest_event(token, _operation_event())
+    assert bridge.status()["account"] is None
+    assert bridge.commands(token)["commands"] == []
+    bridge.close()
+
+
+def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_path):
+    def admission(request):
+        return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
+            "admitted": True, "qualification_revision": "fixture", "preflight_id": "fixture-check",
+        }
+
+    bridge, token = _candidate_bridge(tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"},
+                                     simulation_route_enabled=True, simulation_admission=admission)
+    bridge.observe_intent(strategy_intent())
+    command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
+    session = bridge._account_session(config())
+    assert bridge._journal is not None
+    bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
+    event = account_event("EXECUTION_UPDATE", schema_version="icarus.mffu-ninjatrader-event/2",
+                          command_id=command_id, name_tag="ICARUS-CMD-" + command_id, order_type="Market")
+    observed = bridge.ingest_event(token, event)
+    assert observed["simulation_route_reconciliation"]["status"] == "EXECUTION_OBSERVED"
+    assert observed["ledger_reconciled"] is False
+    bridge.close()
+
+    # Production-default constructor has no enabled route or admission provider.
+    # Its readback still recovers the previously committed original intent.
+    recovered, token = _candidate_bridge(tmp_path)
+    retry = recovered.ingest_event(token, event)
+    assert retry["duplicate"] is True
+    assert retry["simulation_route_reconciliation"]["status"] == "EXECUTION_OBSERVED"
+    assert retry["ledger_reconciled"] is False
+    assert recovered.commands(token)["commands"] == []
+    recovered.close()
+
+
+@pytest.mark.parametrize("changes", [{"instrument": "NQ 03-27"}, {"action": "SellShort"}, {"quantity": 2}])
+def test_callback_mismatch_cannot_advance_candidate_or_persist_correlated_fact(tmp_path, changes):
+    def admission(request):
+        return {key: value for key, value in request.items() if key not in {"intent", "payload"}} | {
+            "admitted": True, "qualification_revision": "fixture", "preflight_id": "fixture-check",
+        }
+
+    bridge, token = _candidate_bridge(tmp_path, simulation_instruments={"MNQ": "MNQ 03-27"},
+                                     simulation_route_enabled=True, simulation_admission=admission)
+    bridge.observe_intent(strategy_intent())
+    command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
+    session = bridge._account_session(config())
+    assert bridge._journal is not None
+    bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
+    event = account_event(schema_version="icarus.mffu-ninjatrader-event/2", command_id=command_id,
+                          name_tag="ICARUS-CMD-" + command_id, order_type="Market", **changes)
+    response = bridge.ingest_event(token, event)
+    assert response["accepted"] is False
+    assert response["reason"] == "SIMULATION_ROUTE_CALLBACK_MISMATCH"
+    assert bridge._journal.get(session, command_id)["state"] == "ATTEMPTED"
+    assert bridge._journal.broker_fact_count(session) == 0
+    assert bridge.commands(token)["commands"] == []
+    bridge.close()

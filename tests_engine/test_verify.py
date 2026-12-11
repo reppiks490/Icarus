@@ -626,6 +626,8 @@ def test_github_matrix_output_is_one_assignable_line(capsys):
     assert line.startswith("chunks=")
     payload = json.loads(line[len("chunks="):])
     assert payload["include"]
+    mffu = next(chunk for chunk in payload["include"] if chunk["name"] == "mffu")
+    assert mffu["fetch_depth"] == 0
 
 
 def test_unknown_chunk_is_a_usage_error(capsys):

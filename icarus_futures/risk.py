@@ -8,6 +8,7 @@ shock, event blackout, session window). Reducing an existing position is always 
 so risk can come off in every state; everything else returns reason codes."""
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -54,6 +55,7 @@ class PortfolioState:
     paused: bool = False
     broker_mismatch: bool = False
     ambiguous_orders: int = 0
+    pending_orders: list = field(default_factory=list)  # live order rows: order_id, symbol, side, remaining, price
 
 
 @dataclass
@@ -75,18 +77,54 @@ class RiskGovernor:
 
     def evaluate(self, intent, st: PortfolioState, now: datetime) -> Decision:
         c, codes, why = self.cfg, [], []
-        spec = spec_of(intent.symbol)
-        pos = st.positions.get(intent.symbol, 0)
-        new = pos + intent.signed_qty
-        reducing = pos != 0 and abs(new) < abs(pos) and (new == 0 or (new > 0) == (pos > 0))
-        if intent.reduce_only and not reducing:
-            return Decision(False, ["REDUCE_ONLY_WOULD_ADD"], ["reduce-only intent would add or flip exposure"], False)
-        if reducing:
-            return Decision(True, [], ["reduces existing exposure"], True)
 
         def veto(code, msg):
             codes.append(code)
             why.append(msg)
+
+        pending = []
+        if not isinstance(st.pending_orders, (list, tuple)):
+            return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order snapshot is invalid; reconcile first"], False)
+        for row in st.pending_orders:
+            if not isinstance(row, dict):
+                return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order row is invalid; reconcile first"], False)
+            if row.get("order_id") == intent.intent_id:
+                continue  # ExecutionEngine inserts the candidate into the book before calling the governor.
+            symbol, side, remaining = row.get("symbol"), row.get("side"), row.get("remaining")
+            if (not isinstance(row.get("order_id"), str) or not row["order_id"]
+                    or not isinstance(symbol, str) or side not in ("BUY", "SELL")
+                    or type(remaining) is not int or remaining <= 0):
+                return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order terms are incomplete; reconcile first"], False)
+            try:
+                pending_spec = spec_of(symbol)
+            except ValueError:
+                return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order contract is unknown; reconcile first"], False)
+            order_price = row.get("price")
+            if order_price is not None:
+                if type(order_price) not in (int, float):
+                    return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order price is invalid; reconcile first"], False)
+                try:
+                    numeric_price = float(order_price)
+                except (OverflowError, ValueError):
+                    return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order price is invalid; reconcile first"], False)
+                if not math.isfinite(numeric_price) or numeric_price <= 0:
+                    return Decision(False, ["PENDING_ORDER_STATE_UNKNOWN"], ["pending order price is invalid; reconcile first"], False)
+            pending.append((row["order_id"], symbol, side, remaining, order_price, pending_spec))
+
+        spec = spec_of(intent.symbol)
+        pos = st.positions.get(intent.symbol, 0)
+        pending_for_symbol = [row for row in pending if row[1] == intent.symbol]
+        reduces_filled_position = (pos > 0 and intent.side == "SELL") or (pos < 0 and intent.side == "BUY")
+        if intent.reduce_only:
+            pending_same_side = sum(qty for _, _, side, qty, _, _ in pending_for_symbol if side == intent.side)
+            available = max(0, abs(pos) - pending_same_side)
+            if not reduces_filled_position or intent.qty > available:
+                return Decision(False, ["REDUCE_ONLY_WOULD_ADD"], ["reduce-only intent would add or flip exposure after pending orders"], False)
+            return Decision(True, [], ["reduces existing and pending exposure"], True)
+        new = pos + intent.signed_qty
+        reducing = pos != 0 and abs(new) < abs(pos) and (new == 0 or (new > 0) == (pos > 0))
+        if reducing and not pending_for_symbol:
+            return Decision(True, [], ["reduces existing exposure"], True)
 
         if st.broker_mismatch:
             veto("BROKER_MISMATCH", "engine and broker positions disagree; reconcile first")
@@ -113,23 +151,41 @@ class RiskGovernor:
         if st.equity_peak - st.equity >= c.max_drawdown:
             veto("DRAWDOWN", f"drawdown {st.equity_peak - st.equity:.0f} at or beyond {c.max_drawdown:.0f}")
 
-        after = dict(st.positions)
-        after[intent.symbol] = new
         price = st.marks.get(intent.symbol, intent.price)
         if price is None:
             veto("NO_PRICE", "no mark price to size the exposure")
         else:
-            full = sum(q * spec_of(k).ratio_to_full for k, q in after.items() if spec_of(k).full_root == spec.full_root)
+            full = sum(abs(q) * spec_of(k).ratio_to_full for k, q in st.positions.items()
+                       if q and spec_of(k).full_root == spec.full_root)
+            full += sum(qty * order_spec.ratio_to_full for _, _, _, qty, _, order_spec in pending
+                        if order_spec.full_root == spec.full_root)
+            full += intent.qty * spec.ratio_to_full
             lim = c.max_full_equiv.get(spec.full_root)
-            if lim is not None and abs(full) > lim + 1e-9:
+            if lim is not None and full > lim + 1e-9:
                 veto("ASSET_LIMIT", f"{spec.full_root} exposure {full:+.1f} full-size equiv exceeds {lim}")
-            marks = dict(st.marks)
-            marks[intent.symbol] = price
-            notional = {k: spec_of(k).notional(q, marks.get(k, price)) for k, q in after.items() if q}
-            cl = sum(v for k, v in notional.items() if spec_of(k).cluster == spec.cluster)
+            exposures = []
+            for contract, qty in st.positions.items():
+                if not qty:
+                    continue
+                contract_spec = spec_of(contract)
+                mark = st.marks.get(contract, price)
+                if mark is None:
+                    veto("NO_PRICE", f"no mark price for open position {contract}")
+                    continue
+                exposures.append((contract_spec, abs(qty), mark))
+            for _, symbol, _, qty, order_price, order_spec in pending:
+                mark = order_price if order_price is not None else st.marks.get(symbol)
+                if mark is None:
+                    veto("PENDING_ORDER_NO_PRICE", f"no price for live order on {symbol}")
+                    continue
+                exposures.append((order_spec, qty, mark))
+            exposures.append((spec, intent.qty, price))
+            notionals = [(contract_spec, contract_spec.notional(qty, mark)) for contract_spec, qty, mark in exposures]
+            cl = sum(value for contract_spec, value in notionals if contract_spec.cluster == spec.cluster)
             climit = c.max_cluster_notional.get(spec.cluster)
             if climit is not None and cl > climit:
                 veto("CLUSTER_LIMIT", f"{spec.cluster} notional {cl:,.0f} exceeds {climit:,.0f}")
-            if sum(notional.values()) > c.max_gross_notional:
-                veto("GROSS_LIMIT", f"gross notional {sum(notional.values()):,.0f} exceeds {c.max_gross_notional:,.0f}")
+            gross = sum(value for _, value in notionals)
+            if gross > c.max_gross_notional:
+                veto("GROSS_LIMIT", f"gross notional {gross:,.0f} exceeds {c.max_gross_notional:,.0f}")
         return Decision(not codes, codes, why, False)
