@@ -97,6 +97,14 @@ def test_route_is_first_match_wins(tmp_path):
     assert routed == {"first": ["tests_engine/test_alpha.py"], "rest": ["tests_engine/test_beta.py"]}
 
 
+def test_journal_dashboard_cache_revision_uses_runtime_chunk():
+    target = "tests_engine/test_journal_dashboard_cache_revision.py"
+    routed = verify.route(verify.CHUNKS, [target])
+
+    assert routed["runtime"] == [target]
+    assert target not in routed[verify.CATCH_ALL]
+
+
 def test_mffu_and_umbra_suites_have_explicit_owners():
     files = verify.discover_test_files(ROOT)
     routed = verify.route(verify.CHUNKS, files)
