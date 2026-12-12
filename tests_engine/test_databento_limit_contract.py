@@ -17,6 +17,15 @@ class LimitContractTests(unittest.TestCase):
                     self.assertEqual(self.feed.depth_events("ES=F", schema=schema, limit=limit), [])
         self.transport.assert_not_called()
 
+    def test_closed_adapter_rejects_empty_reads(self):
+        self.feed.close()
+        for limit in (0, -1):
+            for read in (self.feed.trades, self.feed.depth_events):
+                with self.subTest(limit=limit, read=read.__name__):
+                    with self.assertRaisesRegex(RuntimeError, "closed"):
+                        read("ES=F", limit=limit)
+        self.transport.assert_not_called()
+
     def test_invalid_schema_still_fails(self):
         with self.assertRaises(ValueError):
             self.feed.depth_events("ES=F", schema="bad", limit=0)

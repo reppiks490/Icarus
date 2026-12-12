@@ -1510,6 +1510,7 @@ class Databento:
     def trades(self, symbol: str, since_ts: Optional[int] = None, limit: int = 10_000) -> List[TradeTick]:
         count = int(limit)
         if count <= 0:
+            self._ensure_open()
             return []
         self.start_live(symbol, schemas=("ohlcv-1s", "trades"))
         key = str(symbol)
@@ -1531,6 +1532,7 @@ class Databento:
             raise ValueError("schema must be 'mbp-10' or 'mbo'")
         count = int(limit)
         if count <= 0:
+            self._ensure_open()
             return []
         key = str(symbol)
         self._prepare_depth_live([key], schema)
