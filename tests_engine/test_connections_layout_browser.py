@@ -2,7 +2,6 @@
 import json
 import os
 import shutil
-from pathlib import Path
 
 import pytest
 
@@ -245,22 +244,21 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             owner_token_label = page.locator("label").filter(has=page.locator('[name="owner_token"]')).inner_text().lower()
             assert "local icarus owner/admin token" in owner_token_label
             assert "not an mffu or ninjatrader login" in owner_token_label
-            ui = Path(__file__).resolve().parents[1] / "icarus_engine" / "connections-ui.js"
-            source_base_line = next(line.strip() for line in ui.read_text(encoding="utf-8").splitlines()
-                                    if "const sourceBase=" in line)
-            download_base = source_base_line.split("'", 2)[1]
-            addon_href = page.get_by_role("link", name="Download ICARUS MFFU NinjaTrader AddOn").get_attribute("href")
-            installer_href = page.get_by_role("link", name="Download ICARUS MFFU pairing installer").get_attribute("href")
-            assert addon_href.startswith(download_base)
-            assert addon_href.endswith("/IcarusMffuBridge.cs")
-            assert installer_href.startswith(download_base)
-            assert installer_href.endswith("/Install-IcarusMffuBridge.ps1")
-            preflight_href = page.get_by_role("link", name="Download NinjaTrader SDK preflight").get_attribute("href")
-            assert preflight_href.startswith(download_base)
-            assert preflight_href.endswith("/Test-IcarusMffuPrerequisites.ps1")
-            guide_href = page.get_by_role("link", name="View complete owner setup instructions").get_attribute("href")
-            assert guide_href.startswith(download_base)
-            assert guide_href.endswith("/README.md")
+            download_base = (
+                "https://raw.githubusercontent.com/reppiks490/Icarus/"
+                "74bdfc093027b46fc261058416ee063c7dd0bebb/integration/mffu-ninjatrader/"
+            )
+            downloads = {
+                "Download ICARUS MFFU NinjaTrader AddOn": "IcarusMffuBridge.cs",
+                "Download ICARUS MFFU lifecycle spool": "MffuLifecycleSpool.cs",
+                "Download ICARUS MFFU build project": "IcarusMffuBridge.csproj",
+                "Download ICARUS MFFU pairing installer": "Install-IcarusMffuBridge.ps1",
+                "Download NinjaTrader SDK preflight": "Test-IcarusMffuPrerequisites.ps1",
+                "View complete owner setup instructions": "README.md",
+            }
+            for label, filename in downloads.items():
+                link = page.get_by_role("link", name=label, exact=True)
+                assert link.get_attribute("href") == download_base + filename
             page.locator('[name="mffu_account_name"]').fill("Sim101")
             page.locator('[name="mffu_owner_attested"]').check()
             page.locator('[name="program"]').select_option("0")

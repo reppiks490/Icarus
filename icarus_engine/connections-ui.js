@@ -68,13 +68,20 @@
   const mffuSteps=el('ol');
   mffuSteps.append(
     el('li','On the account owner’s own Windows computer, sign in to NinjaTrader Desktop with MFFU-issued credentials. Select the MFFU My NinjaTrader connection and Simulation account type.'),
-    el('li','Download the ICARUS AddOn source and pairing installer below. In NinjaTrader’s NinjaScript Editor, import or place the AddOn under Documents\\NinjaTrader 8\\bin\\Custom\\AddOns and compile it.'),
-    el('li','Start the ICARUS server on that same computer. Select the exact MFFU program, stage, size and variant; enter the NinjaTrader account name; attest ownership; then create a one-time code.'),
-    el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
+    el('li','Save all six files below together with their original names. Verify the downloads against the release manifest. For an SDK inventory before installation, run Test-IcarusMffuPrerequisites.ps1 without hash arguments. Build both C# files together using the project file.'),
+    el('li','Start ICARUS on the same computer. Select the exact MFFU program, stage, size and variant, enter the NinjaTrader account name, attest ownership and create a one-time code.'),
+    el('li','For source staging, choose Copy PowerShell installer command and run it from that folder. After staging, follow README.md to check both installed source hashes and verify compilation and loading separately. CONNECTED_SIMULATED shows telemetry only. Account qualification and orders remain blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/997f22029b648823a9bed4e0cd4de06183dbc7f0/integration/mffu-ninjatrader/';
-  for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1'],['View complete owner setup instructions','README.md']]) {
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/74bdfc093027b46fc261058416ee063c7dd0bebb/integration/mffu-ninjatrader/';
+  for(const [label,path] of [
+    ['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],
+    ['Download ICARUS MFFU lifecycle spool','MffuLifecycleSpool.cs'],
+    ['Download ICARUS MFFU build project','IcarusMffuBridge.csproj'],
+    ['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],
+    ['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1'],
+    ['View complete owner setup instructions','README.md']
+  ]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
   }

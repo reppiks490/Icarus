@@ -51,7 +51,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/997f22029b648823a9bed4e0cd4de06183dbc7f0/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/74bdfc093027b46fc261058416ee063c7dd0bebb/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -102,15 +102,18 @@ def test_mffu_downloads_include_hash_pinned_ninjatrader_preflight():
     source_base=next(line.strip() for line in ui.splitlines() if "const sourceBase=" in line)
     pin=source_base.split("/Icarus/",1)[1].split("/integration/",1)[0]
     assert len(pin)==40 and all(char in "0123456789abcdef" for char in pin)
-    assert pin=="997f22029b648823a9bed4e0cd4de06183dbc7f0"
+    assert pin=="74bdfc093027b46fc261058416ee063c7dd0bebb"
     assert "['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1']" in ui
-    package_blobs={
-        "integration/mffu-ninjatrader/IcarusMffuBridge.cs":"a6f3f5602caf8e8eff526cec06502631cb8fafef",
-        "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1":"ffb6fcf176f7e7596dcb92e1dac2fe2b0ec0ca4b",
-        "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1":"8d0baa5508e07c5442c457102a0a5ad2b9be2ef7",
-        "integration/mffu-ninjatrader/README.md":"148c28bbc31b36fa7cfa8572b91dd7f16933c8ce",
+    package_blobs = {
+        "integration/mffu-ninjatrader/IcarusMffuBridge.cs": "d46902c07423153c3b7aae77ac5eceab49409b20",
+        "integration/mffu-ninjatrader/MffuLifecycleSpool.cs": "519a92b271b4d14a7f603091195d0a9cc4556bd8",
+        "integration/mffu-ninjatrader/IcarusMffuBridge.csproj": "09d5900075566ae1da511e92356bf7d554d7161c",
+        "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1": "3a0906a9f9a2bf14f2a524e2b9b745f3d827c83e",
+        "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1": "197309ac022feaae1195323ff6ee0e74cd67e248",
+        "integration/mffu-ninjatrader/README.md": "d65ec020a27b14ec96a9d0ce52a77e08a99a4d74",
     }
-    for path,expected_blob in package_blobs.items():
+    for path, expected_blob in package_blobs.items():
+        assert f",'{Path(path).name}']" in ui
         current_blob=subprocess.check_output(["git","rev-parse",f"{pin}:{path}"],cwd=root,text=True).strip()
         assert current_blob==expected_blob
 
