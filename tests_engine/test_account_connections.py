@@ -245,7 +245,11 @@ def test_existing_encrypted_credentials_block_missing_dpapi_key_recreation(monke
     assert encrypted_path.read_bytes() == encrypted_before
 
 
-def test_protected_dpapi_blob_is_flushed_before_atomic_no_overwrite_publish(monkeypatch, tmp_path):
+@pytest.mark.parametrize("exposed", [
+    False,
+    pytest.param(True, marks=pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")),
+])
+def test_protected_dpapi_blob_is_flushed_before_atomic_no_overwrite_publish(monkeypatch, tmp_path, exposed):
     manager = ConnectionManager(tmp_path, env={})
     target = tmp_path / "connection-store.key.dpapi"
     monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
@@ -253,12 +257,21 @@ def test_protected_dpapi_blob_is_flushed_before_atomic_no_overwrite_publish(monk
     def competing_initializer(source, destination):
         assert Path(source).read_bytes() == b"protected-complete-blob"
         assert not Path(destination).exists()
-        Path(destination).write_bytes(b"winner-complete-blob")
+        fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(b"winner-complete-blob")
+        if exposed:
+            Path(destination).chmod(0o644)
         raise FileExistsError("another initializer published first")
 
     monkeypatch.setattr("icarus_engine.account_connections.os.rename", competing_initializer)
-    result = manager._publish_windows_dpapi_blob(target, b"protected-complete-blob")
-    assert result == b"winner-complete-blob"
+    if exposed:
+        with pytest.raises(ValueError, match="account store permissions are not private"):
+            manager._publish_windows_dpapi_blob(target, b"protected-complete-blob")
+        assert target.stat().st_mode & 0o777 == 0o644
+    else:
+        result = manager._publish_windows_dpapi_blob(target, b"protected-complete-blob")
+        assert result == b"winner-complete-blob"
     assert target.read_bytes() == b"winner-complete-blob"
     assert list(tmp_path.glob("connection-store.key.dpapi.*.tmp")) == []
 

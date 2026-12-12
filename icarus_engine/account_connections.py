@@ -245,11 +245,9 @@ class ConnectionManager:
         if missing and create_missing:
             for component in missing:
                 try:
-                    component.mkdir(mode=0o700)
-                except FileExistsError:
-                    # Another creator won this component; validate it below
-                    # before creating any descendant or the account store.
-                    pass
+                    # Validate even a concurrent creator's directory with
+                    # lstat below before creating any descendant.
+                    component.mkdir(mode=0o700, exist_ok=True)
                 except OSError as exc:
                     raise ValueError("account store base directory cannot be created safely") from exc
                 try:

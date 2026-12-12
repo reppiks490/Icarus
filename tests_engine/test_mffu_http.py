@@ -73,14 +73,22 @@ def test_durable_http_receipts_and_conflicting_replays(workspace_http):
 
 def test_storage_failure_returns_503_without_acknowledgement(workspace_http, monkeypatch):
     from icarus_engine.mffu_readback_journal import ReadbackJournal, ReadbackStorageError
-    _,parent,request=workspace_http
+    server, parent, request = workspace_http
+    assert Path(server.mffu_bridge._journal.path) == Path(parent.base_dir) / "audit" / "mffu_bridge.sqlite3"
     token=connect(request)
     def fail_record(self, *args, **kwargs):
         raise ReadbackStorageError("private lifecycle receipt storage unavailable")
-    monkeypatch.setattr(ReadbackJournal, "record", fail_record)
-    code, payload, _=request(EVENT,body=account_event(),token=token)
+    event = account_event()
+    with monkeypatch.context() as outage:
+        outage.setattr(ReadbackJournal, "record", fail_record)
+        code, payload, _ = request(EVENT, body=event, token=token)
     assert code==503 and not payload["execution_authorized"]
+    assert "event_id" not in payload and "accepted" not in payload and "duplicate" not in payload
     assert request(STATUS)[1]["account"] is not None
+    code, receipt, _ = request(EVENT, body=event, token=token)
+    assert code == 200 and receipt["accepted"] is True
+    assert receipt["event_id"] == event["event_id"]
+    assert receipt["execution_authorized"] is False
     blocked(request,token)
 
 

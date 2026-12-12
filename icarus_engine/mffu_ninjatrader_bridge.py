@@ -31,6 +31,10 @@ import uuid
 from types import MappingProxyType
 
 
+class _NormalizedStorageError(ReadbackStorageError):
+    """A failed normalized write requires a fresh snapshot before retry."""
+
+
 class MffuBridge:
     """Loopback companion protocol; fail closed on stale, ambiguous, or unverified state."""
 
@@ -603,10 +607,12 @@ class MffuBridge:
                             and isinstance(event.get("event_id"), str)):
                         result["event_id"] = event["event_id"]
                 return result
+            except _NormalizedStorageError:
+                self.invalidate_authenticated_observation(token)
+                raise
             except ReadbackStorageError:
-                # Storage outages are retryable transport failures. Preserve
-                # the authenticated observation so the owner can retry the
-                # same durable event without pairing again.
+                # Raw receipt storage failed before normalization. The same
+                # event can be retried while the snapshot is still fresh.
                 raise
             except (ValueError, TypeError, OverflowError):
                 self.invalidate_authenticated_observation(token)
@@ -630,7 +636,7 @@ class MffuBridge:
         if event_id != event["event_id"]:
             raise ValueError("command-result event ID must be exact")
         if self._journal is None:
-            raise ReadbackStorageError("durable command-result storage unavailable")
+            raise _NormalizedStorageError("durable command-result storage unavailable")
         payload = {key: event[key] for key in (
             "command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
             "dispatch_started_at_utc", "observed_at_utc",
@@ -642,7 +648,7 @@ class MffuBridge:
         except (ValueError, TypeError):
             raise
         except Exception as exc:
-            raise ReadbackStorageError("durable command-result storage unavailable") from exc
+            raise _NormalizedStorageError("durable command-result storage unavailable") from exc
         conflict = receipt["status"] == "CONFLICT"
         if conflict:
             self._lifecycle_projection_issues.add("COMMAND_DISPATCH_RESULT_CONFLICT")
@@ -668,7 +674,7 @@ class MffuBridge:
         if event["account_name"] != profile["account_name"] or event["connection_mode"] != "Simulation":
             raise ValueError("operation observation account or Simulation mode mismatch")
         if self._journal is None:
-            raise ReadbackStorageError("durable operation observation storage unavailable")
+            raise _NormalizedStorageError("durable operation observation storage unavailable")
         try:
             status = self._journal.record_operation_observation(
                 self._account_session(profile), event["event_id"],
@@ -677,7 +683,7 @@ class MffuBridge:
         except (ValueError, TypeError):
             raise
         except Exception as exc:
-            raise ReadbackStorageError("durable operation observation storage unavailable") from exc
+            raise _NormalizedStorageError("durable operation observation storage unavailable") from exc
         conflict = status == "CONFLICT"
         if conflict:
             self._lifecycle_projection_issues.add("OPERATION_OBSERVATION_CONFLICT")
@@ -864,7 +870,7 @@ class MffuBridge:
                 except Exception:
                     self._lifecycle_projection_issues.add("DURABLE_BROKER_EVENT_JOURNAL_FAILURE")
                     if self._readback_journal is not None:
-                        raise ReadbackStorageError("normalized fact journal unavailable")
+                        raise _NormalizedStorageError("normalized fact journal unavailable")
                     return {"accepted": False, "reason": "DURABLE_BROKER_EVENT_JOURNAL_FAILURE",
                             "execution_authorized": False, "ledger_reconciled": False}
                 if fact["status"] == "CONFLICT" and fact["projection_status"] != "CONFLICT":

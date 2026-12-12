@@ -1345,6 +1345,8 @@ def test_composed_journals_restart_and_fail_closed(tmp_path, monkeypatch):
     with sqlite3.connect(tmp_path / "mffu-lifecycle-readback.sqlite3") as db:
         assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 1
     monkeypatch.setattr(bridge._journal, "record_broker_fact", original)
+    with pytest.raises(PermissionError, match="fresh"):
+        bridge.ingest_event(token, event)
     bridge.ingest(token, snapshot())
     retry = bridge.ingest_event(token, event)
     assert retry["duplicate"] is True
@@ -1564,11 +1566,18 @@ def test_dispatch_receipt_conflict_and_storage_failure_never_acknowledge(tmp_pat
         raise OSError("private storage unavailable")
 
     assert bridge._journal is not None
-    monkeypatch.setattr(bridge._journal, "record_dispatch_result", unavailable)
-    with pytest.raises(ReadbackStorageError):
-        bridge.ingest_event(token, event)
+    with monkeypatch.context() as outage:
+        outage.setattr(bridge._journal, "record_dispatch_result", unavailable)
+        with pytest.raises(ReadbackStorageError):
+            bridge.ingest_event(token, event)
     assert bridge.status()["account"] is None
     assert bridge.commands(token)["execution_authorized"] is False
+    with pytest.raises(PermissionError, match="fresh"):
+        bridge.ingest_event(token, event)
+    bridge.ingest(token, snapshot())
+    retry = bridge.ingest_event(token, event)
+    assert retry["duplicate"] is True
+    assert retry["execution_authorized"] is False
     bridge.close()
 
 
@@ -1651,11 +1660,18 @@ def test_operation_observation_storage_failure_invalidates_snapshot(tmp_path, mo
         raise OSError("offline")
 
     assert bridge._journal is not None
-    monkeypatch.setattr(bridge._journal, "record_operation_observation", fail)
-    with pytest.raises(ReadbackStorageError):
-        bridge.ingest_event(token, _operation_event())
+    with monkeypatch.context() as outage:
+        outage.setattr(bridge._journal, "record_operation_observation", fail)
+        with pytest.raises(ReadbackStorageError):
+            bridge.ingest_event(token, _operation_event())
     assert bridge.status()["account"] is None
     assert bridge.commands(token)["commands"] == []
+    with pytest.raises(PermissionError, match="fresh"):
+        bridge.ingest_event(token, _operation_event())
+    bridge.ingest(token, snapshot())
+    retry = bridge.ingest_event(token, _operation_event())
+    assert retry["accepted"] is True
+    assert retry["execution_authorized"] is False
     bridge.close()
 
 

@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import sqlite3
 import subprocess
 
@@ -130,17 +131,51 @@ def test_mffu_lifecycle_event_route_is_loopback_and_session_gated():
 
 def test_server_close_closes_durable_mffu_journal(tmp_path):
     portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    audit = tmp_path / "audit"
+    assert not audit.exists()
     server = serve(portfolio, 0, token="test-token", start=False)
-    bridge = server.mffu_bridge
-    assert bridge is not None
-    assert bridge._journal is not None
-    bridge._journal._db.execute("SELECT 1")
-
-    server.server_close()
+    try:
+        bridge = server.mffu_bridge
+        assert bridge is not None
+        assert bridge._journal is not None
+        database = audit / "mffu_bridge.sqlite3"
+        assert Path(bridge._journal.path) == database
+        assert (audit / "performance_proof.sqlite3").is_file()
+        if os.name == "nt":
+            from icarus_engine.account_connections import ConnectionManager
+            ConnectionManager._windows_key_acl(audit)
+            ConnectionManager._windows_key_acl(database)
+        else:
+            assert audit.stat().st_mode & 0o077 == 0
+            assert database.stat().st_mode & 0o077 == 0
+        bridge._journal._db.execute("SELECT 1")
+    finally:
+        server.server_close()
+        portfolio.journal.con.close()
 
     with pytest.raises(sqlite3.ProgrammingError):
         bridge._journal._db.execute("SELECT 1")
-    portfolio.journal.con.close()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory mode contract")
+def test_server_refuses_existing_broad_audit_directory_without_modifying_journal(tmp_path):
+    audit = tmp_path / "audit"
+    audit.mkdir()
+    audit.chmod(0o755)
+    database = audit / "mffu_bridge.sqlite3"
+    database.touch(mode=0o600)
+    database.chmod(0o600)
+    portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    server = serve(portfolio, 0, token="test-token", start=False)
+    try:
+        assert server.mffu_bridge is None
+        assert audit.stat().st_mode & 0o777 == 0o755
+        # An empty SQLite file would be initialized if the parent check were bypassed.
+        assert database.read_bytes() == b""
+        assert not list(audit.glob("mffu_bridge.sqlite3-*"))
+    finally:
+        server.server_close()
+        portfolio.journal.con.close()
 
 
 def test_sqlite_initialization_failure_warns_and_disables_mffu(monkeypatch, tmp_path):

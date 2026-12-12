@@ -1709,6 +1709,28 @@ def test_stable_profile_session_writes_keep_clean_history_attribution(tmp_path):
     journal.close()
 
 
+def test_prepare_parent_is_private_repeatable_and_creates_no_database(tmp_path):
+    parent = tmp_path / "audit"
+    for _ in range(2):
+        MffuCommandJournal.prepare_parent(parent)
+        assert list(parent.iterdir()) == []
+        if os.name == "nt":
+            ConnectionManager._windows_key_acl(parent)
+        else:
+            assert stat.S_IMODE(parent.stat().st_mode) == 0o700
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory permissions")
+def test_prepare_parent_rejects_exposed_directory_without_chmod(tmp_path):
+    parent = tmp_path / "audit"
+    parent.mkdir()
+    parent.chmod(0o755)
+    with pytest.raises(ValueError, match="not private"):
+        MffuCommandJournal.prepare_parent(parent)
+    assert stat.S_IMODE(parent.stat().st_mode) == 0o755
+    assert list(parent.iterdir()) == []
+
+
 def test_private_command_storage_before_schema_and_after_restart(tmp_path, monkeypatch):
     base = tmp_path / "base"
     base.mkdir()

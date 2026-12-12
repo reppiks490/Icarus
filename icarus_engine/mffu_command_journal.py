@@ -79,15 +79,10 @@ class MffuCommandJournal:
             elif info.st_uid != os.geteuid() or info.st_mode & 0o077:
                 raise ValueError("MFFU command journal file is not private")
 
-    def __init__(self, path: str | Path, *, max_records: int = 100_000):
-        self.path = str(path)
-        if self.path == ":memory:":
-            raise ValueError("MFFU command journal requires durable file-backed storage")
-        if type(max_records) is not int or max_records < 1:
-            raise ValueError("max_records must be a positive integer")
-        self.max_records = max_records
-        database = Path(self.path).absolute()
-        parent = database.parent
+    @classmethod
+    def prepare_parent(cls, parent: Path) -> None:
+        """Create or validate the private audit directory without opening a database."""
+        parent = parent.absolute()
         if os.name == "nt":
             if not os.path.lexists(parent):
                 existing = next((p for p in parent.parents if os.path.lexists(p)), None)
@@ -96,13 +91,28 @@ class MffuCommandJournal:
                 ConnectionManager._windows_key_acl(existing, allow_admin=True)
                 try:
                     parent.mkdir(mode=0o700, parents=True)
-                except FileExistsError:
-                    pass  # Validate the other creator's directory below.
+                except FileExistsError as exc:
+                    # Never set an ACL on another creator's path. Reject
+                    # redirection before the shared parent ACL check below.
+                    winner = parent.lstat()
+                    if (not stat.S_ISDIR(winner.st_mode)
+                            or winner.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                        raise ValueError("unsafe MFFU command journal parent") from exc
                 else:
                     ConnectionManager._windows_key_acl(parent, set_restrictive=True)
         else:
             ConnectionManager._validate_posix_account_base(parent, create_missing=True)
-        self._validate_parent(parent)
+        cls._validate_parent(parent)
+
+    def __init__(self, path: str | Path, *, max_records: int = 100_000):
+        self.path = str(path)
+        if self.path == ":memory:":
+            raise ValueError("MFFU command journal requires durable file-backed storage")
+        if type(max_records) is not int or max_records < 1:
+            raise ValueError("max_records must be a positive integer")
+        self.max_records = max_records
+        database = Path(self.path).absolute()
+        self.prepare_parent(database.parent)
         self._lock = threading.RLock()
         lock = (ConnectionManager._windows_key_file_lock(Path(str(database) + ".secure.lock"))
                 if os.name == "nt" else nullcontext())
