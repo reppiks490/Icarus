@@ -347,6 +347,7 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_control_plane.py",
             "tests_engine/test_orchestration.py",
             "tests_engine/test_engine.py",
+            "tests_engine/test_journal_dashboard_cache_revision.py",
             "tests_engine/test_engine_control.py",
             "tests_engine/test_agent.py",
             "tests_engine/test_metrics*.py",

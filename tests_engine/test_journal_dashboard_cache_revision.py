@@ -1,55 +1,27 @@
-"""Offline Journal behavior against fresh SQLite DBs, without runtime startup.
+"""Journal cache regressions using the real Journal on fresh SQLite databases.
 
-AST extraction executes the actual Journal and _clean definitions plus the actual
-stdlib-only workspace_performance module. This bounds coverage to Journal; it
-does not verify runtime imports, Portfolio integration or publisher scheduling.
+Importing runtime defines engine classes but does not start the engine or workers.
 """
-import ast
-import collections
-import copy
-import importlib.util
-import json
-import math
 from pathlib import Path
 import sqlite3
-import sys
 import tempfile
-import threading
 import types
 import unittest
-from typing import Any
+from unittest.mock import patch
 
+from icarus_engine import runtime as runtime_module
 
-ROOT = Path(__file__).resolve().parents[1]
-PACKAGE_NAME = "journal_dashboard_cache_fixture"
-package = types.ModuleType(PACKAGE_NAME)
-package.__path__ = []
-sys.modules[PACKAGE_NAME] = package
-support_path = ROOT / "icarus_engine" / "workspace_performance.py"
-spec = importlib.util.spec_from_file_location(PACKAGE_NAME + ".workspace_performance", support_path)
-assert spec is not None and spec.loader is not None
-support_module = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = support_module
-spec.loader.exec_module(support_module)
-
+Journal = runtime_module.Journal
 clock = types.SimpleNamespace(value=1_800_000_000)
 clock.time = lambda: clock.value
-source_path = ROOT / "icarus_engine" / "runtime.py"
-tree = ast.parse(source_path.read_bytes(), filename=str(source_path))
-nodes: list[ast.stmt] = [ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0)]
-nodes += [node for node in tree.body
-          if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in ("_clean", "Journal")]
-extracted = ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[]))
-scope: dict[str, Any] = dict(__name__=PACKAGE_NAME + ".runtime", __package__=PACKAGE_NAME,
-             collections=collections, copy=copy, json=json, math=math,
-             sqlite3=sqlite3, threading=threading, time=clock)
-exec(compile(extracted, str(source_path), "exec"), scope)
-Journal = scope["Journal"]
 
 
 class CacheChecks(unittest.TestCase):
     def setUp(self):
         clock.value = 1_800_000_000
+        time_patcher = patch.object(runtime_module, "time", clock)
+        time_patcher.start()
+        self.addCleanup(time_patcher.stop)
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
         self.path = Path(self.temp_dir.name) / 'journal.sqlite3'
