@@ -47,7 +47,12 @@ on:
         options: [manual, gate-clock]
         default: manual
   schedule:
-    - cron: "17 */6 * * *"
+    # Give each UTC gate its own daily schedule so one delayed trigger
+    # doesn't share a schedule with the next six-hour slot.
+    - cron: "17 0 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 18 * * *"
 
 permissions:
   contents: read
