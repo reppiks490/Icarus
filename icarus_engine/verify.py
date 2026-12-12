@@ -17,7 +17,7 @@ Design rules
   assembled receipt re-verifies those digests and refuses missing or unknown chunks,
   so a partial CI run can never assemble into "verified".
 - Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
-  ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
+  ``tests/test_*.py`` file in the plan belongs to one chunk (the first matching pattern
   wins), a pattern that matches nothing fails the plan, and the catch-all chunk
   fails when it outgrows its budget so routing decisions stay enforced.
 
@@ -136,6 +136,7 @@ class Chunk:
     # prerequisite is a failure, so a gate that quietly disappeared cannot stay green.
     optional_until: str | None = None
     kind: str = "commands"
+    runner: str = "ubuntu-latest"
 
     def optional_today(self, today: date | None = None) -> bool:
         if not self.optional:
@@ -229,6 +230,22 @@ CHUNKS: tuple[Chunk, ...] = (
         needs_install=True,
         kind="pytest",
         patterns=("tests_engine/test_intelligence_*.py",),
+    ),
+    # Route before the workspace, runtime and core wildcards.
+    Chunk(
+        name="browser",
+        description="Chromium connection, runtime, workspace and performance contracts",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        patterns=(
+            "tests_engine/test_connections_layout_browser.py",
+            "tests_engine/test_runtime_layout_browser.py",
+            "tests_engine/test_subsystem_connections_browser.py",
+            "tests_engine/test_workspace_dashboard_browser.py",
+            "tests_engine/test_workspace_performance_browser.py",
+            "tests_engine/test_workspace_power_browser.py",
+        ),
     ),
     Chunk(
         name="workspace",
@@ -372,6 +389,16 @@ CHUNKS: tuple[Chunk, ...] = (
             "tests_engine/test_intuition_omega.py",
         ),
     ),
+    # First match wins. The SDK fixtures require Windows PowerShell.
+    Chunk(
+        name="mffu-sdk",
+        description="Windows MFFU SDK preflight fixtures",
+        timeout_s=1800,
+        needs_install=True,
+        kind="pytest",
+        runner="windows-latest",
+        patterns=("tests_engine/test_mffu_sdk_preflight.py",),
+    ),
     Chunk(
         name="mffu",
         description="My Funded Futures integration, policy, journals and reconciliation",
@@ -410,6 +437,10 @@ TEST_ROOTS = ("tests_engine", "tests")
 # exclusion is a decision on the record rather than a file that quietly stopped being
 # tested.  Everything else under the test roots must be claimed by a chunk.
 EXCLUDED_TEST_FILES: dict[str, str] = {
+    # Conditional hosted workflows supply the pinned peer or native wheel.
+    "tests_engine/test_engine_evidence_catalog_real.py": "engine-evidence-catalog-real.yml",
+    "tests_engine/test_engine_evidence_gauges_real.py": "engine-evidence-gauges-real.yml",
+    "tests_engine/test_external_nautilus_causal_audit.py": "external-nautilus-causal-audit.yml",
     "tests/test_catalog_registry_ingest.py": "catalog-registry-refresh.yml",
     "tests/test_github_native_provider_credentials.py": "provider-exhaustive-collection.yml",
     "tests/test_provider_exhaustive_collection.py": "provider-exhaustive-collection.yml",
@@ -502,6 +533,7 @@ def matrix(chunks: Sequence[Chunk], root: Path) -> dict[str, list[dict[str, Any]
                 "job_timeout_minutes": max(2, chunk.timeout_s // 60 + 6),
                 "needs_install": chunk.needs_install,
                 "fetch_depth": chunk.fetch_depth,
+                "runner": chunk.runner,
                 "file_count": len(routed.get(chunk.name, [])),
             }
         )
@@ -827,17 +859,50 @@ def _execution_problem(routed: Sequence[str], payload: dict[str, Any]) -> str | 
             "pytest wrote no JUnit report, so which tests actually ran cannot be "
             "checked; refusing to book this chunk as passed"
         )
-    missing = sorted(name for name in routed if name not in executed.get("files", {}))
+
+    count_keys = ("tests", "passed", "skipped", "failed")
+    if any(
+        type(executed.get(key)) is not int or executed[key] < 0
+        for key in count_keys
+    ):
+        return "pytest JUnit report has malformed aggregate counts"
+    executed_files = executed.get("files")
+    if not isinstance(executed_files, dict):
+        return "pytest JUnit report has malformed per-file counts"
+
+    totals = {key: 0 for key in count_keys}
+    for filename, row in executed_files.items():
+        if not isinstance(filename, str) or not isinstance(row, dict):
+            return "pytest JUnit report has malformed per-file counts"
+        if any(type(row.get(key)) is not int or row[key] < 0 for key in count_keys):
+            return f"pytest JUnit report has malformed counts for {filename!r}"
+        if row["tests"] != row["passed"] + row["skipped"] + row["failed"]:
+            return f"pytest JUnit report has inconsistent counts for {filename!r}"
+        for key in count_keys:
+            totals[key] += row[key]
+    if totals != {key: executed[key] for key in count_keys}:
+        return "pytest JUnit report aggregate counts disagree with its per-file counts"
+
+    missing = sorted(name for name in routed if name not in executed_files)
     if missing:
         return (
             "claimed file(s) executed no tests: "
             + ", ".join(missing)
             + " (a file that contributes nothing to the run is not verified by it)"
         )
-    if not executed.get("passed"):
+    no_passes = sorted(
+        name for name in routed if executed_files[name]["passed"] == 0
+    )
+    if no_passes:
         return (
-            f"no test executed: {executed.get('tests', 0)} collected, "
-            f"{executed.get('skipped', 0)} skipped, {executed.get('failed', 0)} failed; "
+            "claimed file(s) executed no passing tests: " + ", ".join(no_passes)
+        )
+    if executed["failed"]:
+        return f"pytest JUnit report records {executed['failed']} failed test(s)"
+    if not executed["passed"]:
+        return (
+            f"no test executed: {executed['tests']} collected, "
+            f"{executed['skipped']} skipped, {executed['failed']} failed; "
             "a chunk where every test skips or xfails verified nothing"
         )
     return None
@@ -1026,15 +1091,21 @@ def assemble(
     Missing, unknown, edited-after-writing or failed chunks all fail the assembly: a
     partial run must never look like a verified tree.  A local run on an uncommitted
     tree still passes, but the assembled receipt says ``dirty`` and names no commit; in
-    CI (``require_commit``) a dirty part or a part with no commit is a problem, because
-    the verdict then has to belong to a commit somebody can point at.
+    CI (``require_commit``) a dirty part, unknown cleanliness, or a part with no commit
+    is a problem, because the verdict then has to belong to a commit somebody can point
+    at. Aggregate cleanliness is tri-state: true if any part is dirty, false only when
+    every expected part reports clean, and null when any part is missing or unknown.
     """
     if require_commit is None:
         require_commit = os.environ.get("GITHUB_ACTIONS") == "true"
     expected = [chunk.name for chunk in chunks]
     optional = {chunk.name for chunk in chunks if chunk.optional_today(today)}
+    chunk_by_name = {chunk.name: chunk for chunk in chunks}
     parts: dict[str, dict[str, Any]] = {}
+    file_counts: dict[str, int] = {}
     problems: list[str] = []
+    if not expected:
+        problems.append("verification plan contains no chunks")
     for name in expected:
         path = receipt_path(receipt_dir, name)
         if not path.is_file():
@@ -1058,47 +1129,66 @@ def assemble(
             problems.append(f"chunk {name!r} says it passed but exited {part.get('exit_code')}")
         if part.get("status") == "skipped" and not part.get("skip_reason"):
             problems.append(f"chunk {name!r} skipped without a reason")
-        if part.get("status") == "passed" and part.get("files"):
-            ran = [
-                command
-                for command in part.get("commands") or []
-                if command.get("status") == "passed" and command.get("exit_code") == 0
-            ]
-            if not ran:
-                problems.append(
-                    f"chunk {name!r} claims {len(part['files'])} file(s) but records no command "
-                    "that ran and passed"
-                )
-            else:
-                named = {
-                    token
-                    for command in ran
-                    for token in (command.get("argv") or [])
-                }
-                unrecorded = sorted(
-                    name_ for name_ in part["files"] if name_ not in named
-                )
-                if unrecorded:
+        claimed_files = part.get("files")
+        valid_files = isinstance(claimed_files, list) and all(
+            isinstance(file_name, str) and file_name for file_name in claimed_files
+        )
+        file_counts[name] = len(claimed_files) if valid_files else 0
+        if part.get("status") == "passed":
+            is_pytest = chunk_by_name[name].kind == "pytest"
+            if not valid_files and (is_pytest or "files" in part):
+                problems.append(f"chunk {name!r} has a malformed claimed file list")
+            elif is_pytest and not claimed_files and name != CATCH_ALL:
+                problems.append(f"chunk {name!r} claims no test files")
+            elif claimed_files:
+                commands = part.get("commands")
+                ran = [
+                    command
+                    for command in commands
+                    if isinstance(command, dict)
+                    and command.get("status") == "passed"
+                    and command.get("exit_code") == 0
+                ] if isinstance(commands, list) else []
+                if not ran:
                     problems.append(
-                        f"chunk {name!r} claims {len(unrecorded)} file(s) its recorded command "
-                        f"never named: {', '.join(unrecorded[:5])}"
+                        f"chunk {name!r} claims {len(claimed_files)} file(s) but records no command "
+                        "that ran and passed"
                     )
-                executed = part.get("executed")
-                if isinstance(executed, dict) and not executed.get("passed"):
-                    problems.append(
-                        f"chunk {name!r} says it passed but records no executed test"
+                else:
+                    named = {
+                        token
+                        for command in ran
+                        for token in (
+                            command.get("argv")
+                            if isinstance(command.get("argv"), list)
+                            else []
+                        )
+                        if isinstance(token, str)
+                    }
+                    unrecorded = sorted(
+                        name_ for name_ in claimed_files if name_ not in named
                     )
+                    if unrecorded:
+                        problems.append(
+                            f"chunk {name!r} claims {len(unrecorded)} file(s) its recorded command "
+                            f"never named: {', '.join(unrecorded[:5])}"
+                        )
+                    if chunk_by_name[name].kind == "pytest":
+                        execution_problem = _execution_problem(claimed_files, part)
+                        if execution_problem:
+                            problems.append(f"chunk {name!r} {execution_problem}")
         github_sha = part.get("github_sha")
         if require_commit and github_sha and part.get("commit") and github_sha != part.get("commit"):
             problems.append(
                 f"chunk {name!r} verified commit {str(part['commit'])[:12]} but the CI event "
                 f"GITHUB_SHA is {str(github_sha)[:12]}"
             )
-        if require_commit and "dirty" in part and part.get("dirty") is None:
+        dirty_state = part.get("dirty")
+        if require_commit and type(dirty_state) is not bool:
             problems.append(
                 f"chunk {name!r} never observed whether its working tree was clean"
             )
-        if require_commit and part.get("dirty"):
+        if require_commit and dirty_state is True:
             problems.append(f"chunk {name!r} verified a working tree with uncommitted changes")
         if require_commit and not part.get("commit"):
             problems.append(f"chunk {name!r} records no commit")
@@ -1121,7 +1211,13 @@ def assemble(
             "part receipts disagree on the commit: "
             f"{', '.join(sorted(commits))} and none for {', '.join(missing_commit)}"
         )
-    dirty = sorted(name for name, part in parts.items() if part.get("dirty"))
+    dirty = sorted(name for name, part in parts.items() if part.get("dirty") is True)
+    cleanliness_unknown = (
+        not parts
+        or len(parts) != len(expected)
+        or any(type(part.get("dirty")) is not bool for part in parts.values())
+    )
+    aggregate_dirty: bool | None = True if dirty else (None if cleanliness_unknown else False)
 
     failed = [
         name
@@ -1141,7 +1237,7 @@ def assemble(
         "generated_at": _now(),
         "commit": next((part.get("commit") for part in parts.values() if part.get("commit")), None),
         "ref": next((part.get("ref") for part in parts.values() if part.get("ref")), None),
-        "dirty": bool(dirty),
+        "dirty": aggregate_dirty,
         "dirty_chunks": dirty,
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -1152,7 +1248,7 @@ def assemble(
                 "exit_code": parts[name].get("exit_code"),
                 "duration_s": parts[name].get("duration_s"),
                 "budget_s": parts[name].get("budget_s"),
-                "files": len(parts[name].get("files") or []),
+                "files": file_counts[name],
                 "digest": parts[name].get("digest"),
             }
             for name in expected
@@ -1186,8 +1282,11 @@ def write_summary(path: Path, assembled: dict[str, Any]) -> None:
         "| chunk | status | exit | duration | files |",
         "|---|---|---|---|---|",
     ]
-    if assembled.get("dirty"):
+    if assembled.get("dirty") is True:
         lines.insert(4, "Uncommitted working tree: this verdict describes the checkout, not a commit.")
+        lines.insert(5, "")
+    elif assembled.get("dirty") is None:
+        lines.insert(4, "Working-tree cleanliness: unknown; this verdict cannot claim a clean checkout.")
         lines.insert(5, "")
     for row in assembled["chunks"]:
         duration = row.get("duration_s") or 0
@@ -1546,6 +1645,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"routing: {note}", file=sys.stderr)
             return 2
         print(f"routing: {len(files)} test files, every one claimed exactly once")
+        for chunk in CHUNKS:
+            if chunk.runner != "ubuntu-latest":
+                print(f"routing: {chunk.name} on {chunk.runner} owns {', '.join(chunk.patterns)}")
         for name, owner in sorted(EXCLUDED_TEST_FILES.items()):
             print(f"routing: excluded {name} ({owner})")
         return 0
@@ -1607,6 +1709,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         verdict = "verified" if assembled["verdict"]["passed"] else "NOT verified"
         if assembled.get("dirty"):
             where = "uncommitted tree"
+        elif assembled.get("dirty") is None:
+            where = "working-tree cleanliness unknown"
         else:
             where = f"commit {assembled.get('commit') or 'unknown'}"
         print(f"== receipt: {out} ({verdict}, {where})")
