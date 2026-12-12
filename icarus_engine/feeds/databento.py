@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import bisect
 import collections
+import copy
 import math
 import os
 import threading
@@ -1547,7 +1548,7 @@ class Databento:
             int(row.get("ts_event_ns") or 0),
             int(row.get("sequence") or 0),
         ))
-        return rows[-count:]
+        return copy.deepcopy(rows[-count:])
 
     def mbo_snapshot(self, symbol: str, timeout: float = 5.0) -> List[Dict[str, Any]]:
         """Return a live MBO snapshot. Databento marks the final snapshot record F_LAST."""

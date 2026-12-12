@@ -48,3 +48,19 @@ def test_full_buffer_evicts_only_oldest_key(schema, monkeypatch):
             assert [item.sequence for item in buffer] == list(range(2, 1002))
         else:
             assert [item["sequence"] for item in buffer] == list(range(2, 1002))
+
+def test_depth_readers_cannot_mutate_retained_records(monkeypatch):
+    feed = Databento(api_key="offline", sdk=object(), historical=object())
+    monkeypatch.setattr(feed, "_prepare_depth_live", lambda *args: None)
+    symbol = "ES=F"
+    schema = "mbp-10"
+    row = {"schema": schema, "sequence": 1, "ts_recv_ns": 10, "levels": [{"bid_sz": 2}]}
+    with feed._lock:
+        assert feed._append_depth_locked(symbol, row)
+        feed._depth_ready[(symbol, schema)].set()
+    observed = feed.depth_events(symbol, schema=schema, limit=1)[0]
+    observed["sequence"] = 8
+    observed["levels"][0]["bid_sz"] = 100
+    fresh = feed.depth_events(symbol, schema=schema, limit=1)[0]
+    assert fresh["sequence"] == 1
+    assert fresh["levels"] == [{"bid_sz": 2}]
