@@ -1996,6 +1996,7 @@ def test_engine_http_depth_round_trips_all_sdk_mbp10_levels(tmp_path):
         levels=undefined_tail_levels,
         depth=9,
     )
+    undefined_tail_record.ts_recv = (1 << 64) - 1
     feed = make_feed(
         lives=[FakeLive({"mbp-10": [Mapping("NQ.v.0", 7), record, undefined_tail_record]})]
     )
@@ -2060,6 +2061,7 @@ def test_engine_http_depth_round_trips_all_sdk_mbp10_levels(tmp_path):
             "bid_ct": 0,
             "ask_ct": 0,
         }
+        assert undefined_tail_event["ts_recv_ns"] is None
     finally:
         srv.shutdown()
         srv.server_close()
