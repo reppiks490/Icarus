@@ -126,6 +126,11 @@ class Journal:
         self.con.commit()
         self.log_tail: Deque[Dict[str, Any]] = collections.deque(maxlen=400)
         self._trade_generation = self._equity_generation = 0
+        # Connection-local triggers also observe imports and corrections that
+        # bypass add_trade. The counter rolls back with the triggering write.
+        self.con.execute("CREATE TEMP TABLE dashboard_trade_revision (version INTEGER NOT NULL)")
+        self.con.execute("INSERT INTO dashboard_trade_revision VALUES (0)")
+        self.con.commit()
         self._dashboard_views = None
         self._display_stop, self._display_wake = threading.Event(), threading.Event()
         self._display_lifecycle_lock = threading.Lock()
@@ -267,15 +272,35 @@ class Journal:
             # a lightweight validation, not another full-ledger scan every 2s.
             revision = (self.con.total_changes, self.con.execute("PRAGMA data_version").fetchone()[0])
             previous = self._dashboard_views
+            schema_version = self.con.execute("PRAGMA main.schema_version").fetchone()[0]
+            trigger_bindings = set(self.con.execute(
+                "SELECT name, tbl_name FROM sqlite_temp_master WHERE type='trigger' AND name IN "
+                "('dashboard_trade_INSERT','dashboard_trade_UPDATE','dashboard_trade_DELETE')").fetchall())
+            rebind_triggers = (previous is None or previous["trade_revision"][2] != schema_version
+                               or trigger_bindings != {(f"dashboard_trade_{op}", "trades")
+                                                       for op in ("INSERT", "UPDATE", "DELETE")})
+            if rebind_triggers:
+                # DROP removes TEMP triggers; RENAME retargets them to the old
+                # table. Rollback can reuse schema cookies, so verify bindings
+                # on every publication and reread after any repair.
+                for operation in ("INSERT", "UPDATE", "DELETE"):
+                    self.con.execute(f"DROP TRIGGER IF EXISTS temp.dashboard_trade_{operation}")
+                    self.con.execute(f"CREATE TEMP TRIGGER dashboard_trade_{operation} AFTER {operation} ON main.trades "
+                                     "BEGIN UPDATE dashboard_trade_revision SET version = version + 1; END")
+            trade_revision = (self.con.execute("SELECT version FROM temp.dashboard_trade_revision").fetchone()[0],
+                              revision[1], schema_version)
             reusable = (previous is not None and previous.get("source_revision") == revision
                         and now >= previous["captured_at"] and not previous["closed"].get("reason")
                         and previous.get("since_ts") == since_ts)
-            closed = previous["closed"] if reusable else self.closed_paper_profit(as_of_ts=now)
+            reuse_closed = (not rebind_triggers and previous is not None
+                            and previous.get("trade_revision") == trade_revision
+                            and now >= previous["captured_at"] and not previous["closed"].get("reason"))
+            closed = previous["closed"] if reuse_closed else self.closed_paper_profit(as_of_ts=now)
             equity = previous["equity"] if reusable else self.equity_series(max_points=600, since_ts=since_ts)
             self._dashboard_views = {"captured_at": now, "closed": closed,
                                      "equity": equity, "trade_generation": self._trade_generation,
                                      "equity_generation": self._equity_generation,
-                                     "source_revision": revision, "since_ts": since_ts}
+                                     "source_revision": revision, "trade_revision": trade_revision, "since_ts": since_ts}
             return True
         finally:
             self._lock.release()
