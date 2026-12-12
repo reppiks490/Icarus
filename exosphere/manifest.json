@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "ICARUS EXOSPHERE | Observer",
+  "short_name": "EXOSPHERE",
+  "version": "0.1.0",
+  "minimum_chrome_version": "114",
+  "description": "Permission-scoped, read-only ICARUS gateway observatory. No broker controls.",
+  "permissions": ["storage"],
+  "optional_host_permissions": ["http://127.0.0.1/*", "http://localhost/*", "https://*/*"],
+  "action": {"default_title": "Open ICARUS EXOSPHERE", "default_popup": "popup.html"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'"}
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>ICARUS EXOSPHERE | Observer</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.mjs" type="module"></script>
+</head>
+<body>
+  <main class="exosphere-app">
+    <div class="grid-fade" aria-hidden="true"></div>
+    <header class="masthead">
+      <div class="brand-lockup">
+        <span class="brand-symbol" aria-hidden="true"><span></span></span>
+        <div><span class="micro brand-meta">ICARUS / EXPANSION SYSTEMS</span><strong class="brand">EXOSPHERE<span class="brand-accent">.</span></strong></div>
+      </div>
+      <div class="state-chip" id="mode-pill">DISCONNECTED</div>
+    </header>
+
+    <section class="hero" aria-label="Exosphere observer status">
+      <div class="hero-copy"><p class="eyebrow">MISSION CONTROL <span class="slash">/</span> OBSERVATION NODE 01</p>
+        <h1>Beyond the<br><em>horizon.</em></h1>
+        <p class="tagline">A private window into the ICARUS intelligence ecosystem. Authenticated telemetry. Zero trading authority.</p>
+      </div>
+      <div class="orbital" aria-hidden="true">
+        <span class="orb-glow"></span><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span><span class="orbit orbit-c"></span><span class="orb-core"></span><span class="orb-satellite"></span>
+      </div>
+    </section>
+
+    <div class="signal-strip"><span class="signal-mark"></span><span>READ-ONLY TRANSMISSION</span><span class="signal-spacer"></span><span>MV3 / V0.1</span></div>
+    <p id="status-line" role="status" aria-live="polite" class="notice">Awaiting an authorized observation session.</p>
+
+    <section id="connection-panel" class="panel connect-panel" aria-label="Connect gateway">
+      <div class="section-heading"><span class="section-id">01 / SECURE LINK</span><span class="section-end">MANUAL PAIRING</span></div>
+      <label class="field-label" for="gateway-origin">Gateway origin</label>
+      <input id="gateway-origin" class="field" type="url" spellcheck="false" autocomplete="url" value="http://127.0.0.1:8792" placeholder="https://gateway.example.com" required>
+      <p class="hint">Local loopback HTTP or HTTPS only. Host access is requested for this origin when you connect.</p>
+      <label class="field-label" for="pairing-secret">Observation pairing secret</label>
+      <input id="pairing-secret" class="field" type="password" autocomplete="off" maxlength="1024" placeholder="Never stored on disk" required>
+      <div class="button-row">
+        <button type="button" id="connect" class="button primary"><span>ESTABLISH LINK</span><span aria-hidden="true">↗</span></button>
+        <button type="button" id="demo" class="button quiet">EXPLORE DEMO</button>
+      </div>
+      <p class="hint foot-hint">Pairing is scoped to gateway snapshots only. No broker controls, automated orders or page inspection.</p>
+    </section>
+
+    <section id="observation-panel" class="panel observation-panel" aria-label="Observation dashboard" hidden>
+      <div class="section-heading"><span class="section-id">02 / TELEMETRY</span><span class="section-end" id="snapshot-age">UNVERIFIED</span></div>
+      <div class="metric-grid">
+        <div class="metric metric-primary"><span class="metric-label">Observed assets</span><strong id="asset-count">—</strong><span class="metric-caption">Source-qualified</span></div>
+        <div class="metric"><span class="metric-label">Warm assets</span><strong id="warm-count">—</strong><span class="metric-caption">Ready flags</span></div>
+        <div class="metric"><span class="metric-label">Feed alerts</span><strong id="issue-count">—</strong><span class="metric-caption">Reported issues</span></div>
+      </div>
+      <div class="asset-heading"><h2>Asset observation</h2><span class="minor-label">FEED / WARMUP</span></div>
+      <div class="table-wrap"><table><thead><tr><th>ASSET</th><th>WARMUP</th><th>FEED</th></tr></thead><tbody id="asset-rows"></tbody></table></div>
+      <p id="audit-line" class="hint audit">Audit state: Unknown</p>
+      <div class="button-row action-row"><button type="button" id="refresh" class="button quiet">REFRESH SNAPSHOT</button><button type="button" id="disconnect" class="button danger">DISCONNECT &amp; REVOKE</button></div>
+    </section>
+
+    <footer class="footer"><div class="footer-rule"></div><div class="footer-columns"><span id="source-label">SOURCE / NOT CONNECTED</span><span>NO EXECUTION AUTHORITY</span></div><p>EXOSPHERE is an observation companion, not evidence of live execution readiness.</p></footer>
+  </main>
+</body>
+</html>

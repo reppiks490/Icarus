@@ -1,0 +1,45 @@
+name: EXOSPHERE observer verification
+
+on:
+  pull_request:
+    paths:
+      - 'exosphere/**'
+      - '.github/workflows/exosphere-verify.yml'
+      - 'docs/superpowers/specs/2026-12-09-exosphere-extension-design.md'
+      - 'docs/superpowers/plans/2026-12-09-exosphere-extension.md'
+  push:
+    branches:
+      - 'chatgpt/exosphere-extension-*'
+    paths:
+      - 'exosphere/**'
+      - '.github/workflows/exosphere-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node syntax, security contracts and HTTP integration fixture
+        run: npm run verify --prefix exosphere
+      - name: Validate extension JSON manifest
+        run: node -e "const m=require('./exosphere/manifest.json'); if(m.manifest_version!==3||m.host_permissions||m.content_scripts||m.background) process.exit(1)"
+  real-gateway-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Standard-library Python gateway observer admission tests
+        run: python -m unittest exosphere.tests.test_real_gateway_contract -v
+      - name: Python source checks
+        run: python -m compileall -q exosphere/tests
