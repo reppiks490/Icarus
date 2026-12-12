@@ -12,6 +12,7 @@ from statistics import median
 from typing import Any, Callable, Optional
 
 from .emulator import Emulator
+from .bar_receipts import ShadowBarMember, shadow_bar_matches
 from .pine.timeframe import Bar
 
 
@@ -30,6 +31,7 @@ class MirroredEmulator:
         self.asset = str(asset)
         self.enabled = True
         self.status = "READY"
+        self._last_verified_source: dict[str, Any] | None = None
         self.reason: Optional[str] = None
         self.intent_seq = 0
         self.intents: list[dict[str, Any]] = []
@@ -124,7 +126,10 @@ class MirroredEmulator:
         self.status = "INVALID" if invalid else "DEGRADED"
         self.reason = reason
 
-    def process_bar(self, primary_bar: Bar, bar_index: int, *, real_bar: Optional[Bar] = None) -> None:
+    def process_bar(self, primary_bar: Bar, bar_index: int, *, real_bar: Optional[Bar] = None,
+                    members: tuple[ShadowBarMember, ...] = (), instrument_id: str = "",
+                    provider: str = "", symbol: str = "", session: tuple[str, str, str] | None = None,
+                    end_ts: int | None = None) -> None:
         """Advance both lanes; primary always runs, shadow requires a valid paired real bar."""
         self._bar_index = int(bar_index)
         self._bar_ts = int(primary_bar.ts)
@@ -148,8 +153,21 @@ class MirroredEmulator:
             if h < max(o, c, l) or l > min(o, c, h):
                 self._degrade("standard real-price bar OHLC range is malformed", invalid=True)
                 return
+            if (not members or session is None or end_ts is None or
+                    not shadow_bar_matches(real_bar, members, instrument_id=instrument_id, provider=provider,
+                                           symbol=symbol, session=session, end_ts=end_ts)):
+                self._degrade("standard real-price bar lacks matching qualified receipt members")
+                return
+            if self._last_verified_source is not None and real_bar.ts < self._last_verified_source["end_ts"]:
+                self._degrade("real-price bar overlaps previously verified coverage", invalid=True)
+                return
             shadow_fills_before = len(self.shadow.fills)
             self.shadow.process_bar(real_bar, bar_index)
+            self._last_verified_source = {
+                "bar_ts": real_bar.ts, "end_ts": end_ts, "receipt_id": members[0].batch.receipt.receipt_id,
+                "first_member": members[0].index, "last_member": members[-1].index,
+                "member_count": len(members),
+            }
             self._capture_entry_fills(self.shadow, shadow_fills_before, "shadow")
             self._record_bar_close_equity(primary_bar.c, real_bar.c)
         except Exception as exc:
@@ -386,6 +404,7 @@ class MirroredEmulator:
             "schema": "icarus.real_price_shadow/1",
             "enabled": True,
             "status": self.status,
+            "last_verified_source": dict(self._last_verified_source) if self._last_verified_source else None,
             "reason": self.reason,
             "execution_authorized": False,
             "fill_basis": "STANDARD_REAL_BAR_EMULATOR",

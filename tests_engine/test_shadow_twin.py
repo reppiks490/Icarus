@@ -5,6 +5,7 @@ import pytest
 
 from icarus_engine.emulator import ClosedTrade, Emulator
 from icarus_engine.assets import parse_spec
+from icarus_engine.bar_receipts import ShadowBarBatch, ShadowBarMember, make_bar_batch_receipt
 from icarus_engine.pine.timeframe import Bar
 from icarus_engine.runtime import AssetRunner, Journal, Portfolio, RunnerConfig
 from icarus_engine.shadow_twin import MirroredEmulator
@@ -15,15 +16,36 @@ def bar(ts, o, h, l, c):
     return Bar(ts, o, h, l, c, 10.0)
 
 
+def fixture_member(row, instrument_id, provider, symbol, session):
+    _, receipt = make_bar_batch_receipt(
+        instrument_id=instrument_id, provider=provider, expected_provider_symbol=symbol,
+        observed_provider_symbol=symbol, interval_seconds=60,
+        requested_start_ts=row.ts, requested_end_ts=row.ts + 60, bars=[row],
+        fetched_at_ns=1, received_at_ns=2, entitlement_status="VERIFIED",
+        session_validation_status="VERIFIED", bar_close_status="VERIFIED",
+        alignment_validator=lambda ts: ts == row.ts, expected_bar_timestamps=[row.ts],
+        session_scope=session,
+    )
+    return ShadowBarMember(ShadowBarBatch(receipt, (row,)), 0)
+
+
+def process_fixture_bar(twin, primary_bar, index, *, real_bar):
+    session = ("fixture", "all", "session-1")
+    members = () if real_bar is None else (fixture_member(real_bar, "fixture:TEST", "fixture", "TEST", session),)
+    twin.process_bar(primary_bar, index, real_bar=real_bar, members=members,
+                     instrument_id="fixture:TEST", provider="fixture", symbol="TEST", session=session,
+                     end_ts=None if real_bar is None else real_bar.ts + 60)
+
+
 def test_mirrors_orders_but_primary_reads_and_fills_remain_canonical():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary, asset="TEST")
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1, comment="same-intent")
 
     # The strategy-facing primary bar is deliberately different from market OHLC.
-    twin.process_bar(bar(120, 110, 112, 109, 111), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 109, 111), 1,
                      real_bar=bar(120, 100, 103, 99, 102))
 
     assert twin.open is primary.open
@@ -41,10 +63,10 @@ def test_mirrors_orders_but_primary_reads_and_fills_remain_canonical():
 def test_limit_fill_on_only_one_lane_counts_as_unmatched_entry_intent():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 110, 112, 108, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 108, 110), 0,
                      real_bar=bar(60, 110, 112, 108, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 104, 106), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 104, 106), 1,
                      real_bar=bar(120, 110, 112, 106, 108))
     summary = twin.summary()
     assert primary.position_size == 1
@@ -57,13 +79,13 @@ def test_limit_fill_on_only_one_lane_counts_as_unmatched_entry_intent():
 def test_relative_exit_uses_each_emulators_own_entry_basis():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 110, 111, 109, 110), 1,
+    process_fixture_bar(twin, bar(120, 110, 111, 109, 110), 1,
                      real_bar=bar(120, 100, 101, 99, 100))
     twin.exit("L-tp", "L", profit=5)
-    twin.process_bar(bar(180, 112, 116, 111, 115), 2,
+    process_fixture_bar(twin, bar(180, 112, 116, 111, 115), 2,
                      real_bar=bar(180, 102, 106, 101, 105))
     assert primary.closed[-1].exit_price == 115
     assert twin.shadow.closed[-1].exit_price == 105
@@ -73,13 +95,13 @@ def test_relative_exit_uses_each_emulators_own_entry_basis():
 def test_partial_exit_does_not_count_as_a_closed_shadow_episode():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 2)
-    twin.process_bar(bar(120, 100, 101, 99, 100), 1,
+    process_fixture_bar(twin, bar(120, 100, 101, 99, 100), 1,
                      real_bar=bar(120, 100, 101, 99, 100))
     twin.exit("half", "L", qty=1, profit=1)
-    twin.process_bar(bar(180, 100, 102, 99, 101), 2,
+    process_fixture_bar(twin, bar(180, 100, 102, 99, 101), 2,
                      real_bar=bar(180, 100, 102, 99, 101))
 
     partial = twin.summary()
@@ -92,7 +114,7 @@ def test_partial_exit_does_not_count_as_a_closed_shadow_episode():
     assert partial["outcome_agreement_denominator"] == 0
 
     twin.close("L", "finish")
-    twin.process_bar(bar(240, 101, 102, 100, 101), 3,
+    process_fixture_bar(twin, bar(240, 101, 102, 100, 101), 3,
                      real_bar=bar(240, 101, 102, 100, 101))
     complete = twin.summary()
     assert complete["pairable_closed_episodes"] == 1
@@ -103,16 +125,16 @@ def test_partial_exit_does_not_count_as_a_closed_shadow_episode():
 def test_closed_episode_excursions_sum_partial_lots_and_compare_real_lane():
     primary = Emulator(initial_capital=10_000, commission=1, mintick=1, contract_size=2)
     twin = MirroredEmulator(primary, asset="TEST")
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 2)
-    twin.process_bar(bar(120, 100, 110, 95, 105), 1,
+    process_fixture_bar(twin, bar(120, 100, 110, 95, 105), 1,
                      real_bar=bar(120, 100, 105, 98, 101))
     twin.exit("half", "L", qty=1, limit=102)
-    twin.process_bar(bar(180, 100, 108, 96, 106), 2,
+    process_fixture_bar(twin, bar(180, 100, 108, 96, 106), 2,
                      real_bar=bar(180, 100, 104, 97, 102))
     twin.close("L", "finish")
-    twin.process_bar(bar(240, 103, 104, 100, 103), 3,
+    process_fixture_bar(twin, bar(240, 103, 104, 100, 103), 3,
                      real_bar=bar(240, 103, 104, 100, 103))
 
     result = twin.summary()
@@ -138,13 +160,13 @@ def test_closed_episode_excursions_sum_partial_lots_and_compare_real_lane():
 def test_short_episode_excursions_preserve_signs_and_commissions():
     primary = Emulator(initial_capital=10_000, commission=1, mintick=1, contract_size=2)
     twin = MirroredEmulator(primary, asset="TEST")
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("S", -1, 1)
-    twin.process_bar(bar(120, 100, 105, 90, 95), 1,
+    process_fixture_bar(twin, bar(120, 100, 105, 90, 95), 1,
                      real_bar=bar(120, 100, 110, 95, 105))
     twin.close("S", "finish")
-    twin.process_bar(bar(180, 95, 96, 90, 92), 2,
+    process_fixture_bar(twin, bar(180, 95, 96, 90, 92), 2,
                      real_bar=bar(180, 105, 110, 100, 108))
 
     result = twin.summary()
@@ -159,9 +181,9 @@ def test_short_episode_excursions_preserve_signs_and_commissions():
 def test_missing_or_mismatched_real_bar_degrades_without_changing_primary():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0, real_bar=bar(60, 100, 101, 99, 100))
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0, real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 110, 112, 109, 111), 1, real_bar=None)
+    process_fixture_bar(twin, bar(120, 110, 112, 109, 111), 1, real_bar=None)
     assert primary.position_size == 1
     assert primary.fills[-1].price == 110
     assert twin.shadow.position_size == 0
@@ -170,8 +192,8 @@ def test_missing_or_mismatched_real_bar_degrades_without_changing_primary():
 
     invalid_primary = Emulator(initial_capital=10_000, commission=0, mintick=1)
     invalid = MirroredEmulator(invalid_primary)
-    invalid.process_bar(bar(60, 100, 101, 99, 100), 0, real_bar=bar(60, 100, 101, 99, 100))
-    invalid.process_bar(bar(120, 100, 101, 99, 100), 1, real_bar=bar(119, 100, 101, 99, 100))
+    process_fixture_bar(invalid, bar(60, 100, 101, 99, 100), 0, real_bar=bar(60, 100, 101, 99, 100))
+    process_fixture_bar(invalid, bar(120, 100, 101, 99, 100), 1, real_bar=bar(119, 100, 101, 99, 100))
     assert invalid.status == "INVALID"
     assert invalid_primary.last_bar.ts == 120
 
@@ -198,13 +220,13 @@ def test_unmatched_closed_episodes_are_counted_and_mutator_inventory_is_explicit
     }
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 100, 101, 99, 100), 1,
+    process_fixture_bar(twin, bar(120, 100, 101, 99, 100), 1,
                      real_bar=bar(120, 100, 101, 99, 100))
     twin.close("L", "flat")
-    twin.process_bar(bar(180, 101, 102, 100, 101), 2,
+    process_fixture_bar(twin, bar(180, 101, 102, 100, 101), 2,
                      real_bar=bar(180, 101, 102, 100, 101))
     result = twin.summary()
     assert result["pairable_closed_episodes"] == 1
@@ -239,13 +261,13 @@ def test_closed_episodes_do_not_pair_without_a_shared_intent_sequence():
 def test_break_even_results_are_separate_from_directional_agreement():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 100, 101, 99, 100), 1,
+    process_fixture_bar(twin, bar(120, 100, 101, 99, 100), 1,
                      real_bar=bar(120, 100, 101, 99, 100))
     twin.close("L")
-    twin.process_bar(bar(180, 100, 100, 100, 100), 2,
+    process_fixture_bar(twin, bar(180, 100, 100, 100, 100), 2,
                      real_bar=bar(180, 100, 100, 100, 100))
     result = twin.summary()
     assert result["pairable_closed_episodes"] == 1
@@ -258,13 +280,13 @@ def test_break_even_results_are_separate_from_directional_agreement():
 def test_shadow_reports_outcome_matrix_realization_live_boundary_and_close_drawdown():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 100, 102, 99, 101), 1,
+    process_fixture_bar(twin, bar(120, 100, 102, 99, 101), 1,
                      real_bar=bar(120, 100, 102, 99, 101))
     twin.close("L", "paired exit")
-    twin.process_bar(bar(180, 101, 102, 100, 101), 2,
+    process_fixture_bar(twin, bar(180, 101, 102, 100, 101), 2,
                      real_bar=bar(180, 99, 100, 98, 99))
 
     result = twin.summary(live_from_ts=180)
@@ -315,7 +337,7 @@ def test_closed_episode_excursions_publish_complete_and_matched_dollar_totals():
 def test_realization_ratios_withhold_nonpositive_primary_denominators():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary)
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     result = twin.summary()
     assert result["net_realization_ratio"] is None
@@ -327,13 +349,13 @@ def test_realization_ratios_withhold_nonpositive_primary_denominators():
 def test_portfolio_shadow_view_aggregates_counts_and_ratios_without_faking_drawdown():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary, asset="TEST")
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 100, 102, 99, 101), 1,
+    process_fixture_bar(twin, bar(120, 100, 102, 99, 101), 1,
                      real_bar=bar(120, 100, 102, 99, 101))
     twin.close("L")
-    twin.process_bar(bar(180, 101, 102, 100, 101), 2,
+    process_fixture_bar(twin, bar(180, 101, 102, 100, 101), 2,
                      real_bar=bar(180, 99, 100, 98, 99))
 
     class SummaryOnlyRunner:
@@ -439,10 +461,10 @@ def test_admin_pause_cancels_shadow_only_pending_limit_order():
         Journal(":memory:"), feeds={},
     )
     twin = runner.em
-    twin.process_bar(bar(60, 110, 112, 108, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 108, 110), 0,
                      real_bar=bar(60, 110, 112, 108, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 104, 106), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 104, 106), 1,
                      real_bar=bar(120, 110, 112, 106, 108))
     assert twin.primary.position_size == 1
     assert twin.shadow.position_size == 0
@@ -451,7 +473,7 @@ def test_admin_pause_cancels_shadow_only_pending_limit_order():
     # This is the runtime's pause/flatten cancellation path. The primary has no
     # pending ID left, but the research lane still has a working limit order.
     runner._cancel_pending_entries()
-    twin.process_bar(bar(180, 110, 112, 109, 111), 2,
+    process_fixture_bar(twin, bar(180, 110, 112, 109, 111), 2,
                      real_bar=bar(180, 110, 112, 104, 106))
 
     assert twin.primary.position_size == 1
@@ -462,13 +484,13 @@ def test_admin_pause_cancels_shadow_only_pending_limit_order():
 def test_portfolio_pairable_closed_count_includes_break_even_episode():
     primary = Emulator(initial_capital=10_000, commission=0, mintick=1, contract_size=1)
     twin = MirroredEmulator(primary, asset="TEST")
-    twin.process_bar(bar(60, 100, 101, 99, 100), 0,
+    process_fixture_bar(twin, bar(60, 100, 101, 99, 100), 0,
                      real_bar=bar(60, 100, 101, 99, 100))
     twin.entry("L", 1, 1)
-    twin.process_bar(bar(120, 100, 101, 99, 100), 1,
+    process_fixture_bar(twin, bar(120, 100, 101, 99, 100), 1,
                      real_bar=bar(120, 100, 101, 99, 100))
     twin.close("L")
-    twin.process_bar(bar(180, 100, 100, 100, 100), 2,
+    process_fixture_bar(twin, bar(180, 100, 100, 100, 100), 2,
                      real_bar=bar(180, 100, 100, 100, 100))
     per_asset = twin.summary()
 
@@ -497,10 +519,10 @@ def test_flatten_closes_shadow_only_position():
     runner = AssetRunner(RunnerConfig(spec=spec, inputs=Inputs(), mintick=0.25,
                                       shadow_real_fills=True), Journal(":memory:"), feeds={})
     twin = runner.em
-    twin.process_bar(bar(60, 110, 112, 106, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 106, 110), 0,
                      real_bar=bar(60, 110, 112, 104, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 106, 110), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 106, 110), 1,
                      real_bar=bar(120, 110, 112, 104, 110))
     assert twin.primary.position_size == 0
     assert twin.shadow.position_size == 1
@@ -531,10 +553,10 @@ def test_flatten_closes_primary_but_censors_paired_shadow_position():
     runner = AssetRunner(RunnerConfig(spec=spec, inputs=Inputs(), mintick=0.25,
                                       shadow_real_fills=True), Journal(":memory:"), feeds={})
     twin = runner.em
-    twin.process_bar(bar(60, 110, 112, 104, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 104, 110), 0,
                      real_bar=bar(60, 110, 112, 104, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 104, 110), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 104, 110), 1,
                      real_bar=bar(120, 110, 112, 104, 110))
     assert twin.primary.position_size == 1
     assert twin.shadow.position_size == 1
@@ -567,10 +589,10 @@ def test_flatten_without_market_mark_does_not_leave_queued_primary_close_or_cens
     runner = AssetRunner(RunnerConfig(spec=spec, inputs=Inputs(), mintick=0.25,
                                       shadow_real_fills=True), Journal(":memory:"), feeds={})
     twin = runner.em
-    twin.process_bar(bar(60, 110, 112, 104, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 104, 110), 0,
                      real_bar=bar(60, 110, 112, 104, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 104, 110), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 104, 110), 1,
                      real_bar=bar(120, 110, 112, 104, 110))
     assert twin.primary.position_size == twin.shadow.position_size == 1
     runner.last_price = None
@@ -588,10 +610,10 @@ def test_shadow_only_flatten_without_market_mark_censors_without_synthetic_close
     runner = AssetRunner(RunnerConfig(spec=spec, inputs=Inputs(), mintick=0.25,
                                       shadow_real_fills=True), Journal(":memory:"), feeds={})
     twin = runner.em
-    twin.process_bar(bar(60, 110, 112, 106, 110), 0,
+    process_fixture_bar(twin, bar(60, 110, 112, 106, 110), 0,
                      real_bar=bar(60, 110, 112, 104, 110))
     twin.entry("L", 1, 1, limit=105)
-    twin.process_bar(bar(120, 110, 112, 106, 110), 1,
+    process_fixture_bar(twin, bar(120, 110, 112, 106, 110), 1,
                      real_bar=bar(120, 110, 112, 104, 110))
     assert twin.primary.position_size == 0 and twin.shadow.position_size == 1
     runner.last_price = None
@@ -614,8 +636,10 @@ def test_runner_feature_is_default_off_and_runtime_passes_standard_bar():
 
     on = AssetRunner(RunnerConfig(spec=spec, inputs=Inputs(), mintick=0.25,
                                   shadow_real_fills=True), Journal(":memory:"), feeds={})
-    real = bar(1_800_000_000, 100, 104, 98, 102)
-    on._on_chart_bar(real, live=False)
+    real = bar(1_704_207_600, 100, 104, 98, 102)  # Tuesday 2024-01-02 15:00 UTC
+    member = fixture_member(real, f"icarus:{spec.kind}:{on.symbol.upper()}", spec.feed, spec.ticker,
+                            (on.cal.name, on.cal.session, on.cal.session_id(real.ts)))
+    on.on_sub_bar(real, 1, live=False, member=member)
     assert isinstance(on.em, MirroredEmulator)
     assert on.em.shadow.last_bar.ts == real.ts
     summary = on._summary()["real_price_shadow"]
@@ -646,6 +670,8 @@ def test_runtime_replay_keeps_primary_strategy_state_and_emulator_identical():
         standard._on_chart_bar(real, live=False)
         shadowed._on_chart_bar(real, live=False)
     primary = shadowed.em.primary
+    assert shadowed.em.status == "DEGRADED"
+    assert shadowed.em.shadow.last_bar is None
     assert standard.em.fills == primary.fills
     assert standard.em.closed == primary.closed
     assert standard.em.pending_view() == primary.pending_view()
