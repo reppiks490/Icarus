@@ -19,13 +19,13 @@ class JournalSnapshotTests(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
-        self.source = self.root / "paper journal.db"
+        self.source = self.root / "paper journal é.db"
         self.dest = self.root / "snapshot.db"
 
     def call(self, source=None, dest=None):
         return subprocess.run(
             [sys.executable, str(TOOL), str(source or self.source), str(dest or self.dest)],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, encoding="utf-8", timeout=10,
         )
 
     def test_includes_committed_wal_rows_not_uncommitted_rows(self):
