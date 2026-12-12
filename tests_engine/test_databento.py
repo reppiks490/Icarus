@@ -1578,6 +1578,15 @@ def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path
             assert body["capabilities"]["mbp_10"] is True
             assert "metadata" in body
 
+        for limit in (0, -1):
+            for resource, field in (("ticks", "ticks"), ("depth?schema=mbo", "events"),
+                                    ("depth?schema=mbp-10", "events")):
+                separator = "&" if "?" in resource else "?"
+                url = f"{base}/api/market-data/NQ1!/{resource}{separator}limit={limit}"
+                with urllib.request.urlopen(url, timeout=5) as reply:
+                    assert json.load(reply)[field] == []
+        assert not any(client.subscriptions for client in (core_live, depth_live, snapshot_live))
+
         with urllib.request.urlopen(base + "/api/market-data/NQ1!/ticks?limit=10", timeout=5) as reply:
             body = json.load(reply)
             assert body["ticks"][-1]["price"] == 100.5
