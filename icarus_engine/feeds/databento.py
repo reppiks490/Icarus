@@ -425,11 +425,20 @@ class Databento:
 
         For example, `action="R"` and `side="B"` are wire strings, not their
         numeric ASCII code points. The depth and snapshot HTTP routes return
-        these rows without changing those field types.
+        these rows without changing those field types. `ts_recv_ns` is an
+        integer or null: null means DBN marked receive time undefined with its
+        UINT64_MAX sentinel; consumers needing a timestamp should use
+        `ts_event_ns` in that case. An absent or None receive-time attribute
+        retains the legacy fallback to `ts_event_ns`.
         """
         ts_ns = int(getattr(record, "ts_event")) if hasattr(record, "ts_event") else None
         ts_recv_raw = getattr(record, "ts_recv", None)
-        ts_recv_ns = int(ts_recv_raw) if ts_recv_raw is not None else ts_ns
+        if ts_recv_raw is None:
+            ts_recv_ns = ts_ns
+        else:
+            raw_ts_recv_ns = int(ts_recv_raw)
+            # Keep the legacy fallback only for missing values; DBN's explicit sentinel means undefined.
+            ts_recv_ns = None if raw_ts_recv_ns == _UNDEF_TS else raw_ts_recv_ns
         levels = getattr(record, "levels", None)
         schema = "mbp-10" if levels is not None else ("mbo" if hasattr(record, "order_id") else "unknown")
         out: Dict[str, Any] = {
@@ -1581,10 +1590,16 @@ class Databento:
         record_flags = getattr(self._sdk, "RecordFlags", object)
         last_flag = int(getattr(record_flags, "F_LAST", 0) or 0)
         snapshot_flag = int(getattr(record_flags, "F_SNAPSHOT", 0) or 0)
+        maybe_bad_book_flag = int(getattr(record_flags, "F_MAYBE_BAD_BOOK", 0) or 0)
         if not last_flag:
             raise RuntimeError("Databento SDK does not expose RecordFlags.F_LAST; cannot verify MBO snapshot completeness")
         if not snapshot_flag:
             raise RuntimeError("Databento SDK does not expose RecordFlags.F_SNAPSHOT; cannot verify MBO snapshot records")
+        if not maybe_bad_book_flag:
+            raise RuntimeError(
+                "Databento SDK does not expose RecordFlags.F_MAYBE_BAD_BOOK; "
+                "cannot verify MBO snapshot integrity"
+            )
 
         client = self._live_factory()
         done = threading.Event()
@@ -1611,6 +1626,13 @@ class Databento:
                 flags = int(getattr(record, "flags", 0) or 0)
                 row = self._event_record(record)
                 if row.get("schema") != "mbo":
+                    return
+                if flags & maybe_bad_book_flag:
+                    error.append(
+                        "Databento MBO snapshot encountered F_MAYBE_BAD_BOOK; "
+                        "an unrecoverable channel gap makes the book unreliable"
+                    )
+                    done.set()
                     return
                 is_snapshot = bool(flags & snapshot_flag)
                 if not snapshot_started:

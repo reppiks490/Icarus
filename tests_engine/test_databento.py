@@ -158,7 +158,7 @@ class FakeLive:
 class FakeSDK:
     Historical = object
     Live = object
-    RecordFlags = SimpleNamespace(F_LAST=1, F_SNAPSHOT=2)
+    RecordFlags = SimpleNamespace(F_LAST=128, F_SNAPSHOT=32, F_MAYBE_BAD_BOOK=4)
 
 
 def mbo_snapshot_reset(ts, *, last=False):
@@ -808,6 +808,29 @@ def test_mbo_snapshot_rejects_non_add_snapshot_row_after_reset():
     assert live.stopped is True
 
 
+def test_event_record_maps_undefined_receive_timestamp_to_json_null():
+    record = Depth(4)
+    record.ts_recv = (1 << 64) - 1
+
+    row = Databento._event_record(record)
+
+    assert row["ts_event_ns"] == 4 * NS
+    assert row["ts_recv_ns"] is None
+
+
+@pytest.mark.parametrize("receive_timestamp_state", ["missing", "none"])
+def test_event_record_falls_back_to_event_timestamp_when_receive_is_missing(receive_timestamp_state):
+    record = Depth(4)
+    if receive_timestamp_state == "missing":
+        del record.ts_recv
+    else:
+        setattr(record, "ts_recv", None)
+
+    row = Databento._event_record(record)
+
+    assert row["ts_recv_ns"] == row["ts_event_ns"]
+
+
 def test_mbp10_sdk_record_preserves_all_ten_ordered_levels_and_counts():
     dbn = pytest.importorskip("databento_dbn")
     levels = [
@@ -865,6 +888,52 @@ def test_mbp10_sdk_record_preserves_all_ten_ordered_levels_and_counts():
         "ask_sz": 0,
         "bid_ct": 0,
         "ask_ct": 0,
+    }
+
+
+def test_mbp10_sdk_record_preserves_populated_tenth_level():
+    dbn = pytest.importorskip("databento_dbn")
+    levels = [
+        dbn.BidAskPair(
+            bid_px=(1_000 - i) * 1_000_000_000,
+            ask_px=(1_001 + i) * 1_000_000_000,
+            bid_sz=10 + i,
+            ask_sz=20 + i,
+            bid_ct=1 + i,
+            ask_ct=2 + i,
+        )
+        for i in range(10)
+    ]
+    record = sdk_mbp10_record(
+        dbn,
+        ts_event=1_700_000_000_000_000_000,
+        ts_recv=1_700_000_000_000_000_100,
+        sequence=1,
+        levels=levels,
+        depth=9,
+    )
+
+    row = Databento._event_record(record)
+
+    assert len(row["levels"]) == 10
+    assert row["levels"] == [
+        {
+            "bid_px": float(1_000 - i),
+            "ask_px": float(1_001 + i),
+            "bid_sz": 10 + i,
+            "ask_sz": 20 + i,
+            "bid_ct": 1 + i,
+            "ask_ct": 2 + i,
+        }
+        for i in range(10)
+    ]
+    assert row["levels"][9] == {
+        "bid_px": 991.0,
+        "ask_px": 1_010.0,
+        "bid_sz": 19,
+        "ask_sz": 29,
+        "bid_ct": 10,
+        "ask_ct": 11,
     }
 
 
@@ -1061,6 +1130,31 @@ def test_mbo_snapshot_requires_f_last_before_returning_rows():
     with pytest.raises(TimeoutError, match="snapshot timed out"):
         feed.mbo_snapshot("NQ=F", timeout=0.05)
     assert live.stopped is True
+
+
+def test_mbo_snapshot_rejects_bad_book_gap_before_realtime_completion():
+    reset = mbo_snapshot_reset(2_000)
+    bad_book = mbo_snapshot_add(2_001, order_id=17, snapshot=False)
+    bad_book.flags |= FakeSDK.RecordFlags.F_MAYBE_BAD_BOOK
+    realtime_barrier = mbo_snapshot_add(2_002, order_id=18, last=True, snapshot=False)
+    live = FakeLive({"mbo": [reset, bad_book, realtime_barrier]})
+    feed = make_feed(lives=[live])
+
+    with pytest.raises(RuntimeError, match="F_MAYBE_BAD_BOOK"):
+        feed.mbo_snapshot("NQ=F", timeout=0.2)
+
+    assert live.stopped is True
+
+
+def test_mbo_snapshot_requires_f_maybe_bad_book_flag_constant():
+    live = FakeLive({"mbo": [mbo_snapshot_reset(2_000, last=True)]})
+    feed = make_feed(lives=[live])
+    feed._sdk = SimpleNamespace(RecordFlags=SimpleNamespace(F_LAST=128, F_SNAPSHOT=32))
+
+    with pytest.raises(RuntimeError, match="F_MAYBE_BAD_BOOK"):
+        feed.mbo_snapshot("NQ=F", timeout=0.2)
+
+    assert live.started is False
 
 
 def test_mbo_snapshots_are_serialized_to_one_temporary_session_at_a_time():
@@ -1763,7 +1857,9 @@ def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path
     depth_live = FakeLive({
         "mbp-10": [Depth(4_001, 100.5, levels=[Level(100.25, 100.5)])],
     })
-    snapshot_live = FakeLive({"mbo": [mbo_snapshot_reset(4_001), mbo_snapshot_add(4_002, last=True)]})
+    snapshot_reset = mbo_snapshot_reset(4_001)
+    snapshot_reset.ts_recv = (1 << 64) - 1
+    snapshot_live = FakeLive({"mbo": [snapshot_reset, mbo_snapshot_add(4_002, last=True)]})
     feed = make_feed(lives=[core_live, depth_live, snapshot_live])
 
     journal = Journal(":memory:")
@@ -1833,6 +1929,7 @@ def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path
             assert body["schema"] == "mbo"
             assert [row["action"] for row in body["snapshot"]] == ["R", "A"]
             assert [row["side"] for row in body["snapshot"]] == ["N", "B"]
+            assert body["snapshot"][0]["ts_recv_ns"] is None
             assert body["snapshot"][-1]["order_id"] == 7
     finally:
         srv.shutdown()
@@ -1852,9 +1949,28 @@ def test_engine_http_depth_round_trips_all_sdk_mbp10_levels(tmp_path):
             bid_ct=1 + i,
             ask_ct=2 + i,
         )
+        for i in range(10)
+    ]
+    record = sdk_mbp10_record(
+        dbn,
+        ts_event=1_700_000_000_000_000_000,
+        ts_recv=1_700_000_000_000_000_100,
+        sequence=1,
+        levels=levels,
+        depth=9,
+    )
+    undefined_tail_levels = [
+        dbn.BidAskPair(
+            bid_px=(1_000 - i) * 1_000_000_000,
+            ask_px=(1_001 + i) * 1_000_000_000,
+            bid_sz=10 + i,
+            ask_sz=20 + i,
+            bid_ct=1 + i,
+            ask_ct=2 + i,
+        )
         for i in range(9)
     ]
-    levels.append(
+    undefined_tail_levels.append(
         dbn.BidAskPair(
             bid_px=dbn.UNDEF_PRICE,
             ask_px=dbn.UNDEF_PRICE,
@@ -1864,15 +1980,17 @@ def test_engine_http_depth_round_trips_all_sdk_mbp10_levels(tmp_path):
             ask_ct=0,
         )
     )
-    record = sdk_mbp10_record(
+    undefined_tail_record = sdk_mbp10_record(
         dbn,
-        ts_event=1_700_000_000_000_000_000,
-        ts_recv=1_700_000_000_000_000_100,
-        sequence=1,
-        levels=levels,
+        ts_event=1_700_000_000_000_001_000,
+        ts_recv=1_700_000_000_000_001_100,
+        sequence=2,
+        levels=undefined_tail_levels,
         depth=9,
     )
-    feed = make_feed(lives=[FakeLive({"mbp-10": [Mapping("NQ.v.0", 7), record]})])
+    feed = make_feed(
+        lives=[FakeLive({"mbp-10": [Mapping("NQ.v.0", 7), record, undefined_tail_record]})]
+    )
 
     journal = Journal(":memory:")
     port = Portfolio(journal, str(tmp_path))
@@ -1900,21 +2018,33 @@ def test_engine_http_depth_round_trips_all_sdk_mbp10_levels(tmp_path):
 
         assert reply.status == 200
         assert body["schema"] == "mbp-10"
-        assert len(body["events"]) == 1
+        assert len(body["events"]) == 2
         event = body["events"][0]
+        undefined_tail_event = body["events"][1]
         assert event["action"] == "A"
         assert event["side"] == "B"
         assert event["depth"] == 9
         assert len(event["levels"]) == 10
-        assert event["levels"][0] == {
-            "bid_px": 1_000.0,
-            "ask_px": 1_001.0,
-            "bid_sz": 10,
-            "ask_sz": 20,
-            "bid_ct": 1,
-            "ask_ct": 2,
-        }
+        assert event["levels"] == [
+            {
+                "bid_px": float(1_000 - i),
+                "ask_px": float(1_001 + i),
+                "bid_sz": 10 + i,
+                "ask_sz": 20 + i,
+                "bid_ct": 1 + i,
+                "ask_ct": 2 + i,
+            }
+            for i in range(10)
+        ]
         assert event["levels"][9] == {
+            "bid_px": 991.0,
+            "ask_px": 1_010.0,
+            "bid_sz": 19,
+            "ask_sz": 29,
+            "bid_ct": 10,
+            "ask_ct": 11,
+        }
+        assert undefined_tail_event["levels"][9] == {
             "bid_px": None,
             "ask_px": None,
             "bid_sz": 0,
