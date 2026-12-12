@@ -321,12 +321,14 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             browser.close()
 
 
-def test_mffu_comparison_panel_uses_real_readback_and_never_claims_reconciliation(workspace_http):
+def test_mffu_comparison_panel_uses_real_readback_and_never_claims_reconciliation(workspace_http, monkeypatch):
     playwright = pytest.importorskip("playwright.sync_api")
     from tests_engine.test_mffu_http import connect, EVENT
     from tests_engine.test_mffu_ninjatrader_bridge import account_event
 
     server, _, request = workspace_http
+    # The server already captured its provider. Keep the synthetic key local to this browser test.
+    monkeypatch.setattr(server.mffu_bridge, "_profile_binding_key_provider", lambda: b"h" * 32)
     base = f"http://127.0.0.1:{server.server_port}"
     with playwright.sync_playwright() as runtime:
         browser = runtime.chromium.launch(headless=True,
