@@ -1,8 +1,14 @@
-import pytest
+import os
 import sqlite3
+import stat
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
+import pytest
+
+from icarus_engine.account_connections import ConnectionManager
 from icarus_engine.mffu_command_journal import MffuCommandJournal
 
 
@@ -402,7 +408,7 @@ def test_precolumn_migrated_matched_add_still_consumes_fill_budget_after_restart
     journal.close()
 
     # Recreate the pre-column schema and remove indexes that referenced the newer column.
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         for index in (
             "mffu_fill_command", "mffu_fill_tag", "mffu_fill_command_all", "mffu_fill_tag_all",
         ):
@@ -1187,7 +1193,7 @@ def test_route_intent_session_key_is_in_legacy_migration_coverage(tmp_path):
     journal = MffuCommandJournal(path)
     journal.record_route_intent(value["account_session"], "cmd-1", value)
     journal.close()
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("UPDATE mffu_route_intents SET account_session=?", (value["account_session"],))
         db.execute("DELETE FROM mffu_meta WHERE key='account_session_hash_v1'")
     recovered = MffuCommandJournal(path)
@@ -1571,7 +1577,7 @@ def test_dispatch_result_list_is_latest_bounded_chronological_and_migrates_sessi
         with pytest.raises(ValueError):
             journal.dispatch_results("private-dispatch-session", limit=invalid)
     journal.close()
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db, db:
         for table in ("mffu_commands", "mffu_command_transitions", "mffu_dispatch_results"):
             db.execute(f"UPDATE {table} SET account_session=?", ("private-dispatch-session",))
         db.execute("DELETE FROM mffu_meta WHERE key='account_session_hash_v1'")
@@ -1651,3 +1657,152 @@ def test_order_callback_cannot_acknowledge_non_submit_operation_command(tmp_path
     assert result["correlation_status"] == "UNMATCHED"
     assert journal.get("private-dispatch-session", "cmd-1")["state"] == "ATTEMPTED"
     journal.close()
+
+
+def test_unmapped_legacy_session_rows_are_quarantined_without_rekeying(tmp_path):
+    path = tmp_path / "legacy-profile-history.db"
+    legacy_session = '["old-random-connection-id","Sim101"]'
+    journal = MffuCommandJournal(path)
+    legacy_key = journal._account_key(legacy_session)
+    journal.record_proposal(
+        legacy_session, "old-proposal", sequence=1, bar_index=1, bar_ts=None,
+        source="LegacyStrategy", asset="MNQ", method="entry", side="long", quantity=1,
+    )
+    assert journal.profile_history_integrity()["status"] == "UNATTRIBUTED_LEGACY_HISTORY"
+    journal.close()
+
+    # Model a pre-v2 journal that had no stable-profile attribution marker.
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("DELETE FROM mffu_meta WHERE key='mffu_profile_v2_history_quarantine_v1'")
+        assert db.execute("SELECT account_session FROM mffu_proposals").fetchone()[0] == legacy_key
+
+    recovered = MffuCommandJournal(path)
+    state = recovered.profile_history_integrity()
+    assert state["status"] == "UNATTRIBUTED_LEGACY_HISTORY"
+    assert state["legacy_session_history_unattributed"] is True
+    assert state["history_complete"] is False
+    assert state["baseline_reconciled"] is False
+    assert state["execution_authorized"] is False
+    assert recovered.proposals(legacy_session)[0]["proposal_id"] == "old-proposal"
+    assert recovered.proposals("mffu-profile-v2:" + "a" * 64) == []
+
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT account_session FROM mffu_proposals").fetchone()[0] == legacy_key
+        assert db.execute(
+            "SELECT value FROM mffu_meta WHERE key='mffu_profile_v2_history_quarantine_v1'"
+        ).fetchone()[0] == "UNATTRIBUTED_LEGACY_HISTORY"
+    recovered.close()
+
+
+def test_stable_profile_session_writes_keep_clean_history_attribution(tmp_path):
+    journal = MffuCommandJournal(tmp_path / "clean-profile-history.db")
+    profile_session = "mffu-profile-v2:" + "a" * 64
+
+    assert journal.record_observation(profile_session, "account_event", "event-1", {"kind": "heartbeat"}) == "NEW"
+    state = journal.profile_history_integrity()
+
+    assert state["status"] == "NO_PREEXISTING_SESSION_HISTORY_AT_PROFILE_V2_CUTOVER"
+    assert state["legacy_session_history_unattributed"] is False
+    assert state["history_complete"] is False
+    assert state["baseline_reconciled"] is False
+    assert state["execution_authorized"] is False
+    journal.close()
+
+
+def test_private_command_storage_before_schema_and_after_restart(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    base.mkdir()
+    path = base / "audit" / "mffu_bridge.sqlite3"
+    if os.name == "posix":
+        base.chmod(0o755)
+
+    initialize = MffuCommandJournal._initialize_schema
+    checks = []
+
+    def assert_private_before_schema(self):
+        files = [path, Path(str(path) + "-wal"), Path(str(path) + "-shm")]
+        assert all(item.is_file() for item in files)
+        if os.name == "nt":
+            ConnectionManager._windows_key_acl(path.parent)
+            for item in files:
+                ConnectionManager._windows_key_acl(item)
+        else:
+            assert stat.S_IMODE(base.stat().st_mode) == 0o755
+            assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+            assert all(stat.S_IMODE(item.stat().st_mode) == 0o600 for item in files)
+        checks.append(True)
+        initialize(self)
+
+    monkeypatch.setattr(MffuCommandJournal, "_initialize_schema", assert_private_before_schema)
+    previous = os.umask(0o022) if os.name == "posix" else None
+    try:
+        with closing(MffuCommandJournal(path)) as journal:
+            journal.create("scope", "cmd-1", {"action": "submit"})
+        with closing(MffuCommandJournal(path)) as recovered:
+            assert recovered.get("scope", "cmd-1")["state"] == "CREATED"
+    finally:
+        if previous is not None:
+            os.umask(previous)
+    assert checks == [True, True]
+
+
+@pytest.mark.parametrize("suffix", ["parent", "", "-wal", "-shm", "-journal"])
+def test_command_journal_rejects_exposed_storage_before_sqlite(tmp_path, monkeypatch, suffix):
+    path = tmp_path / "audit" / "mffu_bridge.sqlite3"
+    MffuCommandJournal(path).close()
+    target = path.parent if suffix == "parent" else Path(str(path) + suffix)
+    if not target.exists():
+        target.write_bytes(b"retain sidecar")
+    if os.name == "nt":
+        import subprocess
+        subprocess.run(["icacls.exe", str(target), "/grant", "*S-1-1-0:(R)"], check=True, capture_output=True)
+    else:
+        target.chmod(0o755 if suffix == "parent" else 0o644)
+    before = {p: p.read_bytes() for p in path.parent.iterdir()}
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: pytest.fail("unsafe SQLite open"))
+    with pytest.raises(ValueError):
+        MffuCommandJournal(path)
+    assert {p: p.read_bytes() for p in path.parent.iterdir()} == before
+    if os.name == "posix":
+        assert stat.S_IMODE(target.stat().st_mode) == (0o755 if suffix == "parent" else 0o644)
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_command_journal_does_not_recreate_database_over_orphan_sidecars(tmp_path, suffix):
+    path = tmp_path / "mffu_bridge.sqlite3"
+    sidecar = Path(str(path) + suffix)
+    sidecar.write_bytes(b"unreconciled history")
+    with pytest.raises(ValueError, match="orphaned sidecars"):
+        MffuCommandJournal(path)
+    assert not path.exists()
+    assert sidecar.read_bytes() == b"unreconciled history"
+
+
+@pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
+def test_command_journal_rejects_dangling_database_and_sidecars(tmp_path, suffix):
+    path = tmp_path / "mffu_bridge.sqlite3"
+    if suffix:
+        MffuCommandJournal(path).close()
+    link = Path(str(path) + suffix)
+    target = tmp_path / "missing"
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"file symlink creation is unavailable: {type(exc).__name__}")
+    with pytest.raises(ValueError):
+        MffuCommandJournal(path)
+    assert link.is_symlink()
+    assert not target.exists()
+
+
+def test_command_journal_rejects_redirected_ancestor_before_mkdir(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    alias = tmp_path / "alias"
+    try:
+        alias.symlink_to(outside, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlink creation is unavailable: {type(exc).__name__}")
+    with pytest.raises(ValueError):
+        MffuCommandJournal(alias / "audit" / "mffu_bridge.sqlite3")
+    assert list(outside.iterdir()) == []

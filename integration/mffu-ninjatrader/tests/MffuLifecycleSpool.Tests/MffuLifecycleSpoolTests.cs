@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -9,7 +11,7 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
     public static class MffuLifecycleSpoolTests
     {
         private const string Endpoint = "http://127.0.0.1:8791";
-        private const string Binding = "mffu-readback-v1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        private const string Binding = "mffu-readback-v2:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
         public static string RunAll()
         {
@@ -18,12 +20,13 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
             Run("server_accepted_before_local_ack_retries_same_id", AcceptedBeforeAckRetriesSameId, ref passed);
             Run("crash_before_replace_keeps_ack_and_unacked_suffix", CrashBeforeReplaceKeepsUnackedSuffix, ref passed);
             Run("acknowledgment_requires_exact_id_and_readback_authority", AcknowledgmentRequiresExactId, ref passed);
+            Run("profile_binding_rejection_does_not_acknowledge_pending_event", ProfileBindingRejectionDoesNotAcknowledge, ref passed);
             Run("mismatched_ack_faults_without_dropping_pending_event", MismatchedAckFaultsWithoutDrop, ref passed);
             Run("torn_final_record_is_truncated_without_dropping_prior_event", TornTailRecovery, ref passed);
             Run("interior_corruption_fails_closed_and_preserves_file", InteriorCorruptionFailsClosed, ref passed);
             Run("binding_mismatch_fails_closed_and_preserves_file", BindingMismatchFailsClosed, ref passed);
             Run("capacity_and_write_failure_never_evict_pending_event", CapacityAndWriteFailure, ref passed);
-            Run("existing_spool_file_with_broad_acl_fails_closed", ExistingSpoolFileWithBroadAcl, ref passed);
+            Run("spool_rejects_broad_acls_and_redirected_paths", PrivateSpoolPaths, ref passed);
             Run("legacy_pending_spool_without_ack_reserve_fails_before_replay", LegacyPendingSpoolWithoutAckReserve, ref passed);
             Run("only_one_spool_owner_per_directory", OnlyOneSpoolOwnerPerDirectory, ref passed);
             Run("preacquired_lease_released_on_early_validation_failure", PreacquiredLeaseReleasedOnEarlyValidationFailure, ref passed);
@@ -56,22 +59,30 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
                         Equal(0, recovered.PendingCount, "actual bridge acknowledgment must survive restart");
                 });
             }
-            foreach (string name in new[] { "conflict", "failure", "malformed" })
+            foreach (string name in new[] { "malformed", "profile-mismatch", "profile-unavailable" })
             {
                 string response = File.ReadAllText(Path.Combine(fixtureDirectory, name + ".json"));
-                False(MffuLifecycleSpool.AcknowledgementMatches(response, eventId), "actual bridge " + name + " must not acknowledge");
+                string rejectedPayload = name == "profile-unavailable"
+                    ? File.ReadAllText(Path.Combine(fixtureDirectory, "profile-unavailable-event.json"))
+                    : payload;
+                string rejectedId = MffuLifecycleSpool.ExtractEventId(rejectedPayload);
+                False(MffuLifecycleSpool.AcknowledgementMatches(response, rejectedId), "actual bridge " + name + " must not acknowledge");
                 WithDirectory(delegate(string directory)
                 {
+                    string path = Path.Combine(directory, "lifecycle-outbox.log");
+                    byte[] before;
                     using (var spool = NewSpool(directory))
                     {
-                        spool.Enqueue(payload);
+                        spool.Enqueue(rejectedPayload);
                         spool.Enqueue(nextPayload);
-                        Throws<InvalidDataException>(delegate { spool.Acknowledge(eventId, response); }, "actual bridge " + name + " must fault without draining");
+                        before = File.ReadAllBytes(path);
+                        Throws<InvalidDataException>(delegate { spool.Acknowledge(rejectedId, response); }, "actual bridge " + name + " must fault without draining");
                     }
+                    BytesEqual(before, File.ReadAllBytes(path), "actual bridge " + name + " must preserve exact pending bytes");
                     using (var recovered = NewSpool(directory))
                     {
                         Equal(2, recovered.PendingCount, "rejected acknowledgment must preserve pending events");
-                        Equal(payload, recovered.Peek().Json, "rejected acknowledgment must preserve the exact FIFO head");
+                        Equal(rejectedPayload, recovered.Peek().Json, "rejected acknowledgment must preserve the exact FIFO head");
                     }
                 });
             }
@@ -121,6 +132,9 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
             True(MffuLifecycleSpool.AcknowledgementMatches(Ack("right-id", true, false), "right-id"), "accepted exact ID must acknowledge");
             True(MffuLifecycleSpool.AcknowledgementMatches(Ack("right-id", false, true), "right-id"), "duplicate exact ID must acknowledge");
             False(MffuLifecycleSpool.AcknowledgementMatches(Ack("wrong-id", true, false), "right-id"), "mismatched ID must not acknowledge");
+            False(MffuLifecycleSpool.AcknowledgementMatches(ProfileBindingRejection("right-id"), "right-id"), "profile binding refusal must not count as a replay-safe duplicate");
+            False(MffuLifecycleSpool.AcknowledgementMatches(ProfileBindingUnavailable("right-id"), "right-id"), "missing profile binding must not count as a replay-safe duplicate");
+            False(MffuLifecycleSpool.AcknowledgementMatches("{\"accepted\":true,\"duplicate\":false,\"execution_authorized\":false,\"event_id\":\"right-id\",\"reason\":\"READBACK_PROFILE_BINDING_MISMATCH\"}", "right-id"), "profile binding refusal reason must never acknowledge");
             False(MffuLifecycleSpool.AcknowledgementMatches("{\"accepted\":true,\"duplicate\":false,\"execution_authorized\":false,\"event_id\":\"right-id\",\"event_id\":\"wrong-id\"}", "right-id"), "duplicate event-id properties must not acknowledge");
             False(MffuLifecycleSpool.AcknowledgementMatches("{\"accepted\":true,\"event_id\":\"right-id\"}", "right-id"), "missing authority field must not acknowledge");
             False(MffuLifecycleSpool.AcknowledgementMatches("{\"accepted\":true,\"duplicate\":false,\"execution_authorized\":true,\"event_id\":\"right-id\"}", "right-id"), "authorized response must not acknowledge readback");
@@ -148,6 +162,29 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
                     Throws<IOException>(delegate { spool.Peek(); }, "mismatched response must stop further sends");
                 }
                 using (var recovered = NewSpool(directory)) Equal("pending-after-mismatch", recovered.Peek().EventId, "mismatched response must leave persisted event pending");
+            });
+        }
+
+        private static void ProfileBindingRejectionDoesNotAcknowledge()
+        {
+            WithDirectory(delegate(string directory)
+            {
+                string path = Path.Combine(directory, "lifecycle-outbox.log");
+                string payload = Event("profile-rejected-event", "MNQ 06-27");
+                byte[] before;
+                using (var spool = NewSpool(directory)) spool.Enqueue(payload);
+                before = File.ReadAllBytes(path);
+                using (var spool = NewSpool(directory))
+                    Throws<InvalidDataException>(delegate
+                    {
+                        spool.Acknowledge("profile-rejected-event", ProfileBindingRejection("profile-rejected-event"));
+                    }, "profile binding refusal must stop the spool without acknowledging");
+                BytesEqual(before, File.ReadAllBytes(path), "profile binding refusal must preserve pending spool bytes");
+                using (var recovered = NewSpool(directory))
+                {
+                    Equal(1, recovered.PendingCount, "profile binding refusal must preserve pending FIFO count");
+                    Equal("profile-rejected-event", recovered.Peek().EventId, "profile binding refusal must preserve FIFO head");
+                }
             });
         }
 
@@ -184,6 +221,7 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
             {
                 using (var spool = NewSpool(directory)) spool.Enqueue(Event("preserved", "MNQ 06-27"));
                 string path = Path.Combine(directory, "lifecycle-outbox.log");
+                byte[] completePrefix = File.ReadAllBytes(path);
                 using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None))
                 {
                     byte[] torn = Encoding.ASCII.GetBytes("E|999|partial");
@@ -191,6 +229,7 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
                 }
                 using (var recovered = NewSpool(directory)) Equal("preserved", recovered.Peek().EventId, "valid pending event survives torn tail repair");
                 True(File.ReadAllText(path).EndsWith("\n", StringComparison.Ordinal), "torn final append should be truncated to a complete record boundary");
+                BytesEqual(completePrefix, File.ReadAllBytes(path), "valid torn-tail recovery must preserve exactly the complete-prefix bytes");
             });
         }
 
@@ -222,8 +261,59 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
                 string path = Path.Combine(directory, "lifecycle-outbox.log");
                 byte[] before = File.ReadAllBytes(path);
                 Throws<InvalidDataException>(delegate { new MffuLifecycleSpool(directory, "http://127.0.0.1:8792", Binding); }, "different endpoint must block old spool");
-                Throws<InvalidDataException>(delegate { new MffuLifecycleSpool(directory, Endpoint, "mffu-readback-v1:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"); }, "different profile/account binding must block old spool");
+                Throws<InvalidDataException>(delegate { new MffuLifecycleSpool(directory, Endpoint, "mffu-readback-v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"); }, "different profile/account binding must block old spool");
                 BytesEqual(before, File.ReadAllBytes(path), "mismatched binding must preserve old spool");
+            });
+            WithDirectory(delegate(string directory)
+            {
+                string path = Path.Combine(directory, "lifecycle-outbox.log");
+                Directory.CreateDirectory(directory);
+                string legacyBinding = Endpoint + "\n" + Binding.Replace("mffu-readback-v2:", "mffu-readback-v1:");
+                string headerPrefix = "H|0|" + Convert.ToBase64String(Encoding.UTF8.GetBytes(legacyBinding));
+                string payload = "{\"event_id\":\"bound-torn-event\",\"schema_version\":\"icarus.mffu-lifecycle-event/1\"}";
+                string eventPrefix = "E|1|" + Convert.ToBase64String(Encoding.UTF8.GetBytes(payload));
+                string legacy = headerPrefix + "|" + Hash(headerPrefix) + "\n" +
+                    eventPrefix + "|" + Hash(eventPrefix) + "\nE|999|incomplete-profile-tail";
+                File.WriteAllBytes(path, Encoding.ASCII.GetBytes(legacy));
+                byte[] before = File.ReadAllBytes(path);
+                Throws<InvalidDataException>(delegate
+                {
+                    NewSpool(directory);
+                }, "profile mismatch must reject before repairing a torn tail");
+                BytesEqual(before, File.ReadAllBytes(path), "legacy profile and torn tail must preserve every spool byte");
+            });
+            WithDirectory(delegate(string directory)
+            {
+                using (var spool = NewSpool(directory)) spool.Enqueue(Event("endpoint-torn-event", "MNQ 06-27"));
+                string path = Path.Combine(directory, "lifecycle-outbox.log");
+                using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None))
+                {
+                    byte[] torn = Encoding.ASCII.GetBytes("E|999|incomplete-endpoint-tail");
+                    stream.Write(torn, 0, torn.Length); stream.Flush(true);
+                }
+                byte[] before = File.ReadAllBytes(path);
+                Throws<InvalidDataException>(delegate
+                {
+                    new MffuLifecycleSpool(directory, "http://127.0.0.1:8792", Binding);
+                }, "endpoint mismatch must reject before repairing a torn tail");
+                BytesEqual(before, File.ReadAllBytes(path), "endpoint mismatch and torn tail must preserve every spool byte");
+            });
+            WithDirectory(delegate(string directory)
+            {
+                using (var spool = NewSpool(directory)) spool.Enqueue(Event("profile-torn-event", "MNQ 06-27"));
+                string path = Path.Combine(directory, "lifecycle-outbox.log");
+                using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.None))
+                {
+                    byte[] torn = Encoding.ASCII.GetBytes("E|999|incomplete-profile-tail");
+                    stream.Write(torn, 0, torn.Length); stream.Flush(true);
+                }
+                byte[] before = File.ReadAllBytes(path);
+                Throws<InvalidDataException>(delegate
+                {
+                    new MffuLifecycleSpool(directory, Endpoint,
+                        "mffu-readback-v2:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+                }, "profile mismatch must reject before repairing a torn tail");
+                BytesEqual(before, File.ReadAllBytes(path), "profile mismatch and torn tail must preserve every spool byte");
             });
             WithDirectory(delegate(string directory)
             {
@@ -266,7 +356,11 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
             });
         }
 
-        private static void ExistingSpoolFileWithBroadAcl()
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool CreateSymbolicLinkW(string link, string target, uint flags);
+
+        private static void PrivateSpoolPaths()
         {
             WithDirectory(delegate(string directory)
             {
@@ -281,6 +375,65 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
                 Throws<IOException>(delegate { NewSpool(directory); }, "broader existing spool file ACL must fail closed");
                 BytesEqual(before, File.ReadAllBytes(path), "ACL failure must preserve existing spool bytes");
             });
+            WithDirectory(JunctionAncestorFailsBeforeCreation);
+            WithDirectory(FileLinksFailBeforeMutation);
+        }
+
+        private static void JunctionAncestorFailsBeforeCreation(string root)
+        {
+            string outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+            string junction = Path.Combine(root, "redirected");
+            string sentinel = Path.Combine(outside, "sentinel");
+            byte[] before = Encoding.ASCII.GetBytes("must not change");
+            File.WriteAllBytes(sentinel, before);
+            var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                "/d /c mklink /J redirected outside")
+            { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using (Process process = Process.Start(start))
+            {
+                process.WaitForExit();
+                Equal(0, process.ExitCode, "create test junction");
+            }
+            try
+            {
+                string missing = Path.Combine(junction, "missing", "spool");
+                Throws<IOException>(delegate { using (MffuLifecycleSpool.AcquireOwnerLease(missing)) { } },
+                    "junction ancestor must fail before lease acquisition");
+                False(Directory.Exists(Path.Combine(outside, "missing")), "junction target must receive no directories");
+                Equal(1, Directory.GetFileSystemEntries(outside).Length, "junction target must receive no spool files");
+                BytesEqual(before, File.ReadAllBytes(sentinel), "junction sentinel changed");
+            }
+            finally { Directory.Delete(junction); }
+        }
+
+        private static void FileLinksFailBeforeMutation(string root)
+        {
+            string directory = Directory.CreateDirectory(Path.Combine(root, "spool")).FullName;
+            foreach (string name in new[] { "lifecycle-outbox.log", "lifecycle-outbox.log.owner.lock" })
+            {
+                string link = Path.Combine(directory, name);
+                string target = Path.Combine(root, "outside-" + name);
+                // Flag 2 allows link creation in Windows developer mode. Older hosts require privilege.
+                if (!CreateSymbolicLinkW(link, target, 2) && !CreateSymbolicLinkW(link, target, 0))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (error != 1314) throw new IOException("Cannot create test file link (Windows error " + error + ").");
+                    Console.WriteLine("SKIP spool file symlinks: Windows link privilege unavailable (1314).");
+                    return;
+                }
+                try
+                {
+                    Throws<IOException>(delegate { using (NewSpool(directory)) { } }, "dangling spool link must fail");
+                    False(File.Exists(target), "dangling link target must stay absent");
+                    byte[] before = Encoding.ASCII.GetBytes("must not change");
+                    File.WriteAllBytes(target, before);
+                    Throws<IOException>(delegate { using (NewSpool(directory)) { } }, "live spool link must fail");
+                    BytesEqual(before, File.ReadAllBytes(target), "file link sentinel changed");
+                    True((File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0, "spool link must remain intact");
+                    Equal(1, Directory.GetFileSystemEntries(directory).Length, "no sibling spool files may be created");
+                }
+                finally { File.Delete(link); }
+            }
         }
 
         private static void LegacyPendingSpoolWithoutAckReserve()
@@ -364,7 +517,20 @@ namespace NinjaTrader.NinjaScript.AddOns.Tests
         private static string Ack(string id, bool accepted, bool duplicate)
         {
             return "{\"accepted\":" + (accepted ? "true" : "false") + ",\"duplicate\":" +
-                (duplicate ? "true" : "false") + ",\"execution_authorized\":false,\"event_id\":\"" + id + "\"}";
+                (duplicate ? "true" : "false") + ",\"execution_authorized\":false,\"event_id\":\"" + id + "\"" +
+                (duplicate ? ",\"reason\":\"DUPLICATE_ACCOUNT_EVENT\"}" : "}");
+        }
+
+        private static string ProfileBindingRejection(string id)
+        {
+            return "{\"accepted\":false,\"duplicate\":true,\"execution_authorized\":false,\"event_id\":\"" +
+                id + "\",\"reason\":\"READBACK_PROFILE_BINDING_MISMATCH\"}";
+        }
+
+        private static string ProfileBindingUnavailable(string id)
+        {
+            return "{\"accepted\":false,\"duplicate\":true,\"execution_authorized\":false,\"event_id\":\"" +
+                id + "\",\"reason\":\"READBACK_PROFILE_BINDING_UNAVAILABLE\"}";
         }
 
         private static string Hash(string value)

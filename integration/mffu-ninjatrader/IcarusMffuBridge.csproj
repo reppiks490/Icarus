@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ProjectGuid>{2BE1A39A-7229-493F-ABBF-09CF672C8EA8}</ProjectGuid>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <OutputType>Library</OutputType>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <RootNamespace>NinjaTrader.NinjaScript.AddOns</RootNamespace>
+    <AssemblyName>IcarusMffuBridge</AssemblyName>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+    <NinjaTraderBin Condition="'$(NinjaTraderBin)' == ''">$(ProgramW6432)\NinjaTrader 8\bin</NinjaTraderBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="IcarusMffuBridge.cs" />
+    <Compile Include="MffuLifecycleSpool.cs" />
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Xml" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="NinjaTrader.Core">
+      <HintPath>$(NinjaTraderBin)\NinjaTrader.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="NinjaTrader.Gui">
+      <HintPath>$(NinjaTraderBin)\NinjaTrader.Gui.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireLocalNinjaTrader" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(NinjaTraderBin)\NinjaTrader.Core.dll') Or !Exists('$(NinjaTraderBin)\NinjaTrader.Gui.dll')"
+           Text="Set NinjaTraderBin to the installed NinjaTrader 8 bin folder containing Core and Gui." />
+  </Target>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

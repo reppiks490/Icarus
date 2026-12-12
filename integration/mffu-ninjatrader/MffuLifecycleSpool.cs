@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -9,6 +10,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Runtime.Serialization.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace NinjaTrader.NinjaScript.AddOns
 {
@@ -67,7 +69,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 if (String.IsNullOrWhiteSpace(directory)) throw new ArgumentException("Spool directory is required.", "directory");
                 if (String.IsNullOrWhiteSpace(loopbackEndpoint)) throw new ArgumentException("Loopback endpoint is required.", "loopbackEndpoint");
                 if (String.IsNullOrWhiteSpace(readbackBindingId) ||
-                    !Regex.IsMatch(readbackBindingId, "^mffu-readback-v1:[0-9a-f]{64}$", RegexOptions.CultureInvariant))
+                    !Regex.IsMatch(readbackBindingId, "^mffu-readback-v2:[0-9a-f]{64}$", RegexOptions.CultureInvariant))
                     throw new InvalidDataException("A versioned server-issued MFFU readback binding is required.");
                 if (eventLimit < 1 || byteLimit < 1024) throw new ArgumentOutOfRangeException("eventLimit");
 
@@ -99,19 +101,7 @@ namespace NinjaTrader.NinjaScript.AddOns
             string canonicalDirectory = Path.GetFullPath(directory);
             EnsurePrivateDirectory(canonicalDirectory);
             string lockPath = Path.Combine(canonicalDirectory, "lifecycle-outbox.log.owner.lock");
-            EnsureRegularFile(lockPath);
-            FileStream stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
-                1, FileOptions.WriteThrough);
-            try
-            {
-                EnsureRegularFile(lockPath);
-                return new OwnerLease(lockPath, stream);
-            }
-            catch
-            {
-                stream.Dispose();
-                throw;
-            }
+            return new OwnerLease(lockPath, OpenWritableFile(lockPath, FileMode.OpenOrCreate, FileShare.None));
         }
 
         internal static MffuLifecycleSpool CreateAfterPairing(string directory, string loopbackEndpoint,
@@ -165,7 +155,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     foreach (PendingEvent row in pending)
                         reservedAckBytes += RecordBytes(AckRecord(row.Sequence, row.EventId));
                     reservedAckBytes += RecordBytes(AckRecord(sequence, eventId));
-                    long currentBytes = File.Exists(path) ? new FileInfo(path).Length : 0;
+                    long currentBytes = new FileInfo(path).Length;
                     if (currentBytes + RecordBytes(line) + reservedAckBytes > maxBytes)
                     {
                         faulted = true;
@@ -239,6 +229,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 XmlElement acceptedNode = UniqueProperty(root, "accepted");
                 XmlElement duplicateNode = UniqueProperty(root, "duplicate");
                 XmlElement authority = UniqueProperty(root, "execution_authorized");
+                XmlElement reasonNode = UniqueProperty(root, "reason");
                 if (id == null || acceptedNode == null || duplicateNode == null || authority == null ||
                     id.GetAttribute("type") != "string" ||
                     acceptedNode.GetAttribute("type") != "boolean" ||
@@ -250,8 +241,14 @@ namespace NinjaTrader.NinjaScript.AddOns
                 if (!Boolean.TryParse(acceptedNode.InnerText, out accepted) ||
                     !Boolean.TryParse(duplicateNode.InnerText, out duplicate) ||
                     !Boolean.TryParse(authority.InnerText, out authorized)) return false;
-                return String.Equals(id.InnerText, eventId, StringComparison.Ordinal) &&
-                    !authorized && (accepted ^ duplicate);
+                if (reasonNode != null && reasonNode.GetAttribute("type") == "string" &&
+                    (String.Equals(reasonNode.InnerText, "READBACK_PROFILE_BINDING_MISMATCH", StringComparison.Ordinal) ||
+                     String.Equals(reasonNode.InnerText, "READBACK_PROFILE_BINDING_UNAVAILABLE", StringComparison.Ordinal))) return false;
+                if (!String.Equals(id.InnerText, eventId, StringComparison.Ordinal) || authorized) return false;
+                if (accepted && !duplicate) return true;
+                return !accepted && duplicate && reasonNode != null &&
+                    reasonNode.GetAttribute("type") == "string" &&
+                    String.Equals(reasonNode.InnerText, "DUPLICATE_ACCOUNT_EVENT", StringComparison.Ordinal);
             }
             catch
             {
@@ -449,9 +446,9 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             lock (gate)
             {
-                if (!File.Exists(path))
+                if (!EntryExists(path, false))
                 {
-                    try { AppendDurably(HeaderRecord()); }
+                    try { AppendDurably(HeaderRecord(), FileMode.CreateNew); }
                     catch { faulted = true; throw; }
                     return;
                 }
@@ -461,19 +458,21 @@ namespace NinjaTrader.NinjaScript.AddOns
                     if (bytes.LongLength > maxBytes) throw new InvalidDataException("MFFU lifecycle spool exceeds its configured byte limit.");
                     int lastLineEnd = Array.LastIndexOf(bytes, (byte)'\n');
                     if (lastLineEnd < 0) throw new InvalidDataException("MFFU lifecycle spool has no complete header record.");
-                    if (lastLineEnd != bytes.Length - 1)
-                    {
-                        // Only an unterminated final append is recoverable. It was never acknowledged.
-                        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read))
-                        { stream.SetLength(lastLineEnd + 1L); stream.Flush(true); }
-                        Array.Resize(ref bytes, lastLineEnd + 1);
-                    }
+                    bool hasTornTail = lastLineEnd != bytes.Length - 1;
+                    int completeLength = hasTornTail ? lastLineEnd + 1 : bytes.Length;
+                    if (hasTornTail) Array.Resize(ref bytes, completeLength);
                     string text = new UTF8Encoding(false, true).GetString(bytes);
                     string[] lines = text.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
                     if (lines.Length == 0) throw new InvalidDataException("MFFU lifecycle spool is empty.");
                     ParseHeader(lines[0]);
                     for (int i = 1; i < lines.Length; i++) ParseRecord(lines[i]);
                     if (pending.Count > maxEvents) throw new InvalidDataException("MFFU lifecycle spool exceeds its configured event limit.");
+                    if (hasTornTail)
+                    {
+                        // Validate the complete header and records before repairing even an unacknowledged tail.
+                        using (var stream = OpenWritableFile(path, FileMode.Open, FileShare.Read))
+                        { stream.SetLength(completeLength); stream.Flush(true); }
+                    }
                     CleanupOrphanCompactions();
                     if (hasAcknowledgedRecord) CompactAcknowledgedPrefix();
                     EnsurePendingAcknowledgementCapacity();
@@ -561,15 +560,16 @@ namespace NinjaTrader.NinjaScript.AddOns
             return String.Equals(fields[3], Hash(Encoding.ASCII.GetBytes(prefix)), StringComparison.OrdinalIgnoreCase);
         }
 
-        private void AppendDurably(string line)
+        private void AppendDurably(string line, FileMode mode = FileMode.Open)
         {
             byte[] bytes = Encoding.ASCII.GetBytes(line + "\n");
-            FileInfo info = new FileInfo(path);
-            if (info.Exists && info.Length + bytes.LongLength > maxBytes)
-                throw new IOException("MFFU lifecycle spool byte limit reached; no event was dropped.");
-            EnsureRegularFile(path);
-            using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough))
-            { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
+            using (var stream = OpenWritableFile(path, mode, FileShare.Read))
+            {
+                if (stream.Seek(0, SeekOrigin.End) + bytes.LongLength > maxBytes)
+                    throw new IOException("MFFU lifecycle spool byte limit reached; no event was dropped.");
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
         }
 
         private static long RecordBytes(string record)
@@ -580,6 +580,7 @@ namespace NinjaTrader.NinjaScript.AddOns
         private void CompactAcknowledgedPrefix()
         {
             string temporary = path + ".compact-" + Guid.NewGuid().ToString("N") + ".tmp";
+            bool created = false;
             try
             {
                 byte[] expectedBytes;
@@ -589,8 +590,9 @@ namespace NinjaTrader.NinjaScript.AddOns
                     foreach (PendingEvent row in pending) WriteLine(staged, EventRecord(row.Sequence, row.EventId, new UTF8Encoding(false, true).GetBytes(row.Json)));
                     expectedBytes = staged.ToArray();
                 }
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+                using (var stream = OpenWritableFile(temporary, FileMode.CreateNew, FileShare.None))
                 {
+                    created = true;
                     stream.Write(expectedBytes, 0, expectedBytes.Length);
                     stream.Flush(true);
                 }
@@ -599,17 +601,23 @@ namespace NinjaTrader.NinjaScript.AddOns
                 if (!String.Equals(Hash(expectedBytes), Hash(stagedBytes), StringComparison.Ordinal))
                     throw new IOException("MFFU lifecycle spool compaction did not verify before replacement.");
                 EnsureRegularFile(path);
+                EnsureRegularFile(temporary);
                 File.Replace(temporary, path, null);
+                created = false;
             }
             finally
             {
-                if (File.Exists(temporary)) File.Delete(temporary);
+                if (created)
+                {
+                    EnsureRegularFile(temporary);
+                    File.Delete(temporary);
+                }
             }
         }
 
         private void EnsurePendingAcknowledgementCapacity()
         {
-            long requiredBytes = File.Exists(path) ? new FileInfo(path).Length : 0;
+            long requiredBytes = new FileInfo(path).Length;
             foreach (PendingEvent row in pending)
                 requiredBytes += RecordBytes(AckRecord(row.Sequence, row.EventId));
             if (requiredBytes > maxBytes)
@@ -643,19 +651,80 @@ namespace NinjaTrader.NinjaScript.AddOns
             }
         }
 
-        private static void EnsureRegularFile(string file)
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern uint GetFileAttributesW(string fileName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
+        private static extern SafeFileHandle CreateFileW(string fileName, uint access, FileShare share,
+            IntPtr security, FileMode disposition, uint flags, IntPtr template);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct AttributeTagInfo
         {
-            if (!File.Exists(file)) return;
-            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("MFFU lifecycle spool may not be a reparse point.");
-            VerifyPrivateFile(file);
+            internal FileAttributes Attributes;
+            internal uint ReparseTag;
         }
 
-        private static void VerifyPrivateFile(string file)
+        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass,
+            out AttributeTagInfo info, int size);
+
+        // GetFileAttributesW inspects the link itself, even when its target is absent.
+        private static bool EntryExists(string name, bool directory)
+        {
+            uint raw = GetFileAttributesW(name);
+            if (raw == UInt32.MaxValue)
+            {
+                int error = Marshal.GetLastWin32Error();
+                if (error == 2 || error == 3) return false; // file/path not found
+                throw new IOException("Cannot inspect MFFU lifecycle spool path (Windows error " + error + ").");
+            }
+            FileAttributes attributes = (FileAttributes)raw;
+            if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                ((attributes & FileAttributes.Directory) != 0) != directory)
+                throw new IOException("MFFU lifecycle spool path has a reparse point or unexpected entry type.");
+            return true;
+        }
+
+        private static FileStream OpenWritableFile(string file, FileMode mode, FileShare share)
+        {
+            const uint genericReadWrite = 0xc0000000;
+            const uint openReparsePoint = 0x00200000;
+            const uint writeThrough = 0x80000000;
+            const int fileAttributeTagInfo = 9;
+            CheckDirectoryPath(new FileInfo(file).Directory, false);
+            EntryExists(file, false);
+            SafeFileHandle handle = CreateFileW(file, genericReadWrite, share, IntPtr.Zero, mode,
+                openReparsePoint | writeThrough, IntPtr.Zero);
+            try
+            {
+                if (handle.IsInvalid)
+                    throw new IOException("Cannot open MFFU lifecycle spool file (Windows error " + Marshal.GetLastWin32Error() + ").");
+                AttributeTagInfo info;
+                if (!GetFileInformationByHandleEx(handle, fileAttributeTagInfo, out info, Marshal.SizeOf(typeof(AttributeTagInfo))) ||
+                    (info.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    throw new IOException("MFFU lifecycle spool handle is not a regular file.");
+                var stream = new FileStream(handle, FileAccess.ReadWrite);
+                VerifyPrivateFile(stream.GetAccessControl());
+                return stream; // FileStream retains and closes this exact no-follow handle.
+            }
+            catch
+            {
+                handle.Dispose();
+                throw;
+            }
+        }
+
+        private static void EnsureRegularFile(string file)
+        {
+            CheckDirectoryPath(new FileInfo(file).Directory, false);
+            if (EntryExists(file, false)) VerifyPrivateFile(new FileInfo(file).GetAccessControl());
+        }
+
+        private static void VerifyPrivateFile(FileSecurity security)
         {
             WindowsIdentity identity = WindowsIdentity.GetCurrent();
             if (identity == null || identity.User == null) throw new IOException("Current Windows user identity is unavailable for spool ACL.");
-            FileSecurity security = new FileInfo(file).GetAccessControl();
             if (!identity.User.Equals(security.GetOwner(typeof(SecurityIdentifier))))
                 throw new IOException("MFFU lifecycle spool file owner is not the current user.");
             AuthorizationRuleCollection rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier));
@@ -671,19 +740,21 @@ namespace NinjaTrader.NinjaScript.AddOns
             if (!currentUserFullControl) throw new IOException("MFFU lifecycle spool file ACL lacks current-user full control.");
         }
 
+        private static void CheckDirectoryPath(DirectoryInfo directory, bool allowMissing)
+        {
+            if (directory.Parent != null) CheckDirectoryPath(directory.Parent, allowMissing);
+            if (!EntryExists(directory.FullName, true) && !allowMissing)
+                throw new IOException("MFFU lifecycle spool directory is missing.");
+        }
+
         private static void EnsurePrivateDirectory(string directory)
         {
-            Directory.CreateDirectory(directory);
-            string current = Path.GetFullPath(directory);
-            while (!String.IsNullOrEmpty(current))
-            {
-                if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("MFFU lifecycle spool path may not contain a reparse point.");
-                string parent = Path.GetDirectoryName(current);
-                if (String.IsNullOrEmpty(parent) || String.Equals(parent, current, StringComparison.OrdinalIgnoreCase)) break;
-                current = parent;
-            }
             var info = new DirectoryInfo(directory);
+            CheckDirectoryPath(info, true);
+            EntryExists(Path.Combine(directory, "lifecycle-outbox.log"), false);
+            EntryExists(Path.Combine(directory, "lifecycle-outbox.log.owner.lock"), false);
+            Directory.CreateDirectory(directory);
+            CheckDirectoryPath(info, false);
             WindowsIdentity identity = WindowsIdentity.GetCurrent();
             if (identity == null || identity.User == null) throw new IOException("Current Windows user identity is unavailable for spool ACL.");
             var security = new DirectorySecurity();

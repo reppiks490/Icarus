@@ -303,6 +303,22 @@ def test_mffu_pair_code_survives_rule_status_refresh(workspace_http):
             assert "ORDER_ROUTE_NOT_QUALIFIED" in status
             page.wait_for_timeout(1100)
             assert "Pairing code expired" in page.locator('[aria-label="My Funded Futures NinjaTrader connection"]').inner_text()
+            first_pair = json.loads(pairing_requests[0])
+            page.reload(wait_until="load")
+            page.locator('[name="mffu_account_name"]').fill("Sim101")
+            page.locator('[name="mffu_owner_attested"]').check()
+            page.locator('[name="program"]').select_option("0")
+            page.locator('[name="size"]').select_option("50000")
+            page.locator('[name="variant"]').select_option("0")
+            page.locator('[name="owner_token"]').fill("api-owner")
+            page.get_by_role("button", name="Create one-time NinjaTrader pairing code").click()
+            page.wait_for_timeout(250)
+            assert len(pairing_requests) == 2
+            second_pair = json.loads(pairing_requests[1])
+            assert first_pair["connection_id"] != second_pair["connection_id"]
+            assert {key: value for key, value in first_pair.items() if key != "connection_id"} == {
+                key: value for key, value in second_pair.items() if key != "connection_id"
+            }
         finally:
             browser.close()
 

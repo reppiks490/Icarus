@@ -123,6 +123,38 @@ def _receipt_fingerprint(event_id, payload):
     return hashlib.sha256(raw).hexdigest(), fact_type
 
 
+def _receipt_session(db, scope, receipts, legacy_session):
+    """Resolve one complete cohort without deriving a key or exporting its binding."""
+    table = db.execute(
+        "SELECT type FROM sqlite_master WHERE name='receipt_profiles' COLLATE NOCASE"
+    ).fetchone()
+    if table is not None and table != ("table",):
+        raise AuditInputError("RECEIPT_PROFILE_INVALID")
+    profiles = _rows(
+        db,
+        "SELECT CASE WHEN length(CAST(event_id AS BLOB)) <= ? THEN event_id END, "
+        "CASE WHEN length(CAST(profile_binding AS BLOB)) = ? THEN profile_binding END "
+        "FROM receipt_profiles WHERE scope=?",
+        MAX_EVENT_ID_BYTES, len("mffu-profile-v2:") + 64, scope,
+    ) if table else {}
+    if not profiles:
+        # A paired v2 store with no surviving association cannot prove that
+        # these receipts belong to the manifest's legacy connection label.
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE name='profile_key_state' COLLATE NOCASE"
+        ).fetchone():
+            raise AuditInputError("RECEIPT_PROFILE_INCOMPLETE")
+        return legacy_session
+    if profiles.keys() != receipts.keys():
+        raise AuditInputError("RECEIPT_PROFILE_INCOMPLETE")
+    binding = next(iter(profiles.values()))
+    if not isinstance(binding, str) or not re.fullmatch(r"mffu-profile-v2:[0-9a-f]{64}", binding):
+        raise AuditInputError("RECEIPT_PROFILE_INVALID")
+    if any(value != binding for value in profiles.values()):
+        raise AuditInputError("RECEIPT_PROFILE_AMBIGUOUS")
+    return hashlib.sha256(binding.encode("utf-8")).hexdigest()
+
+
 def _compare(raw_path, normalized_path, scope, account_session):
     with closing(_read_only(raw_path)) as raw_db, closing(_read_only(normalized_path)) as normalized_db:
         for db in (raw_db, normalized_db):
@@ -144,6 +176,7 @@ def _compare(raw_path, normalized_path, scope, account_session):
             MAX_EVENT_ID_BYTES, MAX_PAYLOAD_BYTES, scope,
             transform=_receipt_fingerprint,
         )
+        account_session = _receipt_session(raw_db, scope, receipts, account_session)
         observations = _rows(
             normalized_db,
             "SELECT CASE WHEN length(CAST(external_id AS BLOB)) <= ? THEN external_id END, "

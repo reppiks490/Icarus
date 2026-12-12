@@ -12,6 +12,7 @@ from icarus_engine.mffu_command_journal import MffuCommandJournal
 from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
 from icarus_engine.mffu_readback_journal import ReadbackJournal
 from icarus_engine.mffu_readback_store_audit import audit_readback_copies
+from tests_engine.test_mffu_ninjatrader_bridge import account_event, config, snapshot
 
 
 class CopiedStores:
@@ -66,6 +67,98 @@ class CopiedStores:
         descriptor.update(changes)
         self.manifest.write_text(json.dumps(descriptor), encoding="utf-8")
         return self.manifest
+
+
+def _paired_copies(directory, *, change_profile=False):
+    pair = CopiedStores(directory)
+    pair.account = config()["account_name"]
+    bridge = MffuBridge(
+        clock=lambda: 1000.0, readback_root=directory, journal_path=pair.normalized,
+        profile_binding_key_provider=lambda: b"k" * 32,
+    )
+    try:
+        for index in range(2):
+            pair.connection = f"pair-attempt-{index}"
+            profile = dict(config(), connection_id=pair.connection)
+            if index and change_profile:
+                profile["size_usd"] = 25000
+            token = bridge.exchange(bridge.pair(profile)["pairing_code"])["bridge_token"]
+            bridge.ingest(token, snapshot())
+            event = account_event(event_id=f"private-event-{index}", order_id=f"order-{index}")
+            assert bridge.ingest_event(token, event)["accepted"] is True
+    finally:
+        bridge.close()
+    return pair
+
+
+def test_paired_receipts_use_exact_normalized_session_across_pair_attempts(tmp_path):
+    pair = _paired_copies(tmp_path)
+    with closing(sqlite3.connect(pair.raw.path)) as db:
+        binding, = db.execute("SELECT DISTINCT profile_binding FROM receipt_profiles").fetchone()
+    session = hashlib.sha256(binding.encode()).hexdigest()
+    report = audit_readback_copies(pair.bind())
+    assert report["status"] == "MATCHED"
+    assert report["counts"]["matched"] == 2
+    assert not report["history_complete"] and not report["execution_authorized"]
+    for private in (binding, session, pair.account, pair.connection, "private-event-0"):
+        assert private not in json.dumps(report)
+
+    # The same event ID in the legacy session must not hide a missing v2 fact.
+    legacy = MffuBridge._account_session({"connection_id": pair.connection, "account_name": pair.account})
+    with closing(sqlite3.connect(pair.normalized)) as db:
+        db.execute("UPDATE mffu_broker_facts SET account_session=? WHERE event_id='private-event-0'",
+                   (hashlib.sha256(legacy.encode()).hexdigest(),))
+        db.commit()
+    report = audit_readback_copies(pair.bind())
+    assert report["status"] == "DISCREPANCIES"
+    assert report["counts"]["observation_without_fact"] == 1
+    assert report["counts"]["matched"] == 1
+
+
+def test_different_paired_profiles_cannot_be_pooled_into_a_single_cohort(tmp_path):
+    pair = _paired_copies(tmp_path, change_profile=True)
+    report = audit_readback_copies(pair.bind())
+    assert report["status"] == "INDETERMINATE"
+    assert report["reason"] == "RECEIPT_PROFILE_AMBIGUOUS"
+    assert report["counts"] is None
+
+
+@pytest.mark.parametrize("mutation", [
+    "DELETE FROM receipt_profiles WHERE event_id='private-event-0'",
+    "DELETE FROM receipt_profiles",
+    "DELETE FROM receipts WHERE event_id='private-event-0'",
+    "UPDATE receipt_profiles SET profile_binding='invalid'",
+    "UPDATE receipt_profiles SET profile_binding=zeroblob(8192)",
+])
+def test_ambiguous_profile_history_never_falls_back_to_legacy(tmp_path, mutation):
+    pair = _paired_copies(tmp_path)
+    with closing(sqlite3.connect(pair.raw.path)) as db:
+        db.execute(mutation)
+        db.commit()
+    report = audit_readback_copies(pair.bind())
+    assert report["status"] == "INDETERMINATE"
+    assert report["counts"] is None
+    assert not report["execution_authorized"]
+
+
+def test_missing_v2_scope_does_not_hide_normalized_history_as_empty_legacy(tmp_path):
+    pair = _paired_copies(tmp_path)
+    with closing(sqlite3.connect(pair.raw.path)) as db:
+        db.execute("DELETE FROM receipt_profiles")
+        db.execute("DELETE FROM receipts")
+        db.commit()
+    report = audit_readback_copies(pair.bind())
+    assert report["status"] == "INDETERMINATE"
+    assert report["reason"] == "RECEIPT_PROFILE_INCOMPLETE"
+
+
+def test_pre_profile_schema_still_reads_legacy_session(tmp_path):
+    pair = CopiedStores(tmp_path)
+    pair.write("legacy")
+    with closing(sqlite3.connect(pair.raw.path)) as db:
+        db.execute("DROP TABLE receipt_profiles")
+        db.commit()
+    assert audit_readback_copies(pair.bind())["status"] == "MATCHED"
 
 
 def test_classifies_each_gap_without_reading_another_account_or_changing_copies(tmp_path):

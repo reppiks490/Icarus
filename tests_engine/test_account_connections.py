@@ -1,11 +1,514 @@
 """Account isolation and policy gates; transports use synthetic responses only."""
 import json
 import os
+from pathlib import Path
 import time
 
 import pytest
 
 from icarus_engine.account_connections import ConnectionManager, evaluate_rules
+
+
+def test_mffu_profile_key_uses_domain_separated_current_user_dpapi_not_env(monkeypatch, tmp_path):
+    import base64
+    import hashlib
+    import hmac
+    manager = ConnectionManager(
+        tmp_path,
+        env={"ICARUS_CONNECTION_STORE_KEY": base64.b64encode(b"e" * 32).decode()},
+    )
+    monkeypatch.setattr(manager, "_windows_dpapi_key", lambda: b"d" * 32)
+    key = manager.mffu_profile_binding_key()
+    assert key == hmac.new(b"d" * 32, b"ICARUS:MFFU:PROFILE_BINDING:V2", hashlib.sha256).digest()
+    assert key != b"e" * 32
+
+
+def test_established_profile_marker_blocks_missing_dpapi_key_recreation(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    import sqlite3
+    manager = ConnectionManager(tmp_path, env={})
+    marker_db = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    with sqlite3.connect(marker_db) as db:
+        db.execute("CREATE TABLE profile_key_state (singleton INTEGER PRIMARY KEY, key_fingerprint TEXT NOT NULL)")
+        db.execute("INSERT INTO profile_key_state VALUES (1, ?)", ("a" * 64,))
+    if os.name == "posix":
+        marker_db.chmod(0o600)
+    key_path = manager.root / "connection-store.key.dpapi"
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    key_path.write_bytes(b"previously-provisioned-protected-blob")
+    key_path.unlink()
+    called = []
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+        manager._windows_dpapi_key()
+    assert called == []
+    assert not key_path.exists()
+
+
+def test_independent_provisioned_marker_blocks_rekey_when_database_is_missing(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    manager = ConnectionManager(tmp_path, env={})
+    marker = manager.root / "connection-store.key.dpapi.provisioned"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("previous-key-was-provisioned\n", encoding="ascii")
+    key_path = manager.root / "connection-store.key.dpapi"
+    called = []
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+        manager._windows_dpapi_key()
+    assert called == []
+    assert not (tmp_path / "mffu-lifecycle-readback.sqlite3").exists()
+    assert not key_path.exists()
+    assert marker.read_text(encoding="ascii") == "previous-key-was-provisioned\n"
+
+
+@pytest.mark.parametrize("table", ["receipts", "receipt_profiles"])
+def test_legacy_readback_history_blocks_rekey_when_all_key_markers_are_missing(monkeypatch, tmp_path, table):
+    from contextlib import nullcontext
+    import sqlite3
+    manager = ConnectionManager(tmp_path, env={})
+    marker_db = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    with sqlite3.connect(marker_db) as db:
+        if table == "receipts":
+            db.execute("CREATE TABLE receipts (scope TEXT, event_id TEXT, payload TEXT, received_at REAL)")
+            db.execute("INSERT INTO receipts VALUES ('scope', 'legacy-event', '{}', 1000)")
+        else:
+            db.execute("CREATE TABLE receipt_profiles (scope TEXT, event_id TEXT, profile_binding TEXT)")
+            db.execute("INSERT INTO receipt_profiles VALUES ('scope', 'legacy-event', 'legacy-v1')")
+    if os.name == "posix":
+        marker_db.chmod(0o600)
+    database_before = marker_db.read_bytes()
+    key_path = manager.root / "connection-store.key.dpapi"
+    markers = manager._dpapi_key_provision_markers()
+    key_path.unlink(missing_ok=True)
+    for marker in markers:
+        marker.unlink(missing_ok=True)
+    called = []
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+        manager._windows_dpapi_key()
+    assert called == []
+    assert not key_path.exists()
+    assert all(not marker.exists() for marker in markers)
+    assert marker_db.read_bytes() == database_before
+
+
+@pytest.mark.parametrize("history", ["command", "broker_fact", "wal_observation"])
+def test_v2_command_history_blocks_rekey_after_all_other_identity_state_is_lost(
+    monkeypatch, tmp_path, history,
+):
+    from contextlib import nullcontext
+    from icarus_engine.mffu_command_journal import MffuCommandJournal
+
+    original = ConnectionManager(tmp_path, env={})
+    key = original.root / "connection-store.key.dpapi"
+    markers = original._dpapi_key_provision_markers()
+    readback = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    for lost in (key, *markers, readback):
+        lost.write_bytes(b"prior-state")
+    path = tmp_path / "audit" / "mffu_bridge.sqlite3"
+    session = "mffu-profile-v2:" + "a" * 64
+    journal = MffuCommandJournal(path)
+    try:
+        if history == "command":
+            journal.create(session, "command-1", {"kind": "fixture"})
+        elif history == "broker_fact":
+            journal.record_broker_fact(
+                session, "event-1", fact_type="ORDER_OUTCOME", instrument="ES",
+                order_id="order-1", order_state="Working",
+            )
+        else:
+            assert journal.record_observation(session, "snapshot", "event-1", {}) == "NEW"
+        assert journal.profile_history_integrity()["legacy_session_history_unattributed"] is False
+        if history != "wal_observation":
+            journal.close()
+        else:
+            assert Path(str(path) + "-wal").stat().st_size > 0
+        before = {p: p.read_bytes() for p in (path, Path(str(path) + "-wal")) if p.exists()}
+        for lost in (key, *markers, readback):
+            lost.unlink()
+        restarted = ConnectionManager(tmp_path, env={})
+        monkeypatch.setattr(restarted, "_windows_key_file_lock", lambda _: nullcontext())
+        monkeypatch.setattr(restarted, "_windows_key_acl", lambda *args, **kwargs: None)
+        monkeypatch.setattr(restarted, "_windows_dpapi_key_locked", lambda _: pytest.fail("rekey attempted"))
+        with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+            restarted._windows_dpapi_key()
+        assert all(not item.exists() for item in (key, *markers, readback))
+        assert all(p.read_bytes() == data for p, data in before.items())
+        if history != "wal_observation":
+            assert not any(Path(str(path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+    finally:
+        journal.close()
+
+
+def test_empty_initialized_command_journal_allows_first_key_with_or_without_open_writer(tmp_path):
+    from icarus_engine.mffu_command_journal import MffuCommandJournal
+
+    manager = ConnectionManager(tmp_path, env={})
+    path = tmp_path / "audit" / "mffu_bridge.sqlite3"
+    journal = MffuCommandJournal(path)
+    try:
+        assert manager._dpapi_key_is_established() is False
+    finally:
+        journal.close()
+    before = path.read_bytes()
+    assert manager._dpapi_key_is_established() is False
+    assert path.read_bytes() == before
+    assert not any(Path(str(path) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+
+
+@pytest.mark.parametrize("suffix", ["-wal", "-shm", "-journal"])
+def test_orphaned_command_sidecar_blocks_key_recreation(monkeypatch, tmp_path, suffix):
+    from contextlib import nullcontext
+
+    manager = ConnectionManager(tmp_path, env={})
+    path = tmp_path / "audit" / "mffu_bridge.sqlite3"
+    path.parent.mkdir(mode=0o700)
+    if os.name == "nt":
+        manager._windows_key_acl(path.parent, set_restrictive=True, allow_admin=True)
+    sidecar = Path(str(path) + suffix)
+    sidecar.write_bytes(b"orphaned-history")
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: pytest.fail("rekey attempted"))
+    with pytest.raises(ValueError, match="orphaned MFFU command journal sidecar"):
+        manager._windows_dpapi_key()
+    assert sidecar.read_bytes() == b"orphaned-history"
+    assert not path.exists()
+    assert not (manager.root / "connection-store.key.dpapi").exists()
+    assert all(not marker.exists() for marker in manager._dpapi_key_provision_markers())
+
+
+def test_parent_level_marker_blocks_rekey_after_key_adjacent_marker_and_db_loss(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+    import sqlite3
+    manager = ConnectionManager(tmp_path, env={})
+    key_path = manager.root / "connection-store.key.dpapi"
+    adjacent = key_path.with_name(key_path.name + ".provisioned")
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    key_path.write_bytes(b"old-protected-key")
+    adjacent.write_bytes(b"old-adjacent-marker")
+    key_path.unlink()
+    adjacent.unlink()
+    db_path = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    db = sqlite3.connect(db_path)
+    try:
+        db.execute("CREATE TABLE receipts (scope TEXT NOT NULL, event_id TEXT NOT NULL, payload TEXT NOT NULL, received_at REAL NOT NULL)")
+        db.commit()
+    finally:
+        db.close()
+    db_path.unlink()
+    parent_marker = tmp_path / ".account_connections.dpapi-provisioned"
+    parent_marker.write_bytes(b"established-store-marker")
+    called = []
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+        manager._windows_dpapi_key()
+    assert called == []
+    assert not key_path.exists()
+    assert not adjacent.exists()
+    assert not db_path.exists()
+    assert parent_marker.read_bytes() == b"established-store-marker"
+
+
+def test_existing_encrypted_credentials_block_missing_dpapi_key_recreation(monkeypatch, tmp_path):
+    import base64
+    from contextlib import nullcontext
+    original = ConnectionManager(
+        tmp_path,
+        env={"ICARUS_CONNECTION_STORE_KEY": base64.b64encode(b"e" * 32).decode()},
+    )
+    body = record()
+    body["credential_refs"] = {}
+    body["credentials"] = {"api_key": "SYNTHETIC_KEY", "secret_key": "SYNTHETIC_SECRET"}
+    original.upsert(body)
+    key_path = original.root / "connection-store.key.dpapi"
+    encrypted_path = original.root / original._records["paper_one"]["secret_ref"]
+    encrypted_before = encrypted_path.read_bytes()
+    restarted = ConnectionManager(tmp_path, env=None)
+    called = []
+    monkeypatch.setattr(restarted, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(restarted, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(restarted, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="established MFFU profile identity key is missing"):
+        restarted._windows_dpapi_key()
+    assert called == []
+    assert not key_path.exists()
+    assert encrypted_path.read_bytes() == encrypted_before
+
+
+def test_protected_dpapi_blob_is_flushed_before_atomic_no_overwrite_publish(monkeypatch, tmp_path):
+    manager = ConnectionManager(tmp_path, env={})
+    target = tmp_path / "connection-store.key.dpapi"
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+
+    def competing_initializer(source, destination):
+        assert Path(source).read_bytes() == b"protected-complete-blob"
+        assert not Path(destination).exists()
+        Path(destination).write_bytes(b"winner-complete-blob")
+        raise FileExistsError("another initializer published first")
+
+    monkeypatch.setattr("icarus_engine.account_connections.os.rename", competing_initializer)
+    result = manager._publish_windows_dpapi_blob(target, b"protected-complete-blob")
+    assert result == b"winner-complete-blob"
+    assert target.read_bytes() == b"winner-complete-blob"
+    assert list(tmp_path.glob("connection-store.key.dpapi.*.tmp")) == []
+
+
+def test_provisioned_marker_binds_the_exact_protected_key_blob(monkeypatch, tmp_path):
+    import hashlib
+    manager = ConnectionManager(tmp_path, env={})
+    key_path = manager.root / "connection-store.key.dpapi"
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    manager._ensure_dpapi_key_provisioned(key_path, b"protected-key-one")
+    marker = key_path.with_name(key_path.name + ".provisioned")
+    root_id = hashlib.sha256(os.path.normcase(str(manager.root.absolute())).encode("utf-8")).hexdigest()
+    expected = "v1:" + root_id + ":" + hashlib.sha256(b"protected-key-one").hexdigest() + "\n"
+    assert marker.read_text(encoding="ascii") == expected
+    assert (tmp_path / ".account_connections.dpapi-provisioned").read_text(encoding="ascii") == expected
+    with pytest.raises(ValueError, match="does not match its provisioned marker"):
+        manager._ensure_dpapi_key_provisioned(key_path, b"protected-key-two")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows file ACL verification")
+def test_dpapi_key_acl_restricts_existing_and_new_files(tmp_path):
+    from icarus_engine.account_connections import ConnectionManager
+    import subprocess
+    path = tmp_path / "key.dpapi"
+    path.write_bytes(b"fixture")
+    manager = ConnectionManager(tmp_path, env={})
+    manager._windows_key_acl(path, set_restrictive=True)
+    manager._windows_key_acl(path)
+    changed = subprocess.run(["icacls.exe", str(path), "/grant", "*S-1-1-0:(R)"], capture_output=True)
+    assert changed.returncode == 0
+    with pytest.raises(ValueError, match="grants access beyond"):
+        manager._windows_key_acl(path)
+    store_root = tmp_path / ".account_connections"
+    store_root.mkdir(exist_ok=True)
+    manager._windows_key_acl(store_root, set_restrictive=True, allow_admin=True)
+    manager._windows_key_acl(store_root, allow_admin=True)
+    changed = subprocess.run(["icacls.exe", str(store_root), "/grant", "*S-1-1-0:(R)"], capture_output=True)
+    assert changed.returncode == 0
+    with pytest.raises(ValueError, match="grants access beyond"):
+        manager._windows_key_acl(store_root, allow_admin=True)
+
+
+def test_windows_key_sddl_validator_rejects_unsupported_allow_ace_forms():
+    owner = "S-1-5-21-111-222-333-1001"
+    valid = f"O:{owner}D:P(A;;FA;;;{owner})(A;;FA;;;SY)"
+    ConnectionManager._validate_windows_key_sddl(owner, valid)
+    inherited_base = (
+        f"O:{owner}D:(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)"
+        f"(A;OICIID;FA;;;{owner})"
+    )
+    ConnectionManager._validate_windows_key_sddl(owner, inherited_base, allow_admin=True)
+    untrusted_inherited_base = inherited_base.replace(
+        f"(A;OICIID;FA;;;{owner})", "(A;OICIID;FA;;;S-1-1-0)"
+    )
+    with pytest.raises(ValueError, match="grants access beyond"):
+        ConnectionManager._validate_windows_key_sddl(owner, untrusted_inherited_base, allow_admin=True)
+    with pytest.raises(ValueError, match="unsupported ACE"):
+        ConnectionManager._validate_windows_key_sddl(
+            owner, f"O:{owner}D:P(A;;FA;;;{owner})(D;;FA;;;S-1-1-0)"
+        )
+    for unsupported in (
+        f"O:{owner}D:P(XA;;FA;;;{owner};(@User.member_of('S-1-1-0'))) ",
+        f"O:{owner}D:P(OA;;FA;;;{owner};{{00112233-4455-6677-8899-AABBCCDDEEFF}})",
+    ):
+        with pytest.raises(ValueError, match="unsupported ACE"):
+            ConnectionManager._validate_windows_key_sddl(owner, unsupported)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows reparse-point validation")
+def test_dpapi_key_acl_rejects_file_reparse_points(tmp_path):
+    target = tmp_path / "target.dpapi"
+    target.write_bytes(b"fixture")
+    link = tmp_path / "link.dpapi"
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"file symlink creation is unavailable: {type(exc).__name__}")
+    with pytest.raises(ValueError, match="reparse point"):
+        ConnectionManager._windows_key_acl(link)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows readback database reparse validation")
+@pytest.mark.parametrize("location", ["database", "wal"])
+@pytest.mark.parametrize("target_exists", [False, True])
+def test_profile_key_establishment_rejects_database_reparse_without_bootstrap(
+    monkeypatch, tmp_path, location, target_exists
+):
+    import sqlite3
+    from contextlib import nullcontext
+
+    manager = ConnectionManager(tmp_path, env=None)
+    database = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    if location == "wal":
+        with sqlite3.connect(database) as db:
+            db.execute("CREATE TABLE receipts (scope TEXT, event_id TEXT, payload TEXT, received_at REAL)")
+            db.execute("INSERT INTO receipts VALUES ('scope', 'legacy-event', '{}', 1000)")
+        db.close()
+        manager._windows_key_acl(database, set_restrictive=True)
+    target_root = tmp_path.parent / f"{tmp_path.name}-outside-{location}-{int(target_exists)}"
+    target_root.mkdir()
+    target = target_root / "sentinel"
+    sentinel = b"preserve-readback-sentinel-bytes"
+    if target_exists:
+        target.write_bytes(sentinel)
+    link = database if location == "database" else Path(str(database) + "-wal")
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        target.unlink(missing_ok=True)
+        target_root.rmdir()
+        pytest.skip(f"file symlink creation is unavailable: {type(exc).__name__}")
+
+    try:
+        monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+        key_path = manager.root / "connection-store.key.dpapi"
+        with pytest.raises(ValueError, match="reparse point"):
+            manager._windows_dpapi_key()
+        assert not key_path.exists()
+        assert all(not marker.exists() for marker in manager._dpapi_key_provision_markers())
+        if target_exists:
+            assert target.read_bytes() == sentinel
+        else:
+            assert not target.exists()
+    finally:
+        link.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        target_root.rmdir()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows directory junction validation")
+def test_dpapi_key_acl_rejects_reparse_point_in_ancestor_directory(tmp_path):
+    import subprocess
+    real_root = tmp_path / "real-root"
+    real_root.mkdir()
+    (real_root / "key.dpapi").write_bytes(b"fixture")
+    junction = tmp_path / "junction-root"
+    result = subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(real_root)],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        pytest.skip("Windows directory junction creation is unavailable")
+    with pytest.raises(ValueError, match="reparse point"):
+        ConnectionManager._windows_key_acl(junction / "key.dpapi")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows account-store ancestor reparse validation")
+def test_account_store_does_not_create_under_junction_target(tmp_path):
+    import subprocess
+    real_root = tmp_path.parent / f"{tmp_path.name}-outside-store-target"
+    real_root.mkdir()
+    junction = tmp_path / "store-base-junction"
+    result = subprocess.run(
+        ["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(real_root)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        real_root.rmdir()
+        pytest.skip("Windows directory junction creation is unavailable")
+    try:
+        with pytest.raises(ValueError, match="reparse point"):
+            ConnectionManager(junction, env=None)
+        assert not (real_root / ".account_connections").exists()
+        assert list(real_root.iterdir()) == []
+    finally:
+        junction.rmdir()
+        real_root.rmdir()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows current-user DPAPI")
+def test_current_user_dpapi_key_survives_manager_restart(tmp_path):
+    import hashlib
+    first = ConnectionManager(tmp_path, env=None)._windows_dpapi_key()
+    restarted = ConnectionManager(tmp_path, env=None)._windows_dpapi_key()
+    assert len(first) == 32
+    assert restarted == first
+    assert hashlib.sha256(first).digest() == hashlib.sha256(restarted).digest()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows current-user DPAPI multiprocess lock")
+def test_multiprocess_first_use_publishes_one_dpapi_key_without_partial_reads(tmp_path):
+    import subprocess
+    import sys
+    script = r'''
+import hashlib, os, sys, time
+from pathlib import Path
+root = Path(sys.argv[1])
+(root / ("ready-" + str(os.getpid()))).touch()
+deadline = time.monotonic() + 10
+while len(list(root.glob("ready-*"))) < 2 and time.monotonic() < deadline:
+    time.sleep(0.01)
+from icarus_engine.account_connections import ConnectionManager
+print(hashlib.sha256(ConnectionManager(sys.argv[1],env=None)._windows_dpapi_key()).hexdigest())
+'''
+    workers = [
+        subprocess.Popen([sys.executable, "-c", script, str(tmp_path)],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(2)
+    ]
+    results = [worker.communicate(timeout=30) + (worker.returncode,) for worker in workers]
+    assert all(code == 0 for _, _, code in results), [stderr for _, stderr, _ in results]
+    fingerprints = [stdout.strip() for stdout, _, _ in results]
+    assert len(set(fingerprints)) == 1
+    assert len(fingerprints[0]) == 64
+    manager = ConnectionManager(tmp_path, env=None)
+    manager._windows_key_acl(manager.root, allow_admin=True)
+    manager._windows_key_acl(manager.root / "connection-store.key.dpapi")
+
+
+def test_first_use_mkdir_race_revalidates_the_winning_account_store(tmp_path, monkeypatch):
+    manager_root = tmp_path / ".account_connections"
+    original_mkdir = Path.mkdir
+    raced = False
+
+    def competing_mkdir(path, *args, **kwargs):
+        nonlocal raced
+        if path == manager_root and not raced:
+            raced = True
+            original_mkdir(path, *args, **kwargs)
+            raise FileExistsError("simulated simultaneous first-use winner")
+        return original_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", competing_mkdir)
+    manager = ConnectionManager(tmp_path, env={})
+    assert raced
+    assert manager.root.is_dir()
+    assert not manager.root.is_symlink()
+    assert manager.snapshot()["connections"] == []
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX mode bits on a competing mkdir")
+def test_first_use_mkdir_race_rejects_permissive_winning_directory(tmp_path, monkeypatch):
+    manager_root = tmp_path / ".account_connections"
+    original_mkdir = Path.mkdir
+    raced = False
+
+    def competing_mkdir(path, *args, **kwargs):
+        nonlocal raced
+        if path == manager_root and not raced:
+            raced = True
+            original_mkdir(path, *args, **kwargs)
+            path.chmod(0o755)
+            raise FileExistsError("simulated permissive simultaneous first-use winner")
+        return original_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", competing_mkdir)
+    with pytest.raises(ValueError, match="not private"):
+        ConnectionManager(tmp_path, env={})
+    assert raced
 
 
 def test_nested_private_store_corruption_never_enters_public_account_status(tmp_path):
@@ -541,3 +1044,99 @@ def test_projectx_rejected_cached_session_is_evicted_before_retry(tmp_path):
     reject[0] = False
     assert manager.connect('topstep_one')['status'] == 'CONNECTED_READ_ONLY'
     assert sum(url.endswith('loginKey') for url in calls) == 2
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX account-store ownership validation")
+def test_existing_account_store_must_be_owned_by_current_user(tmp_path, monkeypatch):
+    root = tmp_path / ".account_connections"
+    root.mkdir(mode=0o700)
+    original_stat = Path.stat
+
+    def wrong_store_owner(path, *args, **kwargs):
+        info = original_stat(path, *args, **kwargs)
+        if path != root:
+            return info
+        fields = list(info)
+        fields[4] = info.st_uid + 1
+        return os.stat_result(fields)
+
+    monkeypatch.setattr(Path, "stat", wrong_store_owner)
+    with pytest.raises(ValueError, match="account store directory is not private"):
+        ConnectionManager(tmp_path, env={})
+
+
+@pytest.mark.parametrize("kind", ["regular", "dangling"])
+def test_orphaned_readback_sidecar_blocks_key_recreation(monkeypatch, tmp_path, kind):
+    from contextlib import nullcontext
+
+    manager = ConnectionManager(tmp_path, env={})
+    database = tmp_path / "mffu-lifecycle-readback.sqlite3"
+    sidecar = Path(str(database) + "-wal")
+    outside = tmp_path.parent / f"{tmp_path.name}-orphan-target"
+    sentinel = b"preserve-orphan-sidecar"
+    if kind == "regular":
+        sidecar.write_bytes(sentinel)
+        sidecar.chmod(0o600)
+    else:
+        try:
+            sidecar.symlink_to(outside)
+        except OSError as exc:
+            pytest.skip(f"dangling symlink creation is unavailable: {type(exc).__name__}")
+
+    key_path = manager.root / "connection-store.key.dpapi"
+    markers = manager._dpapi_key_provision_markers()
+    called = []
+    monkeypatch.setattr(manager, "_windows_key_file_lock", lambda _: nullcontext())
+    monkeypatch.setattr(manager, "_windows_key_acl", lambda *args, **kwargs: None)
+    monkeypatch.setattr(manager, "_windows_dpapi_key_locked", lambda _: called.append(True))
+    with pytest.raises(ValueError, match="orphaned"):
+        manager._windows_dpapi_key()
+    assert called == []
+    assert not key_path.exists()
+    assert all(not marker.exists() for marker in markers)
+    if kind == "regular":
+        assert sidecar.read_bytes() == sentinel
+    else:
+        assert sidecar.is_symlink()
+        assert not outside.exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX account-store base-path validation")
+def test_posix_account_store_rejects_symlinked_base_before_redirected_creation(tmp_path):
+    target = tmp_path / "outside-account-store-target"
+    target.mkdir()
+    base = tmp_path / "account-base-link"
+    try:
+        base.symlink_to(target, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlink creation is unavailable: {type(exc).__name__}")
+    with pytest.raises(ValueError, match="reparse path"):
+        ConnectionManager(base, env={})
+    assert list(target.iterdir()) == []
+    assert not (target / ".account_connections").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX account-store parent permissions")
+def test_posix_account_store_rejects_group_world_writable_parent_before_creation(tmp_path):
+    parent = tmp_path / "unsafe-store-parent"
+    base = parent / "base"
+    parent.mkdir(mode=0o700)
+    base.mkdir(mode=0o700)
+    parent.chmod(0o777)
+    try:
+        with pytest.raises(ValueError, match="parent is writable"):
+            ConnectionManager(base, env={})
+        assert not (base / ".account_connections").exists()
+    finally:
+        parent.chmod(0o700)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX account-store parent ownership")
+def test_posix_account_store_rejects_wrong_owner_base_before_store_creation(tmp_path, monkeypatch):
+    base = tmp_path / "wrong-owner-account-base"
+    base.mkdir(mode=0o700)
+    owner = base.stat().st_uid
+    monkeypatch.setattr(os, "geteuid", lambda: owner + 1)
+    with pytest.raises(ValueError, match="base directory is not privately owned"):
+        ConnectionManager(base, env={})
+    assert not (base / ".account_connections").exists()

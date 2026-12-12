@@ -310,7 +310,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         from .mffu_readback_journal import ReadbackStorageError
         mffu_bridge = MffuBridge(
             journal_path=os.path.join(port.base_dir or os.getcwd(), "audit", "mffu_bridge.sqlite3"),
-            readback_root=port.base_dir or os.getcwd()
+            readback_root=port.base_dir or os.getcwd(),
+            profile_binding_key_provider=(None if account_connections is None else account_connections.mffu_profile_binding_key),
+            profile_binding_endpoint=f"http://127.0.0.1:{http_port}",
         )
     except sqlite3.Error as exc:
         mffu_bridge = None
@@ -2587,6 +2589,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
                 try:
                     return self._json(200, mffu_bridge.pair(body))
+                except ReadbackStorageError:
+                    return self._json(503, {"detail": "MFFU profile identity key state unavailable", "execution_authorized": False})
                 except (ValueError, TypeError):
                     return self._json(400, {"detail": "MFFU pair configuration requires the exact program, stage, size, variant and account-owner attestation", "execution_authorized": False})
             if p.path == "/admin/account-connections" or p.path.startswith("/admin/account-connections/"):
@@ -3745,6 +3749,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 super().server_close()
 
     srv = ResearchHTTPServer(("127.0.0.1", http_port), H)
+    if mffu_bridge is not None:
+        mffu_bridge._profile_binding_endpoint = f"http://127.0.0.1:{srv.server_port}"
     srv.shared_dashboard = shared_dashboard
     srv.access_registry = access_registry
     srv.command_centers = command_centers

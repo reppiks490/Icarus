@@ -11,14 +11,28 @@ import math
 import re
 import os
 import sqlite3
+import stat
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from datetime import datetime, timezone
+
+from .account_connections import ConnectionManager
+from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 
 
 class MffuCommandJournal:
     """SQLite-backed command receipts scoped to one account session."""
 
+    _PROFILE_HISTORY_META_KEY = "mffu_profile_v2_history_quarantine_v1"
+    _PROFILE_HISTORY_CLEAR = "NO_PREEXISTING_SESSION_HISTORY_AT_PROFILE_V2_CUTOVER"
+    _PROFILE_HISTORY_QUARANTINED = "UNATTRIBUTED_LEGACY_HISTORY"
+    _SESSION_HISTORY_TABLES = (
+        "mffu_commands", "mffu_command_transitions", "mffu_observations",
+        "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
+        "mffu_broker_facts", "mffu_execution_projection", "mffu_operation_observations",
+        "mffu_strategy_execution_events", "mffu_strategy_positions",
+    )
     _ALLOWED = {
         "CREATED": {"DELIVERED", "REJECTED"},
         "DELIVERED": {"PREPARED", "REJECTED"},
@@ -29,6 +43,42 @@ class MffuCommandJournal:
         "REJECTED": set(),
     }
 
+    @staticmethod
+    def _validate_parent(parent: Path) -> None:
+        """Check existing storage without creating it, including during key recovery."""
+        if os.name == "nt":
+            ConnectionManager._windows_key_acl(parent, allow_admin=True)
+            if not parent.is_dir():
+                raise ValueError("MFFU command journal parent is not a directory")
+        else:
+            ConnectionManager._validate_posix_account_base(parent)
+            if parent.lstat().st_mode & 0o077:
+                raise ValueError("MFFU command journal parent is not private")
+
+    @staticmethod
+    def _sidecars(path: Path) -> tuple[Path, ...]:
+        return tuple(Path(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal"))
+
+    @classmethod
+    def _validate_storage(cls, path: Path, *, new_sidecars=()) -> None:
+        """Validate before SQLite can follow a link or recover a hot journal."""
+        cls._validate_parent(path.parent)
+        for candidate in (path, *cls._sidecars(path)):
+            try:
+                info = candidate.lstat()
+            except FileNotFoundError:
+                if candidate == path:
+                    raise
+                continue
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("MFFU command journal requires regular files with a single link")
+            if os.name == "nt":
+                ConnectionManager._windows_key_acl(candidate, set_restrictive=candidate in new_sidecars)
+            # Reopening and closing a file here could release another SQLite
+            # connection's POSIX locks. lstat checks ownership without doing so.
+            elif info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise ValueError("MFFU command journal file is not private")
+
     def __init__(self, path: str | Path, *, max_records: int = 100_000):
         self.path = str(path)
         if self.path == ":memory:":
@@ -36,13 +86,62 @@ class MffuCommandJournal:
         if type(max_records) is not int or max_records < 1:
             raise ValueError("max_records must be a positive integer")
         self.max_records = max_records
-        parent = os.path.dirname(os.path.abspath(self.path))
-        os.makedirs(parent, exist_ok=True)
+        database = Path(self.path).absolute()
+        parent = database.parent
+        if os.name == "nt":
+            if not os.path.lexists(parent):
+                existing = next((p for p in parent.parents if os.path.lexists(p)), None)
+                if existing is None:
+                    raise ValueError("MFFU command journal parent is unavailable")
+                ConnectionManager._windows_key_acl(existing, allow_admin=True)
+                try:
+                    parent.mkdir(mode=0o700, parents=True)
+                except FileExistsError:
+                    pass  # Validate the other creator's directory below.
+                else:
+                    ConnectionManager._windows_key_acl(parent, set_restrictive=True)
+        else:
+            ConnectionManager._validate_posix_account_base(parent, create_missing=True)
+        self._validate_parent(parent)
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        lock = (ConnectionManager._windows_key_file_lock(Path(str(database) + ".secure.lock"))
+                if os.name == "nt" else nullcontext())
+        with lock:
+            sidecars = self._sidecars(database)
+            missing = {p for p in sidecars if not os.path.lexists(p)}
+            if not os.path.lexists(database):
+                if len(missing) != len(sidecars):
+                    raise ValueError("MFFU command journal has orphaned sidecars")
+                if os.name == "nt":
+                    fd = os.open(database, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    os.close(fd)
+                    ConnectionManager._windows_key_acl(database, set_restrictive=True)
+                else:
+                    try:
+                        ReadbackJournal._create_posix_database(database)
+                    except ReadbackStorageError as exc:
+                        raise ValueError("MFFU command journal cannot be created safely") from exc
+            self._validate_storage(database)
+            self._db = sqlite3.connect(database.as_uri() + "?mode=rw", uri=True,
+                                       isolation_level=None, check_same_thread=False)
+            try:
+                self._db.row_factory = sqlite3.Row
+                if self._db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+                    raise ValueError("MFFU command journal requires WAL storage")
+                self._db.execute("PRAGMA synchronous=FULL")
+                # Materialize WAL and shared memory without committing any data.
+                # They remain open for this connection's lifetime.
+                self._db.execute("BEGIN IMMEDIATE")
+                if not all(os.path.lexists(p) for p in sidecars[:2]):
+                    raise ValueError("MFFU command journal WAL storage is unavailable")
+                self._validate_storage(database, new_sidecars=missing)
+                self._db.execute("ROLLBACK")
+                self._initialize_schema()
+            except Exception:
+                self._db.close()
+                raise
+
+    def _initialize_schema(self):
         self._db.executescript("""
             CREATE TABLE IF NOT EXISTS mffu_commands (
                 account_session TEXT NOT NULL,
@@ -178,29 +277,92 @@ class MffuCommandJournal:
                 ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.name_tag'));
         """)
         self._hash_legacy_session_keys()
+        self._initialize_profile_history_quarantine()
         # Do not infer a process restart from opening the database: another live
         # process may own an ATTEMPTED row. ATTEMPTED is already non-replayable;
         # owner-backed reconciliation can later resolve it to OBSERVED/REJECTED.
 
-    @staticmethod
-    def _account_key(account_session: str) -> str:
+    def _account_key(self, account_session: str, *, write: bool = False) -> str:
         raw = MffuCommandJournal._label(account_session, "account session")
+        if write and not re.fullmatch(r"mffu-profile-v2:[0-9a-f]{64}", raw):
+            self._quarantine_profile_history()
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _initialize_profile_history_quarantine(self):
+        """Persist whether pre-v2 session rows cannot be mapped to stable profiles."""
+        with self._lock:
+            marker = self._db.execute(
+                "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+            ).fetchone()
+            if marker is not None:
+                return
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                marker = self._db.execute(
+                    "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+                ).fetchone()
+                if marker is None:
+                    has_history = any(
+                        self._db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                        for table in self._SESSION_HISTORY_TABLES
+                    )
+                    value = self._PROFILE_HISTORY_QUARANTINED if has_history else self._PROFILE_HISTORY_CLEAR
+                    self._db.execute(
+                        "INSERT INTO mffu_meta(key,value) VALUES (?,?)",
+                        (self._PROFILE_HISTORY_META_KEY, value),
+                    )
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def _quarantine_profile_history(self):
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO mffu_meta(key,value) VALUES (?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (self._PROFILE_HISTORY_META_KEY, self._PROFILE_HISTORY_QUARANTINED),
+            )
+
+    def profile_history_integrity(self) -> dict:
+        """Return only the durable attribution state, never opaque session keys."""
+        with self._lock:
+            marker = self._db.execute(
+                "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+            ).fetchone()
+        value = marker[0] if marker is not None else None
+        if value == self._PROFILE_HISTORY_CLEAR:
+            return {
+                "status": value,
+                "legacy_session_history_unattributed": False,
+                "history_complete": False,
+                "baseline_reconciled": False,
+                "execution_authorized": False,
+            }
+        if value == self._PROFILE_HISTORY_QUARANTINED:
+            return {
+                "status": value,
+                "legacy_session_history_unattributed": True,
+                "history_complete": False,
+                "baseline_reconciled": False,
+                "execution_authorized": False,
+            }
+        return {
+            "status": "PROFILE_HISTORY_STATE_UNAVAILABLE",
+            "legacy_session_history_unattributed": True,
+            "history_complete": False,
+            "baseline_reconciled": False,
+            "execution_authorized": False,
+        }
 
     def _hash_legacy_session_keys(self):
         """Migrate pre-v1 raw account session labels to opaque hashes once."""
         marker = self._db.execute("SELECT value FROM mffu_meta WHERE key='account_session_hash_v1'").fetchone()
         if marker:
             return
-        tables = (
-            "mffu_commands", "mffu_command_transitions", "mffu_observations",
-            "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
-            "mffu_broker_facts", "mffu_execution_projection", "mffu_operation_observations",
-            "mffu_strategy_execution_events", "mffu_strategy_positions",
-        )
         self._db.execute("BEGIN IMMEDIATE")
         try:
-            for table in tables:
+            for table in self._SESSION_HISTORY_TABLES:
                 rows = self._db.execute(f"SELECT DISTINCT account_session FROM {table}").fetchall()
                 for row in rows:
                     raw = row[0]
@@ -246,7 +408,7 @@ class MffuCommandJournal:
 
     def create(self, account_session: str, command_id: str, payload: dict) -> dict:
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if not isinstance(payload, dict):
             raise ValueError("command payload must be an object")
@@ -301,7 +463,7 @@ class MffuCommandJournal:
 
     def transition(self, account_session: str, command_id: str, state: str, detail: str | None = None) -> dict:
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if state not in self._ALLOWED:
             raise ValueError("invalid command state")
@@ -347,7 +509,7 @@ class MffuCommandJournal:
     def claim_created(self, account_session: str, *, limit: int = 16) -> list[dict]:
         """Claim newly created commands once; a lost response requires manual reconciliation."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         if type(limit) is not int or not 1 <= limit <= 16:
             raise ValueError("command claim limit must be between 1 and 16")
         with self._lock:
@@ -458,7 +620,7 @@ class MffuCommandJournal:
         current account risk checks remain the caller's responsibility.
         """
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         if type(limit) is not int or not 1 <= limit <= 16:
             raise ValueError("command dispatch limit must be between 1 and 16")
         selection = None
@@ -529,7 +691,7 @@ class MffuCommandJournal:
     def mark_attempted(self, account_session: str, command_id: str) -> dict:
         """Persist the no-retry boundary immediately before the broker submit call."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
@@ -578,7 +740,7 @@ class MffuCommandJournal:
 
     def record_observation(self, account_session: str, kind: str, external_id: str, payload: dict) -> str:
         """Persist an idempotent readback receipt; return NEW, DUPLICATE, or CONFLICT."""
-        account_session = self._account_key(account_session)
+        account_session = self._account_key(account_session, write=True)
         kind = self._label(kind, "observation kind")
         external_id = self._label(external_id, "external id")
         payload_sha256 = self._observation_digest(payload)
@@ -621,7 +783,7 @@ class MffuCommandJournal:
 
     def record_dispatch_result(self, account_session: str, event_id: str, result: dict) -> dict:
         """Record local invocation provenance; CALL_RETURNED never proves completion."""
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         event_id = self._label(event_id, "dispatch event id", 128)
         expected = {"command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
                     "dispatch_started_at_utc", "observed_at_utc"}
@@ -749,7 +911,7 @@ class MffuCommandJournal:
         The dispatch ID links a sample to one exact invocation even after restart.
         No ordinary order callback, local API return or missing order resolves a command.
         """
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         required = {"command_id", "dispatch_event_id", "operation", "instrument", "observed_at_utc",
                     "target_order_ids", "target_order_state", "quantity", "limit_price", "stop_price",
                     "open_order_count", "position_count"}
@@ -848,7 +1010,7 @@ class MffuCommandJournal:
     def record_route_intent(self, account_session: str, command_id: str, normalized_intent: dict) -> str:
         """Persist the immutable exact Simulation source intent without its raw session."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if not isinstance(normalized_intent, dict):
             raise ValueError("route intent must be an object")
@@ -984,7 +1146,7 @@ class MffuCommandJournal:
                         bar_ts: int | None, source: str, asset: str, method: str,
                         side: str | None = None, quantity: int | None = None,
                         command_id: str | None = None, name_tag: str | None = None) -> dict:
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         proposal_id = self._label(proposal_id, "proposal id")
         source = self._label(source, "proposal source")
         asset = self._label(asset, "proposal asset").upper()
@@ -1260,7 +1422,7 @@ class MffuCommandJournal:
         Order IDs are retained only as account-scoped observations. Event and execution
         identity are always scoped by the hashed account session; no order ID is a key.
         """
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         event_id = self._label(event_id, "event id")
         fact_type = self._label(fact_type, "fact type").upper()
         if fact_type not in {"ORDER_OUTCOME", "EXECUTION"}:
@@ -1462,7 +1624,7 @@ class MffuCommandJournal:
         verified NinjaTrader provider contract. This projection is event evidence,
         not a complete account baseline or a dollar P&L ledger.
         """
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         event_id = self._label(event_id, "event id")
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")

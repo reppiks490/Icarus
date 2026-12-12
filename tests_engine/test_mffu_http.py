@@ -1,11 +1,14 @@
 """Actual loopback HTTP server; synthetic accounts only, no broker network."""
 import json
+import os
 import sqlite3
 from http.client import HTTPConnection
 from pathlib import Path
 
 from tests_engine.test_workspace_api import workspace_http  # noqa: F401
 from tests_engine.test_mffu_ninjatrader_bridge import config, snapshot, account_event
+from icarus_engine.account_connections import ConnectionManager
+import pytest
 
 PAIR="/admin/mffu-bridge/pair"
 EXCHANGE="/api/mffu-bridge/pair"
@@ -13,6 +16,11 @@ SNAPSHOT="/api/mffu-bridge/snapshot"
 EVENT="/api/mffu-bridge/event"
 STATUS="/api/mffu-bridge"
 COMMANDS="/api/mffu-bridge/commands"
+
+
+@pytest.fixture(autouse=True)
+def fixture_profile_binding_key(monkeypatch):
+    monkeypatch.setattr(ConnectionManager, "mffu_profile_binding_key", lambda self: b"h" * 32)
 
 def connect(request):
     code, pair, _=request(PAIR,body=config())
@@ -63,14 +71,35 @@ def test_durable_http_receipts_and_conflicting_replays(workspace_http):
     assert request(STATUS)[1]["account"] is None
     blocked(request,token)
 
-def test_storage_failure_returns_503_without_acknowledgement(workspace_http):
+def test_storage_failure_returns_503_without_acknowledgement(workspace_http, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackJournal, ReadbackStorageError
     _,parent,request=workspace_http
     token=connect(request)
-    (Path(parent.base_dir)/"mffu-lifecycle-readback.sqlite3").mkdir()
+    def fail_record(self, *args, **kwargs):
+        raise ReadbackStorageError("private lifecycle receipt storage unavailable")
+    monkeypatch.setattr(ReadbackJournal, "record", fail_record)
     code, payload, _=request(EVENT,body=account_event(),token=token)
     assert code==503 and not payload["execution_authorized"]
-    assert request(STATUS)[1]["account"] is None
+    assert request(STATUS)[1]["account"] is not None
     blocked(request,token)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows readback security boundary")
+def test_internal_readback_acl_failure_returns_503_without_clearing_session(workspace_http, monkeypatch):
+    _, _, request = workspace_http
+    token = connect(request)
+
+    def deny_security_path(*args, **kwargs):
+        raise ValueError("Windows user key ACL is not protected from inheritance")
+
+    monkeypatch.setattr(ConnectionManager, "_windows_key_acl", staticmethod(deny_security_path))
+    code, payload, _ = request(EVENT, body=account_event(), token=token)
+    assert code == 503
+    assert payload["execution_authorized"] is False
+    assert request(STATUS)[1]["account"] is not None
+    blocked(request, token)
+    assert request(PAIR, body=config())[0] == 503
+
 
 def test_malformed_authenticated_callback_invalidates_but_bad_token_cannot(workspace_http):
     server,_,request=workspace_http
@@ -102,6 +131,29 @@ def test_http_pair_supersedes_token_and_rejects_queries(workspace_http):
     blocked(request,new)
 
 
+def test_key_rotation_between_pair_and_exchange_returns_unavailable_without_token(workspace_http):
+    server, _, request = workspace_http
+    code, pair, _ = request(PAIR, body=config())
+    assert code == 200
+    server.mffu_bridge._profile_binding_key_provider = lambda: b"r" * 32
+    status, payload, _ = request(EXCHANGE, body={"pairing_code": pair["pairing_code"]}, token=None)
+    assert status == 503
+    assert payload["execution_authorized"] is False
+    assert server.mffu_bridge._tokens == {}
+    assert list(server.mffu_bridge._commands) == []
+
+
+def test_missing_profile_identity_store_is_retryable_pair_unavailable(workspace_http):
+    server, _, request = workspace_http
+    server.mffu_bridge._profile_binding_key_provider = None
+    status, payload, _ = request(PAIR, body=config())
+    assert status == 503
+    assert payload["execution_authorized"] is False
+    assert "pairing_code" not in payload
+    assert server.mffu_bridge._tokens == {}
+    assert list(server.mffu_bridge._commands) == []
+
+
 def test_process_restart_after_lost_acknowledgment_preserves_receipt_not_authority(tmp_path):
     """Kill the isolated HTTP process after commit; resend with a freshly paired token."""
     from contextlib import closing, contextmanager
@@ -119,6 +171,8 @@ from tests_engine.test_workspace_api import _NoNetwork, _seed
 from icarus_engine.runtime import Journal, Portfolio
 from icarus_engine.assets import REGISTRY
 from icarus_engine.server import serve
+from icarus_engine.account_connections import ConnectionManager
+ConnectionManager.mffu_profile_binding_key=lambda self: b"h"*32
 from icarus_engine import paper_workspaces
 paper_workspaces._PROFILE_DEFAULTS=tuple({**p,"assets":["NQ"]} for p in paper_workspaces._PROFILE_DEFAULTS)
 root=Path(sys.argv[1])

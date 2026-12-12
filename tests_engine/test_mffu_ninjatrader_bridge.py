@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -8,7 +9,12 @@ import sys
 
 import pytest
 
-from icarus_engine.mffu_ninjatrader_bridge import MffuBridge
+from icarus_engine.mffu_ninjatrader_bridge import MffuBridge as _MffuBridge
+
+
+def MffuBridge(*args, **kwargs):
+    kwargs.setdefault("profile_binding_key_provider", lambda: b"k" * 32)
+    return _MffuBridge(*args, **kwargs)
 
 
 def config():
@@ -118,10 +124,10 @@ def test_exchange_readback_binding_is_stable_opaque_and_profile_scoped():
     _, different_account = exchange(dict(config(), account_name="Sim202"))
 
     assert set(first) == {"bridge_token", "expires_in_seconds", "readback_binding_id"}
-    assert first["readback_binding_id"].startswith("mffu-readback-v1:")
+    assert first["readback_binding_id"].startswith("mffu-readback-v2:")
     assert len(first["readback_binding_id"].split(":", 1)[1]) == 64
     assert first["readback_binding_id"] == same_profile["readback_binding_id"]
-    assert first["readback_binding_id"] != different_connection["readback_binding_id"]
+    assert first["readback_binding_id"] == different_connection["readback_binding_id"]
     assert first["readback_binding_id"] != different_account["readback_binding_id"]
     serialized = json.dumps(first)
     assert first_code not in serialized
@@ -129,6 +135,165 @@ def test_exchange_readback_binding_is_stable_opaque_and_profile_scoped():
     assert "Sim101" not in serialized
     assert "account_session" not in serialized
     assert "pairing_code" not in serialized
+
+
+def test_readback_binding_changes_for_each_resolver_approved_profile_dimension():
+    base = dict(config(), program="Rapid EOD", stage="Evaluation", size_usd=25000,
+                variant="Default: no Daily Loss Limit")
+
+    def binding(profile, *, endpoint="http://127.0.0.1:8791"):
+        bridge = MffuBridge(clock=lambda: 1000.0, profile_binding_endpoint=endpoint)
+        paired = bridge.pair(profile)
+        return bridge.exchange(paired["pairing_code"])["readback_binding_id"]
+
+    original = binding(base)
+    variants = [
+        dict(base, account_name="Sim202"),
+        dict(base, program="Rapid", variant="Rapid 50K new purchase on/after 2026-12-08: default no DLL (4 mini / 40 micro Evaluation cap)", size_usd=50000),
+        dict(base, stage="Sim Funded"),
+        dict(base, size_usd=50000, variant="Default: no Daily Loss Limit"),
+        dict(base, variant="Daily Loss Limit add-on: exact agreement required"),
+    ]
+    assert all(binding(profile) != original for profile in variants)
+    assert binding(base, endpoint="http://127.0.0.1:8792") != original
+
+
+def test_original_program_alias_and_resolver_purchase_cohort_are_binding_dimensions():
+    bridge = MffuBridge(clock=lambda: 1000.0)
+    ordinary = dict(config(), program="Pro", stage="Evaluation", size_usd=50000,
+                    variant="Default / no add-on")
+    one_day = dict(ordinary, program="Pro 50K One Day")
+    assert bridge._profile_binding(ordinary) != bridge._profile_binding(one_day)
+
+    generic_variant = dict(config(), program="Rapid", stage="Evaluation", size_usd=50000,
+                           variant="Default: no Daily Loss Limit")
+    new_purchase = dict(generic_variant, purchase_cohort="NEW_PURCHASE_ON_OR_AFTER_2026-12-08")
+    legacy_purchase = dict(generic_variant, purchase_cohort="LEGACY_ACCOUNT_PRE_2026-12-08")
+    assert bridge._profile_binding(new_purchase) != bridge._profile_binding(legacy_purchase)
+    with pytest.raises(ValueError, match="exact program, stage, size, variant"):
+        bridge.pair(dict(generic_variant, purchase_cohort="NEW_PURCHASE_ON_OR_AFTER_2026-12-08"))
+
+
+def test_paired_runtime_session_requires_opaque_v2_binding():
+    bridge = MffuBridge(clock=lambda: 1000.0)
+    bridge.pair(config())
+    profile = bridge._pairing[next(iter(bridge._pairing))][1]
+    assert bridge._account_session(profile).startswith("mffu-profile-v2:")
+    corrupted = dict(profile)
+    corrupted.pop("_mffu_profile_binding")
+    with pytest.raises(ValueError, match="paired MFFU profile binding is unavailable"):
+        bridge._account_session(corrupted)
+
+
+def test_duplicate_readback_event_cannot_cross_profile_or_endpoint_session(tmp_path):
+    path = tmp_path / "normalized.sqlite3"
+    key = lambda: b"k" * 32
+    first = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+                       profile_binding_key_provider=key)
+    token = first.exchange(first.pair(config())["pairing_code"])["bridge_token"]
+    first.ingest(token, snapshot())
+    cross_profile_event = account_event(event_id="cross-profile-replay")
+    cross_endpoint_event = account_event(event_id="cross-endpoint-replay")
+    assert first.ingest_event(token, cross_profile_event)["accepted"] is True
+    assert first.ingest_event(token, cross_endpoint_event)["accepted"] is True
+    first.close()
+
+    changed_profile = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+                                 profile_binding_key_provider=key)
+    changed_profile_token = changed_profile.exchange(changed_profile.pair(dict(
+        config(), size_usd=25000, variant="Default: no Daily Loss Limit",
+    ))["pairing_code"])["bridge_token"]
+    changed_profile.ingest(changed_profile_token, snapshot())
+    rejected = changed_profile.ingest_event(changed_profile_token, cross_profile_event)
+    assert rejected["reason"] == "READBACK_PROFILE_BINDING_MISMATCH"
+    profile_session = changed_profile._account_session(changed_profile._profile)
+    assert changed_profile._journal.observation_count(profile_session, "account_event") == 0
+    assert changed_profile._journal.broker_facts(profile_session) == []
+    assert changed_profile.commands(changed_profile_token)["commands"] == []
+    assert changed_profile.commands(changed_profile_token)["execution_authorized"] is False
+    changed_profile.close()
+
+    changed_endpoint = MffuBridge(
+        clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+        profile_binding_key_provider=key, profile_binding_endpoint="http://127.0.0.1:8792",
+    )
+    endpoint_token = changed_endpoint.exchange(changed_endpoint.pair(config())["pairing_code"])["bridge_token"]
+    changed_endpoint.ingest(endpoint_token, snapshot())
+    rejected = changed_endpoint.ingest_event(endpoint_token, cross_endpoint_event)
+    assert rejected["reason"] == "READBACK_PROFILE_BINDING_MISMATCH"
+    endpoint_session = changed_endpoint._account_session(changed_endpoint._profile)
+    assert changed_endpoint._journal.observation_count(endpoint_session, "account_event") == 0
+    assert changed_endpoint._journal.broker_facts(endpoint_session) == []
+    assert changed_endpoint.commands(endpoint_token)["commands"] == []
+    assert changed_endpoint.commands(endpoint_token)["execution_authorized"] is False
+    changed_endpoint.close()
+
+
+def test_legacy_account_only_receipt_blocks_new_profile_fact_rebinding(tmp_path, monkeypatch):
+    path = tmp_path / "normalized.sqlite3"
+    key = lambda: b"k" * 32
+    legacy = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+                        profile_binding_key_provider=key)
+    token = legacy.exchange(legacy.pair(config())["pairing_code"])["bridge_token"]
+    legacy.ingest(token, snapshot())
+    original_record = legacy._readback_journal.record
+
+    def record_v1(account_name, event, received_at, *, profile_binding=None):
+        return original_record(account_name, event, received_at)
+
+    monkeypatch.setattr(legacy._readback_journal, "record", record_v1)
+    event = account_event(event_id="legacy-account-only-receipt")
+    assert legacy.ingest_event(token, event)["accepted"] is True
+    legacy.close()
+
+    current = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+                         profile_binding_key_provider=key)
+    current_token = current.exchange(current.pair(dict(
+        config(), size_usd=25000, variant="Default: no Daily Loss Limit",
+    ))["pairing_code"])["bridge_token"]
+    current.ingest(current_token, snapshot())
+    rejected = current.ingest_event(current_token, event)
+    assert rejected["reason"] == "READBACK_PROFILE_BINDING_UNAVAILABLE"
+    current_session = current._account_session(current._profile)
+    assert current._journal.observation_count(current_session, "account_event") == 0
+    assert current._journal.broker_facts(current_session) == []
+    assert current.commands(current_token)["commands"] == []
+    assert current.commands(current_token)["execution_authorized"] is False
+    current.close()
+
+
+def test_same_profile_retry_recovers_receipt_only_crash_before_observation(tmp_path, monkeypatch):
+    from icarus_engine.mffu_readback_journal import ReadbackStorageError
+    path = tmp_path / "normalized.sqlite3"
+    options = dict(
+        clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path,
+        profile_binding_key_provider=lambda: b"k" * 32,
+    )
+    first = MffuBridge(**options)
+    token = first.exchange(first.pair(config())["pairing_code"])["bridge_token"]
+    first.ingest(token, snapshot())
+    session = first._account_session(first._profile)
+    event = account_event(event_id="receipt-only-crash-recovery")
+    monkeypatch.setattr(first._journal, "record_observation",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(sqlite3.OperationalError("crash fixture")))
+    with pytest.raises(ReadbackStorageError, match="normalized fact journal unavailable"):
+        first.ingest_event(token, event)
+    assert first._journal.observation_count(session, "account_event") == 0
+    assert first._journal.broker_facts(session) == []
+    first.close()
+
+    recovered = MffuBridge(**options)
+    recovered_token = recovered.exchange(recovered.pair(config())["pairing_code"])["bridge_token"]
+    recovered.ingest(recovered_token, snapshot())
+    result = recovered.ingest_event(recovered_token, event)
+    assert result["duplicate"] is True
+    assert result["execution_authorized"] is False
+    recovered_session = recovered._account_session(recovered._profile)
+    assert recovered_session == session
+    assert recovered._journal.observation_count(session, "account_event") == 1
+    assert len(recovered._journal.broker_facts(session)) == 1
+    assert recovered.commands(recovered_token)["commands"] == []
+    recovered.close()
 
 
 def test_durable_event_ack_echoes_exact_id_with_false_authority_and_baseline(tmp_path):
@@ -152,34 +317,58 @@ def test_durable_event_ack_echoes_exact_id_with_false_authority_and_baseline(tmp
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows spool ACL contract")
-def test_actual_bridge_lifecycle_responses_drain_csharp_spool(tmp_path, monkeypatch):
+def test_actual_bridge_lifecycle_responses_drain_csharp_spool(tmp_path):
     pwsh = shutil.which("pwsh")
     if pwsh is None:
         pytest.skip("PowerShell is required to compile the standalone C# spool")
-    bridge, token = _candidate_bridge(tmp_path)
+    bridge, token = _candidate_bridge(tmp_path, readback_root=tmp_path)
     event = account_event(event_id="actual-bridge-ack")
     next_event = account_event(event_id="actual-bridge-next", order_id="order-next")
+    profile_unavailable_event = account_event(event_id="actual-bridge-profile-unavailable")
     try:
         accepted = bridge.ingest_event(token, event)
         duplicate = bridge.ingest_event(token, event)
-        conflict = bridge.ingest_event(token, dict(event, quantity=2))
-
-        def fail_storage(*args, **kwargs):
-            raise OSError("synthetic durable journal failure")
-
-        with monkeypatch.context() as patch:
-            patch.setattr(bridge._journal, "record_broker_fact", fail_storage)
-            failure = bridge.ingest_event(token, account_event(event_id="actual-bridge-failure"))
+        profile_unavailable_seed = bridge.ingest_event(token, profile_unavailable_event)
         next_accepted = bridge.ingest_event(token, next_event)
+        assert profile_unavailable_seed["accepted"] is True
+        with sqlite3.connect(bridge._readback_journal.path) as db:
+            db.execute("DELETE FROM receipt_profiles WHERE event_id=?", (profile_unavailable_event["event_id"],))
+            raw_receipts_before = db.execute(
+                "SELECT scope,event_id,payload,received_at FROM receipts ORDER BY event_id"
+            ).fetchall()
+
+        new_code = bridge.pair(dict(config(), size_usd=25000, variant="Default: no Daily Loss Limit"))["pairing_code"]
+        profile_b_token = bridge.exchange(new_code)["bridge_token"]
+        bridge.ingest(profile_b_token, snapshot())
+        profile_mismatch = bridge.ingest_event(profile_b_token, event)
+        profile_unavailable = bridge.ingest_event(profile_b_token, profile_unavailable_event)
+        assert profile_mismatch["reason"] == "READBACK_PROFILE_BINDING_MISMATCH"
+        assert profile_unavailable["reason"] == "READBACK_PROFILE_BINDING_UNAVAILABLE"
+        for refusal, original in ((profile_mismatch, event), (profile_unavailable, profile_unavailable_event)):
+            assert refusal["event_id"] == original["event_id"]
+            assert refusal["accepted"] is False and refusal["duplicate"] is True
+            assert refusal["baseline_reconciled"] is False
+            assert refusal["ledger_reconciled"] is False
+            assert refusal["execution_authorized"] is False
+        profile_b_session = bridge._account_session(bridge._profile)
+        assert bridge._journal.observation_count(profile_b_session, "account_event") == 0
+        assert bridge._journal.broker_facts(profile_b_session) == []
+        assert bridge.commands(profile_b_token)["commands"] == []
+        assert bridge.commands(profile_b_token)["execution_authorized"] is False
+        with sqlite3.connect(bridge._readback_journal.path) as db:
+            assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 3
+            assert db.execute("SELECT COUNT(*) FROM receipt_profiles").fetchone()[0] == 2
+            assert db.execute(
+                "SELECT scope,event_id,payload,received_at FROM receipts ORDER BY event_id"
+            ).fetchall() == raw_receipts_before
         assert accepted["accepted"] is True and duplicate["duplicate"] is True
-        assert conflict["accepted"] is False and not conflict.get("duplicate", False)
-        assert failure["accepted"] is False
         fixtures = tmp_path / "bridge-responses"
         fixtures.mkdir()
         for name, response in {
             "event": event, "accepted": accepted, "duplicate": duplicate,
             "next-event": next_event, "next-accepted": next_accepted,
-            "conflict": conflict, "failure": failure,
+            "profile-mismatch": profile_mismatch, "profile-unavailable": profile_unavailable,
+            "profile-unavailable-event": profile_unavailable_event,
         }.items():
             (fixtures / (name + ".json")).write_text(json.dumps(response), encoding="utf-8")
         (fixtures / "malformed.json").write_text(json.dumps(accepted)[:-1], encoding="utf-8")
@@ -191,7 +380,7 @@ def test_actual_bridge_lifecycle_responses_drain_csharp_spool(tmp_path, monkeypa
             capture_output=True, text=True, timeout=90,
         )
         assert result.returncode == 0, result.stdout + result.stderr
-        assert "14 durable spool tests passed" in result.stdout
+        assert "15 durable spool tests passed" in result.stdout
         assert "actual bridge lifecycle responses passed" in result.stdout
     finally:
         bridge.close()
@@ -410,13 +599,14 @@ def test_minimized_strategy_proposal_survives_restart_without_raw_arguments(tmp_
     assert "args" not in proposals[0]
     bridge.close()
 
-    with sqlite3.connect(path) as db:
+    with closing(sqlite3.connect(path)) as db:
         stored = db.execute("SELECT * FROM mffu_proposals").fetchone()
         assert "NO_RAW_ARGS_STORAGE" not in repr(stored)
     assert b"NO_RAW_ARGS_STORAGE" not in path.read_bytes()
 
     recovered = MffuBridge(clock=lambda: 1000.0, journal_path=path)
-    session = recovered._account_session(dict(config()))
+    recovered.exchange(recovered.pair(config())["pairing_code"])
+    session = recovered._account_session(recovered._profile)
     recovered_proposals = recovered._journal.proposals(session)
     assert recovered_proposals == proposals
     recovered.close()
@@ -1229,7 +1419,7 @@ def test_actual_asset_runner_entry_reaches_disabled_candidate_adapter(tmp_path):
     assert "SIMULATION_ADMISSION_NOT_AVAILABLE" in candidate["blockers"]
     assert bridge._journal is not None
     with pytest.raises(KeyError):
-        bridge._journal.get(bridge._account_session(config()), candidate["candidate_command_id"])
+        bridge._journal.get(bridge._account_session(bridge._profile), candidate["candidate_command_id"])
     assert bridge.commands(token)["commands"] == []
     assert runner._strategy_intent_sink_failure is None
     bridge.close()
@@ -1303,7 +1493,7 @@ def _command_result(command_id="receipt-command", operation="cancel", **changes)
 
 def _claim_receipt_command(bridge, command_id="receipt-command"):
     assert bridge._journal is not None
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     bridge._journal.create(session, command_id, {
         "operation": "cancel", "instrument": "MNQ 03-27", "order_id": "target-order-1",
     })
@@ -1435,7 +1625,7 @@ def test_operation_observation_requires_exact_envelope_and_attempt(tmp_path, cha
 
 def test_flatten_observation_is_rejected_even_when_latest_snapshot_is_empty(tmp_path):
     bridge, token = _candidate_bridge(tmp_path)
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     assert bridge._journal is not None
     bridge._journal.create(session, "receipt-command", {"operation": "flatten", "instrument": "MNQ 03-27"})
     bridge._journal.claim_for_dispatch(session, command_ids=["receipt-command"])
@@ -1479,7 +1669,7 @@ def test_actual_callback_recovers_durable_original_candidate_after_restart(tmp_p
                                      simulation_route_enabled=True, simulation_admission=admission)
     bridge.observe_intent(strategy_intent())
     command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     assert bridge._journal is not None
     bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
     event = account_event("EXECUTION_UPDATE", schema_version="icarus.mffu-ninjatrader-event/2",
@@ -1519,7 +1709,7 @@ def test_pre_purchase_candidate_restart_never_exposes_an_executable_envelope(tmp
     bridge.observe_intent(strategy_intent(intent_id="MNQ:pre-purchase:1"))
     candidate = bridge.status()["last_strategy_intent"]["simulation_candidate"]
     command_id = candidate["candidate_command_id"]
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     assert bridge._journal is not None
     stored = bridge._journal.get(session, command_id)
     assert stored["state"] == "CREATED"
@@ -1551,7 +1741,7 @@ def test_callback_retries_strategy_ledger_commit_after_receipt_write_failure(tmp
                                      simulation_route_enabled=True, simulation_admission=admission)
     bridge.observe_intent(strategy_intent())
     command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
     event = account_event("EXECUTION_UPDATE", schema_version="icarus.mffu-ninjatrader-event/2",
                           command_id=command_id, name_tag="ICARUS-CMD-" + command_id, order_type="Market")
@@ -1605,7 +1795,7 @@ def test_strategy_ledger_sink_revalidates_persisted_fact_and_replays_idempotentl
                                      simulation_route_enabled=True, simulation_admission=admission)
     bridge.observe_intent(strategy_intent())
     command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     assert bridge._journal is not None
     bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
     event = account_event(
@@ -1668,7 +1858,7 @@ def test_callback_mismatch_cannot_advance_candidate_or_persist_correlated_fact(t
                                      simulation_route_enabled=True, simulation_admission=admission)
     bridge.observe_intent(strategy_intent())
     command_id = bridge.status()["last_strategy_intent"]["simulation_candidate"]["candidate_command_id"]
-    session = bridge._account_session(config())
+    session = bridge._account_session(bridge._profile)
     assert bridge._journal is not None
     bridge._journal.claim_for_dispatch(session, command_ids=[command_id])
     event = account_event(schema_version="icarus.mffu-ninjatrader-event/2", command_id=command_id,
@@ -1679,4 +1869,52 @@ def test_callback_mismatch_cannot_advance_candidate_or_persist_correlated_fact(t
     assert bridge._journal.get(session, command_id)["state"] == "ATTEMPTED"
     assert bridge._journal.broker_fact_count(session) == 0
     assert bridge.commands(token)["commands"] == []
+    bridge.close()
+
+
+def test_unmapped_legacy_journal_history_blocks_empty_v2_status_and_baseline(tmp_path):
+    path = tmp_path / "legacy-profile-history.db"
+    legacy_session = '["old-random-connection-id","Sim101"]'
+    legacy = MffuBridge(clock=lambda: 1000.0, journal_path=path)
+    assert legacy._journal is not None
+    legacy_key = legacy._journal._account_key(legacy_session)
+    legacy._journal.record_proposal(
+        legacy_session, "old-proposal", sequence=1, bar_index=1, bar_ts=None,
+        source="LegacyStrategy", asset="MNQ", method="entry", side="long", quantity=1,
+    )
+    legacy.close()
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("DELETE FROM mffu_meta WHERE key='mffu_profile_v2_history_quarantine_v1'")
+
+    bridge = MffuBridge(clock=lambda: 1000.0, journal_path=path, readback_root=tmp_path)
+    pairing = bridge.pair(config())
+    token = bridge.exchange(pairing["pairing_code"])["bridge_token"]
+    status = bridge.status()
+
+    integrity = status["durable_command_journal_history_integrity"]
+    assert integrity["status"] == "UNATTRIBUTED_LEGACY_HISTORY"
+    assert integrity["legacy_session_history_unattributed"] is True
+    assert integrity["history_complete"] is False
+    assert integrity["baseline_reconciled"] is False
+    assert status["durable_broker_fact_readback"]["facts"] == []
+    assert status["durable_broker_fact_readback"]["facts_total"] is None
+    assert status["durable_broker_fact_readback"]["truncated"] is None
+    assert status["durable_broker_fact_readback"]["history_complete"] is False
+    assert status["durable_broker_fact_readback"]["blocker"] == "MFFU_LEGACY_COMMAND_JOURNAL_HISTORY_UNATTRIBUTED"
+    assert status["durable_strategy_intent_receipt_count"] is None
+    assert status["durable_account_event_receipt_count"] is None
+    assert status["strategy_intent_count"] is None
+    assert status["account_lifecycle_event_count"] is None
+    assert status["account_lifecycle_projection"]["observed_event_count"] is None
+    assert status["durable_command_dispatch_readback"]["status"] == "UNATTRIBUTED_LEGACY_HISTORY"
+    assert status["account_lifecycle_projection"]["history_complete"] is False
+    assert "MFFU_LEGACY_COMMAND_JOURNAL_HISTORY_UNATTRIBUTED" in status["account_lifecycle_projection"]["blockers"]
+    assert status["verified_lifecycle_baseline_required"] is True
+    assert status["baseline_reconciled"] is False
+    assert status["execution_authorized"] is False
+    assert "MFFU_LEGACY_COMMAND_JOURNAL_HISTORY_UNATTRIBUTED" in status["blockers"]
+    assert legacy_key not in json.dumps(status)
+    assert "old-random-connection-id" not in json.dumps(status)
+    assert bridge.commands(token)["commands"] == []
+    assert bridge.commands(token)["execution_authorized"] is False
     bridge.close()

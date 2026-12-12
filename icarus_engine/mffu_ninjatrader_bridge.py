@@ -36,11 +36,17 @@ class MffuBridge:
 
     def __init__(self, *, clock=None, journal_path=None, readback_root=None,
                  simulation_route_enabled=False, simulation_admission=None,
-                 simulation_instruments=None):
+                 simulation_instruments=None, profile_binding_key_provider=None,
+                 profile_binding_endpoint="http://127.0.0.1:8791"):
         if type(simulation_route_enabled) is not bool:
             raise ValueError("Simulation route enabled must be boolean")
         if simulation_admission is not None and not callable(simulation_admission):
             raise TypeError("Simulation admission must be callable or None")
+        if profile_binding_key_provider is not None and not callable(profile_binding_key_provider):
+            raise TypeError("Profile binding key provider must be callable or None")
+        if (not isinstance(profile_binding_endpoint, str)
+                or not re.fullmatch(r"http://(?:127\.0\.0\.1|localhost):[0-9]{1,5}", profile_binding_endpoint)):
+            raise ValueError("MFFU profile binding requires an exact loopback endpoint")
         instruments = {} if simulation_instruments is None else simulation_instruments
         if not isinstance(instruments, dict):
             raise ValueError("Simulation instruments must be an explicit asset-to-contract map")
@@ -53,6 +59,8 @@ class MffuBridge:
             exact_instruments[asset] = instrument
         self._simulation_instruments = MappingProxyType(exact_instruments)
         self._readback_journal = None if readback_root is None else ReadbackJournal(readback_root)
+        self._profile_binding_key_provider = profile_binding_key_provider
+        self._profile_binding_endpoint = profile_binding_endpoint
         self.clock = time.time if clock is None else clock
         self._journal = MffuCommandJournal(journal_path) if journal_path is not None else None
         self._simulation_route = (MffuSimulationRoute(
@@ -78,9 +86,49 @@ class MffuBridge:
         self._armed = False
         self._arm_receipt = None
 
+    def _profile_binding(self, profile):
+        if not callable(self._profile_binding_key_provider):
+            raise ReadbackStorageError("MFFU profile identity key is unavailable")
+        resolution = resolve_mffu_program({
+            "program": profile.get("program"), "stage": profile.get("stage"),
+            "size_usd": profile.get("size_usd"), "variant": profile.get("variant"),
+            **({"purchase_cohort": profile["purchase_cohort"]} if "purchase_cohort" in profile else {}),
+        })
+        limits = resolution.get("limits") if isinstance(resolution, dict) else None
+        if not isinstance(limits, dict):
+            raise ValueError("MFFU profile identity cannot be resolved")
+        canonical = {
+            "version": 2,
+            "endpoint": self._profile_binding_endpoint,
+            "account_name": self._label(profile.get("account_name"), 128),
+            "program": limits["program"], "stage": limits["stage"],
+            "size_usd": limits["size_usd"], "variant": limits["variant"],
+            "purchase_cohort": limits["purchase_cohort"],
+        }
+        try:
+            key = self._profile_binding_key_provider()
+        except (OSError, ValueError, TypeError, AttributeError):
+            raise ReadbackStorageError("MFFU profile identity key is unavailable") from None
+        if not isinstance(key, bytes) or len(key) != 32:
+            raise ReadbackStorageError("MFFU profile identity key is unavailable")
+        fingerprint = hashlib.sha256(key).hexdigest()
+        if self._readback_journal is not None:
+            self._readback_journal.ensure_profile_key(fingerprint)
+        encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return hmac.new(key, encoded.encode("utf-8"), hashlib.sha256).hexdigest()
+
     @staticmethod
     def _account_session(profile):
-        return json.dumps([profile["connection_id"], profile["account_name"]], separators=(",", ":"))
+        binding = profile.get("_mffu_profile_binding") if isinstance(profile, dict) else None
+        if isinstance(profile, dict) and profile.get("_mffu_pairing_complete") is True:
+            if not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding):
+                raise ValueError("paired MFFU profile binding is unavailable")
+            return "mffu-profile-v2:" + binding
+        if not isinstance(binding, str) or not re.fullmatch(r"[0-9a-f]{64}", binding):
+            # Keep the v1 helper contract for old journal rows and audit tools.
+            # New paired sessions always carry the opaque v2 binding.
+            return json.dumps([profile["connection_id"], profile["account_name"]], separators=(",", ":"))
+        return "mffu-profile-v2:" + binding
 
     def _commit_simulation_strategy_event(self, request):
         """Durably mirror one correlated Simulation execution with retry-safe identity.
@@ -175,11 +223,16 @@ class MffuBridge:
             blockers = resolution.get("blockers", []) if isinstance(resolution, dict) else []
             reason = blockers[0] if blockers and isinstance(blockers[0], str) else "EXACT_MFFU_SELECTION_UNRESOLVED"
             raise ValueError(f"MFFU program selection is not pairable: {reason}")
+        selected_profile = {
+            "connection_id": connection_id, "program": program, "stage": stage,
+            "size_usd": size, "variant": variant, "account_name": account_name, "owner_attested": True,
+        }
+        selected_profile["_mffu_profile_binding"] = self._profile_binding(selected_profile)
+        selected_profile["_mffu_pairing_complete"] = True
         code = secrets.token_urlsafe(24)
         with self._lock:
             self._pairing[hashlib.sha256(code.encode()).hexdigest()] = (self.clock() + 300, {
-                "connection_id": connection_id, "program": program, "stage": stage,
-                "size_usd": size, "variant": variant, "account_name": account_name, "owner_attested": True,
+                **selected_profile,
             })
         return {"pairing_code": code, "expires_in_seconds": 300, "pairing_method": "NinjaTrader AddOn on this same trader-owned computer"}
 
@@ -192,6 +245,8 @@ class MffuBridge:
             entry = self._pairing.pop(digest, None)
             if entry is None or entry[0] <= now:
                 raise ValueError("invalid or expired pairing code")
+            if self._profile_binding(entry[1]) != entry[1].get("_mffu_profile_binding"):
+                raise ReadbackStorageError("MFFU profile identity key changed before token exchange")
             # One active MFFU account/session per local ICARUS instance. A new
             # pairing invalidates old tokens so two AddOns cannot race the snapshot.
             self._tokens.clear()
@@ -206,7 +261,7 @@ class MffuBridge:
             self._armed = False
             self._arm_receipt = None
             session_binding = self._account_session(self._profile)
-        binding_id = "mffu-readback-v1:" + hashlib.sha256(session_binding.encode("utf-8")).hexdigest()
+        binding_id = "mffu-readback-v2:" + hashlib.sha256(session_binding.encode("utf-8")).hexdigest()
         return {"bridge_token": token, "expires_in_seconds": 86400, "readback_binding_id": binding_id}
 
     def mark_strategy_intent_observer_attached(self, attached):
@@ -548,7 +603,12 @@ class MffuBridge:
                             and isinstance(event.get("event_id"), str)):
                         result["event_id"] = event["event_id"]
                 return result
-            except (ValueError, TypeError, OverflowError, ReadbackStorageError):
+            except ReadbackStorageError:
+                # Storage outages are retryable transport failures. Preserve
+                # the authenticated observation so the owner can retry the
+                # same durable event without pairing again.
+                raise
+            except (ValueError, TypeError, OverflowError):
                 self.invalidate_authenticated_observation(token)
                 raise
 
@@ -722,7 +782,20 @@ class MffuBridge:
             route_reconciliation = None
             if self._readback_journal is not None:
                 receipt_status = self._readback_journal.record(
-                    account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"])
+                    account_name, {k: v for k, v in clean.items() if k != "received_at"}, clean["received_at"],
+                    profile_binding=self._account_session(profile),
+                )
+                if receipt_status in {"PROFILE_BINDING_MISMATCH", "PROFILE_BINDING_UNAVAILABLE"}:
+                    reason = (
+                        "READBACK_PROFILE_BINDING_MISMATCH"
+                        if receipt_status == "PROFILE_BINDING_MISMATCH"
+                        else "READBACK_PROFILE_BINDING_UNAVAILABLE"
+                    )
+                    self._lifecycle_projection_issues.add(reason)
+                    return {"accepted": False, "duplicate": True, "event_id": event_id,
+                            "reason": reason,
+                            "execution_authorized": False, "ledger_reconciled": False,
+                            "baseline_reconciled": False}
                 readback_duplicate = receipt_status == "DUPLICATE"
             if self._journal is not None:
                 receipt_payload = {key: value for key, value in clean.items() if key != "received_at"}
@@ -905,6 +978,26 @@ class MffuBridge:
                 self._armed = False
                 self._arm_receipt = None
                 self._commands.clear()
+            journal_history_integrity = {
+                "status": "NOT_CONFIGURED",
+                "legacy_session_history_unattributed": False,
+                "history_complete": False,
+                "baseline_reconciled": False,
+                "execution_authorized": False,
+            }
+            if self._journal is not None:
+                try:
+                    journal_history_integrity = self._journal.profile_history_integrity()
+                except Exception:
+                    journal_history_integrity = {
+                        "status": "PROFILE_HISTORY_STATE_UNAVAILABLE",
+                        "legacy_session_history_unattributed": True,
+                        "history_complete": False,
+                        "baseline_reconciled": False,
+                        "execution_authorized": False,
+                    }
+            legacy_history_unattributed = journal_history_integrity.get("legacy_session_history_unattributed") is not False
+            history_blocker = "MFFU_LEGACY_COMMAND_JOURNAL_HISTORY_UNATTRIBUTED"
             usage = {
                 "status": "PARTIAL_READBACK_ONLY" if fresh else "UNAVAILABLE",
                 "fresh_snapshot": fresh,
@@ -934,10 +1027,18 @@ class MffuBridge:
                 "execution_authorized": False,
             }
             projection_issues = sorted(self._lifecycle_projection_issues)
+            lifecycle_blockers = [
+                "VERIFIED_LIFECYCLE_BASELINE_REQUIRED", "NO_AUTHORITATIVE_LIFECYCLE_BASELINE",
+                "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER",
+            ]
+            if legacy_history_unattributed:
+                lifecycle_blockers.append(history_blocker)
             lifecycle_projection = {
                 "status": "INCOMPLETE",
                 "source": "INBOUND_NINJATRADER_EVENTS_ONLY",
-                "observed_event_count": len(self._account_events) if fresh else 0,
+                "observed_event_count": (
+                    None if legacy_history_unattributed else len(self._account_events) if fresh else 0
+                ),
                 "orders": [
                     {key: value for key, value in row.items() if key != "_observed_time"}
                     for row in self._lifecycle_orders.values()
@@ -948,38 +1049,56 @@ class MffuBridge:
                 ] if fresh else [],
                 "issues": projection_issues if fresh else sorted(set(projection_issues) | {"NO_FRESH_SIMULATION_SNAPSHOT"}),
                 "history_complete": False,
+                "baseline_reconciled": False,
                 "reconciled_to_icarus_strategy_ledger": False,
-                "blockers": ["VERIFIED_LIFECYCLE_BASELINE_REQUIRED", "NO_AUTHORITATIVE_LIFECYCLE_BASELINE", "EVENT_SEQUENCE_NOT_PRESENT", "NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER"],
+                "blockers": lifecycle_blockers,
                 "execution_authorized": False,
             }
             durable_broker_facts = {
                 "status": "UNAVAILABLE", "facts": [], "facts_returned": 0,
-                "facts_total": 0, "truncated": False, "history_complete": False,
+                "facts_total": None if legacy_history_unattributed else 0,
+                "truncated": None if legacy_history_unattributed else False,
+                "history_complete": False,
+                "legacy_session_history_unattributed": legacy_history_unattributed,
+                "baseline_reconciled": False,
                 "current_account_state_verified": False,
                 "reconciled_to_icarus_strategy_ledger": False, "execution_authorized": False,
             }
+            if legacy_history_unattributed:
+                durable_broker_facts["blocker"] = history_blocker
+                durable_broker_facts["status"] = "UNATTRIBUTED_LEGACY_HISTORY"
             if self._journal is not None and profile is not None:
                 try:
                     session_key = self._account_session(profile)
                     facts = self._journal.broker_facts(session_key, limit=64)
                     fact_count = self._journal.broker_fact_count(session_key)
                     durable_broker_facts = {
-                        "status": "PERSISTED_OBSERVED_FACTS",
+                        "status": "UNATTRIBUTED_LEGACY_HISTORY" if legacy_history_unattributed else "PERSISTED_OBSERVED_FACTS",
                         "source": "ACCOUNT_SESSION_SQLITE_JOURNAL",
                         "facts": facts, "facts_returned": len(facts),
-                        "facts_total": fact_count, "truncated": fact_count > len(facts),
+                        "facts_total": None if legacy_history_unattributed else fact_count,
+                        "truncated": None if legacy_history_unattributed else fact_count > len(facts),
                         "history_complete": False,
+                        "legacy_session_history_unattributed": legacy_history_unattributed,
+                        "baseline_reconciled": False,
                         "current_account_state_verified": False,
                         "reconciled_to_icarus_strategy_ledger": False,
                         "execution_authorized": False,
                     }
+                    if legacy_history_unattributed:
+                        durable_broker_facts["blocker"] = history_blocker
                 except Exception:
                     durable_broker_facts["status"] = "JOURNAL_READ_FAILED"
                     durable_broker_facts["blocker"] = "DURABLE_BROKER_FACT_READBACK_UNAVAILABLE"
             dispatch_readback = {"status": "UNAVAILABLE", "receipts": [], "operation_observations": [],
                                  "operation_acknowledgement_required": True,
                                  "broker_outcomes_confirmed": False, "history_complete": False,
+                                 "legacy_session_history_unattributed": legacy_history_unattributed,
+                                 "baseline_reconciled": False,
                                  "execution_authorized": False}
+            if legacy_history_unattributed:
+                dispatch_readback["status"] = "UNATTRIBUTED_LEGACY_HISTORY"
+                dispatch_readback["blocker"] = history_blocker
             if self._journal is not None and profile is not None:
                 try:
                     session_key = self._account_session(profile)
@@ -990,6 +1109,9 @@ class MffuBridge:
                     )
                 except Exception:
                     dispatch_readback["status"] = "JOURNAL_READ_FAILED"
+            if legacy_history_unattributed:
+                dispatch_readback["status"] = "UNATTRIBUTED_LEGACY_HISTORY"
+                dispatch_readback["blocker"] = history_blocker
             return {
                 "schema_version": "icarus.mffu-bridge-status/1",
                 "provider": "My Funded Futures",
@@ -1004,16 +1126,25 @@ class MffuBridge:
                 "public_rule_preview": resolve_mffu_program(profile),
                 "account_margin_readback_available": bool(fresh and any(snap.get(k) is not None for k in ("buying_power", "initial_margin", "maintenance_margin", "intraday_margin"))),
                 "strategy_intent_observer": "ATTACHED" if self._strategy_intent_observer_attached else "NOT_ATTACHED",
-                "strategy_intent_count": len(self._observed_intents) if fresh else 0,
-                "account_lifecycle_event_count": len(self._account_events) if fresh else 0,
+                "strategy_intent_count": (
+                    None if legacy_history_unattributed else len(self._observed_intents) if fresh else 0
+                ),
+                "account_lifecycle_event_count": (
+                    None if legacy_history_unattributed else len(self._account_events) if fresh else 0
+                ),
                 "durable_readback_receipts_enabled": self._journal is not None,
+                "durable_command_journal_history_integrity": journal_history_integrity,
                 "durable_strategy_intent_receipt_count": (
-                    self._journal.observation_count(self._account_session(profile), "strategy_intent")
-                    if self._journal is not None and profile else 0
+                    None if legacy_history_unattributed else (
+                        self._journal.observation_count(self._account_session(profile), "strategy_intent")
+                        if self._journal is not None and profile else 0
+                    )
                 ),
                 "durable_account_event_receipt_count": (
-                    self._journal.observation_count(self._account_session(profile), "account_event")
-                    if self._journal is not None and profile else 0
+                    None if legacy_history_unattributed else (
+                        self._journal.observation_count(self._account_session(profile), "account_event")
+                        if self._journal is not None and profile else 0
+                    )
                 ),
                 "durable_broker_fact_readback": durable_broker_facts,
                 "durable_command_dispatch_readback": dispatch_readback,
@@ -1021,6 +1152,7 @@ class MffuBridge:
                 "durable_event_receipts_are_an_event_ledger": False,
                 "event_retry_after_receipt_commit_may_skip_projection_recovery": True,
                 "verified_lifecycle_baseline_required": True,
+                "baseline_reconciled": False,
                 "account_lifecycle_events_are_readback_only": True,
                 "account_lifecycle_projection": lifecycle_projection,
                 "readback_comparison": compare_readback(self._account_events) if fresh else None,
@@ -1050,7 +1182,13 @@ class MffuBridge:
                 "new_intents_blocked": True,
                 "freshness_seconds": age,
                 "order_route": "SIMULATION_EXECUTOR_PRESENT_POLICY_BLOCKED",
-                "blockers": ["MFFU_ACCOUNT_RULES_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED", "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED", "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED", "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED"],
+                "blockers": [
+                    "MFFU_ACCOUNT_RULES_NOT_VERIFIED", "FIRM_IDENTITY_NOT_VERIFIED",
+                    "NEWS_CALENDAR_AND_REQUIRED_FLATTEN_WINDOW_NOT_VERIFIED",
+                    "CURRENT_MARGIN_AND_CAPACITY_NOT_VERIFIED",
+                    "BROKER_EXECUTIONS_NOT_RECONCILED_TO_ICARUS_STRATEGY_LEDGER", "ORDER_ROUTE_NOT_QUALIFIED",
+                    *([history_blocker] if legacy_history_unattributed else []),
+                ],
             }
 
     def commands(self, token):
