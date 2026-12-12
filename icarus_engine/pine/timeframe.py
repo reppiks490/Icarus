@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Iterator, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from ..bar_receipts import ShadowBarMember
 
 try:  # zoneinfo needs the IANA database (present on this machine; tzdata pip package elsewhere)
     from zoneinfo import ZoneInfo
@@ -55,7 +58,7 @@ class Aggregator:
     of bars completed by this sub-bar (0, 1 or - after a data gap - 2); `forming`
     is the live, not-yet-closed bar."""
 
-    def __init__(self, minutes: int, bucket_fn=None, end_fn=None):
+    def __init__(self, minutes: int, bucket_fn=None, end_fn=None, *, track_members: bool = False):
         self.minutes = int(minutes)
         self.span = self.minutes * 60
         self.bucket_fn = bucket_fn or bucket_start        # (ts, minutes) -> bucket open; calendars supply session-aligned ones
@@ -63,6 +66,9 @@ class Aggregator:
         self.forming: Optional[List[float]] = None   # [ts, o, h, l, c, v]
         self.bucket: Optional[int] = None
         self.last_closed: Optional[int] = None       # a late sub-bar for an already-closed bucket is dropped
+        self.track_members = track_members
+        self._forming_members: list[ShadowBarMember] | None = None
+        self.closed_members: dict[int, tuple[ShadowBarMember, ...]] = {}
 
     def _end(self) -> int:
         b = self.bucket or 0
@@ -70,8 +76,9 @@ class Aggregator:
             return int(self.end_fn(b, self.minutes))
         return b + (7 * 86400 if self.minutes >= 10080 else 86400 if self.minutes >= 1440 else self.span)
 
-    def push(self, b: Bar, sub_minutes: int = 1) -> List[Bar]:
+    def push(self, b: Bar, sub_minutes: int = 1, *, member: ShadowBarMember | None = None) -> List[Bar]:
         out: List[Bar] = []
+        self.closed_members.clear()
         bk = self.bucket_fn(b.ts, self.minutes)
         if self.last_closed is not None and bk <= self.last_closed:
             return out
@@ -82,9 +89,16 @@ class Aggregator:
         if self.forming is None:
             self.bucket = bk
             self.forming = [bk, b.o, b.h, b.l, b.c, b.v]
+            self._forming_members = [] if self.track_members else None
         else:
             f = self.forming
             f[2] = max(f[2], b.h); f[3] = min(f[3], b.l); f[4] = b.c; f[5] += b.v
+        if self._forming_members is not None:
+            from ..bar_receipts import ShadowBarMember
+            if isinstance(member, ShadowBarMember) and member.matches(b, sub_minutes * 60):
+                self._forming_members.append(member)
+            else:
+                self._forming_members = None
         # the sub-bar that ends exactly on the bucket boundary closes the bucket now
         if b.ts + sub_minutes * 60 >= self._end():
             done = self._close()
@@ -98,10 +112,14 @@ class Aggregator:
         f = self.forming
         self.forming, self.bucket = None, None
         self.last_closed = int(f[0])
+        if self._forming_members:
+            self.closed_members[self.last_closed] = tuple(self._forming_members)
+        self._forming_members = None
         return Bar(int(f[0]), f[1], f[2], f[3], f[4], f[5])
 
     def flush_if_stale(self, now_ts: float, grace: float = 3.0) -> Optional[Bar]:
         """Close the forming bar if wall-clock time has passed its end (missing sub-bars)."""
+        self.closed_members.clear()
         if self.forming is not None and self.bucket is not None and now_ts >= self._end() + grace:
             return self._close()
         return None
