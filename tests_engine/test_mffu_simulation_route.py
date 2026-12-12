@@ -252,6 +252,69 @@ def test_execution_commit_requires_exact_idempotent_sink_receipt(journal):
     assert journal.observation_count(row["account_session"], "simulation_ledger_commit") == 1
 
 
+def test_unmatched_overfill_is_not_reported_as_execution_observed(journal):
+    row = _attempted(journal)
+    calls = []
+    fact = _fact(row, fact_type="EXECUTION", execution_id="execution-overfill",
+                 operation="Add", execution_quantity=2, price=20000,
+                 order_state="Filled", filled=1)
+
+    result = _route(journal).reconcile(
+        _intent(), "event-overfill", fact, ledger_sink=calls.append,
+    )
+
+    assert result["correlation_status"] == "UNMATCHED"
+    assert result["projection_status"] == "PROJECTED"
+    assert result["reconciliation_state"] == "UNKNOWN"
+    assert result["ledger_reconciled"] is False
+    assert result["strategy_ledger_event_committed"] is False
+    assert result["baseline_reconciled"] is False
+    assert result["execution_authorized"] is False
+    assert calls == []
+    assert journal.strategy_positions(row["account_session"]) == []
+    assert journal._db.execute(
+        "SELECT COUNT(*) FROM mffu_strategy_execution_events WHERE account_session=?",
+        (row["account_session"],),
+    ).fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("order_state,filled", [
+    ("Working", 0), ("Filled", 1), ("Cancelled", 0), ("Rejected", 0),
+])
+def test_unmatched_order_callback_is_never_reported_as_pending_or_terminal(journal, order_state, filled):
+    row = _attempted(journal)
+    journal.record_dispatch_result(row["account_session"], "dispatch-1", {
+        "command_id": row["command_id"], "operation": "submit",
+        "instrument": row["payload"]["instrument"], "target_order_ids": ["expected-order"],
+        "dispatch_status": "CALL_RETURNED", "dispatch_started_at_utc": "2026-12-11T14:59:59Z",
+        "observed_at_utc": "2026-12-11T15:00:00Z",
+    })
+    calls = []
+
+    result = _route(journal).reconcile(
+        _intent(), "event-unmatched-order", _fact(
+            row, order_id="unexpected-order", order_state=order_state, filled=filled,
+        ), ledger_sink=calls.append,
+    )
+
+    assert result["correlation_status"] == "UNMATCHED"
+    assert result["reconciliation_state"] == "UNKNOWN"
+    assert result["ledger_reconciled"] is False
+    assert result["strategy_ledger_event_committed"] is False
+    assert result["baseline_reconciled"] is False
+    assert result["execution_authorized"] is False
+    assert calls == []
+    assert journal.broker_fact_count(row["account_session"]) == 1
+    stored = journal.broker_fact(row["account_session"], "event-unmatched-order")
+    assert stored["order_id"] == "unexpected-order"
+    assert stored["order_state"] == order_state
+    assert journal.strategy_positions(row["account_session"]) == []
+    assert journal._db.execute(
+        "SELECT COUNT(*) FROM mffu_strategy_execution_events WHERE account_session=?",
+        (row["account_session"],),
+    ).fetchone()[0] == 0
+
+
 def test_execution_without_price_is_not_a_fill(journal):
     row = _attempted(journal)
     with pytest.raises(ValueError, match="positive finite price"):

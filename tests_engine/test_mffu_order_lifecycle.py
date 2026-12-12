@@ -162,14 +162,39 @@ def test_sqlite_initialization_failure_warns_and_disables_mffu(monkeypatch, tmp_
 def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_actions():
     addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
     source = addon.read_text(encoding="utf-8")
+    spool = addon.with_name("MffuLifecycleSpool.cs").read_text(encoding="utf-8")
 
     assert "subscribedAccount.OrderUpdate += OnOrderUpdate;" in source
     assert "subscribedAccount.ExecutionUpdate += OnExecutionUpdate;" in source
     assert "subscribedAccount.OrderUpdate -= OnOrderUpdate;" in source
     assert "subscribedAccount.ExecutionUpdate -= OnExecutionUpdate;" in source
     assert 'baseUrl+"/api/mffu-bridge/event"' in source
-    assert "MaxLifecycleEvents = 512" in source
-    assert "lifecycleEvents.Dequeue();" in source
+    run_pair = source.split('if(bridgeToken==null)', 1)[1].split('Account account=null;', 1)[0]
+    assert run_pair.index('MffuLifecycleSpool.AcquireOwnerLease') < run_pair.index('baseUrl+"/api/mffu-bridge/pair"')
+    assert 'MffuLifecycleSpool.CreateAfterPairing' in run_pair
+    assert 'paired.ReadbackBindingId,lifecycleOwnerLease,ConsumePairCode' in run_pair
+    assert 'if(bridgeToken!=null&&lifecycleSpool==null)' in source
+    assert "finally" in source.split('private void Run()', 1)[1].split('private bool StopLifecycleCapture()', 1)[0]
+    run_finally = source.split('private void Run()', 1)[1].split('private bool StopLifecycleCapture()', 1)[0]
+    assert run_finally.index('StopLifecycleCapture()') < run_finally.index('ReleaseLifecycleResources()')
+    stop_capture = source.split('private bool StopLifecycleCapture()', 1)[1].split('private void ReleaseLifecycleResources()', 1)[0]
+    assert stop_capture.index('stopping = true;') < stop_capture.index('SetSubscribedAccount(null)')
+    assert 'lifecycleReadbackFault = true;' in stop_capture
+    unauthorized = source.split('if(IsUnauthorized(ex))', 1)[1].split('else if(IsPermanentClientError(ex))', 1)[0]
+    assert 'lifecycleReadbackFault=true;' in unauthorized
+    termination = source.split('else if (State == State.Terminated)', 1)[1].split('private string ConfigPath', 1)[0]
+    assert "worker.Join(1500)" in termination
+    assert "if (workerExited) ReleaseLifecycleResources();" in termination
+    assert "lifecycleOwnerLease.Dispose()" not in termination
+    assert "lifecycleSpool.Enqueue(json)" in source
+    assert "lifecycleSpool.Peek()" in source
+    assert "lifecycleSpool.Acknowledge(pending.EventId,reply)" in source
+    assert "lifecycleEvents" not in source
+    assert "DefaultMaxEvents = 512" in spool
+    assert "DefaultMaxBytes = 8L * 1024L * 1024L" in spool
+    assert "stream.Flush(true)" in spool
+    assert "File.Replace(temporary, path, null)" in spool
+    assert "event_id" in spool and "execution_authorized" in spool
     assert "if(snapshotConnected) FlushLifecycleEvents();" in source
     order_callback = source.split("private void OnOrderUpdate", 1)[1].split("private void OnExecutionUpdate", 1)[0]
     execution_callback = source.split("private void OnExecutionUpdate", 1)[1].split("private void FlushLifecycleEvents", 1)[0]

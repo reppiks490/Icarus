@@ -93,6 +93,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     if program == "Pro 50K One Day":
         if type(size) is not int or size != 50000:
             return _blocked("PRO_ONE_DAY_SIZE_MUST_BE_50000")
+        if variant != "Default / no add-on":
+            return _blocked("PRO_ONE_DAY_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
         program, size = "Pro", 50000
         if stage != "Evaluation":
             return _blocked("PRO_ONE_DAY_VARIANT_IS_EVALUATION_ONLY")
@@ -152,6 +154,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     elif program == "Rapid":
         rapid_has_dll = False
         variant_required = True
+        if variant is not None and not isinstance(variant, str):
+            return _blocked("RAPID_VARIANT_MUST_BE_STRING")
         if size == 25000:
             if variant not in {
                 "Rapid 25K: default no DLL",
@@ -165,6 +169,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
                 "Daily Loss Limit add-on: exact agreement required",
             }
         elif size == 50000:
+            if purchase_cohort is not None and not isinstance(purchase_cohort, str):
+                return _blocked("RAPID_50K_VARIANT_AND_PURCHASE_COHORT_CONFLICT")
             cohort_variant = _RAPID_50K_VARIANTS.get(variant)
             if cohort_variant is not None:
                 selected_cohort, rapid_has_dll = cohort_variant

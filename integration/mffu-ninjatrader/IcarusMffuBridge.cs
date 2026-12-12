@@ -19,6 +19,13 @@ using NinjaTrader.NinjaScript;
 namespace NinjaTrader.NinjaScript.AddOns
 {
     [DataContract]
+    internal sealed class MffuPairResponse
+    {
+        [DataMember(Name="bridge_token")] public string BridgeToken { get; set; }
+        [DataMember(Name="readback_binding_id")] public string ReadbackBindingId { get; set; }
+    }
+
+    [DataContract]
     internal sealed class MffuCommandEnvelope
     {
         [DataMember(Name="commands")] public List<MffuSimulationCommand> Commands { get; set; }
@@ -46,10 +53,11 @@ namespace NinjaTrader.NinjaScript.AddOns
         private volatile bool stopping;
         private string baseUrl, pairingCode, accountName, bridgeToken, lastErrorMessage;
         private readonly object lifecycleLock = new object();
-        private readonly Queue<string> lifecycleEvents = new Queue<string>();
+        private readonly object lifecycleOwnerLock = new object();
+        private MffuLifecycleSpool lifecycleSpool;
+        private MffuLifecycleSpool.OwnerLease lifecycleOwnerLease;
         private readonly HashSet<string> processedCommandIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Queue<string> processedCommandOrder = new Queue<string>();
-        private const int MaxLifecycleEvents = 512;
         private const int MaxNinjaTraderOrderNameLength = 50;
         private const string CommandNameTagPrefix = "ICARUS-CMD-";
         private const bool SimulationCommandDispatchEnabled = false;
@@ -82,7 +90,9 @@ namespace NinjaTrader.NinjaScript.AddOns
                 stopping = true;
                 SetSubscribedAccount(null);
                 if (worker != null && worker.IsAlive) worker.Join(1500);
+                bool workerExited = worker == null || !worker.IsAlive;
                 worker = null; bridgeToken = null;
+                if (workerExited) ReleaseLifecycleResources();
             }
         }
 
@@ -124,6 +134,36 @@ namespace NinjaTrader.NinjaScript.AddOns
 
         private void Run()
         {
+            try { RunLoop(); }
+            finally
+            {
+                if (StopLifecycleCapture()) ReleaseLifecycleResources();
+            }
+        }
+
+        private bool StopLifecycleCapture()
+        {
+            lock (lifecycleLock)
+            {
+                stopping = true;
+                lifecycleReadbackFault = true;
+                try { SetSubscribedAccount(null); }
+                catch { return false; }
+                return subscribedAccount == null;
+            }
+        }
+
+        private void ReleaseLifecycleResources()
+        {
+            lock (lifecycleOwnerLock)
+            {
+                if (lifecycleSpool != null) { lifecycleSpool.Dispose(); lifecycleSpool = null; }
+                if (lifecycleOwnerLease != null) { lifecycleOwnerLease.Dispose(); lifecycleOwnerLease = null; }
+            }
+        }
+
+        private void RunLoop()
+        {
             while(!stopping)
             {
                 try
@@ -131,11 +171,44 @@ namespace NinjaTrader.NinjaScript.AddOns
                     if(baseUrl==null) LoadConfig();
                     if(bridgeToken==null)
                     {
+                        if(lifecycleOwnerLease==null)
+                            lifecycleOwnerLease=MffuLifecycleSpool.AcquireOwnerLease(MffuLifecycleSpool.DefaultDirectory);
                         string reply=Call("POST",baseUrl+"/api/mffu-bridge/pair",
                             "{\"pairing_code\":"+Quote(pairingCode)+"}",null);
-                        var match=Regex.Match(reply,"\"bridge_token\"\\s*:\\s*\"(?<t>[A-Za-z0-9_-]+)\"");
-                        if(!match.Success) throw new InvalidDataException("Pairing response omitted bridge token.");
-                        bridgeToken=match.Groups["t"].Value; pairingCode=null; ConsumePairCode();
+                        var serializer=new DataContractJsonSerializer(typeof(MffuPairResponse));
+                        MffuPairResponse paired;
+                        using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(reply)))
+                            paired=(MffuPairResponse)serializer.ReadObject(stream);
+                        if(paired==null||String.IsNullOrWhiteSpace(paired.BridgeToken))
+                            throw new InvalidDataException("Pairing response omitted the bridge token.");
+                        bridgeToken=paired.BridgeToken;
+                        if(String.IsNullOrWhiteSpace(paired.ReadbackBindingId))
+                        {
+                            lifecycleReadbackFault=true;
+                            stopping=true;
+                            throw new InvalidDataException("Pairing response omitted the durable readback binding.");
+                        }
+                        try
+                        {
+                            lifecycleSpool=MffuLifecycleSpool.CreateAfterPairing(MffuLifecycleSpool.DefaultDirectory,
+                                baseUrl,paired.ReadbackBindingId,lifecycleOwnerLease,ConsumePairCode);
+                            lifecycleOwnerLease=null;
+                            pairingCode=null;
+                        }
+                        catch
+                        {
+                            lifecycleOwnerLease=null; // The spool constructor releases a transferred lease on failure.
+                            lifecycleReadbackFault=true;
+                            stopping=true;
+                            bridgeToken=null;
+                            throw;
+                        }
+                    }
+                    if(bridgeToken!=null&&lifecycleSpool==null)
+                    {
+                        lifecycleReadbackFault=true;
+                        stopping=true;
+                        throw new InvalidDataException("Paired MFFU AddOn has no ready durable lifecycle spool; account subscription is blocked.");
                     }
                     Account account=null;
                     lock(Account.All)
@@ -181,6 +254,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                     if(IsUnauthorized(ex))
                     {
                         stopping=true;
+                        lifecycleReadbackFault=true;
                         bridgeToken=null;
                         NinjaTrader.Code.Output.Process("ICARUS MFFU bridge: session expired or was superseded; create a new one-use pair code and reload the AddOn.",PrintTo.OutputTab1);
                     }
@@ -264,12 +338,17 @@ namespace NinjaTrader.NinjaScript.AddOns
             lock(lifecycleLock)
             {
                 if(!Object.ReferenceEquals(source,subscribedAccount) || lifecycleReadbackFault) return;
-                if(lifecycleEvents.Count>=MaxLifecycleEvents)
+                if(lifecycleSpool==null)
                 {
                     lifecycleReadbackFault=true;
                     return;
                 }
-                lifecycleEvents.Enqueue(json);
+                try { lifecycleSpool.Enqueue(json); }
+                catch
+                {
+                    // Do not throw through NinjaTrader's callback. The worker will stop readback.
+                    lifecycleReadbackFault=true;
+                }
             }
         }
 
@@ -345,27 +424,20 @@ namespace NinjaTrader.NinjaScript.AddOns
         {
             while(true)
             {
-                string json;
+                MffuLifecycleSpool.PendingEvent pending;
                 lock(lifecycleLock)
                 {
-                    if(lifecycleReadbackFault) throw new InvalidDataException("Order/execution readback queue is no longer trustworthy.");
-                    if(lifecycleEvents.Count==0) return;
-                    json=lifecycleEvents.Peek();
+                    if(lifecycleReadbackFault) throw new InvalidDataException("Order/execution readback spool is no longer trustworthy.");
+                    if(lifecycleSpool==null) throw new InvalidDataException("Durable MFFU lifecycle spool is unavailable.");
+                    pending=lifecycleSpool.Peek();
+                    if(pending==null) return;
                 }
-                string reply=Call("POST",baseUrl+"/api/mffu-bridge/event",json,bridgeToken);
-                bool authorizedFalse=Regex.IsMatch(reply,"\\\"execution_authorized\\\"\\s*:\\s*false");
-                bool accepted=Regex.IsMatch(reply,"\\\"accepted\\\"\\s*:\\s*true");
-                bool duplicate=Regex.IsMatch(reply,"\\\"duplicate\\\"\\s*:\\s*true");
-                if(!authorizedFalse||(!accepted&&!duplicate))
-                    throw new InvalidDataException("NinjaTrader lifecycle event was not acknowledged as readback-only.");
-                lock(lifecycleLock)
+                string reply=Call("POST",baseUrl+"/api/mffu-bridge/event",pending.Json,bridgeToken);
+                try { lock(lifecycleLock) lifecycleSpool.Acknowledge(pending.EventId,reply); }
+                catch
                 {
-                    if(lifecycleEvents.Count==0||lifecycleEvents.Peek()!=json)
-                    {
-                        lifecycleReadbackFault=true;
-                        throw new InvalidDataException("Order/execution readback queue order changed unexpectedly.");
-                    }
-                    lifecycleEvents.Dequeue();
+                    MarkLifecycleReadbackFault();
+                    throw;
                 }
             }
         }

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from icarus_engine.mffu_policy import evaluate_mffu_intent, resolve_mffu_program
 
 
@@ -73,7 +75,9 @@ def test_pro_sim_funded_uses_mini_and_micro_size_cap_and_blocks_tier1_news():
 
 def test_pro_evaluation_and_one_day_variant_are_distinct():
     regular = resolve_mffu_program(profile("Pro", "Evaluation", 50000, None))
-    one_day = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", 50000, "One Day"))
+    one_day = resolve_mffu_program(profile(
+        "Pro 50K One Day", "Evaluation", 50000, "Default / no add-on"
+    ))
     assert regular["limits"]["profit_target_usd"] == 3000
     assert regular["limits"]["consistency_percent"] == 50
     assert one_day["limits"]["profit_target_usd"] == 4000
@@ -83,16 +87,56 @@ def test_pro_evaluation_and_one_day_variant_are_distinct():
 
 def test_pro_one_day_requires_explicit_50k_size():
     for size in (None, 25000, 100000):
-        result = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", size, "One Day"))
+        result = resolve_mffu_program(profile(
+            "Pro 50K One Day", "Evaluation", size, "Default / no add-on"
+        ))
         assert result["limits"] is None
         assert "PRO_ONE_DAY_SIZE_MUST_BE_50000" in result["blockers"]
         assert result["new_intents_blocked"] is True
         assert result["execution_authorized"] is False
 
-    valid = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", 50000, "One Day"))
+    valid = resolve_mffu_program(profile(
+        "Pro 50K One Day", "Evaluation", 50000, "Default / no add-on"
+    ))
     assert valid["limits"]["size_usd"] == 50000
     assert valid["limits"]["profit_target_usd"] == 4000
     assert valid["limits"]["minimum_trading_days"] == 1
+
+
+def test_pro_one_day_requires_exact_checkout_variant():
+    for variant in (None, "", "One Day", "Unexpected"):
+        result = resolve_mffu_program(profile("Pro 50K One Day", "Evaluation", 50000, variant))
+        assert result["limits"] is None
+        assert "PRO_ONE_DAY_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT" in result["blockers"]
+        assert result["execution_authorized"] is False
+
+
+@pytest.mark.parametrize("size", [25000, 50000])
+@pytest.mark.parametrize("variant", [[], {}])
+def test_rapid_malformed_json_variants_fail_closed_in_resolver_and_preflight(size, variant):
+    result = resolve_mffu_program(profile("Rapid", "Evaluation", size, variant))
+    assert result["limits"] is None
+    assert "RAPID_VARIANT_MUST_BE_STRING" in result["blockers"]
+    assert result["execution_authorized"] is False
+
+    account = {"received_at": 1000, "daily_realized_pnl": 0,
+               "high_water_equity": 50000, "available_margin": 50000}
+    intent = {"symbol": "MNQ 03-27", "side": "buy", "quantity": 1}
+    preflight = evaluate_mffu_intent(
+        profile("Rapid", "Evaluation", size, variant), account, intent, now=1001
+    )
+    assert "RAPID_VARIANT_MUST_BE_STRING" in preflight["blockers"]
+    assert preflight["execution_authorized"] is False
+
+
+@pytest.mark.parametrize("cohort", [[], {}, False])
+def test_rapid_50k_malformed_purchase_cohort_fails_closed(cohort):
+    selected = profile("Rapid", "Evaluation", 50000, "Default: no Daily Loss Limit")
+    selected["purchase_cohort"] = cohort
+    result = resolve_mffu_program(selected)
+    assert result["limits"] is None
+    assert "RAPID_50K_VARIANT_AND_PURCHASE_COHORT_CONFLICT" in result["blockers"]
+    assert result["execution_authorized"] is False
 
 
 def test_builder_mll_variants_must_match_selected_size():

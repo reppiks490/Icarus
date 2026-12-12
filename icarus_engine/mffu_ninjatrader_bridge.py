@@ -95,8 +95,45 @@ class MffuBridge:
         key, digest, event_id = request["idempotency_key"], request["fact_sha256"], request["event_id"]
         if not all(isinstance(value, str) and value for value in (key, digest, event_id)):
             return {"committed": False}
-        account_session = request["intent"].get("account_session") if isinstance(request["intent"], dict) else None
+        intent = request["intent"]
+        command_id = request["command_id"]
+        fact = request["fact"]
+        if (not isinstance(intent, dict) or not isinstance(fact, dict)
+                or not isinstance(command_id, str) or not command_id):
+            return {"committed": False}
+        account_session = intent.get("account_session")
         if not isinstance(account_session, str) or not account_session:
+            return {"committed": False}
+        try:
+            event_id = self._label(event_id, 128)
+            command_id = self._label(command_id, 128)
+            account_session = self._label(account_session, 256)
+            if (event_id != request["event_id"] or command_id != request["command_id"]
+                    or self._profile is None or self._account_session(self._profile) != account_session
+                    or intent.get("scope") != "Simulation" or intent.get("operation") != "submit"):
+                return {"committed": False}
+            original_intent = self._journal.route_intent(account_session, command_id)
+            stored_fact = self._journal.broker_fact(account_session, event_id)
+            if (original_intent is None or original_intent != intent or stored_fact is None
+                    or stored_fact != fact or stored_fact.get("event_id") != event_id
+                    or stored_fact.get("command_id") != command_id
+                    or stored_fact.get("fact_type") != "EXECUTION"
+                    or stored_fact.get("operation") != "Add"
+                    or stored_fact.get("instrument") != intent.get("instrument")
+                    or stored_fact.get("action") != intent.get("action")
+                    or stored_fact.get("order_type") != intent.get("order_type")
+                    or stored_fact.get("quantity") != intent.get("quantity")):
+                return {"committed": False}
+            canonical_json = json.dumps(stored_fact, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            expected_digest = hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+            key_material = json.dumps(
+                {"account_session": account_session, "event_id": event_id},
+                sort_keys=True, separators=(",", ":"), allow_nan=False,
+            )
+            expected_key = "mffu-event-" + hashlib.sha256(key_material.encode("utf-8")).hexdigest()
+            if digest != expected_digest or key != expected_key:
+                return {"committed": False}
+        except (ValueError, TypeError, KeyError):
             return {"committed": False}
         projection = self._journal.apply_strategy_execution_add(account_session, event_id)
         committed = projection.get("status") in {"NEW", "DUPLICATE"}
@@ -128,8 +165,8 @@ class MffuBridge:
         variant = self._label(config["variant"], 100)
         if program == "Pro" and variant != "Default / no add-on":
             raise ValueError("MFFU program selection is not pairable: Pro requires its catalog default/no-add-on variant")
-        if program == "Pro 50K One Day" and variant not in {"One Day", "Default / no add-on"}:
-            raise ValueError("MFFU program selection is not pairable: Pro One Day requires a catalog-supported variant")
+        if program == "Pro 50K One Day" and variant != "Default / no add-on":
+            raise ValueError("MFFU program selection is not pairable: Pro One Day requires the catalog default/no-add-on variant")
         account_name = self._label(config["account_name"], 128)
         resolution = resolve_mffu_program({
             "program": program, "stage": stage, "size_usd": size, "variant": variant,
@@ -168,7 +205,9 @@ class MffuBridge:
             self._clear_account_lifecycle("PAIRING_CHANGED")
             self._armed = False
             self._arm_receipt = None
-        return {"bridge_token": token, "expires_in_seconds": 86400}
+            session_binding = self._account_session(self._profile)
+        binding_id = "mffu-readback-v1:" + hashlib.sha256(session_binding.encode("utf-8")).hexdigest()
+        return {"bridge_token": token, "expires_in_seconds": 86400, "readback_binding_id": binding_id}
 
     def mark_strategy_intent_observer_attached(self, attached):
         if type(attached) is not bool:
@@ -488,11 +527,27 @@ class MffuBridge:
             if self._session(token) is None:
                 raise PermissionError("invalid, superseded, or expired bridge session")
             try:
+                if isinstance(event, dict) and isinstance(event.get("event_id"), str):
+                    exact_event_id = self._label(event["event_id"], 128)
+                    if exact_event_id != event["event_id"]:
+                        raise ValueError("NinjaTrader lifecycle event ID must be exact")
                 if isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-command-result/1":
-                    return self._ingest_command_result_authenticated(token, event)
-                if isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-operation-observation/1":
-                    return self._ingest_operation_observation_authenticated(token, event)
-                return self._ingest_event_authenticated(token, event)
+                    result = self._ingest_command_result_authenticated(token, event)
+                elif isinstance(event, dict) and event.get("schema_version") == "icarus.mffu-operation-observation/1":
+                    result = self._ingest_operation_observation_authenticated(token, event)
+                else:
+                    result = self._ingest_event_authenticated(token, event)
+                durable_receipt_store = self._journal is not None or self._readback_journal is not None
+                if isinstance(result, dict) and (result.get("accepted") is True or result.get("duplicate") is True):
+                    result = dict(result)
+                    if result.get("duplicate") is True or durable_receipt_store:
+                        result["baseline_reconciled"] = False
+                        result["ledger_reconciled"] = False
+                    result["execution_authorized"] = False
+                    if (durable_receipt_store and isinstance(event, dict)
+                            and isinstance(event.get("event_id"), str)):
+                        result["event_id"] = event["event_id"]
+                return result
             except (ValueError, TypeError, OverflowError, ReadbackStorageError):
                 self.invalidate_authenticated_observation(token)
                 raise
@@ -749,12 +804,6 @@ class MffuBridge:
                             "reason": "DUPLICATE_ACCOUNT_EVENT",
                             "durable_execution_projection": durable_execution_projection,
                             "simulation_route_reconciliation": route_reconciliation,
-                            "execution_authorized": False, "ledger_reconciled": False}
-                if receipt == "DUPLICATE" and fact["status"] == "DUPLICATE":
-                    return {"accepted": False, "duplicate": True,
-                            "reason": "DUPLICATE_ACCOUNT_EVENT",
-                            "durable_execution_projection": durable_execution_projection,
-                            "simulation_route_reconciliation": route_reconciliation,
                             "baseline_reconciled": False,
                             "execution_authorized": False, "ledger_reconciled": False}
             if readback_duplicate:
@@ -780,8 +829,8 @@ class MffuBridge:
             else:
                 self._apply_lifecycle_projection(clean, parsed_time)
             if self._journal is None:
-                return {"accepted": True, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
-            return {"accepted": True, "status": "READBACK_WINDOW_ONLY",
+                return {"accepted": True, "duplicate": False, "status": "READBACK_WINDOW_ONLY", "execution_authorized": False}
+            return {"accepted": True, "duplicate": False, "status": "READBACK_WINDOW_ONLY",
                     "durable_fact_status": fact["status"],
                     "durable_execution_projection": durable_execution_projection,
                     "simulation_route_reconciliation": route_reconciliation,

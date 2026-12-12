@@ -160,6 +160,23 @@ class MffuCommandJournal:
             self._db.execute(
                 "ALTER TABLE mffu_broker_facts ADD COLUMN projection_status TEXT NOT NULL DEFAULT 'NOT_APPLICABLE'"
             )
+        self._db.executescript("""
+            CREATE INDEX IF NOT EXISTS mffu_proposal_command
+                ON mffu_proposals(account_session, command_id);
+            CREATE INDEX IF NOT EXISTS mffu_route_source_intent
+                ON mffu_route_intents(account_session, json_extract(intent_json,'$.intent_id'),
+                                      json_extract(intent_json,'$.source'));
+            CREATE INDEX IF NOT EXISTS mffu_fill_command
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.command_id'))
+                WHERE projection_status='PROJECTED';
+            CREATE INDEX IF NOT EXISTS mffu_fill_tag
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.name_tag'))
+                WHERE projection_status='PROJECTED';
+            CREATE INDEX IF NOT EXISTS mffu_fill_command_all
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.command_id'));
+            CREATE INDEX IF NOT EXISTS mffu_fill_tag_all
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.name_tag'));
+        """)
         self._hash_legacy_session_keys()
         # Do not infer a process restart from opening the database: another live
         # process may own an ATTEMPTED row. ATTEMPTED is already non-replayable;
@@ -1077,51 +1094,126 @@ class MffuCommandJournal:
             raise ValueError(f"{field} must be finite numeric data or None")
         return number
 
+    def _matches_submit_locked(self, account_key, command_id, command, fact):
+        payload = json.loads(command["payload_json"])
+        if (command["state"] not in {"ATTEMPTED", "OUTCOME_UNKNOWN", "OBSERVED"}
+                or payload.get("operation") != "submit" or not fact["order_id"]
+                or type(payload.get("quantity")) is not int
+                or any(fact.get(key) is None or fact[key] != payload.get(key)
+                       for key in ("instrument", "action", "order_type", "quantity"))):
+            return False
+        dispatch = self._db.execute(
+            "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
+            (account_key, command_id),
+        ).fetchone()
+        if dispatch is not None:
+            targets = json.loads(dispatch["result_json"])["target_order_ids"]
+            if targets and targets != [fact["order_id"]]:
+                return False
+        pin = self._db.execute(
+            "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? "
+            "AND kind='simulation_command_order' AND external_id=?", (account_key, command_id),
+        ).fetchone()
+        return pin is None or pin["payload_sha256"] == self._observation_digest(
+            {"order_id": fact["order_id"], "instrument": fact["instrument"]}
+        )
+
+    def _proposal_commands_locked(self, account_key, proposal):
+        return self._db.execute(
+            """SELECT command_id, payload_json, state FROM mffu_commands
+               WHERE account_session=? AND command_id=?
+               UNION
+               SELECT c.command_id, c.payload_json, c.state FROM mffu_route_intents r
+               JOIN mffu_commands c USING (account_session, command_id)
+               WHERE r.account_session=? AND json_extract(r.intent_json,'$.intent_id')=?
+                 AND json_extract(r.intent_json,'$.source')=? LIMIT 2""",
+            (account_key, proposal["command_id"], account_key, proposal["proposal_id"], proposal["source"]),
+        ).fetchall()
+
+    def _add_fits_locked(self, account_key, fact, *, command_id=None, proposal=None):
+        # An explicit command ID or a Simulation source-intent receipt must
+        # bind exactly one proposal to one submit before their fills can be combined.
+        if proposal is not None:
+            commands = self._proposal_commands_locked(account_key, proposal)
+            if len(commands) > 1:
+                return False
+            if commands:
+                command_id = commands[0]["command_id"]
+                if not self._matches_submit_locked(account_key, command_id, commands[0], fact):
+                    return False
+        if command_id is not None:
+            linked = self._db.execute(
+                """SELECT * FROM mffu_proposals WHERE account_session=? AND command_id=?
+                   UNION
+                   SELECT p.* FROM mffu_route_intents r JOIN mffu_proposals p
+                   ON p.account_session=r.account_session AND p.proposal_id=json_extract(r.intent_json,'$.intent_id')
+                     AND p.source=json_extract(r.intent_json,'$.source')
+                   WHERE r.account_session=? AND r.command_id=? LIMIT 2""",
+                (account_key, command_id, account_key, command_id),
+            ).fetchall()
+            if len(linked) > 1:
+                return False
+            if linked:
+                if (linked[0]["quantity"] != fact["quantity"]
+                        or (proposal is None and len(self._proposal_commands_locked(account_key, linked[0])) != 1)):
+                    return False
+                proposal = linked[0]
+
+        # Count each accepted Add once, even before strategy projection or after
+        # a restart. A callback's broker order ID cannot establish a new budget.
+        aliases = (None, None, None)
+        if proposal is not None:
+            aliases = (proposal["proposal_id"], proposal["command_id"], proposal["name_tag"])
+        quantities = self._db.execute(
+            """WITH matched(sequence) AS (
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_COMMAND'
+                  AND json_extract(fact_json,'$.command_id')=?
+                UNION
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_PROPOSAL'
+                  AND json_extract(fact_json,'$.command_id') IN (?,?,?)
+                UNION
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_PROPOSAL'
+                  AND json_extract(fact_json,'$.name_tag') IN (?,?,?)
+            )
+            SELECT json_extract(fact_json,'$.execution_quantity') FROM matched
+            JOIN mffu_broker_facts USING (sequence)
+            WHERE event_id<>? AND fact_type='EXECUTION' AND json_extract(fact_json,'$.operation')='Add'""",
+            (account_key, command_id, account_key, *aliases, account_key, *aliases, fact["event_id"]),
+        )
+        remaining = fact["quantity"] - fact["execution_quantity"]
+        for (quantity,) in quantities:
+            # Count migrated/legacy matched receipts regardless of projection
+            # status. Missing deltas cannot establish remaining capacity.
+            if type(quantity) is not int or not 1 <= quantity <= remaining:
+                return False
+            remaining -= quantity
+        return True
+
     def _correlation_status_locked(self, account_key: str, fact: dict) -> str:
         command_id = fact["command_id"]
         name_tag = fact["name_tag"]
+        if fact["fact_type"] == "EXECUTION" and fact["quantity"] is not None:
+            if (fact["execution_quantity"] > fact["quantity"]
+                    or (fact["filled"] is not None and fact["filled"] > fact["quantity"])):
+                return "UNMATCHED"
         if command_id:
             command = self._db.execute(
                 "SELECT payload_json,state FROM mffu_commands WHERE account_session=? AND command_id=?",
                 (account_key, command_id),
             ).fetchone()
             if command is not None:
-                payload = json.loads(command["payload_json"])
-                if (payload.get("instrument") != fact["instrument"]
-                        or command["state"] not in {"ATTEMPTED", "OUTCOME_UNKNOWN", "OBSERVED"}
-                        or not fact["order_id"]):
-                    return "UNMATCHED"
                 if name_tag not in (None, "ICARUS-CMD-" + command_id):
                     return "UNMATCHED"
-                operation = payload.get("operation")
-                if operation in {"cancel", "change"} and payload.get("order_id") != fact["order_id"]:
+                if not self._matches_submit_locked(account_key, command_id, command, fact):
                     return "UNMATCHED"
-                # Ordinary callbacks retain the submit's tag. They cannot prove
-                # a cancel/change/flatten invocation or its completion.
-                if operation != "submit":
-                    return "UNMATCHED"
-                if any(fact[key] is None or fact[key] != payload.get(key)
-                       for key in ("action", "order_type", "quantity")):
-                    return "UNMATCHED"
-                dispatch = self._db.execute(
-                    "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
-                    (account_key, command_id),
-                ).fetchone()
-                if dispatch is not None:
-                    targets = json.loads(dispatch["result_json"])["target_order_ids"]
-                    if targets and targets != [fact["order_id"]]:
-                        return "UNMATCHED"
-                pin = self._db.execute(
-                    "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? "
-                    "AND kind='simulation_command_order' AND external_id=?", (account_key, command_id),
-                ).fetchone()
-                if pin is not None and pin["payload_sha256"] != self._observation_digest(
-                    {"order_id": fact["order_id"], "instrument": fact["instrument"]}
-                ):
+                if fact["operation"] == "Add" and not self._add_fits_locked(account_key, fact, command_id=command_id):
                     return "UNMATCHED"
                 return "MATCHED_TO_COMMAND"
         proposals = self._db.execute(
-            "SELECT proposal_id,asset,method,side,quantity,command_id,name_tag FROM mffu_proposals "
+            "SELECT proposal_id,source,asset,method,side,quantity,command_id,name_tag FROM mffu_proposals "
             "WHERE account_session=? AND ((? IS NOT NULL AND (proposal_id=? OR command_id=? OR name_tag=?)) "
             "OR (? IS NOT NULL AND (proposal_id=? OR command_id=? OR name_tag=?)))",
             (account_key, command_id, command_id, command_id, command_id,
@@ -1145,6 +1237,8 @@ class MffuCommandJournal:
                         or fact["quantity"] != proposal["quantity"]
                         or type(fact["execution_quantity"]) is not int
                         or not 1 <= fact["execution_quantity"] <= proposal["quantity"]):
+                    return "UNMATCHED"
+                if fact["operation"] == "Add" and not self._add_fits_locked(account_key, fact, proposal=proposal):
                     return "UNMATCHED"
             return "MATCHED_TO_PROPOSAL"
         return "UNMATCHED"
@@ -1183,7 +1277,10 @@ class MffuCommandJournal:
             raise ValueError("quantity must be a positive integer or None")
         if filled is not None and (type(filled) is not int or filled < 0):
             raise ValueError("filled must be a nonnegative integer or None")
-        if quantity is not None and filled is not None and filled > quantity:
+        if (quantity is not None and filled is not None and filled > quantity
+                and fact_type != "EXECUTION"):
+            # Preserve overfilled execution callbacks as raw evidence;
+            # correlation marks them UNMATCHED and blocks position projection.
             raise ValueError("filled cannot exceed quantity")
         price = self._finite_number(price, "price")
         average_fill_price = self._finite_number(average_fill_price, "average_fill_price")
@@ -1387,8 +1484,8 @@ class MffuCommandJournal:
                     self._db.execute("COMMIT")
                     return {"status": "UNMATCHED", "execution_authorized": False,
                             "ledger_reconciled": False, "baseline_reconciled": False}
-                action_sign = {"Buy": 1, "BuyToCover": 1, "Sell": -1, "SellShort": -1}.get(fact["action"])
-                quantity = fact["execution_quantity"]
+                action_sign = {"Buy": 1, "BuyToCover": 1, "Sell": -1, "SellShort": -1}.get(fact.get("action"))
+                quantity = fact.get("execution_quantity")
                 price = fact["price"]
                 if (action_sign is None or type(quantity) is not int or not 1 <= quantity <= 100000
                         or type(price) not in (int, float) or not math.isfinite(price) or price <= 0):
@@ -1416,7 +1513,9 @@ class MffuCommandJournal:
                             "instrument": existing["instrument"], "net_quantity": position[0] if position else 0,
                             "execution_authorized": False, "ledger_reconciled": False,
                             "baseline_reconciled": False}
-                if row["projection_status"] in {"CONFLICT", "UNMATCHED"}:
+                # A pending fact may have been admitted under an older quantity rule.
+                if (row["projection_status"] != "PROJECTED"
+                        or self._correlation_status_locked(account_key, fact) != row["correlation_status"]):
                     self._db.execute("COMMIT")
                     return {"status": "BLOCKED_UNMATCHED_EXECUTION", "execution_authorized": False,
                             "ledger_reconciled": False, "baseline_reconciled": False}

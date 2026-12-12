@@ -238,10 +238,17 @@ class MffuSimulationRoute:
             if stored_fact is None:
                 raise ValueError("broker event has no canonical durable receipt")
             normalized = stored_fact
-        if result["status"] == "CONFLICT" or result["projection_status"] in {"CONFLICT", "UNMATCHED"}:
+        if (result["status"] == "CONFLICT"
+                or result["correlation_status"] != "MATCHED_TO_COMMAND"
+                or result["projection_status"] in {"CONFLICT", "UNMATCHED"}):
             state = "UNKNOWN"
         elif normalized.get("fact_type") == "EXECUTION":
-            state = "EXECUTION_OBSERVED"
+            state = (
+                "EXECUTION_OBSERVED"
+                if result["correlation_status"] == "MATCHED_TO_COMMAND"
+                and result["projection_status"] == "PROJECTED"
+                else "UNKNOWN"
+            )
         elif normalized.get("order_state") in {"Filled", "Cancelled", "Rejected"}:
             state = "TERMINAL"
         elif normalized.get("order_state") in {
