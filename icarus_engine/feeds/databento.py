@@ -421,6 +421,12 @@ class Databento:
 
     @classmethod
     def _event_record(cls, record: Any) -> Dict[str, Any]:
+        """Project DBN events to JSON rows with one-character action/side values.
+
+        For example, `action="R"` and `side="B"` are wire strings, not their
+        numeric ASCII code points. The depth and snapshot HTTP routes return
+        these rows without changing those field types.
+        """
         ts_ns = int(getattr(record, "ts_event")) if hasattr(record, "ts_event") else None
         ts_recv_raw = getattr(record, "ts_recv", None)
         ts_recv_ns = int(ts_recv_raw) if ts_recv_raw is not None else ts_ns
@@ -436,6 +442,17 @@ class Databento:
         for key in ("action", "side", "size", "depth", "order_id", "sequence", "flags", "instrument_id"):
             if hasattr(record, key):
                 v = getattr(record, key)
+                if key in ("action", "side"):
+                    # DBN action/side enums are ASCII chars; int(enum) yields the
+                    # code point, so preserve the documented char in JSON output.
+                    v = getattr(v, "value", v)
+                    try:
+                        code = int(v)
+                        v = chr(code) if 32 <= code <= 126 else str(v)
+                    except (TypeError, ValueError, OverflowError):
+                        v = str(v)
+                    out[key] = v
+                    continue
                 try:
                     v = int(v)
                 except (TypeError, ValueError):
@@ -1551,7 +1568,7 @@ class Databento:
         return copy.deepcopy(rows[-count:])
 
     def mbo_snapshot(self, symbol: str, timeout: float = 5.0) -> List[Dict[str, Any]]:
-        """Return a live MBO snapshot. Databento marks the final snapshot record F_LAST."""
+        """Return a complete live MBO snapshot through its F_LAST completion marker."""
         self._ensure_open()
         with self._snapshot_lock:
             self._ensure_open()
@@ -1561,16 +1578,23 @@ class Databento:
         # Snapshot requests use a temporary fourth session at peak (core + MBP-10 +
         # MBO + snapshot). Serialize them so concurrent HTTP/MCP callers cannot
         # multiply sessions or race close/timeout handling.
-        last_flag = int(getattr(getattr(self._sdk, "RecordFlags", object), "F_LAST", 0) or 0)
+        record_flags = getattr(self._sdk, "RecordFlags", object)
+        last_flag = int(getattr(record_flags, "F_LAST", 0) or 0)
+        snapshot_flag = int(getattr(record_flags, "F_SNAPSHOT", 0) or 0)
         if not last_flag:
             raise RuntimeError("Databento SDK does not expose RecordFlags.F_LAST; cannot verify MBO snapshot completeness")
+        if not snapshot_flag:
+            raise RuntimeError("Databento SDK does not expose RecordFlags.F_SNAPSHOT; cannot verify MBO snapshot records")
 
         client = self._live_factory()
         done = threading.Event()
         rows: List[Dict[str, Any]] = []
         error: List[str] = []
+        snapshot_started = False
+        realtime_started = False
 
         def callback(record: Any) -> None:
+            nonlocal snapshot_started, realtime_started
             if done.is_set():
                 return
             try:
@@ -1584,11 +1608,37 @@ class Databento:
                 # Only MBO records are part of the order-book snapshot returned to callers.
                 if not hasattr(record, "order_id"):
                     return
+                flags = int(getattr(record, "flags", 0) or 0)
                 row = self._event_record(record)
                 if row.get("schema") != "mbo":
                     return
+                is_snapshot = bool(flags & snapshot_flag)
+                if not snapshot_started:
+                    if not is_snapshot:
+                        error.append("Databento MBO snapshot is missing its leading F_SNAPSHOT clear-book record")
+                        done.set()
+                        return
+                    # databento_dbn.Action.CLEAR has value "R"; _event_record
+                    # int-coerces enum values first, yielding ASCII 82.
+                    if row.get("action") not in ("R", ord("R")):
+                        error.append("Databento MBO snapshot is missing its leading clear-book action R record")
+                        done.set()
+                        return
+                    snapshot_started = True
+                elif is_snapshot:
+                    if realtime_started:
+                        error.append("Databento MBO snapshot records resumed after realtime records")
+                        done.set()
+                        return
+                    if row.get("action") not in ("A", ord("A")):
+                        error.append("Databento MBO snapshot contains a non-Add record after the clear-book reset")
+                        done.set()
+                        return
+                else:
+                    # Databento may omit F_LAST from the final snapshot row; the
+                    # next realtime MBO record carrying F_LAST closes the barrier.
+                    realtime_started = True
                 rows.append(row)
-                flags = int(getattr(record, "flags", 0) or 0)
                 if flags & last_flag:
                     done.set()
             except Exception as ex:
