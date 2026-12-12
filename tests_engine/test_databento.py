@@ -1831,6 +1831,8 @@ def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path
             body = json.load(reply)
             assert reply.status == 200
             assert body["schema"] == "mbo"
+            assert [row["action"] for row in body["snapshot"]] == ["R", "A"]
+            assert [row["side"] for row in body["snapshot"]] == ["N", "B"]
             assert body["snapshot"][-1]["order_id"] == 7
     finally:
         srv.shutdown()
