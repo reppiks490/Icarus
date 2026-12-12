@@ -51,6 +51,12 @@ the synthetic merge SHA whose second parent is the PR head; compare `github_sha`
 PR head when you want the branch commit. The `dirty` flag is sampled when a chunk
 starts, so it describes the tree the chunk inherited.
 
+The assembled `dirty` field is tri-state: `true` when any expected chunk reports
+uncommitted changes, `false` only when every expected chunk has a receipt that reports
+cleanliness, and `null` when no chunk is known dirty but an expected receipt is missing
+or a chunk could not observe cleanliness. CI rejects unknown cleanliness, and the
+summary labels it `cleanliness unknown`.
+
 ## Chunks and timeouts
 
 `CHUNKS` in `icarus_engine/verify.py` is the single plan. CI reads it with
@@ -64,8 +70,18 @@ Routing is declared, not discovered:
   chunk; the **first matching pattern** wins.
 - A pattern that matches no file fails `--coverage-audit`. A typo cannot silently shrink
   a chunk.
+- The `browser` chunk runs the connections and runtime layout tests plus the
+  workspace dashboard and performance tests on Ubuntu. CI installs Python and
+  Node Playwright, keeps npm dependencies in runner temp, and passes the Node
+  Chromium executable to Python through `ICARUS_BROWSER_BINARY`. Local runs
+  need both Playwright clients and the Chromium binary installed by Node.
 - The `mffu` chunk owns the My Funded Futures integration, policy, journal and
-  reconciliation tests. UMBRA labs run with the research suite. The remaining
+  reconciliation tests on Ubuntu. The earlier `mffu-sdk` chunk owns
+  `tests_engine/test_mffu_sdk_preflight.py` on Windows with PowerShell.
+  Local runs need the corresponding platform for each chunk. A skipped-only
+  module fails verification. Every passing pytest receipt must list its files.
+  Only `core` may report an explicit empty list.
+  UMBRA labs run with the research suite. The remaining
   fallback tests go to `core`, which has a declared 71-file routing budget.
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
   each. The audit prints the table, so an exclusion is on the record.

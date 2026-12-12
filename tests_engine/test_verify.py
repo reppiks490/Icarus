@@ -42,6 +42,7 @@ def _part(name: str, status: str = "passed", **extra: object) -> dict:
         "exit_code": 0,
         "commit": "a" * 40,
         "ref": "main",
+        "dirty": False,
         "duration_s": 1.5,
         "budget_s": 60,
         "files": [],
@@ -97,11 +98,46 @@ def test_route_is_first_match_wins(tmp_path):
     assert routed == {"first": ["tests_engine/test_alpha.py"], "rest": ["tests_engine/test_beta.py"]}
 
 
+def test_browser_chunk_owns_the_real_chromium_modules():
+    files = verify.discover_test_files(ROOT)
+    routed = verify.route(verify.CHUNKS, files)
+    assert routed["browser"] == [
+        "tests_engine/test_connections_layout_browser.py",
+        "tests_engine/test_runtime_layout_browser.py",
+        "tests_engine/test_workspace_dashboard_browser.py",
+        "tests_engine/test_workspace_performance_browser.py",
+    ]
+    entry = next(row for row in verify.matrix(verify.CHUNKS, ROOT)["include"] if row["name"] == "browser")
+    assert entry["runner"] == "ubuntu-latest"
+    assert entry["needs_install"] is True
+
+
+def test_browser_workflow_provisions_both_playwright_clients_outside_checkout():
+    workflow = (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
+    setup = workflow.split("      - name: Run the ${{ matrix.name }} chunk")[0]
+    assert "actions/setup-node@v4" in setup
+    assert setup.count("if: matrix.name == 'browser'") == 2
+    assert "python -m pip install playwright" in setup
+    assert 'prefix="$RUNNER_TEMP/verify-browser"' in setup
+    assert 'npm install --prefix "$prefix" --no-save playwright' in setup
+    assert 'export NODE_PATH="$prefix/node_modules"' in setup
+    assert '"$NODE_PATH/.bin/playwright" install --with-deps chromium' in setup
+    assert "require('playwright').chromium.executablePath()" in setup
+    for setting in ("NODE_PATH=$NODE_PATH", "ICARUS_BROWSER_BINARY=$binary", "ICARUS_REQUIRE_WORKSPACE_BROWSER=1"):
+        assert f'echo "{setting}" >> "$GITHUB_ENV"' in setup
+
+
 def test_mffu_and_umbra_suites_have_explicit_owners():
     files = verify.discover_test_files(ROOT)
     routed = verify.route(verify.CHUNKS, files)
+    sdk = "tests_engine/test_mffu_sdk_preflight.py"
+    assert routed["mffu-sdk"] == [sdk]
+    runners = {row["name"]: row["runner"] for row in verify.matrix(verify.CHUNKS, ROOT)["include"]}
+    assert runners["mffu-sdk"] == "windows-latest"
+    assert runners["mffu"] == "ubuntu-latest"
+    assert "runs-on: ${{ matrix.runner }}" in (ROOT / ".github/workflows/verify.yml").read_text(encoding="utf-8")
     for prefix, owner in (("tests_engine/test_mffu_", "mffu"), ("tests_engine/test_umbra_", "research")):
-        family = {name for name in files if name.startswith(prefix)}
+        family = {name for name in files if name.startswith(prefix) and name != sdk}
         assert family
         assert family.issubset(routed[owner])
 
@@ -126,6 +162,7 @@ def test_audit_reports_excluded_files(tmp_path, capsys):
     output = capsys.readouterr().out
     assert code == 0
     assert "claimed exactly once" in output
+    assert "mffu-sdk on windows-latest owns tests_engine/test_mffu_sdk_preflight.py" in output
     for name in verify.EXCLUDED_TEST_FILES:
         assert f"excluded {name}" in output
 
@@ -237,6 +274,21 @@ def test_git_state_records_the_checked_out_commit():
 
 
 # ---------------------------------------------------------------------- assembly
+
+
+def test_clean_fixture_in_local_and_ci_modes(tmp_path, monkeypatch):
+    chunks = _chunks(("a", False))
+    for in_ci in ("false", "true"):
+        monkeypatch.setenv("GITHUB_ACTIONS", in_ci)
+        verify.write_receipt(tmp_path / "receipt-a.json", _part("a"))
+        code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+        assert code == 0 and assembled["dirty"] is False
+        missing = _part("a")
+        del missing["dirty"]
+        verify.write_receipt(tmp_path / "receipt-a.json", missing)
+        code, assembled = verify.assemble(tmp_path, None, chunks=chunks)
+        assert code == int(in_ci == "true")
+        assert assembled["dirty"] is None
 
 
 def test_assemble_passes_when_every_chunk_passed(tmp_path):

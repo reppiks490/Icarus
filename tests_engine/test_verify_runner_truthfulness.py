@@ -155,6 +155,68 @@ def test_a_receipt_that_never_observed_cleanliness_is_rejected(tmp_path):
     code, assembled = assemble(directory, None, chunks=(_probe(),), require_commit=True)
 
     assert code == 1
+    assert assembled["dirty"] is None
     assert any("clean" in problem or "observed" in problem for problem in assembled["verdict"]["problems"]), (
         assembled["verdict"]["problems"]
     )
+
+
+def test_an_empty_chunk_plan_cannot_pass_with_unknown_cleanliness(tmp_path):
+    code, assembled = assemble(
+        tmp_path / "receipts",
+        None,
+        chunks=(),
+        require_commit=True,
+    )
+
+    assert code == 1
+    assert assembled["verdict"]["passed"] is False
+    assert assembled["dirty"] is None
+    assert any("plan contains no chunks" in problem for problem in assembled["verdict"]["problems"])
+
+
+def test_unknown_cleanliness_survives_chunk_receipt_and_aggregate_summary(tmp_path, monkeypatch):
+    root = tmp_path / "tree"
+    receipts = tmp_path / "receipts"
+    chunk = _probe()
+    _write(root, "tests_engine/test_ok.py", DOCSTRING + "def test_ok():\n    assert True\n")
+
+    def git_with_unavailable_status(_root, *args):
+        if args == ("rev-parse", "HEAD"):
+            return "a" * 40
+        if args == ("rev-parse", "--abbrev-ref", "HEAD"):
+            return "main"
+        if args == ("status", "--porcelain"):
+            return None
+        return None
+
+    monkeypatch.setattr(verify, "_git", git_with_unavailable_status)
+
+    returned = run_chunk(
+        chunk,
+        root,
+        receipts,
+        files=["tests_engine/test_ok.py"],
+        echo=False,
+    )
+    persisted = read_receipt(receipt_path(receipts, chunk.name))
+    summary_path = tmp_path / "summary.md"
+    code, assembled = assemble(
+        receipts,
+        None,
+        summary_path=summary_path,
+        chunks=(chunk,),
+        require_commit=True,
+    )
+
+    assert returned["dirty"] is None
+    assert persisted["dirty"] is None
+    assert persisted["commit"] == "a" * 40
+    assert persisted["ref"] == "main"
+    assert code == 1
+    assert assembled["dirty"] is None
+    assert assembled["dirty_chunks"] == []
+    assert any("never observed" in problem for problem in assembled["verdict"]["problems"])
+    summary = summary_path.read_text(encoding="utf-8")
+    assert "Working-tree cleanliness: unknown" in summary
+    assert "Uncommitted working tree:" not in summary
