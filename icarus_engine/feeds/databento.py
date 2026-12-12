@@ -369,11 +369,10 @@ class Databento:
         q = self._depth[bucket]
         order = self._depth_order_key(row)
         if not q or order >= self._depth_order_key(q[-1]):
+            if q.maxlen is not None and len(q) == q.maxlen:
+                seen.discard(self._depth_key(q[0]))
             q.append(row)
             seen.add(key)
-            if q.maxlen is not None and len(seen) > len(q):
-                # deque maxlen may have evicted the oldest row.
-                self._depth_seen[bucket] = {self._depth_key(x) for x in q}
             return True
         rows = list(q)
         orders = [self._depth_order_key(x) for x in rows]
@@ -403,10 +402,10 @@ class Databento:
         q = self._trades[symbol]
         order = self._trade_order_key(tick)
         if not q or order >= self._trade_order_key(q[-1]):
+            if q.maxlen is not None and len(q) == q.maxlen:
+                seen.discard(self._trade_key(q[0]))
             q.append(tick)
             seen.add(key)
-            if q.maxlen is not None and len(seen) > len(q):
-                self._trade_seen[symbol] = {self._trade_key(x) for x in q}
             return True
         rows = list(q)
         orders = [self._trade_order_key(x) for x in rows]
