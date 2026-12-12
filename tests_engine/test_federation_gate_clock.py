@@ -1,6 +1,7 @@
 """The clock only defers to real canonical work and trusted automatic successes."""
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
 
 import pytest
 
@@ -42,4 +43,15 @@ def test_clock_is_main_only_queues_its_successor_and_uses_the_existing_gate():
     assert 'python -m tools.federation_gate_clock' in clock
     assert 'sleep 3600' in clock
     assert f"inputs.origin == 'gate-clock' && '{CLOCK_TITLE}'" in gate
-    assert '17 */6 * * *' in gate
+
+
+def test_each_native_gate_slot_has_its_own_daily_trigger():
+    workflow = Path(__file__).resolve().parents[1] / ".github/workflows/live-engine-federation-gate.yml"
+    triggers = re.findall(r"""^\s*- cron:\s*["']?([^"'\n#]+)""", workflow.read_text(), re.MULTILINE)
+    times = []
+    for expression in triggers:
+        minute, hour, *calendar = expression.split()
+        assert calendar == ["*", "*", "*"]
+        assert hour.isdigit() and minute.isdigit(), "each trigger must cover one daily slot"
+        times.append((int(hour), int(minute)))
+    assert sorted(times) == [(0, 17), (6, 17), (12, 17), (18, 17)]
