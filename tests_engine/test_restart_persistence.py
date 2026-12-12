@@ -202,5 +202,19 @@ def test_file_workspace_revisions_and_journals_survive_process_restart(tmp_path)
             assert current == before, "saved config bytes or independent journal rows changed on restart"
 
 
+
+def test_runtime_journal_snapshot_offline_suite(tmp_path):
+    """Run the I49 receipt checks through the existing Windows restart job."""
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL"}}
+    env.update(PYTHONPATH=str(SOURCE), PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1",
+               TEMP=str(tmp_path), TMP=str(tmp_path), TMPDIR=str(tmp_path))
+    result = subprocess.run(
+        [sys.executable, str(SOURCE / "tools" / "test_runtime_journal_snapshot.py"), "-v"],
+        cwd=SOURCE, env=env, capture_output=True, encoding="utf-8", timeout=45,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 if __name__ == "__main__":
     _child(*sys.argv[1:])
