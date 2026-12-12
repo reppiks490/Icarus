@@ -1132,12 +1132,20 @@ def test_mbo_snapshot_requires_f_last_before_returning_rows():
     assert live.stopped is True
 
 
-def test_mbo_snapshot_rejects_bad_book_gap_before_realtime_completion():
+@pytest.mark.parametrize("bad_book_is_completion_record", [False, True])
+def test_mbo_snapshot_rejects_bad_book_gap_before_realtime_completion(bad_book_is_completion_record):
     reset = mbo_snapshot_reset(2_000)
-    bad_book = mbo_snapshot_add(2_001, order_id=17, snapshot=False)
+    bad_book = mbo_snapshot_add(
+        2_001,
+        order_id=17,
+        last=bad_book_is_completion_record,
+        snapshot=False,
+    )
     bad_book.flags |= FakeSDK.RecordFlags.F_MAYBE_BAD_BOOK
-    realtime_barrier = mbo_snapshot_add(2_002, order_id=18, last=True, snapshot=False)
-    live = FakeLive({"mbo": [reset, bad_book, realtime_barrier]})
+    records = [reset, bad_book]
+    if not bad_book_is_completion_record:
+        records.append(mbo_snapshot_add(2_002, order_id=18, last=True, snapshot=False))
+    live = FakeLive({"mbo": records})
     feed = make_feed(lives=[live])
 
     with pytest.raises(RuntimeError, match="F_MAYBE_BAD_BOOK"):
