@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ICARUS Operational Arsenal (Development)",
+  "version": "0.1.0",
+  "description": "Owner-bound browser worker; requires a separately configured local native host.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "tabs", "scripting", "storage", "nativeMessaging"],
+  "action": {"default_popup": "popup.html", "default_title": "Bind tab to Icarus"},
+  "background": {"service_worker": "worker.js"}
+}
