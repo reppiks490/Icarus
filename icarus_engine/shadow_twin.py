@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from numbers import Integral
 from statistics import median
 from typing import Any, Callable, Optional
 
@@ -38,6 +39,8 @@ class MirroredEmulator:
         self._entry_fill_pairs: dict[int, dict[str, Any]] = {}
         self._bar_index = -1
         self._bar_ts: Optional[int] = None
+        self._last_paired_bar_index: Optional[int] = None
+        self._last_paired_bar_ts: Optional[int] = None
         # This is close-marked observation only; it is not intrabar drawdown.
         self._equity_peaks = {"primary": float(primary.initial_capital),
                               "shadow": float(primary.initial_capital)}
@@ -137,7 +140,21 @@ class MirroredEmulator:
             if real_bar is None:
                 self._degrade("standard real-price bar missing")
                 return
-            if int(real_bar.ts) != int(primary_bar.ts):
+            # Epoch seconds and bar indices are exact integral identities.
+            # Multiple tick bars may legitimately share a second; their
+            # independent bar index must nevertheless advance.
+            coordinates = (primary_bar.ts, real_bar.ts, bar_index)
+            if any(isinstance(value, bool) or not isinstance(value, Integral)
+                   for value in coordinates) or bar_index < 0:
+                self._degrade("paired bar coordinates must be integral", invalid=True)
+                return
+            if ((self._last_paired_bar_index is not None and
+                    bar_index <= self._last_paired_bar_index) or
+                    (self._last_paired_bar_ts is not None and
+                     primary_bar.ts < self._last_paired_bar_ts)):
+                self._degrade("paired bar sequence did not advance causally", invalid=True)
+                return
+            if real_bar.ts != primary_bar.ts:
                 self._degrade("paired bar timestamp mismatch", invalid=True)
                 return
             values = tuple(float(v) for v in (real_bar.o, real_bar.h, real_bar.l, real_bar.c))
@@ -152,6 +169,8 @@ class MirroredEmulator:
             self.shadow.process_bar(real_bar, bar_index)
             self._capture_entry_fills(self.shadow, shadow_fills_before, "shadow")
             self._record_bar_close_equity(primary_bar.c, real_bar.c)
+            self._last_paired_bar_index = int(bar_index)
+            self._last_paired_bar_ts = int(primary_bar.ts)
         except Exception as exc:
             self._degrade(f"shadow bar processing failed: {type(exc).__name__}: {exc}")
 
