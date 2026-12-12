@@ -39,8 +39,14 @@ def main():
     runs_url = f"repos/{repo}/actions/workflows/{GATE}/runs?branch=main&per_page=50"
     rows = json.loads(subprocess.check_output(["gh", "api", runs_url], timeout=30))["workflow_runs"]
     if gate_needs_refresh(rows, repo, datetime.now(timezone.utc)):
-        subprocess.run(["gh", "workflow", "run", GATE, "--repo", repo, "--ref", "main",
-                        "-f", "origin=gate-clock"], check=True, timeout=30)
+        dispatch = ["gh", "workflow", "run", GATE, "--repo", repo, "--ref", "main",
+                    "-f", "origin=gate-clock"]
+        parent_run_id = os.environ.get("GITHUB_RUN_ID", "")
+        parent_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+        if parent_run_id.isdecimal() and parent_attempt.isdecimal():
+            dispatch.extend(["-f", f"clock_parent_run_id={parent_run_id}",
+                             "-f", f"clock_parent_run_attempt={parent_attempt}"])
+        subprocess.run(dispatch, check=True, timeout=30)
         print("Requested the canonical federation gate after a delivery gap.")
     else:
         print("The canonical gate is active or has a recent automatic success.")

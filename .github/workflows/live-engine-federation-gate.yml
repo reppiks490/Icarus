@@ -46,6 +46,14 @@ on:
         type: choice
         options: [manual, gate-clock]
         default: manual
+      clock_parent_run_id:
+        description: Clock workflow run requesting this fallback (provenance only)
+        type: string
+        required: false
+      clock_parent_run_attempt:
+        description: Clock workflow run attempt requesting this fallback (provenance only)
+        type: string
+        required: false
   schedule:
     - cron: "17 */6 * * *"
 
@@ -545,7 +553,84 @@ jobs:
 
 
       - name: Require the live packet to preserve the reviewed evidence
+        id: compare_live_packet
+        shell: bash
+        env:
+          GATE_EVENT: ${{ github.event_name }}
+          GATE_ACTOR: ${{ github.actor }}
+          GATE_RUN_ID: ${{ github.run_id }}
+          GATE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GATE_REPOSITORY: ${{ github.repository }}
+          GATE_REF: ${{ github.ref }}
+          GATE_HEAD_SHA: ${{ github.sha }}
+          GATE_WORKFLOW_PATH: ${{ github.workflow_ref }}
+          GATE_ORIGIN: ${{ inputs.origin || 'not-applicable' }}
+          CLOCK_PARENT_RUN_ID: ${{ inputs.clock_parent_run_id || '' }}
+          CLOCK_PARENT_RUN_ATTEMPT: ${{ inputs.clock_parent_run_attempt || '' }}
         run: |
+          set +e
           python -m tools.federation_heartbeat_acceptance \
             --live .federation-receipt/live-engine-federation-receipt.json \
-            --baseline automation_intelligence/federation --peer peer-engine
+            --baseline automation_intelligence/federation --peer peer-engine \
+            --workflow-event "$GATE_EVENT" \
+            --workflow-actor "$GATE_ACTOR" \
+            --workflow-run-id "$GATE_RUN_ID" \
+            --workflow-run-attempt "$GATE_RUN_ATTEMPT" \
+            --workflow-repository "$GATE_REPOSITORY" \
+            --workflow-ref "$GATE_REF" \
+            --workflow-head-sha "$GATE_HEAD_SHA" \
+            --workflow-path "$GATE_WORKFLOW_PATH" \
+            --dispatch-origin "$GATE_ORIGIN" \
+            --clock-parent-run-id "$CLOCK_PARENT_RUN_ID" \
+            --clock-parent-run-attempt "$CLOCK_PARENT_RUN_ATTEMPT" \
+            > live-review-status.json \
+            2> live-review-status.stderr
+          validation_status=$?
+          set -e
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("live-review-status.json")
+          try:
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError):
+              report = {}
+          reviewed = report.get("reviewed_acceptance", {})
+          live = report.get("live_packet", {})
+          details = report.get("review_details", {})
+          workflow = report.get("workflow_run", {})
+          lines = [
+              "### Federation live packet and review state",
+              "",
+              f"- Review state: **{report.get('review_state', 'INVALID / status report unavailable')}**",
+              f"- Comparison policy: `{report.get('comparison_policy', 'unknown')}`",
+              f"- Published acceptance: `{reviewed.get('status', 'unknown')}`; packet `{reviewed.get('accepted_peer_packet_id', 'unknown')}`; blob `{reviewed.get('accepted_peer_packet_blob_sha', 'unknown')}`; source `{reviewed.get('accepted_peer_source_commit', 'unknown')}`",
+              f"- Reviewed packet integrity: `{reviewed.get('packet_integrity_status', 'unknown')}`",
+              f"- Acceptance digests: receipt `{reviewed.get('digests', {}).get('receipt_sha256', 'unknown')}`; acceptance `{reviewed.get('digests', {}).get('acceptance_sha256', 'unknown')}`",
+              f"- Live packet: integrity `{live.get('integrity_status', 'unknown')}`; receipt `{live.get('receipt_status', 'unknown')}`; receipt freshness `{live.get('receipt_freshness_status', 'unknown')}`; validation freshness `{live.get('freshness_status', 'unknown')}`; packet `{live.get('packet_id', 'unknown')}`; blob `{live.get('packet_blob_sha', 'unknown')}`; source `{live.get('source_commit', 'unknown')}`; Engine `{live.get('engine_commit', 'unknown')}`; validator `{live.get('validator_commit', 'unknown')}`",
+              f"- Live observation/validation: observed `{live.get('packet_observed_at', 'unknown')}`; validated `{live.get('validated_at', 'unknown')}`; receipt age `{live.get('age_seconds_at_receipt', 'unknown')}s`; validation age `{live.get('age_seconds_at_validation', 'unknown')}s` (max `{live.get('max_age_seconds', 'unknown')}s`, future skew `{live.get('max_future_skew_seconds', 'unknown')}s`); ancestry `{live.get('ancestry_status', 'unknown')}`",
+              f"- Workflow: `{workflow.get('classification', 'unknown')}`; event `{workflow.get('event', 'unknown')}`; actor `{workflow.get('actor', 'unknown')}`; origin `{workflow.get('origin', 'unknown')}`; run `{workflow.get('run_id', 'unknown')}` attempt `{workflow.get('run_attempt', 'unknown')}`",
+              f"- Clock parent provenance: run `{workflow.get('clock_parent', {}).get('run_id', 'unknown')}` attempt `{workflow.get('clock_parent', {}).get('run_attempt', 'unknown')}`; linkage `{workflow.get('clock_parent', {}).get('linkage_status', 'unknown')}`",
+              f"- Pending-review changes: `{', '.join(details.get('changed_sections', [])) or 'none'}`; reason: {details.get('reason') or 'none'}",
+              "- This running step cannot report the final workflow conclusion or prove schedule cadence. Native scheduled delivery and cadence completeness are assessed separately by the Engine monitor.",
+              "- Candidate artifacts and this check do not publish or update canonical acceptance. Execution and production-decision authorization remain false.",
+              "",
+          ]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines))
+          PY
+          if [ -s live-review-status.stderr ]; then
+            cat live-review-status.stderr >&2
+          fi
+          exit "$validation_status"
+
+      - name: Preserve live comparison diagnostics
+        if: ${{ !cancelled() && (steps.compare_live_packet.outcome == 'success' || steps.compare_live_packet.outcome == 'failure') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: federation-live-review-status-${{ github.run_attempt }}
+          path: live-review-status.json
+          if-no-files-found: error
+          retention-days: 14
