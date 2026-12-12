@@ -2414,10 +2414,10 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 if kind == "ticks":
                     if not hasattr(feed, "trades"):
                         return self._json(409, {"error": f"{type(feed).__name__} does not expose trade ticks"})
-                    limit = self._int(q, "limit", 1000, 1, 10000)
+                    limit = self._int(q, "limit", 1000, 0, 10000)
                     since = self._int(q, "since_ts", 0, 0, 4_294_967_295)
                     try:
-                        rows = feed.trades(r.spec.ticker, since_ts=(since or None), limit=limit)
+                        rows = feed.trades(r.spec.ticker, since_ts=(since or None), limit=limit) if limit else []
                     except ValueError as ex:
                         return self._json(400, {"error": str(ex)})
                     except Exception as ex:
@@ -2431,9 +2431,9 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     schema = str(q.get("schema", ["mbp-10"])[0]).strip().lower()
                     if schema not in ("mbp-10", "mbo"):
                         return self._json(400, {"error": "schema must be mbp-10 or mbo"})
-                    limit = self._int(q, "limit", 1000, 1, 10000)
+                    limit = self._int(q, "limit", 1000, 0, 10000)
                     try:
-                        rows = feed.depth_events(r.spec.ticker, schema=schema, limit=limit)
+                        rows = feed.depth_events(r.spec.ticker, schema=schema, limit=limit) if limit else []
                     except ValueError as ex:
                         return self._json(400, {"error": str(ex)})
                     except Exception as ex:

@@ -1508,6 +1508,10 @@ class Databento:
             return self._last_price.get(str(symbol))
 
     def trades(self, symbol: str, since_ts: Optional[int] = None, limit: int = 10_000) -> List[TradeTick]:
+        count = int(limit)
+        if count <= 0:
+            self._ensure_open()
+            return []
         self.start_live(symbol, schemas=("ohlcv-1s", "trades"))
         key = str(symbol)
         with self._lock:
@@ -1521,11 +1525,15 @@ class Databento:
         if since_ts is not None:
             rows = [x for x in rows if x.ts_event >= int(since_ts)]
         rows.sort(key=lambda x: (x.ts_recv_ns, x.ts_event_ns, x.sequence))
-        return rows[-max(0, int(limit)):]
+        return rows[-count:]
 
     def depth_events(self, symbol: str, *, schema: str = "mbp-10", limit: int = 2000) -> List[Dict[str, Any]]:
         if schema not in ("mbp-10", "mbo"):
             raise ValueError("schema must be 'mbp-10' or 'mbo'")
+        count = int(limit)
+        if count <= 0:
+            self._ensure_open()
+            return []
         key = str(symbol)
         self._prepare_depth_live([key], schema)
         with self._lock:
@@ -1540,7 +1548,7 @@ class Databento:
             int(row.get("ts_event_ns") or 0),
             int(row.get("sequence") or 0),
         ))
-        return rows[-max(0, int(limit)):]
+        return rows[-count:]
 
     def mbo_snapshot(self, symbol: str, timeout: float = 5.0) -> List[Dict[str, Any]]:
         """Return a live MBO snapshot. Databento marks the final snapshot record F_LAST."""

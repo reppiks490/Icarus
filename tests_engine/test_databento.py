@@ -1541,7 +1541,7 @@ def test_engine_http_maps_mbo_snapshot_timeout_and_upstream_failure(tmp_path):
         journal.con.close()
 
 
-def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path):
+def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path, monkeypatch):
     core_live = FakeLive({
         "ohlcv-1s": [Ohlcv(4_000, 100, 101, 99, 100.5, 1)],
         "trades": [Trade(4_000, 100.5, 2)],
@@ -1577,6 +1577,21 @@ def test_engine_http_exposes_databento_capabilities_ticks_depth_and_mbo(tmp_path
             assert body["capabilities"]["ticks"] is True
             assert body["capabilities"]["mbp_10"] is True
             assert "metadata" in body
+
+        def unexpected_read(*args, **kwargs):
+            pytest.fail("empty HTTP request called a provider getter")
+
+        with monkeypatch.context() as guard:
+            guard.setattr(feed, "trades", unexpected_read)
+            guard.setattr(feed, "depth_events", unexpected_read)
+            for limit in (0, -1):
+                for resource, field in (("ticks", "ticks"), ("depth?schema=mbo", "events"),
+                                        ("depth?schema=mbp-10", "events")):
+                    separator = "&" if "?" in resource else "?"
+                    url = f"{base}/api/market-data/NQ1!/{resource}{separator}limit={limit}"
+                    with urllib.request.urlopen(url, timeout=5) as reply:
+                        assert json.load(reply)[field] == []
+        assert not any(client.subscriptions for client in (core_live, depth_live, snapshot_live))
 
         with urllib.request.urlopen(base + "/api/market-data/NQ1!/ticks?limit=10", timeout=5) as reply:
             body = json.load(reply)
