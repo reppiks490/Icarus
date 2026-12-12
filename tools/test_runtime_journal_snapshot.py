@@ -116,6 +116,51 @@ class JournalSnapshotTests(unittest.TestCase):
             self.assertEqual(restored.execute("SELECT msg FROM log ORDER BY ts").fetchall(), [("before",)])
         self.assertEqual(journal.con.execute("SELECT count(*) FROM log").fetchone(), (2,))
 
+    def test_truncated_staging_image_is_not_published(self):
+        import runtime_journal_snapshot as utility
+        from icarus_engine.runtime import Journal
+
+        journal = Journal(str(self.source))
+        self.addCleanup(journal.close)
+        journal.log("INFO", "kept in origin")
+        verify = utility._verify
+
+        def truncate_then_verify(stage):
+            self.assertNotEqual(stage, self.source)
+            self.assertGreater(stage.stat().st_size, 512)
+            with stage.open("r+b") as image:
+                image.truncate(512)
+            return verify(stage)
+
+        with patch.object(utility, "_verify", side_effect=truncate_then_verify) as check:
+            with self.assertRaises((sqlite3.DatabaseError, ValueError)):
+                utility.snapshot(self.source, self.dest)
+        check.assert_called_once()
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(list(self.root.glob(".icarus-journal-*")), [])
+        self.assertEqual(journal.con.execute("SELECT msg FROM log").fetchall(),
+                         [("kept in origin",)])
+
+    def test_destination_created_at_publication_is_not_replaced(self):
+        import runtime_journal_snapshot as utility
+        from icarus_engine.runtime import Journal
+
+        journal = Journal(str(self.source))
+        self.addCleanup(journal.close)
+        link = utility.os.link
+
+        def competing_writer(stage, destination):
+            with destination.open("xb") as file:
+                file.write(b"competing writer")
+            return link(stage, destination)
+
+        with patch.object(utility.os, "link", side_effect=competing_writer) as publish:
+            with self.assertRaises(FileExistsError):
+                utility.snapshot(self.source, self.dest)
+        publish.assert_called_once()
+        self.assertEqual(self.dest.read_bytes(), b"competing writer")
+        self.assertEqual(list(self.root.glob(".icarus-journal-*")), [])
+
     def test_native_journal_snapshot_preserves_old_log_without_startup_prune(self):
         from icarus_engine.runtime import Journal
 
