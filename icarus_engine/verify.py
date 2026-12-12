@@ -17,7 +17,7 @@ Design rules
   assembled receipt re-verifies those digests and refuses missing or unknown chunks,
   so a partial CI run can never assemble into "verified".
 - Test routing is declared, not discovered.  Every ``tests_engine/test_*.py`` and
-  ``tests/test_*.py`` file belongs to exactly one chunk (the first matching pattern
+  ``tests/test_*.py`` file in the plan belongs to one chunk (the first matching pattern
   wins), a pattern that matches nothing fails the plan, and the catch-all chunk
   fails when it outgrows its budget so routing decisions stay enforced.
 
@@ -241,8 +241,10 @@ CHUNKS: tuple[Chunk, ...] = (
         patterns=(
             "tests_engine/test_connections_layout_browser.py",
             "tests_engine/test_runtime_layout_browser.py",
+            "tests_engine/test_subsystem_connections_browser.py",
             "tests_engine/test_workspace_dashboard_browser.py",
             "tests_engine/test_workspace_performance_browser.py",
+            "tests_engine/test_workspace_power_browser.py",
         ),
     ),
     Chunk(
@@ -435,6 +437,10 @@ TEST_ROOTS = ("tests_engine", "tests")
 # exclusion is a decision on the record rather than a file that quietly stopped being
 # tested.  Everything else under the test roots must be claimed by a chunk.
 EXCLUDED_TEST_FILES: dict[str, str] = {
+    # Conditional hosted workflows supply the pinned peer or native wheel.
+    "tests_engine/test_engine_evidence_catalog_real.py": "engine-evidence-catalog-real.yml",
+    "tests_engine/test_engine_evidence_gauges_real.py": "engine-evidence-gauges-real.yml",
+    "tests_engine/test_external_nautilus_causal_audit.py": "external-nautilus-causal-audit.yml",
     "tests/test_catalog_registry_ingest.py": "catalog-registry-refresh.yml",
     "tests/test_github_native_provider_credentials.py": "provider-exhaustive-collection.yml",
     "tests/test_provider_exhaustive_collection.py": "provider-exhaustive-collection.yml",

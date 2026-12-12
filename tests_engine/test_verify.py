@@ -104,8 +104,10 @@ def test_browser_chunk_owns_the_real_chromium_modules():
     assert routed["browser"] == [
         "tests_engine/test_connections_layout_browser.py",
         "tests_engine/test_runtime_layout_browser.py",
+        "tests_engine/test_subsystem_connections_browser.py",
         "tests_engine/test_workspace_dashboard_browser.py",
         "tests_engine/test_workspace_performance_browser.py",
+        "tests_engine/test_workspace_power_browser.py",
     ]
     entry = next(row for row in verify.matrix(verify.CHUNKS, ROOT)["include"] if row["name"] == "browser")
     assert entry["runner"] == "ubuntu-latest"
@@ -155,6 +157,29 @@ def test_catch_all_budget_is_reported_but_not_fatal(tmp_path):
     note = verify.catch_all_note(chunks, files, budget=1)
     assert note is not None and "above its 1-file budget" in note
     assert verify.catch_all_note(chunks, files, budget=5) is None
+
+
+def test_pinned_peer_and_native_modules_have_dedicated_workflow_owners():
+    owners = {
+        "tests_engine/test_engine_evidence_catalog_real.py": "engine-evidence-catalog-real.yml",
+        "tests_engine/test_engine_evidence_gauges_real.py": "engine-evidence-gauges-real.yml",
+        "tests_engine/test_external_nautilus_causal_audit.py": "external-nautilus-causal-audit.yml",
+    }
+    files = verify.discover_test_files(ROOT)
+    for module, owner in owners.items():
+        assert (ROOT / module).is_file()
+        assert module not in files
+        assert verify.EXCLUDED_TEST_FILES[module] == owner
+        workflow = (ROOT / ".github/workflows" / owner).read_text(encoding="utf-8")
+        assert f'- "{module}"' in workflow
+        assert f'python -m unittest discover -s tests_engine -p "{Path(module).name}"' in workflow
+        if owner == "external-nautilus-causal-audit.yml":
+            assert 'python-version: "3.11"' in workflow
+            assert '--only-binary=:all: "nautilus_trader==1.221.0"' in workflow
+        else:
+            assert "repository: reppiks490/Icarus-engine" in workflow
+            assert 'git -C "$ICARUS_ENGINE_REAL_ROOT" rev-parse HEAD' in workflow
+            assert ' = "$ICARUS_ENGINE_REAL_COMMIT"' in workflow
 
 
 def test_audit_reports_excluded_files(tmp_path, capsys):

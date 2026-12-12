@@ -66,12 +66,13 @@ its receipt before the job is cancelled.
 
 Routing is declared, not discovered:
 
-- Every `tests_engine/test_*.py` and `tests/test_*.py` module belongs to exactly one
+- Every in-plan `tests_engine/test_*.py` and `tests/test_*.py` module belongs to one
   chunk; the **first matching pattern** wins.
 - A pattern that matches no file fails `--coverage-audit`. A typo cannot silently shrink
   a chunk.
 - The `browser` chunk runs the connections and runtime layout tests plus the
-  workspace dashboard and performance tests on Ubuntu. CI installs Python and
+  subsystem connections, workspace dashboard, power and performance tests on
+  Ubuntu. CI installs Python and
   Node Playwright, keeps npm dependencies in runner temp, and passes the Node
   Chromium executable to Python through `ICARUS_BROWSER_BINARY`. Local runs
   need both Playwright clients and the Chromium binary installed by Node.
@@ -84,7 +85,12 @@ Routing is declared, not discovered:
   UMBRA labs run with the research suite. The remaining
   fallback tests go to `core`, which has a declared 71-file routing budget.
 - `EXCLUDED_TEST_FILES` names modules this plan does not run and the workflow that owns
-  each. The audit prints the table, so an exclusion is on the record.
+  each. The audit prints this table. The real evidence catalog and gauges run
+  in `engine-evidence-catalog-real.yml` and `engine-evidence-gauges-real.yml`
+  against a pinned sibling Engine checkout. `external-nautilus-causal-audit.yml`
+  runs the native causal audit using the NautilusTrader 1.221.0 wheel.
+  These three workflows run on matching pull request paths or manual dispatch.
+  A passing Verify receipt alone gives no result for these conditional checks.
 
 Two chunks are time-boxed, and every optional chunk must carry a deadline:
 
