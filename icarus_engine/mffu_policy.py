@@ -91,6 +91,10 @@ def resolve_mffu_program(profile: dict | None) -> dict:
     if stage not in {"Evaluation", "Sim Funded"}:
         return _blocked("UNSUPPORTED_OR_LEGACY_STAGE_REQUIRES_DATED_AGREEMENT")
     if program == "Pro 50K One Day":
+        if type(size) is not int or size != 50000:
+            return _blocked("PRO_ONE_DAY_SIZE_MUST_BE_50000")
+        if variant != "Default / no add-on":
+            return _blocked("PRO_ONE_DAY_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
         program, size = "Pro", 50000
         if stage != "Evaluation":
             return _blocked("PRO_ONE_DAY_VARIANT_IS_EVALUATION_ONLY")
@@ -135,17 +139,23 @@ def resolve_mffu_program(profile: dict | None) -> dict:
             ],
             "resolution": "Exact dated account agreement or written MFFU clarification required; do not apply either claim.",
         })
+        builder_default_variants = ("Default MLL", "Default / no add-on")
         if size == 50000:
+            variant_required = True
             if variant == "Alternate MLL add-on: exact agreement required":
                 mll = 1500
-            elif variant not in {"Default MLL", "Default / no add-on"}:
+            elif variant not in builder_default_variants:
                 return _blocked("BUILDER_50K_MLL_VARIANT_MUST_MATCH_CHECKOUT_AGREEMENT")
+        elif variant not in (None, "", "Default MLL", "Default / no add-on"):
+            return _blocked("BUILDER_MLL_VARIANT_UNSUPPORTED_FOR_SIZE")
         consistency = 50 if stage == "Sim Funded" else None
         min_days = 1
         scaling = "PUBLIC_MAXIMUM"
     elif program == "Rapid":
         rapid_has_dll = False
         variant_required = True
+        if variant is not None and not isinstance(variant, str):
+            return _blocked("RAPID_VARIANT_MUST_BE_STRING")
         if size == 25000:
             if variant not in {
                 "Rapid 25K: default no DLL",
@@ -159,6 +169,8 @@ def resolve_mffu_program(profile: dict | None) -> dict:
                 "Daily Loss Limit add-on: exact agreement required",
             }
         elif size == 50000:
+            if purchase_cohort is not None and not isinstance(purchase_cohort, str):
+                return _blocked("RAPID_50K_VARIANT_AND_PURCHASE_COHORT_CONFLICT")
             cohort_variant = _RAPID_50K_VARIANTS.get(variant)
             if cohort_variant is not None:
                 selected_cohort, rapid_has_dll = cohort_variant

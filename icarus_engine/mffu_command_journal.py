@@ -11,14 +11,28 @@ import math
 import re
 import os
 import sqlite3
+import stat
 import threading
+from contextlib import nullcontext
 from pathlib import Path
 from datetime import datetime, timezone
+
+from .account_connections import ConnectionManager
+from .mffu_readback_journal import ReadbackJournal, ReadbackStorageError
 
 
 class MffuCommandJournal:
     """SQLite-backed command receipts scoped to one account session."""
 
+    _PROFILE_HISTORY_META_KEY = "mffu_profile_v2_history_quarantine_v1"
+    _PROFILE_HISTORY_CLEAR = "NO_PREEXISTING_SESSION_HISTORY_AT_PROFILE_V2_CUTOVER"
+    _PROFILE_HISTORY_QUARANTINED = "UNATTRIBUTED_LEGACY_HISTORY"
+    _SESSION_HISTORY_TABLES = (
+        "mffu_commands", "mffu_command_transitions", "mffu_observations",
+        "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
+        "mffu_broker_facts", "mffu_execution_projection", "mffu_operation_observations",
+        "mffu_strategy_execution_events", "mffu_strategy_positions",
+    )
     _ALLOWED = {
         "CREATED": {"DELIVERED", "REJECTED"},
         "DELIVERED": {"PREPARED", "REJECTED"},
@@ -29,6 +43,67 @@ class MffuCommandJournal:
         "REJECTED": set(),
     }
 
+    @staticmethod
+    def _validate_parent(parent: Path) -> None:
+        """Check existing storage without creating it, including during key recovery."""
+        if os.name == "nt":
+            ConnectionManager._windows_key_acl(parent, allow_admin=True)
+            if not parent.is_dir():
+                raise ValueError("MFFU command journal parent is not a directory")
+        else:
+            ConnectionManager._validate_posix_account_base(parent)
+            if parent.lstat().st_mode & 0o077:
+                raise ValueError("MFFU command journal parent is not private")
+
+    @staticmethod
+    def _sidecars(path: Path) -> tuple[Path, ...]:
+        return tuple(Path(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal"))
+
+    @classmethod
+    def _validate_storage(cls, path: Path, *, new_sidecars=()) -> None:
+        """Validate before SQLite can follow a link or recover a hot journal."""
+        cls._validate_parent(path.parent)
+        for candidate in (path, *cls._sidecars(path)):
+            try:
+                info = candidate.lstat()
+            except FileNotFoundError:
+                if candidate == path:
+                    raise
+                continue
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("MFFU command journal requires regular files with a single link")
+            if os.name == "nt":
+                ConnectionManager._windows_key_acl(candidate, set_restrictive=candidate in new_sidecars)
+            # Reopening and closing a file here could release another SQLite
+            # connection's POSIX locks. lstat checks ownership without doing so.
+            elif info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                raise ValueError("MFFU command journal file is not private")
+
+    @classmethod
+    def prepare_parent(cls, parent: Path) -> None:
+        """Create or validate the private audit directory without opening a database."""
+        parent = parent.absolute()
+        if os.name == "nt":
+            if not os.path.lexists(parent):
+                existing = next((p for p in parent.parents if os.path.lexists(p)), None)
+                if existing is None:
+                    raise ValueError("MFFU command journal parent is unavailable")
+                ConnectionManager._windows_key_acl(existing, allow_admin=True)
+                try:
+                    parent.mkdir(mode=0o700, parents=True)
+                except FileExistsError as exc:
+                    # Never set an ACL on another creator's path. Reject
+                    # redirection before the shared parent ACL check below.
+                    winner = parent.lstat()
+                    if (not stat.S_ISDIR(winner.st_mode)
+                            or winner.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                        raise ValueError("unsafe MFFU command journal parent") from exc
+                else:
+                    ConnectionManager._windows_key_acl(parent, set_restrictive=True)
+        else:
+            ConnectionManager._validate_posix_account_base(parent, create_missing=True)
+        cls._validate_parent(parent)
+
     def __init__(self, path: str | Path, *, max_records: int = 100_000):
         self.path = str(path)
         if self.path == ":memory:":
@@ -36,13 +111,47 @@ class MffuCommandJournal:
         if type(max_records) is not int or max_records < 1:
             raise ValueError("max_records must be a positive integer")
         self.max_records = max_records
-        parent = os.path.dirname(os.path.abspath(self.path))
-        os.makedirs(parent, exist_ok=True)
+        database = Path(self.path).absolute()
+        self.prepare_parent(database.parent)
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=FULL")
+        lock = (ConnectionManager._windows_key_file_lock(Path(str(database) + ".secure.lock"))
+                if os.name == "nt" else nullcontext())
+        with lock:
+            sidecars = self._sidecars(database)
+            missing = {p for p in sidecars if not os.path.lexists(p)}
+            if not os.path.lexists(database):
+                if len(missing) != len(sidecars):
+                    raise ValueError("MFFU command journal has orphaned sidecars")
+                if os.name == "nt":
+                    fd = os.open(database, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    os.close(fd)
+                    ConnectionManager._windows_key_acl(database, set_restrictive=True)
+                else:
+                    try:
+                        ReadbackJournal._create_posix_database(database)
+                    except ReadbackStorageError as exc:
+                        raise ValueError("MFFU command journal cannot be created safely") from exc
+            self._validate_storage(database)
+            self._db = sqlite3.connect(database.as_uri() + "?mode=rw", uri=True,
+                                       isolation_level=None, check_same_thread=False)
+            try:
+                self._db.row_factory = sqlite3.Row
+                if self._db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+                    raise ValueError("MFFU command journal requires WAL storage")
+                self._db.execute("PRAGMA synchronous=FULL")
+                # Materialize WAL and shared memory without committing any data.
+                # They remain open for this connection's lifetime.
+                self._db.execute("BEGIN IMMEDIATE")
+                if not all(os.path.lexists(p) for p in sidecars[:2]):
+                    raise ValueError("MFFU command journal WAL storage is unavailable")
+                self._validate_storage(database, new_sidecars=missing)
+                self._db.execute("ROLLBACK")
+                self._initialize_schema()
+            except Exception:
+                self._db.close()
+                raise
+
+    def _initialize_schema(self):
         self._db.executescript("""
             CREATE TABLE IF NOT EXISTS mffu_commands (
                 account_session TEXT NOT NULL,
@@ -133,6 +242,23 @@ class MffuCommandJournal:
                 fact_json TEXT NOT NULL,
                 PRIMARY KEY (account_session, execution_id)
             );
+            CREATE TABLE IF NOT EXISTS mffu_strategy_execution_events (
+                account_session TEXT NOT NULL,
+                execution_id TEXT NOT NULL,
+                event_id TEXT NOT NULL,
+                fact_sha256 TEXT NOT NULL,
+                instrument TEXT NOT NULL,
+                signed_quantity INTEGER NOT NULL,
+                PRIMARY KEY (account_session, execution_id),
+                UNIQUE (account_session, event_id)
+            );
+            CREATE TABLE IF NOT EXISTS mffu_strategy_positions (
+                account_session TEXT NOT NULL,
+                instrument TEXT NOT NULL,
+                net_quantity INTEGER NOT NULL,
+                last_event_id TEXT NOT NULL,
+                PRIMARY KEY (account_session, instrument)
+            );
             CREATE TABLE IF NOT EXISTS mffu_meta (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -143,29 +269,110 @@ class MffuCommandJournal:
             self._db.execute(
                 "ALTER TABLE mffu_broker_facts ADD COLUMN projection_status TEXT NOT NULL DEFAULT 'NOT_APPLICABLE'"
             )
+        self._db.executescript("""
+            CREATE INDEX IF NOT EXISTS mffu_proposal_command
+                ON mffu_proposals(account_session, command_id);
+            CREATE INDEX IF NOT EXISTS mffu_route_source_intent
+                ON mffu_route_intents(account_session, json_extract(intent_json,'$.intent_id'),
+                                      json_extract(intent_json,'$.source'));
+            CREATE INDEX IF NOT EXISTS mffu_fill_command
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.command_id'))
+                WHERE projection_status='PROJECTED';
+            CREATE INDEX IF NOT EXISTS mffu_fill_tag
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.name_tag'))
+                WHERE projection_status='PROJECTED';
+            CREATE INDEX IF NOT EXISTS mffu_fill_command_all
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.command_id'));
+            CREATE INDEX IF NOT EXISTS mffu_fill_tag_all
+                ON mffu_broker_facts(account_session, correlation_status, json_extract(fact_json,'$.name_tag'));
+        """)
         self._hash_legacy_session_keys()
+        self._initialize_profile_history_quarantine()
         # Do not infer a process restart from opening the database: another live
         # process may own an ATTEMPTED row. ATTEMPTED is already non-replayable;
         # owner-backed reconciliation can later resolve it to OBSERVED/REJECTED.
 
-    @staticmethod
-    def _account_key(account_session: str) -> str:
+    def _account_key(self, account_session: str, *, write: bool = False) -> str:
         raw = MffuCommandJournal._label(account_session, "account session")
+        if write and not re.fullmatch(r"mffu-profile-v2:[0-9a-f]{64}", raw):
+            self._quarantine_profile_history()
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _initialize_profile_history_quarantine(self):
+        """Persist whether pre-v2 session rows cannot be mapped to stable profiles."""
+        with self._lock:
+            marker = self._db.execute(
+                "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+            ).fetchone()
+            if marker is not None:
+                return
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                marker = self._db.execute(
+                    "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+                ).fetchone()
+                if marker is None:
+                    has_history = any(
+                        self._db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                        for table in self._SESSION_HISTORY_TABLES
+                    )
+                    value = self._PROFILE_HISTORY_QUARANTINED if has_history else self._PROFILE_HISTORY_CLEAR
+                    self._db.execute(
+                        "INSERT INTO mffu_meta(key,value) VALUES (?,?)",
+                        (self._PROFILE_HISTORY_META_KEY, value),
+                    )
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def _quarantine_profile_history(self):
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO mffu_meta(key,value) VALUES (?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (self._PROFILE_HISTORY_META_KEY, self._PROFILE_HISTORY_QUARANTINED),
+            )
+
+    def profile_history_integrity(self) -> dict:
+        """Return only the durable attribution state, never opaque session keys."""
+        with self._lock:
+            marker = self._db.execute(
+                "SELECT value FROM mffu_meta WHERE key=?", (self._PROFILE_HISTORY_META_KEY,),
+            ).fetchone()
+        value = marker[0] if marker is not None else None
+        if value == self._PROFILE_HISTORY_CLEAR:
+            return {
+                "status": value,
+                "legacy_session_history_unattributed": False,
+                "history_complete": False,
+                "baseline_reconciled": False,
+                "execution_authorized": False,
+            }
+        if value == self._PROFILE_HISTORY_QUARANTINED:
+            return {
+                "status": value,
+                "legacy_session_history_unattributed": True,
+                "history_complete": False,
+                "baseline_reconciled": False,
+                "execution_authorized": False,
+            }
+        return {
+            "status": "PROFILE_HISTORY_STATE_UNAVAILABLE",
+            "legacy_session_history_unattributed": True,
+            "history_complete": False,
+            "baseline_reconciled": False,
+            "execution_authorized": False,
+        }
 
     def _hash_legacy_session_keys(self):
         """Migrate pre-v1 raw account session labels to opaque hashes once."""
         marker = self._db.execute("SELECT value FROM mffu_meta WHERE key='account_session_hash_v1'").fetchone()
         if marker:
             return
-        tables = (
-            "mffu_commands", "mffu_command_transitions", "mffu_observations",
-            "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results",
-            "mffu_broker_facts", "mffu_execution_projection", "mffu_operation_observations",
-        )
         self._db.execute("BEGIN IMMEDIATE")
         try:
-            for table in tables:
+            for table in self._SESSION_HISTORY_TABLES:
                 rows = self._db.execute(f"SELECT DISTINCT account_session FROM {table}").fetchall()
                 for row in rows:
                     raw = row[0]
@@ -179,7 +386,7 @@ class MffuCommandJournal:
 
     def _ensure_capacity_locked(self, additional: int = 1):
         total = 0
-        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results", "mffu_broker_facts", "mffu_operation_observations"):
+        for table in ("mffu_commands", "mffu_command_transitions", "mffu_observations", "mffu_proposals", "mffu_proposal_terms", "mffu_route_intents", "mffu_dispatch_results", "mffu_broker_facts", "mffu_operation_observations", "mffu_strategy_execution_events", "mffu_strategy_positions"):
             total += self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         if total + additional > self.max_records:
             raise OverflowError("MFFU journal capacity reached; no records were evicted")
@@ -211,7 +418,7 @@ class MffuCommandJournal:
 
     def create(self, account_session: str, command_id: str, payload: dict) -> dict:
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if not isinstance(payload, dict):
             raise ValueError("command payload must be an object")
@@ -266,7 +473,7 @@ class MffuCommandJournal:
 
     def transition(self, account_session: str, command_id: str, state: str, detail: str | None = None) -> dict:
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if state not in self._ALLOWED:
             raise ValueError("invalid command state")
@@ -312,7 +519,7 @@ class MffuCommandJournal:
     def claim_created(self, account_session: str, *, limit: int = 16) -> list[dict]:
         """Claim newly created commands once; a lost response requires manual reconciliation."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         if type(limit) is not int or not 1 <= limit <= 16:
             raise ValueError("command claim limit must be between 1 and 16")
         with self._lock:
@@ -423,7 +630,7 @@ class MffuCommandJournal:
         current account risk checks remain the caller's responsibility.
         """
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         if type(limit) is not int or not 1 <= limit <= 16:
             raise ValueError("command dispatch limit must be between 1 and 16")
         selection = None
@@ -494,7 +701,7 @@ class MffuCommandJournal:
     def mark_attempted(self, account_session: str, command_id: str) -> dict:
         """Persist the no-retry boundary immediately before the broker submit call."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
@@ -543,7 +750,7 @@ class MffuCommandJournal:
 
     def record_observation(self, account_session: str, kind: str, external_id: str, payload: dict) -> str:
         """Persist an idempotent readback receipt; return NEW, DUPLICATE, or CONFLICT."""
-        account_session = self._account_key(account_session)
+        account_session = self._account_key(account_session, write=True)
         kind = self._label(kind, "observation kind")
         external_id = self._label(external_id, "external id")
         payload_sha256 = self._observation_digest(payload)
@@ -586,7 +793,7 @@ class MffuCommandJournal:
 
     def record_dispatch_result(self, account_session: str, event_id: str, result: dict) -> dict:
         """Record local invocation provenance; CALL_RETURNED never proves completion."""
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         event_id = self._label(event_id, "dispatch event id", 128)
         expected = {"command_id", "operation", "instrument", "target_order_ids", "dispatch_status",
                     "dispatch_started_at_utc", "observed_at_utc"}
@@ -714,7 +921,7 @@ class MffuCommandJournal:
         The dispatch ID links a sample to one exact invocation even after restart.
         No ordinary order callback, local API return or missing order resolves a command.
         """
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         required = {"command_id", "dispatch_event_id", "operation", "instrument", "observed_at_utc",
                     "target_order_ids", "target_order_state", "quantity", "limit_price", "stop_price",
                     "open_order_count", "position_count"}
@@ -813,7 +1020,7 @@ class MffuCommandJournal:
     def record_route_intent(self, account_session: str, command_id: str, normalized_intent: dict) -> str:
         """Persist the immutable exact Simulation source intent without its raw session."""
         account_session = self._label(account_session, "account session")
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         command_id = self._label(command_id, "command id")
         if not isinstance(normalized_intent, dict):
             raise ValueError("route intent must be an object")
@@ -949,7 +1156,7 @@ class MffuCommandJournal:
                         bar_ts: int | None, source: str, asset: str, method: str,
                         side: str | None = None, quantity: int | None = None,
                         command_id: str | None = None, name_tag: str | None = None) -> dict:
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         proposal_id = self._label(proposal_id, "proposal id")
         source = self._label(source, "proposal source")
         asset = self._label(asset, "proposal asset").upper()
@@ -1059,60 +1266,152 @@ class MffuCommandJournal:
             raise ValueError(f"{field} must be finite numeric data or None")
         return number
 
+    def _matches_submit_locked(self, account_key, command_id, command, fact):
+        payload = json.loads(command["payload_json"])
+        if (command["state"] not in {"ATTEMPTED", "OUTCOME_UNKNOWN", "OBSERVED"}
+                or payload.get("operation") != "submit" or not fact["order_id"]
+                or type(payload.get("quantity")) is not int
+                or any(fact.get(key) is None or fact[key] != payload.get(key)
+                       for key in ("instrument", "action", "order_type", "quantity"))):
+            return False
+        dispatch = self._db.execute(
+            "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
+            (account_key, command_id),
+        ).fetchone()
+        if dispatch is not None:
+            targets = json.loads(dispatch["result_json"])["target_order_ids"]
+            if targets and targets != [fact["order_id"]]:
+                return False
+        pin = self._db.execute(
+            "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? "
+            "AND kind='simulation_command_order' AND external_id=?", (account_key, command_id),
+        ).fetchone()
+        return pin is None or pin["payload_sha256"] == self._observation_digest(
+            {"order_id": fact["order_id"], "instrument": fact["instrument"]}
+        )
+
+    def _proposal_commands_locked(self, account_key, proposal):
+        return self._db.execute(
+            """SELECT command_id, payload_json, state FROM mffu_commands
+               WHERE account_session=? AND command_id=?
+               UNION
+               SELECT c.command_id, c.payload_json, c.state FROM mffu_route_intents r
+               JOIN mffu_commands c USING (account_session, command_id)
+               WHERE r.account_session=? AND json_extract(r.intent_json,'$.intent_id')=?
+                 AND json_extract(r.intent_json,'$.source')=? LIMIT 2""",
+            (account_key, proposal["command_id"], account_key, proposal["proposal_id"], proposal["source"]),
+        ).fetchall()
+
+    def _add_fits_locked(self, account_key, fact, *, command_id=None, proposal=None):
+        # An explicit command ID or a Simulation source-intent receipt must
+        # bind exactly one proposal to one submit before their fills can be combined.
+        if proposal is not None:
+            commands = self._proposal_commands_locked(account_key, proposal)
+            if len(commands) > 1:
+                return False
+            if commands:
+                command_id = commands[0]["command_id"]
+                if not self._matches_submit_locked(account_key, command_id, commands[0], fact):
+                    return False
+        if command_id is not None:
+            linked = self._db.execute(
+                """SELECT * FROM mffu_proposals WHERE account_session=? AND command_id=?
+                   UNION
+                   SELECT p.* FROM mffu_route_intents r JOIN mffu_proposals p
+                   ON p.account_session=r.account_session AND p.proposal_id=json_extract(r.intent_json,'$.intent_id')
+                     AND p.source=json_extract(r.intent_json,'$.source')
+                   WHERE r.account_session=? AND r.command_id=? LIMIT 2""",
+                (account_key, command_id, account_key, command_id),
+            ).fetchall()
+            if len(linked) > 1:
+                return False
+            if linked:
+                if (linked[0]["quantity"] != fact["quantity"]
+                        or (proposal is None and len(self._proposal_commands_locked(account_key, linked[0])) != 1)):
+                    return False
+                proposal = linked[0]
+
+        # Count each accepted Add once, even before strategy projection or after
+        # a restart. A callback's broker order ID cannot establish a new budget.
+        aliases = (None, None, None)
+        if proposal is not None:
+            aliases = (proposal["proposal_id"], proposal["command_id"], proposal["name_tag"])
+        quantities = self._db.execute(
+            """WITH matched(sequence) AS (
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_COMMAND'
+                  AND json_extract(fact_json,'$.command_id')=?
+                UNION
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_PROPOSAL'
+                  AND json_extract(fact_json,'$.command_id') IN (?,?,?)
+                UNION
+                SELECT sequence FROM mffu_broker_facts
+                WHERE account_session=? AND correlation_status='MATCHED_TO_PROPOSAL'
+                  AND json_extract(fact_json,'$.name_tag') IN (?,?,?)
+            )
+            SELECT json_extract(fact_json,'$.execution_quantity') FROM matched
+            JOIN mffu_broker_facts USING (sequence)
+            WHERE event_id<>? AND fact_type='EXECUTION' AND json_extract(fact_json,'$.operation')='Add'""",
+            (account_key, command_id, account_key, *aliases, account_key, *aliases, fact["event_id"]),
+        )
+        remaining = fact["quantity"] - fact["execution_quantity"]
+        for (quantity,) in quantities:
+            # Count migrated/legacy matched receipts regardless of projection
+            # status. Missing deltas cannot establish remaining capacity.
+            if type(quantity) is not int or not 1 <= quantity <= remaining:
+                return False
+            remaining -= quantity
+        return True
+
     def _correlation_status_locked(self, account_key: str, fact: dict) -> str:
         command_id = fact["command_id"]
         name_tag = fact["name_tag"]
+        if fact["fact_type"] == "EXECUTION" and fact["quantity"] is not None:
+            if (fact["execution_quantity"] > fact["quantity"]
+                    or (fact["filled"] is not None and fact["filled"] > fact["quantity"])):
+                return "UNMATCHED"
         if command_id:
             command = self._db.execute(
                 "SELECT payload_json,state FROM mffu_commands WHERE account_session=? AND command_id=?",
                 (account_key, command_id),
             ).fetchone()
             if command is not None:
-                payload = json.loads(command["payload_json"])
-                if (payload.get("instrument") != fact["instrument"]
-                        or command["state"] not in {"ATTEMPTED", "OUTCOME_UNKNOWN", "OBSERVED"}
-                        or not fact["order_id"]):
-                    return "UNMATCHED"
                 if name_tag not in (None, "ICARUS-CMD-" + command_id):
                     return "UNMATCHED"
-                operation = payload.get("operation")
-                if operation in {"cancel", "change"} and payload.get("order_id") != fact["order_id"]:
+                if not self._matches_submit_locked(account_key, command_id, command, fact):
                     return "UNMATCHED"
-                # Ordinary callbacks retain the submit's tag. They cannot prove
-                # a cancel/change/flatten invocation or its completion.
-                if operation != "submit":
-                    return "UNMATCHED"
-                if any(fact[key] is None or fact[key] != payload.get(key)
-                       for key in ("action", "order_type", "quantity")):
-                    return "UNMATCHED"
-                dispatch = self._db.execute(
-                    "SELECT result_json FROM mffu_dispatch_results WHERE account_session=? AND command_id=?",
-                    (account_key, command_id),
-                ).fetchone()
-                if dispatch is not None:
-                    targets = json.loads(dispatch["result_json"])["target_order_ids"]
-                    if targets and targets != [fact["order_id"]]:
-                        return "UNMATCHED"
-                pin = self._db.execute(
-                    "SELECT payload_sha256 FROM mffu_observations WHERE account_session=? "
-                    "AND kind='simulation_command_order' AND external_id=?", (account_key, command_id),
-                ).fetchone()
-                if pin is not None and pin["payload_sha256"] != self._observation_digest(
-                    {"order_id": fact["order_id"], "instrument": fact["instrument"]}
-                ):
+                if fact["operation"] == "Add" and not self._add_fits_locked(account_key, fact, command_id=command_id):
                     return "UNMATCHED"
                 return "MATCHED_TO_COMMAND"
-        if command_id and self._db.execute(
-            "SELECT 1 FROM mffu_proposals WHERE account_session=? AND "
-            "(proposal_id=? OR command_id=? OR name_tag=?) LIMIT 1",
-            (account_key, command_id, command_id, command_id),
-        ).fetchone():
-            return "MATCHED_TO_PROPOSAL"
-        if name_tag and self._db.execute(
-            "SELECT 1 FROM mffu_proposals WHERE account_session=? AND "
-            "(proposal_id=? OR command_id=? OR name_tag=?) LIMIT 1",
-            (account_key, name_tag, name_tag, name_tag),
-        ).fetchone():
+        proposals = self._db.execute(
+            "SELECT proposal_id,source,asset,method,side,quantity,command_id,name_tag FROM mffu_proposals "
+            "WHERE account_session=? AND ((? IS NOT NULL AND (proposal_id=? OR command_id=? OR name_tag=?)) "
+            "OR (? IS NOT NULL AND (proposal_id=? OR command_id=? OR name_tag=?)))",
+            (account_key, command_id, command_id, command_id, command_id,
+             name_tag, name_tag, name_tag, name_tag),
+        ).fetchall()
+        if proposals:
+            if fact["fact_type"] == "EXECUTION":
+                if len(proposals) != 1:
+                    return "UNMATCHED"
+                proposal = proposals[0]
+                instrument_root = fact["instrument"].split(maxsplit=1)[0].upper()
+                action_by_method_and_side = {
+                    ("entry", "long"): "Buy", ("entry", "short"): "SellShort",
+                    ("entry", "buy"): "Buy", ("entry", "sell"): "Sell",
+                    ("exit", "long"): "Sell", ("exit", "short"): "BuyToCover",
+                    ("exit", "buy"): "Sell", ("exit", "sell"): "BuyToCover",
+                }
+                expected_action = action_by_method_and_side.get((proposal["method"].lower(), proposal["side"]))
+                if (instrument_root != proposal["asset"] or expected_action != fact["action"]
+                        or type(proposal["quantity"]) is not int
+                        or fact["quantity"] != proposal["quantity"]
+                        or type(fact["execution_quantity"]) is not int
+                        or not 1 <= fact["execution_quantity"] <= proposal["quantity"]):
+                    return "UNMATCHED"
+                if fact["operation"] == "Add" and not self._add_fits_locked(account_key, fact, proposal=proposal):
+                    return "UNMATCHED"
             return "MATCHED_TO_PROPOSAL"
         return "UNMATCHED"
 
@@ -1133,7 +1432,7 @@ class MffuCommandJournal:
         Order IDs are retained only as account-scoped observations. Event and execution
         identity are always scoped by the hashed account session; no order ID is a key.
         """
-        account_key = self._account_key(account_session)
+        account_key = self._account_key(account_session, write=True)
         event_id = self._label(event_id, "event id")
         fact_type = self._label(fact_type, "fact type").upper()
         if fact_type not in {"ORDER_OUTCOME", "EXECUTION"}:
@@ -1150,7 +1449,10 @@ class MffuCommandJournal:
             raise ValueError("quantity must be a positive integer or None")
         if filled is not None and (type(filled) is not int or filled < 0):
             raise ValueError("filled must be a nonnegative integer or None")
-        if quantity is not None and filled is not None and filled > quantity:
+        if (quantity is not None and filled is not None and filled > quantity
+                and fact_type != "EXECUTION"):
+            # Preserve overfilled execution callbacks as raw evidence;
+            # correlation marks them UNMATCHED and blocks position projection.
             raise ValueError("filled cannot exceed quantity")
         price = self._finite_number(price, "price")
         average_fill_price = self._finite_number(average_fill_price, "average_fill_price")
@@ -1324,6 +1626,116 @@ class MffuCommandJournal:
                 "SELECT COUNT(*) FROM mffu_broker_facts WHERE account_session=?", (account_key,),
             ).fetchone()
         return int(row[0])
+
+    def apply_strategy_execution_add(self, account_session: str, event_id: str) -> dict:
+        """Apply one correlated Add execution to the isolated MFFU net position.
+
+        Update, Correction, and Remove arithmetic remains blocked pending a
+        verified NinjaTrader provider contract. This projection is event evidence,
+        not a complete account baseline or a dollar P&L ledger.
+        """
+        account_key = self._account_key(account_session, write=True)
+        event_id = self._label(event_id, "event id")
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._db.execute(
+                    "SELECT fact_type,fact_json,correlation_status,projection_status FROM mffu_broker_facts "
+                    "WHERE account_session=? AND event_id=?", (account_key, event_id),
+                ).fetchone()
+                if row is None:
+                    raise KeyError("unknown MFFU broker event")
+                if row["fact_type"] != "EXECUTION":
+                    raise ValueError("only execution facts can update MFFU position projection")
+                fact = json.loads(row["fact_json"])
+                if fact["operation"] != "Add":
+                    self._db.execute("COMMIT")
+                    return {"status": "BLOCKED_UNSUPPORTED_EXECUTION_OPERATION", "execution_authorized": False,
+                            "ledger_reconciled": False, "baseline_reconciled": False}
+                if row["correlation_status"] not in {"MATCHED_TO_COMMAND", "MATCHED_TO_PROPOSAL"}:
+                    self._db.execute("COMMIT")
+                    return {"status": "UNMATCHED", "execution_authorized": False,
+                            "ledger_reconciled": False, "baseline_reconciled": False}
+                action_sign = {"Buy": 1, "BuyToCover": 1, "Sell": -1, "SellShort": -1}.get(fact.get("action"))
+                quantity = fact.get("execution_quantity")
+                price = fact["price"]
+                if (action_sign is None or type(quantity) is not int or not 1 <= quantity <= 100000
+                        or type(price) not in (int, float) or not math.isfinite(price) or price <= 0):
+                    self._db.execute("COMMIT")
+                    return {"status": "BLOCKED_INVALID_EXECUTION", "execution_authorized": False,
+                            "ledger_reconciled": False, "baseline_reconciled": False}
+                instrument = self._label(fact["instrument"], "instrument")
+                semantic_fact = {key: fact[key] for key in (
+                    "execution_id", "command_id", "name_tag", "instrument", "order_id", "action",
+                    "execution_quantity", "price", "operation",
+                )}
+                digest = hashlib.sha256(self._json(semantic_fact).encode("utf-8")).hexdigest()
+                existing = self._db.execute(
+                    "SELECT fact_sha256,instrument,signed_quantity,event_id FROM mffu_strategy_execution_events "
+                    "WHERE account_session=? AND execution_id=?", (account_key, fact["execution_id"]),
+                ).fetchone()
+                if existing is not None:
+                    status = "DUPLICATE" if existing["fact_sha256"] == digest else "CONFLICT"
+                    position = self._db.execute(
+                        "SELECT net_quantity FROM mffu_strategy_positions WHERE account_session=? AND instrument=?",
+                        (account_key, existing["instrument"]),
+                    ).fetchone()
+                    self._db.execute("COMMIT")
+                    return {"status": status, "execution_id": fact["execution_id"],
+                            "instrument": existing["instrument"], "net_quantity": position[0] if position else 0,
+                            "execution_authorized": False, "ledger_reconciled": False,
+                            "baseline_reconciled": False}
+                # A pending fact may have been admitted under an older quantity rule.
+                if (row["projection_status"] != "PROJECTED"
+                        or self._correlation_status_locked(account_key, fact) != row["correlation_status"]):
+                    self._db.execute("COMMIT")
+                    return {"status": "BLOCKED_UNMATCHED_EXECUTION", "execution_authorized": False,
+                            "ledger_reconciled": False, "baseline_reconciled": False}
+                if self._db.execute(
+                    "SELECT 1 FROM mffu_strategy_execution_events WHERE account_session=? AND event_id=?",
+                    (account_key, event_id),
+                ).fetchone():
+                    self._db.execute("COMMIT")
+                    return {"status": "CONFLICT", "execution_authorized": False,
+                            "ledger_reconciled": False, "baseline_reconciled": False}
+                signed_quantity = action_sign * quantity
+                position = self._db.execute(
+                    "SELECT net_quantity FROM mffu_strategy_positions WHERE account_session=? AND instrument=?",
+                    (account_key, instrument),
+                ).fetchone()
+                net_quantity = (position[0] if position else 0) + signed_quantity
+                self._ensure_capacity_locked(1 + int(position is None))
+                self._db.execute(
+                    "INSERT INTO mffu_strategy_execution_events VALUES (?,?,?,?,?,?)",
+                    (account_key, fact["execution_id"], event_id, digest, instrument, signed_quantity),
+                )
+                self._db.execute(
+                    "INSERT INTO mffu_strategy_positions VALUES (?,?,?,?) "
+                    "ON CONFLICT(account_session,instrument) DO UPDATE SET "
+                    "net_quantity=excluded.net_quantity,last_event_id=excluded.last_event_id",
+                    (account_key, instrument, net_quantity, event_id),
+                )
+                self._db.execute("COMMIT")
+                return {"status": "NEW", "execution_id": fact["execution_id"], "instrument": instrument,
+                        "signed_quantity": signed_quantity, "net_quantity": net_quantity,
+                        "execution_authorized": False, "ledger_reconciled": False,
+                        "baseline_reconciled": False}
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def strategy_positions(self, account_session: str) -> list[dict]:
+        """Return the partial event-derived MFFU net quantity view, never P&L."""
+        account_key = self._account_key(account_session)
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT instrument,net_quantity,last_event_id FROM mffu_strategy_positions "
+                "WHERE account_session=? ORDER BY instrument", (account_key,),
+            ).fetchall()
+        return [{"instrument": row["instrument"], "net_quantity": row["net_quantity"],
+                 "last_event_id": row["last_event_id"], "ledger_reconciled": False,
+                 "baseline_reconciled": False, "execution_authorized": False}
+                for row in rows]
 
     def execution_projection(self, account_session: str, execution_id: str) -> dict:
         account_key = self._account_key(account_session)

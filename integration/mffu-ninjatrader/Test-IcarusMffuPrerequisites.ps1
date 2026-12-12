@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param([string]$InstallRoot = (Join-Path $env:ProgramFiles 'NinjaTrader 8'),
       [string]$DocumentsRoot = [Environment]::GetFolderPath('MyDocuments'),
-      [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSourceSha256)
+      [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSourceSha256,
+      [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedSpoolSha256)
 $ErrorActionPreference = 'Stop'
 $bin = Join-Path $InstallRoot 'bin'
 $custom = Join-Path $DocumentsRoot 'NinjaTrader 8\bin\Custom'
@@ -88,32 +89,50 @@ namespace IcarusMffu {
     return $false
 }
 
-$source = Join-Path $addonDirectory 'IcarusMffuBridge.cs'
-$legacySource = Join-Path $custom 'IcarusMffuBridge.cs'
-$legacySourcePresent = Test-Path -LiteralPath $legacySource -PathType Leaf
-$sourcePathRedirected = Test-PathContainsReparsePoint -Path $source
-$sourcePresent=Test-Path -LiteralPath $source -PathType Leaf
-$sourceHash=$null
-if ($sourcePresent -and -not $sourcePathRedirected) {
-    try { $sourceHash=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash }
-    catch { $sourceHash=$null }
+function Get-InstalledSourceObservation {
+    param([string]$Name, [string]$ExpectedHash)
+    $path = Join-Path $addonDirectory $Name
+    $redirected = Test-PathContainsReparsePoint -Path $path
+    $exists = Test-Path -LiteralPath $path -PathType Leaf
+    $hash = $null
+    if ($exists -and -not $redirected) {
+        try { $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+        catch { $hash = $null }
+    }
+    $exact = $null
+    if ($ExpectedHash) { $exact = $null -ne $hash -and $hash -eq $ExpectedHash }
+    [pscustomobject]@{
+        Present = $exists
+        Redirected = $redirected
+        Hash = $hash
+        Exact = $exact
+        Legacy = Test-Path -LiteralPath (Join-Path $custom $Name) -PathType Leaf
+    }
 }
-$matches=$null
-if ($ExpectedSourceSha256) {
-    $matches=($null -ne $sourceHash -and $sourceHash -eq $ExpectedSourceSha256)
-}
+$bridge = Get-InstalledSourceObservation 'IcarusMffuBridge.cs' $ExpectedSourceSha256
+$spool = Get-InstalledSourceObservation 'MffuLifecycleSpool.cs' $ExpectedSpoolSha256
+$conflict = $bridge.Legacy -or $spool.Legacy
+$pinned = $PSBoundParameters.ContainsKey('ExpectedSourceSha256') -or $PSBoundParameters.ContainsKey('ExpectedSpoolSha256')
+$setMatches = $null
+if ($pinned) { $setMatches = $bridge.Exact -and $spool.Exact -and -not $conflict }
 [ordered]@{
-    schema='icarus.mffu-prerequisite-observation/4'
+    schema='icarus.mffu-prerequisite-observation/5'
     windows=([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT)
     observed_at_utc=[DateTime]::UtcNow.ToString('o')
     ninja_assemblies=$assemblies
     custom_directory_present=(Test-Path -LiteralPath $custom -PathType Container)
-    addon_source_present=$sourcePresent
-    addon_source_sha256=$sourceHash
-    addon_source_matches_expected=$matches
-    addon_source_path_redirected=$sourcePathRedirected
-    legacy_addon_source_present=$legacySourcePresent
-    addon_source_layout_conflict=$legacySourcePresent
+    addon_source_present=$bridge.Present
+    addon_source_sha256=$bridge.Hash
+    addon_source_matches_expected=$bridge.Exact
+    addon_source_path_redirected=$bridge.Redirected
+    legacy_addon_source_present=$bridge.Legacy
+    spool_source_present=$spool.Present
+    spool_source_sha256=$spool.Hash
+    spool_source_matches_expected=$spool.Exact
+    spool_source_path_redirected=$spool.Redirected
+    legacy_spool_source_present=$spool.Legacy
+    addon_source_layout_conflict=$conflict
+    source_set_matches_expected=$setMatches
     candidate_sdk_files_present=$present
     managed_assembly_metadata_present=$metadata
     actual_sdk_compile_verified=$false
@@ -121,5 +140,5 @@ if ($ExpectedSourceSha256) {
     execution_authorized=$false
     next_step='Use the genuine NinjaTrader NinjaScript Editor on the account owner device. Assembly metadata and hashes are observations, not provenance, compilation or account qualification.'
 } | ConvertTo-Json -Depth 5
-if (-not $present -or -not $metadata -or $legacySourcePresent -or $sourcePathRedirected -or
-    ($ExpectedSourceSha256 -and -not $matches)) { exit 2 }
+if (-not $present -or -not $metadata -or $conflict -or $bridge.Redirected -or $spool.Redirected -or
+    ($pinned -and -not $setMatches)) { exit 2 }

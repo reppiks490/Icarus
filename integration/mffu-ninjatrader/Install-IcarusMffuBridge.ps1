@@ -113,22 +113,26 @@ function Move-AddonSourceToBackup {
 $customDirectory = Join-Path $DocumentsRoot 'NinjaTrader 8\bin\Custom'
 $addonDirectory = Join-Path $customDirectory 'AddOns'
 $installedSource = Join-Path $addonDirectory 'IcarusMffuBridge.cs'
+$installedSpoolSource = Join-Path $addonDirectory 'MffuLifecycleSpool.cs'
 $legacySource = Join-Path $customDirectory 'IcarusMffuBridge.cs'
 $configPath = Join-Path $customDirectory 'IcarusMffuBridge.txt'
 $source = Join-Path $PSScriptRoot 'IcarusMffuBridge.cs'
+$spoolSource = Join-Path $PSScriptRoot 'MffuLifecycleSpool.cs'
 
-foreach ($path in @($source, $DocumentsRoot, $customDirectory, $addonDirectory, $installedSource, $legacySource, $configPath)) {
+foreach ($path in @($source, $spoolSource, $DocumentsRoot, $customDirectory, $addonDirectory, $installedSource, $installedSpoolSource, $legacySource, $configPath)) {
     Assert-NoReparsePointPath -Path $path
 }
 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'IcarusMffuBridge.cs was not found beside this installer.' }
+if (-not (Test-Path -LiteralPath $spoolSource -PathType Leaf)) { throw 'MffuLifecycleSpool.cs was not found beside this installer.' }
 $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-foreach ($path in @($installedSource, $legacySource, $configPath)) {
+$spoolSourceHash = (Get-FileHash -LiteralPath $spoolSource -Algorithm SHA256).Hash
+foreach ($path in @($installedSource, $installedSpoolSource, $legacySource, $configPath)) {
     if (Test-Path -LiteralPath $path -PathType Container) { throw "Expected a regular file path, found a directory at $path." }
 }
 
 New-Item -ItemType Directory -Path $customDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $addonDirectory -Force | Out-Null
-foreach ($path in @($DocumentsRoot, $customDirectory, $addonDirectory, $installedSource, $legacySource, $configPath)) {
+foreach ($path in @($DocumentsRoot, $customDirectory, $addonDirectory, $installedSource, $installedSpoolSource, $legacySource, $configPath)) {
     Assert-NoReparsePointPath -Path $path
 }
 
@@ -140,15 +144,23 @@ $config = @(
 ) -join "`r`n"
 $configContent = $config + "`r`n"
 $addonStage = $null
+$spoolStage = $null
 $configStage = $null
 $legacyBackup = $null
 $installedBackup = $null
+$installedSpoolBackup = $null
 $installedNew = $false
+$installedSpoolNew = $false
 try {
     $addonStage = New-StagePath -Destination $installedSource
     [IO.File]::Copy($source, $addonStage, $false)
     $stageHash = (Get-FileHash -LiteralPath $addonStage -Algorithm SHA256).Hash
     if ($stageHash -ne $sourceHash) { throw 'The staged AddOn source hash does not match the package source.' }
+
+    $spoolStage = New-StagePath -Destination $installedSpoolSource
+    [IO.File]::Copy($spoolSource, $spoolStage, $false)
+    $spoolStageHash = (Get-FileHash -LiteralPath $spoolStage -Algorithm SHA256).Hash
+    if ($spoolStageHash -ne $spoolSourceHash) { throw 'The staged lifecycle spool hash does not match the package source.' }
 
     $configStage = New-StagePath -Destination $configPath
     [IO.File]::WriteAllText($configStage, $configContent, [System.Text.UTF8Encoding]::new($false))
@@ -175,6 +187,29 @@ try {
     }
     if ((Get-FileHash -LiteralPath $installedSource -Algorithm SHA256).Hash -ne $sourceHash) {
         throw 'The installed AddOn source hash does not match the package source.'
+    }
+
+    Assert-NoReparsePointPath -Path $installedSpoolSource
+    if (Test-Path -LiteralPath $installedSpoolSource -PathType Leaf) {
+        $installedSpoolHash = (Get-FileHash -LiteralPath $installedSpoolSource -Algorithm SHA256).Hash
+        if ($installedSpoolHash -eq $spoolSourceHash) {
+            Remove-Item -LiteralPath $spoolStage -Force
+            $spoolStage = $null
+        } else {
+            $installedSpoolBackup = Get-BackupPath -Path $installedSpoolSource -Suffix 'previous' -Hash $installedSpoolHash
+            [IO.File]::Replace($spoolStage, $installedSpoolSource, $installedSpoolBackup)
+            $spoolStage = $null
+            if ((Get-FileHash -LiteralPath $installedSpoolBackup -Algorithm SHA256).Hash -ne $installedSpoolHash) {
+                throw 'The archived lifecycle spool hash did not match the previous installed source.'
+            }
+        }
+    } else {
+        [IO.File]::Move($spoolStage, $installedSpoolSource)
+        $spoolStage = $null
+        $installedSpoolNew = $true
+    }
+    if ((Get-FileHash -LiteralPath $installedSpoolSource -Algorithm SHA256).Hash -ne $spoolSourceHash) {
+        throw 'The installed lifecycle spool hash does not match the package source.'
     }
 
     Assert-NoReparsePointPath -Path $legacySource
@@ -206,12 +241,24 @@ try {
         }
     } catch { $rollbackErrors += 'AddOn source rollback failed.' }
     try {
+        if ($installedSpoolBackup -and (Test-Path -LiteralPath $installedSpoolBackup -PathType Leaf)) {
+            if (Test-Path -LiteralPath $installedSpoolSource -PathType Leaf) {
+                [IO.File]::Replace($installedSpoolBackup, $installedSpoolSource, [System.Management.Automation.Language.NullString]::Value)
+            } else {
+                [IO.File]::Move($installedSpoolBackup, $installedSpoolSource)
+            }
+        } elseif ($installedSpoolNew -and (Test-Path -LiteralPath $installedSpoolSource -PathType Leaf) -and
+                  (Get-FileHash -LiteralPath $installedSpoolSource -Algorithm SHA256).Hash -eq $spoolSourceHash) {
+            Remove-Item -LiteralPath $installedSpoolSource -Force
+        }
+    } catch { $rollbackErrors += 'Lifecycle spool source rollback failed.' }
+    try {
         if ($legacyBackup -and (Test-Path -LiteralPath $legacyBackup -PathType Leaf) -and
             -not (Test-Path -LiteralPath $legacySource)) {
             [IO.File]::Move($legacyBackup, $legacySource)
         }
     } catch { $rollbackErrors += 'Legacy source restoration failed.' }
-    foreach ($stage in @($addonStage, $configStage)) {
+    foreach ($stage in @($addonStage, $spoolStage, $configStage)) {
         if ($stage -and (Test-Path -LiteralPath $stage -PathType Leaf)) {
             Remove-Item -LiteralPath $stage -Force -ErrorAction SilentlyContinue
         }
@@ -220,5 +267,5 @@ try {
     throw
 }
 
-Write-Output "Installed ICARUS MFFU Simulation-only AddOn source at $installedSource (SHA-256 $sourceHash) and local pairing settings at $customDirectory"
+Write-Output "Installed ICARUS MFFU Simulation-only AddOn source at $installedSource (SHA-256 $sourceHash), durable lifecycle spool source at $installedSpoolSource (SHA-256 $spoolSourceHash), and local pairing settings at $customDirectory"
 Write-Output 'Next: compile the AddOn in NinjaTrader Desktop. Order dispatch remains compile-time disabled and broker arming remains off.'

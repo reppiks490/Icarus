@@ -265,6 +265,16 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
         html = (html_path.parent / "workspace-dashboard.html").read_bytes()
         return html.replace(b"<head>", b"<head>" + workspace_bootstrap(workspace_id), 1)
 
+    # Other audit stores use mkdir with the process defaults. Prepare the
+    # shared directory first, without changing permissions on existing data.
+    audit_root = Path(port.base_dir or os.getcwd()).absolute() / "audit"
+    try:
+        from .mffu_command_journal import MffuCommandJournal
+        MffuCommandJournal.prepare_parent(audit_root)
+        mffu_storage_ready = True
+    except (ImportError, OSError, ValueError):
+        mffu_storage_ready = False
+
     access_registry = AccessRegistry(port.base_dir or os.getcwd(), token)
     meta = load_meta()
     research = ResearchWorkspace(port)
@@ -308,9 +318,13 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
     try:
         from .mffu_ninjatrader_bridge import MffuBridge
         from .mffu_readback_journal import ReadbackStorageError
+        if not mffu_storage_ready:
+            raise ValueError("private MFFU journal directory unavailable")
         mffu_bridge = MffuBridge(
-            journal_path=os.path.join(port.base_dir or os.getcwd(), "audit", "mffu_bridge.sqlite3"),
-            readback_root=port.base_dir or os.getcwd()
+            journal_path=audit_root / "mffu_bridge.sqlite3",
+            readback_root=port.base_dir or os.getcwd(),
+            profile_binding_key_provider=(None if account_connections is None else account_connections.mffu_profile_binding_key),
+            profile_binding_endpoint=f"http://127.0.0.1:{http_port}",
         )
     except sqlite3.Error as exc:
         mffu_bridge = None
@@ -2587,6 +2601,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                     return self._json(503, {"detail": "MFFU bridge unavailable", "execution_authorized": False})
                 try:
                     return self._json(200, mffu_bridge.pair(body))
+                except ReadbackStorageError:
+                    return self._json(503, {"detail": "MFFU profile identity key state unavailable", "execution_authorized": False})
                 except (ValueError, TypeError):
                     return self._json(400, {"detail": "MFFU pair configuration requires the exact program, stage, size, variant and account-owner attestation", "execution_authorized": False})
             if p.path == "/admin/account-connections" or p.path.startswith("/admin/account-connections/"):
@@ -3745,6 +3761,8 @@ def serve(port: Portfolio, http_port: int = 8791, token: str = "icarus", start: 
                 super().server_close()
 
     srv = ResearchHTTPServer(("127.0.0.1", http_port), H)
+    if mffu_bridge is not None:
+        mffu_bridge._profile_binding_endpoint = f"http://127.0.0.1:{srv.server_port}"
     srv.shared_dashboard = shared_dashboard
     srv.access_registry = access_registry
     srv.command_centers = command_centers

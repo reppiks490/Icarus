@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import sqlite3
 import subprocess
 
@@ -51,7 +52,7 @@ def test_mffu_pairing_requires_exact_variant_and_downloads_the_retry_fixed_addon
 
     assert "Choose the exact MFFU risk/add-on variant from the account agreement before pairing." in source
     assert "variant:selectedVariant" in source
-    assert "https://raw.githubusercontent.com/reppiks490/Icarus/997f22029b648823a9bed4e0cd4de06183dbc7f0/integration/mffu-ninjatrader/" in source
+    assert "https://raw.githubusercontent.com/reppiks490/Icarus/74bdfc093027b46fc261058416ee063c7dd0bebb/integration/mffu-ninjatrader/" in source
     assert "6ae433e696d3a594ff091bd188c6b442dec033aa" not in source
 
 
@@ -102,15 +103,18 @@ def test_mffu_downloads_include_hash_pinned_ninjatrader_preflight():
     source_base=next(line.strip() for line in ui.splitlines() if "const sourceBase=" in line)
     pin=source_base.split("/Icarus/",1)[1].split("/integration/",1)[0]
     assert len(pin)==40 and all(char in "0123456789abcdef" for char in pin)
-    assert pin=="997f22029b648823a9bed4e0cd4de06183dbc7f0"
+    assert pin=="74bdfc093027b46fc261058416ee063c7dd0bebb"
     assert "['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1']" in ui
-    package_blobs={
-        "integration/mffu-ninjatrader/IcarusMffuBridge.cs":"a6f3f5602caf8e8eff526cec06502631cb8fafef",
-        "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1":"ffb6fcf176f7e7596dcb92e1dac2fe2b0ec0ca4b",
-        "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1":"8d0baa5508e07c5442c457102a0a5ad2b9be2ef7",
-        "integration/mffu-ninjatrader/README.md":"148c28bbc31b36fa7cfa8572b91dd7f16933c8ce",
+    package_blobs = {
+        "integration/mffu-ninjatrader/IcarusMffuBridge.cs": "d46902c07423153c3b7aae77ac5eceab49409b20",
+        "integration/mffu-ninjatrader/MffuLifecycleSpool.cs": "519a92b271b4d14a7f603091195d0a9cc4556bd8",
+        "integration/mffu-ninjatrader/IcarusMffuBridge.csproj": "09d5900075566ae1da511e92356bf7d554d7161c",
+        "integration/mffu-ninjatrader/Install-IcarusMffuBridge.ps1": "3a0906a9f9a2bf14f2a524e2b9b745f3d827c83e",
+        "integration/mffu-ninjatrader/Test-IcarusMffuPrerequisites.ps1": "197309ac022feaae1195323ff6ee0e74cd67e248",
+        "integration/mffu-ninjatrader/README.md": "d65ec020a27b14ec96a9d0ce52a77e08a99a4d74",
     }
-    for path,expected_blob in package_blobs.items():
+    for path, expected_blob in package_blobs.items():
+        assert f",'{Path(path).name}']" in ui
         current_blob=subprocess.check_output(["git","rev-parse",f"{pin}:{path}"],cwd=root,text=True).strip()
         assert current_blob==expected_blob
 
@@ -127,17 +131,51 @@ def test_mffu_lifecycle_event_route_is_loopback_and_session_gated():
 
 def test_server_close_closes_durable_mffu_journal(tmp_path):
     portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    audit = tmp_path / "audit"
+    assert not audit.exists()
     server = serve(portfolio, 0, token="test-token", start=False)
-    bridge = server.mffu_bridge
-    assert bridge is not None
-    assert bridge._journal is not None
-    bridge._journal._db.execute("SELECT 1")
-
-    server.server_close()
+    try:
+        bridge = server.mffu_bridge
+        assert bridge is not None
+        assert bridge._journal is not None
+        database = audit / "mffu_bridge.sqlite3"
+        assert Path(bridge._journal.path) == database
+        assert (audit / "performance_proof.sqlite3").is_file()
+        if os.name == "nt":
+            from icarus_engine.account_connections import ConnectionManager
+            ConnectionManager._windows_key_acl(audit)
+            ConnectionManager._windows_key_acl(database)
+        else:
+            assert audit.stat().st_mode & 0o077 == 0
+            assert database.stat().st_mode & 0o077 == 0
+        bridge._journal._db.execute("SELECT 1")
+    finally:
+        server.server_close()
+        portfolio.journal.con.close()
 
     with pytest.raises(sqlite3.ProgrammingError):
         bridge._journal._db.execute("SELECT 1")
-    portfolio.journal.con.close()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory mode contract")
+def test_server_refuses_existing_broad_audit_directory_without_modifying_journal(tmp_path):
+    audit = tmp_path / "audit"
+    audit.mkdir()
+    audit.chmod(0o755)
+    database = audit / "mffu_bridge.sqlite3"
+    database.touch(mode=0o600)
+    database.chmod(0o600)
+    portfolio = Portfolio(Journal(":memory:"), str(tmp_path))
+    server = serve(portfolio, 0, token="test-token", start=False)
+    try:
+        assert server.mffu_bridge is None
+        assert audit.stat().st_mode & 0o777 == 0o755
+        # An empty SQLite file would be initialized if the parent check were bypassed.
+        assert database.read_bytes() == b""
+        assert not list(audit.glob("mffu_bridge.sqlite3-*"))
+    finally:
+        server.server_close()
+        portfolio.journal.con.close()
 
 
 def test_sqlite_initialization_failure_warns_and_disables_mffu(monkeypatch, tmp_path):
@@ -162,14 +200,39 @@ def test_sqlite_initialization_failure_warns_and_disables_mffu(monkeypatch, tmp_
 def test_ninjatrader_addon_streams_account_lifecycle_events_without_order_actions():
     addon = Path(__file__).resolve().parents[1] / "integration" / "mffu-ninjatrader" / "IcarusMffuBridge.cs"
     source = addon.read_text(encoding="utf-8")
+    spool = addon.with_name("MffuLifecycleSpool.cs").read_text(encoding="utf-8")
 
     assert "subscribedAccount.OrderUpdate += OnOrderUpdate;" in source
     assert "subscribedAccount.ExecutionUpdate += OnExecutionUpdate;" in source
     assert "subscribedAccount.OrderUpdate -= OnOrderUpdate;" in source
     assert "subscribedAccount.ExecutionUpdate -= OnExecutionUpdate;" in source
     assert 'baseUrl+"/api/mffu-bridge/event"' in source
-    assert "MaxLifecycleEvents = 512" in source
-    assert "lifecycleEvents.Dequeue();" in source
+    run_pair = source.split('if(bridgeToken==null)', 1)[1].split('Account account=null;', 1)[0]
+    assert run_pair.index('MffuLifecycleSpool.AcquireOwnerLease') < run_pair.index('baseUrl+"/api/mffu-bridge/pair"')
+    assert 'MffuLifecycleSpool.CreateAfterPairing' in run_pair
+    assert 'paired.ReadbackBindingId,lifecycleOwnerLease,ConsumePairCode' in run_pair
+    assert 'if(bridgeToken!=null&&lifecycleSpool==null)' in source
+    assert "finally" in source.split('private void Run()', 1)[1].split('private bool StopLifecycleCapture()', 1)[0]
+    run_finally = source.split('private void Run()', 1)[1].split('private bool StopLifecycleCapture()', 1)[0]
+    assert run_finally.index('StopLifecycleCapture()') < run_finally.index('ReleaseLifecycleResources()')
+    stop_capture = source.split('private bool StopLifecycleCapture()', 1)[1].split('private void ReleaseLifecycleResources()', 1)[0]
+    assert stop_capture.index('stopping = true;') < stop_capture.index('SetSubscribedAccount(null)')
+    assert 'lifecycleReadbackFault = true;' in stop_capture
+    unauthorized = source.split('if(IsUnauthorized(ex))', 1)[1].split('else if(IsPermanentClientError(ex))', 1)[0]
+    assert 'lifecycleReadbackFault=true;' in unauthorized
+    termination = source.split('else if (State == State.Terminated)', 1)[1].split('private string ConfigPath', 1)[0]
+    assert "worker.Join(1500)" in termination
+    assert "if (workerExited) ReleaseLifecycleResources();" in termination
+    assert "lifecycleOwnerLease.Dispose()" not in termination
+    assert "lifecycleSpool.Enqueue(json)" in source
+    assert "lifecycleSpool.Peek()" in source
+    assert "lifecycleSpool.Acknowledge(pending.EventId,reply)" in source
+    assert "lifecycleEvents" not in source
+    assert "DefaultMaxEvents = 512" in spool
+    assert "DefaultMaxBytes = 8L * 1024L * 1024L" in spool
+    assert "stream.Flush(true)" in spool
+    assert "File.Replace(temporary, path, null)" in spool
+    assert "event_id" in spool and "execution_authorized" in spool
     assert "if(snapshotConnected) FlushLifecycleEvents();" in source
     order_callback = source.split("private void OnOrderUpdate", 1)[1].split("private void OnExecutionUpdate", 1)[0]
     execution_callback = source.split("private void OnExecutionUpdate", 1)[1].split("private void FlushLifecycleEvents", 1)[0]

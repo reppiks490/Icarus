@@ -112,6 +112,13 @@ def test_preflight_rejects_duplicate_legacy_addon_source(tmp_path):
     expected=hashlib.sha256(b"fixture source").hexdigest()
     command=[PS,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(script),
              "-InstallRoot",str(install),"-DocumentsRoot",str(docs),"-ExpectedSourceSha256",expected]
+    helper=addon/"MffuLifecycleSpool.cs"
+    helper.write_bytes(b"fixture helper")
+    helper_hash=hashlib.sha256(helper.read_bytes()).hexdigest()
+    primary_only=subprocess.run(command,capture_output=True,text=True,timeout=30)
+    assert primary_only.returncode==2,primary_only.stderr
+    assert json.loads(primary_only.stdout)["source_set_matches_expected"] is False
+    command.extend(["-ExpectedSpoolSha256",helper_hash])
     p=subprocess.run(command,
                      capture_output=True,text=True,timeout=30)
     assert p.returncode==0,p.stderr
@@ -119,6 +126,29 @@ def test_preflight_rejects_duplicate_legacy_addon_source(tmp_path):
     assert healthy["candidate_sdk_files_present"] is True
     assert healthy["managed_assembly_metadata_present"] is True
     assert healthy["addon_source_matches_expected"] is True
+    assert healthy["spool_source_matches_expected"] is True
+    assert healthy["source_set_matches_expected"] is True
+    assert healthy["actual_sdk_compile_verified"] is False
+    assert healthy["account_owner_simulation_verified"] is False
+    assert healthy["execution_authorized"] is False
+
+    helper.unlink()
+    for state in ("missing", "stale", "legacy"):
+        if state=="stale":
+            helper.write_bytes(b"stale helper")
+        if state=="legacy":
+            helper.write_bytes(b"fixture helper")
+            (custom/helper.name).write_bytes(b"duplicate")
+        failed=subprocess.run(command,capture_output=True,text=True,timeout=30)
+        assert failed.returncode==2,failed.stderr
+        report=json.loads(failed.stdout)
+        assert report["addon_source_matches_expected"] is True
+        assert report["spool_source_present"] is (state!="missing")
+        assert report["spool_source_matches_expected"] is (state=="legacy")
+        assert report["legacy_spool_source_present"] is (state=="legacy")
+        assert report["source_set_matches_expected"] is False
+        assert report["execution_authorized"] is False
+    (custom/helper.name).unlink()
 
     (custom/"IcarusMffuBridge.cs").write_bytes(b"older root source")
     p=subprocess.run(command,
@@ -149,6 +179,9 @@ def test_preflight_rejects_reparse_point_addon_path(tmp_path):
     assert p.returncode==2,p.stderr
     result=json.loads(p.stdout)
     assert result["addon_source_path_redirected"] is True
+    assert result["spool_source_path_redirected"] is True
+    assert result["spool_source_sha256"] is None
+    assert result["source_set_matches_expected"] is False
     assert result["addon_source_matches_expected"] is False
     assert str(tmp_path) not in p.stdout
 
@@ -183,12 +216,16 @@ def test_installer_archives_legacy_source_and_preflight_matches_installed_addon(
     assert list(custom.glob("*.stage-*.tmp"))==[]
     assert list(installed.parent.glob("*.stage-*.tmp"))==[]
 
+    expected_spool=hashlib.sha256((integration/"MffuLifecycleSpool.cs").read_bytes()).hexdigest()
     p=subprocess.run([PS,"-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",str(preflight),
-                      "-InstallRoot",str(tmp_path/"no-sdk"),"-DocumentsRoot",str(docs),"-ExpectedSourceSha256",expected],
+                      "-InstallRoot",str(tmp_path/"no-sdk"),"-DocumentsRoot",str(docs),"-ExpectedSourceSha256",expected,
+                      "-ExpectedSpoolSha256",expected_spool],
                      capture_output=True,text=True,timeout=30)
     assert p.returncode==2,p.stderr
     result=json.loads(p.stdout)
     assert result["addon_source_sha256"].lower()==expected
+    assert result["spool_source_sha256"].lower()==expected_spool
+    assert result["source_set_matches_expected"] is True
     assert result["addon_source_matches_expected"] is True
     assert result["legacy_addon_source_present"] is False
     assert result["addon_source_layout_conflict"] is False

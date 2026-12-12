@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import base64
 import copy
+from contextlib import closing, contextmanager
 from datetime import datetime
 import hashlib
+import hmac
 import json
 import math
 import os
 from pathlib import Path
 import re
 import stat
+import sqlite3
 import threading
 import time
 import urllib.request
@@ -209,8 +212,55 @@ class ConnectionManager:
     32-byte base64 ICARUS_CONNECTION_STORE_KEY. No master key is written to disk.
     Environment secret references are an alternative, not proof of key presence.
     """
+    @staticmethod
+    def _validate_posix_account_base(path, *, create_missing=False):
+        base = Path(path).absolute()
+        components = [base, *base.parents]
+        missing = []
+        nearest_existing = None
+        current_uid = os.geteuid()
+        for component in reversed(components):
+            try:
+                info = component.lstat()
+            except FileNotFoundError:
+                missing.append(component)
+                continue
+            except OSError as exc:
+                raise ValueError("account store base path is unavailable") from exc
+            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+                raise ValueError("account store base path contains a reparse path")
+            if component == base:
+                if info.st_uid != current_uid or info.st_mode & 0o022:
+                    raise ValueError("account store base directory is not privately owned")
+            elif info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX:
+                raise ValueError("account store parent is writable by other users")
+            if not missing:
+                nearest_existing = (component, info)
+
+        if missing and nearest_existing:
+            _, info = nearest_existing
+            if info.st_uid != current_uid and not info.st_mode & stat.S_ISVTX:
+                raise ValueError("account store parent is not owned by the current user")
+
+        if missing and create_missing:
+            for component in missing:
+                try:
+                    # Validate even a concurrent creator's directory with
+                    # lstat below before creating any descendant.
+                    component.mkdir(mode=0o700, exist_ok=True)
+                except OSError as exc:
+                    raise ValueError("account store base directory cannot be created safely") from exc
+                try:
+                    info = component.lstat()
+                except OSError as exc:
+                    raise ValueError("account store base path changed during creation") from exc
+                if (stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode)
+                        or info.st_uid != current_uid or info.st_mode & 0o022):
+                    raise ValueError("account store base path changed during creation")
+
     def __init__(self, base_dir, *, env=None, transport=None, clock=None):
         self.root = Path(base_dir).absolute() / ".account_connections"
+        self._base_dir = self.root.parent
         self.env = os.environ if env is None else env
         self._allow_current_user_dpapi = env is None
         self.transport = _transport if transport is None else transport
@@ -219,14 +269,39 @@ class ConnectionManager:
             self.lock = _LOCKS.setdefault(str(self.root), threading.RLock())
         self._records = {}
         self._tokens = {}  # Ephemeral sessions only; never persisted or projected.
+        self._account_store_created = False
         with self.lock:
+            if os.name == "posix":
+                # Path.mkdir cannot anchor to a checked directory handle; this
+                # rejects static redirection but leaves a same-user rename race.
+                self._validate_posix_account_base(self._base_dir, create_missing=True)
+            if os.name == "nt":
+                self._windows_key_acl(self._base_dir, allow_admin=True)
             if self.root.is_symlink():
                 raise ValueError("unsafe account store")
             if self.root.exists():
-                if not self.root.is_dir() or (os.name == "posix" and self.root.stat().st_mode & 0o077):
+                root_stat = self.root.stat()
+                if (not self.root.is_dir() or (os.name == "posix" and (
+                        root_stat.st_uid != os.geteuid() or root_stat.st_mode & 0o077))):
                     raise ValueError("account store directory is not private")
             else:
-                self.root.mkdir(mode=0o700, parents=True)
+                try:
+                    self.root.mkdir(mode=0o700, parents=True)
+                    self._account_store_created = True
+                except FileExistsError:
+                    # Another process may have won the first-use mkdir race.
+                    # Revalidate the resulting managed directory before loading it.
+                    self._account_store_created = True
+                    if self.root.is_symlink() or not self.root.is_dir():
+                        raise ValueError("unsafe account store") from None
+                    if os.name == "posix":
+                        stat = self.root.stat()
+                        if stat.st_uid != os.geteuid() or stat.st_mode & 0o077:
+                            raise ValueError("account store directory is not private") from None
+            if os.name == "nt":
+                self._windows_key_acl(
+                    self.root, set_restrictive=self._account_store_created, allow_admin=True,
+                )
             self._load()
 
     def _load(self):
@@ -254,6 +329,421 @@ class ConnectionManager:
         _write(self.root / "connections.json", raw)
 
     def _windows_dpapi_key(self):
+        """Load the current-user DPAPI key without racing or replacing established identity."""
+        path = self.root / "connection-store.key.dpapi"
+        lock_path = path.with_name(path.name + ".lock")
+        if lock_path.is_symlink():
+            raise ValueError("unsafe encrypted credential key lock")
+        self._windows_key_acl(self.root.parent, allow_admin=True)
+        self._windows_key_acl(self.root, set_restrictive=self._account_store_created, allow_admin=True)
+        self._account_store_created = False
+        with self._windows_key_file_lock(lock_path):
+            if path.is_symlink():
+                raise ValueError("unsafe encrypted credential key")
+            if not path.exists() and self._dpapi_key_is_established():
+                raise ValueError("established MFFU profile identity key is missing")
+            return self._windows_dpapi_key_locked(path)
+
+    @staticmethod
+    def _validate_windows_key_sddl(owner_sid, sddl, *, allow_admin=False):
+        dacl_match = re.search(r"D:(.*?)(?:S:|$)", sddl)
+        if not dacl_match or (not allow_admin and not dacl_match.group(1).startswith("P")):
+            raise ValueError("Windows user key ACL is not protected from inheritance")
+        raw_aces = re.findall(r"\(([^()]*)\)", dacl_match.group(1))
+        if not raw_aces:
+            raise ValueError("Windows user key ACL has no explicit rules")
+        parsed = []
+        for raw in raw_aces:
+            fields = raw.split(";")
+            if len(fields) != 6 or fields[0] not in {"A", "D"}:
+                raise ValueError("Windows user key ACL contains an unsupported ACE")
+            parsed.append(fields)
+        if any(fields[0] != "A" for fields in parsed):
+            raise ValueError("Windows user key ACL contains an unsupported ACE")
+        allowed = [fields for fields in parsed if fields[0] == "A"]
+        permitted = {owner_sid, "SY"}
+        if allow_admin:
+            permitted.add("BA")
+        def valid_flags(flags):
+            if not flags:
+                return True
+            if not allow_admin or len(flags) % 2:
+                return False
+            return all(flags[index:index + 2] in {"OI", "CI", "ID"}
+                       for index in range(0, len(flags), 2))
+        if (not any(fields[5] == owner_sid and fields[2] == "FA" and valid_flags(fields[1])
+                    and not fields[3] and not fields[4] for fields in allowed)
+                or any(fields[5] not in permitted or fields[2] != "FA" or not valid_flags(fields[1])
+                       or fields[3] or fields[4] for fields in allowed)):
+            raise ValueError("Windows user key ACL grants access beyond approved principals")
+
+    @staticmethod
+    def _windows_key_acl(path, *, set_restrictive=False, allow_admin=False, file_handle=None):
+        import ctypes
+        from ctypes import wintypes
+
+        class FILE_ATTRIBUTE_TAG_INFO(ctypes.Structure):
+            _fields_ = [("FileAttributes", wintypes.DWORD), ("ReparseTag", wintypes.DWORD)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                         ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        kernel32.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        kernel32.GetFileInformationByHandleEx.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
+        advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+        advapi32.OpenProcessToken.restype = wintypes.BOOL
+        advapi32.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                 wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+        advapi32.GetTokenInformation.restype = wintypes.BOOL
+        advapi32.GetSecurityInfo.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.DWORD,
+                                             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+                                             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+                                             ctypes.POINTER(ctypes.c_void_p)]
+        advapi32.GetSecurityInfo.restype = wintypes.DWORD
+        advapi32.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
+        advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+            ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(wintypes.LPWSTR),
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = wintypes.BOOL
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD),
+        ]
+        advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+        advapi32.GetSecurityDescriptorDacl.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL),
+                                                       ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL)]
+        advapi32.GetSecurityDescriptorDacl.restype = wintypes.BOOL
+        advapi32.SetSecurityInfo.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.DWORD,
+                                             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        advapi32.SetSecurityInfo.restype = wintypes.DWORD
+
+        def security_snapshot(handle):
+            owner, dacl, descriptor = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+            status = advapi32.GetSecurityInfo(handle, 1, 0x5, ctypes.byref(owner), None,
+                                              ctypes.byref(dacl), None, ctypes.byref(descriptor))
+            if status != 0:
+                raise ValueError("Windows user key ACL cannot be read")
+            try:
+                owner_text, sddl_text, length = wintypes.LPWSTR(), wintypes.LPWSTR(), wintypes.DWORD()
+                if not advapi32.ConvertSidToStringSidW(owner, ctypes.byref(owner_text)):
+                    raise ValueError("Windows user key owner cannot be read")
+                try:
+                    if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                            descriptor, 1, 0x5, ctypes.byref(sddl_text), ctypes.byref(length)):
+                        raise ValueError("Windows user key ACL cannot be decoded")
+                    try:
+                        return owner_text.value, sddl_text.value
+                    finally:
+                        kernel32.LocalFree(ctypes.cast(sddl_text, ctypes.c_void_p))
+                finally:
+                    kernel32.LocalFree(ctypes.cast(owner_text, ctypes.c_void_p))
+            finally:
+                kernel32.LocalFree(descriptor)
+
+        def current_user_sid():
+            token = wintypes.HANDLE()
+            if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x8, ctypes.byref(token)):
+                raise ValueError("Windows current-user identity cannot be read")
+            try:
+                needed = wintypes.DWORD()
+                advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))
+                buffer = ctypes.create_string_buffer(needed.value)
+                if not advapi32.GetTokenInformation(token, 1, buffer, needed, ctypes.byref(needed)):
+                    raise ValueError("Windows current-user identity cannot be read")
+                sid_pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]
+                text, = (wintypes.LPWSTR(),)
+                if not advapi32.ConvertSidToStringSidW(sid_pointer, ctypes.byref(text)):
+                    raise ValueError("Windows current-user identity cannot be decoded")
+                try:
+                    return text.value
+                finally:
+                    kernel32.LocalFree(ctypes.cast(text, ctypes.c_void_p))
+            finally:
+                kernel32.CloseHandle(token)
+
+        full_path = Path(path).absolute()
+        current_sid = current_user_sid()
+        for component in reversed((full_path, *full_path.parents)):
+            if not os.path.lexists(component):
+                continue
+            borrowed_handle = component == full_path and file_handle is not None
+            if borrowed_handle:
+                handle = file_handle
+            else:
+                desired_access = (0x00020000 | (0x00040000 if set_restrictive else 0)
+                                  if component == full_path else 0)
+                handle = kernel32.CreateFileW(str(component), desired_access,
+                                              0x1 | 0x2 | 0x4, None, 3,
+                                              0x00200000 | 0x02000000, None)
+                if handle == wintypes.HANDLE(-1).value:
+                    location = "target" if component == full_path else "ancestor"
+                    raise ValueError(
+                        f"Windows user key {location} cannot be opened safely (Win32 {ctypes.get_last_error()})"
+                    )
+            try:
+                tag = FILE_ATTRIBUTE_TAG_INFO()
+                if not kernel32.GetFileInformationByHandleEx(handle, 9, ctypes.byref(tag), ctypes.sizeof(tag)):
+                    raise ValueError("Windows user key path attributes cannot be read")
+                if tag.FileAttributes & 0x400:
+                    raise ValueError("Windows user key path contains a reparse point")
+                if component != full_path:
+                    continue
+                owner_sid, sddl = security_snapshot(handle)
+                if owner_sid != current_sid:
+                    raise ValueError("Windows user key owner does not match current user")
+                if set_restrictive:
+                    target_sddl = f"D:P(A;;FA;;;{owner_sid})(A;;FA;;;SY)"
+                    descriptor = ctypes.c_void_p()
+                    length = wintypes.DWORD()
+                    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                            target_sddl, 1, ctypes.byref(descriptor), ctypes.byref(length)):
+                        raise ValueError("Windows user key ACL descriptor cannot be created")
+                    try:
+                        present, target_dacl, defaulted = wintypes.BOOL(), ctypes.c_void_p(), wintypes.BOOL()
+                        if not advapi32.GetSecurityDescriptorDacl(descriptor, ctypes.byref(present),
+                                                                 ctypes.byref(target_dacl), ctypes.byref(defaulted)) or not present.value:
+                            raise ValueError("Windows user key ACL descriptor is invalid")
+                        status = advapi32.SetSecurityInfo(handle, 1, 0x80000004, None, None, target_dacl, None)
+                        if status != 0:
+                            raise ValueError("Windows user key ACL could not be restricted")
+                    finally:
+                        kernel32.LocalFree(descriptor)
+                    owner_sid, sddl = security_snapshot(handle)
+                ConnectionManager._validate_windows_key_sddl(owner_sid, sddl, allow_admin=allow_admin)
+            finally:
+                if not borrowed_handle:
+                    kernel32.CloseHandle(handle)
+
+    @classmethod
+    @contextmanager
+    def _windows_key_file_lock(cls, lock_path):
+        import ctypes
+        from ctypes import wintypes
+        import msvcrt
+        path = Path(lock_path).absolute()
+        # OPEN_REPARSE_POINT and the held file handle pin the lock target. The
+        # ancestor check and CreateFileW are pathname-based, so a concurrent
+        # same-user ancestor replacement between them remains outside this guard.
+        cls._windows_key_acl(path.parent, allow_admin=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                         ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel32.CreateFileW.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        invalid_handle = wintypes.HANDLE(-1).value
+        flags = 0x00200000 | 0x02000000  # OPEN_REPARSE_POINT and backup semantics.
+        access = 0x80000000 | 0x40000000 | 0x00020000 | 0x00040000  # read/write + READ_CONTROL/WRITE_DAC.
+        created = False
+        handle = kernel32.CreateFileW(str(path), access, 0x1 | 0x2, None, 1, flags, None)
+        if handle == invalid_handle:
+            error = ctypes.get_last_error()
+            if error not in {80, 183}:
+                raise ValueError(f"Windows key lock cannot be created safely (Win32 {error})")
+            handle = kernel32.CreateFileW(str(path), access, 0x1 | 0x2, None, 3, flags, None)
+            if handle == invalid_handle:
+                raise ValueError(f"Windows key lock cannot be opened safely (Win32 {ctypes.get_last_error()})")
+        else:
+            created = True
+        try:
+            fd = msvcrt.open_osfhandle(int(handle), os.O_RDWR | getattr(os, "O_BINARY", 0))
+        except Exception:
+            kernel32.CloseHandle(handle)
+            raise
+        handle = invalid_handle
+        try:
+            if created:
+                cls._windows_key_acl(path, set_restrictive=True, file_handle=msvcrt.get_osfhandle(fd))
+            else:
+                deadline = time.monotonic() + 3.0
+                while True:
+                    try:
+                        cls._windows_key_acl(path, file_handle=msvcrt.get_osfhandle(fd))
+                        break
+                    except ValueError:
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.05)
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\0")
+                os.fsync(fd)
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        finally:
+            os.close(fd)
+            if handle != invalid_handle:
+                kernel32.CloseHandle(handle)
+
+    def _mffu_profile_key_is_established(self):
+        path = self.root.parent / "mffu-lifecycle-readback.sqlite3"
+        sidecars = [Path(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal")]
+        existing_sidecars = [sidecar for sidecar in sidecars if os.path.lexists(sidecar)]
+        if not os.path.lexists(path):
+            if existing_sidecars:
+                try:
+                    for sidecar in existing_sidecars:
+                        if os.name == "nt":
+                            self._windows_key_acl(sidecar)
+                        else:
+                            self._validate_posix_private_file(sidecar)
+                except ValueError as exc:
+                    raise ValueError("orphaned MFFU profile identity sidecar is unsafe") from exc
+                raise ValueError("orphaned MFFU profile identity sidecar")
+            return False
+        try:
+            if os.name == "nt":
+                self._windows_key_acl(path)
+            else:
+                self._validate_posix_private_file(path)
+            for sidecar in existing_sidecars:
+                if os.name == "nt":
+                    self._windows_key_acl(sidecar)
+                else:
+                    self._validate_posix_private_file(sidecar)
+            with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.5) as db:
+                tables = {row[0] for row in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )}
+                if "profile_key_state" in tables:
+                    return True
+                # A pre-v2 readback database can have durable history before it
+                # acquired the profile-key marker. Do not mistake that database
+                # for clean first use after its DPAPI key and provision markers
+                # have all been lost.
+                for table in ("receipts", "receipt_profiles"):
+                    if table in tables and db.execute(
+                        f"SELECT 1 FROM {table} LIMIT 1"
+                    ).fetchone() is not None:
+                        return True
+                return False
+        except sqlite3.Error:
+            raise ValueError("MFFU profile identity key state is unreadable") from None
+
+    @staticmethod
+    def _validate_posix_private_file(path):
+        try:
+            info = Path(path).lstat()
+        except OSError as exc:
+            raise ValueError("MFFU profile identity storage is unavailable") from exc
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
+                or info.st_mode & 0o077):
+            raise ValueError("MFFU profile identity storage is not private")
+
+    def _mffu_command_history_is_established(self):
+        """Probe the server's journal without creating it or running migrations."""
+        from .mffu_command_journal import MffuCommandJournal
+        from .mffu_readback_journal import ReadbackStorageError
+
+        path = self.root.parent / "audit" / "mffu_bridge.sqlite3"
+        try:
+            try:
+                path.parent.lstat()
+            except FileNotFoundError:
+                return False
+            MffuCommandJournal._validate_parent(path.parent)
+            wal, shm, rollback = (Path(str(path) + suffix) for suffix in ("-wal", "-shm", "-journal"))
+            try:
+                before = path.lstat()
+            except FileNotFoundError:
+                if any(os.path.lexists(p) for p in (wal, shm, rollback)):
+                    raise ValueError("orphaned MFFU command journal sidecar")
+                return False
+            MffuCommandJournal._validate_storage(path)
+            # With an open writer, SQLite must include committed WAL frames.
+            # For a closed, checkpointed journal avoid creating WAL/SHM files
+            # just to inspect it. Never infer clean first use from a partial set.
+            has_wal = os.path.lexists(wal)
+            if os.path.lexists(rollback) or has_wal != os.path.lexists(shm):
+                raise ValueError("MFFU command journal recovery is required")
+            uri = path.as_uri() + ("?mode=ro" if has_wal else "?mode=ro&immutable=1")
+            with closing(sqlite3.connect(uri, uri=True, timeout=0.5)) as db:
+                marker = db.execute(
+                    "SELECT value FROM mffu_meta WHERE key=?",
+                    (MffuCommandJournal._PROFILE_HISTORY_META_KEY,),
+                ).fetchone()
+                # The cutover marker does not change when v2 facts arrive.
+                if marker != (MffuCommandJournal._PROFILE_HISTORY_CLEAR,):
+                    return True
+                if any(db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
+                       for table in MffuCommandJournal._SESSION_HISTORY_TABLES):
+                    return True
+            if not has_wal:
+                after = path.lstat()
+                if (not os.path.samestat(before, after) or before.st_size != after.st_size
+                        or before.st_mtime_ns != after.st_mtime_ns
+                        or any(os.path.lexists(p) for p in (wal, shm, rollback))):
+                    raise ValueError("MFFU command journal changed during key recovery")
+            return False
+        except (OSError, sqlite3.Error, ReadbackStorageError) as exc:
+            raise ValueError("MFFU command history is unavailable") from exc
+
+    def _dpapi_key_is_established(self):
+        for marker in self._dpapi_key_provision_markers():
+            if marker.is_symlink():
+                raise ValueError("unsafe encrypted credential key marker")
+            if marker.exists():
+                return True
+        if any(isinstance(row, dict) and row.get("secret_ref") for row in self._records.values()):
+            return True
+        return self._mffu_profile_key_is_established() or self._mffu_command_history_is_established()
+
+    def _ensure_dpapi_key_provisioned(self, path, protected):
+        root_id = hashlib.sha256(os.path.normcase(str(self.root.absolute())).encode("utf-8")).hexdigest()
+        expected = ("v1:" + root_id + ":" + hashlib.sha256(protected).hexdigest() + "\n").encode("ascii")
+        for marker in self._dpapi_key_provision_markers():
+            if marker.is_symlink():
+                raise ValueError("unsafe encrypted credential key marker")
+            if marker.exists():
+                self._windows_key_acl(marker)
+                if _read(marker) != expected:
+                    raise ValueError("Windows user key does not match its provisioned marker")
+            elif self._publish_windows_dpapi_blob(marker, expected) != expected:
+                raise ValueError("Windows user key provisioned marker conflicts")
+
+    def _dpapi_key_provision_markers(self):
+        key_path = self.root / "connection-store.key.dpapi"
+        return (
+            key_path.with_name(key_path.name + ".provisioned"),
+            self.root.parent / ".account_connections.dpapi-provisioned",
+        )
+
+    def _publish_windows_dpapi_blob(self, path, protected):
+        temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
+        try:
+            fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+            try:
+                self._windows_key_acl(temporary, set_restrictive=True)
+            except Exception:
+                os.close(fd)
+                raise
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(protected)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.rename(temporary, path)
+                return protected
+            except FileExistsError:
+                self._windows_key_acl(path)
+                return _read(path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+    def _windows_dpapi_key_locked(self, path):
         """Create or load the AES key wrapped to the current Windows user by DPAPI."""
         import ctypes
         from ctypes import wintypes
@@ -278,10 +768,8 @@ class ConnectionManager:
             return DATA_BLOB(len(raw), ctypes.cast(buf, ctypes.POINTER(ctypes.c_ubyte))), buf
 
         entropy_blob, entropy_buf = blob(b"ICARUS_CONNECTION_STORE_KEY_V1")
-        path = self.root / "connection-store.key.dpapi"
-        if path.is_symlink():
-            raise ValueError("unsafe encrypted credential key")
         if path.exists():
+            self._windows_key_acl(path)
             protected = _read(path)
         else:
             key = os.urandom(32)
@@ -295,13 +783,11 @@ class ConnectionManager:
             finally:
                 kernel32.LocalFree(out_blob.pbData)
             try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(protected)
-                    stream.flush()
-                    os.fsync(stream.fileno())
+                protected = self._publish_windows_dpapi_blob(path, protected)
             except FileExistsError:
+                self._windows_key_acl(path)
                 protected = _read(path)
+        self._ensure_dpapi_key_provisioned(path, protected)
         in_blob, in_buf = blob(protected)
         out_blob, description = DATA_BLOB(), wintypes.LPWSTR()
         if not crypt32.CryptUnprotectData(ctypes.byref(in_blob), ctypes.byref(description),
@@ -316,6 +802,16 @@ class ConnectionManager:
         if len(key) != 32:
             raise ValueError("invalid Windows-protected credential key")
         return key
+
+    def mffu_profile_binding_key(self):
+        """Derive the stable MFFU profile-binding key from current-user DPAPI state."""
+        try:
+            master = self._windows_dpapi_key()
+        except (OSError, ValueError, TypeError, AttributeError):
+            raise ValueError("MFFU profile identity key is unavailable") from None
+        if not isinstance(master, bytes) or len(master) != 32:
+            raise ValueError("MFFU profile identity key is unavailable")
+        return hmac.new(master, b"ICARUS:MFFU:PROFILE_BINDING:V2", hashlib.sha256).digest()
 
     def _cipher(self):
         try:

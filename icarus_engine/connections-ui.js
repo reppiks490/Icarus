@@ -68,13 +68,20 @@
   const mffuSteps=el('ol');
   mffuSteps.append(
     el('li','On the account owner’s own Windows computer, sign in to NinjaTrader Desktop with MFFU-issued credentials. Select the MFFU My NinjaTrader connection and Simulation account type.'),
-    el('li','Download the ICARUS AddOn source and pairing installer below. In NinjaTrader’s NinjaScript Editor, import or place the AddOn under Documents\\NinjaTrader 8\\bin\\Custom\\AddOns and compile it.'),
-    el('li','Start the ICARUS server on that same computer. Select the exact MFFU program, stage, size and variant; enter the NinjaTrader account name; attest ownership; then create a one-time code.'),
-    el('li','Use Copy PowerShell installer command, then run it in the folder containing the downloaded ICARUS files. Restart or reload the AddOn and confirm fresh CONNECTED_SIMULATED telemetry. Telemetry does not authorize orders; the execution gate remains blocked.')
+    el('li','Save all six files below together with their original names. Verify the downloads against the release manifest. For an SDK inventory before installation, run Test-IcarusMffuPrerequisites.ps1 without hash arguments. Build both C# files together using the project file.'),
+    el('li','Start ICARUS on the same computer. Select the exact MFFU program, stage, size and variant, enter the NinjaTrader account name, attest ownership and create a one-time code.'),
+    el('li','For source staging, choose Copy PowerShell installer command and run it from that folder. After staging, follow README.md to check both installed source hashes and verify compilation and loading separately. CONNECTED_SIMULATED shows telemetry only. Account qualification and orders remain blocked.')
   );
   const mffuDownloads=el('p');
-  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/997f22029b648823a9bed4e0cd4de06183dbc7f0/integration/mffu-ninjatrader/';
-  for(const [label,path] of [['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1'],['View complete owner setup instructions','README.md']]) {
+  const sourceBase='https://raw.githubusercontent.com/reppiks490/Icarus/74bdfc093027b46fc261058416ee063c7dd0bebb/integration/mffu-ninjatrader/';
+  for(const [label,path] of [
+    ['Download ICARUS MFFU NinjaTrader AddOn','IcarusMffuBridge.cs'],
+    ['Download ICARUS MFFU lifecycle spool','MffuLifecycleSpool.cs'],
+    ['Download ICARUS MFFU build project','IcarusMffuBridge.csproj'],
+    ['Download ICARUS MFFU pairing installer','Install-IcarusMffuBridge.ps1'],
+    ['Download NinjaTrader SDK preflight','Test-IcarusMffuPrerequisites.ps1'],
+    ['View complete owner setup instructions','README.md']
+  ]) {
     const link=el('a',label,{href:sourceBase+path,target:'_blank',rel:'noopener noreferrer'});
     mffuDownloads.append(link,el('br'));
   }
@@ -104,27 +111,48 @@
     if (!fields.owner_token.value) throw new Error('Enter the ICARUS owner token.');
     return {'Content-Type':'application/json', 'Authorization':'Bearer '+fields.owner_token.value};
   }
+  function selectedProgram() {
+    const selected=firms.find(x=>x.id===firm.value);
+    return program.value===''?undefined:selected?.account_types?.[Number(program.value)];
+  }
   function updatePrograms() {
     const selected=firms.find(x=>x.id===firm.value), prior=program.value;
     program.replaceChildren();
+    if(selected?.id==='myfundedfutures') program.append(el('option','Select exact MFFU program / account agreement',{value:''}));
     for (const [i,p] of (selected?.account_types||[]).entries()) program.append(el('option',p.name,{value:String(i)}));
-    if (prior && Number(prior)<program.options.length) program.value=prior;
+    if(selected?.id==='myfundedfutures') program.value='';
+    else if (prior && Number(prior)<program.options.length) program.value=prior;
     updateStages();
     fields.firm_id.value=selected?.id||'';
     fields.id.value='prop_'+(selected?.id||'firm');
     fields.alias.value=(selected?.name||'Prop firm')+' account';
   }
+  function updateVariants() {
+    const p=selectedProgram(), selected=firms.find(x=>x.id===firm.value);
+    let variants=p?.variants||[];
+    if(selected?.id==='myfundedfutures') {
+      if(!size.value) variants=[];
+      else if(p?.name==='Builder'&&Number(size.value)!==50000) {
+        variants=variants.filter(v=>!String(v).startsWith('Alternate MLL add-on:'));
+      }
+    }
+    variant.replaceChildren(el('option','Exact risk variant not assigned',{value:''}));
+    for(const [i,v] of (p?.variants||[]).entries()) {
+      if(variants.includes(v)) variant.append(el('option',v,{value:String(i)}));
+    }
+  }
   function updateStages() {
-    const f=firms.find(x=>x.id===firm.value), p=f?.account_types?.[Number(program.value)];
+    const p=selectedProgram();
     stage.replaceChildren();
     const supportedStages=['Evaluation','Sim Funded','Legacy Evaluation','Legacy Sim Funded'];
-    const stages=p?.integration_route==='NINJATRADER_DESKTOP_SIMULATION'?(p.stages||[]).filter(s=>supportedStages.includes(s)):(p?.stages||[]);
+    const configuredStages=p?.integration_route==='NINJATRADER_DESKTOP_SIMULATION'?(p.stages||[]).filter(s=>supportedStages.includes(s)):(p?.stages||[]);
+    const stages=firm.value==='myfundedfutures'&&p?.name==='Pro 50K One Day'
+      ? configuredStages.filter(s=>s==='Evaluation') : configuredStages;
     for (const s of stages) stage.append(el('option',s,{value:s}));
     size.replaceChildren(el('option','Size / exact agreement not assigned',{value:''}));
     const sizes=[...(p?.documented_sizes_usd||[]),...(p?.funded_progression_sizes_usd||[])];
-    for(const n of [...new Set(sizes)]) size.append(el('option','USD '+Number(n).toLocaleString('en-US'),{value:String(n)}));
-    variant.replaceChildren(el('option','Exact risk variant not assigned',{value:''}));
-    for(const [i,v] of (p?.variants||[]).entries()) variant.append(el('option',v,{value:String(i)}));
+    for(const n of [...new Set(sizes)].sort((a,b)=>Number(a)-Number(b))) size.append(el('option','USD '+Number(n).toLocaleString('en-US'),{value:String(n)}));
+    updateVariants();
     updateEnvironment();
     updateRoute();
   }
@@ -134,7 +162,7 @@
       fields[name].closest('label').hidden=isMffu;
       fields[name].disabled=isMffu||!secureStore;
     }
-    const p=firms.find(x=>x.id===firm.value)?.account_types?.[Number(program.value)];
+    const p=selectedProgram();
     const ntRoute=p?.integration_route==='NINJATRADER_DESKTOP_SIMULATION';
     mffuPanel.hidden=!isMffu;
     mffuPair.disabled=!isMffu||!ntRoute;
@@ -142,6 +170,7 @@
     if(!mffuPairIssued) {
       if(isMffu&&mffuPairChanged) mffuPairCode.textContent='Previous code is hidden but remains valid until it expires or is used once. Verify the current account details before creating another code.';
       else if(isMffu&&mffuPairExpired) mffuPairCode.textContent='Pairing code expired. Create a new one.';
+      else if(isMffu&&!p) mffuPairCode.textContent='Select the exact MFFU program and account agreement before pairing.';
       else if(isMffu&&!ntRoute) mffuPairCode.textContent='This MFFU plan uses Hyperprop; the NinjaTrader route is unavailable for it.';
       else if(isMffu&&ntRoute) mffuPairCode.textContent='Use MFFU-issued credentials in NinjaTrader Desktop, then pair this local account.';
       else mffuPairCode.textContent='No MFFU bridge paired.';
@@ -162,6 +191,7 @@
   }
   firm.addEventListener('change', updatePrograms);
   program.addEventListener('change', updateStages);
+  size.addEventListener('change', () => { if(firm.value==='myfundedfutures') updateVariants(); });
   stage.addEventListener('change', () => { updateEnvironment(); updateRoute(); });
 
   async function loadCatalog() {
@@ -169,6 +199,7 @@
       const data=await request('/api/prop-firm-catalog');
       const ids=new Set(['apex','lucid','myfundedfutures','goat','tradeify','takeprofittrader']);
       firms=(data.firms||[]).filter(x=>ids.has(x.id));
+      firms.sort((a,b)=>Number(b.id==='myfundedfutures')-Number(a.id==='myfundedfutures'));
       firm.replaceChildren();
       for(const x of firms) firm.append(el('option',x.name,{value:x.id}));
       updatePrograms();
@@ -243,7 +274,7 @@
       const account_selector=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
       const required=['tv_username','tv_password','tv_app_id','tv_app_version','tv_cid','tv_sec','tv_device_id'];
       if(required.some(name=>!fields[name].value))throw new Error('Complete all Tradovate credential fields.');
-      const p=firms.find(x=>x.id===firm.value)?.account_types?.[Number(program.value)];
+      const p=selectedProgram();
       const body={id:fields.id.value,alias:fields.alias.value,platform:'tradovate_readonly',environment:environment.value,
         firm:firms.find(x=>x.id===firm.value).name,program:[p?.name,stage.value,fields.size.value?('USD '+fields.size.value):'',fields.variant.value?('risk variant '+fields.variant.value):''].filter(Boolean).join(' / '),account_selector,
         credential_refs:{},credentials:{username:fields.tv_username.value,password:fields.tv_password.value,
@@ -265,7 +296,7 @@
       mffuPairCode.textContent='Open the MFFU-enabled ICARUS connections panel on the account owner’s local HTTP loopback server; hosted, HTTPS, or non-loopback dashboards cannot pair with the NinjaTrader AddOn.';
       return;
     }
-    const selected=firms.find(x=>x.id===firm.value), p=selected?.account_types?.[Number(program.value)];
+    const selected=firms.find(x=>x.id===firm.value), p=selectedProgram();
     if(!selected||selected.id!=='myfundedfutures') {mffuPairCode.textContent='Select My Funded Futures in the prop firm selector first.';return;}
     if(!mffuOwner.checked) {mffuPairCode.textContent='The account owner must attest before pairing.';return;}
     if(!p||p.integration_route!=='NINJATRADER_DESKTOP_SIMULATION') {mffuPairCode.textContent='This MFFU program has no verified NinjaTrader route. Signature accounts require Hyperprop.';return;}
