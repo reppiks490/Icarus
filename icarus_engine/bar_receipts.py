@@ -48,9 +48,14 @@ class BarBatchReceipt:
     corporate_action_policy: str = "UNKNOWN"
     corporate_action_witness: Mapping[str, Any] | None = None
     corporate_action_witness_sha256: str | None = None
+    # Calendar name, session mode and trading-session ID supplied by the source.
+    session_scope: tuple[str, str, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        result = asdict(self)
+        if self.session_scope is None:
+            del result["session_scope"]
+        return result
 
 
 def make_bar_batch_receipt(
@@ -66,6 +71,7 @@ def make_bar_batch_receipt(
     timestamp_normalization: str = "NONE",
     corporate_action_policy: str = "UNKNOWN",
     corporate_action_witness: Mapping[str, Any] | None = None,
+    session_scope: tuple[str, str, str] | None = None,
 ) -> tuple[list[Bar], BarBatchReceipt]:
     """Validate exact response identity and OHLCV before returning bars to runtime.
 
@@ -79,6 +85,11 @@ def make_bar_batch_receipt(
     """
     if not instrument_id or not provider or not expected_provider_symbol:
         raise ValueError("bar receipt requires instrument, provider, and expected symbol")
+    if session_scope is not None and (
+        type(session_scope) is not tuple or len(session_scope) != 3
+        or not all(isinstance(part, str) and part.strip() for part in session_scope)
+    ):
+        raise ValueError("invalid bar receipt session scope")
     if type(interval_seconds) is not int or interval_seconds <= 0:
         raise ValueError("bar receipt interval must be a positive integer")
     if provider_mapping_status not in ("VERIFIED", "UNVERIFIED", "UNKNOWN"):
@@ -206,6 +217,8 @@ def make_bar_batch_receipt(
         "corporate_action_witness_sha256": witness_sha256,
         "checksum_sha256": checksum,
     }
+    if session_scope is not None:
+        validation_evidence["session_scope"] = session_scope
     receipt_identity = json.dumps(
         [instrument_id, provider, expected_provider_symbol, interval_seconds, start, end, validation_evidence],
         separators=(",", ":"),
@@ -240,9 +253,80 @@ def make_bar_batch_receipt(
         fetched_at_ns=fetched_at_ns,
         received_at_ns=received_at_ns,
         historical_bars_qualified=qualified,
+        session_scope=session_scope,
         calendar_timezone=calendar_timezone,
         corporate_action_policy=corporate_action_policy,
         corporate_action_witness=(dict(corporate_action_witness) if corporate_action_witness is not None else None),
         corporate_action_witness_sha256=witness_sha256,
     )
     return rows, receipt
+
+
+@dataclass(frozen=True)
+class ShadowBarBatch:
+    """Exact members of one source-qualified batch, verified once at ingestion."""
+
+    receipt: BarBatchReceipt
+    rows: tuple[Bar, ...]
+
+    def __post_init__(self) -> None:
+        r = self.receipt
+        if (type(self.rows) is not tuple or not self.rows or not r.session_scope
+                or r.historical_bars_qualified is not True or r.execution_authorized is not False):
+            raise ValueError("shadow requires qualified source bars with a session identity")
+        # A qualified receipt already committed to the complete observed schedule.
+        # Rebuild it to check the supplied rows AND every qualification field against that ID.
+        _, rebuilt = make_bar_batch_receipt(
+            instrument_id=r.instrument_id, provider=r.provider,
+            expected_provider_symbol=r.expected_provider_symbol, observed_provider_symbol=r.observed_provider_symbol,
+            interval_seconds=r.interval_seconds, requested_start_ts=r.requested_start_ts,
+            requested_end_ts=r.requested_end_ts, bars=self.rows, fetched_at_ns=r.fetched_at_ns,
+            received_at_ns=r.received_at_ns, entitlement_status=r.entitlement_status,
+            session_validation_status=r.session_validation_status, provider_mapping_status=r.provider_mapping_status,
+            alignment_validator=lambda _: r.timestamp_alignment_status == "VERIFIED",
+            expected_bar_timestamps=(row.ts for row in self.rows), calendar_timezone=r.calendar_timezone,
+            bar_close_status=r.bar_close_status, timestamp_normalization=r.timestamp_normalization,
+            corporate_action_policy=r.corporate_action_policy, corporate_action_witness=r.corporate_action_witness,
+            session_scope=r.session_scope,
+        )
+        if rebuilt != r:
+            raise ValueError("shadow batch does not match its receipt")
+
+
+@dataclass(frozen=True)
+class ShadowBarMember:
+    batch: ShadowBarBatch
+    index: int
+
+    def matches(self, bar: Bar, seconds: int) -> bool:
+        return (isinstance(self.batch, ShadowBarBatch) and type(self.index) is int
+                and 0 <= self.index < len(self.batch.rows)
+                and self.batch.receipt.interval_seconds == seconds
+                and self.batch.rows[self.index] == bar)
+
+
+def shadow_bar_matches(bar: Bar, members: tuple[ShadowBarMember, ...], *, instrument_id: str,
+                       provider: str, symbol: str, session: tuple[str, str, str], end_ts: int) -> bool:
+    """Require ordered, gapless coverage of the whole chart window and its exact OHLCV."""
+    if (type(members) is not tuple or not members or type(end_ts) is not int
+            or not all(isinstance(m, ShadowBarMember) for m in members)
+            or not isinstance(members[0].batch, ShadowBarBatch)):
+        return False
+    batch = members[0].batch
+    r = batch.receipt
+    if (r.instrument_id != instrument_id or r.provider != provider or r.expected_provider_symbol != symbol
+            or r.session_scope != session or end_ts - bar.ts != len(members) * r.interval_seconds):
+        return False
+    first = members[0].index
+    if type(first) is not int or first < 0 or first + len(members) > len(batch.rows):
+        return False
+    rows = batch.rows[first:first + len(members)]
+    for offset, (member, row) in enumerate(zip(members, rows)):
+        if (member.batch is not batch or type(member.index) is not int or member.index != first + offset
+                or row.ts != bar.ts + offset * r.interval_seconds):
+            return False
+    volume = rows[0].v
+    for row in rows[1:]:
+        volume += row.v
+    return bar == Bar(rows[0].ts, rows[0].o, max(row.h for row in rows), min(row.l for row in rows),
+                      rows[-1].c, volume)

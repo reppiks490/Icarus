@@ -39,7 +39,7 @@ from .feeds.events import event_bar_to_bar, make_event_feed
 from .feeds.bars import HistoryHub, detect_granularity, file_feed_mode, find_history, parse_ohlcv_csv, read_text_csv  # Grok (xAI) — 2026-09-20
 from .feeds.databento import Databento
 from .feeds.yahoo import Yahoo
-from .bar_receipts import make_bar_batch_receipt
+from .bar_receipts import ShadowBarBatch, ShadowBarMember, make_bar_batch_receipt
 from .microstructure import TickAggregator, TradeAggregator, TradeEvent
 from .pine.series import NAN, na
 from .pine.timeframe import Aggregator, Bar, tf_minutes
@@ -52,6 +52,14 @@ from .strategy.security import TFChain
 def _session_mode(cal) -> str:
     """Human/reporting session mode; 24/7 calendars must never masquerade as ETH."""
     return "24/7" if getattr(cal, "open_24_7", False) else str(getattr(cal, "session", "eth"))
+
+
+class _QualifiedHistoryBars(list[Bar]):
+    """List-compatible history result carrying the exact source batch when qualified."""
+
+    def __init__(self, batch: ShadowBarBatch):
+        super().__init__(batch.rows)
+        self.batch = batch
 
 
 def _clean(x: Any) -> Any:
@@ -672,6 +680,9 @@ class AssetRunner:
         self.last_price_ts: float = 0.0
         self.last_bar_wall: float = 0.0
         self.subbars: List[Tuple[Bar, int]] = []            # everything fed since T_w (for fast re-warm)
+        self._shadow_replay_members: dict[int, ShadowBarMember] = {}
+        self._closing_shadow_bar: tuple[Bar, tuple[ShadowBarMember, ...]] | None = None
+        self._replaying_shadow_bar: tuple[Bar, ShadowBarMember] | None = None
         self.deep: Dict[int, List[Tuple[Bar, int]]] = {}    # chain minutes → deep history (before T_w)
         self.T_w: Optional[int] = None
         self._strategy_intent_sink: Optional[Callable[[Dict[str, Any]], None]] = None
@@ -726,7 +737,9 @@ class AssetRunner:
         ha_chains = sp.chart_type == "heikin_ashi" and sp.security_source == "chart"      # TradingView: request.security on an HA chart returns HA data
         self.chains: Dict[int, TFChain] = {m: TFChain(m, self.cal.bucket_start, self.cal.bucket_end, ha=ha_chains, ltf_intrabar=ib.ltf_intrabar, mintick=self.mintick)
                                            for m in sorted(set(self.htf_tfs + [2, 5]))}
-        self.chart_agg = Aggregator(self.chart_minutes, self.cal.bucket_start, self.cal.bucket_end) if self.chart_mode == "minutes" else None
+        self.chart_agg = (Aggregator(self.chart_minutes, self.cal.bucket_start, self.cal.bucket_end,
+                                     track_members=self.cfg.shadow_real_fills)
+                          if self.chart_mode == "minutes" else None)
         self.event_chart_agg = None
         self.event_minute_agg = None
         self._event_chart_session = None
@@ -821,6 +834,17 @@ class AssetRunner:
         self.strat = PulseStrategy(inp, self.em, mintick=self.mintick, tf_minutes=max(1, self.chart_minutes), session_key=self.cal.session_id)
 
     # ── core bar path ──
+    def _dispatch_closed_bar(self, real: Bar, live: bool) -> None:
+        members = self.chart_agg.closed_members.pop(real.ts, ())
+        if not members:
+            self._on_chart_bar(real, live)
+            return
+        self._closing_shadow_bar = (real, members)
+        try:
+            self._on_chart_bar(real, live)
+        finally:
+            self._closing_shadow_bar = None
+
     def _on_chart_bar(self, real: Bar, live: bool, *, time_close: Optional[int] = None) -> None:
         latency_started_ns = (
             time.perf_counter_ns()
@@ -846,7 +870,28 @@ class AssetRunner:
         if self.paused:
             self._cancel_pending_entries()
         if isinstance(self.em, MirroredEmulator):
-            self.em.process_bar(fill_bar, self.bar_index, real_bar=real)
+            pending = self._closing_shadow_bar
+            members = pending[1] if pending is not None and pending[0] is real else ()
+            self._closing_shadow_bar = None
+            session = end_ts = None
+            expected_provider, expected_symbol = self.spec.feed, self.spec.ticker
+            if members and self.chart_mode == "minutes":
+                try:
+                    if isinstance(self.feed, Databento):
+                        expected_provider = "databento"
+                        expected_symbol = self.feed.continuous_symbol(self.spec.ticker, self.feed.roll_rule)
+                    if self.cal.bucket_start(real.ts, self.chart_minutes) == real.ts:
+                        session = (self.cal.name, _session_mode(self.cal), self.cal.session_id(real.ts))
+                        end_ts = self.cal.bucket_end(real.ts, self.chart_minutes)
+                except Exception:
+                    # Optional shadow evidence must never interrupt the primary emulator.
+                    session = end_ts = None
+            self.em.process_bar(
+                fill_bar, self.bar_index, real_bar=real, members=members,
+                instrument_id=f"icarus:{self.spec.kind}:{self.symbol.upper()}",
+                provider=expected_provider, symbol=expected_symbol,
+                session=session, end_ts=end_ts,
+            )
         else:
             self.em.process_bar(fill_bar, self.bar_index)
         entry_regime = str((self.state or {}).get("rate_regime_str") or "unknown")
@@ -914,11 +959,16 @@ class AssetRunner:
         if live and len(self.em.closed) > closed_before_count:
             self._refresh_performance_guard()
 
-    def on_sub_bar(self, b: Bar, sub_minutes: int, live: bool, record: bool = True) -> None:
+    def on_sub_bar(self, b: Bar, sub_minutes: int, live: bool, record: bool = True,
+                   *, member: ShadowBarMember | None = None) -> None:
         """Feed one genuine minute-or-coarser sub-bar to HTF chains and minute charts."""
         with self.lock:
             if self._removed:
                 return
+            pending = self._replaying_shadow_bar
+            if member is None and pending is not None and pending[0] is b:
+                member = pending[1]
+            self._replaying_shadow_bar = None
             if self.last_sub_ts is not None and b.ts <= self.last_sub_ts:
                 return
             if not self.cal.is_open(b.ts):
@@ -926,13 +976,17 @@ class AssetRunner:
             self.last_sub_ts = b.ts
             if record:
                 self.subbars.append((b, sub_minutes))
+                if member is not None:
+                    self._shadow_replay_members[b.ts] = member
             intraday = self.cal.intraday_open(b.ts)
             for ch in self.chains.values():
                 if sub_minutes <= ch.minutes and ch.minutes % sub_minutes == 0 and (ch.minutes >= 1440 or intraday):
                     ch.push_sub_bar(b, sub_minutes)
             if self.chart_mode == "minutes" and intraday and self.chart_minutes % sub_minutes == 0:
-                for cb in self.chart_agg.push(b, sub_minutes):
-                    self._on_chart_bar(cb, live)
+                closed = (self.chart_agg.push(b, sub_minutes) if member is None
+                          else self.chart_agg.push(b, sub_minutes, member=member))
+                for cb in closed:
+                    self._dispatch_closed_bar(cb, live)
             self.last_price = b.c
 
     def _reset_event_chart_aggregator(self, event: TradeEvent) -> None:
@@ -1062,6 +1116,7 @@ class AssetRunner:
             self.overlays.clear()
             self.deep.clear()
             self.subbars.clear()
+            self._shadow_replay_members.clear()
             self.state = {}
             self.live_from_ts = None
             self.live_closed_start = 0
@@ -1163,7 +1218,38 @@ class AssetRunner:
         self.bar_batch_receipts.append(self.last_bar_batch_receipt)
         if len(self.bar_batch_receipts) > 100:
             del self.bar_batch_receipts[:-100]
+        if self.cfg.shadow_real_fills and receipt.historical_bars_qualified and receipt.session_scope:
+            try:
+                batch = ShadowBarBatch(receipt, tuple(checked))
+            except (ValueError, TypeError, OverflowError):
+                return checked
+            return _QualifiedHistoryBars(batch)
         return checked
+
+    def _fetch_chart_history(self, feed: Any, symbol: str, seconds: int, start: int, end: int,
+                             members: dict[int, ShadowBarMember]) -> List[Bar]:
+        bars = self._fetch_historical_candles(feed, symbol, seconds, start, end)
+        if isinstance(bars, _QualifiedHistoryBars):
+            members.update((id(row), ShadowBarMember(bars.batch, i)) for i, row in enumerate(bars.batch.rows))
+        return bars
+
+    def _replay_history_bar(self, bar: Bar, minutes: int, member: ShadowBarMember | None,
+                            *, record: bool = True) -> None:
+        if member is None:
+            if record:
+                self.on_sub_bar(bar, minutes, live=False)
+            else:
+                self.on_sub_bar(bar, minutes, live=False, record=False)
+            return
+        with self.lock:
+            self._replaying_shadow_bar = (bar, member)
+            try:
+                if record:
+                    self.on_sub_bar(bar, minutes, live=False)
+                else:
+                    self.on_sub_bar(bar, minutes, live=False, record=False)
+            finally:
+                self._replaying_shadow_bar = None
 
     def _warmup_coinbase(self, T_w: int, now: int) -> None:
         cb = self.feed
@@ -1178,10 +1264,11 @@ class AssetRunner:
             if key not in cache:
                 cache[key] = self._fetch_historical_candles(cb, self.spec.ticker, g, T_w - depth, T_w)
             self._feed_deep([m], cache[key], g // 60)
-        ones = self._fetch_historical_candles(cb, self.spec.ticker, 60, T_w, now - 60)
+        members: dict[int, ShadowBarMember] = {}
+        ones = self._fetch_chart_history(cb, self.spec.ticker, 60, T_w, now - 60, members)
         self.journal.log("INFO", f"[{self.symbol}] {len(ones)} one-minute candles fetched; replaying")
         for b in ones:
-            self.on_sub_bar(b, 1, live=False)
+            self._replay_history_bar(b, 1, members.get(id(b)))
 
     def _warmup_yahoo(self, T_w: int, now: int, *, history_floor: Optional[int] = None) -> None:
         y: Yahoo = self.feed
@@ -1206,15 +1293,16 @@ class AssetRunner:
         fives_deep = self._fetch_historical_candles(y, tki, 300, fives_deep_start, T_w) if fives_deep_start < T_w else []
         self._feed_deep([m for m in self.chains if 5 <= m < 15 and m % 5 == 0], fives_deep, 5)
         one_from = bounded(max(T_w, now - 29 * 86400))
-        fives = self._fetch_historical_candles(y, tki, 300, bounded(T_w), one_from) if one_from > bounded(T_w) else []
-        ones = self._closed_only(self._fetch_historical_candles(y, tki, 60, one_from, now), tki) if one_from < now else []
+        members: dict[int, ShadowBarMember] = {}
+        fives = self._fetch_chart_history(y, tki, 300, bounded(T_w), one_from, members) if one_from > bounded(T_w) else []
+        ones = self._closed_only(self._fetch_chart_history(y, tki, 60, one_from, now, members), tki) if one_from < now else []
         self.journal.log("INFO", f"[{self.symbol}] deep {len(daily)}d/{len(hourly)}h/{len(q15)}x15m/{len(fives_deep)}x5m; {len(fives)} five-minute + {len(ones)} one-minute sub-bars; replaying")
         for b in fives:
-            self.on_sub_bar(b, 5, live=False)
+            self._replay_history_bar(b, 5, members.get(id(b)))
         for b in ones:
             if fives and b.ts < fives[-1].ts + 300:
                 continue
-            self.on_sub_bar(b, 1, live=False)
+            self._replay_history_bar(b, 1, members.get(id(b)))
 
     def _warmup_from_csv(
         self, path: str, now: int, source_minutes: Optional[int] = None,
@@ -1252,13 +1340,14 @@ class AssetRunner:
                 tail_start = max(tail_from, now - 29 * 86400)
                 if history_floor is not None:
                     tail_start = max(tail_start, history_floor)
-                ones = self._fetch_historical_candles(self.feed, self.spec.ticker, 60, tail_start, now)
+                members: dict[int, ShadowBarMember] = {}
+                ones = self._fetch_chart_history(self.feed, self.spec.ticker, 60, tail_start, now, members)
                 if self.spec.feed == "yahoo":
                     ones = self._closed_only(ones, self.spec.ticker)
                 for b in ones:
                     if b.ts < tail_from:
                         continue
-                    self.on_sub_bar(b, 1, live=False)
+                    self._replay_history_bar(b, 1, members.get(id(b)))
             except Exception as ex:
                 self.journal.log("WARN", f"[{self.symbol}] could not fetch the 1-minute tail after the export: {ex}")
 
@@ -1358,7 +1447,7 @@ class AssetRunner:
                         for b, sub in rows:
                             self._push_deep(ch, b, sub)
                 for b, sub in list(self.subbars):
-                    self.on_sub_bar(b, sub, live=False, record=False)
+                    self._replay_history_bar(b, sub, self._shadow_replay_members.get(b.ts), record=False)
                 if reset_live_boundary:
                     self.live_from_ts = int(time.time())
                     self.live_closed_start = len(self.em.closed)
@@ -1463,7 +1552,7 @@ class AssetRunner:
                 ch.flush_if_stale(feed_now - 45)
             stale = self.chart_agg.flush_if_stale(feed_now - 45)
             if stale is not None:
-                self._on_chart_bar(stale, True)
+                self._dispatch_closed_bar(stale, True)
             if source_seconds > 60:
                 # Coarse-source quotes have no separate observation timestamp.
                 # Use only a demonstrably closed row for strategy valuation.
