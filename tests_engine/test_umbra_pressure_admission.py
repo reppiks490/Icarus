@@ -1,5 +1,6 @@
 """Exact synthetic campaign and launcher checks; never start a real child."""
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
@@ -133,3 +134,26 @@ class PressureAdmissionTests(unittest.TestCase):
     def test_windows_has_no_linux_pressure_source(self):
         with patch.object(lab.sys, "platform", "win32"):
             self.assertEqual(lab._pressure_state(), "unavailable")
+
+    def _assert_windows_fallback_admission(self):
+        result = self.wave()
+        self.assertEqual(self.spawn.return_value.Process.call_count, 1)
+        self.assertEqual(self.spawn.return_value.Process.return_value.start.call_count, 1)
+        self.assertEqual(result["deferred"], ["Q02-T"])
+        self.assertEqual(result["pressure_events"][0]["reason"], "memory-pressure-unavailable")
+
+        self.spawn.reset_mock()
+        self.ram.return_value = 1
+        result = self.wave()
+        self.spawn.assert_not_called()
+        self.assertEqual(result["deferred"], ["Q01-T", "Q02-T"])
+        self.assertEqual(result["pressure_events"][0]["reason"], "memory-pressure-unavailable")
+
+    def test_simulated_windows_reader_and_launch_share_ram_gated_fallback(self):
+        with patch.object(lab.sys, "platform", "win32"):
+            self._assert_windows_fallback_admission()
+
+    @unittest.skipUnless(sys.platform == "win32", "requires an actual Windows Python runner")
+    def test_real_windows_reader_and_launch_share_ram_gated_fallback(self):
+        # Do not patch sys.platform or the pressure reader in the native case.
+        self._assert_windows_fallback_admission()
