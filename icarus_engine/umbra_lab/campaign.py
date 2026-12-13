@@ -66,7 +66,7 @@ def advance(bank,head,jobs,vault,heads,*,allow_execution=False,max_waves=20,memo
         if a in pins:
             if not rows: raise ValueError('empty pinned history')
             results[a]=_result(scoped[j['model_digest']],head,j,rows[-1],h)
-    waves=0; failures=[]; attempted_failures=set(); timings=[]
+    waves=0; failures=[]; attempted_failures=set(); timings=[]; pressure_events=[]
     while waves<max_waves:
         pending=[a for a in specs if a not in pins and a not in attempted_failures]
         if not pending: break
@@ -79,6 +79,8 @@ def advance(bank,head,jobs,vault,heads,*,allow_execution=False,max_waves=20,memo
         plan=schedule([dict(id=a,ram=ESTIMATES[specs[a]['kind']],threads=1,deps=[]) for a in pending],available,2,[])
         if not plan['admitted']: break
         out=run_wave(b,head,[specs[a] for a in plan['admitted']],allow_execution=True,memory=memory)
+        observed = out.get('pressure_events', [])
+        pressure_events.extend(dict(event, wave=waves) for event in observed)
         failures.extend(out['failed']); attempted_failures.update(r['agent'] for r in out['failed'])
         for r in out['completed']:
             a=r['agent']; c=r['checkpoint']
@@ -87,7 +89,9 @@ def advance(bank,head,jobs,vault,heads,*,allow_execution=False,max_waves=20,memo
             h=vault.record(a,b,head,c,ZERO)
             results[a]=_result(scope,head,specs[a],vault.history(a,h)[-1],h); pins[a]=h
             timings.append({k:r[k] for k in ('agent','pid','started_ns','finished_ns')})
+        if any(event['state'] == 'high' for event in observed): break
         if not out['completed'] and not out['failed']: break
     pending=[a for a in specs if a not in pins]
     return {'status':'incomplete' if pending else 'complete-synthetic-candidates','manifest_digest':digest({'schema':'umbra.synthetic_campaign.v1','head':head,'jobs':list(specs.values())}),
-            'heads':pins,'results':[results[a] for a in sorted(results)],'pending':pending,'waves':waves,'failed':failures,'timings':timings,'promotion_authorized':False}
+            'heads':pins,'results':[results[a] for a in sorted(results)],'pending':pending,'waves':waves,'failed':failures,'timings':timings,
+            'pressure_events':pressure_events,'promotion_authorized':False}

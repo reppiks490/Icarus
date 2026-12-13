@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import sys
 import time
 
 from .adaptive_foundry import _head, _verified, _indexed
@@ -149,6 +150,61 @@ def available_ram():
     return n
 
 
+
+# Admission policy, not a kernel threshold: guard the next wave if the grouped
+# jobs spent >=10% of the last ten-second window partially stalled or >=1% fully stalled.
+_PSI_ROWS = re.compile(
+    r"(some|full) avg10=([0-9]+\.[0-9]+) avg60=([0-9]+\.[0-9]+)"
+    r" avg300=([0-9]+\.[0-9]+) total=[0-9]+"
+)
+_PRESSURE_SLOTS = {"high": 0, "unavailable": 1, "low": 2}
+
+
+def _pressure_state(root=Path("/sys/fs/cgroup"), identity=Path("/proc/self/cgroup")):
+    """Read the current worker group's memory PSI; never substitute host PSI."""
+    if sys.platform != "linux":
+        return "unavailable"
+    try:
+        with identity.open(encoding="utf-8") as source:
+            group_text = source.read(8193)
+        if len(group_text) > 8192:
+            return "unavailable"
+        names = [line[3:] for line in group_text.splitlines() if line.startswith("0::")]
+        if len(names) != 1 or not names[0].startswith("/") or ".." in names[0].split("/"):
+            return "unavailable"
+        root = root.resolve(strict=True)
+        if not (root / "cgroup.controllers").is_file():
+            return "unavailable"
+        group = (root / names[0].lstrip("/")).resolve(strict=True)
+        if not group.is_relative_to(root):
+            return "unavailable"
+        # Prove the conventional path resolves this process's actual group.
+        # On unfamiliar mounts, hidden membership, or a large unreadable group,
+        # fail back to the existing RAM-gated serial path.
+        with (group / "cgroup.procs").open(encoding="ascii") as source:
+            members = source.read(65_537)
+        if len(members) > 65_536 or str(os.getpid()) not in members.splitlines():
+            return "unavailable"
+        with (group / "memory.pressure").open(encoding="ascii") as source:
+            sample = source.read(513)
+        if len(sample) > 512:
+            return "unavailable"
+        averages = {}
+        for line in sample.splitlines():
+            row = _PSI_ROWS.fullmatch(line)
+            if row is None or row[1] in averages:
+                return "unavailable"
+            values = tuple(float(item) for item in row.groups()[1:])
+            if not all(0 <= item <= 100 for item in values):
+                return "unavailable"
+            averages[row[1]] = values[0]
+        if averages.keys() != {"some", "full"} or averages["full"] > averages["some"]:
+            return "unavailable"
+        return "high" if averages["some"] >= 10.0 or averages["full"] >= 1.0 else "low"
+    except (OSError, RuntimeError, ValueError):
+        return "unavailable"
+
+
 def _worker(pipe, payload, job):
     try:
         os.environ['OMP_NUM_THREADS']='1'; os.environ['MKL_NUM_THREADS']='1'
@@ -166,7 +222,7 @@ def _worker(pipe, payload, job):
 
 
 def run_wave(bank,head,jobs,*,allow_execution=False,memory=None,timeout=30):
-    """Fixed two-child synthetic wave; estimates and polling are not hard OS limits."""
+    """Synthetic wave with a two-child ceiling and pressure/RAM admission."""
     if allow_execution is not True or type(timeout) is not int or not 1<=timeout<=120 or not isinstance(jobs,list) or not 1<=len(jobs)<=40:
         raise ValueError('explicit execution and bounded wave required')
     b=_bank(bank,head); specs={}; payloads={}
@@ -188,13 +244,35 @@ def run_wave(bank,head,jobs,*,allow_execution=False,memory=None,timeout=30):
         requested=memory()
         if type(requested) is not int or requested<0: raise ValueError('invalid supplemental telemetry')
         return min(actual,requested)
-    plan=schedule([dict(id=a,ram=ESTIMATES[j['kind']],threads=1,deps=[]) for a,j in specs.items()],measure(),2,[])
-    output={'completed':[],'failed':[],'deferred':plan['deferred'][:],'promotion_authorized':False,'reserve_bytes':RESERVE,'status':'synthetic-wave-only'}
-    ctx=mp.get_context('spawn'); children={}; deadline=time.monotonic()+timeout
+    events = []
+    output={'completed':[],'failed':[],'deferred':[],'promotion_authorized':False,
+            'reserve_bytes':RESERVE,'status':'synthetic-wave-only','pressure_events':events}
+
+    def observed_slots(phase):
+        state = _pressure_state()
+        slots = _PRESSURE_SLOTS[state]
+        if state != "low" and not any(event["state"] == state for event in events):
+            events.append({"state": state, "reason": f"memory-pressure-{state}",
+                           "max_workers": slots, "phase": phase})
+        return slots
+
+    slots = observed_slots("plan")
+    if slots == 0:
+        output["deferred"] = list(specs)
+        return output
+    plan=schedule([dict(id=a,ram=ESTIMATES[j['kind']],threads=1,deps=[]) for a,j in specs.items()],measure(),slots,[])
+    output["deferred"] = plan["deferred"][:]
+    ctx=None; children={}; deadline=time.monotonic()+timeout
     try:
-        for a in plan['admitted']:
+        for i, a in enumerate(plan['admitted']):
             if measure()<RESERVE+ESTIMATES[specs[a]['kind']]:
                 output['deferred'].append(a); continue
+            slots = min(slots, observed_slots("launch"))
+            if len(children) >= slots:
+                output["deferred"].extend(plan["admitted"][i:])
+                break
+            if ctx is None:
+                ctx = mp.get_context('spawn')
             rx,tx=ctx.Pipe(duplex=False); p=ctx.Process(target=_worker,args=(tx,payloads[a],specs[a]))
             try: p.start()
             except BaseException:
