@@ -23,7 +23,7 @@ def _instant(value: str, now: datetime) -> datetime:
 
 
 def read_summary(path: Path) -> dict:
-    """Read on the sampler thread. Only public identifiers, counts and timestamps leave it."""
+    """Read on the optional report reader thread. Only public identifiers, counts and timestamps leave it."""
     try:
         def open_without_waiting(name, flags):
             return os.open(name, flags | getattr(os, "O_NONBLOCK", 0))

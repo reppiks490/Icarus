@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 import tempfile
 import threading
+import time
+from unittest.mock import patch
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -38,6 +40,14 @@ class MobileReportTests(unittest.TestCase):
         replacement.write_text(json.dumps(self.data), encoding="utf-8")
         replacement.replace(self.path)
 
+    def wait_for_report(self, cache):
+        current = cache.current()
+        deadline = time.monotonic() + 3
+        while not current.get("operator_report", {}).get("available"):
+            current = cache.wait_after(current["cursor"], deadline - time.monotonic())
+            self.assertIsNotNone(current, "completed optional report never published")
+        return current
+
     def test_allowlist_and_stale_clocks(self):
         self.data["repositories"]["reppiks490/Icarus"]["coverage"] = "unknown"
         self.write()
@@ -73,7 +83,7 @@ class MobileReportTests(unittest.TestCase):
         cache = SnapshotCache(FixedUpstream(), interval=0.5, operator_report=self.path)
         cache.start()
         try:
-            initial = cache.wait_after("starting", 2)
+            initial = self.wait_for_report(cache)
             self.data["federation"]["verdict"] = "GREEN"
             self.write()
             changed = cache.wait_after(initial["cursor"], 3)
@@ -82,6 +92,74 @@ class MobileReportTests(unittest.TestCase):
             self.assertIsNone(cache.wait_after(changed["cursor"], 0.6))
         finally:
             cache.close()
+
+    def test_blocked_report_reader_does_not_block_healthy_engine_ticks(self):
+        class AdvancingUpstream:
+            calls = 0
+
+            def snapshot(self):
+                self.calls += 1
+                return {"cursor": f"engine-{self.calls}", "tick": self.calls}
+
+        reads = []
+        entered, release = threading.Event(), threading.Event()
+
+        def blocked_read(_path):
+            reads.append(threading.get_ident())
+            entered.set()
+            if not release.wait(5):
+                raise AssertionError("test must release reader")
+            return {"version": 1, "available": True, "artifact_id": 123}
+
+        cache = SnapshotCache(AdvancingUpstream(), interval=0.5, operator_report=self.path)
+        with patch("icarus_mobile_gateway.server.read_summary", side_effect=blocked_read):
+            cache.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                first = cache.wait_after("starting", 1.5)
+                self.assertIsNotNone(first, "engine publication must not wait for the file")
+                self.assertEqual(first["operator_report"], {"version": 1, "available": False})
+                second = cache.wait_after(first["cursor"], 1.5)
+                self.assertIsNotNone(second)
+                self.assertGreater(second["tick"], first["tick"])
+                self.assertEqual(len(reads), 1, "a pending read must not be replaced")
+            finally:
+                release.set()
+                cache.close()
+
+    def test_stalled_optional_report_expires_and_recovers_on_unchanged_engine(self):
+        first_read, blocked, release = threading.Event(), threading.Event(), threading.Event()
+        reads = []
+
+        def reader(_path):
+            reads.append(threading.get_ident())
+            if len(reads) == 1:
+                first_read.set()
+                return {"version": 1, "available": True, "artifact_id": 1}
+            blocked.set()
+            if not release.wait(6):
+                raise AssertionError("test must release reader")
+            return {"version": 1, "available": True, "artifact_id": 2}
+
+        cache = SnapshotCache(FixedUpstream(), interval=0.5, operator_report=self.path)
+        with patch("icarus_mobile_gateway.server.read_summary", side_effect=reader):
+            cache.start()
+            try:
+                self.assertTrue(first_read.wait(2))
+                initial = self.wait_for_report(cache)
+                self.assertEqual(initial["operator_report"]["artifact_id"], 1)
+                self.assertTrue(blocked.wait(2))
+                unavailable = cache.wait_after(initial["cursor"], 3)
+                self.assertIsNotNone(unavailable)
+                self.assertEqual(unavailable["operator_report"], {"version": 1, "available": False})
+                self.assertEqual(len(reads), 2)
+                release.set()
+                recovered = self.wait_for_report(cache)
+                self.assertEqual(recovered["operator_report"]["artifact_id"], 2)
+                self.assertEqual(len(set(reads)), 1)
+            finally:
+                release.set()
+                cache.close()
 
     def test_existing_paired_snapshot_serves_summary_and_existing_revoke_still_applies(self):
         parsed = build_parser().parse_args(["serve", "--operator-report", str(self.path)])
@@ -99,7 +177,7 @@ class MobileReportTests(unittest.TestCase):
             with urlopen(req, timeout=3) as response:
                 return json.load(response)
         try:
-            server.gateway_context.cache.wait_after("starting", 2)
+            self.wait_for_report(server.gateway_context.cache)
             with self.assertRaises(HTTPError) as err:
                 call("/v1/snapshot")
             self.assertEqual(err.exception.code, 401)

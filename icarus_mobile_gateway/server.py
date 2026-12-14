@@ -87,12 +87,18 @@ class SnapshotCache:
         self._cond = threading.Condition()
         self._payload: dict[str, Any] | None = None
         self._thread: threading.Thread | None = None
+        self._report_thread: threading.Thread | None = None
+        self._report_sample: tuple[float, dict[str, Any]] | None = None
         self.callback_failures = 0
         self.last_callback_error: str | None = None
 
     def start(self) -> None:
-        if self._thread and self._thread.is_alive():
+        if self._stop.is_set() or (self._thread and self._thread.is_alive()):
             return
+        if self.operator_report is not None and self._report_thread is None:
+            self._report_thread = threading.Thread(
+                target=self._run_report, name="icarus-mobile-report", daemon=True)
+            self._report_thread.start()
         self._thread = threading.Thread(target=self._run, name="icarus-mobile-snapshot", daemon=True)
         self._thread.start()
 
@@ -102,6 +108,31 @@ class SnapshotCache:
             self._cond.notify_all()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=3)
+
+    def _run_report(self) -> None:
+        path = self.operator_report
+        if path is None:
+            return
+        while not self._stop.is_set():
+            started = time.monotonic()
+            try:
+                summary = read_summary(path)
+            except Exception:
+                summary = {"version": 1, "available": False}
+            with self._cond:
+                if self._stop.is_set():
+                    return
+                self._report_sample = (started, summary)
+            # Only this thread reads the file. A blocked read is never replaced
+            # or waited on by the engine sampler or shutdown.
+            self._stop.wait(self.interval)
+
+    def _current_report(self) -> dict[str, Any]:
+        with self._cond:
+            sample = self._report_sample
+        if sample is None or time.monotonic() - sample[0] >= 3 * self.interval:
+            return {"version": 1, "available": False}
+        return sample[1]
 
     def _run(self) -> None:
         failures = 0
@@ -129,7 +160,7 @@ class SnapshotCache:
                     }
                 payload = error_payload
             if self.operator_report is not None:
-                summary = read_summary(self.operator_report)
+                summary = self._current_report()
                 # Long polls must wake on a report change even if engine telemetry is unchanged.
                 state = json.dumps([payload["cursor"], summary], sort_keys=True).encode("utf-8")
                 payload = {**payload, "operator_report": summary,
