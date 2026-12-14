@@ -9,6 +9,23 @@ import pytest
 from icarus_engine.account_connections import ConnectionManager, evaluate_rules
 
 
+@pytest.fixture(scope="module")
+def _private_store_owner():
+    from tests_engine.windows_private_store_fixture import hosted_store_owner
+
+    with hosted_store_owner() as hosted:
+        yield hosted
+
+
+@pytest.fixture
+def tmp_path(_private_store_owner, tmp_path):
+    """Only the test's new directory is prepared. Production checks stay on."""
+    if _private_store_owner:
+        ConnectionManager._windows_key_acl(tmp_path, set_restrictive=True, allow_admin=True)
+        ConnectionManager._windows_key_acl(tmp_path, allow_admin=True)
+    return tmp_path
+
+
 def test_mffu_profile_key_uses_domain_separated_current_user_dpapi_not_env(monkeypatch, tmp_path):
     import base64
     import hashlib

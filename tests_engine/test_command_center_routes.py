@@ -474,8 +474,21 @@ const payloads=JSON.parse(process.argv[3]);let browser;
  assert.deepEqual(await firm.locator('option').evaluateAll(options=>options.map(option=>option.value)),enabledFirms);
  for(const id of enabledFirms){
   await firm.selectOption(id);
-  assert.ok(await page.locator('select[name="program"] option').count()>0);
-  assert.ok(await page.locator('select[name="stage"] option').count()>0);
+  const program = page.locator('select[name="program"]');
+  const stages = page.locator('select[name="stage"] option');
+  assert.ok(await program.locator('option').count()>0);
+  if(id==='myfundedfutures'){
+   // A firm alone must never imply acceptance of a specific agreement.
+   assert.equal(await program.inputValue(),'');
+   assert.equal(await stages.count(),0);
+   const pair = page.getByRole('button',{name:'Create one-time NinjaTrader pairing code',exact:true});
+   assert.equal(await pair.isDisabled(),true);
+   await program.selectOption({label:'Pro'});
+   assert.deepEqual(await stages.evaluateAll(options=>options.map(o=>o.value)),['Evaluation','Sim Funded']);
+   await program.selectOption({label:'Pro 50K One Day'});
+   assert.deepEqual(await stages.evaluateAll(options=>options.map(o=>o.value)),['Evaluation']);
+  }
+  assert.ok(await stages.count()>0);
   assert.equal(await page.locator('input[name="environment"]').evaluate(input=>input.readOnly),true);
  }
  await page.setViewportSize({width:390,height:844});
