@@ -9,6 +9,23 @@ import pytest
 from icarus_engine.account_connections import ConnectionManager, evaluate_rules
 
 
+@pytest.fixture(scope="module")
+def _private_store_owner():
+    from tests_engine.windows_private_store_fixture import hosted_store_owner
+
+    with hosted_store_owner() as hosted:
+        yield hosted
+
+
+@pytest.fixture
+def tmp_path(_private_store_owner, tmp_path):
+    """Only the test's new directory is prepared. Production checks stay on."""
+    if _private_store_owner:
+        ConnectionManager._windows_key_acl(tmp_path, set_restrictive=True, allow_admin=True)
+        ConnectionManager._windows_key_acl(tmp_path, allow_admin=True)
+    return tmp_path
+
+
 def test_mffu_profile_key_uses_domain_separated_current_user_dpapi_not_env(monkeypatch, tmp_path):
     import base64
     import hashlib
@@ -312,6 +329,31 @@ def test_dpapi_key_acl_restricts_existing_and_new_files(tmp_path):
     assert changed.returncode == 0
     with pytest.raises(ValueError, match="grants access beyond"):
         manager._windows_key_acl(store_root, allow_admin=True)
+
+
+def test_windows_key_sddl_local_alias_requires_native_trustee_proof():
+    owner = "S-1-5-21-111-222-333-500"
+    acl = "O:LAD:PAI(A;;FA;;;SY)(A;;FA;;;LA)"
+    validate = ConnectionManager._validate_windows_key_sddl
+    # The owner text or terminal RID alone cannot prove the identity.
+    with pytest.raises(ValueError, match="grants access beyond"):
+        validate(owner, acl)
+    with pytest.raises(ValueError, match="grants access beyond"):
+        validate(owner, acl, owner_ace_matches=lambda index: False)
+    with pytest.raises(ValueError, match="grants access beyond"):
+        validate(owner, acl.replace("O:LA", "O:" + owner), owner_ace_matches=lambda index: True)
+    # Bind each short-form trustee to the same entry in the native ACL.
+    validate(owner, acl, owner_ace_matches=lambda index: index == 1)
+    validate(owner, acl, allow_admin=True, owner_ace_matches=lambda index: index == 1)
+    for invalid in (
+        acl + "(A;;FA;;;LA)",
+        acl + "(A;;FA;;;BA)",
+        acl + "(A;;FA;;;S-1-5-21-444-555-666-500)",
+        acl.replace(";;;LA)", ";;;BA)"),
+        acl.replace("FA;;;LA)", "FR;;;LA)"),
+    ):
+        with pytest.raises(ValueError, match="grants access beyond"):
+            validate(owner, invalid, owner_ace_matches=lambda index: index == 1)
 
 
 def test_windows_key_sddl_validator_rejects_unsupported_allow_ace_forms():
