@@ -235,6 +235,9 @@ def qualify_a200_pulse_batch(
 
     if not isinstance(receipt, BarBatchReceipt):
         reasons.append("RECEIPT_TYPE_INVALID")
+    elif receipt.session_scope is not None:
+        # A200 verifies the bar schedule but cannot authenticate a shadow session.
+        reasons.append("SHADOW_SESSION_SCOPE_UNVERIFIED")
     elif provider_mapping is not None and not _receipt_matches_bars(
             row=row, bars=bars, receipt=receipt, provider_mapping=provider_mapping):
         reasons.append("BAR_RECEIPT_INVALID_OR_UNQUALIFIED")

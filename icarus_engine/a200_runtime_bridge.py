@@ -82,6 +82,9 @@ def assess_runtime_eligibility(batch: A200RuntimeBatch, *, canonical_identity_ve
         reasons.append("provider_mapping_unverified")
     if receipt.entitlement_status != "VERIFIED":
         reasons.append("provider_entitlement_unverified")
+    if receipt.session_scope is not None:
+        # This bridge has no independent source for the shadow session identity.
+        reasons.append("shadow_session_scope_unverified")
     if not receipt.historical_bars_qualified:
         reasons.append("historical_bars_unqualified")
     if live_feed_qualified is not True:

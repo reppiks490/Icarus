@@ -42,6 +42,32 @@ def test_candidate_history_is_carried_without_runtime_promotion():
     assert result.execution_authorized is False
 
 
+@pytest.mark.parametrize("scope", [None, ("NASDAQ", "2026-12-11", "RTH")])
+def test_qualified_history_cannot_attest_its_own_shadow_session(scope):
+    instrument_id = snapshot()["instruments"][0]["instrument_id"]
+    start = 1_797_000_600
+    checked, receipt = make_bar_batch_receipt(
+        instrument_id=instrument_id, provider="yahoo",
+        expected_provider_symbol="NVDA", observed_provider_symbol="NVDA",
+        interval_seconds=60, requested_start_ts=start, requested_end_ts=start + 60,
+        bars=[Bar(start, 100.0, 101.0, 99.0, 100.5, 10.0)],
+        fetched_at_ns=(start + 60) * 10**9, received_at_ns=(start + 61) * 10**9,
+        provider_mapping_status="VERIFIED", entitlement_status="VERIFIED",
+        session_validation_status="VERIFIED", bar_close_status="VERIFIED",
+        alignment_validator=lambda ts: ts == start, expected_bar_timestamps=[start],
+        session_scope=scope,
+    )
+    assert receipt.historical_bars_qualified is True
+    batch = A200RuntimeBatch.from_history(instrument_id, "yahoo", checked, receipt)
+    result = assess_runtime_eligibility(
+        batch, canonical_identity_verified=True, live_feed_qualified=True,
+    )
+    assert result.eligible is (scope is None)
+    assert result.reasons == (() if scope is None else ("shadow_session_scope_unverified",))
+    assert result.execution_authorized is False
+    assert batch.receipt is receipt and receipt.session_scope == scope
+
+
 @pytest.mark.parametrize("value", ["UNVERIFIED", 1, object()])
 def test_truthy_non_booleans_cannot_pass_eligibility_gates(value):
     batch = _batch()
