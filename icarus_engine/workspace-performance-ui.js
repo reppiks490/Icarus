@@ -23,7 +23,8 @@
     #workspace-performance select,#workspace-performance button{font:inherit;background:#16283a;color:inherit;border:1px solid #496176;border-radius:7px;padding:8px;max-width:100%}
   </style><div class="perf-top"><h2 id="performance-title">${id.toUpperCase()} · Portfolio performance</h2><label>Switch portfolio <select id="performance-switch" aria-label="Switch portfolio"></select></label><button type="button" id="performance-refresh">Refresh performance</button></div>
   <p id="performance-status" role="status" aria-live="polite">Loading persisted paper trades…</p>
-  <div class="perf-tiles"><div class="perf-tile"><span>Persisted closed paper P&amp;L</span><strong id="performance-realized">Unavailable</strong></div><div class="perf-tile"><span>Closure pieces</span><strong id="performance-count">Unavailable</strong></div><div class="perf-tile"><span>Sharpe · realized daily proxy</span><strong id="performance-sharpe">Unavailable</strong></div><div class="perf-tile"><span>Sortino · realized daily proxy</span><strong id="performance-sortino">Unavailable</strong></div></div>
+  <div class="perf-tiles"><div class="perf-tile"><span>Today · closed paper P&amp;L</span><strong id="performance-today" aria-describedby="performance-day-note">Unavailable</strong></div><div class="perf-tile"><span>All runs · closed paper P&amp;L</span><strong id="performance-realized">Unavailable</strong></div><div class="perf-tile"><span>Closure pieces</span><strong id="performance-count">Unavailable</strong></div><div class="perf-tile"><span>Sharpe · realized daily proxy</span><strong id="performance-sharpe">Unavailable</strong></div><div class="perf-tile"><span>Sortino · realized daily proxy</span><strong id="performance-sortino">Unavailable</strong></div></div>
+  <p id="performance-day-note"></p>
   <p id="performance-ratio-note"></p><div class="perf-charts"><div><h3>Realized paper equity curve</h3><canvas id="performance-equity" width="900" height="280" role="img" aria-label="Cumulative persisted realized paper P&L over time"></canvas><p id="performance-equity-note"></p></div><div><h3>Trades over time · closure pieces by UTC day</h3><canvas id="performance-activity" width="900" height="280" role="img" aria-label="Persisted closure activity by UTC date"></canvas><p id="performance-activity-note"></p></div></div>
   <h3>Historical outcomes · potential is unproven</h3><p id="performance-history"></p><p>These descriptive results do not predict future profits. Fees and broker balances are not reconciled. This curve excludes open marks; the combined four-ledger accounting remains above the workspace.</p>
   <h3>Persisted paper trade history</h3><p id="performance-trade-note"></p><div class="perf-scroll"><table><thead><tr><th>Asset</th><th>Entry UTC</th><th>Exit UTC</th><th>Side</th><th>Quantity</th><th>Entry price</th><th>Exit price</th><th>P&amp;L</th><th>Exit</th></tr></thead><tbody id="performance-trades"></tbody></table></div>`;
@@ -37,8 +38,45 @@
   for(const key of (client?['main','cc1','cc2','cc3','cc4']:['cc1','cc2','cc3','cc4'])){const option=document.createElement('option');option.value=key;option.textContent=key.toUpperCase();$('switch').append(option);}
   $('switch').value=id;
   $('switch').addEventListener('change',()=>{location.href=$('switch').value==='main'?'/':'/dashboards/'+$('switch').value;});
+  let shownDay=null;
+  function clearDay(message) {
+    shownDay=null;
+    $('today').textContent='Unavailable';
+    $('day-note').textContent=message;
+  }
+  function showDay(data) {
+    const day=data.calendar_day,now=Date.now()/1000;
+    clearDay('No verified Chicago day available for this snapshot.');
+    if(!day||day.timezone!=='America/Chicago')return;
+    const {start_ts:start,end_ts:end,closed_pieces:pieces,last_close_ts:last,realized_pnl:pnl}=day;
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||!finite(pnl)||
+       ![23,24,25].includes((end-start)/3600)||!(start<=data.as_of_ts&&data.as_of_ts<end)||
+       !Number.isSafeInteger(data.closed_pieces)||!Number.isSafeInteger(pieces)||
+       pieces<0||pieces>data.closed_pieces)return;
+    if(now<start||now>=end)return clearDay('Chicago date changed. Refresh for the new day.');
+    if(data.closed_pieces===0&&data.last_close_ts!==null)return;
+    if(data.closed_pieces>0&&(!Number.isSafeInteger(data.last_close_ts)||data.last_close_ts<=0||
+       data.last_close_ts>data.as_of_ts))return;
+    if(pieces===0){
+      if(pnl!==0||last!==null||(data.last_close_ts!=null&&data.last_close_ts>=start))return;
+    }else if(!Number.isSafeInteger(last)||last<start||last>data.as_of_ts||last!==data.last_close_ts)return;
+    try {
+      const fmt=new Intl.DateTimeFormat('en-US',{timeZone:day.timezone,year:'numeric',month:'2-digit',day:'2-digit'});
+      const dateAt=ts=>{
+        const parts=Object.fromEntries(fmt.formatToParts(new Date(ts*1000)).map(p=>[p.type,p.value]));
+        return [parts.year,parts.month,parts.day].join('-');
+      };
+      if(dateAt(start)!==day.date||dateAt(end-1)!==day.date||
+         dateAt(start-1)===day.date||dateAt(end)===day.date)return;
+    } catch {return;}
+    shownDay=day;
+    $('today').textContent=amount(pnl);
+    const count=pieces===0?'No recorded exits':pieces===1?'1 closure piece':pieces+' closure pieces';
+    $('day-note').textContent=`${day.date} · Chicago time · ${count} since midnight across all saved runs in ${id.toUpperCase()}. Partial exits count separately. Open positions and replay are excluded.`;
+  }
   function clear(reason) {
     lastSnapshot=null;
+    clearDay('');
     for(const key of ['realized','count','sharpe','sortino'])$(key).textContent='Unavailable';
     for(const key of ['ratio-note','history','equity-note','activity-note','trade-note'])$(key).textContent='';
     $('trades').replaceChildren();
@@ -69,6 +107,7 @@
   }
   function render(data) {
     const r=data.ratios||{},history=data.historical||{},display=data.display||{};
+    showDay(data);
     $('realized').textContent=amount(data.realized_pnl);$('count').textContent=String(data.closed_pieces);
     $('sharpe').textContent=ratio(r.sharpe);$('sortino').textContent=ratio(r.sortino);
     $('status').textContent=`${id.toUpperCase()} · ${data.closed_pieces} persisted paper closure pieces · observed ${utc(data.as_of_ts)} UTC. Warmup/replay is excluded; history survives restarts.`;
@@ -103,7 +142,12 @@
   }
   $('refresh').addEventListener('click',refresh);
   const poll=setInterval(()=>{if(!document.hidden)refresh();},15000);
-  const expiry=setInterval(()=>{if(!section.isConnected)return dispose();if(lastSnapshot&&Date.now()/1000-lastSnapshot.as_of_ts>90)clear('Snapshot expired');},1000);
+  const expiry=setInterval(()=>{
+    if(!section.isConnected)return dispose();
+    const now=Date.now()/1000;
+    if(lastSnapshot&&(now-lastSnapshot.as_of_ts>90||lastSnapshot.as_of_ts>now+5))clear('Snapshot expired');
+    else if(shownDay&&(now<shownDay.start_ts||now>=shownDay.end_ts))clearDay('Chicago date changed. Refresh for the new day.');
+  },1000);
   function dispose(){if(!active)return;active=false;sequence++;pending?.abort();pending=null;clearInterval(poll);clearInterval(expiry);globalThis.removeEventListener('pagehide',dispose);mounted.delete(parent);}
   globalThis.addEventListener('pagehide',dispose);
   const component=Object.freeze({refresh,dispose});mounted.set(parent,component);void refresh();return component;
