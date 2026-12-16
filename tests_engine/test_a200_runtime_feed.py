@@ -62,7 +62,7 @@ def _enable_test_adjustment_witness(monkeypatch):
                         {"yahoo": test_yahoo_witness})
 
 
-def _qualified_batch(row):
+def _qualified_batch(row, *, session_scope=None):
     calendar = get_calendar(row["calendar"])
     start = int(datetime(2026, 10, 15, 9, 30, tzinfo=ZoneInfo(row["timezone"])).timestamp())
     end = start + 2 * 300
@@ -85,6 +85,7 @@ def _qualified_batch(row):
         received_at_ns=received,
         entitlement_status="VERIFIED",
         session_validation_status="VERIFIED",
+        session_scope=session_scope,
         provider_mapping_status="VERIFIED",
         alignment_validator=lambda ts: calendar.is_aligned(ts, 300),
         expected_bar_timestamps=expected,
@@ -142,6 +143,28 @@ def test_qualified_historical_batch_runs_pulse_in_signal_only_research_mode(monk
     assert runner.em.open == []
     assert runner.em.closed == []
     assert runner.em.fills == []
+
+
+@pytest.mark.parametrize("scope", [("XNYS", "regular", "2026-10-15"), ()])
+def test_a200_rejects_unverified_shadow_scope_before_session_creation(monkeypatch, scope):
+    catalog, row = _qualified_snapshot()
+    _enable_test_adjustment_witness(monkeypatch)
+    monkeypatch.setattr(a200_runtime_feed, "snapshot", lambda: catalog)
+    bars, receipt = _qualified_batch(row, session_scope=scope or None)
+    assert receipt.historical_bars_qualified is True
+    if not scope:
+        # The receipt factory rejects empty scopes, so simulate a malformed caller.
+        receipt = replace(receipt, session_scope=scope)
+    runtime = A200PulseResearchRuntime()
+
+    result = runtime.ingest_history(row["instrument_id"], bars, receipt)
+
+    assert result["admission"]["admitted"] is False
+    assert result["admission"]["reasons"] == ["SHADOW_SESSION_SCOPE_UNVERIFIED"]
+    assert result["processed_bars"] == 0
+    assert result["pulse"] is None
+    assert result["execution_authorized"] is False
+    assert runtime._sessions == {}
 
 
 @pytest.mark.parametrize("mutation", ["missing", "stale", "mismatched"])
