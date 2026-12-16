@@ -345,7 +345,7 @@ class ConnectionManager:
             return self._windows_dpapi_key_locked(path)
 
     @staticmethod
-    def _validate_windows_key_sddl(owner_sid, sddl, *, allow_admin=False):
+    def _validate_windows_key_sddl(owner_sid, sddl, *, allow_admin=False, owner_ace_matches=None):
         dacl_match = re.search(r"D:(.*?)(?:S:|$)", sddl)
         if not dacl_match or (not allow_admin and not dacl_match.group(1).startswith("P")):
             raise ValueError("Windows user key ACL is not protected from inheritance")
@@ -353,10 +353,16 @@ class ConnectionManager:
         if not raw_aces:
             raise ValueError("Windows user key ACL has no explicit rules")
         parsed = []
-        for raw in raw_aces:
+        for index, raw in enumerate(raw_aces):
             fields = raw.split(";")
             if len(fields) != 6 or fields[0] not in {"A", "D"}:
                 raise ValueError("Windows user key ACL contains an unsupported ACE")
+            # Windows can abbreviate the local administrator as LA. Never grant
+            # access by alias or RID alone. Require this specific binary trustee
+            # to match the verified file owner on the same descriptor.
+            if (fields[0] == "A" and fields[5] == "LA" and sddl.startswith("O:LAD:")
+                    and owner_ace_matches is not None and owner_ace_matches(index)):
+                fields[5] = owner_sid
             parsed.append(fields)
         if any(fields[0] != "A" for fields in parsed):
             raise ValueError("Windows user key ACL contains an unsupported ACE")
@@ -425,7 +431,14 @@ class ConnectionManager:
                                              ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
         advapi32.SetSecurityInfo.restype = wintypes.DWORD
 
-        def security_snapshot(handle):
+        advapi32.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
+        advapi32.GetAce.restype = wintypes.BOOL
+        advapi32.IsValidSid.argtypes = [ctypes.c_void_p]
+        advapi32.IsValidSid.restype = wintypes.BOOL
+        advapi32.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        advapi32.EqualSid.restype = wintypes.BOOL
+
+        def security_snapshot(handle, *, validate):
             owner, dacl, descriptor = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
             status = advapi32.GetSecurityInfo(handle, 1, 0x5, ctypes.byref(owner), None,
                                               ctypes.byref(dacl), None, ctypes.byref(descriptor))
@@ -436,11 +449,34 @@ class ConnectionManager:
                 if not advapi32.ConvertSidToStringSidW(owner, ctypes.byref(owner_text)):
                     raise ValueError("Windows user key owner cannot be read")
                 try:
+                    if owner_text.value != current_sid:
+                        raise ValueError("Windows user key owner does not match current user")
+                    if not validate:
+                        return
+
+                    def owner_ace_matches(index):
+                        ace = ctypes.c_void_p()
+                        if not dacl or not advapi32.GetAce(dacl, index, ctypes.byref(ace)) or not ace.value:
+                            return False
+                        # ACCESS_ALLOWED_ACE has a 4-byte header, 4-byte mask,
+                        # then an 8-byte SID prefix and 4 bytes per subauthority.
+                        header = ctypes.string_at(ace, 4)
+                        size = int.from_bytes(header[2:4], "little")
+                        if header[0] != 0 or size < 16:
+                            return False
+                        sid = ace.value + 8
+                        count = ctypes.c_ubyte.from_address(sid + 1).value
+                        return (size == 16 + count * 4 and advapi32.IsValidSid(sid)
+                                and bool(advapi32.EqualSid(sid, owner)))
+
                     if not advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
                             descriptor, 1, 0x5, ctypes.byref(sddl_text), ctypes.byref(length)):
                         raise ValueError("Windows user key ACL cannot be decoded")
                     try:
-                        return owner_text.value, sddl_text.value
+                        ConnectionManager._validate_windows_key_sddl(
+                            current_sid, sddl_text.value, allow_admin=allow_admin,
+                            owner_ace_matches=owner_ace_matches,
+                        )
                     finally:
                         kernel32.LocalFree(ctypes.cast(sddl_text, ctypes.c_void_p))
                 finally:
@@ -496,11 +532,9 @@ class ConnectionManager:
                     raise ValueError("Windows user key path contains a reparse point")
                 if component != full_path:
                     continue
-                owner_sid, sddl = security_snapshot(handle)
-                if owner_sid != current_sid:
-                    raise ValueError("Windows user key owner does not match current user")
+                security_snapshot(handle, validate=not set_restrictive)
                 if set_restrictive:
-                    target_sddl = f"D:P(A;;FA;;;{owner_sid})(A;;FA;;;SY)"
+                    target_sddl = f"D:P(A;;FA;;;{current_sid})(A;;FA;;;SY)"
                     descriptor = ctypes.c_void_p()
                     length = wintypes.DWORD()
                     if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -516,8 +550,7 @@ class ConnectionManager:
                             raise ValueError("Windows user key ACL could not be restricted")
                     finally:
                         kernel32.LocalFree(descriptor)
-                    owner_sid, sddl = security_snapshot(handle)
-                ConnectionManager._validate_windows_key_sddl(owner_sid, sddl, allow_admin=allow_admin)
+                    security_snapshot(handle, validate=True)
             finally:
                 if not borrowed_handle:
                     kernel32.CloseHandle(handle)
