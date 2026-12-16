@@ -9,7 +9,8 @@ import math
 import sqlite3
 import statistics
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _DAY = 86400
 _MIN_DAYS = 20
@@ -31,6 +32,20 @@ def _bounded_int(name, value, minimum, maximum):
 
 def _date(day):
     return datetime.fromtimestamp(day * _DAY, timezone.utc).date().isoformat()
+
+
+def _chicago_day(now):
+    """Local calendar midnights can be 23 or 25 hours apart."""
+    try:
+        local = datetime.fromtimestamp(int(now), ZoneInfo("America/Chicago"))
+        start = local.replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
+        end = start + timedelta(days=1)
+        return {'date': start.date().isoformat(), 'timezone': 'America/Chicago',
+                'start_ts': int(start.timestamp()), 'end_ts': int(end.timestamp()),
+                'realized_pnl': 0.0, 'closed_pieces': 0, 'last_close_ts': None}
+    except (ZoneInfoNotFoundError, OSError, OverflowError, ValueError):
+        # Keep independent UTC history available. Never guess a fixed offset.
+        return None
 
 
 def _sample(items, limit):
@@ -120,6 +135,7 @@ def snapshot(journal, *, as_of_ts=None, capital=None, max_points=400, trade_limi
               'basis': 'Persisted realized paper closure P&L across all runs and symbols; live=1 excludes warmup/replay; closure pieces are not complete position round trips',
               'realized_pnl': None, 'closed_pieces': None, 'last_close_ts': None,
               'trades': [], 'equity_curve': [], 'daily_activity': [],
+              'calendar_day': None,
               'ratios': ratios, 'historical': {'predictive': False},
               'display': {'max_points': max_points, 'trade_limit': trade_limit,
                           'trades_truncated': False, 'equity_sampled': False,
@@ -136,6 +152,7 @@ def snapshot(journal, *, as_of_ts=None, capital=None, max_points=400, trade_limi
         return unavailable(reason)
     trades = []
     daily = {}
+    calendar_day = _chicago_day(now)
     cumulative = 0.0
     peak = 0.0
     max_drawdown = 0.0
@@ -150,6 +167,14 @@ def snapshot(journal, *, as_of_ts=None, capital=None, max_points=400, trade_limi
         max_drawdown = max(max_drawdown, peak - cumulative)
         if not math.isfinite(max_drawdown):
             return unavailable('NONFINITE_AGGREGATE')
+        # Count recorded exits in this workspace across all runs, before any
+        # display sampling. Neither an open mark nor an entry is a closure.
+        if calendar_day is not None and calendar_day['start_ts'] <= exit_ < calendar_day['end_ts']:
+            calendar_day['realized_pnl'] += profit
+            calendar_day['closed_pieces'] += 1
+            calendar_day['last_close_ts'] = exit_
+            if not math.isfinite(calendar_day['realized_pnl']):
+                return unavailable('NONFINITE_AGGREGATE')
         day = int(exit_ // _DAY)
         aggregate = daily.setdefault(day, {'profit': 0.0, 'count': 0})
         aggregate['profit'] += profit
@@ -193,6 +218,7 @@ def snapshot(journal, *, as_of_ts=None, capital=None, max_points=400, trade_limi
     count = len(trades)
     result.update(available=True, status='AVAILABLE', realized_pnl=cumulative,
                   closed_pieces=count, last_close_ts=trades[-1]['exit_ts'] if trades else None,
+                  calendar_day=calendar_day,
                   trades=trades[-trade_limit:], equity_curve=_sample(curve, max_points),
                   daily_activity=_sample(days, max_points),
                   historical={'predictive': False, 'basis': 'Descriptive persisted closure pieces, not projected profit potential',
