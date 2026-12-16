@@ -28,7 +28,7 @@ import threading
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
-from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, NamedTuple, Optional, Tuple
 
 from .assets import AssetSpec, apply_chart_config, chart_capabilities, chart_timeframe_parts, normalize_chart_timeframe, resolve, validate_chart_config
 from .calendar import get_calendar
@@ -604,6 +604,49 @@ class FlattenUnavailableError(RuntimeError):
     """Administrative flatten could not safely close an open position."""
 
 
+class _ChartOverlay(NamedTuple):
+    """Immutable scalar values retained alongside a completed, frozen Bar."""
+    ts: int
+    st: Optional[float]
+    up: Optional[bool]
+    tp1: Optional[float]
+    tp2: Optional[float]
+    sl: Optional[float]
+    vwap: Optional[float]
+    kf: Optional[float]
+    pos: float
+    tide_hi: Optional[float]
+    tide_lo: Optional[float]
+    pulse: float
+    real_c: float
+
+
+@dataclass(frozen=True)
+class _ChartSnapshot:
+    """One publication, with enough history to serve any offset during a rewarm."""
+    header: Dict[str, Any]
+    bars: Tuple[Bar, ...]
+    overlays: Tuple[_ChartOverlay | Dict[str, Any], ...]
+    fills: Tuple[Dict[str, Any], ...]
+
+    def page(self, n: int, offset: int) -> Dict[str, Any]:
+        total = len(self.bars)
+        end = max(0, total - offset)
+        start = max(0, end - n)
+        bars = self.bars[start:end]
+        # Build a detached JSON tree only for the requested page. In particular,
+        # callers may mutate nested fill details without touching a publication.
+        return _clean({
+            **self.header,
+            "bars": [[b.ts, b.o, b.h, b.l, b.c, b.v] for b in bars],
+            "overlays": [o._asdict() if isinstance(o, _ChartOverlay) else o
+                         for o in self.overlays[start:end]],
+            "fills": [f for f in self.fills if bars and bars[0].ts <= f["ts"] <= bars[-1].ts],
+            "history": {"available": total, "offset": offset, "page_size": n,
+                        "has_older": start > 0, "has_newer": offset > 0},
+        })
+
+
 class AssetRunner:
     def __init__(self, cfg: RunnerConfig, journal: Journal, feeds: Optional[Dict[str, Any]] = None):
         self.cfg = cfg
@@ -658,7 +701,7 @@ class AssetRunner:
         self._build_engine()
         self.bar_index = -1
         self.bars: Deque[Bar] = collections.deque(maxlen=2000)
-        self.overlays: Deque[Dict[str, Any]] = collections.deque(maxlen=2000)
+        self.overlays: Deque[_ChartOverlay | Dict[str, Any]] = collections.deque(maxlen=2000)
         self.state: Dict[str, Any] = {}
         self.live_from_ts: Optional[int] = None
         self.live_closed_start: int = 0               # exact closed-trade boundary; avoids bar-start timestamp misclassification
@@ -857,9 +900,14 @@ class AssetRunner:
                 pass
         self.bars.append(chart)
         self.last_bar_wall = time.time()
-        self.overlays.append({"ts": chart.ts, "st": st["rate_st_line"], "up": st["rate_uptrend"], "tp1": st["tp1_price"], "tp2": st["tp2_price"],
-                              "sl": st["sl_price"], "vwap": st["vwap"], "kf": st["kf_level"], "pos": st["rate_qty_open"] * (1 if st["rate_pos_long"] else -1),
-                              "tide_hi": st["tide_hi"], "tide_lo": st["tide_lo"], "pulse": max(st["pulse_l"], st["pulse_s"]), "real_c": real.c})
+        self.overlays.append(_ChartOverlay(
+            ts=chart.ts, st=st["rate_st_line"], up=st["rate_uptrend"],
+            tp1=st["tp1_price"], tp2=st["tp2_price"], sl=st["sl_price"],
+            vwap=st["vwap"], kf=st["kf_level"],
+            pos=st["rate_qty_open"] * (1 if st["rate_pos_long"] else -1),
+            tide_hi=st["tide_hi"], tide_lo=st["tide_lo"],
+            pulse=max(st["pulse_l"], st["pulse_s"]), real_c=real.c,
+        ))
         self._record_new_execution(live=live)
         for ev in self.strat.events:
             self.recent_events.append(dict(ev, live=live))
@@ -1634,13 +1682,14 @@ class AssetRunner:
     def publish_read_views(self) -> None:
         """Publish immutable display-only views while holding the runner lock."""
         captured = time.time()
-        self._public_views = ((self._summary(), captured), (self._chart(self.bars.maxlen), captured))
+        self._public_views = ((self._summary(), captured), (self._chart_snapshot(), captured))
 
-    def _busy_read_view(self, index: int) -> Dict[str, Any]:
+    def _busy_read_view(self, index: int, *, n: int = 240, offset: int = 0) -> Dict[str, Any]:
         views = self._public_views
         if views is None or views[index] is None:
             raise RuntimeError(f"{self.symbol}: initial view is not ready; retry shortly")
-        row = copy.deepcopy(views[index][0])
+        view = views[index][0]
+        row = view.page(n, offset) if index == 1 else copy.deepcopy(view)
         row.update(view_stale=True, view_captured_at=views[index][1], rewarming=self.rewarming)
         return row
 
@@ -1799,33 +1848,26 @@ class AssetRunner:
     def chart(self, n: int = 240, *, offset: int = 0, nonblocking: bool = False) -> Dict[str, Any]:
         n = max(1, min(int(n), 5000))
         offset = max(0, min(int(offset), 50000))
-        def page(row: Dict[str, Any]) -> Dict[str, Any]:
-            total = len(row["bars"])
-            end = max(0, total - offset)
-            start = max(0, end - n)
-            row["bars"] = row["bars"][start:end]
-            row["overlays"] = row["overlays"][start:end]
-            row["fills"] = [f for f in row["fills"] if row["bars"] and row["bars"][0][0] <= f["ts"] <= row["bars"][-1][0]]
-            row["history"] = {"available": total, "offset": offset, "page_size": n, "has_older": start > 0, "has_newer": offset > 0}
-            return row
         if not nonblocking:
             with self.lock:
-                return page(self._chart(self.bars.maxlen))
-        if not self.lock.acquire(timeout=0.05):
-            row = self._busy_read_view(1)
-            return page(row)
-        try:
-            row = self._chart(self.bars.maxlen)
-            views = self._public_views or (None, None)
-            self._public_views = (views[0], (row, time.time()))
-        finally:
-            self.lock.release()
-        return page(copy.deepcopy(row))
+                snapshot = self._chart_snapshot()
+        elif not self.lock.acquire(timeout=0.05):
+            return self._busy_read_view(1, n=n, offset=offset)
+        else:
+            try:
+                snapshot = self._chart_snapshot()
+                views = self._public_views or (None, None)
+                self._public_views = (views[0], (snapshot, time.time()))
+            finally:
+                self.lock.release()
+        return snapshot.page(n, offset)
 
-    def _chart(self, n: int = 240) -> Dict[str, Any]:
-        bars = list(self.bars)[-n:]
-        ov = list(self.overlays)[-n:]
-        fills = [f for f in self.recent_fills if bars and f["ts"] >= bars[0].ts]
+    def _chart_snapshot(self) -> _ChartSnapshot:
+        # Under the runner lock, detach the deques and any mutable imported
+        # rows. Native bars and overlays only need their references captured.
+        bars = tuple(self.bars)
+        overlays = tuple(o if isinstance(o, _ChartOverlay) else _clean(o) for o in self.overlays)
+        fills = tuple(_clean(f) for f in self.recent_fills if bars and f["ts"] >= bars[0].ts)
         forming = self.chart_agg.forming_bar()
         f_row = None
         if forming:
@@ -1834,11 +1876,11 @@ class AssetRunner:
             nb = self.cal.bucket_start(int(self.last_price_ts), self.chart_minutes)
             if nb > bars[-1].ts:
                 f_row = [nb, self.last_price, self.last_price, self.last_price, self.last_price, 0.0]
-        return _clean({"symbol": self.symbol, "tf": self.chart_minutes, "mintick": self.mintick,
-                       "chart_type": self.spec.chart_type, "fill_on": self.spec.fill_on,
-                       "security_source": self.spec.security_source, "session": _session_mode(self.cal),
-                       "bars": [[b.ts, b.o, b.h, b.l, b.c, b.v] for b in bars], "forming": f_row,
-                       "overlays": ov, "fills": fills, "live_from": self.live_from_ts})
+        header = {"symbol": self.symbol, "tf": self.chart_minutes, "mintick": self.mintick,
+                  "chart_type": self.spec.chart_type, "fill_on": self.spec.fill_on,
+                  "security_source": self.spec.security_source, "session": _session_mode(self.cal),
+                  "forming": f_row, "live_from": self.live_from_ts}
+        return _ChartSnapshot(header, bars, overlays, fills)
 
     def trades(self, limit: int = 100) -> List[Dict[str, Any]]:
         out = []
