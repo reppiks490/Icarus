@@ -621,6 +621,97 @@ class _ChartOverlay(NamedTuple):
     real_c: float
 
 
+def _invalidates_history(write):
+    """Discard a derived view even when a bulk edit only partially succeeds."""
+    def changed(self, *args, **kwargs):
+        self._cached = None
+        try:
+            return write(self, *args, **kwargs)
+        finally:
+            # An iterable can re-enter the reader between writes.
+            self._cached = None
+
+    return changed
+
+
+class _ChartWindow(collections.deque):
+    """Keep one immutable publication until the runner modifies this window."""
+
+    _cached: Optional[tuple] = None
+
+    def snapshot(self) -> tuple:
+        # Called under the existing runner lock. Length and timestamps alone
+        # cannot detect a correction inside a full window.
+        if self._cached is None:
+            rows = tuple(self)
+            if not all(type(row) in (Bar, _ChartOverlay) for row in rows):
+                # In-place changes to imported dicts bypass deque mutators.
+                return tuple(row if isinstance(row, (Bar, _ChartOverlay)) else _clean(row)
+                             for row in rows)
+            self._cached = rows
+        return self._cached
+
+    __init__ = _invalidates_history(collections.deque.__init__)
+    __setitem__ = _invalidates_history(collections.deque.__setitem__)
+    __delitem__ = _invalidates_history(collections.deque.__delitem__)
+    __iadd__ = _invalidates_history(collections.deque.__iadd__)
+    __imul__ = _invalidates_history(collections.deque.__imul__)
+    append = _invalidates_history(collections.deque.append)
+    appendleft = _invalidates_history(collections.deque.appendleft)
+    clear = _invalidates_history(collections.deque.clear)
+    extend = _invalidates_history(collections.deque.extend)
+    extendleft = _invalidates_history(collections.deque.extendleft)
+    insert = _invalidates_history(collections.deque.insert)
+    pop = _invalidates_history(collections.deque.pop)
+    popleft = _invalidates_history(collections.deque.popleft)
+    remove = _invalidates_history(collections.deque.remove)
+    reverse = _invalidates_history(collections.deque.reverse)
+    rotate = _invalidates_history(collections.deque.rotate)
+
+
+class _SourceTape(list):
+    """Index native appends only. Imported and edited tapes use the full scan."""
+
+    _cached: Optional[frozenset[int]] = None
+
+    def __init__(self, rows=()):
+        self._cached = None
+        super().__init__(rows)
+        if not self:
+            self._cached = frozenset()
+
+    def append(self, row):
+        known = self._cached
+        if known is None or type(row) is not tuple or len(row) != 2 or type(row[1]) is not int:
+            self._cached = None
+            super().append(row)
+        elif row[1] in known:
+            super().append(row)
+        else:
+            # A reader outside the runner lock may scan, but cannot publish
+            # a derived index back into a newer generation of the tape.
+            self._cached = None
+            super().append(row)
+            self._cached = known.union((row[1],))
+
+    def clear(self):
+        self._cached = None
+        super().clear()
+        if not self:
+            self._cached = frozenset()
+
+    __setitem__ = _invalidates_history(list.__setitem__)
+    __delitem__ = _invalidates_history(list.__delitem__)
+    __iadd__ = _invalidates_history(list.__iadd__)
+    __imul__ = _invalidates_history(list.__imul__)
+    extend = _invalidates_history(list.extend)
+    insert = _invalidates_history(list.insert)
+    pop = _invalidates_history(list.pop)
+    remove = _invalidates_history(list.remove)
+    reverse = _invalidates_history(list.reverse)
+    sort = _invalidates_history(list.sort)
+
+
 @dataclass(frozen=True)
 class _ChartSnapshot:
     """One publication, with enough history to serve any offset during a rewarm."""
@@ -689,7 +780,7 @@ class AssetRunner:
         self.last_price: Optional[float] = None
         self.last_price_ts: float = 0.0
         self.last_bar_wall: float = 0.0
-        self.subbars: List[Tuple[Bar, int]] = []            # everything fed since T_w (for fast re-warm)
+        self.subbars: List[Tuple[Bar, int]] = _SourceTape()  # everything fed since T_w
         self.deep: Dict[int, List[Tuple[Bar, int]]] = {}    # chain minutes → deep history (before T_w)
         self.T_w: Optional[int] = None
         self._strategy_intent_sink: Optional[Callable[[Dict[str, Any]], None]] = None
@@ -700,8 +791,8 @@ class AssetRunner:
         self._strategy_intent_bar_ts: Optional[int] = None
         self._build_engine()
         self.bar_index = -1
-        self.bars: Deque[Bar] = collections.deque(maxlen=2000)
-        self.overlays: Deque[_ChartOverlay | Dict[str, Any]] = collections.deque(maxlen=2000)
+        self.bars: Deque[Bar] = _ChartWindow(maxlen=2000)
+        self.overlays: Deque[_ChartOverlay | Dict[str, Any]] = _ChartWindow(maxlen=2000)
         self.state: Dict[str, Any] = {}
         self.live_from_ts: Optional[int] = None
         self.live_closed_start: int = 0               # exact closed-trade boundary; avoids bar-start timestamp misclassification
@@ -1042,8 +1133,8 @@ class AssetRunner:
             sessions = math.ceil(provider_days * 5 / 7)
             display_capacity = max(display_capacity, per_day * sessions + 2)
         display_capacity = min(50000, display_capacity)
-        self.bars = collections.deque(self.bars, maxlen=display_capacity)
-        self.overlays = collections.deque(self.overlays, maxlen=display_capacity)
+        self.bars = _ChartWindow(self.bars, maxlen=display_capacity)
+        self.overlays = _ChartWindow(self.overlays, maxlen=display_capacity)
         if hist:
             src = f"history/{os.path.basename(hist)} ({minutes}m)"
         elif file_feed_mode():
@@ -1256,8 +1347,8 @@ class AssetRunner:
         source_minutes = int(source_minutes)
         display_capacity = min(50000, max(self.bars.maxlen, len(rows)))
         if display_capacity > self.bars.maxlen:
-            self.bars = collections.deque(self.bars, maxlen=display_capacity)
-            self.overlays = collections.deque(self.overlays, maxlen=display_capacity)
+            self.bars = _ChartWindow(self.bars, maxlen=display_capacity)
+            self.overlays = _ChartWindow(self.overlays, maxlen=display_capacity)
         span = (
             time.strftime("%Y-%m-%d", time.gmtime(rows[0].ts)) + " → " +
             time.strftime("%Y-%m-%d", time.gmtime(rows[-1].ts))
@@ -1351,8 +1442,8 @@ class AssetRunner:
                      "last_price_ts", "last_bar_wall", "_fills_seen", "_closed_seen", "runtime_error", "last_error"):
             setattr(self, name, snap[name])
         self.htf_tfs = list(snap["htf_tfs"])
-        self.bars = collections.deque(snap["bars"], maxlen=snap["bars"].maxlen)
-        self.overlays = collections.deque(snap["overlays"], maxlen=snap["overlays"].maxlen)
+        self.bars = _ChartWindow(snap["bars"], maxlen=snap["bars"].maxlen)
+        self.overlays = _ChartWindow(snap["overlays"], maxlen=snap["overlays"].maxlen)
         self.recent_fills = collections.deque(snap["recent_fills"], maxlen=snap["recent_fills"].maxlen)
         self.recent_events = collections.deque(snap["recent_events"], maxlen=snap["recent_events"].maxlen)
         self.rewarming = False
@@ -1606,7 +1697,9 @@ class AssetRunner:
     def chart_capability_view(self) -> Dict[str, Any]:
         """Static engine support plus what the current cached tape can rebuild now."""
         caps = dict(chart_capabilities())
-        have = sorted({int(sub) for _, sub in self.subbars})
+        tape = self.subbars
+        known = tape._cached if isinstance(tape, _SourceTape) else None
+        have = sorted(known) if known is not None else sorted({int(sub) for _, sub in tape})
         available: List[str] = []
         for tf in caps["timeframes"]:
             minutes = tf_minutes(tf)
@@ -1865,8 +1958,9 @@ class AssetRunner:
     def _chart_snapshot(self) -> _ChartSnapshot:
         # Under the runner lock, detach the deques and any mutable imported
         # rows. Native bars and overlays only need their references captured.
-        bars = tuple(self.bars)
-        overlays = tuple(o if isinstance(o, _ChartOverlay) else _clean(o) for o in self.overlays)
+        bars = self.bars.snapshot() if isinstance(self.bars, _ChartWindow) else tuple(self.bars)
+        overlays = (self.overlays.snapshot() if isinstance(self.overlays, _ChartWindow) else
+                    tuple(o if isinstance(o, _ChartOverlay) else _clean(o) for o in self.overlays))
         fills = tuple(_clean(f) for f in self.recent_fills if bars and f["ts"] >= bars[0].ts)
         forming = self.chart_agg.forming_bar()
         f_row = None
