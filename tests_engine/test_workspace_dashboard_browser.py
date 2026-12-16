@@ -1071,3 +1071,55 @@ def test_background_tab_skips_optional_reads_without_disabling_status(workspace_
         page.evaluate('async()=>{await refreshCommandCenter()}')
         assert calls.count('/api/overview/command-center') == 1
         assert not page.icarus_errors
+
+
+def test_paper_totals_and_execution_origins_are_explicit(workspace_http):
+    with common_page(workspace_http, 'main', pause_periodic=True) as (page, _):
+        _full_main(page, ['NQ'])
+        result = page.evaluate("""() => {
+            const d = structuredClone(last);
+            Object.assign(d, {all_warm:true, paused:false, view_stale:false, live_profit:25,
+                              open_profit:-25, net:180, capital:10000});
+            Object.assign(d.assets[0], {warm:true, rewarming:false, view_stale:false,
+                                       trades_total:8, live_trades:3});
+            const rows = [true, false, null].map((live,i)=>({
+                live, id:'case'+i, ts:30-i, entry_ts:10, exit_ts:30-i, side:'BUY', qty:1,
+                entry:100, exit:101, price:100, profit:1, kind:'order', comment:'fixture'
+            }));
+            tradesCache.NQ = rows;
+            charts.NQ80.fills = rows;
+            render(d);
+            const text = selector=>document.querySelector(selector).textContent.trim();
+            const tags = selector=>Array.from(document.querySelectorAll(selector), e=>e.textContent);
+            const snapshot = {phase:text('#phase'), armed:text('#armed'),
+                total:text('#heroCard .hero .n'), label:text('#heroCard h2'),
+                counts:tags('#engineCard .tile .v'), trades:tags('#trades tbody .tag'),
+                fills:tags('#fills tbody .tag')};
+            d.open_profit = null;
+            render(d);
+            snapshot.missing = text('#heroCard .hero .n');
+            snapshot.reason = text('#heroCard .hero .pct');
+            Object.assign(d, {open_profit:5, live_profit:10});
+            d.assets[0].view_stale = true;
+            render(d);
+            snapshot.stale = text('#heroCard .hero .n');
+            snapshot.stalePhase = text('#phase');
+            d.assets[0].view_stale = false;
+            d.paused = true;
+            render(d);
+            snapshot.recovered = text('#heroCard .hero .n');
+            snapshot.paused = text('#armed');
+            return snapshot;
+        }""")
+        assert result['phase'] == 'PAPER WARM'
+        assert result['armed'] == 'PAPER ENTRIES ON'
+        assert 'Paper' in result['label'] and 'epoch' in result['label']
+        assert result['total'] == '+$0.00'
+        assert result['counts'][1:3] == ['3', '5']
+        assert result['trades'] == result['fills'] == ['PAPER', 'REPLAY', 'UNKNOWN']
+        assert result['missing'] == result['stale'] == '—'
+        assert 'incomplete' in result['reason'].lower()
+        assert result['stalePhase'] == 'PAPER STALE'
+        assert result['recovered'] == '+$15.00'
+        assert result['paused'] == 'PAPER PAUSED'
+        assert not page.icarus_errors
