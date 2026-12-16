@@ -1471,6 +1471,7 @@ async function refreshFills() {
 }
 function expireCoreObservations(reason='Current runtime observations unavailable') {
   last=null;charts={};tradesCache={};tradeErrors={};lastStatusAt=0;
+  invalidateDashboardReads();
   for(const [key,value] of chartLoadSeq) chartLoadSeq.set(key,value+1);
   for(const [key,value] of tradeLoadSeq) tradeLoadSeq.set(key,value+1);
   $('#beat').className='dot dead';$('#armed').textContent='UNAVAILABLE';$('#armed').className='badge paused';
@@ -1507,6 +1508,7 @@ async function refresh() {
     if (!d || !Array.isArray(d.assets)) throw new Error(d?.detail||'Invalid selected runtime status');
     lastStatusAt=Date.now();
     render(d);
+    if (readEpoch && !window.ICARUS_AGENT) void refreshAgent();
   } catch (e) {
     if(sequence===statusLoadSeq)expireCoreObservations('Selected runtime unavailable: '+(e.message||String(e)));
   } finally { statusRefreshes--; }
@@ -1518,18 +1520,41 @@ async function pollStatus() {
   try { await refresh(); }
   finally { statusPollBusy = false; }
 }
+// Slow observational endpoints may outlive a timer tick. Share the complete
+// read (including the body) without serializing status, chart or control traffic.
+const dashboardReads = new Map();
+let readEpoch = 0;
+let tradeSweepInFlight = null;
+function invalidateDashboardReads() {
+  readEpoch++;
+  dashboardReads.clear();
+  tradeSweepInFlight = null;
+  window.ICARUS_GOLIVE = window.ICARUS_COMMAND_CENTER = window.ICARUS_AUDIT = window.ICARUS_AGENT = null;
+}
+function shareDashboardRead(key, read) {
+  if (selectedWorkspacePoweredOff() || (key !== 'agent' && document.hidden)) return Promise.resolve();
+  if (dashboardReads.has(key)) return dashboardReads.get(key);
+  const epoch = readEpoch;
+  const current = () => epoch === readEpoch && !selectedWorkspacePoweredOff();
+  const pending = Promise.resolve().then(() => current() ? read(current) : undefined)
+    .finally(() => { if (dashboardReads.get(key) === pending) dashboardReads.delete(key); });
+  dashboardReads.set(key, pending);
+  return pending;
+}
 async function refreshCombinedPaperPnl() {
   if (selectedWorkspacePoweredOff()) return;
   await loadPaperWorkspaces();
 }
-async function refreshGolive() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshGolive() { return shareDashboardRead('golive', readGolive); }
+async function readGolive(current) {
   try {
     const response = await IcarusClient.request('/api/golive', {cache:'no-store'});
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.detail||data.error||('HTTP '+response.status));
+    if (!current()) return;
     window.ICARUS_GOLIVE = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_GOLIVE = {
       verdict:'UNAVAILABLE',
       headline:'Go-live integrity unavailable: '+(e?.message||String(e)),
@@ -1546,14 +1571,16 @@ async function refreshGolive() {
     window.IcarusWorldImmersion?.refresh();
   }
 }
-async function refreshAgent() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshAgent() { return shareDashboardRead('agent', readAgent); }
+async function readAgent(current) {
   try {
     const response = await IcarusClient.request('/api/agent', {cache:'no-store'});
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.detail||data.error||('HTTP '+response.status));
+    if (!current()) return;
     window.ICARUS_AGENT = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_AGENT = {
       note:'Field Agent unavailable: '+(e?.message||String(e)),
       broker_armed:false,
@@ -1572,25 +1599,30 @@ async function refreshAgent() {
     window.IcarusWorldImmersion?.refresh();
   }
 }
-async function refreshAudit() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshAudit() { return shareDashboardRead('audit', readAudit); }
+async function readAudit(current) {
   try {
     const r = await IcarusClient.request('/api/system/audit', {cache:'no-store'});
     if (!r.ok) throw new Error('audit '+r.status);
-    window.ICARUS_AUDIT = await r.json();
+    const data = await r.json();
+    if (!current()) return;
+    window.ICARUS_AUDIT = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_AUDIT = {status:'unknown', repository:'reppiks490/Icarus', note:'Local repository audit unavailable'};
   }
   if (last) render(last);
 }
-async function refreshCommandCenter() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshCommandCenter() { return shareDashboardRead('command-center', readCommandCenter); }
+async function readCommandCenter(current) {
   try {
     const r = await IcarusClient.request('/api/overview/command-center', {cache:'no-store'});
     const data = await r.json().catch(()=>({}));
     if (!r.ok) throw new Error(data.detail||data.error||('HTTP '+r.status));
+    if (!current()) return;
     window.ICARUS_COMMAND_CENTER = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_COMMAND_CENTER = {
       generated_at:new Date().toISOString(),
       gauges:[],
@@ -1609,7 +1641,7 @@ async function refreshCommandCenter() {
 }
 let chartRefreshInFlight=null;
 async function refreshCharts() {
-  if (selectedWorkspacePoweredOff()) return;
+  if (document.hidden || selectedWorkspacePoweredOff()) return;
   if (!last) return;
   if(chartRefreshInFlight)return chartRefreshInFlight;
   chartRefreshInFlight=(async()=>{
@@ -1622,7 +1654,7 @@ async function refreshCharts() {
       let nextIndex=0;
       await Promise.all(Array.from({length:Math.min(workers,assets.length)},async()=>{
         while(nextIndex<assets.length) {
-          if(selectedWorkspacePoweredOff()||view!=='overview'||!last)return;
+          if(document.hidden||selectedWorkspacePoweredOff()||view!=='overview'||!last)return;
           const asset=assets[nextIndex++];
           await loadChart(asset.symbol,80,$(`#ch-${asset.symbol}`),{height:170});
         }
@@ -1635,20 +1667,33 @@ async function refreshCharts() {
   finally{chartRefreshInFlight=null;}
 }
 async function refreshTrades(only) {
-  if (selectedWorkspacePoweredOff()) return;
-  if (!last) return;
+  if (selectedWorkspacePoweredOff() || !last) return;
+  // A selected detail can request more history without waiting for the roster.
+  if (only) return readTrades(only, readEpoch);
+  if (document.hidden) return;
+  if (tradeSweepInFlight) return tradeSweepInFlight;
+  const pending = readTrades(null, readEpoch);
+  tradeSweepInFlight = pending;
+  try { await pending; }
+  finally { if (tradeSweepInFlight === pending) tradeSweepInFlight = null; }
+}
+async function readTrades(only, epoch) {
   for (const a of (last.assets||[])) {
+    if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+    if (!only && document.hidden) return;
     if (only && a.symbol !== only) continue;
     const sequence=(tradeLoadSeq.get(a.symbol)||0)+1;tradeLoadSeq.set(a.symbol,sequence);
     try {
       const limit = (only === a.symbol || view === `asset:${a.symbol}`) ? 2000 : 80;
       const data=await IcarusClient.read('trades',{asset:a.symbol,limit,channel:'core-trades:'+a.symbol});
-      if(tradeLoadSeq.get(a.symbol)!==sequence)return;
+      if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+      if (tradeLoadSeq.get(a.symbol) !== sequence) continue;
       if (!Array.isArray(data)) throw new Error('invalid trade-history response');
       tradesCache[a.symbol] = data;
       delete tradeErrors[a.symbol];
     } catch(e) {
-      if(tradeLoadSeq.get(a.symbol)!==sequence)return;
+      if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+      if (tradeLoadSeq.get(a.symbol) !== sequence) continue;
       delete tradesCache[a.symbol];
       tradeErrors[a.symbol] = e?.message||String(e);
     }
@@ -1695,8 +1740,15 @@ const dashboardReady = (async () => {
   }
   await refreshUiCatalogs();
   await refreshCombinedPaperPnl();
-  await refreshAudit(); await refreshCommandCenter(); await refresh(); await refreshGolive(); await refreshAgent(); await refreshCharts(); await refreshTrades(); if (last) render(last);
+  await refresh(); await refreshAudit(); await refreshCommandCenter(); await refreshGolive(); await refreshAgent(); await refreshCharts(); await refreshTrades(); if (last) render(last);
 })();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || selectedWorkspacePoweredOff()) return;
+  if (last && Date.now() - lastStatusAt > 10000) expireCoreObservations('Waiting for fresh selected runtime');
+  // Resume optional traffic at its normal cadence instead of starting all
+  // auxiliary reads at once when switching between open workspaces.
+  if (!last || Date.now() - lastStatusAt > 3000) void pollStatus();
+});
 setInterval(pollStatus, 3000); setInterval(refreshGolive, 8000); setInterval(refreshCharts, 8000); setInterval(refreshAudit, 20000); setInterval(refreshCommandCenter, 20000); setInterval(()=>refreshTrades(), 20000);
 setInterval(refreshCombinedPaperPnl, 10000);
 setInterval(()=>{ if (!CATALOG_READY.presets || !CATALOG_READY.commands || !CATALOG_READY.registry) refreshUiCatalogs(); }, 10000);
