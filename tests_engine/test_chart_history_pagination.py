@@ -8,13 +8,17 @@ from icarus_engine.runtime import AssetRunner, Journal, RunnerConfig
 from icarus_engine.strategy.inputs import Inputs
 
 
-def make_runner_with_history(count=8):
+def _empty_runner():
     spec = AssetSpec("TEST", "TEST", "yahoo", "TEST", "crypto", 1, 1,
                      chart_tf="1", commission=0, roll="none")
-    runner = AssetRunner(
+    return AssetRunner(
         RunnerConfig(spec, Inputs(use_tide=False, use_eod_flat=False)),
         Journal(":memory:"),
     )
+
+
+def make_runner_with_history(count=8):
+    runner = _empty_runner()
     runner.bars = deque(
         [Bar(index * 60, 100 + index, 101 + index, 99 + index, 100.5 + index, 1)
          for index in range(count)],
@@ -186,3 +190,125 @@ def test_chart_nonfinite_values_and_same_timestamp_replacement():
     assert fresh["overlays"][0]["marker"] == 44
     assert fresh["fills"][0]["profit"] == 3
     assert page["bars"][0][4] == 12
+
+
+def _native_history(count=6):
+    runner = _empty_runner()
+    for i in range(1, count + 1):
+        runner.on_sub_bar(Bar(i * 60, 100, 110, 90, 100 + i, 2), 1, live=False)
+    assert len(runner.bars) == len(runner.overlays) == count
+    return runner
+
+
+def test_repeated_native_publication_skips_history_but_refreshes_dynamic_fields(monkeypatch):
+    runner = _native_history()
+    runner.publish_read_views()
+    first, _ = runner._public_views[1]
+    # The hot path must not even iterate retained rows to decide on a hit.
+    def repeated_scan(_):
+        raise AssertionError("unexpected history scan")
+
+    with monkeypatch.context() as patch:
+        for rows in (runner.bars, runner.overlays, runner.subbars):
+            patch.setattr(type(rows), "__iter__", repeated_scan)
+        runner.last_price = 109
+        runner.last_price_ts = 480
+        runner.recent_fills.append({"ts": 360, "price": 101})
+        runner.publish_read_views()
+        new, _ = runner._public_views[1]
+        page = runner.chart(2, nonblocking=True)
+        assert new.bars is first.bars and new.overlays is first.overlays
+        assert page["forming"][4] == 109
+        assert page["fills"] == [{"ts": 360, "price": 101}]
+        assert runner.chart(1, offset=4)["bars"][0][0] == 120
+    assert first.fills == () and first.header["forming"] is None
+
+
+def test_corrections_eviction_and_rollback_never_reuse_the_wrong_rows():
+    runner = _native_history()
+    before = runner.chart(6)
+    saved = runner.configuration_snapshot()
+    # An interior correction can preserve the full set of timestamps.
+    runner.bars[2] = Bar(180, 100, 110, 90, 107, 4)
+    runner.overlays[2] = runner.overlays[2]._replace(real_c=107)
+    corrected = runner.chart(6, nonblocking=True)
+    assert corrected["bars"][2][4] == corrected["overlays"][2]["real_c"] == 107
+    assert before["bars"][2][4] == 103
+    runner.bars = type(runner.bars)(runner.bars, maxlen=6)
+    runner.overlays = type(runner.overlays)(runner.overlays, maxlen=6)
+    runner.publish_read_views()
+    runner.on_sub_bar(Bar(420, 100, 110, 90, 108, 5), 1, live=False)
+    page = runner.chart(6)
+    assert [b[0] for b in page["bars"]] == list(range(120, 421, 60))
+    assert [o["ts"] for o in page["overlays"]] == [b[0] for b in page["bars"]]
+    runner.restore_configuration_snapshot(saved)
+    assert runner.chart(6) == before
+    runner.bars.clear()
+    runner.overlays.clear()
+    empty = runner.chart(6)
+    assert empty["bars"] == empty["overlays"] == []
+
+
+def test_imported_rows_are_detached_even_in_native_windows():
+    runner = _native_history()
+    imported = {"ts": 360, "nested": [{"v": 1}]}
+    runner.overlays[-1] = imported
+    runner.publish_read_views()
+    imported["nested"][0]["v"] = 2
+    assert runner.chart(1)["overlays"][0]["nested"][0]["v"] == 2
+    runner.lock = threading.Lock()
+    with runner.lock:
+        busy = runner.chart(1, nonblocking=True)
+    assert busy["view_stale"] and busy["overlays"][0]["nested"][0]["v"] == 1
+
+
+def test_resolution_index_tracks_append_clear_corrections_and_foreign_tapes():
+    runner = _native_history()
+    rows = runner.subbars
+    bar = rows[0][0]
+
+    def resolutions():
+        return runner.chart_capability_view()["cached_source_resolutions_minutes"]
+
+    resolutions().append(99)
+    assert resolutions() == [1]
+    rows.append((bar, 5))
+    assert resolutions() == [1, 5]
+    rows[-1] = (bar, 15)
+    assert resolutions() == [1, 15]
+    rows.clear()
+    assert resolutions() == []
+    rows.append((bar, 20))
+    assert resolutions() == [20]
+    mutable = [bar, 2]
+    rows.append(mutable)
+    assert resolutions() == [2, 20]
+    mutable[1] = 4
+    assert resolutions() == [4, 20]
+    runner.subbars = [(bar, 10)]
+    assert resolutions() == [10]
+    runner.subbars[:] = [(bar, 30)]
+    assert resolutions() == [30]
+
+
+def test_partial_mutations_cannot_leave_an_old_publication_cached():
+    runner = _native_history()
+    old = runner.chart(6)
+    runner.bars.reverse()
+    assert runner.chart(6)["bars"] == old["bars"][::-1]
+    runner.bars.reverse()
+    runner.overlays.rotate(1)
+    assert runner.chart(6)["overlays"][0]["ts"] == 360
+
+    def partial():
+        yield Bar(420, 1, 2, 0, 1, 5)
+        raise ValueError("incomplete import")
+
+    runner.chart(1)
+    try:
+        runner.bars.extend(partial())
+    except ValueError as exc:
+        assert str(exc) == "incomplete import"
+    else:
+        raise AssertionError("broken iterable should fail")
+    assert runner.chart(1)["bars"][0][0] == 420

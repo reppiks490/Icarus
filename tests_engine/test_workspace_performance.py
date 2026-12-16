@@ -1,4 +1,5 @@
 import math
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -90,6 +91,7 @@ def test_bad_persisted_trade_fails_closed(journal, field, value):
     journal.con.commit()
     r = snapshot(journal, as_of_ts=NOW, capital=1000)
     assert not r['available']
+    assert r['calendar_day'] is None
     assert r['realized_pnl'] is None
     assert r['ratios']['sharpe'] is None
     accounting=journal.closed_paper_profit(as_of_ts=NOW)
@@ -187,3 +189,70 @@ def test_finite_negative_and_zero_futures_prices_are_preserved(journal):
     assert result['available'] is True
     assert result['trades'][0]['entry_price'] == -10
     assert result['realized_pnl'] == 10
+
+
+def _utc(stamp):
+    return int(datetime.fromisoformat(stamp).replace(tzinfo=timezone.utc).timestamp())
+
+
+def _record(journal, exit_ts, profit, *, live=True, run=1, piece=0):
+    journal.run_id = run
+    trade = SimpleNamespace(entry_id='A', direction=1, qty=1, entry_price=100,
+                            entry_ts=exit_ts-120, exit_price=101, exit_ts=exit_ts,
+                            exit_comment='paper', profit=profit)
+    journal.add_trade('NQ', trade, live, piece)
+
+
+@pytest.mark.parametrize('date,start,end', [
+    ('2026-03-08', '2026-03-08T06:00', '2026-03-09T05:00'),
+    ('2026-11-01', '2026-11-01T05:00', '2026-11-02T06:00'),
+    ('2026-12-16', '2026-12-16T06:00', '2026-12-17T06:00'),
+])
+def test_chicago_day_uses_exit_time_before_display_sampling(journal, date, start, end):
+    start, end = _utc(start), _utc(end)
+    _record(journal, start-1, 100)
+    _record(journal, start, 14)
+    _record(journal, start, -3, piece=1)
+    _record(journal, start+60, 999, live=False)
+    _record(journal, end-1, -2.25, run=2)
+    writes = journal.con.total_changes
+    report = snapshot(journal, as_of_ts=end-0.25, max_points=2, trade_limit=1)
+    assert journal.con.total_changes == writes
+    assert report['realized_pnl'] == 108.75
+    assert len(report['trades']) == 1 and report['display']['trades_truncated']
+    assert report['calendar_day'] == {
+        'date': date, 'timezone': 'America/Chicago', 'start_ts': start, 'end_ts': end,
+        'realized_pnl': 8.75, 'closed_pieces': 3, 'last_close_ts': end-1,
+    }
+    empty = snapshot(journal, as_of_ts=end)['calendar_day']
+    assert empty['start_ts'] == end
+    assert empty['closed_pieces'] == empty['realized_pnl'] == 0
+    assert empty['last_close_ts'] is None
+    _record(journal, end, 7)
+    assert snapshot(journal, as_of_ts=end)['calendar_day']['realized_pnl'] == 7
+
+
+def test_repeated_chicago_hour_counts_both_exits_and_preserves_observed_zero(journal):
+    first = _utc('2026-11-01T06:30')
+    second = _utc('2026-11-01T07:30')
+    _record(journal, first, 21)
+    _record(journal, second, -21)
+    day = snapshot(journal, as_of_ts=second)['calendar_day']
+    assert day['closed_pieces'] == 2 and day['realized_pnl'] == 0
+    assert day['last_close_ts'] == second
+    # A future record invalidates the whole report, including a partial day.
+    broken = snapshot(journal, as_of_ts=first)
+    assert not broken['available'] and broken['calendar_day'] is None
+
+
+def test_missing_chicago_zone_does_not_relabel_utc_or_hide_history(journal, monkeypatch):
+    from icarus_engine import workspace_performance as perf
+
+    def unavailable(key):
+        raise perf.ZoneInfoNotFoundError(key)
+
+    monkeypatch.setattr(perf, 'ZoneInfo', unavailable)
+    close(journal, 9, 99)
+    report = snapshot(journal, as_of_ts=NOW)
+    assert report['available'] and report['calendar_day'] is None
+    assert report['realized_pnl'] == report['daily_activity'][0]['realized_pnl'] == 9

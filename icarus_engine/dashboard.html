@@ -648,6 +648,18 @@ function repositoryAuditCard(a, compact=false) {
     `}
   </section>`;
 }
+function paperRecordTag(flag) {
+  if (flag === true || flag === 1) return '<span class="tag live">PAPER</span>';
+  if (flag === false || flag === 0) return '<span class="tag">REPLAY</span>';
+  return '<span class="tag">UNKNOWN</span>';
+}
+function paperViewStale(d, assets) {
+  return !!d.view_stale || assets.some(a => a.view_stale || a.rewarming);
+}
+function paperTotal(closed, open) {
+  return Number.isFinite(closed) && Number.isFinite(open) && Number.isFinite(closed + open)
+    ? closed + open : null;
+}
 function goliveCard(g) {
   if (!g) return `<section class="card c12" id="goliveCard"><h2>Go-live integrity</h2><div class="empty">loading…</div></section>`;
   const lvl = {block:'r', warn:'w', ok:'b', info:''};
@@ -658,7 +670,7 @@ function goliveCard(g) {
     <div class="tiles">
       <div class="tile"><div class="k">Tape</div><div class="v" style="font-size:15px">${esc(g.feed||'—')}</div></div>
       <div class="tile" title="Not a deposit"><div class="k">Warm-up (not money)</div><div class="v tnum">${sgn$(g.warmup_pnl)}</div></div>
-      <div class="tile"><div class="k">Live paper book</div><div class="v tnum">${sgn$((g.live_pnl||0)+(g.open_pnl||0))}</div></div>
+      <div class="tile"><div class="k">Paper book at report</div><div class="v tnum">${sgn$(paperTotal(g.live_pnl, g.open_pnl))}</div></div>
       <div class="tile"><div class="k">Broker armed</div><div class="v">${g.broker_armed?'YES':'NO'}</div></div>
     </div>
     <div class="small muted" style="margin-top:8px">${esc(g.identity||'')}</div>
@@ -735,23 +747,37 @@ function commandCenterHtml(c) {
   </section>`;
 }
 function overviewHtml(d, A, includeAssets=true) {
-  const sinceLive = (d.live_profit||0) + (d.open_profit||0), histNet = (d.net||0) - sinceLive;
+  const stale = paperViewStale(d, A);
+  const sinceLive = !A.length || stale ? null : paperTotal(d.live_profit, d.open_profit);
+  const histNet = sinceLive == null || !Number.isFinite(d.net) ? null : d.net - sinceLive;
+  const counted = A.length > 0 && A.every(a => Number.isSafeInteger(a.live_trades) && a.live_trades >= 0
+    && Number.isSafeInteger(a.trades_total) && a.trades_total >= a.live_trades);
+  const paperCount = counted ? A.reduce((s,a)=>s+a.live_trades,0) : null;
+  const replayCount = counted ? A.reduce((s,a)=>s+a.trades_total-a.live_trades,0) : null;
   return `
   ${goliveCard(window.ICARUS_GOLIVE)}
   ${repositoryAuditCard(window.ICARUS_AUDIT, true)}
   ${commandCenterHtml(window.ICARUS_COMMAND_CENTER)}
   ${d.all_warm ? '' : `<div class="callout"><div>⏳</div><div><b>Warming up</b>Each asset replays its history (deep native bars for the slow timeframes, then 5-minute and 1-minute sub-bars aggregated exactly like live data). Futures cards then wait for the CME open; crypto goes live immediately.</div></div>`}
-  <section class="card c3" id="heroCard"><h2>Portfolio · active engine epoch</h2>
-    <div class="hero"><div class="n tnum ${sinceLive>=0?'up':'dn'}">${sgn$(sinceLive)}</div><div class="pct tnum">${d.capital?`${(sinceLive/d.capital*100).toFixed(2)}% on ${fmt$(d.capital,0)} · closed live trades + open positions`:''}</div></div>
-    <div class="tiles"><div class="tile"><div class="k">Equity</div><div class="v tnum">${fmt$(d.equity,0)}</div></div><div class="tile"><div class="k">Open P&amp;L</div><div class="v tnum ${(d.open_profit||0)>=0?'pos':'neg'}">${sgn$(d.open_profit)}</div></div><div class="tile"><div class="k">Closed this epoch</div><div class="v tnum ${(d.live_profit||0)>=0?'pos':'neg'}">${sgn$(d.live_profit)}</div></div><div class="tile" title="P&amp;L of the historical trades replayed during warm-up (not live)"><div class="k">Warm-up replay</div><div class="v tnum ${histNet>=0?'pos':'neg'}">${sgn$(histNet)}</div></div><div class="tile"><div class="k">Positions</div><div class="v tnum">${d.positions}</div></div></div></section>
+  <section class="card c3" id="heroCard"><h2>Paper portfolio · active engine epoch</h2>
+    <div class="hero"><div class="n tnum ${sinceLive==null?'':sinceLive>=0?'up':'dn'}">${sgn$(sinceLive)}</div>
+      <div class="pct tnum">${stale?'Stale paper snapshot · waiting for fresh readings':sinceLive==null?'Paper P&amp;L incomplete':`
+        ${Number.isFinite(d.capital)&&d.capital>0?(sinceLive/d.capital*100).toFixed(2)+'% on '+fmt$(d.capital,0)+' · ':''}closed paper trades + open positions`}</div></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Paper equity</div><div class="v tnum">${fmt$(stale?null:d.equity,0)}</div></div>
+      <div class="tile"><div class="k">Open P&amp;L</div><div class="v tnum ${stale||!Number.isFinite(d.open_profit)?'':d.open_profit>=0?'pos':'neg'}">${sgn$(!stale&&Number.isFinite(d.open_profit)?d.open_profit:null)}</div></div>
+      <div class="tile"><div class="k">Closed this epoch</div><div class="v tnum ${stale||!Number.isFinite(d.live_profit)?'':d.live_profit>=0?'pos':'neg'}">${sgn$(!stale&&Number.isFinite(d.live_profit)?d.live_profit:null)}</div></div>
+      <div class="tile"><div class="k">Warm-up replay</div><div class="v tnum ${histNet==null?'':histNet>=0?'pos':'neg'}">${sgn$(histNet)}</div></div>
+      <div class="tile"><div class="k">Positions</div><div class="v tnum">${stale?'—':d.positions??'—'}</div></div>
+    </div></section>
   <section class="card c6"><h2>Equity · active engine epoch <span class="sub">${d.equity_series?.length?`${d.equity_series.length} samples · resets after every successful warm/re-warm · dashed = starting capital`:'collecting samples for the active configuration'}</span></h2><div id="eqChart"></div></section>
-  <section class="card c3" id="engineCard"><h2>Engine</h2><div class="tiles" style="margin-top:0"><div class="tile"><div class="k">Assets</div><div class="v tnum">${A.length}</div></div><div class="tile"><div class="k">Live trades</div><div class="v tnum">${A.reduce((s,a)=>s+(a.live_trades||0),0)}</div></div><div class="tile"><div class="k">Hist. pieces</div><div class="v tnum">${A.reduce((s,a)=>s+(a.trades_total||0),0)}</div></div><div class="tile"><div class="k">Uptime</div><div class="v tnum">${age(d.uptime_sec)}</div></div></div>
+  <section class="card c3" id="engineCard"><h2>Engine</h2><div class="tiles" style="margin-top:0"><div class="tile"><div class="k">Assets</div><div class="v tnum">${A.length}</div></div><div class="tile"><div class="k">Paper pieces</div><div class="v tnum">${stale?'—':paperCount??'—'}</div></div><div class="tile"><div class="k">Replay pieces</div><div class="v tnum">${stale?'—':replayCount??'—'}</div></div><div class="tile"><div class="k">Uptime</div><div class="v tnum">${age(d.uptime_sec)}</div></div></div>
     <div class="small muted" style="margin-top:8px">Preset <b>${esc(d.preset||'none')}</b> · NQ-point inputs scaled from NQ ${d.pts_ref&&d.pts_ref.price?px(d.pts_ref.price,0):'—'} · fills at real prices unless a card says otherwise · paper orders are local.</div></section>
   ${typeof possibilityQuickOverviewHtml==='function'?possibilityQuickOverviewHtml(A):''}
   ${includeAssets?`<div class="assets" id="assets">${A.map(assetCard).join('')}</div>`:''}
   <section class="card c7"><h2>Paper fills <span class="sub" id="fillsSub"></span></h2><div class="scroll"><table id="fills"><thead><tr><th>Time</th><th>Asset</th><th>Side</th><th>Qty</th><th>Price</th><th>Kind</th><th>Signal</th><th>P&amp;L</th><th>Pos</th></tr></thead><tbody></tbody></table></div></section>
   <section class="card c5"><h2>Engine log</h2><div class="log" id="log" style="max-height:300px"></div></section>
-  <section class="card c12"><h2>Closed trades <span class="sub">history (warm-up replay) and live, newest first</span></h2><div class="scroll" style="max-height:380px"><table id="trades"><thead><tr><th>Asset</th><th></th><th>Entry</th><th>Signal</th><th>Qty</th><th>Entry px</th><th>Exit</th><th>Exit px</th><th>Exit signal</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div></section>`;
+  <section class="card c12"><h2>Closed trades <span class="sub">warm-up replay and runtime paper, newest first</span></h2><div class="scroll" style="max-height:380px"><table id="trades"><thead><tr><th>Asset</th><th></th><th>Entry</th><th>Signal</th><th>Qty</th><th>Entry px</th><th>Exit</th><th>Exit px</th><th>Exit signal</th><th>P&amp;L</th></tr></thead><tbody></tbody></table></div></section>`;
 }
 function assetHead(a) {
   const st = a.state||{}; const tfs = (a.htf_tfs||[]).map(m => m>=10080?'W':m>=1440?'D':m>=60?(m/60)+'h':m+'m'); const dirs = st.htf_dirs||[];
@@ -772,7 +798,7 @@ function assetHead(a) {
     <div class="exec" style="margin-top:8px">${esc(st.exec||'')}${pending?` · pending: ${esc(pending)}`:''}${exits?` · resting: ${esc(exits)}`:''}</div>
     <div class="small muted" style="margin-top:10px">Browse the retained candle history in pages of up to 4,000 bars. Scroll horizontally for detail; each page shows its date range.</div><div id="chartPages" style="display:flex;gap:8px;align-items:center;margin:6px 0"><button class="sm" data-chart-page="older">← Older candles</button><span class="small muted" id="chartPageLabel"></span><button class="sm" data-chart-page="newer">Newer candles →</button></div><div id="dChart" style="margin-top:4px"></div>
     <div class="ladder"><span class="muted small">HTF</span>${tfs.map((t,i)=>`<span class="chip ${dirs[i]===-1?'b':dirs[i]===1?'r':''}">${t} ${dirs[i]===-1?'▲':dirs[i]===1?'▼':'·'}</span>`).join('')}<span class="muted small" style="margin-left:8px">LTF</span>${(st.ltf||[]).map((l,i)=>`<span class="chip ${l[0]===-1?'b':l[0]===1?'r':''}">${i?'5m':'2m'} ${l[0]===-1?'▲':l[0]===1?'▼':'·'} ${l[1]!=null?l[1]+'b':''} r${l[2]!=null?(l[2]*100).toFixed(0):'—'}</span>`).join('')} <span class="chip">MTF ${st.htf_bull}▲ ${st.htf_bear}▼</span>
-      <span style="margin-left:auto" class="small"><span class="muted">net</span> <b class="${(a.netprofit||0)>=0?'pos':'neg'} tnum">${sgn$(a.netprofit)}</b> <span class="muted">· ${a.trades_total} closed pieces · ${a.trades_total?Math.round(a.wins_total/a.trades_total*100):0}% pieces won · live ${sgn$(a.live_profit)} · open ${sgn$(a.open_profit)}</span></span></div>
+      <span style="margin-left:auto" class="small"><span class="muted">net</span> <b class="${(a.netprofit||0)>=0?'pos':'neg'} tnum">${sgn$(a.netprofit)}</b> <span class="muted">· ${a.trades_total} closed pieces · ${a.trades_total?Math.round(a.wins_total/a.trades_total*100):0}% pieces won · paper ${sgn$(a.live_profit)} · open ${sgn$(a.open_profit)}</span></span></div>
     <div class="votes" style="margin-top:10px">${(st.votes||[]).map(v => `<div class="vote ${v.l&&v.s?'ls':v.l?'l':v.s?'s':''}">${v.name}<br><span class="muted">${v.w}</span></div>`).join('')}</div>
     <div class="hud">${tiles.map(([k,v])=>`<div class="tile"><div class="k">${k}</div><div class="v tnum">${esc(v??'—')}</div></div>`).join('')}</div>
     <div class="hud" style="margin-top:8px"><div class="tile"><div class="k">Rolling performance guard</div><div class="v">${esc(guard.status||'INSUFFICIENT_SAMPLE')} · last ${guard.window_lots||30} settled paper lots · watch &lt;85% · pause &lt;75%</div></div>${guardRows||'<div class="tile"><div class="k">Regime scorecards</div><div class="v">Collecting settled live paper lots; minimum 12 per regime.</div></div>'}</div>
@@ -1364,8 +1390,11 @@ function render(d) {
   const set = (n, cls) => { $(`.node[data-n="${n}"]`).className = 'node ' + cls; };
   set('feed', anyErr ? 'bad' : feedAge < 60 ? 'on' : feedAge < 300 ? 'warn' : 'bad'); set('bars', A.some(a=>a.bar_index>=0) ? 'on' : 'warn'); set('strat', d.all_warm ? (d.paused?'warn':'on') : 'warn');
   set('paper', A.some(a => a.trades_total > 0 || a.position) ? 'on' : '');
-  $('#phase').textContent = d.all_warm ? 'LIVE' : `WARMING ${A.filter(a=>a.warm).length}/${A.length}`; $('#phase').className = 'badge ' + (d.all_warm?'armed':'warm');
-  $('#armed').textContent = d.paused ? 'PAUSED · entries off' : 'ARMED'; $('#armed').className = 'badge ' + (d.paused?'paused':'armed');
+  const stalePaper = paperViewStale(d, A);
+  $('#phase').textContent = stalePaper ? 'PAPER STALE' : d.all_warm ? 'PAPER WARM' : `WARMING ${A.filter(a=>a.warm).length}/${A.length}`;
+  $('#phase').className = 'badge ' + (stalePaper?'paused':d.all_warm?'armed':'warm');
+  $('#armed').textContent = stalePaper || typeof d.paused !== 'boolean' ? 'PAPER UNKNOWN' : d.paused ? 'PAPER PAUSED' : 'PAPER ENTRIES ON';
+  $('#armed').className = 'badge ' + (!stalePaper && d.paused===false?'armed':'paused');
   $('#meta').textContent = `${A.length} assets · preset ${d.preset||'none'}`;
   const rh = $('#repoHealth'), ra = window.ICARUS_AUDIT;
   if (rh) {
@@ -1397,7 +1426,7 @@ function render(d) {
     A.forEach(a => { const el = $(`#ch-${a.symbol}`); if (el&&!el.hasChildNodes()) { const c = charts[a.symbol+80]; if (c) candles(el, c, {height:170}); } });
     const rows = []; A.forEach(a => (tradesCache[a.symbol]||[]).forEach(t => rows.push({...t, symbol:a.symbol}))); rows.sort((x,y)=>y.exit_ts-x.exit_ts);
     const tradeWarnings = A.filter(a => tradeErrors[a.symbol]).map(a => `<tr><td colspan="10" class="empty neg"><b>${esc(a.symbol)}</b> trade history unavailable: ${esc(tradeErrors[a.symbol])}</td></tr>`).join('');
-    const tradeRows = rows.slice(0,80).map(t => `<tr><td><b>${t.symbol}</b></td><td><span class="tag ${t.live?'live':''}">${t.live?'LIVE':'hist'}</span></td><td class="tnum">${dtz(t.entry_ts)}</td><td>${esc(t.id)}</td><td class="tnum">${t.qty}</td><td class="tnum">${px(t.entry)}</td><td class="tnum">${dtz(t.exit_ts)}</td><td class="tnum">${px(t.exit)}</td><td>${esc(t.comment)}</td><td class="tnum ${t.profit>=0?'pos':'neg'}">${sgn$(t.profit)}</td></tr>`).join('');
+    const tradeRows = rows.slice(0,80).map(t => `<tr><td><b>${t.symbol}</b></td><td>${paperRecordTag(t.live)}</td><td class="tnum">${dtz(t.entry_ts)}</td><td>${esc(t.id)}</td><td class="tnum">${t.qty}</td><td class="tnum">${px(t.entry)}</td><td class="tnum">${dtz(t.exit_ts)}</td><td class="tnum">${px(t.exit)}</td><td>${esc(t.comment)}</td><td class="tnum ${t.profit>=0?'pos':'neg'}">${sgn$(t.profit)}</td></tr>`).join('');
     $('#trades tbody').innerHTML = tradeWarnings + (tradeRows || (!tradeWarnings ? '<tr><td colspan=10 class="empty">no closed trades yet</td></tr>' : ''));
     $('#log').innerHTML = (d.log||[]).slice().reverse().map(l => `<div class="${l.level}">${tms(l.ts)} ${l.level.padEnd(5)} ${esc(l.msg)}</div>`).join('');
     refreshFills();
@@ -1408,10 +1437,10 @@ function render(d) {
     const off=chartOffsets[viewAsset.symbol]||0, c = charts[viewAsset.symbol+'4000:'+off]; if (c) { candles($('#dChart'), c, {height:360, compact:false}); const h=c.history||{}, start=Math.max(0,(h.available||0)-(h.offset||0)-(h.page_size||4000)+1), end=(h.available||0)-(h.offset||0); $('#chartPageLabel').textContent=`Bars ${h.available?`${start.toLocaleString()}–${end.toLocaleString()} of ${h.available.toLocaleString()}`:'—'}`; $('[data-chart-page="older"]').disabled=!h.has_older; $('[data-chart-page="newer"]').disabled=!h.has_newer; } else loadChart(viewAsset.symbol, 4000, $('#dChart'), {height:360, compact:false}, off);
     const tr = (tradesCache[viewAsset.symbol]||[]).slice().reverse();
     const detailTradeWarning = tradeErrors[viewAsset.symbol] ? `<tr><td colspan="9" class="empty neg">trade history unavailable: ${esc(tradeErrors[viewAsset.symbol])}</td></tr>` : '';
-    const detailTradeRows = tr.map(t => `<tr><td><span class="tag ${t.live?'live':''}">${t.live?'LIVE':'hist'}</span></td><td class="tnum">${dtz(t.entry_ts)}</td><td>${esc(t.id)}</td><td class="tnum">${t.qty}</td><td class="tnum">${px(t.entry)}</td><td class="tnum">${dtz(t.exit_ts)}</td><td class="tnum">${px(t.exit)}</td><td>${esc(t.comment)}</td><td class="tnum ${t.profit>=0?'pos':'neg'}">${sgn$(t.profit)}</td></tr>`).join('');
+    const detailTradeRows = tr.map(t => `<tr><td>${paperRecordTag(t.live)}</td><td class="tnum">${dtz(t.entry_ts)}</td><td>${esc(t.id)}</td><td class="tnum">${t.qty}</td><td class="tnum">${px(t.entry)}</td><td class="tnum">${dtz(t.exit_ts)}</td><td class="tnum">${px(t.exit)}</td><td>${esc(t.comment)}</td><td class="tnum ${t.profit>=0?'pos':'neg'}">${sgn$(t.profit)}</td></tr>`).join('');
     $('#dTrades tbody').innerHTML = detailTradeWarning + (detailTradeRows || (!detailTradeWarning ? '<tr><td colspan=9 class="empty">no closed trades yet</td></tr>' : ''));
     const fl = ((c&&c.fills)||[]).slice().reverse();
-    $('#dFills tbody').innerHTML = fl.map(f => `<tr><td class="tnum">${dtz(f.ts)}</td><td class="side ${f.side}">${f.side}</td><td class="tnum">${f.qty}</td><td class="tnum">${px(f.price)}</td><td>${esc(f.comment)} <span class="tag ${f.live?'live':''}">${f.live?'LIVE':'hist'}</span></td><td class="tnum ${f.profit==null?'':f.profit>=0?'pos':'neg'}">${f.profit!=null?sgn$(f.profit):''}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no fills in the chart window</td></tr>';
+    $('#dFills tbody').innerHTML = fl.map(f => `<tr><td class="tnum">${dtz(f.ts)}</td><td class="side ${f.side}">${f.side}</td><td class="tnum">${f.qty}</td><td class="tnum">${px(f.price)}</td><td>${esc(f.comment)} ${paperRecordTag(f.live)}</td><td class="tnum ${f.profit==null?'':f.profit>=0?'pos':'neg'}">${f.profit!=null?sgn$(f.profit):''}</td></tr>`).join('') || '<tr><td colspan=6 class="empty">no fills in the chart window</td></tr>';
     if (typeof wirePossibilityQuickAsset === 'function' && rebuild) wirePossibilityQuickAsset(viewAsset.symbol);
     else if (typeof loadPossibilityQuickAsset === 'function') loadPossibilityQuickAsset(viewAsset.symbol, false);
   } else if (view === 'command-centers') { if (rebuild) { $('#view').innerHTML = paperWorkspacesHtml(); loadPaperWorkspaces(); } }
@@ -1466,11 +1495,12 @@ async function refreshFills() {
   for (const a of A) { const c = charts[a.symbol+80]; if (c && c.fills) c.fills.forEach(f => all.push({...f, symbol:a.symbol})); }
   all.sort((x,y)=>y.ts-x.ts);
   $('#fills tbody').innerHTML = all.slice(0,60).map(f => { const k = f.symbol+f.ts+f.id+f.side+f.price; const nw = !first && !seenFills.has(k); seenFills.add(k);
-    return `<tr class="${nw?'new':''}"><td class="tnum">${dtz(f.ts)}</td><td><b>${f.symbol}</b> <span class="tag ${f.live?'live':''}">${f.live?'LIVE':'hist'}</span></td><td class="side ${f.side}">${f.side}</td><td class="tnum">${f.qty}</td><td class="tnum">${px(f.price)}</td><td>${f.kind}</td><td>${esc(f.comment)}</td><td class="tnum ${f.profit==null?'':f.profit>=0?'pos':'neg'}">${f.profit!=null?sgn$(f.profit):''}</td><td class="tnum">${f.pos>0?'+':''}${f.pos}</td></tr>`; }).join('') || '<tr><td colspan=9 class="empty">no paper fills yet</td></tr>';
+    return `<tr class="${nw?'new':''}"><td class="tnum">${dtz(f.ts)}</td><td><b>${f.symbol}</b> ${paperRecordTag(f.live)}</td><td class="side ${f.side}">${f.side}</td><td class="tnum">${f.qty}</td><td class="tnum">${px(f.price)}</td><td>${f.kind}</td><td>${esc(f.comment)}</td><td class="tnum ${f.profit==null?'':f.profit>=0?'pos':'neg'}">${f.profit!=null?sgn$(f.profit):''}</td><td class="tnum">${f.pos>0?'+':''}${f.pos}</td></tr>`; }).join('') || '<tr><td colspan=9 class="empty">no paper fills yet</td></tr>';
   const fs = $('#fillsSub'); if (fs) fs.textContent = all.length ? `${all.length} in the chart windows` : '';
 }
 function expireCoreObservations(reason='Current runtime observations unavailable') {
   last=null;charts={};tradesCache={};tradeErrors={};lastStatusAt=0;
+  invalidateDashboardReads();
   for(const [key,value] of chartLoadSeq) chartLoadSeq.set(key,value+1);
   for(const [key,value] of tradeLoadSeq) tradeLoadSeq.set(key,value+1);
   $('#beat').className='dot dead';$('#armed').textContent='UNAVAILABLE';$('#armed').className='badge paused';
@@ -1507,6 +1537,7 @@ async function refresh() {
     if (!d || !Array.isArray(d.assets)) throw new Error(d?.detail||'Invalid selected runtime status');
     lastStatusAt=Date.now();
     render(d);
+    if (readEpoch && !window.ICARUS_AGENT) void refreshAgent();
   } catch (e) {
     if(sequence===statusLoadSeq)expireCoreObservations('Selected runtime unavailable: '+(e.message||String(e)));
   } finally { statusRefreshes--; }
@@ -1518,18 +1549,41 @@ async function pollStatus() {
   try { await refresh(); }
   finally { statusPollBusy = false; }
 }
+// Slow observational endpoints may outlive a timer tick. Share the complete
+// read (including the body) without serializing status, chart or control traffic.
+const dashboardReads = new Map();
+let readEpoch = 0;
+let tradeSweepInFlight = null;
+function invalidateDashboardReads() {
+  readEpoch++;
+  dashboardReads.clear();
+  tradeSweepInFlight = null;
+  window.ICARUS_GOLIVE = window.ICARUS_COMMAND_CENTER = window.ICARUS_AUDIT = window.ICARUS_AGENT = null;
+}
+function shareDashboardRead(key, read) {
+  if (selectedWorkspacePoweredOff() || (key !== 'agent' && document.hidden)) return Promise.resolve();
+  if (dashboardReads.has(key)) return dashboardReads.get(key);
+  const epoch = readEpoch;
+  const current = () => epoch === readEpoch && !selectedWorkspacePoweredOff();
+  const pending = Promise.resolve().then(() => current() ? read(current) : undefined)
+    .finally(() => { if (dashboardReads.get(key) === pending) dashboardReads.delete(key); });
+  dashboardReads.set(key, pending);
+  return pending;
+}
 async function refreshCombinedPaperPnl() {
   if (selectedWorkspacePoweredOff()) return;
   await loadPaperWorkspaces();
 }
-async function refreshGolive() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshGolive() { return shareDashboardRead('golive', readGolive); }
+async function readGolive(current) {
   try {
     const response = await IcarusClient.request('/api/golive', {cache:'no-store'});
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.detail||data.error||('HTTP '+response.status));
+    if (!current()) return;
     window.ICARUS_GOLIVE = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_GOLIVE = {
       verdict:'UNAVAILABLE',
       headline:'Go-live integrity unavailable: '+(e?.message||String(e)),
@@ -1546,14 +1600,16 @@ async function refreshGolive() {
     window.IcarusWorldImmersion?.refresh();
   }
 }
-async function refreshAgent() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshAgent() { return shareDashboardRead('agent', readAgent); }
+async function readAgent(current) {
   try {
     const response = await IcarusClient.request('/api/agent', {cache:'no-store'});
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.detail||data.error||('HTTP '+response.status));
+    if (!current()) return;
     window.ICARUS_AGENT = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_AGENT = {
       note:'Field Agent unavailable: '+(e?.message||String(e)),
       broker_armed:false,
@@ -1572,25 +1628,30 @@ async function refreshAgent() {
     window.IcarusWorldImmersion?.refresh();
   }
 }
-async function refreshAudit() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshAudit() { return shareDashboardRead('audit', readAudit); }
+async function readAudit(current) {
   try {
     const r = await IcarusClient.request('/api/system/audit', {cache:'no-store'});
     if (!r.ok) throw new Error('audit '+r.status);
-    window.ICARUS_AUDIT = await r.json();
+    const data = await r.json();
+    if (!current()) return;
+    window.ICARUS_AUDIT = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_AUDIT = {status:'unknown', repository:'reppiks490/Icarus', note:'Local repository audit unavailable'};
   }
   if (last) render(last);
 }
-async function refreshCommandCenter() {
-  if (selectedWorkspacePoweredOff()) return;
+function refreshCommandCenter() { return shareDashboardRead('command-center', readCommandCenter); }
+async function readCommandCenter(current) {
   try {
     const r = await IcarusClient.request('/api/overview/command-center', {cache:'no-store'});
     const data = await r.json().catch(()=>({}));
     if (!r.ok) throw new Error(data.detail||data.error||('HTTP '+r.status));
+    if (!current()) return;
     window.ICARUS_COMMAND_CENTER = data;
   } catch (e) {
+    if (!current()) return;
     window.ICARUS_COMMAND_CENTER = {
       generated_at:new Date().toISOString(),
       gauges:[],
@@ -1609,7 +1670,7 @@ async function refreshCommandCenter() {
 }
 let chartRefreshInFlight=null;
 async function refreshCharts() {
-  if (selectedWorkspacePoweredOff()) return;
+  if (document.hidden || selectedWorkspacePoweredOff()) return;
   if (!last) return;
   if(chartRefreshInFlight)return chartRefreshInFlight;
   chartRefreshInFlight=(async()=>{
@@ -1622,7 +1683,7 @@ async function refreshCharts() {
       let nextIndex=0;
       await Promise.all(Array.from({length:Math.min(workers,assets.length)},async()=>{
         while(nextIndex<assets.length) {
-          if(selectedWorkspacePoweredOff()||view!=='overview'||!last)return;
+          if(document.hidden||selectedWorkspacePoweredOff()||view!=='overview'||!last)return;
           const asset=assets[nextIndex++];
           await loadChart(asset.symbol,80,$(`#ch-${asset.symbol}`),{height:170});
         }
@@ -1635,20 +1696,33 @@ async function refreshCharts() {
   finally{chartRefreshInFlight=null;}
 }
 async function refreshTrades(only) {
-  if (selectedWorkspacePoweredOff()) return;
-  if (!last) return;
+  if (selectedWorkspacePoweredOff() || !last) return;
+  // A selected detail can request more history without waiting for the roster.
+  if (only) return readTrades(only, readEpoch);
+  if (document.hidden) return;
+  if (tradeSweepInFlight) return tradeSweepInFlight;
+  const pending = readTrades(null, readEpoch);
+  tradeSweepInFlight = pending;
+  try { await pending; }
+  finally { if (tradeSweepInFlight === pending) tradeSweepInFlight = null; }
+}
+async function readTrades(only, epoch) {
   for (const a of (last.assets||[])) {
+    if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+    if (!only && document.hidden) return;
     if (only && a.symbol !== only) continue;
     const sequence=(tradeLoadSeq.get(a.symbol)||0)+1;tradeLoadSeq.set(a.symbol,sequence);
     try {
       const limit = (only === a.symbol || view === `asset:${a.symbol}`) ? 2000 : 80;
       const data=await IcarusClient.read('trades',{asset:a.symbol,limit,channel:'core-trades:'+a.symbol});
-      if(tradeLoadSeq.get(a.symbol)!==sequence)return;
+      if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+      if (tradeLoadSeq.get(a.symbol) !== sequence) continue;
       if (!Array.isArray(data)) throw new Error('invalid trade-history response');
       tradesCache[a.symbol] = data;
       delete tradeErrors[a.symbol];
     } catch(e) {
-      if(tradeLoadSeq.get(a.symbol)!==sequence)return;
+      if (epoch !== readEpoch || !last || selectedWorkspacePoweredOff()) return;
+      if (tradeLoadSeq.get(a.symbol) !== sequence) continue;
       delete tradesCache[a.symbol];
       tradeErrors[a.symbol] = e?.message||String(e);
     }
@@ -1695,8 +1769,15 @@ const dashboardReady = (async () => {
   }
   await refreshUiCatalogs();
   await refreshCombinedPaperPnl();
-  await refreshAudit(); await refreshCommandCenter(); await refresh(); await refreshGolive(); await refreshAgent(); await refreshCharts(); await refreshTrades(); if (last) render(last);
+  await refresh(); await refreshAudit(); await refreshCommandCenter(); await refreshGolive(); await refreshAgent(); await refreshCharts(); await refreshTrades(); if (last) render(last);
 })();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || selectedWorkspacePoweredOff()) return;
+  if (last && Date.now() - lastStatusAt > 10000) expireCoreObservations('Waiting for fresh selected runtime');
+  // Resume optional traffic at its normal cadence instead of starting all
+  // auxiliary reads at once when switching between open workspaces.
+  if (!last || Date.now() - lastStatusAt > 3000) void pollStatus();
+});
 setInterval(pollStatus, 3000); setInterval(refreshGolive, 8000); setInterval(refreshCharts, 8000); setInterval(refreshAudit, 20000); setInterval(refreshCommandCenter, 20000); setInterval(()=>refreshTrades(), 20000);
 setInterval(refreshCombinedPaperPnl, 10000);
 setInterval(()=>{ if (!CATALOG_READY.presets || !CATALOG_READY.commands || !CATALOG_READY.registry) refreshUiCatalogs(); }, 10000);
