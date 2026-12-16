@@ -977,3 +977,97 @@ def test_cinema_rebinds_physical_pointer_after_dom_replacement():
             page.wait_for_function("!document.querySelector('#card').classList.contains('world-lit')", timeout=2000)
         finally:
             browser.close()
+
+
+def _wait_for_held_reads(page, held, count):
+    for _ in range(100):
+        if len(held) >= count:
+            break
+        page.wait_for_timeout(20)
+    assert len(held) == count
+
+
+def test_trade_sweep_survives_newer_detail_and_shares_repeated_ticks(workspace_http):
+    with common_page(workspace_http, 'main', pause_periodic=True) as (page, base):
+        _full_main(page, ['NQ', 'ES', 'GC'])
+        held = []
+        calls = []
+
+        def handle(route):
+            symbol = urlparse(route.request.url).path.split('/')[-1]
+            calls.append(symbol)
+            if len(calls) == 1:
+                held.append(route)
+                return
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps([{'id': 'fresh-' + symbol}]))
+
+        page.route(base + '/api/trades/**', handle)
+        page.evaluate("""() => {
+            window.sweeps = Promise.all([refreshTrades(), refreshTrades(), refreshTrades()]);
+        }""")
+        _wait_for_held_reads(page, held, 1)
+        assert calls == ['NQ'], calls
+        page.evaluate("async()=>{await refreshTrades('NQ')}")
+        held[0].fulfill(status=200, content_type='application/json', body='[{"id":"old"}]')
+        page.evaluate("async()=>{await sweeps}")
+        assert calls == ['NQ', 'NQ', 'ES', 'GC']
+        assert page.evaluate("['NQ','ES','GC'].map(symbol=>tradesCache[symbol][0].id)") == [
+            'fresh-NQ', 'fresh-ES', 'fresh-GC']
+        assert not page.icarus_errors
+
+
+def test_supplemental_reads_share_work_and_discard_expired_responses(workspace_http):
+    with common_page(workspace_http, 'main', pause_periodic=True) as (page, base):
+        held = []
+
+        def hold(route):
+            held.append(route)
+
+        page.route(base + '/api/overview/command-center', hold)
+        page.evaluate("""() => {
+            window.previousRead=Promise.all([refreshCommandCenter(),refreshCommandCenter()]);
+            window.freshStatus=false;
+            refresh().then(()=>{freshStatus=!!last});
+        }""")
+        page.wait_for_function('()=>freshStatus')
+        _wait_for_held_reads(page, held, 1)
+        page.evaluate("""() => {
+            expireCoreObservations('fixture expiry');
+            window.nextRead=refreshCommandCenter();
+        }""")
+        _wait_for_held_reads(page, held, 2)
+        held[1].fulfill(status=200, content_type='application/json', body='{"test_id":"current"}')
+        page.evaluate('async()=>{await nextRead}')
+        held[0].fulfill(status=200, content_type='application/json', body='{"test_id":"expired"}')
+        page.evaluate('async()=>{await previousRead}')
+        assert page.evaluate('window.ICARUS_COMMAND_CENTER.test_id') == 'current'
+        page.unroute(base + '/api/overview/command-center', hold)
+        page.route(base + '/api/overview/command-center',
+                   lambda route: route.fulfill(status=503, content_type='application/json', body='{}'))
+        page.evaluate('async()=>{await refreshCommandCenter()}')
+        assert page.evaluate('window.ICARUS_COMMAND_CENTER.authority.execution_authorized') is False
+        assert not page.icarus_errors
+
+def test_background_tab_skips_optional_reads_without_disabling_status(workspace_http):
+    with common_page(workspace_http, 'main', pause_periodic=True) as (page, base):
+        calls = []
+
+        def observe(route):
+            calls.append(urlparse(route.request.url).path)
+            route.continue_()
+
+        page.route(base + '/**', observe)
+        page.evaluate("""async()=> {
+            Object.defineProperty(document,'hidden',{value:true, configurable:true});
+            try {
+                await Promise.all([refreshAudit(), refreshCommandCenter(), refreshGolive(),
+                                   refreshCharts(), refreshTrades(), refresh()]);
+            } finally { delete document.hidden; }
+        }""")
+        assert '/status/public' in calls
+        assert not any(path.startswith(('/api/chart/', '/api/trades/', '/api/golive',
+                                        '/api/overview/command-center', '/api/system/audit')) for path in calls)
+        page.evaluate('async()=>{await refreshCommandCenter()}')
+        assert calls.count('/api/overview/command-center') == 1
+        assert not page.icarus_errors
