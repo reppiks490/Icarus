@@ -1,0 +1,41 @@
+{
+  "schema_version": "icarus-mcp-event-v1",
+  "event_id": "alpha-quiver-bearer-auth-repair-20261223",
+  "at_utc": "2026-12-23T13:18:58Z",
+  "category": "REPAIR",
+  "source": "CHATGPT",
+  "status": "VERIFIED_OFFLINE",
+  "severity": "MEDIUM",
+  "summary": "Use the official Quiver Quantitative Bearer authorization scheme for read-only requests, retaining header-only credential placement. Live credential availability and account entitlement remain unverified.",
+  "surface": [
+    "Provider collection",
+    "Research context provenance"
+  ],
+  "paths": [
+    "tools/provider_exhaustive_collection.py",
+    "tests/test_provider_exhaustive_collection.py"
+  ],
+  "evidence": [
+    {
+      "classification": "FACT",
+      "repository": "reppiks490/Icarus",
+      "base_head": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+      "base_source_blob": "da27766b78331714cf3bed0be5430d3a3d372a2c",
+      "candidate_source_blob": "935beccd04f6ba1080f6961c30b3a41fc00f2f66",
+      "candidate_tests_blob": "74a5b18d0e344ad87311238606438f327b7d3e5b",
+      "primary_reference": "https://www.quiverquant.com/api-setup/",
+      "red_regression": "Mock transport observed Token rather than documented Bearer scheme.",
+      "candidate_fixture_results": {
+        "passed": 65,
+        "failed": 0,
+        "subtests_passed": 20
+      },
+      "verification_scope": "Synthetic workflow fixture suite; no live provider requests, credential access, paid calls or production deployment.",
+      "live_provider_recovery_verified": false
+    }
+  ],
+  "execution_authorized": false,
+  "production_decision_authorized": false,
+  "training_performed": false,
+  "raw_payloads_public": false
+}
