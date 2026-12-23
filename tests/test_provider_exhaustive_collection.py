@@ -250,3 +250,19 @@ def test_content_beyond_depth_bound_is_unverified(tmp_path):
     result=p.cycle(tmp_path,[operation()],{'TWELVE_DATA_API_KEY':'fixture'},run_id='nested-depth',
                    request_budget=1,fetch=lambda *args:{'data':[value]})
     assert result['providers']['twelve']['verified_operations']==[]
+def test_quiver_documented_bearer_authentication(monkeypatch):
+    captured = {}
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, limit): return b'[]'
+    class Opener:
+        def open(self, request, timeout):
+            captured['url'] = request.full_url
+            captured['headers'] = {k.lower(): v for k, v in request.header_items()}
+            return Response()
+    monkeypatch.setattr(p.urllib.request, 'build_opener', lambda *args: Opener())
+    assert p.request('quiver', '/beta/bulk/congress/politicians', {}, 'fixture-quiver') == []
+    assert captured['headers']['authorization'] == 'Bearer fixture-quiver'
+    assert captured['url'].startswith('https://api.quiverquant.com/beta/bulk/congress/politicians')
+    assert 'fixture-quiver' not in captured['url']
