@@ -1,0 +1,177 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_nyse_amex"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities",
+    "target": "net_long_short_return"
+  },
+  "falsifiers": [
+    "Statistical: post-1995 protected holdout early-stage cell spread is insignificant after plain momentum, size and value/glamour controls.",
+    "Cost/regime: trading low-turnover winners and shorting high-turnover losers costs more than gross alpha, or modern market structure breaks turnover-as-attention."
+  ],
+  "hypothesis": "Turnover proxies investor attention and position in an expectations cycle: neglected low-turnover winners are early in their trend and keep rising for years, while heavily traded losers keep falling; the opposite late-stage combination reverses.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "multi-horizon menu was unchosen DOF; 12m pinned primary",
+        "status": "counted_variants_not_registered_separately",
+        "variant": "6_24_36_month_holds"
+      }
+    ],
+    "data_tier": "licensed",
+    "direction": "long_low_turnover_winners_short_high_turnover_losers",
+    "entry": "Independent double sort on prior 6-month return deciles and average daily turnover terciles (shares traded/shares outstanding); long top-return/lowest-turnover cell, short bottom-return/highest-turnover cell, equal-weighted, one-week formation lag.",
+    "entry_rule_type": "return_decile_x_turnover_tercile_double_sort",
+    "executability_status": "needs_operator:two_dimensional_double_sort",
+    "exit": "Overlapping monthly cohorts; exit each cohort after the pinned 12-month holding period.",
+    "exit_rule_type": "overlapping_cohort_multiyear_exit",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "stock_returns",
+      "share_volume",
+      "shares_outstanding",
+      "market_capitalization"
+    ],
+    "key_parameters_bucketed": {
+      "cells": "R10V1_long_R1V3_short",
+      "formation": "6_month",
+      "holding": "12_months",
+      "signal": "past_return_x_turnover_cell"
+    },
+    "market": "us_equities_nyse_amex",
+    "operator_requirements": [
+      "two_dimensional_double_sort",
+      "two_dimensional_independent_double_sort",
+      "overlapping_cohort_weighting"
+    ],
+    "parameters": {
+      "formation_months": 6,
+      "holding_months": 12,
+      "lag_days": 5,
+      "return_deciles": 10,
+      "turnover_terciles": 3,
+      "weighting": "equal"
+    },
+    "risk": "Evidence ends 1995; turnover meaning shifted with decimalization/HFT/ETFs; equal-weighted extreme cells load small/illiquid/hard-to-borrow names.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_3_6",
+      "holding": "monthly_12_plus",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_formation_multiyear_hold"
+  },
+  "metadata": {
+    "author": "Charles M. C. Lee and Bhaskaran Swaminathan",
+    "publication_year": 2000,
+    "publisher": "Journal of Finance 55(5), 2017-2069; 1998 author draft",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high_crsp_type_data",
+      "tier": "primary"
+    },
+    "source_title": "Price Momentum and Trading Volume",
+    "source_url": "https://financialfactory.com/wp-content/uploads/2013/10/pricemomentumandtradingvolume.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "stock_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed volume/shares for turnover",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "volume_and_shares_outstanding"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Early-stage volume momentum: long low-turnover past winners, short high-turnover past losers, multi-year continuation"
+}

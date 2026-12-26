@@ -1,0 +1,201 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equity_industries"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equity_industries",
+    "target": "leading_minus_lagging_industry_portfolio_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the leading-minus-lagging industry spread is at or below zero or is fully explained by factor exposures with no residual significance.",
+    "Cost/regime: constituent turnover, spread, and borrow costs erase the spread, or industry leadership reverses abruptly in sector-rotation regimes causing repeated cohort losses."
+  ],
+  "hypothesis": "Industry portfolios that performed best over the prior six months tend to keep outperforming the worst-performing industries over the next six months, and this industry component accounts for much of individual-stock momentum. Rotating into a small set of leading industries and shorting lagging industries should therefore capture a sector-level continuation premium with far fewer positions than a stock-level sort.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short",
+    "entry": "Group eligible U.S. stocks into about 20 value-weighted industries by standard industry codes, rank industries by trailing six-month return, go long the top three industries equally and short the bottom three equally.",
+    "entry_rule_type": "industry_trailing_return_rank",
+    "executability_status": "needs_operator:group_aggregation_and_rank",
+    "exit": "Hold each monthly cohort for six months with overlapping cohorts; close at expiry and replace with the newly ranked industry cohort.",
+    "exit_rule_type": "fixed_holding_period_expiry_with_overlapping_cohorts",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "stock_returns_and_market_caps",
+      "point_in_time_industry_classification",
+      "industry_portfolio_returns"
+    ],
+    "key_parameters_bucketed": {
+      "formation_window": "6_months",
+      "holding_window": "6_months",
+      "selection_breadth": "top3_bottom3_of_20_industries",
+      "unit": "industry_portfolio",
+      "weighting": "value_weighted_within_industry_equal_across_industries"
+    },
+    "market": "us_equity_industries",
+    "operator_requirements": [
+      "group_aggregation_and_rank",
+      "group_value_weighted_aggregation",
+      "cross_sectional_rank_top_bottom_k",
+      "overlapping_cohort_weighting"
+    ],
+    "parameters": {
+      "formation_months": 6,
+      "holding_months": 6,
+      "industry_count": 20,
+      "long_industries": 3,
+      "rebalance_interval_months": 1,
+      "short_industries": 3
+    },
+    "risk": "Cap industry concentration, use point-in-time classifications to avoid look-ahead, and charge turnover and borrow costs at the constituent level.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_3_6",
+      "holding": "monthly_3_6",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "value"
+    },
+    "timeframe": "monthly_formation"
+  },
+  "metadata": {
+    "author": "Tobias J. Moskowitz and Mark Grinblatt",
+    "publication_year": 1999,
+    "publisher": "The Journal of Finance",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Do Industries Explain Momentum?",
+    "source_url": "https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/DoIndustriesExplainMomentum.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "adjusted_equity_prices"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT caps",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "market_capitalizations"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; not in hand",
+          "coverage": "US equities, classification as of formation",
+          "dataset": "CRSP/Compustat SIC history (WRDS)",
+          "fields": "permno, date, SIC, industry id"
+        },
+        "data_manifest_ref": "dataset: CRSP/Compustat SIC history (WRDS) | coverage: US equities, classification as of formation | fields: permno, date, SIC, industry id | access: licensed; not in hand",
+        "evidence_note": "licensed PIT",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_industry_classification"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "derived from licensed panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "industry_trailing_return"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "transaction_and_borrow_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Winning-industry versus losing-industry rotation in U.S. equities"
+}

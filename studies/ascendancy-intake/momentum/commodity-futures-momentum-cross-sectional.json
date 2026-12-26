@@ -1,0 +1,167 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_commodity_futures"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_commodity_futures_cross_section",
+    "target": "long_short_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: holdout top-minus-bottom quintile return is indistinguishable from zero or from a long-only commodity index beta after adjustment.",
+    "Cost/regime: roll costs and slippage in thinner contracts erase the spread, or sharp commodity regime reversals (supply shocks) inflict losses beyond a volatility-matched null."
+  ],
+  "hypothesis": "Commodity futures that rose most over the past year tend to keep outperforming those that fell most, even though the contracts span unrelated physical markets. Ranking liquid U.S. commodity futures on trailing return and holding the top quintile long against the bottom quintile short, refreshed monthly, should capture that relative continuation.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=200 is a planning allowance for the full 20-evaluation programme (small index/currency/contract panel, monthly or weekly rebalance), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_cross_sectional_quintiles",
+    "entry": "Each month-end rank ~22-27 liquid U.S. commodity futures by trailing 12-month average return (nearby contract, rolled to second-nearest one month before maturity, no skip month); long the top quintile and short the bottom quintile, equal-weighted.",
+    "entry_rule_type": "cross_sectional_rank_trailing_return",
+    "executability_status": "needs_operator:cross_sectional_rank",
+    "exit": "Hold one month, then re-rank; overlapping-cohort variants for longer holds are out of scope for this focal 12/1 specification.",
+    "exit_rule_type": "monthly_rerank_one_month_hold",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "futures_settlement_prices",
+      "contract_maturity_and_roll_schedule",
+      "liquidity_filter_volume"
+    ],
+    "key_parameters_bucketed": {
+      "formation": "12_months",
+      "holding": "1_month",
+      "roll": "nearby_to_second_nearest",
+      "selection": "top_bottom_quintile"
+    },
+    "market": "us_commodity_futures",
+    "operator_requirements": [
+      "cross_sectional_rank",
+      "cross_sectional_rank_quintile_sort",
+      "futures_roll_schedule_panel"
+    ],
+    "parameters": {
+      "formation_months": 12,
+      "groups": 5,
+      "holding_months": 1,
+      "rebalance_interval_months": 1
+    },
+    "risk": "Energy/metals concentration and roll yield contamination; charge roll, spread, and slippage, enforce liquidity filter and per-contract caps.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_1",
+      "market": "commodities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "commodity_futures",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Joelle Miffre and Georgios Rallis",
+    "publication_year": 2007,
+    "publisher": "Journal of Banking & Finance 31, 1863-1886",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Momentum Strategies in Commodity Futures Markets",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=702281&rec=1&srcabs=1000353&pos=9",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "licensed continuous series",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_futures_settlement_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "roll-clean series is part of licensed panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "contract_roll_schedule"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "roll_and_trading_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 200,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Cross-sectional commodity futures momentum: long top-quintile past-year contracts, short bottom quintile"
+}

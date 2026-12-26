@@ -1,0 +1,167 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_ex_microcap"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities_overnight_window",
+    "target": "net_overnight_long_short_return"
+  },
+  "falsifiers": [
+    "Statistical: post-2013 protected holdout overnight winners no longer beat overnight losers overnight after factor adjustment.",
+    "Cost/regime: daily close/open turnover, opening spreads/impact and borrow consume the gross spread, or overnight trading access changes break the clientele mechanism."
+  ],
+  "hypothesis": "Different clienteles dominate overnight versus intraday trading, so each return component continues in its own window and reverses in the other. Stocks with high prior-month overnight returns should keep outperforming overnight next month, harvestable only by holding close-to-open and flattening at the open.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=1000 is a planning allowance for the full 20-evaluation programme (daily/intraday panel or daily monitoring over a security-level universe), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_decile_overnight_only",
+    "entry": "Decompose daily returns into overnight (prior close to open, open proxied by 9:30-10:00 VWAP) and intraday components; compound overnight component over prior month; sort into NYSE-breakpoint deciles; long top, short bottom, value-weighted, entered at each close.",
+    "entry_rule_type": "prior_month_overnight_return_decile_sort",
+    "executability_status": "needs_operator:return_decomposition_and_execution_window",
+    "exit": "Exit at next open daily throughout the following month; refresh signal monthly; never hold intraday.",
+    "exit_rule_type": "daily_close_to_open_exit_monthly_refresh",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "daily_open_close_prices",
+      "first_half_hour_vwap",
+      "market_capitalization"
+    ],
+    "key_parameters_bucketed": {
+      "signal": "prior_month_overnight_component",
+      "sort": "decile_long_short_value_weighted",
+      "window": "overnight_only"
+    },
+    "market": "us_equities_ex_microcap",
+    "operator_requirements": [
+      "return_decomposition_and_execution_window",
+      "overnight_intraday_return_decomposition",
+      "execution_window_close_to_open_only",
+      "cross_sectional_rank_decile_sort"
+    ],
+    "parameters": {
+      "deciles": 10,
+      "holding_window": "close_to_open_daily",
+      "lookback_months": 1,
+      "weighting": "value"
+    },
+    "risk": "Daily close/open turnover and opening-auction spreads are severe; authors warn costs make exploitation much less attractive; gross effect largely offset intraday.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_1",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "daily",
+      "universe": "us_equities_broad",
+      "weighting": "value"
+    },
+    "timeframe": "monthly_signal_daily_overnight_hold"
+  },
+  "metadata": {
+    "author": "Dong Lou, Christopher Polk and Spyros Skouras",
+    "publication_year": 2019,
+    "publisher": "Journal of Financial Economics 134(1), 192-213; author version 2018",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "moderate_taq_open_prices",
+      "tier": "primary"
+    },
+    "source_title": "A Tug of War: Overnight Versus Intraday Expected Returns",
+    "source_url": "https://personal.lse.ac.uk/loud/ATugofWar.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; VWAP leg needs intraday panel",
+          "coverage": "US equities ex-microcap, daily open/close and 9:30-10:00 VWAP",
+          "dataset": "CRSP daily open/close + TAQ/intraday VWAP (WRDS)",
+          "fields": "permno, date, open, close, first-half-hour VWAP, market cap"
+        },
+        "data_manifest_ref": "dataset: CRSP daily open/close + TAQ/intraday VWAP (WRDS) | coverage: US equities ex-microcap, daily open/close and 9:30-10:00 VWAP | fields: permno, date, open, close, first-half-hour VWAP, market cap | access: licensed; VWAP leg needs intraday panel",
+        "evidence_note": "licensed decomposition inputs",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "open_close_component_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption; severe per source"
+      },
+      "evidence_class": "inferred",
+      "name": "auction_spreads_and_borrow"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "added: was in inputs, missing from observations",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "market_capitalization"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 1000,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Overnight continuation: sort on prior-month overnight returns, hold winners-minus-losers only close-to-open"
+}

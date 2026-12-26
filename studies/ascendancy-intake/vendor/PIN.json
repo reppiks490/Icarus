@@ -1,0 +1,14 @@
+{
+  "fetched_date": "2026-12-24",
+  "fetched_via": "GitHub connector get_file_contents, reppiks490 account, read-only",
+  "file_sha256": "657d900f6d2310bf3779a37d54dc9c2874d7a9d95f191cfde0a90c3246af922f",
+  "last_commit_touching_file": "298196eb3fbc5ddcceffff429aa126733860735c",
+  "lines": 623,
+  "note": "Byte-exact copy; do not edit. Re-fetch and update this pin when Foundry normalize_candidate changes; manifests pin the commit they were derived against. Evaluator (evaluator.py blob acad29eb2728ca476f8e5bfe8444045b837b9716) was read for store-order semantics but not vendored: it imports relative .foundry and is not needed for identity derivation.",
+  "repo_head_commit_at_fetch": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "schema_version": "icarus-ascendancy-candidate-v1",
+  "source_blob_sha": "5db685aba37270376be116480d9ea8cbe0df30b8",
+  "source_path": "icarus_engine/ascendancy/foundry.py",
+  "source_repo": "reppiks490/Icarus",
+  "vendored_file": "foundry.py"
+}

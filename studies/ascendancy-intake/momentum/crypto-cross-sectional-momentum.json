@@ -1,0 +1,183 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "cryptocurrency_spot"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "cryptocurrency_cross_section",
+    "target": "top_minus_bottom_quintile_weekly_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the weekly quintile spread is at or below zero, or vanishes outside the early-market sample after multiple-testing adjustment.",
+    "Cost/regime: fees, slippage, funding/borrow costs, and illiquidity of the short leg erase the gross spread, or market maturation removes the effect."
+  ],
+  "hypothesis": "In a young, retail-heavy, always-open market with slow information diffusion, coins that rose most over the past three weeks tend to keep outperforming recent losers over the next week, especially among larger, more liquid coins.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=200 is a planning allowance for the full 20-evaluation programme (small index/currency/contract panel, monthly or weekly rebalance), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "short leg unshortable/illiquid for much of universe; survivorship-free data unavailable",
+        "status": "counted_variant_not_evaluable_as_stated",
+        "variant": "original_long_top_quintile_short_bottom_quintile_1m_cap_unfiltered"
+      },
+      {
+        "reason": "possible future variant with explicit perp-liquidity floor; not this candidate",
+        "status": "counted_variant_not_registered",
+        "variant": "short_only_perp_available_liquid_subset"
+      }
+    ],
+    "data_tier": "unavailable_or_proprietary",
+    "direction": "long_only_top_quintile_vs_universe_benchmark",
+    "entry": "Universe of coins with market cap above $1 million; sort weekly on past 3-week returns; hold long-only the top quintile (equal-weighted, subject to tradability floor: 30-day median dollar volume at least $100k and major spot venue listing) measured against an equal-weight eligible-universe benchmark. No short leg: the bottom quintile is largely unshortable/illiquid.",
+    "entry_rule_type": "three_week_return_quintile_sort",
+    "executability_status": "needs_operator:cross_sectional_rank",
+    "exit": "Hold one week, then fully reform from updated three-week returns; benchmark reformed on the same schedule.",
+    "exit_rule_type": "one_week_holding_then_reform",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "coin_prices",
+      "coin_market_caps"
+    ],
+    "key_parameters_bucketed": {
+      "benchmark": "equal_weight_universe",
+      "formation_window": "3_weeks",
+      "holding_window": "1_week",
+      "liquidity_floor": "100k_30d_median_dollar_volume",
+      "selection_breadth": "top_quintile_long_only",
+      "weighting": "equal_weight_within_leg"
+    },
+    "market": "cryptocurrency_spot",
+    "operator_requirements": [
+      "cross_sectional_rank",
+      "cross_sectional_rank_quintile_sort",
+      "survivorship_free_crypto_universe_panel"
+    ],
+    "parameters": {
+      "benchmark": "equal_weight_eligible_universe",
+      "formation_weeks": 3,
+      "holding_weeks": 1,
+      "long_quintile": 5,
+      "min_30d_median_dollar_volume_usd": 100000,
+      "min_market_cap_usd": 1000000,
+      "short_leg": "none_removed_unshortable"
+    },
+    "risk": "Require survivorship-free universe including dead coins, cap single-coin weight, charge fees, slippage, and shorting-route costs (perps/borrow).",
+    "structured_core": {
+      "direction": "long_only",
+      "formation": "weekly_1_4",
+      "holding": "weeks_1_4",
+      "market": "crypto",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "weekly",
+      "universe": "crypto_assets",
+      "weighting": "equal"
+    },
+    "timeframe": "weekly_formation"
+  },
+  "metadata": {
+    "author": "Yukun Liu, Aleh Tsyvinski, and Xi Wu",
+    "publication_year": 2022,
+    "publisher": "Journal of Finance",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "medium",
+      "tier": "primary"
+    },
+    "source_title": "Common Risk Factors in Cryptocurrency",
+    "source_url": "https://economics.yale.edu/sites/default/files/2022-10/LiuTsyvinskiWu2019%20COMMON%20RISK%20FACTORS.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed/proprietary; public survivor APIs do not satisfy",
+          "coverage": "all coins ever above threshold, daily, incl. delisted/dead",
+          "dataset": "survivorship-free crypto history (e.g. Kaiko / CoinMarketCap historical incl. dead coins)",
+          "fields": "coin id, date, price, volume, venue availability, perp/borrow availability"
+        },
+        "data_manifest_ref": "dataset: survivorship-free crypto history (e.g. Kaiko / CoinMarketCap historical incl. dead coins) | coverage: all coins ever above threshold, daily, incl. delisted/dead | fields: coin id, date, price, volume, venue availability, perp/borrow availability | access: licensed/proprietary; public survivor APIs do not satisfy",
+        "evidence_note": "survivor-only public data would bias the sort",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "coin_daily_prices"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed/proprietary; not in hand",
+          "coverage": "point-in-time market cap and circulating supply incl. dead coins",
+          "dataset": "same survivorship-free crypto panel",
+          "fields": "coin id, date, market cap, supply, dollar volume"
+        },
+        "data_manifest_ref": "dataset: same survivorship-free crypto panel | coverage: point-in-time market cap and circulating supply incl. dead coins | fields: coin id, date, market cap, supply, dollar volume | access: licensed/proprietary; not in hand",
+        "evidence_note": "PIT caps not public",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "coin_market_caps"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "trading_fees_and_funding_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 200,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Cryptocurrency cross-sectional momentum (long-only implementable variant): long top-quintile three-week winners vs universe benchmark, weekly hold"
+}

@@ -1,0 +1,180 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "global_equity_indices_and_bonds"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "global_equity_bond_allocation",
+    "target": "risk_adjusted_excess_return_vs_buy_and_hold_equities"
+  },
+  "falsifiers": [
+    "Statistical: out-of-sample/holdout risk-adjusted return does not beat buy-and-hold equities or a plain 12-month absolute-momentum rule after multiple-testing adjustment.",
+    "Cost/regime: whipsaw switching costs and false bear-market exits in choppy regimes erase the drawdown benefit versus staying invested."
+  ],
+  "hypothesis": "Combining two trend tests should improve equity allocation: relative strength picks the stronger of U.S. and non-U.S. equities over the past year, while an absolute-momentum test on U.S. equities decides whether equities are worth holding at all versus bonds. The absolute leg is meant to sidestep prolonged equity bear markets that pure relative strength would ride down.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=200 is a planning allowance for the full 20-evaluation programme (small index/currency/contract panel, monthly or weekly rebalance), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "2012 paper module differs from GEM bond-switch rule registered here",
+        "status": "counted_variant_not_registered_separately",
+        "variant": "paper_module_tbill_hurdle_without_bond_switch"
+      },
+      {
+        "reason": "public ETF history post-inception only; index rule above is primary",
+        "status": "counted_zero_cost_proxy_variant",
+        "variant": "etf_proxy_implementation_spy_acwx_agg_bil"
+      }
+    ],
+    "data_tier": "licensed",
+    "direction": "long_only_single_asset_switch",
+    "entry": "At each month-end, if the S&P 500 trailing 12-month total return beats the trailing 12-month T-bill return, hold 100% in whichever of U.S. equities (S&P 500) or non-U.S. equities (MSCI ACWI ex-US) had the higher trailing 12-month total return; if the absolute-momentum hurdle fails, hold 100% in aggregate bonds instead.",
+    "entry_rule_type": "relative_strength_winner_gated_by_absolute_momentum",
+    "executability_status": "needs_operator:argmax_switch",
+    "exit": "Re-evaluate monthly; switch the single holding whenever the absolute test or the relative-strength winner changes.",
+    "exit_rule_type": "monthly_signal_switch",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "monthly_total_returns_us_equities",
+      "monthly_total_returns_nonus_equities",
+      "monthly_total_returns_aggregate_bonds",
+      "monthly_treasury_bill_returns"
+    ],
+    "key_parameters_bucketed": {
+      "defensive_asset": "aggregate_bonds",
+      "gate": "absolute_momentum_vs_tbill_hurdle",
+      "lookback": "12_months",
+      "selection": "relative_strength_two_asset"
+    },
+    "market": "global_equity_indices_and_bonds",
+    "operator_requirements": [
+      "argmax_switch",
+      "argmax_two_asset_relative_strength",
+      "absolute_momentum_hurdle_switch"
+    ],
+    "parameters": {
+      "absolute_hurdle": "trailing_12m_tbill_return",
+      "allocation": "single_asset_100pct",
+      "defensive_asset": "aggregate_bonds",
+      "lookback_months": 12,
+      "rebalance_interval_months": 1
+    },
+    "risk": "Single-asset concentration and whipsaw switching; charge fund/ETF spreads and switching costs, cap switches via the monthly cadence only.",
+    "structured_core": {
+      "direction": "long_only",
+      "formation": "monthly_12",
+      "holding": "until_signal_flip",
+      "market": "multi_asset",
+      "signal_operator": "threshold_cross",
+      "timeframe": "monthly",
+      "universe": "global_equities",
+      "weighting": "full_flat_binary"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Gary Antonacci",
+    "publication_year": 2013,
+    "publisher": "Author Global Equities Momentum (GEM) model page; book Dual Momentum Investing, McGraw-Hill, 2014; origin paper Risk Premia Harvesting Through Dual Momentum (SSRN, 2012)",
+    "source_quality": {
+      "peer_reviewed": false,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Risk Premia Harvesting Through Dual Momentum",
+    "source_url": "https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed from index provider; not in hand. ETF-proxy history is a counted zero-cost variant, not this rule",
+          "coverage": "index history incl. pre-ETF periods",
+          "dataset": "licensed index total-return history (S&P / MSCI / Bloomberg Aggregate as applicable)",
+          "fields": "date, index id, total-return level"
+        },
+        "data_manifest_ref": "dataset: licensed index total-return history (S&P / MSCI / Bloomberg Aggregate as applicable) | coverage: index history incl. pre-ETF periods | fields: date, index id, total-return level | access: licensed from index provider; not in hand. ETF-proxy history is a counted zero-cost variant, not this rule",
+        "evidence_note": "S&P 500 / MSCI ACWI ex-US / Bloomberg Aggregate TR licensed; ETF proxy is counted variant",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_index_total_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "switching_transaction_costs"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "public, zero-cost",
+          "coverage": "US, daily/monthly, long history",
+          "dataset": "FRED Treasury bill series (e.g. DTB3 / TB3MS)",
+          "fields": "date, 3-month T-bill rate"
+        },
+        "data_manifest_ref": "dataset: FRED Treasury bill series (e.g. DTB3 / TB3MS) | coverage: US, daily/monthly, long history | fields: date, 3-month T-bill rate | access: public, zero-cost",
+        "evidence_note": "public hurdle series"
+      },
+      "evidence_class": "observed",
+      "name": "treasury_bill_returns"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 200,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Dual momentum global equities: relative-strength winner held only above absolute-momentum hurdle, else bonds"
+}

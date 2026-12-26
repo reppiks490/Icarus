@@ -1,0 +1,166 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_suppliers_with_disclosed_principal_customers"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_supplier_equities",
+    "target": "factor_adjusted_long_short_return"
+  },
+  "falsifiers": [
+    "Statistical: post-2008 protected holdout quintile spread is insignificant after factor adjustment, or fully explained by own/industry momentum and size lead-lag controls.",
+    "Cost/regime: spreads and borrow in small suppliers erase alpha, or machine-readable customer-link disclosure eliminates the inattention lag."
+  ],
+  "hypothesis": "Investors with limited attention underreact to news about economically linked firms. A principal customer's stock return should therefore diffuse slowly into its supplier's price, so sorting suppliers on prior-month customer returns predicts next-month supplier returns beyond own and industry momentum.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_quintile",
+    "entry": "Identify suppliers disclosing a principal customer (>10% of revenue) that is publicly traded; rank suppliers into quintiles on prior-month value-weighted principal-customer return; long top quintile, short bottom.",
+    "entry_rule_type": "principal_customer_return_quintile_sort",
+    "executability_status": "needs_operator:network_graph_adjacency",
+    "exit": "Hold one month, rebalance monthly as customer returns and disclosed links update.",
+    "exit_rule_type": "monthly_hold_and_resort",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "point_in_time_principal_customer_links",
+      "customer_stock_returns",
+      "supplier_stock_returns"
+    ],
+    "key_parameters_bucketed": {
+      "link": "principal_customer_over_10pct_revenue",
+      "lookback": "1_month_customer_return",
+      "sort": "quintile_long_short"
+    },
+    "market": "us_equities_suppliers_with_disclosed_principal_customers",
+    "operator_requirements": [
+      "network_graph_adjacency",
+      "network_graph_adjacency_weighted_peer_return",
+      "cross_sectional_rank_quintile_sort"
+    ],
+    "parameters": {
+      "customer_revenue_threshold_pct": 10,
+      "holding_months": 1,
+      "lookback_months": 1,
+      "quintiles": 5
+    },
+    "risk": "Effect concentrates in smaller, less-covered suppliers; charge spreads/borrow; post-discovery decay reported in later replication.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_1",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "network_link_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "unclassified_declared"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Lauren Cohen and Andrea Frazzini",
+    "publication_year": 2008,
+    "publisher": "Journal of Finance 63(4), 1977-2011; SSRN version",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "moderate_post_discovery_decay_reported",
+      "tier": "primary"
+    },
+    "source_title": "Economic Links and Predictable Returns",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2758776",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed (Compustat) or build-from-EDGAR project; neither in hand",
+          "coverage": "US suppliers disclosing principal customer >10% revenue, PIT by filing date",
+          "dataset": "Compustat segment customer data (WRDS) or EDGAR 10-K parse with filing-date lags",
+          "fields": "supplier id, customer id/name match, revenue share, fiscal year, filing date"
+        },
+        "data_manifest_ref": "dataset: Compustat segment customer data (WRDS) or EDGAR 10-K parse with filing-date lags | coverage: US suppliers disclosing principal customer >10% revenue, PIT by filing date | fields: supplier id, customer id/name match, revenue share, fiscal year, filing date | access: licensed (Compustat) or build-from-EDGAR project; neither in hand",
+        "evidence_note": "needs-evidence until authorized manifest exists",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_customer_disclosures"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed returns + identifier match",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "matched_customer_supplier_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_and_trading_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Customer momentum: long suppliers whose principal customers rose last month, short suppliers whose customers fell"
+}

@@ -1,0 +1,179 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_nyse_amex_nasdaq"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities",
+    "target": "long_short_return_net_of_price_momentum_controls"
+  },
+  "falsifiers": [
+    "Statistical: protected post-publication holdout high-minus-low REV6 spread is not significantly positive after price-momentum, size and value controls.",
+    "Cost/regime: turnover, spread, impact and borrow erase net returns, or algorithmic estimate feeds incorporate revisions too fast for drift to persist."
+  ],
+  "hypothesis": "Analysts revise earnings estimates slowly and investors underreact to the revision trend. A six-month moving average of price-scaled consensus EPS revisions should predict returns independently of past price momentum.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "paper reports first/second six-month horizons; v2 pins 6m focal, 12m counts in trial family",
+        "status": "counted_variant_not_registered_separately",
+        "variant": "12_month_holding_period"
+      },
+      {
+        "reason": "deliberately excluded to avoid PEAD overlap; exclusion counts as researcher degree of freedom",
+        "status": "excluded_counted_researcher_dof",
+        "variant": "SUE_and_ABR_earnings_surprise_signals_same_paper"
+      }
+    ],
+    "data_tier": "licensed",
+    "direction": "long_short_decile",
+    "entry": "Rank stocks into deciles (NYSE breakpoints) on REV6: six-month moving average of monthly changes in consensus current-fiscal-year EPS estimate, each scaled by prior month share price; long top decile, short bottom, equally weighted, skipping first five trading days after formation.",
+    "entry_rule_type": "six_month_average_scaled_consensus_revision_decile_sort",
+    "executability_status": "needs_precomputed_panel:point_in_time_consensus_revision_panel",
+    "exit": "Form monthly cohorts; exit each cohort after the pinned 6-month holding period (overlapping cohorts).",
+    "exit_rule_type": "fixed_horizon_cohort_exit_6_months",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "point_in_time_consensus_eps_estimates",
+      "share_prices",
+      "adjusted_stock_returns"
+    ],
+    "key_parameters_bucketed": {
+      "holding": "6_months",
+      "signal": "rev6_scaled_consensus_revision",
+      "skip": "5_trading_days",
+      "sort": "decile_long_short"
+    },
+    "market": "us_equities_nyse_amex_nasdaq",
+    "operator_requirements": [
+      "point_in_time_consensus_revision_panel",
+      "cross_sectional_rank_decile_sort",
+      "overlapping_cohort_weighting"
+    ],
+    "parameters": {
+      "deciles": 10,
+      "holding_months": 6,
+      "revision_averaging_months": 6,
+      "skip_trading_days": 5
+    },
+    "risk": "Licensed point-in-time I/B/E/S needed; restated estimates create lookahead; turnover/borrow in small names must be charged.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_3_6",
+      "holding": "monthly_3_6",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_formation_overlapping_cohorts"
+  },
+  "metadata": {
+    "author": "Louis K. C. Chan, Narasimhan Jegadeesh and Josef Lakonishok",
+    "publication_year": 1996,
+    "publisher": "Journal of Finance 51(5), 1681-1713",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "moderate_licensed_data",
+      "tier": "primary"
+    },
+    "source_title": "Momentum Strategies",
+    "source_url": "https://doi.org/10.1111/j.1540-6261.1996.tb05222.x",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; restated/current-vintage extracts do not satisfy PIT requirement",
+          "coverage": "US listed firms with analyst coverage, monthly consensus snapshots as first published",
+          "dataset": "I/B/E/S summary history, point-in-time vintage (WRDS)",
+          "fields": "ticker/permno link, fiscal period, mean FY1 EPS estimate, snapshot date, analyst count"
+        },
+        "data_manifest_ref": "dataset: I/B/E/S summary history, point-in-time vintage (WRDS) | coverage: US listed firms with analyst coverage, monthly consensus snapshots as first published | fields: ticker/permno link, fiscal period, mean FY1 EPS estimate, snapshot date, analyst count | access: licensed via WRDS; restated/current-vintage extracts do not satisfy PIT requirement",
+        "evidence_note": "licensed PIT; not in hand",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_consensus_estimates"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed; survivorship-free returns not in hand",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "delisting_adjusted_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption, not a data claim"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Analyst-revision momentum REV6: long stocks with persistent upward EPS estimate revisions, short persistent downward"
+}

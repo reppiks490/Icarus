@@ -1,0 +1,942 @@
+{
+  "batch_id": "momentum-001",
+  "broker_authority": false,
+  "candidate_body_version": "candidate-body-v1",
+  "candidates": [
+    {
+      "adjudication": {
+        "distinct_because": "Signal is the six-month trend in consensus EPS revisions, not past price return; 12-month hold and SUE/ABR exclusions are counted variants in mechanism.counted_variants."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: I/B/E/S summary history, point-in-time vintage (WRDS) | coverage: US listed firms with analyst coverage, monthly consensus snapshots as first published | fields: ticker/permno link, fiscal period, mean FY1 EPS estimate, snapshot date, analyst count | access: licensed via WRDS; restated/current-vintage extracts do not satisfy PIT requirement"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "d9b845ba757be8e6d524d6bba3c016d03d81789a5269560c14f13003474050d7",
+      "executability_status": "needs_precomputed_panel:point_in_time_consensus_revision_panel",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "analyst-revision-momentum-rev6.json",
+      "file_digest": "58b7a2c65e1b4721cce7e5393b26b926da0adc60ac036319f7286b92b173dc2b",
+      "foundry_candidate_id": "c5b710c8699f6c0a55f590b13d8c39812a65873c02cbf14ddf583a9a4a1a9ef1",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "point_in_time_consensus_revision_panel",
+        "cross_sectional_rank_decile_sort",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:74b3a2a979ce3062509138dbd523a4e523c3f690b2a6fc7af1e415d6066a552a",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "analyst-revision-momentum-rev6",
+      "source_url": "https://doi.org/10.1111/j.1540-6261.1996.tb05222.x",
+      "title": "Analyst-revision momentum REV6: long stocks with persistent upward EPS estimate revisions, short persistent downward"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Cross-sectional rank across commodity futures contracts, not own-history sign (time-series momentum) and not equity momentum."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "7af5de6aa899134794b2cc5fc87750e214cf9243bd9276e7a8ab29c9e67ae5a3",
+      "executability_status": "needs_operator:cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "commodity-futures-momentum-cross-sectional.json",
+      "file_digest": "b1b14ef9dd9e8bc52e628cbb6f5fbcb12ab9fd6259b43b192e5b841dcf6980a4",
+      "foundry_candidate_id": "1032fc9a55a8976f1c7792d624fdad7d24ff8c0f2ec85d9de657e921ebfdcd96",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank",
+        "cross_sectional_rank_quintile_sort",
+        "futures_roll_schedule_panel"
+      ],
+      "research_fingerprint": "rfp-v2:59bac187eeaa7bd03727fd29757edfa78dd6536b312684be39febea5b7c09baf",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "commodity-futures-momentum-cross-sectional",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=702281&rec=1&srcabs=1000353&pos=9",
+      "title": "Cross-sectional commodity futures momentum: long top-quintile past-year contracts, short bottom quintile"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Sort unit is individual corporate bonds on bond total return; no equity-momentum twin in batch."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: Mergent FISD (WRDS) | coverage: US corporate issues | fields: bond id, rating history, amount outstanding, covenants/flags | access: licensed; not in hand",
+        "dataset: WRDS bond returns / Mergent FISD + TRACE enhanced | coverage: US corporate bonds, issue-level, incl. distressed/delisted | fields: bond id, issuer, coupon, maturity, price, accrued, total return, rating, amount outstanding | access: licensed via WRDS/FINRA; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "8c75bbea7c04c006dbeace549e17219a304804456b720b005cfb53e311691ada",
+      "executability_status": "needs_operator:cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "corporate-bond-momentum.json",
+      "file_digest": "deb905578c32449aad01ef7b5bf4c29c91dc3994d804594f5c2a440cd59991dd",
+      "foundry_candidate_id": "f1bf7af2a0134fc1c442acf4c09c996d3b14d50d5e05f618cbab5eb452a79edb",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank",
+        "cross_sectional_rank_decile_sort",
+        "overlapping_cohort_weighting",
+        "bond_universe_filter_panel"
+      ],
+      "research_fingerprint": "rfp-v2:7563ff46cbe6369ecd28d920f389e8d364b1536895dd8a894d54573f6ef480da",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "corporate-bond-momentum",
+      "source_url": "https://efmaefm.org/0EFMAMEETINGS/EFMA ANNUAL MEETINGS/2010-Aarhus old/EFMA2010_0493_fullpaper.pdf",
+      "title": "Corporate bond momentum: long top-decile past-six-month bond winners, short bottom decile, overlapping six-month holds"
+    },
+    {
+      "adjudication": {
+        "variant_of": "global-within-country-momentum"
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: Federal Reserve H.10 / BIS spot exchange rates | coverage: major and many emerging currencies vs USD, daily/monthly | fields: date, currency, spot rate vs USD | access: public, zero-cost",
+        "dataset: licensed index total-return history (S&P / MSCI / Bloomberg Aggregate as applicable) | coverage: index history incl. pre-ETF periods | fields: date, index id, total-return level | access: licensed from index provider; not in hand. ETF-proxy history is a counted zero-cost variant, not this rule",
+        "dataset: public exchange ETF daily prices (issuer/exchange history) | coverage: listed country/asset ETFs from inception only | fields: date, ticker, adjusted close, distributions | access: public, zero-cost for post-inception history; not a substitute for pre-inception index history"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "2bad82451823c2dee556de046e72721ab34090987cce1df6a5789993eca835e7",
+      "executability_status": "needs_operator:cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "country-index-momentum-etf.json",
+      "file_digest": "75a54a304738fa130d9427043aa0d6a12f2336f4bf076857980a16f1256af20c",
+      "foundry_candidate_id": "659e1dc7fda4ce7944c1c801c5c8e315212e0e77b5ad047466b9dc5f3c73fd9b",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank",
+        "cross_sectional_rank_top_bottom_k",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:47900e3ba83739f6f793e5dbf18e39c87abfa8c7b36e7f8f880ab99fd995d4a7",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "country-index-momentum-etf",
+      "source_url": "http://www.efmaefm.org/0EFMAMEETINGS/EFMA%20ANNUAL%20MEETINGS/2011-Braga/papers/0166.pdf",
+      "title": "Country index momentum: long three strongest developed country equity indices, short three weakest, six-month formation and hold"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Long-only top-quintile crypto rule versus equal-weight universe benchmark; the unshortable source long-short form is a counted variant, not this candidate."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: same survivorship-free crypto panel | coverage: point-in-time market cap and circulating supply incl. dead coins | fields: coin id, date, market cap, supply, dollar volume | access: licensed/proprietary; not in hand",
+        "dataset: survivorship-free crypto history (e.g. Kaiko / CoinMarketCap historical incl. dead coins) | coverage: all coins ever above threshold, daily, incl. delisted/dead | fields: coin id, date, price, volume, venue availability, perp/borrow availability | access: licensed/proprietary; public survivor APIs do not satisfy"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "35bf4175dcbd69dcb6d7d31c1237fb3231d9f5d484ffdc8e93544b00b9c48ab5",
+      "executability_status": "needs_operator:cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "crypto-cross-sectional-momentum.json",
+      "file_digest": "6c55b488409bfe044f55c243f33d9694d17473503fa023d693681134f67a512c",
+      "foundry_candidate_id": "61bb302814e5c013ae0211059462a4ce9299c02b043a4f06baf7c24f5803b9e4",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank",
+        "cross_sectional_rank_quintile_sort",
+        "survivorship_free_crypto_universe_panel"
+      ],
+      "research_fingerprint": "rfp-v2:05a9676fe329d8e4599096064dcc3968e775459ef8fc8316eb1853ed0fb06938",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "crypto-cross-sectional-momentum",
+      "source_url": "https://economics.yale.edu/sites/default/files/2022-10/LiuTsyvinskiWu2019%20COMMON%20RISK%20FACTORS.pdf",
+      "title": "Cryptocurrency cross-sectional momentum (long-only implementable variant): long top-quintile three-week winners vs universe benchmark, weekly hold"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Currency cross-section ranked on excess return including the forward component, versus USD; distinct from carry ranking and from equity/commodity sorts."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: licensed FX forward panel (Refinitiv/Bloomberg) + public spot (Fed H.10) | coverage: up to ~40 currencies vs USD, monthly spot + 1m forward | fields: date, currency, spot, 1m forward outright/points, bid/ask | access: spot public; forwards licensed, not in hand",
+        "dataset: licensed FX quote panel (Refinitiv/Bloomberg) | coverage: monthly bid/ask by currency incl. EM | fields: date, currency, spot/forward bid and ask | access: licensed; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "2f70c0521bcd513ee2d8aeb43ac2ded0a56276eff6375346735c7d9e5ce577a9",
+      "executability_status": "needs_operator:cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "currency-momentum-cross-sectional.json",
+      "file_digest": "99a4e0e8fb1a71b10862a1dc976505149f2f9a01f119358c8db9994fed535420",
+      "foundry_candidate_id": "8399bcb916ef6c55c8f6ce09dc447dc49c8233163203d66c9db52581df8533cc",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank",
+        "cross_sectional_rank_sextile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:e0a90de3c38a804110332b397de8ca3ef78f62dd1fa4831587959e3164161415",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "currency-momentum-cross-sectional",
+      "source_url": "https://www.bis.org/publications/working-paper-366-currency-momentum-strategies.pdf",
+      "title": "Cross-sectional currency momentum: long past-year winning currencies, short losers versus the dollar"
+    },
+    {
+      "adjudication": {
+        "variant_of": "customer-supplier-economic-link-predictability"
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: Compustat segment customer data (WRDS) or EDGAR 10-K parse with filing-date lags | coverage: US suppliers disclosing principal customer >10% revenue, PIT by filing date | fields: supplier id, customer id/name match, revenue share, fiscal year, filing date | access: licensed (Compustat) or build-from-EDGAR project; neither in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "b24714142be92bd320c95405fe801bac8bec853b0f155eadeee903fa3db51d16",
+      "executability_status": "needs_operator:network_graph_adjacency",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "customer-momentum-economic-links.json",
+      "file_digest": "d3a19f45d6593125fc23b87f88a76453bc3a0f2210eb923a0c77b6264c197b11",
+      "foundry_candidate_id": "7c242c728c7de5a5b220ff24767df21e0f5fc8e98d8aaff3825a8dba118c8f0d",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "network_graph_adjacency",
+        "network_graph_adjacency_weighted_peer_return",
+        "cross_sectional_rank_quintile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:bc4542a799f74bff41ba7c006b248e6eefdec4a05c5c9f3ef71efc7bb9547ae1",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "customer-momentum-economic-links",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2758776",
+      "title": "Customer momentum: long suppliers whose principal customers rose last month, short suppliers whose customers fell"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Single-asset argmax switch gated by an absolute-momentum hurdle versus T-bills with a bond defensive leg; not Faber five-sleeve independent timing."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: FRED Treasury bill series (e.g. DTB3 / TB3MS) | coverage: US, daily/monthly, long history | fields: date, 3-month T-bill rate | access: public, zero-cost",
+        "dataset: licensed index total-return history (S&P / MSCI / Bloomberg Aggregate as applicable) | coverage: index history incl. pre-ETF periods | fields: date, index id, total-return level | access: licensed from index provider; not in hand. ETF-proxy history is a counted zero-cost variant, not this rule"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "332b5f3ca0b78656c46f0fdfcce16e0b276e8a1a0dd44acc584af89995163193",
+      "executability_status": "needs_operator:argmax_switch",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "dual-momentum-global-equities.json",
+      "file_digest": "aa1522b9b09e07a29231e92ece02b0f07884d6d002466e46142dfe02767410dd",
+      "foundry_candidate_id": "69240b4c014cce6e8ad8c5061a46c5744a0380bfd93bfd0adfce6f6c4e8fb537",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "argmax_switch",
+        "argmax_two_asset_relative_strength",
+        "absolute_momentum_hurdle_switch"
+      ],
+      "research_fingerprint": "rfp-v2:c7fa74dadf981f1b03173ad69439ce1fadf408bac4151180590f4b6c7ad02d4d",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "dual-momentum-global-equities",
+      "source_url": "https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/",
+      "title": "Dual momentum global equities: relative-strength winner held only above absolute-momentum hurdle, else bonds"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Overlay variant of static equity momentum with a distinct scaler: forecast conditional mean over variance with panic-state conditioning. Same trial family as static momentum and volatility-managed momentum; not an independent strategy count. Structured core collides with volatility-managed-momentum; the scaler mechanism differs as stated."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "b6947923f46060e89b2a2522cc0156848fc0ee5774784febade1d40c7bd611b6",
+      "executability_status": "needs_operator:state_contingent_scalar_sizing",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "dynamic-momentum-crash-managed.json",
+      "file_digest": "5eb6838c2b3092b60d7538c9caa519a31800923bc87ab1ce7c025dfad05b5101",
+      "foundry_candidate_id": "7355105bbfa4dac0e7548bc10e6027aad02b50a0f7f5b5b1ed9db64a50336ce9",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "state_contingent_scalar_sizing",
+        "cross_sectional_rank_decile_sort",
+        "state_contingent_scalar_sizing_forecast_mean_over_variance"
+      ],
+      "research_fingerprint": "rfp-v2:56b631cb0a69ae578fddb12ff7e1ea11813df02ca9527165255ebeca7fe7374a",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "dynamic-momentum-crash-managed",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2490306&rec=1&srcabs=2486272&pos=3",
+      "title": "Forecast-managed equity momentum: winner-minus-loser spread scaled by conditional mean over variance, cut in panic states"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Five asset-class sleeves each timed independently against its own 10-month average to cash; not the dual-momentum single-asset argmax."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: FRED Treasury bill series (e.g. DTB3 / TB3MS) | coverage: US, daily/monthly, long history | fields: date, 3-month T-bill rate | access: public, zero-cost",
+        "dataset: licensed index total-return history (S&P / MSCI / Bloomberg Aggregate as applicable) | coverage: index history incl. pre-ETF periods | fields: date, index id, total-return level | access: licensed from index provider; not in hand. ETF-proxy history is a counted zero-cost variant, not this rule"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "02972237d172c7dd348fc341b3ef440875bc60e832d48cd3003249df0db008c2",
+      "executability_status": "needs_operator:sma_threshold_switch",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "faber-ten-month-sma-tactical-allocation.json",
+      "file_digest": "cd7f05319202989bc1c7699b1acf61bcc01e2c1a55380375aaf8a8a1731994b6",
+      "foundry_candidate_id": "f359f9880b0528f1481351156072e03433e8af23ba5b6ef5ff412b876fff8b67",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "sma_threshold_switch",
+        "sma_10_month_threshold",
+        "cash_fallback_switch_per_sleeve"
+      ],
+      "research_fingerprint": "rfp-v2:770530f1a1ae90bca5216adcea8f6b8488978c28179979a0f38dc7d48956808a",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "faber-ten-month-sma-tactical-allocation",
+      "source_url": "https://mebfaber.com/wp-content/uploads/2016/05/SSRN-id962461.pdf",
+      "title": "Ten-month moving-average timing across five asset classes, each sleeve to cash below trend"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Timing unit is the characteristic factor portfolio itself, scaled by its own prior-month return; distinct mechanism but not reproducible until the 65-factor panel is pinned."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP + Compustat PIT characteristics (WRDS) | coverage: US equities, monthly, as-first-reported accounting with lags | fields: permno, date, characteristics per factor definition, market cap | access: licensed; definitions not yet pinned",
+        "dataset: precomputed 65 characteristic-factor return panel (construction TBD from source) | coverage: monthly long-short factor returns, stated vintage, survivorship-free | fields: factor id, characteristic definition, sort breakpoints, weighting, monthly return | access: unavailable until panel is specified and built from licensed CRSP/Compustat"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "42b5452d1a129f11e30def3d8b9944b1cff52623b3da50c6862efb6405cf7dca",
+      "executability_status": "needs_precomputed_panel:characteristic_factor_return_panel_65",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "factor-momentum-everywhere.json",
+      "file_digest": "384541e523075e6e2ed0ff3c2d911b2c9d7b41dcec5f3899552fd4b375e32943",
+      "foundry_candidate_id": "ecd8090ab12a2da7628ac030ad3eec120ee33a8e4f9d1c1c9294da7c7c2e560b",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "characteristic_factor_return_panel_65",
+        "characteristic_factor_construction_panel",
+        "proportional_exposure_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:4caf9e112445f0ba48f37bebd7261bd2002f7cef94c3b34132e37ea4ab69d85f",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "factor-momentum-everywhere",
+      "source_url": "https://www.pm-research.com/content/iijpormgmt/45/3/13.full.pdf",
+      "title": "Factor momentum: time each characteristic factor by its own prior-month return, average 65 timed factors"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Canonical pick per retro-adjudication (2026-12-24) item 1: breakout-orb/52-week-high-nearness-long-short is variant_of this candidate (same George-Hwang rule, re-laned). Signal is price relative to trailing peak, not cumulative return; structured core collides with frog-in-the-pan, whose signal is return-path discreteness conditioning."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_operator:trailing_maximum_and_cross_sectional_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "fifty-two-week-high-proximity.json",
+      "file_digest": "df97f0a87ff540b962a4f5224e8565fc2562b3bc62c4b370354213729ee3219b",
+      "foundry_candidate_id": "af7b46f2ee33e6a5335817e61d0884cfd53660ef5479b4f4b82878a53cbe5348",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "trailing_maximum_and_cross_sectional_rank",
+        "trailing_12_month_maximum",
+        "cross_sectional_rank_top_bottom_fraction",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:9fe932ca4f4f6651b3e670063c757b42b61cbd18f48ee36113577edd20908aeb",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "fifty-two-week-high-proximity",
+      "source_url": "https://www.bauer.uh.edu/tgeorge/papers/gh4-paper.pdf",
+      "title": "Equity nearness to trailing one-year price peak, long closest and short farthest"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Momentum selection conditioned on daily return-path discreteness (gradual versus jump-driven formation); structured core collides with fifty-two-week-high-proximity, whose signal is distance from the trailing price peak with no path conditioning."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_operator:daily_sign_count_and_conditional_sort",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "frog-in-the-pan-gradual-information.json",
+      "file_digest": "0339dd36617685feafd074580b27d40587e48744211a295d65eec04c18ac4386",
+      "foundry_candidate_id": "855d0adca9b8c9abeeb9ff34af0b2377ae7eee512e2d7b7d5277b515138293ae",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "daily_sign_count_and_conditional_sort",
+        "daily_sign_count_discreteness_score",
+        "conditional_double_sort",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:9fe932ca4f4f6651b3e670063c757b42b61cbd18f48ee36113577edd20908aeb",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "frog-in-the-pan-gradual-information",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2370931",
+      "title": "Gradual-information equity continuation conditioned on daily return path shape"
+    },
+    {
+      "adjudication": {
+        "variant_of": "production-complementarity-peer-momentum"
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: Compustat/CRSP industry classification PIT (WRDS) | coverage: US equities, FF12 mapping as of formation | fields: firm id, date, SIC/NAICS, FF12 industry | access: licensed; not in hand",
+        "dataset: point-in-time HQ history (Compustat HQ is current-vintage; historical HQ/ZIP panel TBD) | coverage: US firms in 20 largest metros, HQ as of each formation date | fields: firm id, date, HQ ZIP/metro, effective dates | access: no known zero-cost PIT source; licensed/build project, not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "7fdcea10309a6387b7049eba6f4f101ebd3b83281a37b34462a243d13cb38143",
+      "executability_status": "needs_operator:peer_group_aggregation",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "geographic-lead-lag-momentum.json",
+      "file_digest": "0b5c537bffc388e2b97b69e48edd67a2856bc7a85818e3a1180f9150c2d96a0a",
+      "foundry_candidate_id": "889f0f75c0a94f4c56b176859e5cd90ae0f77cd29fcfaf622038093b61ee3fb3",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "peer_group_aggregation",
+        "peer_group_mean_return_area_x_not_industry",
+        "cross_sectional_rank_quintile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:029be7e09266880610b879d08c7ac8eb7cdfdb3f1c1f2a2dd4f3590ee14f00d5",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "geographic-lead-lag-momentum",
+      "source_url": "https://www.aeaweb.org/conference/2020/preliminary/paper/SfTyaRaf",
+      "title": "Geographic lead-lag momentum: long stocks whose same-city different-industry peers rose last month, short those whose peers fell"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Sort unit is the industry portfolio (top/bottom 3 of about 20), not single stocks; related to stock momentum but a different portfolio."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: CRSP/Compustat SIC history (WRDS) | coverage: US equities, classification as of formation | fields: permno, date, SIC, industry id | access: licensed; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "9eaf3c4ec53acb3d52ef5c2acf2f33d924020c9952387ee258812c71dbc830f0",
+      "executability_status": "needs_operator:group_aggregation_and_rank",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "industry-momentum-rotation.json",
+      "file_digest": "9f8fb6d6cf40838913e3aa6b738f6697a01ded9aab8383f5eb1f39fac46758a0",
+      "foundry_candidate_id": "9833f7df60a38b571d6e43299894b9ed8821adf7f6412be59c984b163e3bce9b",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "group_aggregation_and_rank",
+        "group_value_weighted_aggregation",
+        "cross_sectional_rank_top_bottom_k",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:a93247ac1e0f497482eda0664c6bafa0d603a2f0b03cc554c95e500398df7e31",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "industry-momentum-rotation",
+      "source_url": "https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/DoIndustriesExplainMomentum.pdf",
+      "title": "Winning-industry versus losing-industry rotation in U.S. equities"
+    },
+    {
+      "adjudication": {
+        "variant_of": "gao-first-half-hour-last-half-hour-momentum"
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: licensed intraday bars/trades (e.g. Polygon paid tier / TAQ) | coverage: SPY / US equities, 30-minute or finer, multi-year | fields: timestamp ET, open/high/low/close, volume, VWAP | access: licensed for multi-year history; free tiers are short-window only"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "ccdfe502925d80696632940e31d71fe6f535054752c8990c7be386a7dc93cc98",
+      "executability_status": "needs_operator:intraday_time_window_sign",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "intraday-momentum-last-half-hour.json",
+      "file_digest": "f00875e0952506727116a8f550007712f0c2609311fbd68b0194d93959bc0a6b",
+      "foundry_candidate_id": "52479a33b9b12ef21635db6106b115ffb48d5be60b911fae11ed0d2b62a53bf4",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "intraday_time_window_sign",
+        "intraday_time_of_day_window",
+        "sign_rule_single_instrument"
+      ],
+      "research_fingerprint": "rfp-v2:aee272f5ef494dad36a557529e7591809bc2aa867e4c3dcda7924dc2ac15ef17",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "intraday-momentum-last-half-hour",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2440866&rec=1&srcabs=2694985&alg=1&pos=1",
+      "title": "Market intraday momentum: trade the last half-hour in the direction of the prior-close-to-10am move"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Canonical pick per retro-adjudication (2026-12-24) item 8: seasonality-calendar/overnight-persistence-close-to-open is variant_of this candidate. Overnight-only close-to-open leg; distinct from both-component and intraday-fade overnight candidates."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily open/close + TAQ/intraday VWAP (WRDS) | coverage: US equities ex-microcap, daily open/close and 9:30-10:00 VWAP | fields: permno, date, open, close, first-half-hour VWAP, market cap | access: licensed; VWAP leg needs intraday panel",
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "df87474f8fd08591958f5ae07747877890eaf3a467fc30b68a0019ac31158a74",
+      "executability_status": "needs_operator:return_decomposition_and_execution_window",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "overnight-return-continuation-tug-of-war.json",
+      "file_digest": "109d60d7294866d3c608a9cc3a7076bb1f1556c49a7bae8ffec08a96ed79d135",
+      "foundry_candidate_id": "7c8f2359fc8d842147d61e15125ddd78772c1dae58877cb0026f61215d0565a4",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "return_decomposition_and_execution_window",
+        "overnight_intraday_return_decomposition",
+        "execution_window_close_to_open_only",
+        "cross_sectional_rank_decile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:00a58f07262b52d89742d649317fb3c57ab55c85f84bd8fceab814896a0e03eb",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "overnight-return-continuation-tug-of-war",
+      "source_url": "https://personal.lse.ac.uk/loud/ATugofWar.pdf",
+      "title": "Overnight continuation: sort on prior-month overnight returns, hold winners-minus-losers only close-to-open"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Signal is factor-residual return standardized by residual volatility, not raw past return."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: Ken French Data Library factor returns | coverage: US monthly factors, long history | fields: date, market/size/value factor returns | access: public, zero-cost"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_precomputed_panel:rolling_factor_residual_panel",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "residual-momentum.json",
+      "file_digest": "fc9231fbbad4bee31c1bb8b90853e3f3dfe308c847923e48da6c0ca03f6fa678",
+      "foundry_candidate_id": "d299c66584d9d64779d8462ff40c309693d5aa1898d3b5d9cb36c318bdf66bb8",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "rolling_factor_residual_panel",
+        "rolling_factor_regression_residualization",
+        "residual_volatility_standardization",
+        "cross_sectional_rank_decile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:9971a3b530775bf0b8c13363ef04c9c52823b48f057bb94883c95bdeb232b47e",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "residual-momentum",
+      "source_url": "https://pure.eur.nl/ws/files/46882404/ResidualMomentum-2011.pdf",
+      "title": "Factor-residual equity trend standardized by residual volatility, long top decile short bottom"
+    },
+    {
+      "adjudication": {
+        "variant_of": "production-complementarity-peer-momentum"
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "dataset: I/B/E/S detail history PIT (WRDS) | coverage: analyst-firm FY1/FY2 forecast links, trailing 12m as of formation | fields: analyst id, firm id, forecast date, fiscal period | access: licensed PIT; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_operator:graph_adjacency_weighted_peer_return",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "shared-analyst-connected-momentum.json",
+      "file_digest": "a3c33854c9ad245b115a7710c1034c7fc779e589ec242e2d268bf082a0a33246",
+      "foundry_candidate_id": "637486c90c403d1378d7dfea7f3aba03b0172dff1322f2c6aa1d4251ecd83b62",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "graph_adjacency_weighted_peer_return",
+        "graph_adjacency_shared_analyst",
+        "cross_sectional_rank_quintile_sort"
+      ],
+      "research_fingerprint": "rfp-v2:029be7e09266880610b879d08c7ac8eb7cdfdb3f1c1f2a2dd4f3590ee14f00d5",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "shared-analyst-connected-momentum",
+      "source_url": "https://www.nber.org/system/files/working_papers/w25201/w25201.pdf",
+      "title": "Shared-analyst connected momentum: long stocks whose analyst-linked peers rose last month, short those whose peers fell"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Single-index state rule: long while price is more than 1% above its 200-day average, flat below the band; distinct_because the Brock-Lakonishok-LeBaron trading-range-break twin is an event rule with a fixed hold (adjudication item 12), and distinct from Faber monthly multi-sleeve timing."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: FRED S&P 500 daily price series (SP500) | coverage: US large-cap price index, daily | fields: date, index close (price return) | access: public, zero-cost"
+      ],
+      "data_status": "evidence_claimed",
+      "evaluable": false,
+      "evaluation_contract_hash": "ff5064aa5b1bca28bee7bb99b404a61b8cc8b8dfd7ce5ba94d708704767eae1e",
+      "executability_status": "needs_operator:stateful_band_threshold_sma",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "sma-crossover-band-index-timing.json",
+      "file_digest": "3c6796bd67b1784f0507c707b1b69bb27d9cded4efc3e34fcf1971384f6034ac",
+      "foundry_candidate_id": "bd245c4d821dab6a8209eb8da700d30a343b521386547fc8f9a14bcd0c569dc1",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "stateful_band_threshold_sma",
+        "sma_200_day",
+        "stateful_hysteresis_band_threshold"
+      ],
+      "research_fingerprint": "rfp-v2:86c393ed3460c576f14b91d44a9baeadf7cbd0fd1d2ef4bab3bd9665372715b9",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "sma-crossover-band-index-timing",
+      "source_url": "http://www.technicalanalysis.org.uk/support-and-resistance/BrockLakonishokLeBaron1992.pdf",
+      "title": "Index trend timing: long while price sits more than 1 percent above its 200-day average, flat below the band"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Overlay variant of static equity momentum: per-name 15% intra-month barrier exit to T-bills on a six-month decile sort. Same trial family as static momentum; not an independent strategy count."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_operator:per_name_barrier_exit",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "stop-loss-momentum.json",
+      "file_digest": "4df76867408adfd821e420e036224262aabd47b2695ca38ebc26cdfafeabc90f",
+      "foundry_candidate_id": "dbe1c896c79c82e9f2edb65c5dfb91f4ae839f502b5a2bfb849b66a49cb2bf2e",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "per_name_barrier_exit",
+        "cross_sectional_rank_decile_sort",
+        "per_name_intraperiod_barrier_exit_cash_parking"
+      ],
+      "research_fingerprint": "rfp-v2:e019fbe5f4117b6e896b262465ee0e2cb48e41709a83cf89825d203a6630d01b",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "stop-loss-momentum",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2407199",
+      "title": "Stop-loss momentum: per-name 15 percent intra-month barrier exit on a six-month winners-minus-losers sort"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Own-history trailing-return sign per futures contract with inverse-volatility sizing, not a cross-sectional rank."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "fa05e402b5cd5b309441045693d1de0b771e7467c6fea7e36037930171c2f2ef",
+      "executability_status": "needs_operator:sign_and_inverse_volatility_scaling",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "time-series-momentum-futures.json",
+      "file_digest": "87155f8be820d2db2e852e3757d9ae269a307f510e813aeace954d38bdbd81b5",
+      "foundry_candidate_id": "f9e1777f63ff113ceb6650921be8153c061a7499a2445d2405940b73c66b0ff9",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "sign_and_inverse_volatility_scaling",
+        "own_history_sign_rule",
+        "inverse_volatility_scaling",
+        "futures_roll_schedule_panel"
+      ],
+      "research_fingerprint": "rfp-v2:c43a41642c9ee53936e8c796257b67e5a576b7a70e4e0c3f611f1dc6bba0bc65",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "time-series-momentum-futures",
+      "source_url": "https://fairmodel.econ.yale.edu/ec439/jpde.pdf",
+      "title": "Own-history twelve-month trend sign across diversified futures, volatility scaled"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Equal combination of value and momentum long-short legs across eight markets; overlaps both families for trial counting but is neither leg alone."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: Compustat global PIT book equity + market values (WRDS) | coverage: US/UK/Europe/Japan stocks, as-reported with lags | fields: firm id, date, book equity, market value, availability date | access: licensed PIT; not in hand",
+        "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "dataset: licensed multi-asset return panel (stocks/bonds/currencies/commodities by market) | coverage: 8 markets, monthly, survivorship-free where applicable | fields: asset id, market, date, total/excess return, market cap/weight | access: licensed assembly; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "d1a68b7750b748aa612627b28bb3483aa6822041cf8aecc38309ef16590d6689",
+      "executability_status": "needs_precomputed_panel:multi_market_value_momentum_panel",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "value-momentum-everywhere-combo.json",
+      "file_digest": "5e51985ab6ae8d65498da10a359d66b09d0bd59ca04191bee8e97a93489d0f6f",
+      "foundry_candidate_id": "f570246bc2e6afc9ada607b9f080dbec577ee5dd00ed52fd36a99c1a946d26a8",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "multi_market_value_momentum_panel",
+        "cross_sectional_rank_per_market",
+        "value_signal_construction_per_asset_class",
+        "volatility_scaling"
+      ],
+      "research_fingerprint": "rfp-v2:c03349dca93864d56c6711d6d103b03e48c446fa3a449259c300b2dbc46a95aa",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "value-momentum-everywhere-combo",
+      "source_url": "https://public.econ.duke.edu/~boller/Econ.471-571.F19/amp_jf_2013.pdf",
+      "title": "Combined value-plus-momentum long-short across eight asset classes, equal-weighted legs"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Overlay variant of static equity momentum with a distinct scaler: exposure inversely proportional to the momentum portfolio's own prior six-month realized variance. Same trial family as static momentum and dynamic crash-managed momentum; not an independent strategy count. Structured core collides with dynamic-momentum-crash-managed; the scaler mechanism differs as stated."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "33e2bd04c651f8fdad67c88232fbe54ef17cd4d43627aeb1f903a82d9bb1565c",
+      "executability_status": "needs_operator:rolling_realized_variance_scalar_sizing",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "volatility-managed-momentum.json",
+      "file_digest": "ba42c163675b16d6141cc68b4fb48a52cec7e966c334e01244685f329c938f91",
+      "foundry_candidate_id": "08ff2d4fcd5664db6c0696c6e29ef62797a860af868bb60c6a0cba9cea85f4c7",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "cross_sectional_rank_decile_sort",
+        "rolling_realized_variance_scalar_sizing"
+      ],
+      "research_fingerprint": "rfp-v2:56b631cb0a69ae578fddb12ff7e1ea11813df02ca9527165255ebeca7fe7374a",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "volatility-managed-momentum",
+      "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2041429",
+      "title": "Volatility-managed momentum: scale winners-minus-losers exposure inversely to its own prior six-month realized variance"
+    },
+    {
+      "adjudication": {
+        "distinct_because": "Two-dimensional return-by-turnover cell (low-turnover winners versus high-turnover losers), not a one-dimensional return sort; other holding horizons are counted variants."
+      },
+      "contract_identity_hash": "92c4303b6bc636cc47e417e2f03aa4f75b805f847396ef688d678a441a352f17",
+      "data_manifest_refs": [
+        "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent"
+      ],
+      "data_status": "needs_evidence",
+      "evaluable": false,
+      "evaluation_contract_hash": "e5229431496fdcc59259029ba4229227b644889b94d5fc7afbfe73332a9a22a8",
+      "executability_status": "needs_operator:two_dimensional_double_sort",
+      "family_id": "ascendancy-intake-programme-v1",
+      "file": "volume-conditioned-early-stage-momentum.json",
+      "file_digest": "0a24a3c79ca736d265343b2210cfabdddfed17d8441415054d522ef177ec2793",
+      "foundry_candidate_id": "46be0ce9582c0eddd540a3024fb55a7f3c2b1094e60a82a7d908203e199d48f4",
+      "holdout_status": "undeclared_not_evaluable",
+      "operator_requirements": [
+        "two_dimensional_double_sort",
+        "two_dimensional_independent_double_sort",
+        "overlapping_cohort_weighting"
+      ],
+      "research_fingerprint": "rfp-v2:54d17d0e76c6fcf2c59ca6f3e75146929bdc11d066a63ef8d13e4299d9cf1d13",
+      "research_fingerprint_version": "rfp-v2",
+      "slug": "volume-conditioned-early-stage-momentum",
+      "source_url": "https://financialfactory.com/wp-content/uploads/2013/10/pricemomentumandtradingvolume.pdf",
+      "title": "Early-stage volume momentum: long low-turnover past winners, short high-turnover past losers, multi-year continuation"
+    }
+  ],
+  "convention_version": "ascendancy-intake-convention-v2",
+  "cost_model_ref": null,
+  "counts": {
+    "candidates": 25,
+    "corpus_reporting": {
+      "adjudicated_distinct_ceiling": 686,
+      "canonical": 691,
+      "condensed_variants": 15,
+      "evaluated": 0,
+      "raw_ledgered": 727,
+      "registered": 0,
+      "weeded": 21
+    },
+    "data_status_evidence_claimed": 1,
+    "data_status_needs_evidence": 24,
+    "distinct_because": 20,
+    "evaluable": 0,
+    "executable_now": 0,
+    "needs_operator": 21,
+    "needs_precomputed_panel": 4,
+    "variant_of": 5
+  },
+  "created_date": "2026-12-24",
+  "execution_authorized": false,
+  "family_id": "ascendancy-intake-programme-v1",
+  "foundry_source_blob_sha": "5db685aba37270376be116480d9ea8cbe0df30b8",
+  "foundry_source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "foundry_source_repo": "reppiks490/Icarus",
+  "holdout": {
+    "holdout_id": null,
+    "status": "undeclared \u2014 not evaluable"
+  },
+  "ingested_against_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "manifest_digest": "a85a8d14c4f46b35fb457ecc3d20a96c2b7e6ffd4929358b7b29b87fa1983e39",
+  "manifest_schema": "ascendancy-intake-manifest-v2",
+  "production_decision_authorized": false,
+  "registration_status": "not_registered",
+  "research_fingerprint_version": "rfp-v2",
+  "schema_version": "icarus-ascendancy-candidate-v1",
+  "sidecars": {
+    "analyst-revision-momentum-rev6": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Signal is 6-month moving average of scaled revisions per name (weighted-sum over time), then decile long-short weights; needs point-in-time consensus-revision input operator.",
+      "retrieved_at": "2026-12-12T13:27:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "REV6 only; SUE/ABR earnings-surprise measures in same paper deliberately excluded to avoid PEAD overlap. Bibliographic record: https://ideas.Repec.org/a/bla/jfinan/v51y1996i5p1681-1713.html"
+    },
+    "commodity-futures-momentum-cross-sectional": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as cross-sectional rank of 12-month futures returns with +/- quintile weights; needs rank operator plus roll-schedule input.",
+      "retrieved_at": "2026-12-11T13:30:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "corporate-bond-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Standard cross-sectional sort operator over bond universe with total-return (coupon+accrued) input series and overlapping-cohort weighting; needs bond identifier/ratings filter inputs.",
+      "retrieved_at": "2026-12-13T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Fixed-income cross-section; distinct from equity/futures/commodity/currency momentum already ledgered."
+    },
+    "country-index-momentum-etf": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Cross-sectional rank operator over small country universe with overlapping-cohort weights; needs currency-decomposition input to separate equity vs FX legs.",
+      "retrieved_at": "2026-12-13T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Aggregate national-market cross-section; distinct from currency XS momentum and single-stock momentum."
+    },
+    "crypto-cross-sectional-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum evaluator can take 3-week coin return rank as signal input; missing pieces are survivorship-free crypto universe construction and short-route cost model, both precomputed inputs.",
+      "retrieved_at": "2026-12-14T13:26:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "currency-momentum-cross-sectional": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as cross-sectional rank of 12-month excess returns with +/- sextile weights; needs rank operator and forward-rate input.",
+      "retrieved_at": "2026-12-11T13:30:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "customer-momentum-economic-links": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Needs network/graph operator: supplier signal = weighted sum of linked customer returns over disclosed-link adjacency; then quintile long-short weighted-sum portfolio.",
+      "retrieved_at": "2026-12-12T13:27:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Data gate: point-in-time principal-customer disclosures (Compustat segment or EDGAR parse with filing lags); needs-evidence until authorized source manifest exists."
+    },
+    "dual-momentum-global-equities": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as argmax over two 12-month returns gated by sign(S&P 500 12-month return); needs argmax/switch operator, not just continuous weights.",
+      "retrieved_at": "2026-12-11T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "GEM variant per author page https://www.optimalmomentum.com/extended-backtest-of-global-equities-momentum/ ; paper module variant uses T-bill hurdle instead of bond switch."
+    },
+    "dynamic-momentum-crash-managed": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Base decile spread is weighted-sum signal; overlay needs state-contingent scalar weight = forecast_mean/forecast_variance operator applied to the spread, not per-name weights.",
+      "retrieved_at": "2026-12-12T13:27:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Ledgered explicitly as dynamic sizing overlay, distinct entry/exit type from static Jegadeesh-Titman; data gate: CRSP-grade point-in-time universe."
+    },
+    "faber-ten-month-sma-tactical-allocation": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as per-sleeve sign(price - 10-month SMA) with fixed 0.2 weights; needs SMA operator and cash fallback leg.",
+      "retrieved_at": "2026-12-11T13:30:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "factor-momentum-everywhere": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum evaluator can take prior-month factor return as the weight input per factor leg; missing native operator is characteristic-factor construction, which must be a precomputed input panel.",
+      "retrieved_at": "2026-12-14T13:26:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "fifty-two-week-high-proximity": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum form: per-stock signal is the cross-sectional rank of price/trailing-high; evaluator needs a trailing-maximum operator and cross-sectional ranking, then equal leg weights.",
+      "retrieved_at": "2026-12-10T22:56:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "frog-in-the-pan-gradual-information": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum form with two inputs per stock (formation return and discreteness score) and an interaction/conditioning term; evaluator needs a daily sign-count operator and a product or conditional-sort operator beyond a plain linear sum.",
+      "retrieved_at": "2026-12-10T22:56:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "geographic-lead-lag-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Needs peer-group operator keyed on (economic area, industry!=own): signal = equal-weighted mean peer return; then quintile sort. Point-in-time HQ history is the missing input, not operator.",
+      "retrieved_at": "2026-12-13T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Place-based peer signal excluding same-industry peers; distinct from industry/customer/shared-analyst spillovers."
+    },
+    "industry-momentum-rotation": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Two-stage weighted sum: value-weighted aggregation of stocks into industries, then rank industries by trailing return; evaluator needs a group-aggregation operator before the rank/weight step.",
+      "retrieved_at": "2026-12-10T22:56:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "intraday-momentum-last-half-hour": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as single-instrument sign(signal) weight in a fixed clock window; needs intraday time-of-day window operator.",
+      "retrieved_at": "2026-12-12T13:27:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Signal includes overnight gap (prior close anchor), not only 9:30-10:00; optional 15:00-15:30 predictor not bundled into fingerprint."
+    },
+    "overnight-return-continuation-tug-of-war": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Needs return-decomposition operator (overnight vs intraday components) plus execution-window constraint (weights nonzero only close-to-open); signal itself is compounded component return.",
+      "retrieved_at": "2026-12-12T13:27:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Overnight leg only; mirror intraday-continuation leg not ledgered separately."
+    },
+    "residual-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum evaluator can take standardized residual momentum as a derived input signal; missing native operators are rolling factor regression/residualization and residual-volatility standardization, which must be precomputed inputs.",
+      "retrieved_at": "2026-12-10T22:56:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "shared-analyst-connected-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Needs graph operator: build analyst co-coverage adjacency, row-normalize by shared-analyst counts, signal = adjacency-weighted peer returns (weighted-sum over graph neighbors); then quintile sort.",
+      "retrieved_at": "2026-12-13T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Subsumes industry/customer spillovers per authors but link definition (analyst co-coverage) is a distinct fingerprint."
+    },
+    "sma-crossover-band-index-timing": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum evaluator can take signed distance of price from 200-day SMA as input with a band threshold; missing native operator is long-window SMA computation, a precomputed input.",
+      "retrieved_at": "2026-12-14T13:26:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "stop-loss-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Missing native operator is a per-name intra-period barrier exit with cash parking; evaluator needs a stop-loss overlay operator or daily-step simulation, weighted-sum signal alone cannot express it.",
+      "retrieved_at": "2026-12-14T13:26:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "time-series-momentum-futures": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to a weighted-sum evaluator as sign(trailing 12-month excess return) per instrument with inverse-volatility weights; needs a sign operator and volatility-scaling input, no cross-sectional rank operator.",
+      "retrieved_at": "2026-12-10T22:56:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "value-momentum-everywhere-combo": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Maps to weighted-sum evaluator as 0.5*rank(momentum 2-12) + 0.5*rank(value) per market with volatility scaling; needs rank operator and a value-signal input per asset class.",
+      "retrieved_at": "2026-12-11T13:30:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "volatility-managed-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Weighted-sum evaluator can apply a scalar exposure weight from a precomputed realized-variance input; missing native operator is rolling realized-variance estimation over daily portfolio returns.",
+      "retrieved_at": "2026-12-14T13:26:00Z",
+      "v2_audit_date": "2026-12-24"
+    },
+    "volume-conditioned-early-stage-momentum": {
+      "lane": "momentum",
+      "mechanism_translation_original": "Two-dimensional independent sort operator (return decile x turnover tercile) with cell-selection weights; signal inputs are past return and mean turnover, both weighted-sum computable.",
+      "retrieved_at": "2026-12-13T13:30:00Z",
+      "v2_audit_date": "2026-12-24",
+      "variant_note_original": "Early-stage cells only; intermediate high-volume momentum variant noted, not ledgered separately."
+    }
+  },
+  "structured_core_vocab_version": "structured-core-vocab-v1",
+  "supersedes": {
+    "batch_id": "momentum-001-legacy-bundle",
+    "manifest_digest": "21ef5bf3a009ef9281c63fdad52a712993e46b031ba0f48b84f8be4b2736d222"
+  }
+}

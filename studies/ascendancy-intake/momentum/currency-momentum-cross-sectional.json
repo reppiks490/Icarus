@@ -1,0 +1,159 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "spot_and_forward_currencies_vs_usd"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "global_currencies_vs_usd",
+    "target": "dollar_neutral_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: holdout high-minus-low excess return is at or below zero or explained by carry exposure alone after factor adjustment.",
+    "Cost/regime: spot/forward bid-ask costs on less liquid currencies erase the premium, or risk-off funding-currency squeezes produce crash losses exceeding accumulated gains."
+  ],
+  "hypothesis": "Currencies that earned high excess returns against the U.S. dollar over the past year tend to keep appreciating, and past losers tend to keep depreciating, beyond what interest differentials alone imply. A dollar-neutral portfolio long the top sixth and short the bottom sixth of currencies ranked on past excess return should harvest that continuation.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=200 is a planning allowance for the full 20-evaluation programme (small index/currency/contract panel, monthly or weekly rebalance), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_cross_sectional_sextiles",
+    "entry": "Each month-end rank available currencies (up to ~40) by trailing 12-month excess return versus USD including the forward/interest component; go long the highest sixth and short the lowest sixth, dollar-neutral, equal-weighted within each leg (implementation assumption).",
+    "entry_rule_type": "cross_sectional_rank_past_excess_return",
+    "executability_status": "needs_operator:cross_sectional_rank",
+    "exit": "Hold one month, then re-rank and rebalance into the new top and bottom sextiles.",
+    "exit_rule_type": "monthly_rerank_one_month_hold",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "spot_exchange_rates_vs_usd",
+      "one_month_forward_rates",
+      "bid_ask_spreads"
+    ],
+    "key_parameters_bucketed": {
+      "formation": "12_months",
+      "holding": "1_month",
+      "selection": "top_bottom_sextile",
+      "signal": "excess_return_incl_forward"
+    },
+    "market": "spot_and_forward_currencies_vs_usd",
+    "operator_requirements": [
+      "cross_sectional_rank",
+      "cross_sectional_rank_sextile_sort"
+    ],
+    "parameters": {
+      "formation_months": 12,
+      "groups": 6,
+      "holding_months": 1,
+      "rebalance_interval_months": 1
+    },
+    "risk": "Emerging-market currency liquidity and crash risk on funding-currency shorts; charge spot/forward bid-ask costs explicitly, cap per-currency weight.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_1",
+      "market": "fx",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "fx_pairs",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Lukas Menkhoff, Lucio Sarno, Maik Schmeling, and Andreas Schrimpf",
+    "publication_year": 2012,
+    "publisher": "Journal of Financial Economics 106, 660-684; BIS Working Paper No. 366 (2011)",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Currency Momentum Strategies",
+    "source_url": "https://www.bis.org/publications/working-paper-366-currency-momentum-strategies.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "spot public; forwards licensed, not in hand",
+          "coverage": "up to ~40 currencies vs USD, monthly spot + 1m forward",
+          "dataset": "licensed FX forward panel (Refinitiv/Bloomberg) + public spot (Fed H.10)",
+          "fields": "date, currency, spot, 1m forward outright/points, bid/ask"
+        },
+        "data_manifest_ref": "dataset: licensed FX forward panel (Refinitiv/Bloomberg) + public spot (Fed H.10) | coverage: up to ~40 currencies vs USD, monthly spot + 1m forward | fields: date, currency, spot, 1m forward outright/points, bid/ask | access: spot public; forwards licensed, not in hand",
+        "evidence_note": "mixed: spot public, forward leg licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_spot_and_forward_rates"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; not in hand",
+          "coverage": "monthly bid/ask by currency incl. EM",
+          "dataset": "licensed FX quote panel (Refinitiv/Bloomberg)",
+          "fields": "date, currency, spot/forward bid and ask"
+        },
+        "data_manifest_ref": "dataset: licensed FX quote panel (Refinitiv/Bloomberg) | coverage: monthly bid/ask by currency incl. EM | fields: date, currency, spot/forward bid and ask | access: licensed; not in hand",
+        "evidence_note": "was claimed observed without a source",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "currency_bid_ask_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 200,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Cross-sectional currency momentum: long past-year winning currencies, short losers versus the dollar"
+}
