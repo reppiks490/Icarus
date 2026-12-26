@@ -367,6 +367,82 @@ class RegistrationTests(unittest.TestCase):
                             for j in eval_rows))
 
 
+class DotReplay20261225Tests(unittest.TestCase):
+    """Dot's independent replay of draft #669 (2026-12-25): three
+    adversarial probes that must reject/halt, never pass/register."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        bodies = []
+        for i in range(3):
+            body = make_candidate(title=["Alpha monthly equity sort",
+                                         "Zeta weekly bond timing",
+                                         "Gamma daily currency rank"][i])
+            body["mechanism"]["structured_core"]["formation"] = \
+                ["monthly_1", "monthly_3_6", "monthly_12"][i]
+            body["metadata"]["source_url"] = f"https://example.org/d{i}"
+            bodies.append((f"dot-{i}", body))
+        self.manifest, self.cdir = write_batch(self.tmp.name, bodies)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_probe1_slug_conflict_despite_exact_replay_alias(self):
+        # Exact bytes under an earlier alias + different candidate on the
+        # current slug: replay must not branch around the slug check.
+        existing = copy.deepcopy(self.manifest["candidates"])
+        existing[0] = dict(existing[0], slug="earlier-alias")
+        existing.append(dict(self.manifest["candidates"][0],
+                             file_digest="0" * 64,
+                             foundry_candidate_id="1" * 64,
+                             research_fingerprint="rfp-v2:" + "2" * 64,
+                             source_url="https://example.org/unrelated",
+                             title="Unrelated occupant"))
+        r = cv2.preflight_v2(self.manifest, self.cdir, existing=existing)
+        self.assertEqual(r["status"], "rejected", r)
+        self.assertTrue(any("slug conflict" in e for e in r["errors"]), r)
+
+    def test_probe1b_inconsistent_ledger_rows_same_slug(self):
+        existing = copy.deepcopy(self.manifest["candidates"])
+        existing.append(dict(self.manifest["candidates"][0],
+                             file_digest="0" * 64))
+        r = cv2.preflight_v2(self.manifest, self.cdir, existing=existing)
+        self.assertEqual(r["status"], "rejected", r)
+        self.assertTrue(any("slug conflict" in e for e in r["errors"]), r)
+
+    def test_probe2_mutation_during_registration_halts(self):
+        cdir, manifest = self.cdir, self.manifest
+
+        class MutatingStore(FakeStore):
+            def register(self, body):
+                result = super().register(body)
+                target = cdir / manifest["candidates"][1]["file"]
+                target.write_bytes(target.read_bytes() + b"\n")
+                return result
+
+        journal = []
+        with self.assertRaises(cv2.RegistrationError):
+            cv2.register_batch(manifest, cdir, MutatingStore(),
+                               FakeStore(), journal)
+        # Candidate 2 never registered in either store.
+        cid2 = manifest["candidates"][1]["foundry_candidate_id"]
+        self.assertFalse(any(j["foundry_candidate_id"] == cid2
+                             for j in journal), journal)
+
+    def test_probe3_resealed_header_provenance_and_authority(self):
+        for field, bad in (("foundry_source_commit", "0" * 40),
+                           ("foundry_source_blob_sha", "0" * 40),
+                           ("foundry_source_repo", "someone/else"),
+                           ("broker_authority", True),
+                           ("production_decision_authorized", True),
+                           ("execution_authorized", True)):
+            manifest = copy.deepcopy(self.manifest)
+            manifest[field] = bad
+            manifest["manifest_digest"] = cv2.manifest_digest(manifest)
+            r = cv2.preflight_v2(manifest, self.cdir)
+            self.assertEqual(r["status"], "rejected", (field, r))
+
+
 class B1NetAndStampTests(unittest.TestCase):
     """Regression tests for the 2026-12-24 adversarial re-check probes
     (F2 title/unclassified/both-entries, F3 body stamp, F4 panel parity)."""
@@ -533,7 +609,7 @@ class ParityAndCorpusTests(unittest.TestCase):
         files = sorted(cdir.glob("*.json"))
         self.assertEqual(len(files), 25)
         for path in files:
-            body = json.loads(path.read_text())
+            body = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(cv2.foundry_candidate_id(body),
                              replica.foundry_candidate_id(body), path.name)
             self.assertEqual(cv2.research_fingerprint_v1_legacy(body),
@@ -545,7 +621,7 @@ class ParityAndCorpusTests(unittest.TestCase):
         files = sorted((BASE / "intake").glob("*/*.json"))
         self.assertEqual(len(files), 722)
         for path in files:
-            body = json.loads(path.read_text())
+            body = json.loads(path.read_text(encoding="utf-8"))
             cv2.normalize_candidate(body)  # Foundry's own, must not raise
             r = cv2.validate_v2(body, mode="legacy")
             self.assertFalse(any("unavailable" in e and "valid" not in e

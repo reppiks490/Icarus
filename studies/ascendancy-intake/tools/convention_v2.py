@@ -36,6 +36,10 @@ RFP_VERSION = "rfp-v2"
 # it is a pin, NOT provenance). Update only by convention amendment + manifest pin.
 PINNED_INTAKE_COMMIT = "53fae4c8ba7e33c3a251473c610bb6a93617db69"
 FOUNDRY_SOURCE_COMMIT = PINNED_INTAKE_COMMIT
+FOUNDRY_SOURCE_REPO = "reppiks490/Icarus"
+# Git blob SHA of the vendored foundry.py at FOUNDRY_SOURCE_COMMIT
+# (vendor/PIN.json). Header must pin this exact value, not any 40-hex.
+FOUNDRY_SOURCE_BLOB_SHA = "5db685aba37270376be116480d9ea8cbe0df30b8"
 FAMILY_ID = "ascendancy-intake-programme-v1"  # one programme family (B3)
 # Mechanism-level holdout stamp (B3/F3): inside mechanism so Foundry hashes
 # it and a registered record cannot be mistaken for holdout-protected.
@@ -466,9 +470,9 @@ def build_manifest(batch_id, entries, sidecars=None, supersedes=None,
         "family_id": FAMILY_ID,
         "supersedes": supersedes,
         "schema_version": SCHEMA_VERSION,
-        "foundry_source_repo": "reppiks490/Icarus",
+        "foundry_source_repo": FOUNDRY_SOURCE_REPO,
         "foundry_source_commit": FOUNDRY_SOURCE_COMMIT,
-        "foundry_source_blob_sha": "5db685aba37270376be116480d9ea8cbe0df30b8",
+        "foundry_source_blob_sha": FOUNDRY_SOURCE_BLOB_SHA,
         "ingested_against_commit": PINNED_INTAKE_COMMIT,
         "research_fingerprint_version": RFP_VERSION,
         "structured_core_vocab_version": VOCAB_VERSION,
@@ -555,14 +559,24 @@ def preflight_v2(manifest, candidates_dir, existing=None, strict=True):
         if manifest.get(field) != expected:
             errors.append(f"manifest header {field}={manifest.get(field)!r} "
                           f"!= pinned {expected!r}")
-    if not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("foundry_source_commit", ""))):
-        errors.append("manifest header foundry_source_commit must pin a 40-hex commit")
-    if not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("ingested_against_commit", ""))):
-        errors.append("manifest header ingested_against_commit must pin a 40-hex commit")
+    # Vendor provenance is a pin, not a shape check (dot replay probe 3,
+    # 2026-12-25): a resealed manifest claiming all-zero provenance or
+    # true authority flags must be rejected, not merely well-formed.
+    for field, expected in (
+            ("foundry_source_repo", FOUNDRY_SOURCE_REPO),
+            ("foundry_source_commit", FOUNDRY_SOURCE_COMMIT),
+            ("foundry_source_blob_sha", FOUNDRY_SOURCE_BLOB_SHA),
+            ("ingested_against_commit", PINNED_INTAKE_COMMIT)):
+        if manifest.get(field) != expected:
+            errors.append(f"manifest header {field}={manifest.get(field)!r} "
+                          f"!= pinned vendor provenance {expected!r}")
     if manifest.get("manifest_digest") != manifest_digest(manifest):
         errors.append("manifest_digest mismatch (manifest altered after sealing)")
-    if manifest.get("execution_authorized") not in (None, False):
-        errors.append("manifest execution_authorized must be false")
+    for field in ("execution_authorized", "production_decision_authorized",
+                  "broker_authority"):
+        if manifest.get(field) is not False:
+            errors.append(f"manifest {field} must be explicitly false, "
+                          f"got {manifest.get(field)!r}")
     declared = (manifest.get("counts") or {}).get("candidates")
     if declared is not None and declared != len(entries):
         errors.append(f"counts.candidates={declared} != {len(entries)} entries")
@@ -686,13 +700,21 @@ def preflight_v2(manifest, candidates_dir, existing=None, strict=True):
         r["foundry_candidate_id"] in ex_by_cid
         and ex_by_cid[r["foundry_candidate_id"]].get("file_digest") == r["file_digest"]
         for r in recomputed))
-    if not replay:
-        for r in recomputed:
-            prior = ex_by_slug.get(r["slug"])
-            if prior and prior.get("file_digest") != r["file_digest"]:
+    # Slug conflict is asserted regardless of replay (dot replay probe 1,
+    # 2026-12-25): exact bytes under an earlier alias do not excuse a
+    # different candidate occupying the current slug, and internally
+    # inconsistent ledger rows (same slug, multiple digests) must reject
+    # rather than collapse last-wins in ex_by_slug.
+    for r in recomputed:
+        for prior in existing:
+            if (prior.get("slug") == r["slug"]
+                    and prior.get("file_digest") != r["file_digest"]):
                 errors.append(f"{r['slug']}: slug conflict, different contents "
                               f"already registered (case a; slug is a loader/"
                               f"ledger check, invisible to Foundry)")
+                break
+    if not replay:
+        for r in recomputed:
             prior_rfp = ex_by_rfp.get(r["research_fingerprint"])
             if prior_rfp and prior_rfp.get("foundry_candidate_id") != r["foundry_candidate_id"]:
                 flags.append(f"repackaged idea flagged: {r['slug']} shares "
@@ -769,6 +791,34 @@ def register_batch(manifest, candidates_dir, foundry_store, evaluator_store,
     done = {}
     for row in journal:
         done.setdefault(row["foundry_candidate_id"], set()).add(row["store"])
+    # Pin every candidate's bytes in memory BEFORE any store call, and
+    # re-verify the on-disk SHA-256 immediately before each store call
+    # (dot replay probe 2, 2026-12-25): a file mutated after whole-batch
+    # preflight — e.g. by an earlier candidate's register callback — must
+    # halt registration, never register under a stale digest. Semantic ID
+    # alone cannot catch whitespace/byte mutation.
+    pinned = {}
+    for entry in manifest["candidates"]:
+        path = Path(candidates_dir) / Path(entry["file"]).name
+        raw = path.read_bytes()
+        if file_digest(raw) != entry["file_digest"]:
+            raise RegistrationError(
+                f"{entry['slug']}: file_digest drifted since preflight "
+                f"(pinned bytes != manifest); refusing to register")
+        body = json.loads(raw.decode("utf-8"))
+        if foundry_candidate_id(body) != entry["foundry_candidate_id"]:
+            raise RegistrationError(
+                f"{entry['slug']}: candidate_id drifted since preflight")
+        pinned[entry["foundry_candidate_id"]] = (path, body)
+
+    def _recheck_on_disk(entry):
+        path, _ = pinned[entry["foundry_candidate_id"]]
+        if file_digest(path.read_bytes()) != entry["file_digest"]:
+            raise RegistrationError(
+                f"{entry['slug']}: candidate file mutated during "
+                f"registration (file_digest mismatch immediately before "
+                f"store call); halting — journal resume after restore")
+
     receipts = []
     for entry in manifest["candidates"]:
         slug, cid = entry["slug"], entry["foundry_candidate_id"]
@@ -780,16 +830,15 @@ def register_batch(manifest, candidates_dir, foundry_store, evaluator_store,
             receipts.append({"slug": slug, "foundry_candidate_id": cid,
                              "status": "already_registered_no_op"})
             continue
-        path = Path(candidates_dir) / Path(entry["file"]).name
-        body = json.loads(path.read_text())
-        if foundry_candidate_id(body) != cid:
-            raise RegistrationError(f"{slug}: candidate_id drifted since preflight")
+        body = pinned[cid][1]
         if "foundry" not in stores_done:
+            _recheck_on_disk(entry)
             result = foundry_store.register(body)
             journal.append({"foundry_candidate_id": cid, "slug": slug,
                             "store": "foundry",
                             "idempotent": bool(result.get("idempotent"))})
         if "evaluator" not in stores_done:
+            _recheck_on_disk(entry)
             result = evaluator_store.register_candidate(body)
             journal.append({"foundry_candidate_id": cid, "slug": slug,
                             "store": "evaluator",
@@ -843,7 +892,7 @@ def main(argv):
     if len(argv) >= 3 and argv[1] == "validate":
         bad = 0
         for name in argv[2:]:
-            body = json.loads(Path(name).read_text())
+            body = json.loads(Path(name).read_text(encoding="utf-8"))
             result = validate_v2(body)
             print(f"{'BAD' if result['errors'] else 'OK '} {name} "
                   f"data={result['data_status']} exec={result['executability_status']}")
@@ -854,7 +903,7 @@ def main(argv):
             bad += bool(result["errors"])
         return 1 if bad else 0
     if len(argv) == 4 and argv[1] == "preflight":
-        manifest = json.loads(Path(argv[2]).read_text())
+        manifest = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
         result = preflight_v2(manifest, argv[3])
         print(json.dumps(result, indent=2))
         return 0 if result["status"] in ("pass", "no_op") else 1
