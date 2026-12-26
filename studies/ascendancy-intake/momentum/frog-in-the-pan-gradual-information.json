@@ -1,0 +1,202 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities_cross_section",
+    "target": "gradual_winner_minus_gradual_loser_portfolio_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data gradual-information winners minus losers earn at or below zero, or discreteness conditioning adds nothing over plain momentum after multiple-testing adjustment.",
+    "Cost/regime: turnover, spread, impact, and borrow costs erase the incremental spread, or faster information diffusion in modern regimes removes the underreaction the path signal relies on."
+  ],
+  "hypothesis": "Stocks whose past-year gains accumulated through many small positive days, and whose losses accumulated through many small negative days, continue in the same direction more strongly than stocks with similar cumulative returns driven by a few large jumps. Conditioning momentum selection on this path-shape discreteness measure should isolate underreaction to gradually arriving information and improve continuation returns.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=1000 is a planning allowance for the full 20-evaluation programme (daily/intraday panel or daily monitoring over a security-level universe), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short",
+    "entry": "Measure cumulative return over the prior 12 months skipping the most recent month, and an information-discreteness score from the share of positive versus negative return days signed by the formation return; long gradual-information winners (top momentum decile, lowest discreteness tercile) and short gradual-information losers (bottom momentum decile, lowest discreteness tercile), equal-weighted. Selection pin to verify against source before registration.",
+    "entry_rule_type": "formation_return_conditioned_on_return_path_discreteness",
+    "executability_status": "needs_operator:daily_sign_count_and_conditional_sort",
+    "exit": "Hold selected cohorts for six months with monthly overlapping formation; close at scheduled expiry.",
+    "exit_rule_type": "fixed_holding_period_expiry_with_overlapping_cohorts",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "daily_stock_returns",
+      "formation_cumulative_return",
+      "positive_negative_day_shares"
+    ],
+    "key_parameters_bucketed": {
+      "formation_window": "12_months_skip_1",
+      "holding_window": "6_months",
+      "selection": "gradual_winners_long_gradual_losers_short",
+      "signal": "return_path_discreteness_conditioning",
+      "weighting": "equal_weight_within_leg"
+    },
+    "market": "us_equities",
+    "operator_requirements": [
+      "daily_sign_count_and_conditional_sort",
+      "daily_sign_count_discreteness_score",
+      "conditional_double_sort",
+      "overlapping_cohort_weighting"
+    ],
+    "parameters": {
+      "discreteness_terciles": 3,
+      "formation_months": 12,
+      "holding_months": 6,
+      "momentum_deciles": 10,
+      "rebalance_interval_months": 1,
+      "selection_pin_status": "implementation_pin_verify_vs_source",
+      "skip_months": 1
+    },
+    "risk": "Require sufficient daily observations in formation, cap single-name weight, keep legs approximately dollar neutral, and charge spread, impact, and borrow costs.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_3_6",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_formation_daily_path"
+  },
+  "metadata": {
+    "author": "Zhi Da, Umit G. Gurun, and Mitch Warachka",
+    "publication_year": 2014,
+    "publisher": "The Review of Financial Studies",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Frog in the Pan: Continuous Information and Momentum",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2370931",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "licensed daily panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "daily_equity_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "derived from licensed panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "formation_cumulative_return"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "derived from licensed daily signs",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "information_discreteness_score"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT universe",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_universe_membership"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "transaction_and_borrow_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 1000,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Gradual-information equity continuation conditioned on daily return path shape"
+}

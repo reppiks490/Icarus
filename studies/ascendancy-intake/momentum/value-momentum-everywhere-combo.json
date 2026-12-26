@@ -1,0 +1,184 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "eight_global_asset_classes"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "global_multi_asset",
+    "target": "combined_premium_sharpe_vs_single_signal"
+  },
+  "falsifiers": [
+    "Statistical: holdout combined-leg Sharpe does not exceed the better single leg, or the value-momentum negative correlation disappears out of sample.",
+    "Cost/regime: multi-market trading/shorting costs erase the diversification gain, or a joint value-trap plus momentum-crash regime breaks the combo."
+  ],
+  "hypothesis": "Value and momentum premia appear in many unrelated markets and are negatively correlated with each other, so combining them should diversify better than either alone. Within each of eight markets, ranking assets on past 12-month return skipping the latest month (momentum) and on cheapness (value), then averaging the two long-short legs, should produce a steadier global premium.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=1500 is a planning allowance for the full 20-evaluation programme (eight-market value-plus-momentum panel construction), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_value_momentum_combo",
+    "entry": "Within each market (U.S./UK/Europe/Japan stocks, country equity index futures, government bonds, currencies, commodities) form long-short portfolios on momentum (return over months 2-12) and on value (book-to-market for stocks; long-run reversal-based cheapness elsewhere); combine value and momentum legs equally within and across markets, volatility-scaled.",
+    "entry_rule_type": "dual_signal_rank_value_and_momentum",
+    "executability_status": "needs_precomputed_panel:multi_market_value_momentum_panel",
+    "exit": "Rebalance monthly as signals update; positions flip when an asset's rank crosses into the opposite leg.",
+    "exit_rule_type": "monthly_rerank",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_sharpe_ratio",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "monthly_asset_returns_all_markets",
+      "book_to_market_ratios",
+      "long_run_price_levels",
+      "volatility_estimates"
+    ],
+    "key_parameters_bucketed": {
+      "combination": "equal_weight_legs",
+      "momentum_window": "2_12_months_skip_one",
+      "scope": "eight_asset_classes",
+      "signals": "value_plus_momentum"
+    },
+    "market": "eight_global_asset_classes",
+    "operator_requirements": [
+      "multi_market_value_momentum_panel",
+      "cross_sectional_rank_per_market",
+      "value_signal_construction_per_asset_class",
+      "volatility_scaling"
+    ],
+    "parameters": {
+      "leg_weights": "equal_value_momentum",
+      "markets": 8,
+      "momentum_formation": "months_2_to_12",
+      "rebalance_interval_months": 1
+    },
+    "risk": "Value leg can suffer prolonged drawdowns and momentum leg crash risk; volatility-scale each leg, charge costs in every market, cap per-market weight.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_1",
+      "market": "multi_asset",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "multi_asset",
+      "weighting": "volatility_target"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Clifford S. Asness, Tobias J. Moskowitz, and Lasse Heje Pedersen",
+    "publication_year": 2013,
+    "publisher": "Journal of Finance 68(3), 929-985",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Value and Momentum Everywhere",
+    "source_url": "https://public.econ.duke.edu/~boller/Econ.471-571.F19/amp_jf_2013.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed assembly; not in hand",
+          "coverage": "8 markets, monthly, survivorship-free where applicable",
+          "dataset": "licensed multi-asset return panel (stocks/bonds/currencies/commodities by market)",
+          "fields": "asset id, market, date, total/excess return, market cap/weight"
+        },
+        "data_manifest_ref": "dataset: licensed multi-asset return panel (stocks/bonds/currencies/commodities by market) | coverage: 8 markets, monthly, survivorship-free where applicable | fields: asset id, market, date, total/excess return, market cap/weight | access: licensed assembly; not in hand",
+        "evidence_note": "licensed multi-market panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_returns_eight_markets"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed PIT; not in hand",
+          "coverage": "US/UK/Europe/Japan stocks, as-reported with lags",
+          "dataset": "Compustat global PIT book equity + market values (WRDS)",
+          "fields": "firm id, date, book equity, market value, availability date"
+        },
+        "data_manifest_ref": "dataset: Compustat global PIT book equity + market values (WRDS) | coverage: US/UK/Europe/Japan stocks, as-reported with lags | fields: firm id, date, book equity, market value, availability date | access: licensed PIT; not in hand",
+        "evidence_note": "licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "book_values_and_market_values"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "derived from licensed panels",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "volatility_estimates"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption per market"
+      },
+      "evidence_class": "inferred",
+      "name": "multi_market_trading_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 1500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Combined value-plus-momentum long-short across eight asset classes, equal-weighted legs"
+}

@@ -1,0 +1,215 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities_cross_section",
+    "target": "near_peak_minus_far_from_peak_portfolio_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the near-peak minus far-from-peak spread is at or below zero or insignificant after controlling for standard momentum and multiple testing.",
+    "Cost/regime: turnover, spread, impact, and short-borrow costs erase the spread, or the anchor effect collapses in regimes where many stocks sit near peaks after broad rallies."
+  ],
+  "hypothesis": "U.S. stocks trading close to the highest price they reached over the previous year tend to outperform stocks trading far below their one-year peak over the following months. The distance from a salient price anchor appears to capture slow adjustment to good news, so a long-short portfolio sorted on price relative to its trailing peak should earn a positive spread distinct from sorting on cumulative return alone.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short",
+    "entry": "Each month rank eligible U.S. common stocks by current price divided by the highest price over the prior 12 months; go long the top 30 percent and short the bottom 30 percent, equally weighted within legs.",
+    "entry_rule_type": "price_to_trailing_peak_ratio_rank",
+    "executability_status": "needs_operator:trailing_maximum_and_cross_sectional_rank",
+    "exit": "Hold each monthly cohort for six months using overlapping cohorts; close at scheduled expiry and replace with the newly ranked cohort.",
+    "exit_rule_type": "fixed_holding_period_expiry_with_overlapping_cohorts",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "adjusted_equity_prices",
+      "trailing_12_month_high_price",
+      "point_in_time_universe"
+    ],
+    "key_parameters_bucketed": {
+      "formation_window": "12_month_anchor",
+      "holding_window": "6_months",
+      "selection_breadth": "top_and_bottom_30_percent",
+      "signal": "price_over_trailing_high",
+      "weighting": "equal_weight_within_leg"
+    },
+    "market": "us_equities",
+    "operator_requirements": [
+      "trailing_maximum_and_cross_sectional_rank",
+      "trailing_12_month_maximum",
+      "cross_sectional_rank_top_bottom_fraction",
+      "overlapping_cohort_weighting"
+    ],
+    "parameters": {
+      "anchor_months": 12,
+      "holding_months": 6,
+      "long_fraction": 0.3,
+      "rebalance_interval_months": 1,
+      "short_fraction": 0.3
+    },
+    "risk": "Require minimum price and liquidity, cap single-name weight, keep legs approximately dollar neutral, and charge spread, impact, and borrow costs.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_3_6",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "equal"
+    },
+    "timeframe": "monthly_formation"
+  },
+  "metadata": {
+    "author": "Thomas J. George and Chuan-Yang Hwang",
+    "publication_year": 2004,
+    "publisher": "The Journal of Finance",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "The 52-Week High and Momentum Investing",
+    "source_url": "https://www.bauer.uh.edu/tgeorge/papers/gh4-paper.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "downgraded in Leg D: Leg B left this 'observed/unchanged' beside a needs_evidence adjusted_equity_prices twin; adjusted PIT equity prices are the licensed CRSP panel, not zero-cost observed data",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "adjusted_daily_equity_prices"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "derived from licensed panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "trailing_12_month_high_price"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT universe",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_universe_membership"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed delisting returns",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "delisting_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "transaction_and_borrow_costs"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "licensed adjusted PIT prices",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "adjusted_equity_prices"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Equity nearness to trailing one-year price peak, long closest and short farthest"
+}

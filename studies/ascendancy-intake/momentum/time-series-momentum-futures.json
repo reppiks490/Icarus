@@ -1,0 +1,185 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "diversified_futures_and_forwards"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "diversified_futures_asset_classes",
+    "target": "volatility_scaled_trend_portfolio_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the sign-based portfolio earns mean excess return at or below zero, or its Sharpe ratio is indistinguishable from a no-persistence null after multiple-testing adjustment.",
+    "Cost/regime: roll, spread, slippage, and margin costs erase the gross premium, or sharp trend reversals across asset classes produce drawdowns worse than a volatility-matched passive null."
+  ],
+  "hypothesis": "Liquid futures and forwards whose own excess return over the prior year was positive tend to keep rising over the next month, while those with negative prior-year excess returns tend to keep falling. Taking the sign of each instrument's own trailing trend, rather than ranking instruments against each other, and sizing each position to a common volatility should therefore produce a diversified trend premium across equity, currency, commodity, and bond markets.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=200 is a planning allowance for the full 20-evaluation programme (small index/currency/contract panel, monthly or weekly rebalance), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_by_own_trend_sign",
+    "entry": "Each month, for each eligible liquid futures/forward contract, go long if its trailing 12-month excess return is positive and short if negative; scale position size inversely to estimated volatility toward a common ex-ante volatility target and combine contracts equally.",
+    "entry_rule_type": "own_history_trailing_return_sign",
+    "executability_status": "needs_operator:sign_and_inverse_volatility_scaling",
+    "exit": "Re-evaluate monthly; close or flip a position when its trailing 12-month excess-return sign changes, otherwise roll it to the next month at the rescaled size.",
+    "exit_rule_type": "monthly_sign_flip_or_roll",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_sharpe_ratio",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "futures_excess_returns",
+      "rolling_volatility_estimate",
+      "contract_roll_and_availability"
+    ],
+    "key_parameters_bucketed": {
+      "formation_window": "12_months",
+      "holding_window": "1_month",
+      "selection": "sign_not_rank",
+      "sizing": "inverse_volatility",
+      "weighting": "equal_across_instruments"
+    },
+    "market": "diversified_futures_and_forwards",
+    "operator_requirements": [
+      "sign_and_inverse_volatility_scaling",
+      "own_history_sign_rule",
+      "inverse_volatility_scaling",
+      "futures_roll_schedule_panel"
+    ],
+    "parameters": {
+      "formation_months": 12,
+      "holding_months": 1,
+      "rebalance_interval_months": 1,
+      "target_annualized_volatility_per_instrument": 0.4,
+      "universe_status": "eligible_contract_list_unspecified_required_in_data_manifest"
+    },
+    "risk": "Cap per-instrument and per-asset-class exposure, require liquidity and roll rules, and charge futures roll, spread, slippage, and margin costs in evaluation.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_1",
+      "market": "futures",
+      "signal_operator": "time_series_sign",
+      "timeframe": "monthly",
+      "universe": "futures_diversified",
+      "weighting": "inverse_volatility"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Tobias J. Moskowitz, Yao Hua Ooi, and Lasse Heje Pedersen",
+    "publication_year": 2012,
+    "publisher": "Journal of Financial Economics",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Time Series Momentum",
+    "source_url": "https://fairmodel.econ.yale.edu/ec439/jpde.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "licensed continuous excess-return panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_futures_excess_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "derived from licensed panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "rolling_volatility_estimate"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; free delayed quotes do not give survivorship/roll-clean history",
+          "coverage": "liquid US/global futures by contract, full history",
+          "dataset": "licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive)",
+          "fields": "contract, date, settlement price, volume, open interest, expiry/roll dates"
+        },
+        "data_manifest_ref": "dataset: licensed continuous futures history (e.g. CSI / Refinitiv / exchange settlement archive) | coverage: liquid US/global futures by contract, full history | fields: contract, date, settlement price, volume, open interest, expiry/roll dates | access: licensed; free delayed quotes do not give survivorship/roll-clean history",
+        "evidence_note": "licensed availability/roll history; universe list TBD",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "contract_availability_and_roll_schedule"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "transaction_and_roll_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 200,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Own-history twelve-month trend sign across diversified futures, volatility scaled"
+}

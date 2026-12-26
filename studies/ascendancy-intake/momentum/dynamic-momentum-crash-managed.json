@@ -1,0 +1,176 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_cross_section"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equity_momentum_overlay",
+    "target": "risk_adjusted_return_vs_static_momentum"
+  },
+  "falsifiers": [
+    "Statistical: in protected holdout, dynamically scaled momentum does not beat static momentum on Sharpe/alpha, or panic-state conditional-mean forecasts have no out-of-sample predictive content.",
+    "Cost/regime: borrow fees on distressed losers, turnover from weight changes, and leverage constraints erase the gain, or rebounds without prior high-vol panic states remove the forecastable crash pattern."
+  ],
+  "hypothesis": "Static winner-minus-loser momentum suffers rare severe crashes concentrated after market declines with high volatility, when distressed losers rebound like call options. Scaling the whole spread by its forecast conditional mean divided by forecast conditional variance should keep most of the premium while cutting exposure exactly when crash risk is forecastable.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "v2 pins skip-1 and 2x cap as stated guards",
+        "status": "counted_variant",
+        "variant": "no_skip_formation_and_uncapped_scaling"
+      }
+    ],
+    "data_tier": "licensed",
+    "direction": "long_short_decile_spread_dynamically_scaled",
+    "entry": "Form long top-decile / short bottom-decile past-12-month equity momentum monthly; scale total spread weight proportionally to forecast conditional mean / forecast conditional variance of the momentum strategy, using panic-state indicators (trailing market decline, ex-ante volatility).",
+    "entry_rule_type": "decile_momentum_with_conditional_mean_variance_scaling",
+    "executability_status": "needs_operator:state_contingent_scalar_sizing",
+    "exit": "Rebalance deciles and rescale weight monthly; exposure falls sharply in panic/rebound states and rises in calm states.",
+    "exit_rule_type": "monthly_rebalance_and_state_contingent_rescale",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_sharpe_ratio",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "point_in_time_equity_returns",
+      "market_return_history",
+      "ex_ante_volatility_series"
+    ],
+    "key_parameters_bucketed": {
+      "lookback": "12_months",
+      "sizing": "conditional_mean_over_variance",
+      "state": "panic_high_vol_post_decline"
+    },
+    "market": "us_equities_cross_section",
+    "operator_requirements": [
+      "state_contingent_scalar_sizing",
+      "cross_sectional_rank_decile_sort",
+      "state_contingent_scalar_sizing_forecast_mean_over_variance"
+    ],
+    "parameters": {
+      "deciles": 10,
+      "exposure_cap_multiple": 2.0,
+      "formation_end_lag_months": 2,
+      "formation_start_lag_months": 12,
+      "lookback_months": 12,
+      "rebalance_interval_months": 1,
+      "skip_months": 1
+    },
+    "risk": "Overlay on static momentum (near-variant risk noted); leverage in calm states and borrow costs on distressed losers must be charged; few crash episodes drive estimates.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_12",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "volatility_scaling",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "scaled_exposure"
+    },
+    "timeframe": "monthly_rebalance"
+  },
+  "metadata": {
+    "author": "Kent Daniel and Tobias J. Moskowitz",
+    "publication_year": 2016,
+    "publisher": "Journal of Financial Economics 122(2), 221-247; SSRN version",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high_for_crash_facts_moderate_for_dynamic_gains",
+      "tier": "primary"
+    },
+    "source_title": "Momentum Crashes",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2490306&rec=1&srcabs=2486272&pos=3",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT universe",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_equity_universe_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "derived from licensed daily returns; not zero-cost",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "ex_ante_volatility"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_costs_loser_leg"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Forecast-managed equity momentum: winner-minus-loser spread scaled by conditional mean over variance, cut in panic states"
+}

@@ -1,0 +1,174 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "equity_factor_portfolios"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "equity_factor_premia",
+    "target": "timed_factor_average_excess_return"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the timed factor average is at or below zero, or no better than an untimed equal-weight factor average after multiple-testing adjustment.",
+    "Cost/regime: financing, borrow, and turnover costs of maintaining 65 long-short factor legs erase the spread, or factor premia stop trending after publication/crowding."
+  ],
+  "hypothesis": "Characteristic-based long-short factor premia themselves trend at short horizons: a factor that paid last month tends to keep paying next month. Scaling each factor's exposure in proportion to its own prior one-month return and averaging across many factors should earn a positive timed spread with diversification across premia.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=2000 is a planning allowance for the full 20-evaluation programme (65 characteristic factor portfolios requiring panel construction), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "list/construction/vintage must come from source, not be fabricated in intake",
+        "status": "not_pinned_no_invention",
+        "variant": "any_specific_65_factor_list"
+      }
+    ],
+    "data_tier": "unavailable_or_proprietary",
+    "direction": "long_short",
+    "entry": "Build 65 characteristic-based long-short equity factor portfolios; set next month's exposure to each factor proportional to that factor's own prior 1-month return (sign and magnitude); average the timed factor positions.",
+    "entry_rule_type": "factor_own_return_proportional_timing",
+    "executability_status": "needs_precomputed_panel:characteristic_factor_return_panel_65",
+    "exit": "Hold one month, then reset all factor exposures from updated prior-month factor returns.",
+    "exit_rule_type": "one_month_holding_then_reform",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "characteristic_factor_returns",
+      "prior_month_factor_return"
+    ],
+    "key_parameters_bucketed": {
+      "formation_window": "1_month_own_return",
+      "holding_window": "1_month",
+      "selection_breadth": "65_factors",
+      "weighting": "proportional_to_prior_return_then_equal_average"
+    },
+    "market": "equity_factor_portfolios",
+    "operator_requirements": [
+      "characteristic_factor_return_panel_65",
+      "characteristic_factor_construction_panel",
+      "proportional_exposure_weighting"
+    ],
+    "parameters": {
+      "factor_list_status": "unspecified_not_reproducible_yet",
+      "holding_months": 1,
+      "lookback_months": 1,
+      "n_factors": 65,
+      "reproducibility": "needs_precomputed_panel_before_evaluation"
+    },
+    "risk": "Cap single-factor exposure, charge financing and shorting costs of underlying factor legs, monitor crowding across correlated factors.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_1",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "time_series_sign",
+      "timeframe": "monthly",
+      "universe": "unclassified_declared",
+      "weighting": "scaled_exposure"
+    },
+    "timeframe": "monthly_formation"
+  },
+  "metadata": {
+    "author": "Tarun Gupta and Bryan Kelly",
+    "publication_year": 2019,
+    "publisher": "Journal of Portfolio Management",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Factor Momentum Everywhere",
+    "source_url": "https://www.pm-research.com/content/iijpormgmt/45/3/13.full.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "unavailable until panel is specified and built from licensed CRSP/Compustat",
+          "coverage": "monthly long-short factor returns, stated vintage, survivorship-free",
+          "dataset": "precomputed 65 characteristic-factor return panel (construction TBD from source)",
+          "fields": "factor id, characteristic definition, sort breakpoints, weighting, monthly return"
+        },
+        "data_manifest_ref": "dataset: precomputed 65 characteristic-factor return panel (construction TBD from source) | coverage: monthly long-short factor returns, stated vintage, survivorship-free | fields: factor id, characteristic definition, sort breakpoints, weighting, monthly return | access: unavailable until panel is specified and built from licensed CRSP/Compustat",
+        "evidence_note": "panel does not exist in hand",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "characteristic_factor_returns"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; definitions not yet pinned",
+          "coverage": "US equities, monthly, as-first-reported accounting with lags",
+          "dataset": "CRSP + Compustat PIT characteristics (WRDS)",
+          "fields": "permno, date, characteristics per factor definition, market cap"
+        },
+        "data_manifest_ref": "dataset: CRSP + Compustat PIT characteristics (WRDS) | coverage: US equities, monthly, as-first-reported accounting with lags | fields: permno, date, characteristics per factor definition, market cap | access: licensed; definitions not yet pinned",
+        "evidence_note": "licensed + undefined",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "point_in_time_characteristic_data"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption"
+      },
+      "evidence_class": "inferred",
+      "name": "financing_and_borrow_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 2000,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Factor momentum: time each characteristic factor by its own prior-month return, average 65 timed factors"
+}

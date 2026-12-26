@@ -1,0 +1,166 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities_cross_section",
+    "target": "stop_loss_momentum_crash_drawdown_reduction"
+  },
+  "falsifiers": [
+    "Statistical: in out-of-sample and protected-holdout data the stop-loss overlay does not improve Sharpe or tail loss versus the same sort without stops after multiple-testing adjustment.",
+    "Cost/regime: gap-through fills, whipsaw exits in choppy regimes, and extra turnover/borrow costs erase the crash protection."
+  ],
+  "hypothesis": "Momentum crashes are driven by individual held names reversing violently inside the holding month. Exiting any winner that falls, or loser that rises, by a fixed barrier versus formation price and parking proceeds in T-bills should truncate crash losses without changing the underlying sort.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=1000 is a planning allowance for the full 20-evaluation programme (daily/intraday panel or daily monitoring over a security-level universe), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short",
+    "entry": "Rank U.S. stocks into deciles by cumulative return over months t-7 to t-2, excluding sub-$5 and smallest NYSE size-decile stocks; go long the top decile and short the bottom decile.",
+    "entry_rule_type": "six_month_return_decile_sort_with_barrier",
+    "executability_status": "needs_operator:per_name_barrier_exit",
+    "exit": "Hold one month; during the month exit any name breaching a 15% adverse move versus formation price (next-day limit at 1.5x threshold) into T-bills, no replacement until next formation.",
+    "exit_rule_type": "intra_month_stop_loss_barrier_or_month_end",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_sharpe_ratio",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "daily_stock_prices",
+      "formation_prices"
+    ],
+    "key_parameters_bucketed": {
+      "exit_overlay": "15pct_per_name_stop",
+      "formation_window": "t-7_to_t-2_months",
+      "holding_window": "1_month",
+      "selection_breadth": "extreme_deciles"
+    },
+    "market": "us_equities",
+    "operator_requirements": [
+      "per_name_barrier_exit",
+      "cross_sectional_rank_decile_sort",
+      "per_name_intraperiod_barrier_exit_cash_parking"
+    ],
+    "parameters": {
+      "formation_months": 6,
+      "holding_months": 1,
+      "skip_months": 1,
+      "stop_threshold_pct": 15
+    },
+    "risk": "Model gap-through fills honestly rather than assuming execution at the barrier, charge extra turnover and borrow costs.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_3_6",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "cross_sectional_rank_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "unclassified_declared"
+    },
+    "timeframe": "monthly_formation_daily_monitoring"
+  },
+  "metadata": {
+    "author": "Yufeng Han, Guofu Zhou, and Yingzi Zhu",
+    "publication_year": 2016,
+    "publisher": "SSRN working paper",
+    "source_quality": {
+      "peer_reviewed": false,
+      "public_description_sufficient": true,
+      "replicability": "high",
+      "tier": "primary"
+    },
+    "source_title": "Taming Momentum Crashes: A Simple Stop-Loss Strategy",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2407199",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks incl. delisted",
+          "dataset": "CRSP daily stock file (WRDS)",
+          "fields": "permno, date, OHLC, return, volume, shares outstanding"
+        },
+        "data_manifest_ref": "dataset: CRSP daily stock file (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks incl. delisted | fields: permno, date, OHLC, return, volume, shares outstanding | access: licensed via WRDS; not in hand",
+        "evidence_note": "licensed daily panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "daily_stock_ohlc"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed PIT panel",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "monthly_stock_returns"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption; gap-through fills must be modelled"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_and_turnover_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 1000,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Stop-loss momentum: per-name 15 percent intra-month barrier exit on a six-month winners-minus-losers sort"
+}

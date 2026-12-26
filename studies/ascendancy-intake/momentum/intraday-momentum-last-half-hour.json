@@ -1,0 +1,150 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equity_index_etf_spy"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "spy_intraday_timing",
+    "target": "net_last_half_hour_return"
+  },
+  "falsifiers": [
+    "Statistical: in post-2013 protected holdout, first-half-hour coefficient on last-half-hour return is zero/negative or out-of-sample R-squared is non-positive.",
+    "Cost/regime: round-trip spread/impact from daily turnover makes net return non-positive, or closing-auction flow changes remove late-day continuation."
+  ],
+  "hypothesis": "Late-day order flow (leveraged-ETF rebalancing, hedging, informed trading near the close) tends to continue the direction established early in the session. The return from the prior close through the first half-hour should predict the final half-hour return of a broad market ETF.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=1000 is a planning allowance for the full 20-evaluation programme (daily/intraday panel or daily monitoring over a security-level universe), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "licensed",
+    "direction": "long_short_single_instrument_timing",
+    "entry": "Compute signal return from prior close to end of first half-hour (10:00 ET); at 15:30 ET take long/short position in SPY in the sign direction of that signal for the last half-hour.",
+    "entry_rule_type": "first_half_hour_sign_predicts_last_half_hour",
+    "executability_status": "needs_operator:intraday_time_window_sign",
+    "exit": "Exit flat at the 16:00 close every day; repeat daily.",
+    "exit_rule_type": "flat_at_close_daily",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "intraday_etf_bars_30min",
+      "prior_close_price",
+      "closing_auction_costs"
+    ],
+    "key_parameters_bucketed": {
+      "flat": "daily_close",
+      "signal": "prior_close_to_first_half_hour",
+      "trade": "last_half_hour_sign_rule"
+    },
+    "market": "us_equity_index_etf_spy",
+    "operator_requirements": [
+      "intraday_time_window_sign",
+      "intraday_time_of_day_window",
+      "sign_rule_single_instrument"
+    ],
+    "parameters": {
+      "holding_minutes": 30,
+      "signal_window": "prior_close_to_1000_et",
+      "trade_window": "1530_to_1600_et"
+    },
+    "risk": "Daily 100%+ turnover; spread/impact at 15:30 and close are binding; post-2013 decay reported informally, holdout required.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "intraday_minutes",
+      "holding": "intraday_same_day",
+      "market": "equity_index",
+      "signal_operator": "time_series_sign",
+      "timeframe": "intraday",
+      "universe": "us_equity_index",
+      "weighting": "fixed_notional"
+    },
+    "timeframe": "intraday_daily"
+  },
+  "metadata": {
+    "author": "Lei Gao, Yufeng Han, Sophia Zhengzi Li and Guofu Zhou",
+    "publication_year": 2018,
+    "publisher": "Journal of Financial Economics 129(2), 394-414; SSRN version",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "moderate_decay_risk",
+      "tier": "primary"
+    },
+    "source_title": "Market Intraday Momentum",
+    "source_url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2440866&rec=1&srcabs=2694985&alg=1&pos=1",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed for multi-year history; free tiers are short-window only",
+          "coverage": "SPY / US equities, 30-minute or finer, multi-year",
+          "dataset": "licensed intraday bars/trades (e.g. Polygon paid tier / TAQ)",
+          "fields": "timestamp ET, open/high/low/close, volume, VWAP"
+        },
+        "data_manifest_ref": "dataset: licensed intraday bars/trades (e.g. Polygon paid tier / TAQ) | coverage: SPY / US equities, 30-minute or finer, multi-year | fields: timestamp ET, open/high/low/close, volume, VWAP | access: licensed for multi-year history; free tiers are short-window only",
+        "evidence_note": "licensed multi-year intraday",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "intraday_30min_bars"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption; binding cost"
+      },
+      "evidence_class": "inferred",
+      "name": "spread_slippage_1530_and_close"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 1000,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Market intraday momentum: trade the last half-hour in the direction of the prior-close-to-10am move"
+}

@@ -1,0 +1,176 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities_large_metros"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities_large_metros",
+    "target": "net_long_short_return"
+  },
+  "falsifiers": [
+    "Statistical: post-2013 protected holdout geographic-peer spread is insignificant after own/industry momentum and factor controls.",
+    "Cost/regime: turnover/spread/borrow consume the ~42bp/month gross spread, or remote-work/footprint decoupling makes HQ a stale proxy."
+  ],
+  "hypothesis": "Local common information diffuses slowly across industries because analysts are organized by sector, not place; stocks headquartered near last month's cross-industry winners should outperform next month.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "data_tier": "unavailable_or_proprietary",
+    "direction": "long_short_quintile_geographic_peer_return",
+    "entry": "For firms HQ'd in/near 20 largest US urban centers, signal is equal-weighted prior-month return of same economic-area firms in different Fama-French 12 industries; long top quintile, short bottom, value-weighted.",
+    "entry_rule_type": "same_area_cross_industry_peer_return_quintile_sort",
+    "executability_status": "needs_operator:peer_group_aggregation",
+    "exit": "Rebalance monthly; hold one month.",
+    "exit_rule_type": "monthly_rebalance_one_month_hold",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "headquarters_location_history",
+      "industry_classification",
+      "stock_returns",
+      "market_capitalization"
+    ],
+    "key_parameters_bucketed": {
+      "lookback": "1_month",
+      "signal": "same_area_different_industry_peer_return",
+      "sort": "quintile_long_short_value_weighted"
+    },
+    "market": "us_equities_large_metros",
+    "operator_requirements": [
+      "peer_group_aggregation",
+      "peer_group_mean_return_area_x_not_industry",
+      "cross_sectional_rank_quintile_sort"
+    ],
+    "parameters": {
+      "lookback_months": 1,
+      "metros": 20,
+      "peer_weighting": "equal",
+      "quintiles": 5,
+      "weighting": "value"
+    },
+    "risk": "HQ location in paper largely most-recent ZIP (look-ahead/misclassification for movers); effect weaker 1991-2013; monthly quintile turnover costs.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_1",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "network_link_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "value"
+    },
+    "timeframe": "monthly_signal_monthly_hold"
+  },
+  "metadata": {
+    "author": "Christopher A. Parsons, Riccardo Sabbatucci and Sheridan Titman",
+    "publication_year": 2020,
+    "publisher": "Review of Financial Studies 33(10), 4721-4770; AEA 2020 author version",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "moderate_hq_history_needed",
+      "tier": "primary"
+    },
+    "source_title": "Geographic Lead-Lag Effects",
+    "source_url": "https://www.aeaweb.org/conference/2020/preliminary/paper/SfTyaRaf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "no known zero-cost PIT source; licensed/build project, not in hand",
+          "coverage": "US firms in 20 largest metros, HQ as of each formation date",
+          "dataset": "point-in-time HQ history (Compustat HQ is current-vintage; historical HQ/ZIP panel TBD)",
+          "fields": "firm id, date, HQ ZIP/metro, effective dates"
+        },
+        "data_manifest_ref": "dataset: point-in-time HQ history (Compustat HQ is current-vintage; historical HQ/ZIP panel TBD) | coverage: US firms in 20 largest metros, HQ as of each formation date | fields: firm id, date, HQ ZIP/metro, effective dates | access: no known zero-cost PIT source; licensed/build project, not in hand",
+        "evidence_note": "PIT HQ history is the blocker",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "headquarters_locations"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed; not in hand",
+          "coverage": "US equities, FF12 mapping as of formation",
+          "dataset": "Compustat/CRSP industry classification PIT (WRDS)",
+          "fields": "firm id, date, SIC/NAICS, FF12 industry"
+        },
+        "data_manifest_ref": "dataset: Compustat/CRSP industry classification PIT (WRDS) | coverage: US equities, FF12 mapping as of formation | fields: firm id, date, SIC/NAICS, FF12 industry | access: licensed; not in hand",
+        "evidence_note": "licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "industry_codes"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "stock_returns_and_market_cap"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Geographic lead-lag momentum: long stocks whose same-city different-industry peers rose last month, short those whose peers fell"
+}

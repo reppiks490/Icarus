@@ -1,0 +1,174 @@
+{
+  "evaluation_contract": {
+    "descriptor_keys": [
+      "momentum",
+      "us_equities"
+    ],
+    "objectives": [
+      {
+        "direction": "max",
+        "name": "net_sharpe_ratio"
+      },
+      {
+        "direction": "max",
+        "name": "net_mean_excess_return"
+      },
+      {
+        "direction": "min",
+        "name": "maximum_drawdown"
+      },
+      {
+        "direction": "min",
+        "name": "annual_turnover"
+      }
+    ],
+    "protected_holdout_required": true
+  },
+  "expected_advantage": {
+    "direction": "positive",
+    "scope": "us_equities",
+    "target": "net_long_short_return"
+  },
+  "falsifiers": [
+    "Statistical: post-2015 protected holdout peer-return quintile spread is insignificant after factor and own-reversal adjustment.",
+    "Cost/regime: monthly turnover, spreads/impact and borrow exceed the reported break-even cost, or analyst-coverage structure changes break the spillover channel."
+  ],
+  "hypothesis": "Analysts covering multiple firms transmit information across their coverage universe with a lag, so a stock should drift in the direction of last month's return of other stocks sharing its analysts, weighted by how many analysts link each pair.",
+  "mechanism": {
+    "cost_budget_rationale": "max_cost_units=500 is a planning allowance for the full 20-evaluation programme (licensed security-level monthly panel sort with overlapping cohorts), not a measured cost; replace with evaluator metering before evaluation. Uniform zero was fiction (N4).",
+    "counted_variants": [
+      {
+        "reason": "source reports both; v2 pins value-weighted primary",
+        "status": "counted_variant",
+        "variant": "equal_weighted_legs"
+      }
+    ],
+    "data_tier": "licensed",
+    "direction": "long_short_quintile_peer_return",
+    "entry": "Link each stock to peers sharing at least one analyst who issued FY1/FY2 forecasts for both in prior 12 months; weight peers by shared-analyst count; signal is weighted peer return last month; long top quintile, short bottom, exclude sub-$5 stocks.",
+    "entry_rule_type": "shared_analyst_peer_return_quintile_sort",
+    "executability_status": "needs_operator:graph_adjacency_weighted_peer_return",
+    "exit": "Rebalance monthly; hold one month.",
+    "exit_rule_type": "monthly_rebalance_one_month_hold",
+    "falsifier_specs": [
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 0,
+        "metric": "net_mean_excess_return",
+        "regime_window": "protected_holdout",
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      },
+      {
+        "alpha": null,
+        "cost_model_ref": null,
+        "falsifier_index": 1,
+        "metric": "net_mean_excess_return",
+        "regime_window": null,
+        "status": "blocking_for_evaluation: alpha and cost_model_ref are not declared in the source falsifier and are not invented here; both must be pinned (with the holdout) before any evaluation or significance claim",
+        "threshold": 0
+      }
+    ],
+    "family": "momentum",
+    "family_id": "ascendancy-intake-programme-v1",
+    "holdout_status": "undeclared_not_evaluable",
+    "inputs": [
+      "analyst_firm_coverage_links",
+      "daily_stock_returns",
+      "market_capitalization"
+    ],
+    "key_parameters_bucketed": {
+      "lookback": "1_month",
+      "signal": "shared_analyst_weighted_peer_return",
+      "sort": "quintile_long_short"
+    },
+    "market": "us_equities",
+    "operator_requirements": [
+      "graph_adjacency_weighted_peer_return",
+      "graph_adjacency_shared_analyst",
+      "cross_sectional_rank_quintile_sort"
+    ],
+    "parameters": {
+      "coverage_window_months": 12,
+      "lookback_months": 1,
+      "price_floor_usd": 5,
+      "quintiles": 5,
+      "weighting": "value"
+    },
+    "risk": "Turnover is extremely high (~313%/month reported) with break-even cost ~42.5bp; equal-weighted leg loads on small names; signal correlates with own-stock reversal.",
+    "structured_core": {
+      "direction": "long_short",
+      "formation": "monthly_1",
+      "holding": "monthly_1",
+      "market": "equities",
+      "signal_operator": "network_link_sort",
+      "timeframe": "monthly",
+      "universe": "us_equities_broad",
+      "weighting": "value"
+    },
+    "timeframe": "monthly_signal_monthly_hold"
+  },
+  "metadata": {
+    "author": "Usman Ali and David Hirshleifer",
+    "publication_year": 2020,
+    "publisher": "Journal of Financial Economics 136(3), 649-675; NBER WP 25201 author version",
+    "source_quality": {
+      "peer_reviewed": true,
+      "public_description_sufficient": true,
+      "replicability": "low_licensed_ibes_detail",
+      "tier": "primary"
+    },
+    "source_title": "Shared analyst coverage: Unifying momentum spillover effects",
+    "source_url": "https://www.nber.org/system/files/working_papers/w25201/w25201.pdf",
+    "source_verified_against": "abstract"
+  },
+  "origin": "public_research",
+  "required_observations": [
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed PIT; not in hand",
+          "coverage": "analyst-firm FY1/FY2 forecast links, trailing 12m as of formation",
+          "dataset": "I/B/E/S detail history PIT (WRDS)",
+          "fields": "analyst id, firm id, forecast date, fiscal period"
+        },
+        "data_manifest_ref": "dataset: I/B/E/S detail history PIT (WRDS) | coverage: analyst-firm FY1/FY2 forecast links, trailing 12m as of formation | fields: analyst id, firm id, forecast date, fiscal period | access: licensed PIT; not in hand",
+        "evidence_note": "licensed graph input",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "analyst_coverage_links"
+    },
+    {
+      "details": {
+        "data_manifest": {
+          "access": "licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+          "coverage": "US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names",
+          "dataset": "CRSP monthly/daily stock files (WRDS)",
+          "fields": "permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code"
+        },
+        "data_manifest_ref": "dataset: CRSP monthly/daily stock files (WRDS) | coverage: US NYSE/AMEX/Nasdaq common stocks, full history incl. delisted names | fields: permno, date, price, return incl. delisting return, shares outstanding, volume, exchange, share code | access: licensed via WRDS; not in hand, no zero-cost PIT equivalent",
+        "evidence_note": "licensed",
+        "status": "needs_evidence"
+      },
+      "evidence_class": "unavailable",
+      "name": "stock_returns_and_market_cap"
+    },
+    {
+      "details": {
+        "evidence_note": "model assumption; turnover extreme"
+      },
+      "evidence_class": "inferred",
+      "name": "borrow_and_impact_costs"
+    }
+  ],
+  "resource_budget": {
+    "max_cost_units": 500,
+    "max_evaluations": 20,
+    "max_wall_seconds": 300
+  },
+  "source_commit": "53fae4c8ba7e33c3a251473c610bb6a93617db69",
+  "source_repo": "reppiks490/Icarus",
+  "title": "Shared-analyst connected momentum: long stocks whose analyst-linked peers rose last month, short those whose peers fell"
+}
