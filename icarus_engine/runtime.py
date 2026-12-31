@@ -38,7 +38,7 @@ from .feeds import Coinbase, Kraken
 from .feeds.events import event_bar_to_bar, make_event_feed
 from .feeds.bars import HistoryHub, detect_granularity, file_feed_mode, find_history, parse_ohlcv_csv, read_text_csv  # Grok (xAI) — 2026-09-20
 from .feeds.databento import Databento
-from .feeds.yahoo import Yahoo
+from .feeds.yahoo import MAX_SESSION_LAG_SECONDS, Yahoo
 from .bar_receipts import make_bar_batch_receipt
 from .microstructure import TickAggregator, TradeAggregator, TradeEvent
 from .pine.series import NAN, na
@@ -1418,6 +1418,16 @@ class AssetRunner:
                 self.feed_delay = now - ft
             closed_before = feed_now if self.spec.feed == "yahoo" else now - 5
             closed_rows = [b for b in bars if b.ts + source_seconds <= closed_before]
+            if (getattr(self.feed, "provider_name", None) == "yahoo" and self.spec.ticker.endswith("=F")
+                    and self.cal.is_open(int(now)) and self.cal.is_open(int(now) - MAX_SESSION_LAG_SECONDS)):
+                # Yahoo futures are normally delayed around ten minutes. Allow
+                # for that and the session reopen before reporting stale data.
+                if not closed_rows:
+                    self._feed_failed("Yahoo returned no usable closed candles during the session")
+                    return
+                if now - min(ft, closed_rows[-1].ts + source_seconds) > MAX_SESSION_LAG_SECONDS:
+                    self._feed_failed("Yahoo candles or quote clock are stale (over 20 minutes behind)")
+                    return
             new = [b for b in closed_rows if self.last_sub_ts is None or b.ts > self.last_sub_ts]
             if new:
                 from .corpus_intake import CorpusDataset
