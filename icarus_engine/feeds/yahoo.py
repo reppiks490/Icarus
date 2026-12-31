@@ -44,15 +44,13 @@ class YahooRangeError(RuntimeError):
 
     @classmethod
     def from_http_error(cls, error: urllib.error.HTTPError) -> YahooRangeError:
-        description = None
         try:
             with error:
                 payload = json.loads(error.read(8192))
             details = payload["chart"]["error"]["description"]
-            if isinstance(details, str):
-                description = " ".join(details.split())[:400]
         except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError):
-            pass
+            details = None
+        description = " ".join(details.split())[:400] if isinstance(details, str) else None
         return cls(f"Yahoo HTTP 422: {description or error.reason}")
 
 
