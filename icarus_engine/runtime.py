@@ -1418,7 +1418,7 @@ class AssetRunner:
                 self.feed_delay = now - ft
             closed_before = feed_now if self.spec.feed == "yahoo" else now - 5
             closed_rows = [b for b in bars if b.ts + source_seconds <= closed_before]
-            if (getattr(self.feed, "provider_name", None) == "yahoo"
+            if (getattr(self.feed, "provider_name", None) == "yahoo" and self.spec.ticker.endswith("=F")
                     and self.cal.is_open(int(now)) and self.cal.is_open(int(now) - MAX_SESSION_LAG_SECONDS)):
                 # Yahoo futures are normally delayed around ten minutes. Allow
                 # for that and the session reopen before reporting stale data.
