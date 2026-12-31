@@ -26,6 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import threading
+from http.client import HTTPException
 from typing import Dict, List, Optional, Tuple
 
 from ..pine.timeframe import Bar
@@ -36,6 +37,23 @@ _MAX_SPAN = {60: 7 * 86400, 120: 60 * 86400, 300: 60 * 86400, 900: 60 * 86400, 1
 _MAX_BACK = {60: 29 * 86400 + 3600, 120: 59 * 86400 + 3600, 300: 59 * 86400 + 3600, 900: 59 * 86400 + 3600, 1800: 59 * 86400 + 3600, 3600: 729 * 86400, 86400: 40 * 365 * 86400}   # Yahoo rejects (422) requests at the exact edge
 _MAX_BYTES = 32 << 20
 MAX_SESSION_LAG_SECONDS = 20 * 60
+
+
+class YahooRangeError(RuntimeError):
+    """Yahoo rejected the requested chart window with HTTP 422."""
+
+    @classmethod
+    def from_http_error(cls, error: urllib.error.HTTPError) -> YahooRangeError:
+        description = None
+        try:
+            with error:
+                payload = json.loads(error.read(8192))
+            details = payload["chart"]["error"]["description"]
+            if isinstance(details, str):
+                description = " ".join(details.split())[:400]
+        except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+        return cls(f"Yahoo HTTP 422: {description or error.reason}")
 
 
 class Yahoo:
@@ -77,6 +95,8 @@ class Yahoo:
                         raise RuntimeError("Yahoo response too large")
                     return json.loads(raw.decode("utf-8"))
             except urllib.error.HTTPError as ex:              # 429 / 5xx → honour Retry-After, then back off
+                if ex.code == 422:
+                    raise YahooRangeError.from_http_error(ex) from ex
                 last = ex
                 ra = ex.headers.get("Retry-After") if ex.headers else None
                 try:
@@ -171,11 +191,19 @@ class Yahoo:
         start_ts = max(int(start_ts), now - _MAX_BACK[granularity])
         out: Dict[int, Bar] = {}
         recent_page_empty = False
+        range_error = None
         t0 = start_ts
         while t0 < end_ts:
             t1 = min(t0 + _MAX_SPAN[granularity], int(end_ts))
-            res = self._chart(symbol, iv, period1=t0, period2=t1)
-            page = [b for b in self._bars(res, granularity) if t0 <= b.ts < t1]
+            try:
+                res = self._chart(symbol, iv, period1=t0, period2=t1)
+            except YahooRangeError as ex:
+                if granularity != 60:
+                    raise
+                range_error = ex
+                page = []
+            else:
+                page = [b for b in self._bars(res, granularity) if t0 <= b.ts < t1]
             out.update((b.ts, b) for b in page)
             if granularity == 60 and not page and t1 > now - _MAX_SPAN[60]:
                 recent_page_empty = True
@@ -192,6 +220,8 @@ class Yahoo:
                 for b in self._bars(res, granularity):
                     if start_ts <= b.ts < end_ts:
                         out.setdefault(b.ts, b)
+        if not out and range_error is not None:
+            raise range_error
         return [out[k] for k in sorted(out)]
 
     def recent_ex(self, symbol: str, granularity: int = 60, since_ts: Optional[int] = None) -> Tuple[List[Bar], int, Optional[float]]:
@@ -205,10 +235,18 @@ class Yahoo:
         use_full_minute_range = granularity == 60 and start is not None and end - start > _MAX_SPAN[60]
         if use_full_minute_range:
             res = self._chart(symbol, iv, range="7d")
-        elif start is not None:
-            res = self._chart(symbol, iv, period1=start, period2=end)
         else:
-            res = self._chart(symbol, iv, range="5d" if granularity <= 300 else "1mo")
+            try:
+                if start is not None:
+                    res = self._chart(symbol, iv, period1=start, period2=end)
+                else:
+                    res = self._chart(symbol, iv, range="5d" if granularity <= 300 else "1mo")
+            except YahooRangeError:
+                if granularity != 60:
+                    raise
+                res = self._chart(symbol, iv, range="7d")
+                use_full_minute_range = True
+
         def requested_bars(response):
             rows = self._bars(response, granularity)
             return rows if start is None else [b for b in rows if start <= b.ts < end]

@@ -3,6 +3,10 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from http.client import IncompleteRead
+from io import BytesIO
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -57,6 +61,90 @@ def _chart_payload(market_time, stamps=()):
         "indicators": {"quote": [{key: [value] * len(stamps) for key, value in
                                  {"open": 100, "high": 106, "low": 99, "close": 105, "volume": 12}.items()}]},
     }
+
+
+class _ChartResponse(_Response):
+    def __init__(self, result):
+        self.result = result
+
+    def read(self, _limit):
+        return json.dumps({"chart": {"result": [self.result], "error": None}}).encode()
+
+
+def _rejected_range(request):
+    payload = {"chart": {"result": None, "error": {
+        "code": "Unprocessable Entity",
+        "description": "Only 8 days worth of 1m granularity data are allowed to be fetched per request.",
+    }}}
+    return HTTPError(request.full_url, 422, "Unprocessable Entity", {}, BytesIO(json.dumps(payload).encode()))
+
+
+@pytest.mark.parametrize("truncated_error", [False, True])
+def test_recent_uses_named_range_once_after_yahoo_rejects_explicit_range(monkeypatch, truncated_error):
+    client = yahoo.Yahoo(min_interval=0)
+    monkeypatch.setattr(yahoo.time, "time", lambda: _NOW)
+    monkeypatch.setattr(yahoo.time, "sleep", lambda _: pytest.fail("422 should not retry the same request"))
+    feed_time = _NOW - 600
+    requests = []
+
+    def open_chart(request, timeout):
+        query = parse_qs(urlsplit(request.full_url).query)
+        requests.append(query)
+        if "period1" in query:
+            error = _rejected_range(request)
+            if truncated_error:
+                def incomplete(_limit):
+                    raise IncompleteRead(b'{"chart":')
+
+                monkeypatch.setattr(error, "read", incomplete)
+            raise error
+        assert query["range"] == ["7d"]
+        return _ChartResponse(_chart_payload(feed_time, (_NOW - 7200, feed_time - 60, feed_time)))
+
+    monkeypatch.setattr(yahoo.urllib.request, "urlopen", open_chart)
+    bars, observed, _ = client.recent_ex("NQ=F", since_ts=_NOW - 1800)
+    assert [bar.ts for bar in bars] == [feed_time - 60, feed_time]
+    assert observed == feed_time
+    assert len(requests) == 2
+
+
+def test_history_recovers_week_after_yahoo_rejects_one_minute_pages(monkeypatch):
+    client = yahoo.Yahoo(min_interval=0)
+    monkeypatch.setattr(yahoo.time, "time", lambda: _NOW)
+    monkeypatch.setattr(yahoo.time, "sleep", lambda _: pytest.fail("422 should not retry the same request"))
+    start, end = _NOW - 14 * 86400, _NOW - 60
+    fetched_ranges = []
+    retained, recovered = start + 60, end - 60
+
+    def open_chart(request, timeout):
+        query = parse_qs(urlsplit(request.full_url).query)
+        if query.get("range") == ["7d"]:
+            fetched_ranges.append(query["range"][0])
+            return _ChartResponse(_chart_payload(_NOW, (recovered, end)))
+        if int(query["period1"][0]) == start:
+            return _ChartResponse(_chart_payload(_NOW, (retained,)))
+        raise _rejected_range(request)
+
+    monkeypatch.setattr(yahoo.urllib.request, "urlopen", open_chart)
+    assert [bar.ts for bar in client.candles("NQ=F", 60, start, end)] == [retained, recovered]
+    assert fetched_ranges == ["7d"]
+
+
+def test_recent_surfaces_yahoo_reason_when_named_range_also_returns_422(monkeypatch):
+    client = yahoo.Yahoo(min_interval=0)
+    monkeypatch.setattr(yahoo.time, "time", lambda: _NOW)
+    monkeypatch.setattr(yahoo.time, "sleep", lambda _: pytest.fail("422 should not retry the same request"))
+    requests = []
+
+    def open_chart(request, timeout):
+        requests.append(parse_qs(urlsplit(request.full_url).query))
+        raise _rejected_range(request)
+
+    monkeypatch.setattr(yahoo.urllib.request, "urlopen", open_chart)
+    with pytest.raises(RuntimeError, match=r"HTTP 422.*Only 8 days"):
+        client.recent_ex("NQ=F", since_ts=_NOW - 1800)
+    assert len(requests) == 2
+    assert requests[-1]["range"] == ["7d"]
 
 
 def test_history_recovers_empty_recent_pages_once_and_preserves_bounds(monkeypatch):
